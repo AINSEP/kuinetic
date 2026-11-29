@@ -175,6 +175,7 @@ describe('split: text targets', () => {
     const host = document.getElementById('host')!
     const notify: Array<() => void> = []
     vi.stubGlobal('IntersectionObserver', class {
+      // eslint-disable-next-line sonarjs/no-identical-functions -- same observer stub as the test above
       constructor(callback: IntersectionObserverCallback) {
         notify.push(() => callback([{
           target: host, isIntersecting: true, intersectionRatio: 1, time: 0,

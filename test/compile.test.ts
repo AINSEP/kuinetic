@@ -112,6 +112,7 @@ describe('compile — parallax-scale/parallax-rotate "from"', () => {
   it.each([
     ['parallax-scale', 'scale', '1.06', '1.2', '2'],
     ['parallax-rotate', 'angle', '0deg', '12deg', '6deg'],
+  // eslint-disable-next-line max-params -- one test.each row, five columns
   ])('uses to: as the canonical endpoint for %s', (name, alias, value, fallback, other) => {
     const property = `--kui-to-${alias}`
     expect(registry.resolve(name)!.primitive.parameters.to!.default).toBe(fallback)

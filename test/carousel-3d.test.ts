@@ -350,7 +350,8 @@ describe('teardown', () => {
 describe('fixed screen-ring copies', () => {
   it('places 21 originals and 21 inert copies in the same order', () => {
     const sources = Array.from({ length: 21 }, (_, i) => `/scene-${i}.jpg`)
-    const { host, instance } = mount(`<div>${sources.map(src => `<img src="${src}" alt="Scene">`).join('')}</div>`, {
+    const images0 = sources.map(src => `<img src="${src}" alt="Scene">`).join('')
+    const { host, instance } = mount(`<div>${images0}</div>`, {
       plane: 'screen', copies: '2', target: 'img', controls: 'dots',
     })
     const images = [...host.querySelectorAll('img')]

@@ -261,7 +261,7 @@ describe('shape-fill outlines', () => {
       expect(outline.getAttribute('d')).toBe(SQUARE)
       expect(outline.getAttribute('transform')).toBe('translate(2 3)')
       expect(outline.getAttribute('aria-hidden')).toBe('true')
-      expect(outline.getAttributeNames().sort()).toEqual(['aria-hidden', 'd', 'data-kui-part', 'transform'])
+      expect(outline.getAttributeNames().sort((a, b) => a.localeCompare(b))).toEqual(['aria-hidden', 'd', 'data-kui-part', 'transform'])
       expect(solid.getAttribute('data-kui-state')).toBe('ready')
       const instances = animator.stateOf(solid)!.instances
       expect(instances.filter(instance => instance.setupOnly)).toHaveLength(1)

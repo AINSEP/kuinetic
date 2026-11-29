@@ -407,7 +407,7 @@ it('uses the owning group step for each level of a nested cascade', () => {
   expect((second.firstElementChild as HTMLElement).style.getPropertyValue('--kui-stagger-span'))
     .toBe('calc(calc(0ms + 2 * var(--kui-stagger-step-0)) + 2 * var(--kui-stagger-step-1))')
   const steps = [root, second].map((owner) => parseFloat(owner.style.getPropertyValue('--kui-stagger')))
-  const milliseconds = (member: HTMLElement) => [...offset(member).matchAll(/(\d+) \* var\(--kui-stagger-step-(\d+)\)/g)]
+  const milliseconds = (member: HTMLElement) => [...offset(member).matchAll(/(\d{1,6}) \* var\(--kui-stagger-step-(\d{1,3})\)/g)]
     .reduce((total, [, rank, depth]) => total + Number(rank) * steps[Number(depth)]!, 0)
   expect(groups.map(milliseconds)).toEqual([0, 300, 600])
   expect((Array.from(second.children) as HTMLElement[]).map(milliseconds)).toEqual([300, 360, 420])
