@@ -157,6 +157,19 @@ describe('a depth ring’s radius is capped by its fit to the page', () => {
   })
 })
 
+it('counter-rotates bare depth-camera images without changing wrapped or screen cards', () => {
+  const rules = [...stripComments(css).matchAll(/(?<=[{}])([^{}]*)\{([^{}]*)\}/g)]
+  const rule = (selector: string): string => rules.find(match => match[1]!.includes(selector))?.[2] ?? ''
+  const inverse = 'rotateY(calc(-1 * var(--kui-ring-angle))) rotateX(calc(-1 * var(--kui-ring-tilt)))'
+  const camera = "[data-kui-ring-facing='camera']:not([data-kui-ring-plane='screen'])"
+  expect(rule(`${camera} img[data-kui-step-offset]`)).toContain(`--kui-ring-billboard: ${inverse}`)
+  expect(rule("[data-kui-fx~='carousel-3d'] [data-kui-step-offset],")).toContain('translateZ(var(--kui-ring-radius)) var(--kui-ring-billboard,)')
+  expect(rule(`${camera}\n    [data-kui-step-offset] > *`)).toContain(`transform: ${inverse}`)
+  const screen = rule("[data-kui-ring-plane='screen'][data-kui-ring-facing='camera'] [data-kui-step-offset]")
+  expect(screen).toContain('rotate(calc(-1 * var(--kui-ring-angle)))')
+  expect(screen).not.toContain('--kui-ring-billboard')
+})
+
 describe('helix paint safety', () => {
   const bare = stripComments(css)
   it('keeps radial far backs visible and fades the parity-adjusted open ends', () => {

@@ -200,6 +200,22 @@ describe('the fit on a live ring', () => {
     Object.defineProperty(document.documentElement, 'clientWidth', { configurable: true, value: width })
   }
 
+  it('fits a bare billboard like a wrapped billboard', () => {
+    page(390)
+    const { win } = layoutWin({ perspective: '900px', perspectiveOrigin: '195px 40px' })
+    const radii = [WRAPPED, '<div id="ring"><img><img><img><img></div>'].map(html => {
+      const { host, instance } = mountRing(html, win, { facing: 'camera', tilt: '26deg' })
+      box(host, 0, 390)
+      box(host.children[0]!, 0, 0, { offsetWidth: 100, offsetHeight: 60 })
+      instance.activate()
+      const radius = host.style.getPropertyValue(RING_FIT_PROPERTY)
+      instance.destroy()
+      return radius
+    })
+    expect(radii[0]).toMatch(/px$/)
+    expect(radii[1]).toBe(radii[0])
+  })
+
   it('publishes the solved radius, re-solves on resize, and gives the property back on destroy', () => {
     page(390)
     const { win, flush } = layoutWin({ perspective: 'none', perspectiveOrigin: '195px 40px' } as Partial<CSSStyleDeclaration>)

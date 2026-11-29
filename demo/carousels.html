@@ -123,13 +123,13 @@
   .motion-pause:hover { border-color: var(--fg); }
   .motion-pause[aria-pressed='true'] { background: var(--fg); color: var(--bg); border-color: var(--fg); }
   .motion-pause svg { width: 12px; height: 12px; fill: currentColor; }
+  .motion-pause::after { content: attr(aria-label); }
 
   /* ---------- the card every deck on this page uses ---------- */
-  .card { width: var(--card-w, 160px); margin: 0; }
-  .card img, .row img, .thumb img {
+  img.card { width: var(--card-w, 160px); aspect-ratio: var(--card-ratio, 4 / 5); border-radius: 10px; }
+  img.card, .row img, [data-kui-part='thumb'] img {
     display: block; object-fit: cover; object-position: top; user-select: none; -webkit-user-drag: none;
   }
-  .card img { width: 100%; aspect-ratio: var(--card-ratio, 4 / 5); border-radius: 10px; }
   [data-kui][aria-label] { cursor: grab; }
 
   /* ---------- rings ---------- */
@@ -152,7 +152,6 @@
 
   .helix { inline-size: min(100%, 560px); margin-inline: auto; --card-w: 100px; --card-ratio: 10 / 13; }
   .drum { inline-size: min(100%, 460px); margin-inline: auto; --card-w: min(420px, 84vw); --card-ratio: 16 / 10; }
-  .drum .card img { object-fit: cover; }
   .spheres { display: grid; gap: 2rem; }
   @media (min-width: 900px) { .spheres { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
   .sphere-cell { display: grid; justify-items: center; gap: 1rem; overflow-x: clip; padding-block: 2rem; }
@@ -162,10 +161,11 @@
   .backstage { position: relative; overflow: clip; block-size: clamp(320px, 40vw, 480px); }
   .backstage-ring { position: absolute; inline-size: 2000px; max-inline-size: none; block-size: 2000px; left: 50%; bottom: -20px; translate: -50% 0; --card-w: 90px; --card-ratio: 9 / 13; }
   /* The card turns with the ring, so a picture at the bottom of the circle would hang upside down. */
-  .backstage-ring img { rotate: 180deg; }
+  .backstage-ring:not(.backstage-top) img[data-kui-step-offset] {
+    transform: rotate(var(--kui-ring-angle)) translateY(calc(-1 * var(--kui-ring-radius))) rotate(180deg);
+  }
   /* The twin: pinned to the window's top edge, so the visible arc is the ring's top one, curving the other way. At the top of the circle the cards are already upright. */
   .backstage-ring.backstage-top { top: -20px; bottom: auto; }
-  .backstage-ring.backstage-top img { rotate: none; }
 
   /* ---------- stacks ---------- */
   .stack-stage { display: grid; justify-items: center; gap: 1.25rem; padding-block: 1rem; }
@@ -208,18 +208,27 @@
   /* Timer and pagination: each reads a number the deck writes on it. */
   .timer-row { position: relative; }
   .row-clock { position: absolute; inset-inline-start: 0; bottom: 0; inline-size: 100%; block-size: 4px; background: var(--accent); scale: var(--kui-autoplay-progress, 0) 1; transform-origin: left; }
-  .pager { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 0.6rem; margin-top: 0.5rem; }
-  .pager button {
+  .stage > [data-kui-deck-controls] {
+    display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 0.6rem; margin-top: 0.5rem;
+  }
+  .stage > [data-kui-deck-controls] > [data-kui-part='pager'] { display: contents; }
+  .stage > [data-kui-deck-controls] button {
     width: 44px; height: 44px; border-radius: 999px; border: 1px solid var(--border);
     background: var(--surface); color: var(--fg); font-size: 0.8rem; font-weight: 590;
   }
-  .pager .is-scaled { scale: clamp(.55, calc(1 - abs(var(--kui-step-distance, 0)) * .3), 1); }
-  .pager button[data-kui-step-state='active'] { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
-  .pager .wide { width: auto; padding-inline: 1rem; }
-  @media (max-width: 480px) { .pager { gap: 0.3rem; } .pager .wide { padding-inline: 0.6rem; } }
-  .pager .thumb { width: 64px; height: 64px; padding: 0; overflow: hidden; border-radius: 10px; }
-  .pager .thumb img { width: 100%; height: 100%; }
-  .pager .thumb[data-kui-step-state='active'] { background: none; outline: 3px solid var(--accent); outline-offset: 2px; }
+  #scaling-demo [data-kui-part='dot'] { scale: clamp(.55, calc(1 - abs(var(--kui-step-distance, 0)) * .3), 1); }
+  .stage > [data-kui-deck-controls] button[data-kui-step-state='active'] { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+  .stage > [data-kui-deck-controls] > :is([data-kui-part='prev'], [data-kui-part='next']) { width: auto; padding-inline: 1rem; }
+  .stage > [data-kui-deck-controls] > button svg { display: none; }
+  .stage > [data-kui-deck-controls] > [data-kui-part='prev']::after { content: 'Previous'; }
+  .stage > [data-kui-deck-controls] > [data-kui-part='next']::after { content: 'Next'; }
+  @media (max-width: 480px) {
+    .stage > [data-kui-deck-controls] { gap: 0.3rem; }
+    .stage > [data-kui-deck-controls] > :is([data-kui-part='prev'], [data-kui-part='next']) { padding-inline: 0.6rem; }
+  }
+  .stage > [data-kui-deck-controls] [data-kui-part='thumb'] { width: 64px; height: 64px; padding: 0; overflow: hidden; border-radius: 10px; }
+  [data-kui-part='thumb'] img { width: 100%; height: 100%; }
+  .stage > [data-kui-deck-controls] [data-kui-part='thumb'][data-kui-step-state='active'] { background: none; outline: 3px solid var(--accent); outline-offset: 2px; }
 
   /* ---------- rows driven by page scroll ---------- */
   /* The section is tall and the demo sticks, so the row stays on screen for its whole distance. */
@@ -272,8 +281,9 @@
     row-gap: 1.25rem;
   }
   .deck-viewport { grid-area: view; overflow: hidden; }
-  .deck-prev { grid-area: ctrl; justify-self: start; }
-  .deck-next { grid-area: ctrl; justify-self: end; }
+  .deck-shell > [data-kui-deck-controls] { display: contents; }
+  .deck-shell [data-kui-part='prev'] { grid-area: ctrl; justify-self: start; }
+  .deck-shell [data-kui-part='next'] { grid-area: ctrl; justify-self: end; }
   .deck-track { display: grid; place-items: center; min-height: calc(var(--deck-slide) * 5 / 4 + 3rem); }
   .deck-track > * { grid-area: 1 / 1; }
   .deck-slide {
@@ -290,21 +300,20 @@
   .deck-slide[data-kui-step-offset='-1'] { visibility: visible; }
   .deck-slide:not([data-kui-step-offset]):first-child { visibility: visible; scale: var(--kui-main, 0.85); }
   .deck-slide[data-kui-step-state='active'] { scale: var(--kui-main, 0.85); z-index: 20; }
-  .deck-arrow {
+  :is(.deck-shell, .vdeck) [data-kui-deck-controls] > button {
     width: 44px; height: 44px; border-radius: 999px;
     display: grid; place-items: center; cursor: pointer;
     background: var(--fg); color: var(--bg); border: none;
   }
-  .deck-arrow svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
-  .deck-arrow:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
-  .deck-dots { grid-area: dots; display: flex; justify-content: center; align-items: center; gap: clamp(0.25rem, 2vw, 1rem); }
-  .deck-dot {
+  :is(.deck-shell, .vdeck) [data-kui-deck-controls] button:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+  .deck-shell [data-kui-part='pager'] { grid-area: dots; display: flex; justify-content: center; align-items: center; gap: clamp(0.25rem, 2vw, 1rem); }
+  :is(.deck-shell, .vdeck) [data-kui-part='dot'] {
     position: relative; width: 8px; height: 8px; padding: 0; border: none; border-radius: 999px; cursor: pointer;
     background: color-mix(in srgb, var(--fg) 22%, transparent);
   }
-  .deck-dot::before { content: ''; position: absolute; inset: -18px -8px; }
-  .deck-dot[data-kui-step-state='active'] { width: 26px; background: var(--accent); }
-  .deck-dot:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+  :is(.deck-shell, .vdeck) [data-kui-part='dot'] span { display: none; }
+  :is(.deck-shell, .vdeck) [data-kui-part='dot']::before { content: ''; position: absolute; inset: -18px -8px; }
+  :is(.deck-shell, .vdeck) [data-kui-part='dot'][data-kui-step-state='active'] { width: 26px; background: var(--accent); }
 
   /* ---------- vertical decks ----------
      The same deck turned on its side: `translate: 0 calc(...)` where the horizontal deck has x.
@@ -348,12 +357,12 @@
   .vdeck-slide[data-kui-step-offset='-1'] { visibility: visible; }
   .vdeck-slide:not([data-kui-step-offset]):first-child { visibility: visible; scale: var(--kui-main, 0.85); }
   .vdeck-slide[data-kui-step-state='active'] { scale: var(--kui-main, 0.85); z-index: 20; }
-  .vdeck-up, .vdeck-down { flex: none; }
-  .vdeck-ctrl { display: flex; flex-direction: column; align-items: center; gap: 1rem; }
-  .vdeck-dots { display: flex; flex-direction: column; align-items: center; gap: 1rem; }
-  .vdeck-dots .deck-dot::before { inset: -8px -18px; }
-  .vdeck-dots .deck-dot[data-kui-step-state='before'] { width: 8px; height: 8px; }
-  .vdeck-dots .deck-dot[data-kui-step-state='active'] { width: 8px; height: 26px; }
+  .vdeck [data-kui-deck-controls] > button { flex: none; }
+  .vdeck [data-kui-deck-controls] > button svg { rotate: 90deg; }
+  .vdeck :is([data-kui-deck-controls], [data-kui-part='pager']) { display: flex; flex-direction: column; align-items: center; gap: 1rem; }
+  .vdeck [data-kui-deck-controls] [data-kui-part='dot']::before { inset: -8px -18px; }
+  .vdeck [data-kui-part='dot'][data-kui-step-state='before'] { width: 8px; height: 8px; }
+  .vdeck [data-kui-part='dot'][data-kui-step-state='active'] { width: 8px; height: 26px; }
 
   /* ---------- marquees ---------- */
   /* `overflow-x` only: `scroll()` must still reach the page, and `clip` is not a scroll container. */
@@ -398,15 +407,15 @@
           <p class="kicker">Advanced · Carousels</p>
           <h1 data-kui="fade-up 800ms on:load">One set of pictures. Every arrangement.</h1>
           <div class="pill-row" role="group" aria-label="Choose an arrangement, or pause">
-            <button type="button" class="is-active" data-switch="carousel-3d target:.card spin:40s hover:none pause:.switch-pause lightbox:true">carousel-3d</button>
-            <button type="button" data-switch="carousel-3d-high target:.card spin:40s hover:none pause:.switch-pause lightbox:true">carousel-3d-high</button>
-            <button type="button" data-switch="carousel-orbit target:.card radius:180px spin:40s hover:none pause:.switch-pause lightbox:true">carousel-orbit</button>
-            <button type="button" data-switch="carousel-stack target:.card autoplay:3s hover:none pause:.switch-pause lightbox:true">carousel-stack</button>
-            <button type="button" data-switch="carousel-3d-inside target:.card spin:40s hover:none pause:.switch-pause lightbox:true">carousel-3d-inside</button>
-            <button type="button" data-switch="carousel-loop target:.card spin:40s hover:none pause:.switch-pause lightbox:true">carousel-loop</button>
-            <button type="button" class="motion-pause switch-pause" aria-pressed="false"><svg viewBox="0 0 12 12" aria-hidden="true"><rect x="2" y="1" width="3" height="10" rx="1" /><rect x="7" y="1" width="3" height="10" rx="1" /></svg>Pause</button>
+            <button type="button" class="is-active" data-switch="carousel-3d target:img spin:40s hover:none pause:#switch-pause lightbox:true">carousel-3d</button>
+            <button type="button" data-switch="carousel-3d-high target:img spin:40s hover:none pause:#switch-pause lightbox:true">carousel-3d-high</button>
+            <button type="button" data-switch="carousel-orbit target:img radius:180px spin:40s hover:none pause:#switch-pause lightbox:true">carousel-orbit</button>
+            <button type="button" data-switch="carousel-stack target:img autoplay:3s hover:none pause:#switch-pause lightbox:true">carousel-stack</button>
+            <button type="button" data-switch="carousel-3d-inside target:img spin:40s hover:none pause:#switch-pause lightbox:true">carousel-3d-inside</button>
+            <button type="button" data-switch="carousel-loop target:img spin:40s hover:none pause:#switch-pause lightbox:true">carousel-loop</button>
+            <button type="button" class="motion-pause" id="switch-pause" aria-label="Pause"></button>
           </div>
-          <p class="kui-contract"><code id="switcher-attr">data-kui="carousel-3d target:.card spin:40s hover:none pause:.switch-pause lightbox:true"</code><button type="button" class="kui-show-code-toggle" data-show-code-target="switcher-deck">Show code</button></p>
+          <p class="kui-contract"><code id="switcher-attr">data-kui="carousel-3d target:img spin:40s hover:none pause:#switch-pause lightbox:true"</code><button type="button" class="kui-show-code-toggle" data-show-code-target="switcher-deck">Show code</button></p>
           <nav class="hero-index" aria-label="On this page">
             <a href="#rings">Rings</a>
             <a href="#stacks">Stacks</a>
@@ -418,15 +427,15 @@
           </nav>
         </div>
         <div class="switch-stage">
-          <div class="switch-deck" id="switcher-deck" aria-label="Eight pastel dreamscapes, in one arrangement at a time" data-kui="carousel-3d target:.card spin:40s hover:none pause:.switch-pause lightbox:true">
-            <figure class="card"><img src="./assets/pastel-surreal/pastel-02.jpg" alt="A pink-haired woman sitting in a striped pink tunnel on a checkered floor" draggable="false" /></figure>
-            <figure class="card"><img src="./assets/pastel-surreal/pastel-03.jpg" alt="A woman resting on a peach cloud beside pink stairs and an arch" draggable="false" /></figure>
-            <figure class="card"><img src="./assets/pastel-surreal/pastel-05.jpg" alt="A pastel room with a sofa, a round window onto the moon, and a checkered floor" draggable="false" /></figure>
-            <figure class="card"><img src="./assets/pastel-surreal/pastel-07.jpg" alt="A floating island of grass above the clouds, a red chair and a swing" draggable="false" /></figure>
-            <figure class="card"><img src="./assets/pastel-surreal/pastel-70.jpg" alt="A tunnel of pastel cotton-candy clouds leading to a small arch" draggable="false" /></figure>
-            <figure class="card"><img src="./assets/pastel-surreal/pastel-13.jpg" alt="A peach arch and pink stairs under a pale sphere" draggable="false" /></figure>
-            <figure class="card"><img src="./assets/pastel-surreal/pastel-14.jpg" alt="A woman in a pink ruffled gown among pink towers and flowers" draggable="false" /></figure>
-            <figure class="card"><img src="./assets/pastel-surreal/pastel-15.jpg" alt="A woman in pink on a mint bench under a rainbow arch" draggable="false" /></figure>
+          <div class="switch-deck" id="switcher-deck" aria-label="Eight pastel dreamscapes, in one arrangement at a time" data-kui="carousel-3d target:img spin:40s hover:none pause:#switch-pause lightbox:true">
+            <img class="card" src="./assets/pastel-surreal/pastel-02.jpg" alt="A pink-haired woman sitting in a striped pink tunnel on a checkered floor" />
+            <img class="card" src="./assets/pastel-surreal/pastel-03.jpg" alt="A woman resting on a peach cloud beside pink stairs and an arch" />
+            <img class="card" src="./assets/pastel-surreal/pastel-05.jpg" alt="A pastel room with a sofa, a round window onto the moon, and a checkered floor" />
+            <img class="card" src="./assets/pastel-surreal/pastel-07.jpg" alt="A floating island of grass above the clouds, a red chair and a swing" />
+            <img class="card" src="./assets/pastel-surreal/pastel-70.jpg" alt="A tunnel of pastel cotton-candy clouds leading to a small arch" />
+            <img class="card" src="./assets/pastel-surreal/pastel-13.jpg" alt="A peach arch and pink stairs under a pale sphere" />
+            <img class="card" src="./assets/pastel-surreal/pastel-14.jpg" alt="A woman in a pink ruffled gown among pink towers and flowers" />
+            <img class="card" src="./assets/pastel-surreal/pastel-15.jpg" alt="A woman in pink on a mint bench under a rainbow arch" />
           </div>
         </div>
       </section>
@@ -440,57 +449,57 @@
         <article class="demo" id="carousel-3d">
           <div class="demo-head">
             <h3>Four ring views</h3>
-            <p class="kui-contract"><code>data-kui="carousel-3d tilt:12deg target:.card spin:32s hover:none pause:.rings-pause lightbox:true"</code><button type="button" class="kui-show-code-toggle" data-show-code-target="rings-demo">Show code</button></p>
+            <p class="kui-contract"><code>data-kui="carousel-3d tilt:12deg target:img spin:32s hover:none pause:#rings-pause lightbox:true"</code><button type="button" class="kui-show-code-toggle" data-show-code-target="rings-demo">Show code</button></p>
           </div>
           <div class="stage">
             <div class="rings-row" id="rings-demo">
               <div class="ring-cell">
-                <div aria-label="Chrome figures, raised camera" data-kui="carousel-3d-high tilt:30deg perspective:1200px target:.card spin:44s hover:none pause:.rings-pause lightbox:true">
-                  <figure class="card"><img src="./assets/chrome/chrome_07.jpg" alt="Chrome figure study" loading="lazy" draggable="false" /></figure>
-                  <figure class="card"><img src="./assets/chrome/chrome_08.jpg" alt="Chrome figure study" loading="lazy" draggable="false" /></figure>
-                  <figure class="card"><img src="./assets/chrome/chrome_09.jpg" alt="Chrome figure study" loading="lazy" draggable="false" /></figure>
-                  <figure class="card"><img src="./assets/chrome/chrome_10.jpg" alt="Chrome figure study" loading="lazy" draggable="false" /></figure>
-                  <figure class="card"><img src="./assets/chrome/chrome_11.jpg" alt="Chrome figure study" loading="lazy" draggable="false" /></figure>
-                  <figure class="card"><img src="./assets/chrome/chrome_12.jpg" alt="Chrome figure study" loading="lazy" draggable="false" /></figure>
+                <div aria-label="Chrome figures, raised camera" data-kui="carousel-3d-high tilt:30deg perspective:1200px target:img spin:44s hover:none pause:#rings-pause lightbox:true">
+                  <img class="card" src="./assets/chrome/chrome_07.jpg" alt="Chrome figure study" loading="lazy" />
+                  <img class="card" src="./assets/chrome/chrome_08.jpg" alt="Chrome figure study" loading="lazy" />
+                  <img class="card" src="./assets/chrome/chrome_09.jpg" alt="Chrome figure study" loading="lazy" />
+                  <img class="card" src="./assets/chrome/chrome_10.jpg" alt="Chrome figure study" loading="lazy" />
+                  <img class="card" src="./assets/chrome/chrome_11.jpg" alt="Chrome figure study" loading="lazy" />
+                  <img class="card" src="./assets/chrome/chrome_12.jpg" alt="Chrome figure study" loading="lazy" />
                 </div>
                 <p class="ring-label"><b>top</b> · carousel-3d-high</p>
               </div>
               <div class="ring-cell">
-                <div aria-label="Chrome figures, eye level" data-kui="carousel-3d tilt:12deg target:.card spin:32s hover:none pause:.rings-pause lightbox:true">
-                  <figure class="card"><img src="./assets/chrome/chrome_01.jpg" alt="Chrome figure study" loading="lazy" draggable="false" /></figure>
-                  <figure class="card"><img src="./assets/chrome/chrome_02.jpg" alt="Chrome figure study" loading="lazy" draggable="false" /></figure>
-                  <figure class="card"><img src="./assets/chrome/chrome_03.jpg" alt="Chrome figure study" loading="lazy" draggable="false" /></figure>
-                  <figure class="card"><img src="./assets/chrome/chrome_04.jpg" alt="Chrome figure study" loading="lazy" draggable="false" /></figure>
-                  <figure class="card"><img src="./assets/chrome/chrome_05.jpg" alt="Chrome figure study" loading="lazy" draggable="false" /></figure>
-                  <figure class="card"><img src="./assets/chrome/chrome_06.jpg" alt="Chrome figure study" loading="lazy" draggable="false" /></figure>
+                <div aria-label="Chrome figures, eye level" data-kui="carousel-3d tilt:12deg target:img spin:32s hover:none pause:#rings-pause lightbox:true">
+                  <img class="card" src="./assets/chrome/chrome_01.jpg" alt="Chrome figure study" loading="lazy" />
+                  <img class="card" src="./assets/chrome/chrome_02.jpg" alt="Chrome figure study" loading="lazy" />
+                  <img class="card" src="./assets/chrome/chrome_03.jpg" alt="Chrome figure study" loading="lazy" />
+                  <img class="card" src="./assets/chrome/chrome_04.jpg" alt="Chrome figure study" loading="lazy" />
+                  <img class="card" src="./assets/chrome/chrome_05.jpg" alt="Chrome figure study" loading="lazy" />
+                  <img class="card" src="./assets/chrome/chrome_06.jpg" alt="Chrome figure study" loading="lazy" />
                 </div>
                 <p class="ring-label"><b>front</b> · carousel-3d</p>
               </div>
               <div class="ring-cell">
-                <div aria-label="Space-age portraits, each square to the viewer" data-kui="carousel-3d tilt:26deg facing:camera target:.card spin:38s hover:none pause:.rings-pause lightbox:true">
-                  <figure class="card"><img src="./assets/retro-future/retro-19.jpg" alt="A woman in a pale pink space helmet with a curved visor" loading="lazy" draggable="false" /></figure>
-                  <figure class="card"><img src="./assets/retro-future/retro-21.jpg" alt="A woman in a white helmet with an orange visor" loading="lazy" draggable="false" /></figure>
-                  <figure class="card"><img src="./assets/retro-future/retro-27.jpg" alt="A woman in a mint helmet and round goggles, a yellow top" loading="lazy" draggable="false" /></figure>
-                  <figure class="card"><img src="./assets/retro-future/retro-33.jpg" alt="A woman in a mint helmet with two round eyes, a soap bubble beside her" loading="lazy" draggable="false" /></figure>
-                  <figure class="card"><img src="./assets/retro-future/retro-43.jpg" alt="A woman in a clear lilac helmet and a translucent suit" loading="lazy" draggable="false" /></figure>
-                  <figure class="card"><img src="./assets/retro-future/retro-50.jpg" alt="A woman in a yellow dome helmet and a yellow polo-neck" loading="lazy" draggable="false" /></figure>
+                <div aria-label="Space-age portraits, each square to the viewer" data-kui="carousel-3d tilt:26deg facing:camera target:img spin:38s hover:none pause:#rings-pause lightbox:true">
+                  <img class="card" src="./assets/retro-future/retro-19.jpg" alt="A woman in a pale pink space helmet with a curved visor" loading="lazy" />
+                  <img class="card" src="./assets/retro-future/retro-21.jpg" alt="A woman in a white helmet with an orange visor" loading="lazy" />
+                  <img class="card" src="./assets/retro-future/retro-27.jpg" alt="A woman in a mint helmet and round goggles, a yellow top" loading="lazy" />
+                  <img class="card" src="./assets/retro-future/retro-33.jpg" alt="A woman in a mint helmet with two round eyes, a soap bubble beside her" loading="lazy" />
+                  <img class="card" src="./assets/retro-future/retro-43.jpg" alt="A woman in a clear lilac helmet and a translucent suit" loading="lazy" />
+                  <img class="card" src="./assets/retro-future/retro-50.jpg" alt="A woman in a yellow dome helmet and a yellow polo-neck" loading="lazy" />
                 </div>
                 <p class="ring-label"><b>facing</b> · facing:camera</p>
               </div>
               <div class="ring-cell">
-                <div aria-label="Chrome figures and towers, low camera" data-kui="carousel-3d-low tilt:-18deg perspective:1800px target:.card spin:-56s hover:none pause:.rings-pause lightbox:true">
-                  <figure class="card"><img src="./assets/chrome/chrome_13.jpg" alt="Chrome figure study" loading="lazy" draggable="false" /></figure>
-                  <figure class="card"><img src="./assets/chrome/chrome_14.jpg" alt="Chrome figure study" loading="lazy" draggable="false" /></figure>
-                  <figure class="card"><img src="./assets/chrome/chrome_15.jpg" alt="Chrome figure study" loading="lazy" draggable="false" /></figure>
-                  <figure class="card"><img src="./assets/chrome/chrome_16.jpg" alt="Chrome figure study" loading="lazy" draggable="false" /></figure>
-                  <figure class="card"><img src="./assets/concept-art/skyway-tower-clouds.jpg" alt="Glass tower above clouds, a figure on a walkway" loading="lazy" draggable="false" /></figure>
-                  <figure class="card"><img src="./assets/concept-art/cloudpath-hand-sky.jpg" alt="A lit path climbing through clouds towards a giant hand" loading="lazy" draggable="false" /></figure>
+                <div aria-label="Chrome figures and towers, low camera" data-kui="carousel-3d-low tilt:-18deg perspective:1800px target:img spin:-56s hover:none pause:#rings-pause lightbox:true">
+                  <img class="card" src="./assets/chrome/chrome_13.jpg" alt="Chrome figure study" loading="lazy" />
+                  <img class="card" src="./assets/chrome/chrome_14.jpg" alt="Chrome figure study" loading="lazy" />
+                  <img class="card" src="./assets/chrome/chrome_15.jpg" alt="Chrome figure study" loading="lazy" />
+                  <img class="card" src="./assets/chrome/chrome_16.jpg" alt="Chrome figure study" loading="lazy" />
+                  <img class="card" src="./assets/concept-art/skyway-tower-clouds.jpg" alt="Glass tower above clouds, a figure on a walkway" loading="lazy" />
+                  <img class="card" src="./assets/concept-art/cloudpath-hand-sky.jpg" alt="A lit path climbing through clouds towards a giant hand" loading="lazy" />
                 </div>
                 <p class="ring-label"><b>bottom</b> · carousel-3d-low</p>
               </div>
             </div>
             <div class="stage-foot">
-              <button type="button" class="motion-pause rings-pause" aria-pressed="false"><svg viewBox="0 0 12 12" aria-hidden="true"><rect x="2" y="1" width="3" height="10" rx="1" /><rect x="7" y="1" width="3" height="10" rx="1" /></svg>Pause the rings</button>
+              <button type="button" class="motion-pause" id="rings-pause" aria-label="Pause the rings"></button>
             </div>
           </div>
         </article>
@@ -498,175 +507,154 @@
         <article class="demo" id="gallery-backstage-top">
           <div class="demo-head">
             <h3>Top-edge ring</h3>
-            <p class="kui-contract"><code>data-kui="carousel-3d plane:screen radius:900px spin:40s hover:none target:.card pause:.backstage-top-pause lightbox:true"</code><button type="button" class="kui-show-code-toggle" data-show-code-target="backstage-top-demo">Show code</button></p>
+            <p class="kui-contract"><code>data-kui="carousel-3d plane:screen radius:900px spin:40s hover:none target:img copies:2 pause:#backstage-top-pause lightbox:true"</code><button type="button" class="kui-show-code-toggle" data-show-code-target="backstage-top-demo">Show code</button></p>
           </div>
           <div class="stage backstage" id="backstage-top-demo">
-            <div class="backstage-ring backstage-top" aria-label="Forty-two watercolor storybook scenes on a large clipped ring" data-kui="carousel-3d plane:screen radius:900px spin:40s hover:none target:.card pause:.backstage-top-pause lightbox:true">
-              <figure class="card"><img src="./assets/anim-watercolor/watercolor-01.jpg" alt="An animal in a straw hat and blue coat fishing from stepping stones" loading="lazy" draggable="false" /></figure>
-              <figure class="card"><img src="./assets/anim-watercolor/watercolor-02.jpg" alt="A tree-stump house with a lit window and ivy on the stairs" loading="lazy" draggable="false" /></figure>
-              <figure class="card"><img src="./assets/anim-watercolor/watercolor-03.jpg" alt="A girl in a red dress with a black cat in a forest" loading="lazy" draggable="false" /></figure>
-              <figure class="card"><img src="./assets/anim-watercolor/watercolor-04.jpg" alt="A hooded figure in a pale cloak holding a lantern" loading="lazy" draggable="false" /></figure>
-              <figure class="card"><img src="./assets/anim-watercolor/watercolor-05.jpg" alt="A small elf in a blue hat among tall grass" loading="lazy" draggable="false" /></figure>
-              <figure class="card"><img src="./assets/anim-watercolor/watercolor-06.jpg" alt="An old man and a boy at a cafe table with a cat" loading="lazy" draggable="false" /></figure>
-              <figure class="card"><img src="./assets/anim-watercolor/watercolor-07.jpg" alt="A girl holding a yellow chick in front of white houses" loading="lazy" draggable="false" /></figure>
-              <figure class="card"><img src="./assets/anim-watercolor/watercolor-08.jpg" alt="Two cliff-top cottages with a washing line over the sea" loading="lazy" draggable="false" /></figure>
-              <figure class="card"><img src="./assets/anim-watercolor/watercolor-09.jpg" alt="Two children and a white dog on an autumn hill path" loading="lazy" draggable="false" /></figure>
-              <figure class="card"><img src="./assets/anim-watercolor/watercolor-12.jpg" alt="A lit cottage in a misty forest, a figure with a red umbrella" loading="lazy" draggable="false" /></figure>
-              <figure class="card"><img src="./assets/anim-watercolor/watercolor-13.jpg" alt="A girl in a pink dress wading in a pond with ducklings" loading="lazy" draggable="false" /></figure>
-              <figure class="card"><img src="./assets/anim-watercolor/watercolor-14.jpg" alt="A street lantern above a small blue village" loading="lazy" draggable="false" /></figure>
-              <figure class="card"><img src="./assets/anim-watercolor/watercolor-15.jpg" alt="A boy in a paper crown sitting in a cardboard box with a toy sword" loading="lazy" draggable="false" /></figure>
-              <figure class="card"><img src="./assets/anim-watercolor/watercolor-16.jpg" alt="An open storybook with a path leading to a castle" loading="lazy" draggable="false" /></figure>
-              <figure class="card"><img src="./assets/anim-watercolor/watercolor-17.jpg" alt="Two mice sharing a meal on a tree-stump table" loading="lazy" draggable="false" /></figure>
-              <figure class="card"><img src="./assets/anim-watercolor/watercolor-19.jpg" alt="A girl in a yellow raincoat beside a giant snail" loading="lazy" draggable="false" /></figure>
-              <figure class="card"><img src="./assets/anim-watercolor/watercolor-20.jpg" alt="A dark bird above a fox in a green forest" loading="lazy" draggable="false" /></figure>
-              <figure class="card"><img src="./assets/anim-watercolor/watercolor-21.jpg" alt="A fox in a red scarf reading under a willow by a stream" loading="lazy" draggable="false" /></figure>
-              <figure class="card"><img src="./assets/anim-watercolor/watercolor-22.jpg" alt="A small figure on an autumn path toward a hilltop castle" loading="lazy" draggable="false" /></figure>
-              <figure class="card"><img src="./assets/anim-watercolor/watercolor-23.jpg" alt="A boy in a scarf beside a lamppost on a Paris street" loading="lazy" draggable="false" /></figure>
-              <figure class="card"><img src="./assets/anim-watercolor/watercolor-24.jpg" alt="A small house built on a giant hat resting on a sea creature" loading="lazy" draggable="false" /></figure>
-              <figure class="card"><img src="./assets/anim-watercolor/watercolor-01.jpg" alt="An animal in a straw hat and blue coat fishing from stepping stones" loading="lazy" draggable="false" /></figure>
-              <figure class="card"><img src="./assets/anim-watercolor/watercolor-02.jpg" alt="A tree-stump house with a lit window and ivy on the stairs" loading="lazy" draggable="false" /></figure>
-              <figure class="card"><img src="./assets/anim-watercolor/watercolor-03.jpg" alt="A girl in a red dress with a black cat in a forest" loading="lazy" draggable="false" /></figure>
-              <figure class="card"><img src="./assets/anim-watercolor/watercolor-04.jpg" alt="A hooded figure in a pale cloak holding a lantern" loading="lazy" draggable="false" /></figure>
-              <figure class="card"><img src="./assets/anim-watercolor/watercolor-05.jpg" alt="A small elf in a blue hat among tall grass" loading="lazy" draggable="false" /></figure>
-              <figure class="card"><img src="./assets/anim-watercolor/watercolor-06.jpg" alt="An old man and a boy at a cafe table with a cat" loading="lazy" draggable="false" /></figure>
-              <figure class="card"><img src="./assets/anim-watercolor/watercolor-07.jpg" alt="A girl holding a yellow chick in front of white houses" loading="lazy" draggable="false" /></figure>
-              <figure class="card"><img src="./assets/anim-watercolor/watercolor-08.jpg" alt="Two cliff-top cottages with a washing line over the sea" loading="lazy" draggable="false" /></figure>
-              <figure class="card"><img src="./assets/anim-watercolor/watercolor-09.jpg" alt="Two children and a white dog on an autumn hill path" loading="lazy" draggable="false" /></figure>
-              <figure class="card"><img src="./assets/anim-watercolor/watercolor-12.jpg" alt="A lit cottage in a misty forest, a figure with a red umbrella" loading="lazy" draggable="false" /></figure>
-              <figure class="card"><img src="./assets/anim-watercolor/watercolor-13.jpg" alt="A girl in a pink dress wading in a pond with ducklings" loading="lazy" draggable="false" /></figure>
-              <figure class="card"><img src="./assets/anim-watercolor/watercolor-14.jpg" alt="A street lantern above a small blue village" loading="lazy" draggable="false" /></figure>
-              <figure class="card"><img src="./assets/anim-watercolor/watercolor-15.jpg" alt="A boy in a paper crown sitting in a cardboard box with a toy sword" loading="lazy" draggable="false" /></figure>
-              <figure class="card"><img src="./assets/anim-watercolor/watercolor-16.jpg" alt="An open storybook with a path leading to a castle" loading="lazy" draggable="false" /></figure>
-              <figure class="card"><img src="./assets/anim-watercolor/watercolor-17.jpg" alt="Two mice sharing a meal on a tree-stump table" loading="lazy" draggable="false" /></figure>
-              <figure class="card"><img src="./assets/anim-watercolor/watercolor-19.jpg" alt="A girl in a yellow raincoat beside a giant snail" loading="lazy" draggable="false" /></figure>
-              <figure class="card"><img src="./assets/anim-watercolor/watercolor-20.jpg" alt="A dark bird above a fox in a green forest" loading="lazy" draggable="false" /></figure>
-              <figure class="card"><img src="./assets/anim-watercolor/watercolor-21.jpg" alt="A fox in a red scarf reading under a willow by a stream" loading="lazy" draggable="false" /></figure>
-              <figure class="card"><img src="./assets/anim-watercolor/watercolor-22.jpg" alt="A small figure on an autumn path toward a hilltop castle" loading="lazy" draggable="false" /></figure>
-              <figure class="card"><img src="./assets/anim-watercolor/watercolor-23.jpg" alt="A boy in a scarf beside a lamppost on a Paris street" loading="lazy" draggable="false" /></figure>
-              <figure class="card"><img src="./assets/anim-watercolor/watercolor-24.jpg" alt="A small house built on a giant hat resting on a sea creature" loading="lazy" draggable="false" /></figure>
+            <div class="backstage-ring backstage-top" aria-label="Twenty-one watercolor storybook scenes repeated around a large clipped ring" data-kui="carousel-3d plane:screen radius:900px spin:40s hover:none target:img copies:2 pause:#backstage-top-pause lightbox:true">
+              <img class="card" src="./assets/anim-watercolor/watercolor-01.jpg" alt="An animal in a straw hat and blue coat fishing from stepping stones" loading="lazy" />
+              <img class="card" src="./assets/anim-watercolor/watercolor-02.jpg" alt="A tree-stump house with a lit window and ivy on the stairs" loading="lazy" />
+              <img class="card" src="./assets/anim-watercolor/watercolor-03.jpg" alt="A girl in a red dress with a black cat in a forest" loading="lazy" />
+              <img class="card" src="./assets/anim-watercolor/watercolor-04.jpg" alt="A hooded figure in a pale cloak holding a lantern" loading="lazy" />
+              <img class="card" src="./assets/anim-watercolor/watercolor-05.jpg" alt="A small elf in a blue hat among tall grass" loading="lazy" />
+              <img class="card" src="./assets/anim-watercolor/watercolor-06.jpg" alt="An old man and a boy at a cafe table with a cat" loading="lazy" />
+              <img class="card" src="./assets/anim-watercolor/watercolor-07.jpg" alt="A girl holding a yellow chick in front of white houses" loading="lazy" />
+              <img class="card" src="./assets/anim-watercolor/watercolor-08.jpg" alt="Two cliff-top cottages with a washing line over the sea" loading="lazy" />
+              <img class="card" src="./assets/anim-watercolor/watercolor-09.jpg" alt="Two children and a white dog on an autumn hill path" loading="lazy" />
+              <img class="card" src="./assets/anim-watercolor/watercolor-12.jpg" alt="A lit cottage in a misty forest, a figure with a red umbrella" loading="lazy" />
+              <img class="card" src="./assets/anim-watercolor/watercolor-13.jpg" alt="A girl in a pink dress wading in a pond with ducklings" loading="lazy" />
+              <img class="card" src="./assets/anim-watercolor/watercolor-14.jpg" alt="A street lantern above a small blue village" loading="lazy" />
+              <img class="card" src="./assets/anim-watercolor/watercolor-15.jpg" alt="A boy in a paper crown sitting in a cardboard box with a toy sword" loading="lazy" />
+              <img class="card" src="./assets/anim-watercolor/watercolor-16.jpg" alt="An open storybook with a path leading to a castle" loading="lazy" />
+              <img class="card" src="./assets/anim-watercolor/watercolor-17.jpg" alt="Two mice sharing a meal on a tree-stump table" loading="lazy" />
+              <img class="card" src="./assets/anim-watercolor/watercolor-19.jpg" alt="A girl in a yellow raincoat beside a giant snail" loading="lazy" />
+              <img class="card" src="./assets/anim-watercolor/watercolor-20.jpg" alt="A dark bird above a fox in a green forest" loading="lazy" />
+              <img class="card" src="./assets/anim-watercolor/watercolor-21.jpg" alt="A fox in a red scarf reading under a willow by a stream" loading="lazy" />
+              <img class="card" src="./assets/anim-watercolor/watercolor-22.jpg" alt="A small figure on an autumn path toward a hilltop castle" loading="lazy" />
+              <img class="card" src="./assets/anim-watercolor/watercolor-23.jpg" alt="A boy in a scarf beside a lamppost on a Paris street" loading="lazy" />
+              <img class="card" src="./assets/anim-watercolor/watercolor-24.jpg" alt="A small house built on a giant hat resting on a sea creature" loading="lazy" />
             </div>
           </div>
           <div class="stage-foot">
-            <button type="button" class="motion-pause backstage-top-pause" aria-pressed="false"><svg viewBox="0 0 12 12" aria-hidden="true"><rect x="2" y="1" width="3" height="10" rx="1" /><rect x="7" y="1" width="3" height="10" rx="1" /></svg>Pause the ring</button>
+            <button type="button" class="motion-pause" id="backstage-top-pause" aria-label="Pause the ring"></button>
           </div>
         </article>
 
         <article class="demo" id="carousel-3d-inside">
           <div class="demo-head">
             <h3>Inside the ring</h3>
-            <p class="kui-contract"><code>data-kui="carousel-3d-inside target:.card arc:180deg facing:radial perspective:900px gap:24px spin:60s hover:none pause:.band-pause lightbox:true"</code><button type="button" class="kui-show-code-toggle" data-show-code-target="band-demo">Show code</button></p>
+            <p class="kui-contract"><code>data-kui="carousel-3d-inside target:img arc:180deg facing:radial perspective:900px gap:24px spin:60s hover:none pause:#band-pause lightbox:true"</code><button type="button" class="kui-show-code-toggle" data-show-code-target="band-demo">Show code</button></p>
           </div>
         </article>
       </section>
     </div>
 
     <div class="ring-band" id="band-demo">
-      <div aria-label="Low-poly 3D landscapes, on a concave band" data-kui="carousel-3d-inside target:.card arc:180deg facing:radial perspective:900px gap:24px spin:60s hover:none pause:.band-pause lightbox:true">
-        <figure class="card"><img src="./assets/anim-lowpoly/lowpoly-01.jpg" style="object-position: center 60%" alt="A low-poly desert with red rocks and a lookout tower" loading="lazy" draggable="false" /></figure>
-        <figure class="card"><img src="./assets/anim-lowpoly/lowpoly-02.jpg" style="object-position: center 55%" alt="A low-poly forest camp with a tent and fire on a floating island" loading="lazy" draggable="false" /></figure>
-        <figure class="card"><img src="./assets/anim-lowpoly/lowpoly-03.jpg" style="object-position: center 55%" alt="A low-poly waterfall cliff above a blue pond at sunset" loading="lazy" draggable="false" /></figure>
-        <figure class="card"><img src="./assets/anim-lowpoly/lowpoly-04.jpg" style="object-position: center 45%" alt="A low-poly camp beside a river on a grey tile" loading="lazy" draggable="false" /></figure>
-        <figure class="card"><img src="./assets/anim-lowpoly/lowpoly-05.jpg" style="object-position: center 60%" alt="A low-poly red-and-white lighthouse on a green island" loading="lazy" draggable="false" /></figure>
-        <figure class="card"><img src="./assets/anim-lowpoly/lowpoly-06.jpg" style="object-position: center 65%" alt="A low-poly palm island with pale ice floes in a blue sea" loading="lazy" draggable="false" /></figure>
-        <figure class="card"><img src="./assets/anim-lowpoly/lowpoly-07.jpg" alt="A low-poly village on a green hill by the sea" loading="lazy" draggable="false" /></figure>
-        <figure class="card"><img src="./assets/anim-lowpoly/lowpoly-08.jpg" style="object-position: center 40%" alt="A low-poly red mountain reflected in a still river at dusk" loading="lazy" draggable="false" /></figure>
-        <figure class="card"><img src="./assets/anim-lowpoly/lowpoly-09.jpg" style="object-position: center 45%" alt="A low-poly village of red and blue roofs below peaks" loading="lazy" draggable="false" /></figure>
-        <figure class="card"><img src="./assets/anim-lowpoly/lowpoly-10.jpg" style="object-position: center 40%" alt="Low-poly pink mountains reflected in calm water" loading="lazy" draggable="false" /></figure>
-        <figure class="card"><img src="./assets/anim-lowpoly/lowpoly-11.jpg" style="object-position: center 60%" alt="A low-poly log cabin on a floating island" loading="lazy" draggable="false" /></figure>
-        <figure class="card"><img src="./assets/anim-lowpoly/lowpoly-12.jpg" alt="A low-poly autumn birch forest in gold light" loading="lazy" draggable="false" /></figure>
-        <figure class="card"><img src="./assets/anim-lowpoly/lowpoly-13.jpg" style="object-position: center 60%" alt="A low-poly pine forest with a path" loading="lazy" draggable="false" /></figure>
-        <figure class="card"><img src="./assets/anim-lowpoly/lowpoly-14.jpg" style="object-position: center 65%" alt="A low-poly purple range under a coral sun" loading="lazy" draggable="false" /></figure>
+      <div aria-label="Low-poly 3D landscapes, on a concave band" data-kui="carousel-3d-inside target:img arc:180deg facing:radial perspective:900px gap:24px spin:60s hover:none pause:#band-pause lightbox:true">
+        <img class="card" src="./assets/anim-lowpoly/lowpoly-01.jpg" style="object-position: center 60%" alt="A low-poly desert with red rocks and a lookout tower" loading="lazy" />
+        <img class="card" src="./assets/anim-lowpoly/lowpoly-02.jpg" style="object-position: center 55%" alt="A low-poly forest camp with a tent and fire on a floating island" loading="lazy" />
+        <img class="card" src="./assets/anim-lowpoly/lowpoly-03.jpg" style="object-position: center 55%" alt="A low-poly waterfall cliff above a blue pond at sunset" loading="lazy" />
+        <img class="card" src="./assets/anim-lowpoly/lowpoly-04.jpg" style="object-position: center 45%" alt="A low-poly camp beside a river on a grey tile" loading="lazy" />
+        <img class="card" src="./assets/anim-lowpoly/lowpoly-05.jpg" style="object-position: center 60%" alt="A low-poly red-and-white lighthouse on a green island" loading="lazy" />
+        <img class="card" src="./assets/anim-lowpoly/lowpoly-06.jpg" style="object-position: center 65%" alt="A low-poly palm island with pale ice floes in a blue sea" loading="lazy" />
+        <img class="card" src="./assets/anim-lowpoly/lowpoly-07.jpg" alt="A low-poly village on a green hill by the sea" loading="lazy" />
+        <img class="card" src="./assets/anim-lowpoly/lowpoly-08.jpg" style="object-position: center 40%" alt="A low-poly red mountain reflected in a still river at dusk" loading="lazy" />
+        <img class="card" src="./assets/anim-lowpoly/lowpoly-09.jpg" style="object-position: center 45%" alt="A low-poly village of red and blue roofs below peaks" loading="lazy" />
+        <img class="card" src="./assets/anim-lowpoly/lowpoly-10.jpg" style="object-position: center 40%" alt="Low-poly pink mountains reflected in calm water" loading="lazy" />
+        <img class="card" src="./assets/anim-lowpoly/lowpoly-11.jpg" style="object-position: center 60%" alt="A low-poly log cabin on a floating island" loading="lazy" />
+        <img class="card" src="./assets/anim-lowpoly/lowpoly-12.jpg" alt="A low-poly autumn birch forest in gold light" loading="lazy" />
+        <img class="card" src="./assets/anim-lowpoly/lowpoly-13.jpg" style="object-position: center 60%" alt="A low-poly pine forest with a path" loading="lazy" />
+        <img class="card" src="./assets/anim-lowpoly/lowpoly-14.jpg" style="object-position: center 65%" alt="A low-poly purple range under a coral sun" loading="lazy" />
       </div>
     </div>
 
     <div class="wrap">
       <div class="stage-foot">
-        <button type="button" class="motion-pause band-pause" aria-pressed="false"><svg viewBox="0 0 12 12" aria-hidden="true"><rect x="2" y="1" width="3" height="10" rx="1" /><rect x="7" y="1" width="3" height="10" rx="1" /></svg>Pause the band</button>
+        <button type="button" class="motion-pause" id="band-pause" aria-label="Pause the band"></button>
       </div>
 
       <article class="demo" id="gallery-backstage">
         <div class="demo-head">
           <h3>Windowed ring</h3>
-          <p class="kui-contract"><code>data-kui="carousel-3d plane:screen radius:900px spin:40s hover:none target:.card pause:.backstage-pause lightbox:true"</code><button type="button" class="kui-show-code-toggle" data-show-code-target="backstage-demo">Show code</button></p>
+          <p class="kui-contract"><code>data-kui="carousel-3d plane:screen radius:900px spin:40s hover:none target:img pause:#backstage-pause lightbox:true"</code><button type="button" class="kui-show-code-toggle" data-show-code-target="backstage-demo">Show code</button></p>
         </div>
         <div class="stage backstage" id="backstage-demo">
-          <div class="backstage-ring" aria-label="Forty-eight pastel dreamscapes on a large clipped ring" data-kui="carousel-3d plane:screen radius:900px spin:40s hover:none target:.card pause:.backstage-pause lightbox:true">
-            <figure class="card"><img src="./assets/pastel-surreal/pastel-16.jpg" alt="A pink room with a window onto clouds, cushions on the sill" loading="lazy" draggable="false" /></figure>
-            <figure class="card"><img src="./assets/pastel-surreal/pastel-17.jpg" alt="A pale sphere on a blue striped block, a lone figure on the white dune" loading="lazy" draggable="false" /></figure>
-            <figure class="card"><img src="./assets/pastel-surreal/pastel-18.jpg" alt="A red-pink desert with a giant pearl sphere" loading="lazy" draggable="false" /></figure>
-            <figure class="card"><img src="./assets/pastel-surreal/pastel-19.jpg" alt="Pastel arches and floating spheres" loading="lazy" draggable="false" /></figure>
-            <figure class="card"><img src="./assets/pastel-surreal/pastel-20.jpg" alt="A figure with a screen for a head on a white staircase, pink doors around" loading="lazy" draggable="false" /></figure>
-            <figure class="card"><img src="./assets/pastel-surreal/pastel-21.jpg" alt="A square pool of sky set into pink clouds" loading="lazy" draggable="false" /></figure>
-            <figure class="card"><img src="./assets/pastel-surreal/pastel-22.jpg" alt="A woman in a pink coat among pink flora, a red bird on her shoulder" loading="lazy" draggable="false" /></figure>
-            <figure class="card"><img src="./assets/pastel-surreal/pastel-23.jpg" alt="Pink flower hills with a small camper van" loading="lazy" draggable="false" /></figure>
-            <figure class="card"><img src="./assets/pastel-surreal/pastel-24.jpg" alt="A glass arch standing in a lavender field" loading="lazy" draggable="false" /></figure>
-            <figure class="card"><img src="./assets/pastel-surreal/pastel-25.jpg" alt="Pale blue and white architecture with a sphere above still water" loading="lazy" draggable="false" /></figure>
-            <figure class="card"><img src="./assets/pastel-surreal/pastel-26.jpg" alt="Pink stairs between pink walls, a chrome ball at the foot" loading="lazy" draggable="false" /></figure>
-            <figure class="card"><img src="./assets/pastel-surreal/pastel-27.jpg" alt="A doorframe standing in the sea at dusk, spheres floating nearby" loading="lazy" draggable="false" /></figure>
-            <figure class="card"><img src="./assets/pastel-surreal/pastel-28.jpg" alt="A glass cube holding a peach cloud in a sunset desert" loading="lazy" draggable="false" /></figure>
-            <figure class="card"><img src="./assets/pastel-surreal/pastel-29.jpg" alt="A blue house with a glowing doorway at twilight" loading="lazy" draggable="false" /></figure>
-            <figure class="card"><img src="./assets/pastel-surreal/pastel-30.jpg" alt="Pastel clouds and pink spheres above still water" loading="lazy" draggable="false" /></figure>
-            <figure class="card"><img src="./assets/pastel-surreal/pastel-31.jpg" alt="A giant pink sphere over clouds, a tiny figure below" loading="lazy" draggable="false" /></figure>
-            <figure class="card"><img src="./assets/pastel-surreal/pastel-32.jpg" alt="White arches with a single blue chair" loading="lazy" draggable="false" /></figure>
-            <figure class="card"><img src="./assets/pastel-surreal/pastel-33.jpg" alt="Pastel sculpted rocks with pink blossoms" loading="lazy" draggable="false" /></figure>
-            <figure class="card"><img src="./assets/pastel-surreal/pastel-34.jpg" alt="A glowing door standing in lavender water" loading="lazy" draggable="false" /></figure>
-            <figure class="card"><img src="./assets/pastel-surreal/pastel-36.jpg" alt="Pink balloons on a pale plain" loading="lazy" draggable="false" /></figure>
-            <figure class="card"><img src="./assets/pastel-surreal/pastel-37.jpg" alt="A small boat on pink water between pale walls" loading="lazy" draggable="false" /></figure>
-            <figure class="card"><img src="./assets/pastel-surreal/pastel-38.jpg" alt="A yellow sphere and lavender plants on a blue plinth" loading="lazy" draggable="false" /></figure>
-            <figure class="card"><img src="./assets/pastel-surreal/pastel-40.jpg" alt="A swing hanging in pink clouds" loading="lazy" draggable="false" /></figure>
-            <figure class="card"><img src="./assets/pastel-surreal/pastel-41.jpg" alt="A pink sofa floating on calm water" loading="lazy" draggable="false" /></figure>
-            <figure class="card"><img src="./assets/pastel-surreal/pastel-42.jpg" alt="Pink arches and a round window above a flower garden" loading="lazy" draggable="false" /></figure>
-            <figure class="card"><img src="./assets/pastel-surreal/pastel-43.jpg" alt="Chrome spheres resting in clouds" loading="lazy" draggable="false" /></figure>
-            <figure class="card"><img src="./assets/pastel-surreal/pastel-44.jpg" alt="A pink room with a sofa and a wall open to blue sky" loading="lazy" draggable="false" /></figure>
-            <figure class="card"><img src="./assets/pastel-surreal/pastel-45.jpg" alt="Pale stairs reflected in water among clouds" loading="lazy" draggable="false" /></figure>
-            <figure class="card"><img src="./assets/pastel-surreal/pastel-46.jpg" alt="Pink crystal towers reflected in still water" loading="lazy" draggable="false" /></figure>
-            <figure class="card"><img src="./assets/pastel-surreal/pastel-47.jpg" alt="A figure on a ladder pruning a tree shaped like a cloud" loading="lazy" draggable="false" /></figure>
-            <figure class="card"><img src="./assets/pastel-surreal/pastel-48.jpg" alt="A swing over lavender clouds" loading="lazy" draggable="false" /></figure>
-            <figure class="card"><img src="./assets/pastel-surreal/pastel-50.jpg" alt="A table with a single rose above the clouds" loading="lazy" draggable="false" /></figure>
-            <figure class="card"><img src="./assets/pastel-surreal/pastel-52.jpg" alt="An arched niche holding one small cloud" loading="lazy" draggable="false" /></figure>
-            <figure class="card"><img src="./assets/pastel-surreal/pastel-53.jpg" alt="A pink train riding through clouds under a balloon" loading="lazy" draggable="false" /></figure>
-            <figure class="card"><img src="./assets/pastel-surreal/pastel-54.jpg" alt="Two chairs and a bouquet in the clouds" loading="lazy" draggable="false" /></figure>
-            <figure class="card"><img src="./assets/pastel-surreal/pastel-55.jpg" alt="Green hills with pink clouds" loading="lazy" draggable="false" /></figure>
-            <figure class="card"><img src="./assets/pastel-surreal/pastel-57.jpg" alt="A mirror disc standing in a pink desert" loading="lazy" draggable="false" /></figure>
-            <figure class="card"><img src="./assets/pastel-surreal/pastel-59.jpg" alt="Pastel spheres and balloons floating in the air" loading="lazy" draggable="false" /></figure>
-            <figure class="card"><img src="./assets/pastel-surreal/pastel-60.jpg" alt="A pink arched house with stairs and a tree" loading="lazy" draggable="false" /></figure>
-            <figure class="card"><img src="./assets/pastel-surreal/pastel-61.jpg" alt="A tennis court among clouds, pink steps at its end" loading="lazy" draggable="false" /></figure>
-            <figure class="card"><img src="./assets/pastel-surreal/pastel-62.jpg" alt="An arch with a yellow sphere over blue water" loading="lazy" draggable="false" /></figure>
-            <figure class="card"><img src="./assets/pastel-surreal/pastel-63.jpg" alt="A white arch in a field of wheat" loading="lazy" draggable="false" /></figure>
-            <figure class="card"><img src="./assets/pastel-surreal/pastel-64.jpg" alt="A mossy doorframe opening onto a pink cloud" loading="lazy" draggable="false" /></figure>
-            <figure class="card"><img src="./assets/pastel-surreal/pastel-65.jpg" alt="Stairs leading up to a glass sphere in the desert" loading="lazy" draggable="false" /></figure>
-            <figure class="card"><img src="./assets/pastel-surreal/pastel-66.jpg" alt="Lavender spheres and stairs" loading="lazy" draggable="false" /></figure>
-            <figure class="card"><img src="./assets/pastel-surreal/pastel-67.jpg" alt="A planet hanging over a pink desert" loading="lazy" draggable="false" /></figure>
-            <figure class="card"><img src="./assets/pastel-surreal/pastel-68.jpg" alt="A mirror ring among violet mountains" loading="lazy" draggable="false" /></figure>
-            <figure class="card"><img src="./assets/pastel-surreal/pastel-69.jpg" alt="A red arch, a green wall and a lone cloud" loading="lazy" draggable="false" /></figure>
+          <div class="backstage-ring" aria-label="Forty-eight pastel dreamscapes on a large clipped ring" data-kui="carousel-3d plane:screen radius:900px spin:40s hover:none target:img pause:#backstage-pause lightbox:true">
+            <img class="card" src="./assets/pastel-surreal/pastel-16.jpg" alt="A pink room with a window onto clouds, cushions on the sill" loading="lazy" />
+            <img class="card" src="./assets/pastel-surreal/pastel-17.jpg" alt="A pale sphere on a blue striped block, a lone figure on the white dune" loading="lazy" />
+            <img class="card" src="./assets/pastel-surreal/pastel-18.jpg" alt="A red-pink desert with a giant pearl sphere" loading="lazy" />
+            <img class="card" src="./assets/pastel-surreal/pastel-19.jpg" alt="Pastel arches and floating spheres" loading="lazy" />
+            <img class="card" src="./assets/pastel-surreal/pastel-20.jpg" alt="A figure with a screen for a head on a white staircase, pink doors around" loading="lazy" />
+            <img class="card" src="./assets/pastel-surreal/pastel-21.jpg" alt="A square pool of sky set into pink clouds" loading="lazy" />
+            <img class="card" src="./assets/pastel-surreal/pastel-22.jpg" alt="A woman in a pink coat among pink flora, a red bird on her shoulder" loading="lazy" />
+            <img class="card" src="./assets/pastel-surreal/pastel-23.jpg" alt="Pink flower hills with a small camper van" loading="lazy" />
+            <img class="card" src="./assets/pastel-surreal/pastel-24.jpg" alt="A glass arch standing in a lavender field" loading="lazy" />
+            <img class="card" src="./assets/pastel-surreal/pastel-25.jpg" alt="Pale blue and white architecture with a sphere above still water" loading="lazy" />
+            <img class="card" src="./assets/pastel-surreal/pastel-26.jpg" alt="Pink stairs between pink walls, a chrome ball at the foot" loading="lazy" />
+            <img class="card" src="./assets/pastel-surreal/pastel-27.jpg" alt="A doorframe standing in the sea at dusk, spheres floating nearby" loading="lazy" />
+            <img class="card" src="./assets/pastel-surreal/pastel-28.jpg" alt="A glass cube holding a peach cloud in a sunset desert" loading="lazy" />
+            <img class="card" src="./assets/pastel-surreal/pastel-29.jpg" alt="A blue house with a glowing doorway at twilight" loading="lazy" />
+            <img class="card" src="./assets/pastel-surreal/pastel-30.jpg" alt="Pastel clouds and pink spheres above still water" loading="lazy" />
+            <img class="card" src="./assets/pastel-surreal/pastel-31.jpg" alt="A giant pink sphere over clouds, a tiny figure below" loading="lazy" />
+            <img class="card" src="./assets/pastel-surreal/pastel-32.jpg" alt="White arches with a single blue chair" loading="lazy" />
+            <img class="card" src="./assets/pastel-surreal/pastel-33.jpg" alt="Pastel sculpted rocks with pink blossoms" loading="lazy" />
+            <img class="card" src="./assets/pastel-surreal/pastel-34.jpg" alt="A glowing door standing in lavender water" loading="lazy" />
+            <img class="card" src="./assets/pastel-surreal/pastel-36.jpg" alt="Pink balloons on a pale plain" loading="lazy" />
+            <img class="card" src="./assets/pastel-surreal/pastel-37.jpg" alt="A small boat on pink water between pale walls" loading="lazy" />
+            <img class="card" src="./assets/pastel-surreal/pastel-38.jpg" alt="A yellow sphere and lavender plants on a blue plinth" loading="lazy" />
+            <img class="card" src="./assets/pastel-surreal/pastel-40.jpg" alt="A swing hanging in pink clouds" loading="lazy" />
+            <img class="card" src="./assets/pastel-surreal/pastel-41.jpg" alt="A pink sofa floating on calm water" loading="lazy" />
+            <img class="card" src="./assets/pastel-surreal/pastel-42.jpg" alt="Pink arches and a round window above a flower garden" loading="lazy" />
+            <img class="card" src="./assets/pastel-surreal/pastel-43.jpg" alt="Chrome spheres resting in clouds" loading="lazy" />
+            <img class="card" src="./assets/pastel-surreal/pastel-44.jpg" alt="A pink room with a sofa and a wall open to blue sky" loading="lazy" />
+            <img class="card" src="./assets/pastel-surreal/pastel-45.jpg" alt="Pale stairs reflected in water among clouds" loading="lazy" />
+            <img class="card" src="./assets/pastel-surreal/pastel-46.jpg" alt="Pink crystal towers reflected in still water" loading="lazy" />
+            <img class="card" src="./assets/pastel-surreal/pastel-47.jpg" alt="A figure on a ladder pruning a tree shaped like a cloud" loading="lazy" />
+            <img class="card" src="./assets/pastel-surreal/pastel-48.jpg" alt="A swing over lavender clouds" loading="lazy" />
+            <img class="card" src="./assets/pastel-surreal/pastel-50.jpg" alt="A table with a single rose above the clouds" loading="lazy" />
+            <img class="card" src="./assets/pastel-surreal/pastel-52.jpg" alt="An arched niche holding one small cloud" loading="lazy" />
+            <img class="card" src="./assets/pastel-surreal/pastel-53.jpg" alt="A pink train riding through clouds under a balloon" loading="lazy" />
+            <img class="card" src="./assets/pastel-surreal/pastel-54.jpg" alt="Two chairs and a bouquet in the clouds" loading="lazy" />
+            <img class="card" src="./assets/pastel-surreal/pastel-55.jpg" alt="Green hills with pink clouds" loading="lazy" />
+            <img class="card" src="./assets/pastel-surreal/pastel-57.jpg" alt="A mirror disc standing in a pink desert" loading="lazy" />
+            <img class="card" src="./assets/pastel-surreal/pastel-59.jpg" alt="Pastel spheres and balloons floating in the air" loading="lazy" />
+            <img class="card" src="./assets/pastel-surreal/pastel-60.jpg" alt="A pink arched house with stairs and a tree" loading="lazy" />
+            <img class="card" src="./assets/pastel-surreal/pastel-61.jpg" alt="A tennis court among clouds, pink steps at its end" loading="lazy" />
+            <img class="card" src="./assets/pastel-surreal/pastel-62.jpg" alt="An arch with a yellow sphere over blue water" loading="lazy" />
+            <img class="card" src="./assets/pastel-surreal/pastel-63.jpg" alt="A white arch in a field of wheat" loading="lazy" />
+            <img class="card" src="./assets/pastel-surreal/pastel-64.jpg" alt="A mossy doorframe opening onto a pink cloud" loading="lazy" />
+            <img class="card" src="./assets/pastel-surreal/pastel-65.jpg" alt="Stairs leading up to a glass sphere in the desert" loading="lazy" />
+            <img class="card" src="./assets/pastel-surreal/pastel-66.jpg" alt="Lavender spheres and stairs" loading="lazy" />
+            <img class="card" src="./assets/pastel-surreal/pastel-67.jpg" alt="A planet hanging over a pink desert" loading="lazy" />
+            <img class="card" src="./assets/pastel-surreal/pastel-68.jpg" alt="A mirror ring among violet mountains" loading="lazy" />
+            <img class="card" src="./assets/pastel-surreal/pastel-69.jpg" alt="A red arch, a green wall and a lone cloud" loading="lazy" />
           </div>
         </div>
         <div class="stage-foot">
-          <button type="button" class="motion-pause backstage-pause" aria-pressed="false"><svg viewBox="0 0 12 12" aria-hidden="true"><rect x="2" y="1" width="3" height="10" rx="1" /><rect x="7" y="1" width="3" height="10" rx="1" /></svg>Pause the ring</button>
+          <button type="button" class="motion-pause" id="backstage-pause" aria-label="Pause the ring"></button>
         </div>
       </article>
 
       <article class="demo" id="carousel-orbit">
         <div class="demo-head">
           <h3>Orbit</h3>
-          <p class="kui-contract"><code>data-kui="carousel-orbit spin:60s hover:none target:.card radius:300px pause:.orbit-pause lightbox:true"</code><button type="button" class="kui-show-code-toggle" data-show-code-target="orbit-demo">Show code</button></p>
+          <p class="kui-contract"><code>data-kui="carousel-orbit spin:60s hover:none target:img radius:300px pause:#orbit-pause lightbox:true"</code><button type="button" class="kui-show-code-toggle" data-show-code-target="orbit-demo">Show code</button></p>
         </div>
         <div class="stage orbit-stage">
-          <div class="orbit" id="orbit-demo" aria-label="Material spheres, in orbit" data-kui="carousel-orbit spin:60s hover:none target:.card radius:300px pause:.orbit-pause lightbox:true">
+          <div class="orbit" id="orbit-demo" aria-label="Material spheres, in orbit" data-kui="carousel-orbit spin:60s hover:none target:img radius:300px pause:#orbit-pause lightbox:true">
             <p class="orbit-word">ORBIT</p>
-            <figure class="card"><img src="./assets/carousels/orbit/chrome.webp" alt="A sphere of liquid chrome" loading="lazy" draggable="false" /></figure>
-            <figure class="card"><img src="./assets/carousels/orbit/dunes.webp" alt="A sphere of rippled sand dunes" loading="lazy" draggable="false" /></figure>
-            <figure class="card"><img src="./assets/carousels/orbit/glass.webp" alt="A frosted glass sphere with a warm glow inside" loading="lazy" draggable="false" /></figure>
-            <figure class="card"><img src="./assets/carousels/orbit/ice.webp" alt="A sphere of cracked blue ice" loading="lazy" draggable="false" /></figure>
-            <figure class="card"><img src="./assets/carousels/orbit/jade.webp" alt="A polished green jade sphere" loading="lazy" draggable="false" /></figure>
-            <figure class="card"><img src="./assets/carousels/orbit/lava.webp" alt="A black sphere split by glowing lava" loading="lazy" draggable="false" /></figure>
-            <figure class="card"><img src="./assets/carousels/orbit/marble.webp" alt="A white marble sphere veined with gold" loading="lazy" draggable="false" /></figure>
-            <figure class="card"><img src="./assets/carousels/orbit/moss.webp" alt="A dark sphere covered in moss" loading="lazy" draggable="false" /></figure>
-            <figure class="card"><img src="./assets/carousels/orbit/opal.webp" alt="An opal sphere flashing red and green" loading="lazy" draggable="false" /></figure>
-            <figure class="card"><img src="./assets/carousels/orbit/porcelain.webp" alt="A blue and white porcelain sphere painted with mountains" loading="lazy" draggable="false" /></figure>
+            <img class="card" src="./assets/carousels/orbit/chrome.webp" alt="A sphere of liquid chrome" loading="lazy" />
+            <img class="card" src="./assets/carousels/orbit/dunes.webp" alt="A sphere of rippled sand dunes" loading="lazy" />
+            <img class="card" src="./assets/carousels/orbit/glass.webp" alt="A frosted glass sphere with a warm glow inside" loading="lazy" />
+            <img class="card" src="./assets/carousels/orbit/ice.webp" alt="A sphere of cracked blue ice" loading="lazy" />
+            <img class="card" src="./assets/carousels/orbit/jade.webp" alt="A polished green jade sphere" loading="lazy" />
+            <img class="card" src="./assets/carousels/orbit/lava.webp" alt="A black sphere split by glowing lava" loading="lazy" />
+            <img class="card" src="./assets/carousels/orbit/marble.webp" alt="A white marble sphere veined with gold" loading="lazy" />
+            <img class="card" src="./assets/carousels/orbit/moss.webp" alt="A dark sphere covered in moss" loading="lazy" />
+            <img class="card" src="./assets/carousels/orbit/opal.webp" alt="An opal sphere flashing red and green" loading="lazy" />
+            <img class="card" src="./assets/carousels/orbit/porcelain.webp" alt="A blue and white porcelain sphere painted with mountains" loading="lazy" />
           </div>
           <div class="stage-foot">
-            <button type="button" class="motion-pause orbit-pause" aria-pressed="false"><svg viewBox="0 0 12 12" aria-hidden="true"><rect x="2" y="1" width="3" height="10" rx="1" /><rect x="7" y="1" width="3" height="10" rx="1" /></svg>Pause the orbit</button>
+            <button type="button" class="motion-pause" id="orbit-pause" aria-label="Pause the orbit"></button>
           </div>
         </div>
       </article>
@@ -674,25 +662,25 @@
       <article class="demo" id="gallery-helix">
         <div class="demo-head">
           <h3>Helix</h3>
-          <p class="kui-contract"><code>data-kui="carousel-3d shape:helix rise:32px arc:540deg radius:240px spin:30s hover:none target:.card pause:.helix-pause lightbox:true"</code><button type="button" class="kui-show-code-toggle" data-show-code-target="helix-demo">Show code</button></p>
+          <p class="kui-contract"><code>data-kui="carousel-3d shape:helix rise:32px arc:540deg radius:240px spin:30s hover:none target:img pause:#helix-pause lightbox:true"</code><button type="button" class="kui-show-code-toggle" data-show-code-target="helix-demo">Show code</button></p>
         </div>
         <div class="stage">
-          <div class="helix" id="helix-demo" aria-label="Pop-art comic halftone portraits, on a helix" data-kui="carousel-3d shape:helix rise:32px arc:540deg radius:240px spin:30s hover:none target:.card pause:.helix-pause lightbox:true">
-            <figure class="card"><img src="./assets/anim-comic/comic-01.jpg" alt="Pop-art faces cut into four colour strips, halftone dots over each" loading="lazy" draggable="false" /></figure>
-            <figure class="card"><img src="./assets/anim-comic/comic-02.jpg" alt="A man looking up against a yellow starburst on hot pink" loading="lazy" draggable="false" /></figure>
-            <figure class="card"><img src="./assets/anim-comic/comic-03.jpg" alt="A blue-toned pop-art face in profile with wide eyes" loading="lazy" draggable="false" /></figure>
-            <figure class="card"><img src="./assets/anim-comic/comic-04.jpg" alt="A square-jawed man in a blue shirt on a yellow and red ground" loading="lazy" draggable="false" /></figure>
-            <figure class="card"><img src="./assets/anim-comic/comic-05.jpg" alt="A wide-eyed woman with a brown bouffant, mouth open in surprise" loading="lazy" draggable="false" /></figure>
-            <figure class="card"><img src="./assets/anim-comic/comic-06.jpg" alt="A blonde woman with a hand to her cheek and a WOW! burst" loading="lazy" draggable="false" /></figure>
-            <figure class="card"><img src="./assets/anim-comic/comic-07.jpg" alt="A close-up red halftone face with one wide eye, shouting" loading="lazy" draggable="false" /></figure>
-            <figure class="card"><img src="./assets/anim-comic/comic-08.jpg" alt="A dark-haired woman with red lips among blank speech bubbles" loading="lazy" draggable="false" /></figure>
-            <figure class="card"><img src="./assets/anim-comic/comic-09.jpg" alt="A pink-haired woman flashing a peace sign under a BOOM! burst" loading="lazy" draggable="false" /></figure>
-            <figure class="card"><img src="./assets/anim-comic/comic-10.jpg" alt="A woman's face split pink and cyan, lips open in shock" loading="lazy" draggable="false" /></figure>
-            <figure class="card"><img src="./assets/anim-comic/comic-11.jpg" alt="A black-and-yellow screaming face on a yellow poster" loading="lazy" draggable="false" /></figure>
-            <figure class="card"><img src="./assets/anim-comic/comic-12.jpg" alt="A halftone close-up of a car wheel in red and blue" loading="lazy" draggable="false" /></figure>
+          <div class="helix" id="helix-demo" aria-label="Pop-art comic halftone portraits, on a helix" data-kui="carousel-3d shape:helix rise:32px arc:540deg radius:240px spin:30s hover:none target:img pause:#helix-pause lightbox:true">
+            <img class="card" src="./assets/anim-comic/comic-01.jpg" alt="Pop-art faces cut into four colour strips, halftone dots over each" loading="lazy" />
+            <img class="card" src="./assets/anim-comic/comic-02.jpg" alt="A man looking up against a yellow starburst on hot pink" loading="lazy" />
+            <img class="card" src="./assets/anim-comic/comic-03.jpg" alt="A blue-toned pop-art face in profile with wide eyes" loading="lazy" />
+            <img class="card" src="./assets/anim-comic/comic-04.jpg" alt="A square-jawed man in a blue shirt on a yellow and red ground" loading="lazy" />
+            <img class="card" src="./assets/anim-comic/comic-05.jpg" alt="A wide-eyed woman with a brown bouffant, mouth open in surprise" loading="lazy" />
+            <img class="card" src="./assets/anim-comic/comic-06.jpg" alt="A blonde woman with a hand to her cheek and a WOW! burst" loading="lazy" />
+            <img class="card" src="./assets/anim-comic/comic-07.jpg" alt="A close-up red halftone face with one wide eye, shouting" loading="lazy" />
+            <img class="card" src="./assets/anim-comic/comic-08.jpg" alt="A dark-haired woman with red lips among blank speech bubbles" loading="lazy" />
+            <img class="card" src="./assets/anim-comic/comic-09.jpg" alt="A pink-haired woman flashing a peace sign under a BOOM! burst" loading="lazy" />
+            <img class="card" src="./assets/anim-comic/comic-10.jpg" alt="A woman's face split pink and cyan, lips open in shock" loading="lazy" />
+            <img class="card" src="./assets/anim-comic/comic-11.jpg" alt="A black-and-yellow screaming face on a yellow poster" loading="lazy" />
+            <img class="card" src="./assets/anim-comic/comic-12.jpg" alt="A halftone close-up of a car wheel in red and blue" loading="lazy" />
           </div>
           <div class="stage-foot">
-            <button type="button" class="motion-pause helix-pause" aria-pressed="false"><svg viewBox="0 0 12 12" aria-hidden="true"><rect x="2" y="1" width="3" height="10" rx="1" /><rect x="7" y="1" width="3" height="10" rx="1" /></svg>Pause the helix</button>
+            <button type="button" class="motion-pause" id="helix-pause" aria-label="Pause the helix"></button>
           </div>
         </div>
       </article>
@@ -700,25 +688,25 @@
       <article class="demo" id="gallery-drum">
         <div class="demo-head">
           <h3>Drum</h3>
-          <p class="kui-contract"><code>data-kui="carousel-3d axis:x tilt:0deg spin:30s hover:none pause:.drum-pause target:.card lightbox:true"</code><button type="button" class="kui-show-code-toggle" data-show-code-target="drum-demo">Show code</button></p>
+          <p class="kui-contract"><code>data-kui="carousel-3d axis:x tilt:0deg spin:30s hover:none pause:#drum-pause target:img lightbox:true"</code><button type="button" class="kui-show-code-toggle" data-show-code-target="drum-demo">Show code</button></p>
         </div>
         <div class="stage">
-          <div class="drum" id="drum-demo" aria-label="Candy-coloured buildings, on a drum" data-kui="carousel-3d axis:x tilt:0deg spin:30s hover:none pause:.drum-pause target:.card lightbox:true">
-            <figure class="card"><img src="./assets/candy-architecture/candy-16.jpg" style="object-position: center 90%" alt="A pink terrace with an orange door, a potted tree and wide steps under cumulus" loading="lazy" draggable="false" /></figure>
-            <figure class="card"><img src="./assets/candy-architecture/candy-17.jpg" style="object-position: center 85%" alt="Pale pink and lilac walls framing a bright sky of clouds" loading="lazy" draggable="false" /></figure>
-            <figure class="card"><img src="./assets/candy-architecture/candy-18.jpg" style="object-position: center 59%" alt="A mint and powder-blue building with a curved canopy and a yellow bench" loading="lazy" draggable="false" /></figure>
-            <figure class="card"><img src="./assets/candy-architecture/candy-19.jpg" alt="White sculpted forms curving down to a beach, two people walking" loading="lazy" draggable="false" /></figure>
-            <figure class="card"><img src="./assets/candy-architecture/candy-20.jpg" style="object-position: center 70%" alt="A pink shopfront with a red awning on an empty street" loading="lazy" draggable="false" /></figure>
-            <figure class="card"><img src="./assets/candy-architecture/candy-22.jpg" style="object-position: center 40%" alt="A pink cloud shaped like a skyscraper" loading="lazy" draggable="false" /></figure>
-            <figure class="card"><img src="./assets/candy-architecture/candy-24.jpg" style="object-position: center 76%" alt="A pastel street of candy-coloured houses under billowing clouds" loading="lazy" draggable="false" /></figure>
-            <figure class="card"><img src="./assets/candy-architecture/candy-26.jpg" alt="A pale yellow balcony corridor, a black dog and small pastel houses" loading="lazy" draggable="false" /></figure>
-            <figure class="card"><img src="./assets/candy-architecture/candy-27.jpg" style="object-position: center 67%" alt="An ice-cream-cone building with a cat curled on its scoop" loading="lazy" draggable="false" /></figure>
-            <figure class="card"><img src="./assets/candy-architecture/candy-29.jpg" style="object-position: center 59%" alt="A white and pink staircase beside an arched teal door" loading="lazy" draggable="false" /></figure>
-            <figure class="card"><img src="./assets/candy-architecture/candy-33.jpg" alt="A pink concrete terrace opening onto a turquoise sea" loading="lazy" draggable="false" /></figure>
-            <figure class="card"><img src="./assets/candy-architecture/candy-41.jpg" style="object-position: center 67%" alt="A pink arched house with a teal door, white chairs and a cactus" loading="lazy" draggable="false" /></figure>
+          <div class="drum" id="drum-demo" aria-label="Candy-coloured buildings, on a drum" data-kui="carousel-3d axis:x tilt:0deg spin:30s hover:none pause:#drum-pause target:img lightbox:true">
+            <img class="card" src="./assets/candy-architecture/candy-16.jpg" style="object-position: center 90%" alt="A pink terrace with an orange door, a potted tree and wide steps under cumulus" loading="lazy" />
+            <img class="card" src="./assets/candy-architecture/candy-17.jpg" style="object-position: center 85%" alt="Pale pink and lilac walls framing a bright sky of clouds" loading="lazy" />
+            <img class="card" src="./assets/candy-architecture/candy-18.jpg" style="object-position: center 59%" alt="A mint and powder-blue building with a curved canopy and a yellow bench" loading="lazy" />
+            <img class="card" src="./assets/candy-architecture/candy-19.jpg" alt="White sculpted forms curving down to a beach, two people walking" loading="lazy" />
+            <img class="card" src="./assets/candy-architecture/candy-20.jpg" style="object-position: center 70%" alt="A pink shopfront with a red awning on an empty street" loading="lazy" />
+            <img class="card" src="./assets/candy-architecture/candy-22.jpg" style="object-position: center 40%" alt="A pink cloud shaped like a skyscraper" loading="lazy" />
+            <img class="card" src="./assets/candy-architecture/candy-24.jpg" style="object-position: center 76%" alt="A pastel street of candy-coloured houses under billowing clouds" loading="lazy" />
+            <img class="card" src="./assets/candy-architecture/candy-26.jpg" alt="A pale yellow balcony corridor, a black dog and small pastel houses" loading="lazy" />
+            <img class="card" src="./assets/candy-architecture/candy-27.jpg" style="object-position: center 67%" alt="An ice-cream-cone building with a cat curled on its scoop" loading="lazy" />
+            <img class="card" src="./assets/candy-architecture/candy-29.jpg" style="object-position: center 59%" alt="A white and pink staircase beside an arched teal door" loading="lazy" />
+            <img class="card" src="./assets/candy-architecture/candy-33.jpg" alt="A pink concrete terrace opening onto a turquoise sea" loading="lazy" />
+            <img class="card" src="./assets/candy-architecture/candy-41.jpg" style="object-position: center 67%" alt="A pink arched house with a teal door, white chairs and a cactus" loading="lazy" />
           </div>
           <div class="stage-foot">
-            <button type="button" class="motion-pause drum-pause" aria-pressed="false"><svg viewBox="0 0 12 12" aria-hidden="true"><rect x="2" y="1" width="3" height="10" rx="1" /><rect x="7" y="1" width="3" height="10" rx="1" /></svg>Pause the drum</button>
+            <button type="button" class="motion-pause" id="drum-pause" aria-label="Pause the drum"></button>
           </div>
         </div>
       </article>
@@ -726,41 +714,41 @@
       <article class="demo" id="gallery-sphere">
         <div class="demo-head">
           <h3>Sphere</h3>
-          <p class="kui-contract"><code>data-kui="carousel-3d shape:sphere gap:48px spin:30s hover:none target:.card pause:.sphere-pause lightbox:true"</code><button type="button" class="kui-show-code-toggle" data-show-code-target="sphere-demo">Show code</button></p>
+          <p class="kui-contract"><code>data-kui="carousel-3d shape:sphere gap:48px spin:30s hover:none target:img pause:#sphere-pause lightbox:true"</code><button type="button" class="kui-show-code-toggle" data-show-code-target="sphere-demo">Show code</button></p>
         </div>
         <div class="stage spheres" id="sphere-demo">
           <div class="sphere-cell">
-            <div class="sphere" aria-label="Portraits, on a spinning sphere" data-kui="carousel-3d shape:sphere gap:48px spin:30s hover:none target:.card pause:.sphere-pause lightbox:true">
-              <figure class="card"><img src="./assets/modeling/modeling_01.jpg" alt="Silver-haired woman, eyes covered by a red satin blindfold" loading="lazy" draggable="false" /></figure>
-              <figure class="card"><img src="./assets/modeling/modeling_03.jpg" alt="Gold-lit portrait with round sunglasses" loading="lazy" draggable="false" /></figure>
-              <figure class="card"><img src="./assets/modeling/modeling_04.jpg" alt="Red fabric swept across the face, red lips" loading="lazy" draggable="false" /></figure>
-              <figure class="card"><img src="./assets/modeling/modeling_06.jpg" alt="Black-and-white beauty close-up" loading="lazy" draggable="false" /></figure>
-              <figure class="card"><img src="./assets/modeling/modeling_08.jpg" alt="Orange-tinted glasses and a glossy orange jacket" loading="lazy" draggable="false" /></figure>
-              <figure class="card"><img src="./assets/modeling/modeling_10.jpg" alt="Portrait dripping in glossy pink paint" loading="lazy" draggable="false" /></figure>
-              <figure class="card"><img src="./assets/modeling/modeling_11.jpg" alt="Blue uniform, a giant butterfly over the eyes" loading="lazy" draggable="false" /></figure>
-              <figure class="card"><img src="./assets/modeling/modeling_13.jpg" alt="Black and yellow check polo-neck on a yellow ground" loading="lazy" draggable="false" /></figure>
-              <figure class="card"><img src="./assets/modeling/modeling_15.jpg" alt="Red paint mask and black gloves" loading="lazy" draggable="false" /></figure>
-              <figure class="card"><img src="./assets/modeling/modeling_17.jpg" alt="Black wind-swept fabric over the eyes" loading="lazy" draggable="false" /></figure>
+            <div class="sphere" aria-label="Portraits, on a spinning sphere" data-kui="carousel-3d shape:sphere gap:48px spin:30s hover:none target:img pause:#sphere-pause lightbox:true">
+              <img class="card" src="./assets/modeling/modeling_01.jpg" alt="Silver-haired woman, eyes covered by a red satin blindfold" loading="lazy" />
+              <img class="card" src="./assets/modeling/modeling_03.jpg" alt="Gold-lit portrait with round sunglasses" loading="lazy" />
+              <img class="card" src="./assets/modeling/modeling_04.jpg" alt="Red fabric swept across the face, red lips" loading="lazy" />
+              <img class="card" src="./assets/modeling/modeling_06.jpg" alt="Black-and-white beauty close-up" loading="lazy" />
+              <img class="card" src="./assets/modeling/modeling_08.jpg" alt="Orange-tinted glasses and a glossy orange jacket" loading="lazy" />
+              <img class="card" src="./assets/modeling/modeling_10.jpg" alt="Portrait dripping in glossy pink paint" loading="lazy" />
+              <img class="card" src="./assets/modeling/modeling_11.jpg" alt="Blue uniform, a giant butterfly over the eyes" loading="lazy" />
+              <img class="card" src="./assets/modeling/modeling_13.jpg" alt="Black and yellow check polo-neck on a yellow ground" loading="lazy" />
+              <img class="card" src="./assets/modeling/modeling_15.jpg" alt="Red paint mask and black gloves" loading="lazy" />
+              <img class="card" src="./assets/modeling/modeling_17.jpg" alt="Black wind-swept fabric over the eyes" loading="lazy" />
             </div>
             <p class="ring-label"><b>shape:sphere</b> · one axis</p>
           </div>
           <div class="sphere-cell">
-            <div class="sphere" aria-label="Animated characters, on a sphere you can tumble" data-kui="carousel-3d shape:sphere gap:48px drag-axis:both spin:30s hover:none pause:.sphere-pause target:.card lightbox:true">
-              <figure class="card"><img src="./assets/anim-pixar/pixar-01.jpg" alt="A girl with brown curls in a cream sweater, on gold" loading="lazy" draggable="false" /></figure>
-              <figure class="card"><img src="./assets/anim-pixar/pixar-03.jpg" alt="A boy winking in a navy hoodie, on orange" loading="lazy" draggable="false" /></figure>
-              <figure class="card"><img src="./assets/anim-pixar/pixar-05.jpg" alt="A blue-haired boy in stripes with a raccoon on his shoulder" loading="lazy" draggable="false" /></figure>
-              <figure class="card"><img src="./assets/anim-pixar/pixar-07.jpg" alt="A boy with a scooter, on teal" loading="lazy" draggable="false" /></figure>
-              <figure class="card"><img src="./assets/anim-pixar/pixar-08.jpg" alt="A girl with braids and teal trousers, on black" loading="lazy" draggable="false" /></figure>
-              <figure class="card"><img src="./assets/anim-pixar/pixar-09.jpg" alt="A golden puppy sitting on blue" loading="lazy" draggable="false" /></figure>
-              <figure class="card"><img src="./assets/anim-pixar/pixar-10.jpg" alt="A young man with blond-tipped curls, on blue" loading="lazy" draggable="false" /></figure>
-              <figure class="card"><img src="./assets/anim-pixar/pixar-11.jpg" alt="A boy in a lilac cardigan leaning on a purple wall" loading="lazy" draggable="false" /></figure>
-              <figure class="card"><img src="./assets/anim-pixar/pixar-12.jpg" alt="A girl with long braids standing beside a capybara" loading="lazy" draggable="false" /></figure>
+            <div class="sphere" aria-label="Animated characters, on a sphere you can tumble" data-kui="carousel-3d shape:sphere gap:48px drag-axis:both spin:30s hover:none pause:#sphere-pause target:img lightbox:true">
+              <img class="card" src="./assets/anim-pixar/pixar-01.jpg" alt="A girl with brown curls in a cream sweater, on gold" loading="lazy" />
+              <img class="card" src="./assets/anim-pixar/pixar-03.jpg" alt="A boy winking in a navy hoodie, on orange" loading="lazy" />
+              <img class="card" src="./assets/anim-pixar/pixar-05.jpg" alt="A blue-haired boy in stripes with a raccoon on his shoulder" loading="lazy" />
+              <img class="card" src="./assets/anim-pixar/pixar-07.jpg" alt="A boy with a scooter, on teal" loading="lazy" />
+              <img class="card" src="./assets/anim-pixar/pixar-08.jpg" alt="A girl with braids and teal trousers, on black" loading="lazy" />
+              <img class="card" src="./assets/anim-pixar/pixar-09.jpg" alt="A golden puppy sitting on blue" loading="lazy" />
+              <img class="card" src="./assets/anim-pixar/pixar-10.jpg" alt="A young man with blond-tipped curls, on blue" loading="lazy" />
+              <img class="card" src="./assets/anim-pixar/pixar-11.jpg" alt="A boy in a lilac cardigan leaning on a purple wall" loading="lazy" />
+              <img class="card" src="./assets/anim-pixar/pixar-12.jpg" alt="A girl with long braids standing beside a capybara" loading="lazy" />
             </div>
             <p class="ring-label"><b>drag-axis:both</b> · two axes</p>
           </div>
         </div>
         <div class="stage-foot">
-          <button type="button" class="motion-pause sphere-pause" aria-pressed="false"><svg viewBox="0 0 12 12" aria-hidden="true"><rect x="2" y="1" width="3" height="10" rx="1" /><rect x="7" y="1" width="3" height="10" rx="1" /></svg>Pause the sphere</button>
+          <button type="button" class="motion-pause" id="sphere-pause" aria-label="Pause the sphere"></button>
         </div>
       </article>
 
@@ -773,25 +761,25 @@
         <article class="demo" id="carousel-stack">
           <div class="demo-head">
             <h3>Depth stack</h3>
-            <p class="kui-contract"><code>data-kui="carousel-stack target:.card autoplay:2s hover:none pause:.stack-pause lightbox:true"</code><button type="button" class="kui-show-code-toggle" data-show-code-target="stack-demo">Show code</button></p>
+            <p class="kui-contract"><code>data-kui="carousel-stack target:img autoplay:2s hover:none pause:#stack-pause lightbox:true"</code><button type="button" class="kui-show-code-toggle" data-show-code-target="stack-demo">Show code</button></p>
           </div>
           <div class="stage stack-stage">
-            <div class="plain-stack" id="stack-demo" aria-label="Painted landscapes, stacked" data-kui="carousel-stack target:.card autoplay:2s hover:none pause:.stack-pause lightbox:true">
-              <figure class="card"><img src="./assets/anim-ghibli/ghibli-01.jpg" alt="A lone tree on a green hilltop under a blue sky" loading="lazy" draggable="false" /></figure>
-              <figure class="card"><img src="./assets/anim-ghibli/ghibli-02.jpg" alt="A black cat on a stone bridge over a turquoise stream" loading="lazy" draggable="false" /></figure>
-              <figure class="card"><img src="./assets/anim-ghibli/ghibli-03.jpg" alt="A black cat on a wall above a harbour town and a floating castle" loading="lazy" draggable="false" /></figure>
-              <figure class="card"><img src="./assets/anim-ghibli/ghibli-04.jpg" alt="A pink blossom tree reflected in a mountain lake" loading="lazy" draggable="false" /></figure>
-              <figure class="card"><img src="./assets/anim-ghibli/ghibli-05.jpg" alt="A cherry tree shedding petals by a turquoise lake" loading="lazy" draggable="false" /></figure>
-              <figure class="card"><img src="./assets/anim-ghibli/ghibli-06.jpg" alt="A boy lying on a grassy hill under a big oak tree" loading="lazy" draggable="false" /></figure>
-              <figure class="card"><img src="./assets/anim-ghibli/ghibli-07.jpg" alt="Mossy stone steps climbing through a sunlit forest" loading="lazy" draggable="false" /></figure>
-              <figure class="card"><img src="./assets/anim-ghibli/ghibli-08.jpg" alt="A quiet street between power lines, with a snowy mountain ahead" loading="lazy" draggable="false" /></figure>
-              <figure class="card"><img src="./assets/anim-ghibli/ghibli-09.jpg" alt="A sunset over a green field and a small wooden hut" loading="lazy" draggable="false" /></figure>
-              <figure class="card"><img src="./assets/anim-ghibli/ghibli-10.jpg" alt="A cottage and a swing tree beneath a huge peach-coloured cloud" loading="lazy" draggable="false" /></figure>
-              <figure class="card"><img src="./assets/anim-ghibli/ghibli-11.jpg" alt="A bicycle by a fence on a wet road under green trees" loading="lazy" draggable="false" /></figure>
-              <figure class="card"><img src="./assets/anim-ghibli/ghibli-12.jpg" alt="A mossy torii gate above stone steps in rays of light" loading="lazy" draggable="false" /></figure>
+            <div class="plain-stack" id="stack-demo" aria-label="Painted landscapes, stacked" data-kui="carousel-stack target:img autoplay:2s hover:none pause:#stack-pause lightbox:true">
+              <img class="card" src="./assets/anim-ghibli/ghibli-01.jpg" alt="A lone tree on a green hilltop under a blue sky" loading="lazy" />
+              <img class="card" src="./assets/anim-ghibli/ghibli-02.jpg" alt="A black cat on a stone bridge over a turquoise stream" loading="lazy" />
+              <img class="card" src="./assets/anim-ghibli/ghibli-03.jpg" alt="A black cat on a wall above a harbour town and a floating castle" loading="lazy" />
+              <img class="card" src="./assets/anim-ghibli/ghibli-04.jpg" alt="A pink blossom tree reflected in a mountain lake" loading="lazy" />
+              <img class="card" src="./assets/anim-ghibli/ghibli-05.jpg" alt="A cherry tree shedding petals by a turquoise lake" loading="lazy" />
+              <img class="card" src="./assets/anim-ghibli/ghibli-06.jpg" alt="A boy lying on a grassy hill under a big oak tree" loading="lazy" />
+              <img class="card" src="./assets/anim-ghibli/ghibli-07.jpg" alt="Mossy stone steps climbing through a sunlit forest" loading="lazy" />
+              <img class="card" src="./assets/anim-ghibli/ghibli-08.jpg" alt="A quiet street between power lines, with a snowy mountain ahead" loading="lazy" />
+              <img class="card" src="./assets/anim-ghibli/ghibli-09.jpg" alt="A sunset over a green field and a small wooden hut" loading="lazy" />
+              <img class="card" src="./assets/anim-ghibli/ghibli-10.jpg" alt="A cottage and a swing tree beneath a huge peach-coloured cloud" loading="lazy" />
+              <img class="card" src="./assets/anim-ghibli/ghibli-11.jpg" alt="A bicycle by a fence on a wet road under green trees" loading="lazy" />
+              <img class="card" src="./assets/anim-ghibli/ghibli-12.jpg" alt="A mossy torii gate above stone steps in rays of light" loading="lazy" />
             </div>
             <div class="stage-foot">
-              <button type="button" class="motion-pause stack-pause" aria-pressed="false"><svg viewBox="0 0 12 12" aria-hidden="true"><rect x="2" y="1" width="3" height="10" rx="1" /><rect x="7" y="1" width="3" height="10" rx="1" /></svg>Pause</button>
+              <button type="button" class="motion-pause" id="stack-pause" aria-label="Pause"></button>
             </div>
           </div>
         </article>
@@ -799,33 +787,33 @@
         <article class="demo" id="card-stack">
           <div class="demo-head">
             <h3>Swipe stack</h3>
-            <p class="kui-contract"><code>data-kui="carousel-stack leave:swipe leave-x:260px leave-rotate:18deg rest-rotate:5deg pile:flat travel:auto autoplay:3s hover:none pause:.piles-pause target:.card lightbox:true"</code><button type="button" class="kui-show-code-toggle" data-show-code-target="piles-demo">Show code</button></p>
+            <p class="kui-contract"><code>data-kui="carousel-stack leave:swipe leave-x:260px leave-rotate:18deg rest-rotate:5deg pile:flat travel:auto autoplay:3s hover:none pause:#piles-pause target:img lightbox:true"</code><button type="button" class="kui-show-code-toggle" data-show-code-target="piles-demo">Show code</button></p>
           </div>
           <div class="stage piles" id="piles-demo">
             <div class="pile-cell">
-              <div class="pile" aria-label="Fashion portraits, in a loose pile" data-kui="carousel-stack leave:swipe leave-x:260px leave-rotate:18deg rest-rotate:5deg pile:flat travel:auto autoplay:3s hover:none pause:.piles-pause target:.card lightbox:true">
-                <figure class="card"><img src="./assets/yellow_mc.jpg" alt="Monochrome mustard-gold coat" loading="lazy" draggable="false" /></figure>
-                <figure class="card"><img src="./assets/pink-mc.jpg" alt="Monochrome pink, blowing a bubble" loading="lazy" draggable="false" /></figure>
-                <figure class="card"><img src="./assets/chap.jpg" alt="Man in a tan blazer and cream knit, sunglasses tucked in the collar" loading="lazy" draggable="false" /></figure>
-                <figure class="card"><img src="./assets/orange_visor.jpg" alt="Mirrored visor in orange and blue" loading="lazy" draggable="false" /></figure>
-                <figure class="card"><img src="./assets/autumn_model_finished.jpg" alt="Yellow portrait with autumn leaves" loading="lazy" draggable="false" /></figure>
-                <figure class="card"><img src="./assets/vase-dress.jpg" alt="Dress shaped like a vase" loading="lazy" draggable="false" /></figure>
+              <div class="pile" aria-label="Fashion portraits, in a loose pile" data-kui="carousel-stack leave:swipe leave-x:260px leave-rotate:18deg rest-rotate:5deg pile:flat travel:auto autoplay:3s hover:none pause:#piles-pause target:img lightbox:true">
+                <img class="card" src="./assets/yellow_mc.jpg" alt="Monochrome mustard-gold coat" loading="lazy" />
+                <img class="card" src="./assets/pink-mc.jpg" alt="Monochrome pink, blowing a bubble" loading="lazy" />
+                <img class="card" src="./assets/chap.jpg" alt="Man in a tan blazer and cream knit, sunglasses tucked in the collar" loading="lazy" />
+                <img class="card" src="./assets/orange_visor.jpg" alt="Mirrored visor in orange and blue" loading="lazy" />
+                <img class="card" src="./assets/autumn_model_finished.jpg" alt="Yellow portrait with autumn leaves" loading="lazy" />
+                <img class="card" src="./assets/vase-dress.jpg" alt="Dress shaped like a vase" loading="lazy" />
               </div>
               <p class="ring-label"><b>card-stack</b></p>
             </div>
             <div class="pile-cell">
-              <div class="pile" aria-label="Clay characters, in a fading stack" data-kui="carousel-stack leave:swipe leave-x:240px leave-rotate:10deg pile:flat rise:6px travel:auto autoplay:3.5s hover:none pause:.piles-pause target:.card lightbox:true">
-                <figure class="card"><img src="./assets/anim-clay/clay-02.jpg" alt="A boy blowing a pink bubble, on red" loading="lazy" draggable="false" /></figure>
-                <figure class="card"><img src="./assets/anim-clay/clay-12.jpg" alt="A boy in an orange tee, on orange" loading="lazy" draggable="false" /></figure>
-                <figure class="card"><img src="./assets/anim-clay/clay-10.jpg" alt="A bearded man in round glasses, on green" loading="lazy" draggable="false" /></figure>
-                <figure class="card"><img src="./assets/anim-clay/clay-09.jpg" alt="A crowned king in a fur collar, playing cards on blue" loading="lazy" draggable="false" /></figure>
-                <figure class="card"><img src="./assets/anim-clay/clay-18.jpg" alt="A woman with blue curls, on pink" loading="lazy" draggable="false" /></figure>
-                <figure class="card"><img src="./assets/anim-clay/clay-17.jpg" alt="A man with an orange beard and pink glasses, on black" loading="lazy" draggable="false" /></figure>
+              <div class="pile" aria-label="Clay characters, in a fading stack" data-kui="carousel-stack leave:swipe leave-x:240px leave-rotate:10deg pile:flat rise:6px travel:auto autoplay:3.5s hover:none pause:#piles-pause target:img lightbox:true">
+                <img class="card" src="./assets/anim-clay/clay-02.jpg" alt="A boy blowing a pink bubble, on red" loading="lazy" />
+                <img class="card" src="./assets/anim-clay/clay-12.jpg" alt="A boy in an orange tee, on orange" loading="lazy" />
+                <img class="card" src="./assets/anim-clay/clay-10.jpg" alt="A bearded man in round glasses, on green" loading="lazy" />
+                <img class="card" src="./assets/anim-clay/clay-09.jpg" alt="A crowned king in a fur collar, playing cards on blue" loading="lazy" />
+                <img class="card" src="./assets/anim-clay/clay-18.jpg" alt="A woman with blue curls, on pink" loading="lazy" />
+                <img class="card" src="./assets/anim-clay/clay-17.jpg" alt="A man with an orange beard and pink glasses, on black" loading="lazy" />
               </div>
               <p class="ring-label"><b>gallery-stack</b></p>
             </div>
             <div class="stage-foot">
-              <button type="button" class="motion-pause piles-pause" aria-pressed="false"><svg viewBox="0 0 12 12" aria-hidden="true"><rect x="2" y="1" width="3" height="10" rx="1" /><rect x="7" y="1" width="3" height="10" rx="1" /></svg>Pause the piles</button>
+              <button type="button" class="motion-pause" id="piles-pause" aria-label="Pause the piles"></button>
             </div>
           </div>
         </article>
@@ -840,31 +828,31 @@
         <article class="demo" id="carousel-loop">
           <div class="demo-head">
             <h3>Basic loop</h3>
-            <p class="kui-contract"><code>data-kui="carousel-loop target:figure spin:30s hover:none pause:.plain-pause lightbox:true"</code><button type="button" class="kui-show-code-toggle" data-show-code-target="loop-demo">Show code</button></p>
+            <p class="kui-contract"><code>data-kui="carousel-loop target:figure spin:30s hover:none pause:#plain-pause lightbox:true"</code><button type="button" class="kui-show-code-toggle" data-show-code-target="loop-demo">Show code</button></p>
           </div>
           <div class="stage">
-            <div class="row" id="loop-demo" aria-label="Iridescent 3D renders, in a looping row" data-kui="carousel-loop target:figure spin:30s hover:none pause:.plain-pause lightbox:true">
-              <figure><img src="./assets/anim-octane/octane-01.jpg" alt="A girl with lilac hair in a mint hood, on mint" loading="lazy" draggable="false" /></figure>
-              <figure><img src="./assets/anim-octane/octane-03.jpg" alt="Two iridescent figures sharing a glowing sphere on a pink cloud" loading="lazy" draggable="false" /></figure>
-              <figure><img src="./assets/anim-octane/octane-06.jpg" alt="A fuzzy pink house floating above pink clouds" loading="lazy" draggable="false" /></figure>
-              <figure><img src="./assets/anim-octane/octane-07.jpg" alt="Pale arches with floating clouds and chrome spheres" loading="lazy" draggable="false" /></figure>
-              <figure><img src="./assets/anim-octane/octane-08.jpg" alt="A ringed planet over a mirror-still lake" loading="lazy" draggable="false" /></figure>
-              <figure><img src="./assets/anim-octane/octane-09.jpg" alt="A glowing arch holding a cloud, in calm water" loading="lazy" draggable="false" /></figure>
-              <figure><img src="./assets/anim-octane/octane-10.jpg" alt="A figure in a lilac iridescent robe, a bubble in one hand" loading="lazy" draggable="false" /></figure>
-              <figure><img src="./assets/anim-octane/octane-11.jpg" alt="A glossy iridescent face in profile" loading="lazy" draggable="false" /></figure>
-              <figure><img src="./assets/anim-octane/octane-12.jpg" alt="A girl in a pink sweater, silver dripping from one hand" loading="lazy" draggable="false" /></figure>
-              <figure><img src="./assets/anim-octane/octane-13.jpg" alt="Rainbow-topped pillars rising from clouds" loading="lazy" draggable="false" /></figure>
-              <figure><img src="./assets/anim-octane/octane-14.jpg" alt="A girl in round glasses beside a glass flower" loading="lazy" draggable="false" /></figure>
-              <figure><img src="./assets/anim-octane/octane-15.jpg" alt="Coral clouds drifting in a blue sky" loading="lazy" draggable="false" /></figure>
-              <figure><img src="./assets/anim-octane/octane-16.jpg" alt="Pale hills and soft spheres beside a lake" loading="lazy" draggable="false" /></figure>
-              <figure><img src="./assets/anim-octane/octane-17.jpg" alt="A pink sculpted face, melting" loading="lazy" draggable="false" /></figure>
-              <figure><img src="./assets/anim-octane/octane-18.jpg" alt="A liquid chrome sphere in rainbow light" loading="lazy" draggable="false" /></figure>
-              <figure><img src="./assets/anim-octane/octane-19.jpg" alt="A blue crystal chunk on lavender" loading="lazy" draggable="false" /></figure>
-              <figure><img src="./assets/anim-octane/octane-20.jpg" alt="An iridescent tower beside a white curving road" loading="lazy" draggable="false" /></figure>
-              <figure><img src="./assets/anim-octane/octane-22.jpg" alt="A glass sphere in a dark frame, pink blossoms around it" loading="lazy" draggable="false" /></figure>
+            <div class="row" id="loop-demo" aria-label="Iridescent 3D renders, in a looping row" data-kui="carousel-loop target:figure spin:30s hover:none pause:#plain-pause lightbox:true">
+              <figure><img src="./assets/anim-octane/octane-01.jpg" alt="A girl with lilac hair in a mint hood, on mint" loading="lazy" /></figure>
+              <figure><img src="./assets/anim-octane/octane-03.jpg" alt="Two iridescent figures sharing a glowing sphere on a pink cloud" loading="lazy" /></figure>
+              <figure><img src="./assets/anim-octane/octane-06.jpg" alt="A fuzzy pink house floating above pink clouds" loading="lazy" /></figure>
+              <figure><img src="./assets/anim-octane/octane-07.jpg" alt="Pale arches with floating clouds and chrome spheres" loading="lazy" /></figure>
+              <figure><img src="./assets/anim-octane/octane-08.jpg" alt="A ringed planet over a mirror-still lake" loading="lazy" /></figure>
+              <figure><img src="./assets/anim-octane/octane-09.jpg" alt="A glowing arch holding a cloud, in calm water" loading="lazy" /></figure>
+              <figure><img src="./assets/anim-octane/octane-10.jpg" alt="A figure in a lilac iridescent robe, a bubble in one hand" loading="lazy" /></figure>
+              <figure><img src="./assets/anim-octane/octane-11.jpg" alt="A glossy iridescent face in profile" loading="lazy" /></figure>
+              <figure><img src="./assets/anim-octane/octane-12.jpg" alt="A girl in a pink sweater, silver dripping from one hand" loading="lazy" /></figure>
+              <figure><img src="./assets/anim-octane/octane-13.jpg" alt="Rainbow-topped pillars rising from clouds" loading="lazy" /></figure>
+              <figure><img src="./assets/anim-octane/octane-14.jpg" alt="A girl in round glasses beside a glass flower" loading="lazy" /></figure>
+              <figure><img src="./assets/anim-octane/octane-15.jpg" alt="Coral clouds drifting in a blue sky" loading="lazy" /></figure>
+              <figure><img src="./assets/anim-octane/octane-16.jpg" alt="Pale hills and soft spheres beside a lake" loading="lazy" /></figure>
+              <figure><img src="./assets/anim-octane/octane-17.jpg" alt="A pink sculpted face, melting" loading="lazy" /></figure>
+              <figure><img src="./assets/anim-octane/octane-18.jpg" alt="A liquid chrome sphere in rainbow light" loading="lazy" /></figure>
+              <figure><img src="./assets/anim-octane/octane-19.jpg" alt="A blue crystal chunk on lavender" loading="lazy" /></figure>
+              <figure><img src="./assets/anim-octane/octane-20.jpg" alt="An iridescent tower beside a white curving road" loading="lazy" /></figure>
+              <figure><img src="./assets/anim-octane/octane-22.jpg" alt="A glass sphere in a dark frame, pink blossoms around it" loading="lazy" /></figure>
             </div>
             <div class="stage-foot">
-              <button type="button" class="motion-pause plain-pause" aria-pressed="false"><svg viewBox="0 0 12 12" aria-hidden="true"><rect x="2" y="1" width="3" height="10" rx="1" /><rect x="7" y="1" width="3" height="10" rx="1" /></svg>Pause</button>
+              <button type="button" class="motion-pause" id="plain-pause" aria-label="Pause"></button>
             </div>
           </div>
         </article>
@@ -872,22 +860,22 @@
         <article class="demo" id="item-offset">
           <div class="demo-head">
             <h3>Center offset</h3>
-            <p class="kui-contract"><code>data-kui="carousel-loop target:figure spin:30s hover:none pause:.offset-pause lightbox:true"</code><button type="button" class="kui-show-code-toggle" data-show-code-target="offset-demo">Show code</button></p>
+            <p class="kui-contract"><code>data-kui="carousel-loop target:figure spin:30s hover:none pause:#offset-pause lightbox:true"</code><button type="button" class="kui-show-code-toggle" data-show-code-target="offset-demo">Show code</button></p>
           </div>
           <div class="stage">
-            <div class="row item-offset" id="offset-demo" aria-label="Cartoon characters, offset by distance" data-kui="carousel-loop target:figure spin:30s hover:none pause:.offset-pause lightbox:true">
-              <figure><img src="./assets/cartoon/cartoon-01.jpg" alt="A cartoon book carrying a stack of books" loading="lazy" draggable="false" /></figure>
-              <figure><img src="./assets/cartoon/cartoon-02.jpg" alt="A black and white cartoon television on legs" loading="lazy" draggable="false" /></figure>
-              <figure><img src="./assets/cartoon/cartoon-03.jpg" alt="A cartoon coffee cup with a black lid, one finger raised" loading="lazy" draggable="false" /></figure>
-              <figure><img src="./assets/cartoon/cartoon-05.jpg" alt="A blue cartoon bomb in sunglasses and sneakers" loading="lazy" draggable="false" /></figure>
-              <figure><img src="./assets/cartoon/cartoon-07.jpg" alt="A cartoon frog on bright green, mid-stride" loading="lazy" draggable="false" /></figure>
-              <figure><img src="./assets/cartoon/cartoon-08.jpg" alt="A cartoon lemon on a tan ground" loading="lazy" draggable="false" /></figure>
-              <figure><img src="./assets/cartoon/cartoon-09.jpg" alt="A snarling black and white cartoon wolf" loading="lazy" draggable="false" /></figure>
-              <figure><img src="./assets/cartoon/cartoon-13.jpg" alt="A cartoon boy with coral curls in a blue puffer jacket, on orange" loading="lazy" draggable="false" /></figure>
-              <figure><img src="./assets/cartoon/cartoon-15.jpg" alt="A bearded man in a pink cap and blue jacket, on yellow" loading="lazy" draggable="false" /></figure>
+            <div class="row item-offset" id="offset-demo" aria-label="Cartoon characters, offset by distance" data-kui="carousel-loop target:figure spin:30s hover:none pause:#offset-pause lightbox:true">
+              <figure><img src="./assets/cartoon/cartoon-01.jpg" alt="A cartoon book carrying a stack of books" loading="lazy" /></figure>
+              <figure><img src="./assets/cartoon/cartoon-02.jpg" alt="A black and white cartoon television on legs" loading="lazy" /></figure>
+              <figure><img src="./assets/cartoon/cartoon-03.jpg" alt="A cartoon coffee cup with a black lid, one finger raised" loading="lazy" /></figure>
+              <figure><img src="./assets/cartoon/cartoon-05.jpg" alt="A blue cartoon bomb in sunglasses and sneakers" loading="lazy" /></figure>
+              <figure><img src="./assets/cartoon/cartoon-07.jpg" alt="A cartoon frog on bright green, mid-stride" loading="lazy" /></figure>
+              <figure><img src="./assets/cartoon/cartoon-08.jpg" alt="A cartoon lemon on a tan ground" loading="lazy" /></figure>
+              <figure><img src="./assets/cartoon/cartoon-09.jpg" alt="A snarling black and white cartoon wolf" loading="lazy" /></figure>
+              <figure><img src="./assets/cartoon/cartoon-13.jpg" alt="A cartoon boy with coral curls in a blue puffer jacket, on orange" loading="lazy" /></figure>
+              <figure><img src="./assets/cartoon/cartoon-15.jpg" alt="A bearded man in a pink cap and blue jacket, on yellow" loading="lazy" /></figure>
             </div>
             <div class="stage-foot">
-              <button type="button" class="motion-pause offset-pause" aria-pressed="false"><svg viewBox="0 0 12 12" aria-hidden="true"><rect x="2" y="1" width="3" height="10" rx="1" /><rect x="7" y="1" width="3" height="10" rx="1" /></svg>Pause</button>
+              <button type="button" class="motion-pause" id="offset-pause" aria-label="Pause"></button>
             </div>
           </div>
         </article>
@@ -895,22 +883,22 @@
         <article class="demo" id="parallax">
           <div class="demo-head">
             <h3>Card parallax</h3>
-            <p class="kui-contract"><code>data-kui="carousel-loop target:figure spin:30s hover:none pause:.parallax-pause lightbox:true"</code><button type="button" class="kui-show-code-toggle" data-show-code-target="parallax-demo">Show code</button></p>
+            <p class="kui-contract"><code>data-kui="carousel-loop target:figure spin:30s hover:none pause:#parallax-pause lightbox:true"</code><button type="button" class="kui-show-code-toggle" data-show-code-target="parallax-demo">Show code</button></p>
           </div>
           <div class="stage">
-            <div class="row parallax" id="parallax-demo" aria-label="Neon painted busts and portraits with a parallax inside each frame" data-kui="carousel-loop target:figure spin:30s hover:none pause:.parallax-pause lightbox:true">
-              <figure><img src="./assets/anim-painterly/painterly-01.jpg" style="object-position: center 15%" alt="A neon orange and blue statue bust in profile" loading="lazy" draggable="false" /></figure>
-              <figure><img src="./assets/anim-painterly/painterly-03.jpg" style="object-position: center 15%" alt="A glowing blue statue profile under an orange neon halo" loading="lazy" draggable="false" /></figure>
-              <figure><img src="./assets/anim-painterly/painterly-04.jpg" style="object-position: center 15%" alt="A woman in a rainbow kimono holding a glowing pink sword" loading="lazy" draggable="false" /></figure>
-              <figure><img src="./assets/anim-painterly/painterly-06.jpg" style="object-position: center 15%" alt="A blue-skinned woman with yellow earrings on lime green" loading="lazy" draggable="false" /></figure>
-              <figure><img src="./assets/anim-painterly/painterly-07.jpg" style="object-position: center 15%" alt="A crowned classical statue bust in pink and blue neon" loading="lazy" draggable="false" /></figure>
-              <figure><img src="./assets/anim-painterly/painterly-08.jpg" style="object-position: center 15%" alt="A man in a magenta suit and lime shirt on a magenta ground" loading="lazy" draggable="false" /></figure>
-              <figure><img src="./assets/anim-painterly/painterly-09.jpg" style="object-position: center 25%" alt="A chrome liquid-metal face in profile" loading="lazy" draggable="false" /></figure>
-              <figure><img src="./assets/anim-painterly/painterly-10.jpg" style="object-position: center 25%" alt="A statue in profile ringed by an orange neon halo" loading="lazy" draggable="false" /></figure>
-              <figure><img src="./assets/anim-painterly/painterly-12.jpg" style="object-position: center 15%" alt="A girl with curly blue and pink hair and glowing eyes" loading="lazy" draggable="false" /></figure>
+            <div class="row parallax" id="parallax-demo" aria-label="Neon painted busts and portraits with a parallax inside each frame" data-kui="carousel-loop target:figure spin:30s hover:none pause:#parallax-pause lightbox:true">
+              <figure><img src="./assets/anim-painterly/painterly-01.jpg" style="object-position: center 15%" alt="A neon orange and blue statue bust in profile" loading="lazy" /></figure>
+              <figure><img src="./assets/anim-painterly/painterly-03.jpg" style="object-position: center 15%" alt="A glowing blue statue profile under an orange neon halo" loading="lazy" /></figure>
+              <figure><img src="./assets/anim-painterly/painterly-04.jpg" style="object-position: center 15%" alt="A woman in a rainbow kimono holding a glowing pink sword" loading="lazy" /></figure>
+              <figure><img src="./assets/anim-painterly/painterly-06.jpg" style="object-position: center 15%" alt="A blue-skinned woman with yellow earrings on lime green" loading="lazy" /></figure>
+              <figure><img src="./assets/anim-painterly/painterly-07.jpg" style="object-position: center 15%" alt="A crowned classical statue bust in pink and blue neon" loading="lazy" /></figure>
+              <figure><img src="./assets/anim-painterly/painterly-08.jpg" style="object-position: center 15%" alt="A man in a magenta suit and lime shirt on a magenta ground" loading="lazy" /></figure>
+              <figure><img src="./assets/anim-painterly/painterly-09.jpg" style="object-position: center 25%" alt="A chrome liquid-metal face in profile" loading="lazy" /></figure>
+              <figure><img src="./assets/anim-painterly/painterly-10.jpg" style="object-position: center 25%" alt="A statue in profile ringed by an orange neon halo" loading="lazy" /></figure>
+              <figure><img src="./assets/anim-painterly/painterly-12.jpg" style="object-position: center 15%" alt="A girl with curly blue and pink hair and glowing eyes" loading="lazy" /></figure>
             </div>
             <div class="stage-foot">
-              <button type="button" class="motion-pause parallax-pause" aria-pressed="false"><svg viewBox="0 0 12 12" aria-hidden="true"><rect x="2" y="1" width="3" height="10" rx="1" /><rect x="7" y="1" width="3" height="10" rx="1" /></svg>Pause</button>
+              <button type="button" class="motion-pause" id="parallax-pause" aria-label="Pause"></button>
             </div>
           </div>
         </article>
@@ -918,17 +906,17 @@
         <article class="demo" id="ticker-draggable">
           <div class="demo-head">
             <h3>Draggable ticker</h3>
-            <p class="kui-contract"><code>data-kui="carousel-loop spin:20s hover:none release:free copies:auto pause:.ticker-pause lightbox:true"</code><button type="button" class="kui-show-code-toggle" data-show-code-target="ticker-demo">Show code</button></p>
+            <p class="kui-contract"><code>data-kui="carousel-loop spin:20s hover:none release:free copies:auto pause:#ticker-pause lightbox:true"</code><button type="button" class="kui-show-code-toggle" data-show-code-target="ticker-demo">Show code</button></p>
           </div>
           <div class="stage">
-            <div class="row" id="ticker-demo" aria-label="Cartoon clips, on a draggable ticker" data-kui="carousel-loop spin:20s hover:none release:free copies:auto pause:.ticker-pause lightbox:true">
-              <img src="./assets/cartoon/clip-skater.jpg" width="200" height="190" alt="A cartoon skater in a yellow scarf typing on a laptop" draggable="false" />
-              <img src="./assets/cartoon/clip-walker.jpg" width="200" height="190" alt="A black-and-white figure in a coat carrying a bag, on pink" draggable="false" />
-              <img src="./assets/cartoon/clip-book.jpg" width="200" height="190" alt="A figure in a red top striding over a giant book" draggable="false" />
-              <img src="./assets/cartoon/clip-dino.jpg" width="200" height="190" alt="A green cartoon dinosaur in a blue beanie, on yellow" draggable="false" />
+            <div class="row" id="ticker-demo" aria-label="Cartoon clips, on a draggable ticker" data-kui="carousel-loop spin:20s hover:none release:free copies:auto pause:#ticker-pause lightbox:true">
+              <img src="./assets/cartoon/clip-skater.jpg" width="200" height="190" alt="A cartoon skater in a yellow scarf typing on a laptop" />
+              <img src="./assets/cartoon/clip-walker.jpg" width="200" height="190" alt="A black-and-white figure in a coat carrying a bag, on pink" />
+              <img src="./assets/cartoon/clip-book.jpg" width="200" height="190" alt="A figure in a red top striding over a giant book" />
+              <img src="./assets/cartoon/clip-dino.jpg" width="200" height="190" alt="A green cartoon dinosaur in a blue beanie, on yellow" />
             </div>
             <div class="stage-foot">
-              <button type="button" class="motion-pause ticker-pause" aria-pressed="false"><svg viewBox="0 0 12 12" aria-hidden="true"><rect x="2" y="1" width="3" height="10" rx="1" /><rect x="7" y="1" width="3" height="10" rx="1" /></svg>Pause the ticker</button>
+              <button type="button" class="motion-pause" id="ticker-pause" aria-label="Pause the ticker"></button>
             </div>
           </div>
         </article>
@@ -936,23 +924,23 @@
         <article class="demo" id="ticker-rtl">
           <div class="demo-head">
             <h3>Right-to-left ticker</h3>
-            <p class="kui-contract"><code>data-kui="carousel-loop spin:20s hover:none copies:auto pause:.rtl-pause lightbox:true"</code><button type="button" class="kui-show-code-toggle" data-show-code-target="rtl-demo">Show code</button></p>
+            <p class="kui-contract"><code>data-kui="carousel-loop spin:20s hover:none copies:auto pause:#rtl-pause lightbox:true"</code><button type="button" class="kui-show-code-toggle" data-show-code-target="rtl-demo">Show code</button></p>
           </div>
           <div class="stage">
-            <div class="row ticker-rtl" id="rtl-demo" dir="rtl" aria-label="Space-age portraits, on a right-to-left ticker" data-kui="carousel-loop spin:20s hover:none copies:auto pause:.rtl-pause lightbox:true">
-              <img src="./assets/retro-future/retro-16.jpg" width="200" height="190" alt="A woman in a glittering silver hood and a dark visor" draggable="false" />
-              <img src="./assets/retro-future/retro-20.jpg" width="200" height="190" alt="A blonde woman in a white and amber visor" draggable="false" />
-              <img src="./assets/retro-future/retro-24.jpg" width="200" height="190" alt="A woman in a cream visor on a teal ground" draggable="false" />
-              <img src="./assets/retro-future/retro-26.jpg" width="200" height="190" alt="A gold mirrored helmet and a black high collar" draggable="false" />
-              <img src="./assets/retro-future/retro-28.jpg" width="200" height="190" alt="A woman in silver headphones and a holographic visor" draggable="false" />
-              <img src="./assets/retro-future/retro-31.jpg" width="200" height="190" alt="A black high collar under a gold dome helmet, on blue" draggable="false" />
-              <img src="./assets/retro-future/retro-34.jpg" width="200" height="190" alt="A gold dome helmet and a black collar against blue" draggable="false" />
-              <img src="./assets/retro-future/retro-37.jpg" width="200" height="190" alt="Chrome headphones and a rainbow visor" draggable="false" />
-              <img src="./assets/retro-future/retro-42.jpg" width="200" height="190" alt="An orange translucent suit inside a teal bubble helmet" draggable="false" />
-              <img src="./assets/retro-future/retro-49.jpg" width="200" height="190" alt="A woman in a clear yellow bubble helmet on pink" draggable="false" />
+            <div class="row ticker-rtl" id="rtl-demo" dir="rtl" aria-label="Space-age portraits, on a right-to-left ticker" data-kui="carousel-loop spin:20s hover:none copies:auto pause:#rtl-pause lightbox:true">
+              <img src="./assets/retro-future/retro-16.jpg" width="200" height="190" alt="A woman in a glittering silver hood and a dark visor" />
+              <img src="./assets/retro-future/retro-20.jpg" width="200" height="190" alt="A blonde woman in a white and amber visor" />
+              <img src="./assets/retro-future/retro-24.jpg" width="200" height="190" alt="A woman in a cream visor on a teal ground" />
+              <img src="./assets/retro-future/retro-26.jpg" width="200" height="190" alt="A gold mirrored helmet and a black high collar" />
+              <img src="./assets/retro-future/retro-28.jpg" width="200" height="190" alt="A woman in silver headphones and a holographic visor" />
+              <img src="./assets/retro-future/retro-31.jpg" width="200" height="190" alt="A black high collar under a gold dome helmet, on blue" />
+              <img src="./assets/retro-future/retro-34.jpg" width="200" height="190" alt="A gold dome helmet and a black collar against blue" />
+              <img src="./assets/retro-future/retro-37.jpg" width="200" height="190" alt="Chrome headphones and a rainbow visor" />
+              <img src="./assets/retro-future/retro-42.jpg" width="200" height="190" alt="An orange translucent suit inside a teal bubble helmet" />
+              <img src="./assets/retro-future/retro-49.jpg" width="200" height="190" alt="A woman in a clear yellow bubble helmet on pink" />
             </div>
             <div class="stage-foot">
-              <button type="button" class="motion-pause rtl-pause" aria-pressed="false"><svg viewBox="0 0 12 12" aria-hidden="true"><rect x="2" y="1" width="3" height="10" rx="1" /><rect x="7" y="1" width="3" height="10" rx="1" /></svg>Pause the ticker</button>
+              <button type="button" class="motion-pause" id="rtl-pause" aria-label="Pause the ticker"></button>
             </div>
           </div>
         </article>
@@ -960,22 +948,22 @@
         <article class="demo" id="autoplay-timer">
           <div class="demo-head">
             <h3>Autoplay timer</h3>
-            <p class="kui-contract"><code>data-kui="carousel-loop target:img copies:auto autoplay:3s hover:none timer:true pause:.autoplay-pause lightbox:true"</code><button type="button" class="kui-show-code-toggle" data-show-code-target="autoplay-demo">Show code</button></p>
+            <p class="kui-contract"><code>data-kui="carousel-loop target:img copies:auto autoplay:3s hover:none timer:true pause:#autoplay-pause lightbox:true"</code><button type="button" class="kui-show-code-toggle" data-show-code-target="autoplay-demo">Show code</button></p>
           </div>
           <div class="stage">
-            <div class="row timer-row" id="autoplay-demo" aria-label="Storybook scenes, stepping on a timer" data-kui="carousel-loop target:img copies:auto autoplay:3s hover:none timer:true pause:.autoplay-pause lightbox:true">
-              <img src="./assets/anim-storybook/storybook-08.jpg" width="200" height="190" alt="A crocodile resting among giant lily pads" draggable="false" />
-              <img src="./assets/anim-storybook/storybook-13.jpg" width="200" height="190" alt="A glass milk-bottle cottage glowing at dusk" draggable="false" />
-              <img src="./assets/anim-storybook/storybook-14.jpg" width="200" height="190" alt="A floating island town under a crescent moon" draggable="false" />
-              <img src="./assets/anim-storybook/storybook-16.jpg" width="200" height="190" alt="A lone traveller on a stone bridge between floating pink cliffs" draggable="false" />
-              <img src="./assets/anim-storybook/storybook-08.jpg" width="200" height="190" alt="A crocodile resting among giant lily pads" draggable="false" />
-              <img src="./assets/anim-storybook/storybook-13.jpg" width="200" height="190" alt="A glass milk-bottle cottage glowing at dusk" draggable="false" />
-              <img src="./assets/anim-storybook/storybook-14.jpg" width="200" height="190" alt="A floating island town under a crescent moon" draggable="false" />
-              <img src="./assets/anim-storybook/storybook-16.jpg" width="200" height="190" alt="A lone traveller on a stone bridge between floating pink cliffs" draggable="false" />
+            <div class="row timer-row" id="autoplay-demo" aria-label="Storybook scenes, stepping on a timer" data-kui="carousel-loop target:img copies:auto autoplay:3s hover:none timer:true pause:#autoplay-pause lightbox:true">
+              <img src="./assets/anim-storybook/storybook-08.jpg" width="200" height="190" alt="A crocodile resting among giant lily pads" />
+              <img src="./assets/anim-storybook/storybook-13.jpg" width="200" height="190" alt="A glass milk-bottle cottage glowing at dusk" />
+              <img src="./assets/anim-storybook/storybook-14.jpg" width="200" height="190" alt="A floating island town under a crescent moon" />
+              <img src="./assets/anim-storybook/storybook-16.jpg" width="200" height="190" alt="A lone traveller on a stone bridge between floating pink cliffs" />
+              <img src="./assets/anim-storybook/storybook-08.jpg" width="200" height="190" alt="A crocodile resting among giant lily pads" />
+              <img src="./assets/anim-storybook/storybook-13.jpg" width="200" height="190" alt="A glass milk-bottle cottage glowing at dusk" />
+              <img src="./assets/anim-storybook/storybook-14.jpg" width="200" height="190" alt="A floating island town under a crescent moon" />
+              <img src="./assets/anim-storybook/storybook-16.jpg" width="200" height="190" alt="A lone traveller on a stone bridge between floating pink cliffs" />
               <div class="row-clock" aria-hidden="true"></div>
             </div>
             <div class="stage-foot">
-              <button type="button" class="motion-pause autoplay-pause" aria-pressed="false"><svg viewBox="0 0 12 12" aria-hidden="true"><rect x="2" y="1" width="3" height="10" rx="1" /><rect x="7" y="1" width="3" height="10" rx="1" /></svg>Pause autoplay</button>
+              <button type="button" class="motion-pause" id="autoplay-pause" aria-label="Pause autoplay"></button>
             </div>
           </div>
         </article>
@@ -983,31 +971,21 @@
         <article class="demo" id="pagination-scaling">
           <div class="demo-head">
             <h3>Scaling dots</h3>
-            <p class="kui-contract"><code>data-kui="carousel-loop target:img copies:auto jump:.scale-dot autoplay:3s hover:none pause:.scale-pause lightbox:true"</code><button type="button" class="kui-show-code-toggle" data-show-code-target="scaling-demo">Show code</button></p>
+            <p class="kui-contract"><code>data-kui="carousel-loop target:img copies:auto controls:dots autoplay:3s hover:none pause:#scale-pause lightbox:true"</code><button type="button" class="kui-show-code-toggle" data-show-code-target="scaling-demo">Show code</button></p>
           </div>
           <div class="stage" id="scaling-demo">
-            <div class="row" aria-label="Ukiyo-e portraits and scenes, with scaling dots" data-kui="carousel-loop target:img copies:auto jump:.scale-dot autoplay:3s hover:none pause:.scale-pause lightbox:true">
-              <img src="./assets/anim-ukiyoe/ukiyoe-01.jpg" width="200" height="190" alt="A pale woman with long black hair glancing over her shoulder" draggable="false" />
-              <img src="./assets/anim-ukiyoe/ukiyoe-02.jpg" width="200" height="190" alt="A red-lined eye above a blue crane fan" draggable="false" />
-              <img src="./assets/anim-ukiyoe/ukiyoe-03.jpg" width="200" height="190" style="object-position: center 55%" alt="A figure in an orange doorway beneath a red tree and sun" draggable="false" />
-              <img src="./assets/anim-ukiyoe/ukiyoe-04.jpg" width="200" height="190" alt="A bob-haired woman in an orange and navy kimono" draggable="false" />
-              <img src="./assets/anim-ukiyoe/ukiyoe-05.jpg" width="200" height="190" alt="A woman in profile in a navy kimono on yellow" draggable="false" />
-              <img src="./assets/anim-ukiyoe/ukiyoe-06.jpg" width="200" height="190" alt="A downcast woman in black before a red sun" draggable="false" />
-              <img src="./assets/anim-ukiyoe/ukiyoe-07.jpg" width="200" height="190" style="object-position: center 65%" alt="A pink tree and red torii gate beneath a snowy mountain" draggable="false" />
-              <img src="./assets/anim-ukiyoe/ukiyoe-08.jpg" width="200" height="190" alt="A white dragon curling over a robed figure and red sun" draggable="false" />
-            </div>
-            <div class="pager">
-              <button type="button" class="scale-dot is-scaled" aria-label="Portrait 1">1</button>
-              <button type="button" class="scale-dot is-scaled" aria-label="Portrait 2">2</button>
-              <button type="button" class="scale-dot is-scaled" aria-label="Portrait 3">3</button>
-              <button type="button" class="scale-dot is-scaled" aria-label="Portrait 4">4</button>
-              <button type="button" class="scale-dot is-scaled" aria-label="Portrait 5">5</button>
-              <button type="button" class="scale-dot is-scaled" aria-label="Portrait 6">6</button>
-              <button type="button" class="scale-dot is-scaled" aria-label="Portrait 7">7</button>
-              <button type="button" class="scale-dot is-scaled" aria-label="Portrait 8">8</button>
+            <div class="row" aria-label="Ukiyo-e portraits and scenes, with scaling dots" data-kui="carousel-loop target:img copies:auto controls:dots autoplay:3s hover:none pause:#scale-pause lightbox:true">
+              <img src="./assets/anim-ukiyoe/ukiyoe-01.jpg" width="200" height="190" alt="A pale woman with long black hair glancing over her shoulder" />
+              <img src="./assets/anim-ukiyoe/ukiyoe-02.jpg" width="200" height="190" alt="A red-lined eye above a blue crane fan" />
+              <img src="./assets/anim-ukiyoe/ukiyoe-03.jpg" width="200" height="190" style="object-position: center 55%" alt="A figure in an orange doorway beneath a red tree and sun" />
+              <img src="./assets/anim-ukiyoe/ukiyoe-04.jpg" width="200" height="190" alt="A bob-haired woman in an orange and navy kimono" />
+              <img src="./assets/anim-ukiyoe/ukiyoe-05.jpg" width="200" height="190" alt="A woman in profile in a navy kimono on yellow" />
+              <img src="./assets/anim-ukiyoe/ukiyoe-06.jpg" width="200" height="190" alt="A downcast woman in black before a red sun" />
+              <img src="./assets/anim-ukiyoe/ukiyoe-07.jpg" width="200" height="190" style="object-position: center 65%" alt="A pink tree and red torii gate beneath a snowy mountain" />
+              <img src="./assets/anim-ukiyoe/ukiyoe-08.jpg" width="200" height="190" alt="A white dragon curling over a robed figure and red sun" />
             </div>
             <div class="stage-foot">
-              <button type="button" class="motion-pause scale-pause" aria-pressed="false"><svg viewBox="0 0 12 12" aria-hidden="true"><rect x="2" y="1" width="3" height="10" rx="1" /><rect x="7" y="1" width="3" height="10" rx="1" /></svg>Pause</button>
+              <button type="button" class="motion-pause" id="scale-pause" aria-label="Pause"></button>
             </div>
           </div>
         </article>
@@ -1015,33 +993,21 @@
         <article class="demo" id="pagination-arrows">
           <div class="demo-head">
             <h3>Arrows and numbers</h3>
-            <p class="kui-contract"><code>data-kui="carousel-loop target:img copies:auto jump:.arrow-dot next:.arrow-next prev:.arrow-prev autoplay:3s hover:none pause:.arrow-pause lightbox:true"</code><button type="button" class="kui-show-code-toggle" data-show-code-target="arrows-demo">Show code</button></p>
+            <p class="kui-contract"><code>data-kui="carousel-loop target:img copies:auto controls:auto autoplay:3s hover:none pause:#arrow-pause lightbox:true"</code><button type="button" class="kui-show-code-toggle" data-show-code-target="arrows-demo">Show code</button></p>
           </div>
           <div class="stage" id="arrows-demo">
-            <div class="row" aria-label="More ukiyo-e images, with arrows and numbers" data-kui="carousel-loop target:img copies:auto jump:.arrow-dot next:.arrow-next prev:.arrow-prev autoplay:3s hover:none pause:.arrow-pause lightbox:true">
-              <img src="./assets/anim-ukiyoe/ukiyoe-09.jpg" width="200" height="190" style="object-position: center 65%" alt="A woman in a red kimono wading among lily pads" draggable="false" />
-              <img src="./assets/anim-ukiyoe/ukiyoe-10.jpg" width="200" height="190" alt="A woman in a pinstripe suit smoking, with a doberman" draggable="false" />
-              <img src="./assets/anim-ukiyoe/ukiyoe-11.jpg" width="200" height="190" style="object-position: center 55%" alt="A lone figure in a Kyoto alley beneath a red sun" draggable="false" />
-              <img src="./assets/anim-ukiyoe/ukiyoe-12.jpg" width="200" height="190" style="object-position: center 85%" alt="A woman sitting by a red door and a pink sun" draggable="false" />
-              <img src="./assets/anim-ukiyoe/ukiyoe-13.jpg" width="200" height="190" style="object-position: center 60%" alt="A seated figure by a lake with a reflected red sun" draggable="false" />
-              <img src="./assets/anim-ukiyoe/ukiyoe-14.jpg" width="200" height="190" alt="A woman in orange sunglasses eating dumplings with chopsticks" draggable="false" />
-              <img src="./assets/anim-ukiyoe/ukiyoe-15.jpg" width="200" height="190" alt="A geisha whose face is sliced into four sets of eyes" draggable="false" />
-              <img src="./assets/anim-ukiyoe/ukiyoe-16.jpg" width="200" height="190" alt="A black-haired woman gazing up through storm clouds and flowers" draggable="false" />
-            </div>
-            <div class="pager">
-              <button type="button" class="arrow-prev wide">Previous</button>
-              <button type="button" class="arrow-dot" aria-label="Character 1">1</button>
-              <button type="button" class="arrow-dot" aria-label="Character 2">2</button>
-              <button type="button" class="arrow-dot" aria-label="Character 3">3</button>
-              <button type="button" class="arrow-dot" aria-label="Character 4">4</button>
-              <button type="button" class="arrow-dot" aria-label="Character 5">5</button>
-              <button type="button" class="arrow-dot" aria-label="Character 6">6</button>
-              <button type="button" class="arrow-dot" aria-label="Character 7">7</button>
-              <button type="button" class="arrow-dot" aria-label="Character 8">8</button>
-              <button type="button" class="arrow-next wide">Next</button>
+            <div class="row" aria-label="More ukiyo-e images, with arrows and numbers" data-kui="carousel-loop target:img copies:auto controls:auto autoplay:3s hover:none pause:#arrow-pause lightbox:true">
+              <img src="./assets/anim-ukiyoe/ukiyoe-09.jpg" width="200" height="190" style="object-position: center 65%" alt="A woman in a red kimono wading among lily pads" />
+              <img src="./assets/anim-ukiyoe/ukiyoe-10.jpg" width="200" height="190" alt="A woman in a pinstripe suit smoking, with a doberman" />
+              <img src="./assets/anim-ukiyoe/ukiyoe-11.jpg" width="200" height="190" style="object-position: center 55%" alt="A lone figure in a Kyoto alley beneath a red sun" />
+              <img src="./assets/anim-ukiyoe/ukiyoe-12.jpg" width="200" height="190" style="object-position: center 85%" alt="A woman sitting by a red door and a pink sun" />
+              <img src="./assets/anim-ukiyoe/ukiyoe-13.jpg" width="200" height="190" style="object-position: center 60%" alt="A seated figure by a lake with a reflected red sun" />
+              <img src="./assets/anim-ukiyoe/ukiyoe-14.jpg" width="200" height="190" alt="A woman in orange sunglasses eating dumplings with chopsticks" />
+              <img src="./assets/anim-ukiyoe/ukiyoe-15.jpg" width="200" height="190" alt="A geisha whose face is sliced into four sets of eyes" />
+              <img src="./assets/anim-ukiyoe/ukiyoe-16.jpg" width="200" height="190" alt="A black-haired woman gazing up through storm clouds and flowers" />
             </div>
             <div class="stage-foot">
-              <button type="button" class="motion-pause arrow-pause" aria-pressed="false"><svg viewBox="0 0 12 12" aria-hidden="true"><rect x="2" y="1" width="3" height="10" rx="1" /><rect x="7" y="1" width="3" height="10" rx="1" /></svg>Pause</button>
+              <button type="button" class="motion-pause" id="arrow-pause" aria-label="Pause"></button>
             </div>
           </div>
         </article>
@@ -1049,31 +1015,21 @@
         <article class="demo" id="thumbnail-gallery">
           <div class="demo-head">
             <h3>Thumbnail controls</h3>
-            <p class="kui-contract"><code>data-kui="carousel-loop target:img copies:auto jump:.thumb autoplay:3s hover:none pause:.thumb-pause lightbox:true"</code><button type="button" class="kui-show-code-toggle" data-show-code-target="thumbs-demo">Show code</button></p>
+            <p class="kui-contract"><code>data-kui="carousel-loop target:img copies:auto controls:thumbs autoplay:3s hover:none pause:#thumb-pause lightbox:true"</code><button type="button" class="kui-show-code-toggle" data-show-code-target="thumbs-demo">Show code</button></p>
           </div>
           <div class="stage" id="thumbs-demo">
-            <div class="row" aria-label="Storybook scenes, with thumbnails" data-kui="carousel-loop target:img copies:auto jump:.thumb autoplay:3s hover:none pause:.thumb-pause lightbox:true">
-              <img src="./assets/anim-storybook/storybook-01.jpg" width="200" height="190" alt="A boy in a red cap and a robed wizard beside a clock tower on floating rock" draggable="false" />
-              <img src="./assets/anim-storybook/storybook-03.jpg" width="200" height="190" alt="A small figure standing in a forest, golden light pouring through the trees" draggable="false" />
-              <img src="./assets/anim-storybook/storybook-05.jpg" width="200" height="190" alt="A purple dragon peering through a window at a mouse in a cosy library" draggable="false" />
-              <img src="./assets/anim-storybook/storybook-06.jpg" width="200" height="190" alt="A white cottage with a crooked chimney in a mossy glade" draggable="false" />
-              <img src="./assets/anim-storybook/storybook-07.jpg" width="200" height="190" alt="A teacup on a tower of books, a tiny door at its base" draggable="false" />
-              <img src="./assets/anim-storybook/storybook-09.jpg" width="200" height="190" alt="A tortoise carrying a small house on its shell" draggable="false" />
-              <img src="./assets/anim-storybook/storybook-11.jpg" width="200" height="190" alt="Snow-roofed cottages among autumn trees" draggable="false" />
-              <img src="./assets/anim-storybook/storybook-12.jpg" width="200" height="190" alt="A teal creature at a desk inside a hollow tree" draggable="false" />
-            </div>
-            <div class="pager">
-              <button type="button" class="thumb" aria-label="Clock tower"><img src="./assets/anim-storybook/storybook-01.jpg" alt="" /></button>
-              <button type="button" class="thumb" aria-label="Forest light"><img src="./assets/anim-storybook/storybook-03.jpg" alt="" /></button>
-              <button type="button" class="thumb" aria-label="Dragon at the window"><img src="./assets/anim-storybook/storybook-05.jpg" alt="" /></button>
-              <button type="button" class="thumb" aria-label="White cottage"><img src="./assets/anim-storybook/storybook-06.jpg" alt="" /></button>
-              <button type="button" class="thumb" aria-label="Teacup tower"><img src="./assets/anim-storybook/storybook-07.jpg" alt="" /></button>
-              <button type="button" class="thumb" aria-label="Tortoise house"><img src="./assets/anim-storybook/storybook-09.jpg" alt="" /></button>
-              <button type="button" class="thumb" aria-label="Snowy cottages"><img src="./assets/anim-storybook/storybook-11.jpg" alt="" /></button>
-              <button type="button" class="thumb" aria-label="Hollow tree desk"><img src="./assets/anim-storybook/storybook-12.jpg" alt="" /></button>
+            <div class="row" aria-label="Storybook scenes, with thumbnails" data-kui="carousel-loop target:img copies:auto controls:thumbs autoplay:3s hover:none pause:#thumb-pause lightbox:true">
+              <img src="./assets/anim-storybook/storybook-01.jpg" width="200" height="190" alt="A boy in a red cap and a robed wizard beside a clock tower on floating rock" />
+              <img src="./assets/anim-storybook/storybook-03.jpg" width="200" height="190" alt="A small figure standing in a forest, golden light pouring through the trees" />
+              <img src="./assets/anim-storybook/storybook-05.jpg" width="200" height="190" alt="A purple dragon peering through a window at a mouse in a cosy library" />
+              <img src="./assets/anim-storybook/storybook-06.jpg" width="200" height="190" alt="A white cottage with a crooked chimney in a mossy glade" />
+              <img src="./assets/anim-storybook/storybook-07.jpg" width="200" height="190" alt="A teacup on a tower of books, a tiny door at its base" />
+              <img src="./assets/anim-storybook/storybook-09.jpg" width="200" height="190" alt="A tortoise carrying a small house on its shell" />
+              <img src="./assets/anim-storybook/storybook-11.jpg" width="200" height="190" alt="Snow-roofed cottages among autumn trees" />
+              <img src="./assets/anim-storybook/storybook-12.jpg" width="200" height="190" alt="A teal creature at a desk inside a hollow tree" />
             </div>
             <div class="stage-foot">
-              <button type="button" class="motion-pause thumb-pause" aria-pressed="false"><svg viewBox="0 0 12 12" aria-hidden="true"><rect x="2" y="1" width="3" height="10" rx="1" /><rect x="7" y="1" width="3" height="10" rx="1" /></svg>Pause</button>
+              <button type="button" class="motion-pause" id="thumb-pause" aria-label="Pause"></button>
             </div>
           </div>
         </article>
@@ -1093,18 +1049,18 @@
             </div>
             <div class="stage">
               <div class="row ripple" id="ripple-demo" aria-label="Paper-cut art, in a wave driven by scroll" data-kui="carousel-loop copies:auto timeline:scroll distance:200vh speed:true lightbox:true">
-                <img src="./assets/anim-papercut/papercut-01.jpg" width="170" height="240" alt="A paper-cut rocket launching over curling blue waves" draggable="false" />
-                <img src="./assets/anim-papercut/papercut-02.jpg" width="170" height="240" alt="A layered paper-cut arch framing a moonlit castle" draggable="false" />
-                <img src="./assets/anim-papercut/papercut-03.jpg" width="170" height="240" alt="A yellow paper sun setting over striped sea" draggable="false" />
-                <img src="./assets/anim-papercut/papercut-04.jpg" width="170" height="240" alt="A burnt match inside a red and orange paper tunnel" draggable="false" />
-                <img src="./assets/anim-papercut/papercut-05.jpg" width="170" height="240" alt="A paper-cut lighthouse above dark stormy waves" draggable="false" />
-                <img src="./assets/anim-papercut/papercut-06.jpg" width="170" height="240" alt="Two paper cranes before Mount Fuji and cherry trees" draggable="false" />
-                <img src="./assets/anim-papercut/papercut-07.jpg" width="170" height="240" alt="A teal paper-cut galaxy swirl with gold stars" draggable="false" />
-                <img src="./assets/anim-papercut/papercut-09.jpg" width="170" height="240" alt="Two astronauts on a blue paper planet" draggable="false" />
-                <img src="./assets/anim-papercut/papercut-10.jpg" width="170" height="240" alt="A blue paper-cut dragon coiled in a colourful cave" draggable="false" />
-                <img src="./assets/anim-papercut/papercut-12.jpg" width="170" height="240" alt="A white rocket among green paper planets" draggable="false" />
-                <img src="./assets/anim-papercut/papercut-13.jpg" width="170" height="240" alt="A paper crescent moon over a wave and pine trees" draggable="false" />
-                <img src="./assets/anim-papercut/papercut-14.jpg" width="170" height="240" alt="An orange paper canyon with a waterfall to the sea" draggable="false" />
+                <img src="./assets/anim-papercut/papercut-01.jpg" width="170" height="240" alt="A paper-cut rocket launching over curling blue waves" />
+                <img src="./assets/anim-papercut/papercut-02.jpg" width="170" height="240" alt="A layered paper-cut arch framing a moonlit castle" />
+                <img src="./assets/anim-papercut/papercut-03.jpg" width="170" height="240" alt="A yellow paper sun setting over striped sea" />
+                <img src="./assets/anim-papercut/papercut-04.jpg" width="170" height="240" alt="A burnt match inside a red and orange paper tunnel" />
+                <img src="./assets/anim-papercut/papercut-05.jpg" width="170" height="240" alt="A paper-cut lighthouse above dark stormy waves" />
+                <img src="./assets/anim-papercut/papercut-06.jpg" width="170" height="240" alt="Two paper cranes before Mount Fuji and cherry trees" />
+                <img src="./assets/anim-papercut/papercut-07.jpg" width="170" height="240" alt="A teal paper-cut galaxy swirl with gold stars" />
+                <img src="./assets/anim-papercut/papercut-09.jpg" width="170" height="240" alt="Two astronauts on a blue paper planet" />
+                <img src="./assets/anim-papercut/papercut-10.jpg" width="170" height="240" alt="A blue paper-cut dragon coiled in a colourful cave" />
+                <img src="./assets/anim-papercut/papercut-12.jpg" width="170" height="240" alt="A white rocket among green paper planets" />
+                <img src="./assets/anim-papercut/papercut-13.jpg" width="170" height="240" alt="A paper crescent moon over a wave and pine trees" />
+                <img src="./assets/anim-papercut/papercut-14.jpg" width="170" height="240" alt="An orange paper canyon with a waterfall to the sea" />
               </div>
             </div>
           </div>
@@ -1118,18 +1074,18 @@
             </div>
             <div class="stage">
               <div class="row tilted" id="tilt-demo" aria-label="Twelve floating fantasy islands, leaning with scroll speed" data-kui="carousel-loop copies:auto timeline:scroll distance:200vh speed:true lightbox:true">
-                <img src="./assets/fantasy-islands/island-01.jpg" width="170" height="240" alt="A ruined clock-tower castle on a floating rock with three waterfalls" draggable="false" />
-                <img src="./assets/fantasy-islands/island-02.jpg" width="170" height="240" alt="A turreted castle on floating grassy islands among glowing swirls" draggable="false" />
-                <img src="./assets/fantasy-islands/island-03.jpg" width="170" height="240" alt="A lantern-lit floating island at purple and orange dusk" draggable="false" />
-                <img src="./assets/fantasy-islands/island-04.jpg" width="170" height="240" alt="Grassy floating islands with a small village among clouds" draggable="false" />
-                <img src="./assets/fantasy-islands/island-05.jpg" width="170" height="240" alt="A farmhouse island with waterfalls and airships in a bright sky" draggable="false" />
-                <img src="./assets/fantasy-islands/island-06.jpg" width="170" height="240" alt="A floating island with pink-crowned giant trees over a blue sea" draggable="false" />
-                <img src="./assets/fantasy-islands/island-07.jpg" width="170" height="240" alt="A floating island with a pink blossom tree and a purple waterfall" draggable="false" />
-                <img src="./assets/fantasy-islands/island-08.jpg" width="170" height="240" alt="A floating island with a large tree and a turquoise pool" draggable="false" />
-                <img src="./assets/fantasy-islands/island-09.jpg" width="170" height="240" alt="A blossom tree and waterfall on a floating rock under a huge moon" draggable="false" />
-                <img src="./assets/fantasy-islands/island-10.jpg" width="170" height="240" alt="A floating castle town with waterfalls and a rope bridge" draggable="false" />
-                <img src="./assets/fantasy-islands/island-11.jpg" width="170" height="240" alt="A lone floating island with a tower above an ocean of clouds" draggable="false" />
-                <img src="./assets/fantasy-islands/island-12.jpg" width="170" height="240" alt="A glowing treehouse on a floating island above pink clouds" draggable="false" />
+                <img src="./assets/fantasy-islands/island-01.jpg" width="170" height="240" alt="A ruined clock-tower castle on a floating rock with three waterfalls" />
+                <img src="./assets/fantasy-islands/island-02.jpg" width="170" height="240" alt="A turreted castle on floating grassy islands among glowing swirls" />
+                <img src="./assets/fantasy-islands/island-03.jpg" width="170" height="240" alt="A lantern-lit floating island at purple and orange dusk" />
+                <img src="./assets/fantasy-islands/island-04.jpg" width="170" height="240" alt="Grassy floating islands with a small village among clouds" />
+                <img src="./assets/fantasy-islands/island-05.jpg" width="170" height="240" alt="A farmhouse island with waterfalls and airships in a bright sky" />
+                <img src="./assets/fantasy-islands/island-06.jpg" width="170" height="240" alt="A floating island with pink-crowned giant trees over a blue sea" />
+                <img src="./assets/fantasy-islands/island-07.jpg" width="170" height="240" alt="A floating island with a pink blossom tree and a purple waterfall" />
+                <img src="./assets/fantasy-islands/island-08.jpg" width="170" height="240" alt="A floating island with a large tree and a turquoise pool" />
+                <img src="./assets/fantasy-islands/island-09.jpg" width="170" height="240" alt="A blossom tree and waterfall on a floating rock under a huge moon" />
+                <img src="./assets/fantasy-islands/island-10.jpg" width="170" height="240" alt="A floating castle town with waterfalls and a rope bridge" />
+                <img src="./assets/fantasy-islands/island-11.jpg" width="170" height="240" alt="A lone floating island with a tower above an ocean of clouds" />
+                <img src="./assets/fantasy-islands/island-12.jpg" width="170" height="240" alt="A glowing treehouse on a floating island above pink clouds" />
               </div>
             </div>
           </div>
@@ -1145,23 +1101,23 @@
         <article class="demo" id="gallery-showcase">
           <div class="demo-head">
             <h3>Rotating depth line</h3>
-            <p class="kui-contract"><code>data-kui="carousel-loop shape:line rise:-60px depth:120px perspective:1000px yaw:-25deg spin:30s hover:none pause:.line-pause target:figure lightbox:true"</code><button type="button" class="kui-show-code-toggle" data-show-code-target="line-demo">Show code</button></p>
+            <p class="kui-contract"><code>data-kui="carousel-loop shape:line rise:-60px depth:120px perspective:1000px yaw:-25deg spin:30s hover:none pause:#line-pause target:figure lightbox:true"</code><button type="button" class="kui-show-code-toggle" data-show-code-target="line-demo">Show code</button></p>
           </div>
           <div class="stage line-clip">
-            <div class="line line-show" id="line-demo" aria-label="Nine rubber-hose cartoons on a depth line" data-kui="carousel-loop shape:line rise:-60px depth:120px perspective:1000px yaw:-25deg spin:30s hover:none pause:.line-pause target:figure lightbox:true">
-              <figure><img src="./assets/anim-rubberhose/rubberhose-01.jpg" alt="A boy in a cap strutting down a cartoon street" loading="lazy" draggable="false" /></figure>
-              <figure><img src="./assets/anim-rubberhose/rubberhose-02.jpg" alt="A grinning grey cartoon skeleton" loading="lazy" draggable="false" /></figure>
-              <figure><img src="./assets/anim-rubberhose/rubberhose-03.jpg" alt="A skeleton strutting through a shop hung with bats" loading="lazy" draggable="false" /></figure>
-              <figure><img src="./assets/anim-rubberhose/rubberhose-05.jpg" alt="A smiling brain with sparkles around it" loading="lazy" draggable="false" /></figure>
-              <figure><img src="./assets/anim-rubberhose/rubberhose-08.jpg" alt="A cartoon boxer with huge black gloves" loading="lazy" draggable="false" /></figure>
-              <figure><img src="./assets/anim-rubberhose/rubberhose-09.jpg" alt="A sheet of rubber-hose characters in many poses" loading="lazy" draggable="false" /></figure>
-              <figure><img src="./assets/anim-rubberhose/rubberhose-12.jpg" alt="A clock-faced character in a cap and bow tie" loading="lazy" draggable="false" /></figure>
-              <figure><img src="./assets/anim-rubberhose/rubberhose-13.jpg" alt="A coffee cup character with one finger raised" loading="lazy" draggable="false" /></figure>
-              <figure><img src="./assets/anim-rubberhose/rubberhose-14.jpg" alt="A slick villain in a tailcoat" loading="lazy" draggable="false" /></figure>
+            <div class="line line-show" id="line-demo" aria-label="Nine rubber-hose cartoons on a depth line" data-kui="carousel-loop shape:line rise:-60px depth:120px perspective:1000px yaw:-25deg spin:30s hover:none pause:#line-pause target:figure lightbox:true">
+              <figure><img src="./assets/anim-rubberhose/rubberhose-01.jpg" alt="A boy in a cap strutting down a cartoon street" loading="lazy" /></figure>
+              <figure><img src="./assets/anim-rubberhose/rubberhose-02.jpg" alt="A grinning grey cartoon skeleton" loading="lazy" /></figure>
+              <figure><img src="./assets/anim-rubberhose/rubberhose-03.jpg" alt="A skeleton strutting through a shop hung with bats" loading="lazy" /></figure>
+              <figure><img src="./assets/anim-rubberhose/rubberhose-05.jpg" alt="A smiling brain with sparkles around it" loading="lazy" /></figure>
+              <figure><img src="./assets/anim-rubberhose/rubberhose-08.jpg" alt="A cartoon boxer with huge black gloves" loading="lazy" /></figure>
+              <figure><img src="./assets/anim-rubberhose/rubberhose-09.jpg" alt="A sheet of rubber-hose characters in many poses" loading="lazy" /></figure>
+              <figure><img src="./assets/anim-rubberhose/rubberhose-12.jpg" alt="A clock-faced character in a cap and bow tie" loading="lazy" /></figure>
+              <figure><img src="./assets/anim-rubberhose/rubberhose-13.jpg" alt="A coffee cup character with one finger raised" loading="lazy" /></figure>
+              <figure><img src="./assets/anim-rubberhose/rubberhose-14.jpg" alt="A slick villain in a tailcoat" loading="lazy" /></figure>
             </div>
           </div>
           <div class="stage-foot">
-            <button type="button" class="motion-pause line-pause" aria-pressed="false"><svg viewBox="0 0 12 12" aria-hidden="true"><rect x="2" y="1" width="3" height="10" rx="1" /><rect x="7" y="1" width="3" height="10" rx="1" /></svg>Pause the line</button>
+            <button type="button" class="motion-pause" id="line-pause" aria-label="Pause the line"></button>
           </div>
         </article>
 
@@ -1173,18 +1129,18 @@
           <div class="scroll-pin">
             <div class="stage line-clip">
               <div class="line line-velocity" id="velocity-demo" aria-label="Twelve glowing bioluminescent forests on a depth line driven by scroll" data-kui="carousel-loop shape:line rise:-36px depth:120px perspective:1000px yaw:-25deg timeline:scroll distance:200vh speed:true target:figure lightbox:true">
-                <figure><img src="./assets/fantasy-glowforest/glowforest-01.jpg" alt="Cyan glowing mushrooms on a mossy forest floor" loading="lazy" draggable="false" /></figure>
-                <figure><img src="./assets/fantasy-glowforest/glowforest-02.jpg" alt="Blue and violet glowing trees beside a starlit stream" loading="lazy" draggable="false" /></figure>
-                <figure><img src="./assets/fantasy-glowforest/glowforest-03.jpg" alt="Giant glowing orbs above a dark forest with green mist" loading="lazy" draggable="false" /></figure>
-                <figure><img src="./assets/fantasy-glowforest/glowforest-04.jpg" alt="A lantern-lit treehouse village on a glowing blue river" loading="lazy" draggable="false" /></figure>
-                <figure><img src="./assets/fantasy-glowforest/glowforest-05.jpg" alt="Blue butterflies and glowing bellflowers in a misty jungle" loading="lazy" draggable="false" /></figure>
-                <figure><img src="./assets/fantasy-glowforest/glowforest-06.jpg" alt="A green glowing waterfall pool ringed by luminous ferns" loading="lazy" draggable="false" /></figure>
-                <figure><img src="./assets/fantasy-glowforest/glowforest-07.jpg" alt="A moon framed by twisted roots above a glowing pond" loading="lazy" draggable="false" /></figure>
-                <figure><img src="./assets/fantasy-glowforest/glowforest-08.jpg" alt="Glowing stags walking through a neon-veined forest" loading="lazy" draggable="false" /></figure>
-                <figure><img src="./assets/fantasy-glowforest/glowforest-09.jpg" alt="Lime-green glowing mushrooms across a mossy woodland" loading="lazy" draggable="false" /></figure>
-                <figure><img src="./assets/fantasy-glowforest/glowforest-10.jpg" alt="A cluster of teal glowing mushrooms on a dark log" loading="lazy" draggable="false" /></figure>
-                <figure><img src="./assets/fantasy-glowforest/glowforest-13.jpg" alt="Glowing purple and blue mushrooms beside a starlit forest stream" loading="lazy" draggable="false" /></figure>
-                <figure><img src="./assets/fantasy-glowforest/glowforest-12.jpg" alt="A weeping tree draped in blue and pink lights beside a lake" loading="lazy" draggable="false" /></figure>
+                <figure><img src="./assets/fantasy-glowforest/glowforest-01.jpg" alt="Cyan glowing mushrooms on a mossy forest floor" loading="lazy" /></figure>
+                <figure><img src="./assets/fantasy-glowforest/glowforest-02.jpg" alt="Blue and violet glowing trees beside a starlit stream" loading="lazy" /></figure>
+                <figure><img src="./assets/fantasy-glowforest/glowforest-03.jpg" alt="Giant glowing orbs above a dark forest with green mist" loading="lazy" /></figure>
+                <figure><img src="./assets/fantasy-glowforest/glowforest-04.jpg" alt="A lantern-lit treehouse village on a glowing blue river" loading="lazy" /></figure>
+                <figure><img src="./assets/fantasy-glowforest/glowforest-05.jpg" alt="Blue butterflies and glowing bellflowers in a misty jungle" loading="lazy" /></figure>
+                <figure><img src="./assets/fantasy-glowforest/glowforest-06.jpg" alt="A green glowing waterfall pool ringed by luminous ferns" loading="lazy" /></figure>
+                <figure><img src="./assets/fantasy-glowforest/glowforest-07.jpg" alt="A moon framed by twisted roots above a glowing pond" loading="lazy" /></figure>
+                <figure><img src="./assets/fantasy-glowforest/glowforest-08.jpg" alt="Glowing stags walking through a neon-veined forest" loading="lazy" /></figure>
+                <figure><img src="./assets/fantasy-glowforest/glowforest-09.jpg" alt="Lime-green glowing mushrooms across a mossy woodland" loading="lazy" /></figure>
+                <figure><img src="./assets/fantasy-glowforest/glowforest-10.jpg" alt="A cluster of teal glowing mushrooms on a dark log" loading="lazy" /></figure>
+                <figure><img src="./assets/fantasy-glowforest/glowforest-13.jpg" alt="Glowing purple and blue mushrooms beside a starlit forest stream" loading="lazy" /></figure>
+                <figure><img src="./assets/fantasy-glowforest/glowforest-12.jpg" alt="A weeping tree draped in blue and pink lights beside a lake" loading="lazy" /></figure>
               </div>
             </div>
           </div>
@@ -1193,28 +1149,28 @@
         <article class="demo" id="gallery-archive">
           <div class="demo-head">
             <h3>Column or line</h3>
-            <p class="kui-contract"><code>data-kui="carousel-loop shape:line attribute:data-layout rise:-60px depth:120px perspective:1000px yaw:-25deg spin:30s hover:none pause:.archive-pause target:figure lightbox:true"</code><button type="button" class="kui-show-code-toggle" data-show-code-target="archive-demo">Show code</button></p>
+            <p class="kui-contract"><code>data-kui="carousel-loop shape:line attribute:data-layout rise:-60px depth:120px perspective:1000px yaw:-25deg spin:30s hover:none pause:#archive-pause target:figure lightbox:true"</code><button type="button" class="kui-show-code-toggle" data-show-code-target="archive-demo">Show code</button></p>
           </div>
           <div class="pill-row" role="group" aria-label="Choose the archive arrangement">
             <button type="button" data-archive="column">Column</button>
             <button type="button" class="is-active" data-archive="line">Depth line</button>
           </div>
           <div class="archive-stage">
-            <div class="line line-archive" id="archive-demo" data-layout="line" aria-label="Eight clay characters, in a column or a depth line" data-kui="carousel-loop shape:line attribute:data-layout rise:-60px depth:120px perspective:1000px yaw:-25deg spin:30s hover:none pause:.archive-pause target:figure lightbox:true">
-              <figure><img src="./assets/anim-clay/clay-13.jpg" alt="A man in round blue glasses holding a pink phone" loading="lazy" draggable="false" /></figure>
-              <figure><img src="./assets/anim-clay/clay-14.jpg" alt="A figure with fluffy lilac hair, chin on hand, beside a mug" loading="lazy" draggable="false" /></figure>
-              <figure><img src="./assets/anim-clay/clay-15.jpg" alt="A woman in an orange coat and purple sneakers, mid-stride" loading="lazy" draggable="false" /></figure>
-              <figure><img src="./assets/anim-clay/clay-16.jpg" alt="A grinning boy with a red nose, on red" loading="lazy" draggable="false" /></figure>
-              <figure><img src="./assets/anim-clay/clay-19.jpg" alt="A creature with tall purple hair and orange glasses" loading="lazy" draggable="false" /></figure>
-              <figure><img src="./assets/anim-clay/clay-20.jpg" alt="A spotted rainbow creature with antlers" loading="lazy" draggable="false" /></figure>
-              <figure><img src="./assets/anim-clay/clay-21.jpg" alt="A bearded man in a fuzzy rainbow coat and hat" loading="lazy" draggable="false" /></figure>
-              <figure><img src="./assets/anim-clay/clay-22.jpg" alt="A smooth blue character sticking its tongue out" loading="lazy" draggable="false" /></figure>
+            <div class="line line-archive" id="archive-demo" data-layout="line" aria-label="Eight clay characters, in a column or a depth line" data-kui="carousel-loop shape:line attribute:data-layout rise:-60px depth:120px perspective:1000px yaw:-25deg spin:30s hover:none pause:#archive-pause target:figure lightbox:true">
+              <figure><img src="./assets/anim-clay/clay-13.jpg" alt="A man in round blue glasses holding a pink phone" loading="lazy" /></figure>
+              <figure><img src="./assets/anim-clay/clay-14.jpg" alt="A figure with fluffy lilac hair, chin on hand, beside a mug" loading="lazy" /></figure>
+              <figure><img src="./assets/anim-clay/clay-15.jpg" alt="A woman in an orange coat and purple sneakers, mid-stride" loading="lazy" /></figure>
+              <figure><img src="./assets/anim-clay/clay-16.jpg" alt="A grinning boy with a red nose, on red" loading="lazy" /></figure>
+              <figure><img src="./assets/anim-clay/clay-19.jpg" alt="A creature with tall purple hair and orange glasses" loading="lazy" /></figure>
+              <figure><img src="./assets/anim-clay/clay-20.jpg" alt="A spotted rainbow creature with antlers" loading="lazy" /></figure>
+              <figure><img src="./assets/anim-clay/clay-21.jpg" alt="A bearded man in a fuzzy rainbow coat and hat" loading="lazy" /></figure>
+              <figure><img src="./assets/anim-clay/clay-22.jpg" alt="A smooth blue character sticking its tongue out" loading="lazy" /></figure>
             </div>
           </div>
           <!-- Outside .archive-stage on purpose: the column scrolls through the stage, and a control
                inside it ended up underneath the passing cards. -->
           <div class="stage-foot">
-            <button type="button" class="motion-pause archive-pause" aria-pressed="false"><svg viewBox="0 0 12 12" aria-hidden="true"><rect x="2" y="1" width="3" height="10" rx="1" /><rect x="7" y="1" width="3" height="10" rx="1" /></svg>Pause</button>
+            <button type="button" class="motion-pause" id="archive-pause" aria-label="Pause"></button>
           </div>
         </article>
       </section>
@@ -1256,11 +1212,10 @@
         <article class="demo" id="carousel">
           <div class="demo-head">
             <h3>Step deck</h3>
-            <p class="kui-contract"><code>data-kui="carousel target:'.deck-slide, .deck-dot' next:.deck-next prev:.deck-prev jump:.deck-dot peek:56% rest:0.6 main:0.85 autoplay:4s hover:none pause:.deck-pause lightbox:true"</code><button type="button" class="kui-show-code-toggle" data-show-code-target="deck-demo">Show code</button></p>
+            <p class="kui-contract"><code>data-kui="carousel target:.deck-slide controls:auto peek:56% rest:0.6 main:0.85 autoplay:4s hover:none pause:#deck-pause lightbox:true"</code><button type="button" class="kui-show-code-toggle" data-show-code-target="deck-demo">Show code</button></p>
           </div>
           <div class="stage">
-            <div class="deck-shell" id="deck-demo" data-kui="carousel target:'.deck-slide, .deck-dot' next:.deck-next prev:.deck-prev jump:.deck-dot peek:56% rest:0.6 main:0.85 autoplay:4s hover:none pause:.deck-pause lightbox:true">
-              <button type="button" class="deck-arrow deck-prev" aria-label="Previous picture"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5 L8 12 L15 19" /></svg></button>
+            <div class="deck-shell" id="deck-demo" data-kui="carousel target:.deck-slide controls:auto peek:56% rest:0.6 main:0.85 autoplay:4s hover:none pause:#deck-pause lightbox:true">
               <div class="deck-viewport">
                 <div class="deck-track">
                   <figure class="deck-slide"><img src="./assets/retro-future/retro-29.jpg" alt="A woman in a white mini dress and white boots on a curving white space-age terrace" loading="lazy" /></figure>
@@ -1270,17 +1225,9 @@
                   <figure class="deck-slide"><img src="./assets/retro-future/retro-23.jpg" alt="A woman in a white helmet with an orange visor, on white" loading="lazy" /></figure>
                 </div>
               </div>
-              <button type="button" class="deck-arrow deck-next" aria-label="Next picture"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5 L16 12 L9 19" /></svg></button>
-              <div class="deck-dots">
-                <button type="button" class="deck-dot" aria-label="Picture 1"></button>
-                <button type="button" class="deck-dot" aria-label="Picture 2"></button>
-                <button type="button" class="deck-dot" aria-label="Picture 3"></button>
-                <button type="button" class="deck-dot" aria-label="Picture 4"></button>
-                <button type="button" class="deck-dot" aria-label="Picture 5"></button>
-              </div>
             </div>
             <div class="stage-foot">
-              <button type="button" class="motion-pause deck-pause" aria-pressed="false"><svg viewBox="0 0 12 12" aria-hidden="true"><rect x="2" y="1" width="3" height="10" rx="1" /><rect x="7" y="1" width="3" height="10" rx="1" /></svg>Pause</button>
+              <button type="button" class="motion-pause" id="deck-pause" aria-label="Pause"></button>
             </div>
           </div>
         </article>
@@ -1292,28 +1239,17 @@
           <div class="stage vdecks">
             <div class="vdeck-card">
               <h4>With <code>swipe-y</code></h4>
-              <p class="kui-contract"><code>&lt;div data-kui="swipe-y"&gt;&lt;div data-kui="carousel …"&gt;</code><button type="button" class="kui-show-code-toggle" data-show-code-target="vdeck-swipe-demo">Show code</button></p>
+              <p class="kui-contract"><code>&lt;div data-kui="swipe-y"&gt;&lt;div data-kui="carousel target:.vdeck-slide controls:auto …"&gt;</code><button type="button" class="kui-show-code-toggle" data-show-code-target="vdeck-swipe-demo">Show code</button></p>
               <div class="vdeck-swipe" id="vdeck-swipe-demo" data-kui="swipe-y">
-                <div class="vdeck" data-kui="carousel target:'.vdeck-slide, .deck-dot' next:.vdeck-down prev:.vdeck-up jump:.deck-dot peek:56% rest:0.6 main:0.85">
+                <div class="vdeck" data-kui="carousel target:.vdeck-slide controls:auto peek:56% rest:0.6 main:0.85">
                   <div class="vdeck-viewport">
                     <div class="vdeck-track">
-                      <figure class="vdeck-slide"><img src="./assets/retro-future/retro-07.jpg" alt="A woman in a clear bubble helmet with a rainbow edge and a lens flare" loading="lazy" draggable="false" /></figure>
-                      <figure class="vdeck-slide"><img src="./assets/retro-future/retro-18.jpg" alt="A woman in a transparent helmet and plastic suit against a teal sky" loading="lazy" draggable="false" /></figure>
-                      <figure class="vdeck-slide"><img src="./assets/retro-future/retro-06.jpg" alt="A woman in a yellow dome helmet and white-rimmed round goggles" loading="lazy" draggable="false" /></figure>
-                      <figure class="vdeck-slide"><img src="./assets/retro-future/retro-47.jpg" alt="A figure in a black cylinder hat, a half-black half-white face and chrome spheres for eyes" loading="lazy" draggable="false" /></figure>
-                      <figure class="vdeck-slide"><img src="./assets/retro-future/retro-15.jpg" alt="A woman in a yellow helmet with a huge blue lens and floating blue spheres" loading="lazy" draggable="false" /></figure>
+                      <figure class="vdeck-slide"><img src="./assets/retro-future/retro-07.jpg" alt="A woman in a clear bubble helmet with a rainbow edge and a lens flare" loading="lazy" /></figure>
+                      <figure class="vdeck-slide"><img src="./assets/retro-future/retro-18.jpg" alt="A woman in a transparent helmet and plastic suit against a teal sky" loading="lazy" /></figure>
+                      <figure class="vdeck-slide"><img src="./assets/retro-future/retro-06.jpg" alt="A woman in a yellow dome helmet and white-rimmed round goggles" loading="lazy" /></figure>
+                      <figure class="vdeck-slide"><img src="./assets/retro-future/retro-47.jpg" alt="A figure in a black cylinder hat, a half-black half-white face and chrome spheres for eyes" loading="lazy" /></figure>
+                      <figure class="vdeck-slide"><img src="./assets/retro-future/retro-15.jpg" alt="A woman in a yellow helmet with a huge blue lens and floating blue spheres" loading="lazy" /></figure>
                     </div>
-                  </div>
-                  <div class="vdeck-ctrl">
-                    <button type="button" class="deck-arrow vdeck-up" aria-label="Previous slide"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 15 L12 8 L19 15" /></svg></button>
-                    <div class="vdeck-dots">
-                      <button type="button" class="deck-dot" aria-label="Slide 1"></button>
-                      <button type="button" class="deck-dot" aria-label="Slide 2"></button>
-                      <button type="button" class="deck-dot" aria-label="Slide 3"></button>
-                      <button type="button" class="deck-dot" aria-label="Slide 4"></button>
-                      <button type="button" class="deck-dot" aria-label="Slide 5"></button>
-                    </div>
-                    <button type="button" class="deck-arrow vdeck-down" aria-label="Next slide"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9 L12 16 L19 9" /></svg></button>
                   </div>
                 </div>
               </div>
@@ -1321,27 +1257,16 @@
 
             <div class="vdeck-card">
               <h4>Arrows and dots only</h4>
-              <p class="kui-contract"><code>data-kui="carousel target:'.vdeck-slide, .deck-dot' next:.vdeck-down prev:.vdeck-up jump:.deck-dot peek:56% rest:0.6 main:0.85"</code><button type="button" class="kui-show-code-toggle" data-show-code-target="vdeck-plain-demo">Show code</button></p>
-              <div class="vdeck" id="vdeck-plain-demo" data-kui="carousel target:'.vdeck-slide, .deck-dot' next:.vdeck-down prev:.vdeck-up jump:.deck-dot peek:56% rest:0.6 main:0.85">
+              <p class="kui-contract"><code>data-kui="carousel target:.vdeck-slide controls:auto peek:56% rest:0.6 main:0.85"</code><button type="button" class="kui-show-code-toggle" data-show-code-target="vdeck-plain-demo">Show code</button></p>
+              <div class="vdeck" id="vdeck-plain-demo" data-kui="carousel target:.vdeck-slide controls:auto peek:56% rest:0.6 main:0.85">
                 <div class="vdeck-viewport">
                   <div class="vdeck-track">
-                    <figure class="vdeck-slide"><img src="./assets/retro-future/retro-41.jpg" alt="A woman with an orange bob and a silver band visor, in a red turtleneck" loading="lazy" draggable="false" /></figure>
-                    <figure class="vdeck-slide"><img src="./assets/retro-future/retro-32.jpg" alt="A woman in a chrome helmet with a sun flare and teardrop earrings" loading="lazy" draggable="false" /></figure>
-                    <figure class="vdeck-slide"><img src="./assets/retro-future/retro-22.jpg" alt="A woman in a mirrored helmet and a pleated metallic collar" loading="lazy" draggable="false" /></figure>
-                    <figure class="vdeck-slide"><img src="./assets/retro-future/retro-25.jpg" alt="A woman in a liquid-chrome visor helmet against a deep blue sky" loading="lazy" draggable="false" /></figure>
-                    <figure class="vdeck-slide"><img src="./assets/retro-future/retro-36.jpg" alt="A figure in a silver suit with a mirror-sphere head on a white salt flat" loading="lazy" draggable="false" /></figure>
+                    <figure class="vdeck-slide"><img src="./assets/retro-future/retro-41.jpg" alt="A woman with an orange bob and a silver band visor, in a red turtleneck" loading="lazy" /></figure>
+                    <figure class="vdeck-slide"><img src="./assets/retro-future/retro-32.jpg" alt="A woman in a chrome helmet with a sun flare and teardrop earrings" loading="lazy" /></figure>
+                    <figure class="vdeck-slide"><img src="./assets/retro-future/retro-22.jpg" alt="A woman in a mirrored helmet and a pleated metallic collar" loading="lazy" /></figure>
+                    <figure class="vdeck-slide"><img src="./assets/retro-future/retro-25.jpg" alt="A woman in a liquid-chrome visor helmet against a deep blue sky" loading="lazy" /></figure>
+                    <figure class="vdeck-slide"><img src="./assets/retro-future/retro-36.jpg" alt="A figure in a silver suit with a mirror-sphere head on a white salt flat" loading="lazy" /></figure>
                   </div>
-                </div>
-                <div class="vdeck-ctrl">
-                  <button type="button" class="deck-arrow vdeck-up" aria-label="Previous slide"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 15 L12 8 L19 15" /></svg></button>
-                  <div class="vdeck-dots">
-                    <button type="button" class="deck-dot" aria-label="Slide 1"></button>
-                    <button type="button" class="deck-dot" aria-label="Slide 2"></button>
-                    <button type="button" class="deck-dot" aria-label="Slide 3"></button>
-                    <button type="button" class="deck-dot" aria-label="Slide 4"></button>
-                    <button type="button" class="deck-dot" aria-label="Slide 5"></button>
-                  </div>
-                  <button type="button" class="deck-arrow vdeck-down" aria-label="Next slide"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9 L12 16 L19 9" /></svg></button>
                 </div>
               </div>
             </div>

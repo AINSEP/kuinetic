@@ -347,6 +347,60 @@ describe('teardown', () => {
   })
 })
 
+describe('fixed screen-ring copies', () => {
+  it('places 21 originals and 21 inert copies in the same order', () => {
+    const sources = Array.from({ length: 21 }, (_, i) => `/scene-${i}.jpg`)
+    const { host, instance } = mount(`<div>${sources.map(src => `<img src="${src}" alt="Scene">`).join('')}</div>`, {
+      plane: 'screen', copies: '2', target: 'img', controls: 'dots',
+    })
+    const images = [...host.querySelectorAll('img')]
+    expect(images.map(image => image.getAttribute('src'))).toEqual([...sources, ...sources])
+    expect(host.style.getPropertyValue('--kui-item-count')).toBe('42')
+    expect(host.querySelectorAll('img[data-kui-step-offset]')).toHaveLength(42)
+    expect(host.nextElementSibling!.querySelectorAll('[data-kui-part="dot"]')).toHaveLength(21)
+    for (const copy of images.slice(21)) {
+      expect(copy.hasAttribute('inert')).toBe(true)
+      expect(copy.inert).toBe(true)
+      expect(copy.alt).toBe('')
+      expect(copy.getAttribute('aria-hidden')).toBe('true')
+    }
+    instance.destroy()
+  })
+
+  it('does not duplicate IDs or effects and removes copies on teardown', () => {
+    const { host, instance } = mount('<div><img id="original" class="art" src="/art.jpg" width="150" style="object-fit:cover" data-kui="fade-in"></div>', {
+      plane: 'screen', copies: '2',
+    })
+    const original = host.firstElementChild
+    const copy = host.querySelector<HTMLImageElement>('[data-kui-ring-copy]')!
+    expect(copy.className).toBe('art')
+    expect(copy.width).toBe(150)
+    expect(copy.style.objectFit).toBe('cover')
+    expect(copy.hasAttribute('id')).toBe(false)
+    expect(copy.hasAttribute('data-kui')).toBe(false)
+    instance.destroy()
+    expect(copy.isConnected).toBe(false)
+    expect([...host.children]).toEqual([original])
+  })
+
+  it('leaves unsupported rings unchanged', () => {
+    const cases: [string, Record<string, string>][] = [
+      ['<img>', { plane: 'depth' }],
+      ['<img>', { plane: 'screen', arc: '180deg' }],
+      ['<figure><img></figure>', { plane: 'screen' }],
+      ['<figure><img></figure>', { plane: 'screen', target: 'img' }],
+    ]
+    for (const [markup, params] of cases) {
+      const warn = vi.fn()
+      const { host, instance } = mount(`<div>${markup}</div>`, { ...params, copies: '2' }, warn)
+      expect(host.children).toHaveLength(1)
+      expect(host.querySelector('[data-kui-ring-copy]')).toBeNull()
+      expect(warn).toHaveBeenCalledWith(expect.stringContaining('keeping the original set'))
+      instance.destroy()
+    }
+  })
+})
+
 /**
  * The flattening trap: a grouping property on the ring's own host (the element carrying
  * `preserve-3d`) forces it flat, and the ring collapses into overlapping cards with no error. An

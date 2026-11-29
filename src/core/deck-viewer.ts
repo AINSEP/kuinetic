@@ -30,6 +30,8 @@ export interface DeckViewerRequest {
   host: Element
   /** The deck's cards in order, read at each click so a card added later is included. */
   cards: () => Iterable<Element>
+  /** The original corresponding to the current position, when positions repeat. */
+  activeCard?: () => Element | undefined
   doc: Document
   reducedMotion: boolean
 }

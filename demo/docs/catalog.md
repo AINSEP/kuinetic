@@ -1233,17 +1233,18 @@ provide the ring recipe; these are flat strokes with no tube shading.
 >
 > ```html
 > <div data-kui="carousel-3d tilt:18deg" aria-label="Featured work">
->   <figure><img src="one.jpg" alt="…"></figure>
->   <figure><img src="two.jpg" alt="…"></figure>
->   <figure><img src="three.jpg" alt="…"></figure>
->   <figure><img src="four.jpg" alt="…"></figure>
->   <figure><img src="five.jpg" alt="…"></figure>
+>   <img src="one.jpg" alt="…">
+>   <img src="two.jpg" alt="…">
+>   <img src="three.jpg" alt="…">
+>   <img src="four.jpg" alt="…">
+>   <img src="five.jpg" alt="…">
 > </div>
 > ```
 >
 > That is the whole markup. The children are the slides; no wrapper, no per-slide class, and no
 > page CSS. The library stacks them in one grid cell, gives each one its place on the ring, and
-> makes the container grabbable and arrow-key operable.
+> makes the container grabbable and arrow-key operable. It disables native image dragging on both
+> bare and wrapped slide images and restores their original `draggable` values on teardown.
 >
 > **`tilt:` takes a real CSS angle**, not a 0–1 scalar: `18deg`, `-14deg`, `0.05turn`. **Positive
 > tilts the camera up and over the ring**, looking down at it. It is clamped to ±80 degrees, because
@@ -1268,8 +1269,8 @@ provide the ring recipe; these are flat strokes with no tube shading.
 > default for the outward-facing names; anything less is a slice.
 >
 > **`facing:` decides whether a slide keeps its own outward orientation (`radial`, the default) or
-> stays square to the viewer (`camera`).** Billboarding lands on the slide's *child*, so
-> `facing:camera` wants one element inside each slide to carry the content:
+> stays square to the viewer (`camera`).** A bare image turns in place after it is positioned.
+> For other markup, the counter-rotation lands on the slide's element children:
 >
 > ```html
 > <div data-kui="carousel-3d tilt:26deg facing:camera">
@@ -1317,6 +1318,12 @@ provide the ring recipe; these are flat strokes with no tube shading.
 > two rings with their own arrows do not drive each other, and one page-level `pause:` button can
 > drive a whole band of rings without `scope:page`.
 >
+> **`controls:`** defaults to `none`. Opt into `dots` for numbered jumps, `arrows` for previous and
+> next, `auto` for both, `thumbs` for image previews, or `pause` for just the motion toggle. With
+> `spin:` or `autoplay:`, any opt-in mode includes Pause unless `pause:` supplies one. Authored
+> `next:`, `prev:`, and `jump:` selectors override their corresponding generated controls. Generated
+> controls sit beside the deck so they aren't clipped by it.
+>
 > ```html
 > <div data-kui="carousel-3d next:.fwd prev:.back jump:.dot" aria-label="Case studies">
 >   <figure> … </figure>
@@ -1333,9 +1340,10 @@ provide the ring recipe; these are flat strokes with no tube shading.
 > page can each have their own speed and direction:
 >
 > ```html
-> <div data-kui="carousel-3d-inside spin:40s pause:.row-a-pause" aria-label="Row A"> … </div>
-> <div data-kui="carousel-3d-inside spin:-55s" aria-label="Row B"> … </div>
-> <div data-kui="carousel-3d-inside spin:30s" aria-label="Row C"> … </div>
+> <div data-kui="carousel-3d-inside spin:40s pause:#rings-pause" aria-label="Row A"> … </div>
+> <div data-kui="carousel-3d-inside spin:-55s pause:#rings-pause" aria-label="Row B"> … </div>
+> <div data-kui="carousel-3d-inside spin:30s pause:#rings-pause" aria-label="Row C"> … </div>
+> <button type="button" id="rings-pause" aria-label="Pause the rings"></button>
 > ```
 >
 > `autoplay:` is the stepped version — the deck rests on each slide for that long, then moves to the
@@ -1360,8 +1368,9 @@ provide the ring recipe; these are flat strokes with no tube shading.
 > `scale: max(.1, calc(1 - abs(var(--kui-step-distance, 0)) * .3))` and
 > `translate: calc(var(--kui-step-distance, 0) * 44px) 0`. The active mark follows the rounded live
 > step. New controls are picked up on the next render. Both marks and styles restore on teardown.
-> With no `jump:`, no control query or marking runs. Controls are never generated. Existing host
-> `--kui-step-position`, `--kui-step`, `--kui-item-count` and slide `--kui-offset` are unchanged.
+> Generated dots and thumbnails publish the same state and distance variables and mark the active
+> button with `aria-current="true"`. Existing host `--kui-step-position`, `--kui-step`,
+> `--kui-item-count` and slide `--kui-offset` are unchanged.
 >
 > Grabbing, the arrow keys and your `next:`/`prev:`/`jump:` controls all still work: they take over
 > immediately, their travel plays out, and the motion resumes from wherever the deck was left — it
@@ -1374,10 +1383,10 @@ provide the ring recipe; these are flat strokes with no tube shading.
 > moving. Only the hover pause goes: keyboard focus, `pause:` and reduced motion still stop it.
 >
 > `pause:` names that control. It toggles the motion and carries `aria-pressed` (true while paused).
-> The library does not invent the button, as it does not invent the arrows — but add one: moving
-> content that starts by itself and lasts more than five seconds needs a way to stop it (WCAG
-> 2.2.2), and hover and focus only cover some visitors. A paused deck stays paused when you change
-> its `data-kui`, as long as the new value names a `pause:` control too.
+> An empty button with an accessible name gets the shared pause/play icon, removed on teardown.
+> The contents of a non-empty button are left alone. Supply a button or opt into generated controls
+> when content starts by itself and lasts more than five seconds (WCAG 2.2.2). Hover and focus only
+> cover some visitors.
 
 > **Change the effect on a live deck: it glides.** Rewrite `data-kui` on a running carousel and the
 > cards fly from where they are to their new places, with no jump on the first frame. That includes
@@ -1398,8 +1407,8 @@ provide the ring recipe; these are flat strokes with no tube shading.
 > </script>
 > ```
 >
-> A deck paused with `pause:` stays paused when `data-kui` is rewritten on the same element, as
-> long as the new value still names a `pause:` control that exists. Without one, the new deck
+> A paused deck stays paused when `data-kui` is rewritten on the same element, as long as the new
+> value still supplies a pause control, authored or generated. Without one, the new deck
 > starts running. **Slideshows do not carry a pause over.** `carousel-fade`, `carousel-slide` and
 > `video-hero-slideshow` keep their own pause state, so a rewritten `data-kui` starts them playing
 > again, paused only if the visitor has reduced motion.
@@ -1455,6 +1464,11 @@ provide the ring recipe; these are flat strokes with no tube shading.
 > anything it does not name — the word in the middle — stays centred and off the ring. The live card
 > sits at twelve o'clock and the rest follow clockwise in document order.
 >
+> `carousel-3d plane:screen copies:2` repeats the direct images on a full screen-plane ring.
+> `copies:` counts total sets, including the originals (default `1`). Copies are decorative and
+> inert. Only the originals get jump controls or gallery entries, and the keyboard opens the
+> corresponding original when a copy is frontmost.
+>
 > `facing:` means the same thing it does in 3D: `camera` (the default here) keeps every card
 > upright, `radial` turns each one with the ring, top edge outward like a watch bezel. Neither needs
 > an extra wrapper element.
@@ -1506,7 +1520,7 @@ provide the ring recipe; these are flat strokes with no tube shading.
 > The host clips horizontal overflow, keeps vertical touch scrolling, and centres the live slide.
 > It shares the deck's keyboard, optional controls and automatic-motion parameters, but has no
 > `travel:` parameter: dragging follows measured slide spacing and releases to the nearest place.
-> No controls are generated. A loop needs one cycle at least as wide as the viewport plus its
+> A loop needs one cycle at least as wide as the viewport plus its
 > widest slide and largest centre-to-centre step (room to recycle between animated steps).
 > Otherwise it becomes a static, locally scrollable strip with native touch scrolling;
 > resize rechecks coverage. Direct images can opt into inert copies with `copies:auto` and coast with `release:free`.
@@ -1596,7 +1610,22 @@ Primitives 1, 10, 15.
 > outside the deck need no `scope:page`. `step-progress` still defaults to `scope:page` for
 > `target:`.
 >
-> Three optional controls turn it from a one-way stepper into something a reader can drive:
+> Bare images can be slides, including inside a track selected with `target:`. Native image
+> dragging is suppressed while the deck is active and the original attributes are restored on
+> teardown.
+>
+> `controls:none` (the default) generates nothing. Use `dots`, `arrows`, `auto` (both), `thumbs`,
+> or `pause`. The controls are placed inside the deck and include Pause with `autoplay:` unless
+> `pause:` supplies it. Authored `next:`, `prev:`, and `jump:` selectors take precedence.
+>
+> ```html
+> <div data-kui="carousel controls:auto" aria-label="Featured work">
+>   <img src="one.jpg" alt="…">
+>   <img src="two.jpg" alt="…">
+> </div>
+> ```
+>
+> To use your own controls, name them with selectors:
 >
 > ```html
 > <div data-kui="carousel target:'.slide, .dot' next:.arrow-next prev:.arrow-prev jump:.dot">

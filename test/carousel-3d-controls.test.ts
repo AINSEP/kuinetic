@@ -68,6 +68,27 @@ const DECK_WITH_CONTROLS = `
 `
 
 describe('the ring’s controls', () => {
+  it('generates only requested controls without counting them as slides', () => {
+    const { host, instance } = mount('<div><img src="a.jpg"><img src="b.jpg"><img src="c.jpg"></div>', {
+      target: 'img', scope: 'page', controls: 'thumbs',
+    })
+    const controls = host.nextElementSibling!
+    const thumbs = [...controls.querySelectorAll('button')]
+    expect(controls.getAttribute('data-kui-deck-controls')).toBe('thumbs')
+    expect(thumbs.map(node => node.getAttribute('data-kui-part'))).toEqual(['thumb', 'thumb', 'thumb'])
+    expect(thumbs[0]!.getAttribute('aria-current')).toBe('true')
+    press(thumbs[2]!.querySelector('img')!)
+    expect(host.getAttribute('data-kui-step')).toBe('2')
+    expect(host.style.getPropertyValue('--kui-item-count')).toBe('3')
+    expect(thumbs[2]!.getAttribute('aria-current')).toBe('true')
+    expect(thumbs[0]!.hasAttribute('aria-current')).toBe(false)
+    expect(controls.querySelector('[data-kui-step-offset]')).toBeNull()
+    instance.destroy()
+    expect(controls.isConnected).toBe(false)
+    press(thumbs[0]!)
+    expect(host.hasAttribute('data-kui-step')).toBe(false)
+  })
+
   it('advances, wraps, and goes back, publishing the step on the host both ways', () => {
     const { host, instance } = mount(DECK_WITH_CONTROLS, {
       target: '.slide',
@@ -168,6 +189,16 @@ describe('the ring’s controls', () => {
 })
 
 describe('the ring’s slots when no target: was authored', () => {
+  it('uses bare images as cards and restores draggable on teardown', () => {
+    const { host, instance } = mount('<div><img><img draggable="true"><figure><img draggable="false"></figure></div>')
+    const images = [...host.querySelectorAll('img')]
+    expect(images.map(node => node.getAttribute('draggable'))).toEqual(['false', 'false', 'false'])
+    expect(Array.from(host.children, node => node.getAttribute('data-kui-step-offset'))).toEqual(['0', '1', '-1'])
+    expect(images[0]!.parentElement).toBe(host)
+    instance.destroy()
+    expect(images.map(node => node.getAttribute('draggable'))).toEqual([null, 'true', 'false'])
+  })
+
   /**
    * The documented default — "Unset means this element's own children" — and the shape every demo
    * page uses. Every other suite on this primitive passes `target:`, so the fallback branch had

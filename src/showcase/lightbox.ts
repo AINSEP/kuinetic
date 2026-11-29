@@ -534,7 +534,7 @@ function cardItem(card: Element): LightboxItem | null {
 }
 
 /** Inside a card, these keep their own click: a "Buy" button on a product card is not a picture. */
-const OWN_CLICK = 'button, input, select, textarea, label, summary, [contenteditable]'
+const OWN_CLICK = 'button, input, select, textarea, label, summary, [contenteditable], [data-kui-ring-copy], [data-kui-deck-controls]'
 
 /**
  * Click-to-view for a deck: `carousel-3d lightbox:true` and every other deck with the parameter.
@@ -558,7 +558,7 @@ const OWN_CLICK = 'button, input, select, textarea, label, summary, [contentedit
  * @complexity O(n) per click in the deck's cards; O(1) space between clicks.
  */
 export function attachDeckLightbox(request: DeckViewerRequest): Cleanup {
-  const { host, cards, doc, reducedMotion } = request
+  const { host, cards, activeCard, doc, reducedMotion } = request
   const shell = acquireModalShell(doc)
   const options: ViewerOptions = { duration: DEFAULT_DURATION_MS, scale: DEFAULT_SCALE, ease: DEFAULT_EASE,
     reducedMotion, loop: true, aspect: '', arrows: 'bottom-right', arrowGap: '' }
@@ -634,7 +634,8 @@ export function attachDeckLightbox(request: DeckViewerRequest): Cleanup {
   const onKeyDown = (event: Event): void => {
     const key = (event as KeyboardEvent).key
     if (event.target !== host || (key !== 'Enter' && key !== ' ')) return
-    if (openAt((card) => card.getAttribute(STEP_STATE_ATTR) === 'active')) event.preventDefault()
+    const active = activeCard?.()
+    if (openAt(activeCard ? card => card === active : card => card.getAttribute(STEP_STATE_ATTR) === 'active')) event.preventDefault()
   }
   host.addEventListener('pointerdown', onPress)
   host.addEventListener('click', onClick)

@@ -1,8 +1,138 @@
-import type { Cleanup, EffectParams } from '../core/types.js'
+import type { Cleanup, EffectParams, ParamSpec } from '../core/types.js'
 import type { PrepareContext } from '../core/effect-context.js'
 import { createAttributeLedger, createStyleLedger } from '../core/owned-styles.js'
 import { queryControls, resolveTarget } from '../core/target.js'
 import { createStepMarker } from './step-marking.js'
+
+export const DECK_CONTROLS_ATTR = 'data-kui-deck-controls'
+export const DECK_CONTROLS_PARAM: ParamSpec = {
+  type: 'keyword', default: 'none', cssProperty: '--kui-controls',
+  keywords: ['none', 'dots', 'arrows', 'auto', 'thumbs', 'pause'],
+}
+
+/** Authored selectors keep their inside-first lookup even when the deck adds its own buttons. */
+export function queryDeckControls(el: Element, ctx: PrepareContext, selector: string): Element[] {
+  const authored = (node: Element): boolean => !node.closest(`[${DECK_CONTROLS_ATTR}]`)
+  const matches = queryControls(el, ctx, selector)
+  const controls = matches.filter(authored)
+  if (controls.length || !matches[0] || !el.contains(matches[0])) return controls
+  return [...ctx.doc.querySelectorAll(selector)].filter(authored)
+}
+
+export function suppressSlideImageDrag(slides: Iterable<Element>): Cleanup {
+  const ledgers = new Map<Element, ReturnType<typeof createAttributeLedger>>()
+  for (const slide of slides) {
+    for (const image of slide.localName === 'img' ? [slide] : slide.querySelectorAll('img')) {
+      if (ledgers.has(image)) continue
+      const ledger = createAttributeLedger(image)
+      ledger.set('draggable', 'false')
+      ledgers.set(image, ledger)
+    }
+  }
+  return () => { for (const ledger of ledgers.values()) ledger.restore() }
+}
+
+// The modes share button creation, index marking and one listener, with one teardown for all.
+// eslint-disable-next-line max-lines-per-function, complexity, sonarjs/cognitive-complexity
+export function createDeckControls(request: {
+  el: Element
+  params: EffectParams
+  slides: readonly Element[]
+  spatial?: boolean
+  step(direction: 1 | -1): void
+  jump(index: number): void
+}) {
+  const { el, params, slides, spatial, step, jump } = request
+  const mode = params.text('controls', 'none')
+  if (mode === 'none') return
+
+  const doc = el.ownerDocument
+  const root = doc.createElement('div')
+  root.setAttribute(DECK_CONTROLS_ATTR, mode)
+  const actions = new Map<Element, () => void>()
+  const button = (part: string, label: string): HTMLButtonElement => {
+    const node = doc.createElement('button')
+    node.type = 'button'
+    node.setAttribute('data-kui-part', part)
+    node.setAttribute('aria-label', label)
+    return node
+  }
+  const arrow = (part: 'prev' | 'next', label: string, direction: 1 | -1): void => {
+    if ((mode !== 'arrows' && mode !== 'auto') || params.text(part)) return
+    const node = button(part, `${label} slide`)
+    const path = direction > 0 ? 'M9 5 L16 12 L9 19' : 'M15 5 L8 12 L15 19'
+    node.innerHTML = `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${path}"/></svg>`
+    actions.set(node, () => step(direction))
+    root.append(node)
+  }
+  arrow('prev', 'Previous', -1)
+  const pager = doc.createElement('div')
+  pager.setAttribute('data-kui-part', 'pager')
+  const dots: HTMLButtonElement[] = []
+  if (!params.text('jump') && (mode === 'dots' || mode === 'auto' || mode === 'thumbs')) {
+    const groups = new Map<Element | null, Element[]>()
+    let largest: Element[] = []
+    for (const slide of slides) {
+      const group = groups.get(slide.parentElement) ?? []
+      group.push(slide)
+      groups.set(slide.parentElement, group)
+      if (group.length > largest.length) largest = group
+    }
+    const count = mode === 'thumbs' ? largest.length : Math.round(params.num('steps', 0)) || largest.length
+    for (let index = 0; index < count; index++) {
+      const slide = largest[index]
+      const image = mode === 'thumbs' && (slide?.localName === 'img' ? slide as HTMLImageElement : slide?.querySelector('img'))
+      const label = `Go to slide ${index + 1}`
+      const node = button(image ? 'thumb' : 'dot', image && image.alt ? `${label}: ${image.alt}` : label)
+      if (image) {
+        const preview = doc.createElement('img')
+        preview.src = image.currentSrc || image.src
+        preview.alt = ''
+        preview.draggable = false
+        node.append(preview)
+      } else {
+        const number = doc.createElement('span')
+        number.textContent = String(index + 1)
+        node.append(number)
+      }
+      actions.set(node, () => jump(index))
+      dots.push(node)
+      pager.append(node)
+    }
+    if (dots.length) root.append(pager)
+  }
+  arrow('next', 'Next', 1)
+  const pause = !params.text('pause') && (params.ms('autoplay') || (spatial && params.ms('spin')))
+    ? button('pause', 'Pause slideshow') : undefined
+  if (pause) root.append(pause)
+  if (!root.childElementCount) return
+
+  const onClick = (event: Event): void => {
+    const node = (event.target as Element).closest('button')
+    if (node) actions.get(node)?.()
+  }
+  root.addEventListener('click', onClick)
+  if (spatial) el.after(root)
+  else el.append(root)
+  const marker = createStepMarker(() => dots)
+  return {
+    pause,
+    mark(index: number, drift = 0): void {
+      marker.mark(index, drift)
+      const active = clampStep(index, dots.length)
+      dots.forEach((node, at) => {
+        if (at === active) node.setAttribute('aria-current', 'true')
+        else node.removeAttribute('aria-current')
+      })
+    },
+    updateDistance: marker.updateDistance,
+    release(): void {
+      root.removeEventListener('click', onClick)
+      marker.restore()
+      root.remove()
+    },
+  }
+}
 
 export interface StepIndexOptions {
   el: Element
@@ -141,7 +271,7 @@ export function bindControl(
   const { el, ctx, params, label } = request
   const selector = resolveTarget(params.text(param), ctx, `${label} ${param}`)
   if (!selector) return null
-  if (queryControls(el, ctx, selector).length === 0) ctx.warn(`${label} ${param} "${selector}" matched nothing`)
+  if (queryDeckControls(el, ctx, selector).length === 0) ctx.warn(`${label} ${param} "${selector}" matched nothing`)
   return { selector, run }
 }
 
@@ -186,7 +316,7 @@ export function delegateControls(request: {
       // changes: with three slides doubling as their own jump controls, select the third, remove
       // the second, and the third still believes it is index 2 — which now wraps to 0, so two
       // controls select the same slide and one is unreachable.
-      const matches = queryControls(el, ctx, selector)
+      const matches = queryDeckControls(el, ctx, selector)
       /*
        * Walked up from the pressed node against that set, rather than compared against it: a
        * control is usually a `<button>` with a label or an icon inside it, and the press lands on

@@ -157,6 +157,58 @@ describe('carousel autoplay:', () => {
 })
 
 describe('carousel pause:', () => {
+  it('one generated pause icon controls a shared band', async () => {
+    start(`
+      <div id="deck" data-kui="carousel autoplay:3s controls:dots pause:#band">${SLIDES}</div>
+      <div id="other" data-kui="carousel autoplay:3s pause:#band">${SLIDES}</div>
+      <button id="band" type="button" aria-label="Pause the band"> </button>`, false, true)
+    const band = document.getElementById('band')!
+    const other = document.getElementById('other')!
+    const icon = band.querySelector('[data-kui-part="icon"]')!
+    expect(band.children).toHaveLength(1)
+    expect(band.getAttribute('aria-pressed')).toBe('false')
+    expect(deck().querySelector('[data-kui-part="pause"]')).toBeNull()
+    const pausePath = icon.firstElementChild!.getAttribute('d')
+    click(icon)
+    expect(band.getAttribute('aria-pressed')).toBe('true')
+    expect(icon.firstElementChild!.getAttribute('d')).not.toBe(pausePath)
+    vi.advanceTimersByTime(3000)
+    expect([step(), other.getAttribute('data-kui-step')]).toEqual(['0', '0'])
+    click(band)
+    vi.advanceTimersByTime(3000)
+    expect([step(), other.getAttribute('data-kui-step')]).toEqual(['1', '1'])
+    deck().setAttribute('data-kui', 'carousel')
+    for (let turn = 0; turn < 5; turn++) await Promise.resolve()
+    expect(band.firstElementChild).toBe(icon)
+    animator!.destroy()
+    animator = undefined
+    expect(band.children).toHaveLength(0)
+    expect(band.hasAttribute('aria-pressed')).toBe(false)
+  })
+
+  it('reflects reduced motion and preserves pause through a deck switch', async () => {
+    const markup = `<div id="deck" data-kui="carousel autoplay:3s controls:pause">${SLIDES}</div>`
+    start(markup, true)
+    expect(deck().querySelector('[data-kui-part="pause"]')!.getAttribute('aria-pressed')).toBe('true')
+    vi.advanceTimersByTime(10_000)
+    expect(step()).toBe('0')
+    animator!.destroy()
+
+    start(markup, false, true)
+    const original = deck().querySelector('[data-kui-part="pause"]')!
+    click(original)
+    deck().setAttribute('data-kui', 'carousel-3d plane:screen autoplay:4s controls:pause')
+    for (let turn = 0; turn < 5; turn++) await Promise.resolve()
+    const replacement = deck().nextElementSibling!.querySelector('[data-kui-part="pause"]')!
+    expect(original.isConnected).toBe(false)
+    expect(replacement.getAttribute('aria-pressed')).toBe('true')
+    vi.advanceTimersByTime(10_000)
+    expect(step()).toBe('0')
+    click(replacement)
+    vi.advanceTimersByTime(4000)
+    expect(step()).toBe('1')
+  })
+
   it('toggles the motion, mirrors it on aria-pressed, and never advances the deck itself', () => {
     start(`<div id="deck" data-kui="carousel autoplay:3s pause:.pp">${SLIDES}<button class="pp"><span>Pause</span></button></div>`)
     const control = document.querySelector('.pp')!

@@ -153,7 +153,7 @@ function helixGeometry(request: ShapeFitRequest, nodes: readonly Element[]): Hel
   const radius = params.text('radius') ? length('radius') : derivedRadius(request, nodes.length, { width, height, gap: length('gap') })
   const geometry = { width, height, radius, rise: length('rise'), count: nodes.length, arc: request.arc,
     tilt: -Math.min(80, Math.max(-80, request.tilt)), perspective: length('perspective'),
-    camera: params.is('facing', 'camera') && nodes.every(node => !!node.firstElementChild) }
+    camera: params.is('facing', 'camera') && nodes.every(node => node.localName === 'img' || !!node.firstElementChild) }
   return Object.values(geometry).some(value => typeof value === 'number' && !Number.isFinite(value)) ? undefined : geometry
 }
 

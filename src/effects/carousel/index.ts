@@ -19,6 +19,7 @@ import { createRingFit } from './fit.js'
 import type { DeckLayout, Face } from './deck.js'
 import { SPATIAL_STACK_PRIMITIVE, STACK_PRESETS } from './stack.js'
 import { SPATIAL_ROW_PRIMITIVE, ROW_PRESETS } from './row.js'
+import { copySlideImage, RING_COPY_ATTR } from './row-copies.js'
 
 export { snapPosition } from './deck.js'
 
@@ -268,6 +269,7 @@ function createRingView(el: Element, ctx: PrepareContext, { arcDeg, tiltDeg, sph
 
 const RING_PARAMETERS: ParameterSchema = {
   ...DECK_PARAMETERS,
+  copies: { type: 'number', default: '1', cssProperty: '--kui-copies', integer: true, finite: true, minimum: 1 },
   shape: { type: 'keyword', default: 'ring', keywords: ['ring', 'helix', 'sphere'], cssProperty: '--kui-ring-shape' },
   'drag-axis': { type: 'keyword', default: 'x', keywords: ['x', 'both'], cssProperty: '--kui-drag-axis' },
   // `y` is a carousel turning about a vertical pole; `x` is a drum turning about a horizontal one,
@@ -329,10 +331,8 @@ const RING_PARAMETERS: ParameterSchema = {
    * one faces you. It is what you want for a cover-flow, and it is what makes the far side of the
    * ring read as the far side.
    *
-   * `camera` counter-rotates each slot's *child* — never the slot itself; the placement transform
-   * and the billboard have to stay on separate boxes or every later change to one silently
-   * multiplies into the other — so text stays readable at every position, which is what a raised
-   * camera needs. Costs one element of markup per slide; see `docs/catalog.md`.
+   * `camera` counter-rotates each slot's child, or a bare image after its placement, so its content
+   * remains square to the viewer at every position.
    */
   facing: {
     type: 'keyword',
@@ -427,11 +427,34 @@ function prepareSpatialRing(el: Element, params: EffectParams, ctx: PrepareConte
   const spherePitch = shape === 'sphere' ? () => pitch?.value() ?? 0 : undefined
   const faceOf = (place: number, _offset: number, count: number): Face =>
     plane === 'screen' ? 'front' : faceAt(place * (arcDeg / count))
+  const sets = params.num('copies', 1)
 
   return prepareSpatialDeck(el, params, ctx, {
     id: 'spatial-ring',
     label: 'carousel',
     faceOf,
+    repeat(originals) {
+      if (sets <= 1) return []
+      if (plane !== 'screen' || arcDeg !== 360 || !params.is('shape', 'ring') ||
+        originals.some(node => node.localName !== 'img' || !el.isSameNode(node.parentElement))) {
+        ctx.warn('carousel copies: supports direct images on a full screen-plane ring only; keeping the original set.')
+        return []
+      }
+      if (!originals.length) return []
+      const copies = Array.from({ length: sets - 1 }, () => originals.map(original => {
+        const copy = copySlideImage(original as HTMLImageElement)
+        for (const name of ['src', 'srcset', 'sizes', 'width', 'height', 'loading', 'decoding', 'dir']) {
+          const value = original.getAttribute(name)
+          if (value !== null) copy.setAttribute(name, value)
+        }
+        copy.draggable = false
+        copy.setAttribute('inert', '')
+        copy.setAttribute(RING_COPY_ATTR, '')
+        return copy
+      })).flat()
+      el.append(...copies)
+      return copies
+    },
     view: depthView(el, ctx, { plane, axis }, { arcDeg, tiltDeg, spherePitch }),
     pitch,
     dragAxis: axis === 'x' ? 'y' : 'x',
