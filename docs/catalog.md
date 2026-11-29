@@ -8,7 +8,7 @@ A composition of several of these names can itself be given a name, with no buil
 `data-kui-define` — see [Architecture §3.3](?doc=design#33-named-bundles-data-kui-define). Those
 names are yours and are not listed here.
 
-**Counts:** **315** named effects, **48 primitive families** — the table below enumerates all 48,
+**Counts:** **316** named effects, **49 primitive families** — the table below enumerates all 49,
 so this is a count rather than a floor. Note that 48 names come from a
 single family (the entrance/exit matrix), so name count is not work count. The families below are
 the architectural grouping, not registry ids — the registry holds more entries than that, because a
@@ -54,7 +54,7 @@ A bare timing slot an effect cannot use is marked `honoured: false`, with the re
 
 ---
 
-## The 48 primitive families
+## The 49 primitive families
 
 | # | Primitive | Renderer | Channels | Powers |
 |---|---|---|---|---|
@@ -106,6 +106,7 @@ A bare timing slot an effect cannot use is marked `honoured: false`, with the re
 | 46 | `spatial-stack` | js | o,f,x | cards receding diagonally into depth — the depth-stack carousel |
 | 47 | `curtain` | js | x | solid colour cover, one state commit, independent reveal shape |
 | 48 | `spatial-row` | js | x | measured mixed-width flex slides with seamless horizontal looping |
+| 49 | `youtube` | js | x | inline YouTube poster and click-to-play player |
 
 ---
 
@@ -998,6 +999,9 @@ Primitives 9, 10, 13, 15.
 
 `wobble direction:pointer on:hover` chooses its initial displacement and tilt from the fine
 pointer's entry side; plain `wobble` keeps its fixed motion and `y:` option.
+
+`ripple origin:pointer` and `confetti-burst origin:pointer` start at the click, or at the center for non-pointer activation.
+`confetti-burst origin:center` keeps the burst centered without popping the control itself.
 
 `confetti-burst pieces:48 on:click` replaces the five gradient dots with a bounded set of strips
 and dots that rise, tumble and fall after release. `size:`, `fan:` and `color1:`–`color5:` apply;
@@ -1954,7 +1958,7 @@ of, not something it does.
 
 ---
 
-## T. Showcase — 12 names
+## T. Showcase — 13 names
 
 The showcase module: pre-built presentation widgets in `src/showcase/`, the one place this library owns UI
 *behaviour* rather than only motion — dialogs, an ARIA carousel, popovers, the handful of
@@ -1963,9 +1967,11 @@ amendment for the boundary this section operates under. It ships inside `kuineti
 seam that lets it become its own `<script>` tag later is an internal detail this doc does not
 need to track.
 
-`device-frame` · `lightbox` · `video-lightbox` · `compare` · `hotspots` ·
+`device-frame` · `lightbox` · `video-lightbox` · `youtube` · `compare` · `hotspots` ·
 `carousel-fade` · `carousel-slide` · `carousel-warp` · `video-hero-slideshow` · `scroll-story`
 · `slow-mo` · `pause-scope`
+
+> `youtube id:… title:'…'` generates an inline poster and play button, loads the player on click, and removes it on teardown.
 
 > **A device chrome, drawn in CSS around whatever media you already have.** Wraps one image or
 > video in a browser bezel, a phone notch, a tablet frame, or a laptop lid — no cropping, no
@@ -2216,12 +2222,12 @@ need to track.
 | Q Discrete open/close | 6 |
 | R Static transforms | 1 |
 | S Materials | 1 |
-| T Showcase | 12 |
+| T Showcase | 13 |
 | Generic tween | 2 |
-| **Total shipped** | **315** |
+| **Total shipped** | **316** |
 | Documented but not yet shipped | 3 |
 
-Registry renderer split: **165 `css-keyframes`** · **150 `javascript`** (including setup-only widgets).
+Registry renderer split: **165 `css-keyframes`** · **151 `javascript`** (including setup-only widgets).
 That ratio is the whole architecture — over half of the catalog is keyframes plus a
 metadata row, and ships with zero runtime JS on browsers with native timelines.
 

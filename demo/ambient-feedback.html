@@ -194,7 +194,6 @@
     position: relative; width: 100%; height: 64px; border-radius: 8px; border: 1px solid var(--border);
     overflow: hidden; cursor: pointer; display: grid; place-items: center; color: var(--muted); font-size: 0.8rem;
   }
-  .ripple-dot { position: absolute; width: 12px; height: 12px; }
 
   /* --- badge / count / heart / confetti --- */
   .badge {
@@ -207,25 +206,12 @@
      + `tabindex` + the keydown handler in the demo-glue script keep it keyboard operable without that. */
   .heart-btn { display: inline-block; font-size: 1.9rem; cursor: pointer; line-height: 1; }
   .heart-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
-  /* `confetti-burst`'s own keyframe (`kui-confetti-burst`, feedback.css) opens at `scale: 0.6;
-     opacity: 0` — a "burst into existence" effect, the same "hidden until played" shape as
-     `kui-ripple` and `kui-toast-slide-in` just above in that file. An `on:click`-activated effect
-     sits paused at that from-frame until fired (see `style-plan.ts`'s `deferred` gate), so putting
-     `on:click` directly on the dot (as this markup used to) left the *entire clickable target* at
-     `opacity: 0` until someone found and clicked an invisible 30px circle — indistinguishable from
-     the effect never firing at all. `heart-burst`'s keyframe never touches opacity, which is why
-     the identical `on:click`-on-the-target pattern works fine one card over. Same fix this page
-     already uses for `ripple`: a real, always-visible trigger button plays the effect on a
-     separate `on:manual` target via `kui.play()` in the script below, instead of the effect gating
-     its own click. `.confetti-trigger` is that always-visible surface; `.confetti-dot` is the
-     effect target nested inside it, sized/positioned to fill it. */
   .confetti-trigger {
     position: relative; display: inline-flex; align-items: center; justify-content: center;
     width: 34px; height: 34px; padding: 0; border-radius: 50%;
     border: 1px solid var(--border); background: var(--surface); cursor: pointer;
   }
   .confetti-trigger:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-  .confetti-dot { position: absolute; inset: 3px; border-radius: 50%; }
 
   /* --- copy confirm --- */
   .copy-row { position: relative; display: flex; align-items: center; gap: 0.6rem; }
@@ -599,13 +585,12 @@
             <figure class="demo-card tone-b" data-show-code>
               <div class="feedback-body">
                 <div class="feedback-stage">
-                  <div class="ripple-surface">
+                  <div class="ripple-surface" data-kui="ripple origin:pointer">
                     click for ripple
-                    <div class="ripple-dot" data-kui="ripple on:manual" id="ripple-dot"></div>
                   </div>
                 </div>
               </div>
-              <figcaption>data-kui="ripple"</figcaption>
+              <figcaption>data-kui="ripple origin:pointer"</figcaption>
             </figure>
 
             <figure class="demo-card tone-a" data-show-code>
@@ -640,12 +625,10 @@
             <figure class="demo-card tone-b" data-show-code>
               <div class="feedback-body">
                 <div class="feedback-stage">
-                  <button type="button" class="confetti-trigger" id="btn-confetti" aria-label="Celebrate">
-                    <span class="confetti-dot" id="confetti-dot" data-kui="confetti-burst on:manual" aria-hidden="true"></span>
-                  </button>
+                  <button type="button" class="confetti-trigger" data-kui="confetti-burst origin:center" aria-label="Celebrate"></button>
                 </div>
               </div>
-              <figcaption>data-kui="confetti-burst"</figcaption>
+              <figcaption>data-kui="confetti-burst origin:center"</figcaption>
             </figure>
 
             <figure class="demo-card tone-a" data-show-code>
@@ -955,17 +938,6 @@
           kui.play('#shake-field', 'shake-error')
         })
 
-        var rippleSurface = document.querySelector('.ripple-surface')
-        if (rippleSurface) {
-          rippleSurface.addEventListener('click', function (evt) {
-            var rect = rippleSurface.getBoundingClientRect()
-            var dot = document.getElementById('ripple-dot')
-            dot.style.left = evt.clientX - rect.left - 6 + 'px'
-            dot.style.top = evt.clientY - rect.top - 6 + 'px'
-            kui.play(dot, 'ripple')
-          })
-        }
-
         on('btn-badge-pop', 'click', function () {
           kui.play('#badge-pop-demo', 'badge-pop')
         })
@@ -980,22 +952,12 @@
           kui.play('#copy-confirm-label', 'copy-confirm')
         })
 
-        // confetti-burst's own keyframe opens at `opacity: 0` (see the `.confetti-trigger` comment
-        // in <style> above), so the dot is `on:manual` rather than self-triggering `on:click` — the
-        // always-visible `.confetti-trigger` button is the thing a visitor actually clicks, same
-        // split as the ripple-surface/ripple-dot pair above.
-        on('btn-confetti', 'click', function () {
-          kui.play('#confetti-dot', 'confetti-burst')
-        })
-
         on('btn-pull', 'click', function () {
           kui.play('#pull-surface', 'pull-to-refresh')
         })
 
         // .heart-btn is a div (role="button"), not a real <button>, so Enter/Space do not dispatch
-        // a native click the way they would on one — this restores that. .confetti-trigger no
-        // longer needs the same shim: it's a real <button> now (see the markup fix above), which
-        // gets Enter/Space activation for free.
+        // a native click the way they would on one — this restores that.
         document.querySelectorAll('.heart-btn').forEach(function (el) {
           el.addEventListener('keydown', function (evt) {
             if (evt.key === 'Enter' || evt.key === ' ') {

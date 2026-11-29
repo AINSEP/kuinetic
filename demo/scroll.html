@@ -98,7 +98,7 @@
      stacks, and a phone reader gets the reference at full size followed by the five beats in
      reading order. What is switched off is the *hold*, and only the hold. The effect stays mounted
      — `--kui-progress` still runs 0->1 across the section and still drives
-     `parallax-scale timeline:pin` on the video inside the frame (measured at 390px: scale 1 -> 1.06
+     `kui-parallax-scale` on the poster inside the frame (measured at 390px: scale 1 -> 1.06
      over the section, same as desktop). Removing `data-kui` instead would have taken that with it.
 
      `position` is written inline by the primitive, so `!important` is the only weight that reaches
@@ -112,7 +112,7 @@
      JS-rendered `pin-until` instance as one unit, because `preparePin` does both its jobs —
      `installSticky` and the `trackProgress` call that publishes `--kui-progress` — from inside one
      `prepare()`. Adding `above:lg` here does refuse the hold below 1024px, exactly as intended, but
-     it takes the progress publish with it, and `parallax-scale timeline:pin` on the video inside
+     it takes the progress publish with it, and `kui-parallax-scale` on the poster inside
      this frame goes dead — measured at 390px with the gate applied: scale pinned at 1.0000 across
      the whole section instead of scaling 1 -> 1.06. That is precisely the regression the comment
      two paragraphs up says removing `data-kui` would cause, arrived at by a different door. The
@@ -153,7 +153,7 @@
      The crop is doing real work here. YouTube serves a Short's `maxresdefault.jpg` as 1280x720 with
      the actual 405x720 frame centred and a blurred, darkened copy of itself smeared across both
      sides to fill the width. Dropped into a landscape card that smear is most of what you see. A
-     9:16 box with `object-fit: cover` (the `.video-frame img` default) scales the poster by height
+     9:16 box with `object-fit: cover` (the widget's default) scales the poster by height
      and crops the overflow, and 405px is exactly what is left — the real frame, at full resolution,
      with none of the filler. Nothing is lost to the crop because the sides were never content. */
   .showcase-flip { display: grid; }
@@ -666,17 +666,15 @@
     background: rgb(255 255 255 / 0.14); color: rgb(255 255 255 / 0.88);
   }
 
-  .video-frame { position: relative; aspect-ratio: 16 / 9; overflow: clip; cursor: pointer; background: #000; flex: none; }
-  .video-frame img { display: block; width: 100%; height: 100%; object-fit: cover; }
-  .video-frame iframe { display: block; width: 100%; height: 100%; border: 0; }
-  .yt-play {
-    position: absolute; inset: 0; margin: auto; width: 68px; height: 48px;
-    border: 0; background: none; padding: 0; cursor: pointer;
+  @media (prefers-reduced-motion: no-preference) {
+    /* Seek only the poster, so the video itself stays still during playback. */
+    #showcase-flip-demo > .kui-face-front > .video-frame > .kui-youtube-poster {
+      --kui-from-scale: 1;
+      --kui-to-scale: 1.06;
+      animation: kui-parallax-scale 600ms ease-out both paused;
+      animation-delay: calc(-600ms * var(--kui-progress, 0));
+    }
   }
-  .yt-play-bg { fill: #f00; transition: fill 180ms ease; }
-  .video-frame:hover .yt-play-bg, .yt-play:focus-visible .yt-play-bg { fill: #ff1a1a; }
-  .yt-play-tri { fill: #fff; }
-  .yt-play:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 8px; }
 
   /* ---------- pinning group (Section C) ---------- */
   /* No `min-height`. It used to say `300vh`, hand-matched to the card's own `min-height: 100dvh`
@@ -1467,8 +1465,7 @@
              state and the card's visual state are the same fact rather than two that can drift.
              Both faces are self-hosted `data-autoplay-in-view` loops (same asset pipeline as the
              gallery cards below), not the YouTube facade pattern the pin-section demo further down
-             uses — there is no poster `<img>` to derive a flip label from, so `data-flip-label`
-             on each face gives the flip script an explicit name instead. -->
+             uses. `data-flip-label` on each face gives the flip script its name. -->
         <div class="hero-video" data-kui="slide-up 700ms 90ms, blur-in 700ms 90ms on:load">
           <div class="hero-flip" id="hero-flip-demo" data-kui="flip-card">
             <div class="kui-face-front" data-flip-label="Noomo Labs">
@@ -1524,37 +1521,11 @@
                    YouTube Shorts facades — the self-hosted WoodNest capture that used to sit on the front
                    has moved to the back of the IRIS_AI card in the matrix further down. -->
               <div class="showcase-flip" id="showcase-flip-demo" data-kui="flip-card trigger:hover-toggle">
-                <div class="kui-face-front">
-                  <!-- A facade, not an embed: the poster is an `<img>` and the iframe is only built
-                       on click, so painting the first screen costs nothing from youtube.com. This
-                       sits directly under the fold, which is the whole reason the pattern is here.
-
-                       The pin-scrubbed breathing stays, but it rides the poster rather than the
-                       frame. Scaling the frame would grow its black box and its corners along with
-                       the picture; scaling the image inside a frame that already clips gives the
-                       same motion with the card's edges held still. It also means the scrubbing
-                       stops the moment the reader presses play and the `<img>` is swapped for the
-                       iframe — which is the right answer for a video that is actually running. -->
-                  <div class="video-frame" data-yt-id="jOjnRf88Eic">
-                    <img src="https://img.youtube.com/vi/jOjnRf88Eic/maxresdefault.jpg" alt="Vintage Camera Landing Page Scroll Animation in Figma — Zaid" loading="lazy" data-kui="parallax-scale from:1 to:1.06 timeline:pin" />
-                    <button class="yt-play" type="button" data-kui="pop scale:1.08" aria-label="Play: Vintage Camera Landing Page Scroll Animation in Figma">
-                      <svg viewBox="0 0 68 48" aria-hidden="true">
-                        <rect class="yt-play-bg" x="0" y="0" width="68" height="48" rx="14" />
-                        <path class="yt-play-tri" d="M27 15 L45 24 L27 33 Z" />
-                      </svg>
-                    </button>
-                  </div>
+                <div class="kui-face-front" data-flip-label="Zaid">
+                  <div class="video-frame" data-kui="youtube id:jOjnRf88Eic title:'Vintage Camera Landing Page Scroll Animation in Figma — Zaid'"></div>
                 </div>
-                <div class="kui-face-back">
-                  <div class="video-frame" data-yt-id="IwCxNOOB_qE">
-                    <img src="https://img.youtube.com/vi/IwCxNOOB_qE/maxresdefault.jpg" alt="This Horizontal Scroll Animation is EASY! (GSAP &amp; Lenis) — Rupz Web" loading="lazy" />
-                    <button class="yt-play" type="button" data-kui="pop scale:1.08" aria-label="Play: This Horizontal Scroll Animation is EASY! (GSAP &amp; Lenis)">
-                      <svg viewBox="0 0 68 48" aria-hidden="true">
-                        <rect class="yt-play-bg" x="0" y="0" width="68" height="48" rx="14" />
-                        <path class="yt-play-tri" d="M27 15 L45 24 L27 33 Z" />
-                      </svg>
-                    </button>
-                  </div>
+                <div class="kui-face-back" data-flip-label="Rupz Web">
+                  <div class="video-frame" data-kui="youtube id:IwCxNOOB_qE title:'This Horizontal Scroll Animation is EASY! (GSAP &amp; Lenis) — Rupz Web'"></div>
                 </div>
                 <!-- Required in every mode, visible in some: this is where the card's state lives,
                      and `trigger:hover*` writes exactly the `aria-pressed` a click would. The CSS
@@ -1646,9 +1617,6 @@
                  moment the pointer leaves rather than a state you have to undo. -->
             <figure class="demo-card" style="--ar: 632 / 418" data-show-code>
               <div class="matrix-flip" data-kui="flip-card trigger:hover">
-                <!-- `data-flip-label` on both faces because neither is a YouTube facade: the
-                     control's label is normally derived from a poster `<img>`'s alt text, and a
-                     self-hosted `data-autoplay-in-view` video has no img to read. -->
                 <div class="kui-face-front" data-flip-label="IRIS_AI">
                   <video data-autoplay-in-view poster="./assets/webdesign/iris-ai-motion-poster.jpg" muted loop playsinline preload="none"
                          data-kui="parallax-scale from:0.2 to:1 timeline:view"
@@ -1817,27 +1785,11 @@
                 <figcaption class="kui-contract pin-section-contract"><code>data-kui="pin-section distance:200vh"</code></figcaption>
                 <div class="pin-section-media">
                   <div id="pin-flip-demo" data-kui="flip-card">
-                    <div class="kui-face-front">
-                      <div class="video-frame" data-yt-id="1NTKwpAVcHg">
-                        <img src="https://img.youtube.com/vi/1NTKwpAVcHg/maxresdefault.jpg" alt="Give Me 7 Minutes &amp; Your Web Design Skills Will Take Off — Self-Made Web Designer — 7 Minutes" loading="lazy" />
-                        <button class="yt-play" type="button" data-kui="pop scale:1.08" aria-label="Play: Give Me 7 Minutes and Your Web Design Skills Will Take Off">
-                          <svg viewBox="0 0 68 48" aria-hidden="true">
-                            <rect class="yt-play-bg" x="0" y="0" width="68" height="48" rx="14" />
-                            <path class="yt-play-tri" d="M27 15 L45 24 L27 33 Z" />
-                          </svg>
-                        </button>
-                      </div>
+                    <div class="kui-face-front" data-flip-label="7 Minutes">
+                      <div class="video-frame" data-kui="youtube id:1NTKwpAVcHg title:'Give Me 7 Minutes &amp; Your Web Design Skills Will Take Off — Self-Made Web Designer — 7 Minutes'"></div>
                     </div>
-                    <div class="kui-face-back">
-                      <div class="video-frame" data-yt-id="vbFn0C-pvis">
-                        <img src="https://img.youtube.com/vi/vbFn0C-pvis/maxresdefault.jpg" alt="The Only 5 Web Design Skills That Actually Matter (2026) — Self-Made Web Designer — 5 Skills" loading="lazy" />
-                        <button class="yt-play" type="button" data-kui="pop scale:1.08" aria-label="Play: The Only 5 Web Design Skills That Actually Matter">
-                          <svg viewBox="0 0 68 48" aria-hidden="true">
-                            <rect class="yt-play-bg" x="0" y="0" width="68" height="48" rx="14" />
-                            <path class="yt-play-tri" d="M27 15 L45 24 L27 33 Z" />
-                          </svg>
-                        </button>
-                      </div>
+                    <div class="kui-face-back" data-flip-label="5 Skills">
+                      <div class="video-frame" data-kui="youtube id:vbFn0C-pvis title:'The Only 5 Web Design Skills That Actually Matter (2026) — Self-Made Web Designer — 5 Skills'"></div>
                     </div>
                     <button type="button" class="kui-flip-control" aria-pressed="false">
                       <span class="flip-label">Flip</span>
@@ -2260,30 +2212,6 @@
     window.__kui = kuinetic.kuinetic({ observe: true, reporter: kuinetic.consoleReporter() }).start()
   </script>
   <script>
-    // Lite YouTube embed: swap the poster image for a real iframe only on click.
-    // The facade is also kept so a flipped-away video can be torn back down to it — see below.
-    ;(function () {
-      document.querySelectorAll('.video-frame').forEach(function (frame) {
-        var facade = Array.prototype.slice.call(frame.childNodes)
-        frame.__restore = function () {
-          if (!frame.querySelector('iframe')) return
-          frame.replaceChildren.apply(frame, facade)
-        }
-        var play = frame.querySelector('.yt-play')
-        if (!play) return
-        play.addEventListener('click', function () {
-          var id = frame.getAttribute('data-yt-id')
-          var iframe = document.createElement('iframe')
-          iframe.src = 'https://www.youtube.com/embed/' + id + '?autoplay=1'
-          iframe.title = frame.querySelector('img').alt
-          iframe.allow = 'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture'
-          iframe.allowFullscreen = true
-          frame.replaceChildren(iframe)
-        })
-      })
-    })()
-  </script>
-  <script>
     // Opening showcase card (Zaid / Rupz Web): the `trigger:` switcher.
     //
     // What used to be here was the hover behaviour itself — a `pointerenter` listener reaching into
@@ -2345,32 +2273,27 @@
           card.querySelector('.kui-face-front'),
           card.querySelector('.kui-face-back'),
         ]
-        // Just the presenter. The full title is already the button's accessible name via the
-        // poster's alt, and a chip carrying the whole thing spans half the card.
-        // A face with a real poster `<img>` (the YouTube facade pattern) derives its label from
-        // the alt text's last ` — ` segment; a self-hosted `data-autoplay-in-view` video has no
-        // such img, so `data-flip-label` on the face is the explicit fallback.
         var names = sides.map(function (side) {
-          if (!side) return ''
-          if (side.dataset.flipLabel) return side.dataset.flipLabel
-          var img = side.querySelector('img')
-          if (!img) return ''
-          var parts = img.alt.split(' — ')
-          return parts[parts.length - 1]
+          return side ? side.dataset.flipLabel : ''
         })
         var label = control.querySelector('.flip-side')
         control.addEventListener('click', function () {
-          var flipped = control.getAttribute('aria-pressed') !== 'true'
-          control.setAttribute('aria-pressed', String(flipped))
+          control.setAttribute('aria-pressed', String(control.getAttribute('aria-pressed') !== 'true'))
+        })
+        function sync() {
+          var flipped = control.getAttribute('aria-pressed') === 'true'
           var hidden = sides[flipped ? 0 : 1]
           if (hidden) {
             hidden.querySelectorAll('.video-frame').forEach(function (frame) {
               if (frame.__restore) frame.__restore()
             })
           }
-          if (label && names[flipped ? 1 : 0]) label.textContent = names[flipped ? 1 : 0]
-        })
-        if (label && names[0]) label.textContent = names[0]
+          var name = names[flipped ? 1 : 0]
+          if (label && name && label.textContent !== name) label.textContent = name
+        }
+        // Hover modes also flip the card by writing aria-pressed, without dispatching a click.
+        new MutationObserver(sync).observe(control, { attributeFilter: ['aria-pressed'] })
+        sync()
       })
     })()
   </script>

@@ -11,12 +11,16 @@ const YOUTUBE_HOSTS = new Set(['youtube.com', 'www.youtube.com', 'm.youtube.com'
 const SHORT_HOSTS = new Set(['youtu.be', 'www.youtu.be'])
 const VIMEO_HOSTS = new Set(['vimeo.com', 'www.vimeo.com'])
 
+export function isYouTubeId(id: string | null | undefined): id is string {
+  return !!id && YOUTUBE_ID.test(id)
+}
+
 function youtube(url: URL, parts: string[], shortHost: boolean): MediaSource | null {
   let id: string | null | undefined
   if (shortHost) id = parts[0]
   else if (parts[0] === 'watch') id = url.searchParams.get('v')
   else if (parts[0] === 'shorts' || parts[0] === 'embed') id = parts[1]
-  if (!id || !YOUTUBE_ID.test(id)) return null
+  if (!isYouTubeId(id)) return null
   return { kind: 'youtube', embedUrl: `https://www.youtube-nocookie.com/embed/${id}?autoplay=1`,
     aspect: parts[0] === 'shorts' ? 'tall' : 'wide' }
 }

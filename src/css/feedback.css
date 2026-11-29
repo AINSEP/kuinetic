@@ -268,10 +268,11 @@
   [data-kui-fx~='ripple'] {
     /* So the disc positions against this element. An author's own `position` wins from outside
        `@layer kui.effects`, and every value except `static` keeps working as the containing
-       block — the demo's absolutely-positioned dot included. */
+       block. */
     position: relative;
   }
-  [data-kui-fx~='ripple']::after {
+  [data-kui-fx~='ripple']::after,
+  [data-kui-feedback-layer='ripple']::after {
     content: '';
     position: absolute;
     inset: 0;
@@ -440,7 +441,8 @@
    * starburst. It cannot tumble as well (a background layer has no transform of its own), so the
    * fade does the work of a particle leaving the scene.
    */
-  [data-kui-fx~='confetti-burst']::after {
+  [data-kui-fx~='confetti-burst']::after,
+  [data-kui-feedback-layer='confetti-burst']::after {
     content: '';
     position: absolute;
     /* Bigger than the host on every side, so the burst is not clipped to a button's own box. */
@@ -541,6 +543,18 @@
     }
   }
 
+  [data-kui-feedback-layer] {
+    position: absolute;
+    pointer-events: none;
+    left: 50%;
+    top: 50%;
+    translate: -50% -50%;
+  }
+  [data-kui-feedback-layer='ripple'] { width: 12px; height: 12px; }
+  [data-kui-feedback-layer='confetti-burst'] { width: 26px; height: 26px; }
+
+  [data-kui-feedback-origin='ripple'][data-kui-fx~='ripple']::after,
+  [data-kui-feedback-origin='confetti-burst'][data-kui-fx~='confetti-burst']::after,
   [data-kui-confetti-pieces]::after {
     content: none;
   }

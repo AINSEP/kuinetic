@@ -1,6 +1,10 @@
 import { CHANNEL, SUBTREE_CHANNEL } from '../../core/types.js'
 import type { Preset, Primitive } from '../../core/types.js'
-import type { Registry } from '../../core/registry.js'
+import { timingProperty, type Registry } from '../../core/registry.js'
+import { cssEasingValue } from '../../core/easing.js'
+import { createCssInstance, createJsInstance } from '../../core/instances.js'
+import { createAttributeLedger, createStyleLedger } from '../../core/owned-styles.js'
+import { effectDelayMs } from '../shared.js'
 import { cssPrimitive } from './shared.js'
 import { preparePointerWobble } from './wobble.js'
 import { prepareConfetti } from './confetti.js'
@@ -67,6 +71,7 @@ const pop = {
  * every declared parameter into a real attribute and fails if the value does not arrive.
  */
 const ripple = {
+  origin: { type: 'keyword', default: '', keywords: ['pointer'], cssProperty: '' },
   duration: { type: 'time', default: '600ms', cssProperty: '--kui-duration' },
   ease: { type: 'easing', default: 'ease-out', cssProperty: '--kui-ease' },
   extent: { type: 'number', default: '4', cssProperty: '--kui-ripple-scale', finite: true, minimum: 1 },
@@ -115,6 +120,7 @@ const ripple = {
  */
 const burst = {
   ...pop,
+  origin: { type: 'keyword', default: '', keywords: ['pointer', 'center'], cssProperty: '' },
   pieces: { type: 'number', default: '0', cssProperty: '', finite: true, integer: true, minimum: 0, maximum: 96 },
   // How far the furthest particle travels, defaulting to a *percentage* of the host rather than a
   // fixed length. A background layer is clipped to the element that paints it, so a fixed `34px`
@@ -149,6 +155,66 @@ const confirm = {
 const pull = {
   distance: { type: 'length', default: '36px', cssProperty: '--kui-pull-distance' },
 } as const
+
+const prepareFeedbackOrigin = (kind: 'ripple' | 'confetti-burst'): NonNullable<Primitive['prepare']> => (el, params, ctx) => {
+  const attrs = createAttributeLedger(el)
+  attrs.set('data-kui-feedback-origin', kind)
+  if (ctx.reducedMotion) return createJsInstance({ activate() {}, destroy: attrs.restore })
+
+  const id = kind === 'ripple' ? 'feedback-ripple' : 'feedback-burst'
+  const name = `kui-${kind}`
+  const layer = ctx.doc.createElement('span')
+  layer.setAttribute('data-kui-feedback-layer', kind)
+  layer.setAttribute('aria-hidden', 'true')
+  layer.inert = true
+  layer.style.animationName = name
+  layer.style.animationDuration = params.timing.durationMs === undefined
+    ? `var(${timingProperty(id, 'duration')}, ${params.text('duration')})`
+    : `${params.timing.durationMs}ms`
+  layer.style.animationTimingFunction = params.timing.easing
+    ? cssEasingValue(params.timing.easing)
+    : `var(${timingProperty(id, 'ease')}, ${cssEasingValue(params.text('ease'))})`
+  layer.style.animationDelay = `calc(${effectDelayMs(params)}ms + var(--kui-i, 0) * var(--kui-stagger, 0ms))`
+  layer.style.animationFillMode = 'both'
+  layer.style.animationPlayState = 'paused'
+  el.append(layer)
+
+  let point: { event: Event; x: number; y: number } | undefined
+  const capture = (event: Event): void => {
+    const click = event as MouseEvent
+    if ((click.detail ?? 0) <= 0) return
+    const box = el.getBoundingClientRect()
+    point = { event, x: click.clientX - box.left - el.clientLeft, y: click.clientY - box.top - el.clientTop }
+  }
+  // Capture before the activation binder runs, then consume the point for just this activation.
+  if (params.is('origin', 'pointer')) el.addEventListener('click', capture, true)
+  const animation = createCssInstance(layer, createStyleLedger(layer), [name], 'restart')
+  const particles = params.num('pieces') > 0 ? prepareConfetti(layer, params, ctx) : undefined
+  return {
+    ...animation,
+    replaceOnActivate: true,
+    activate() {
+      const pointer = point?.event.eventPhase ? point : undefined
+      layer.style.left = pointer ? `${pointer.x}px` : '50%'
+      layer.style.top = pointer ? `${pointer.y}px` : '50%'
+      point = undefined
+      animation.activate()
+      particles?.activate()
+    },
+    cancel() { animation.cancel(); particles?.cancel() },
+    finish() { animation.finish(); particles?.finish() },
+    get finished() {
+      return particles ? Promise.all([animation.finished, particles.finished]).then(() => {}) : animation.finished
+    },
+    destroy() {
+      animation.destroy()
+      particles?.destroy()
+      el.removeEventListener('click', capture, true)
+      layer.remove()
+      attrs.restore()
+    },
+  }
+}
 
 /**
  * Feedback & status effects (catalog section K). Loading indicators default to `load` and
@@ -253,10 +319,15 @@ export const FEEDBACK_PRIMITIVES: Primitive[] = [
    * The name is wrong for a ripple and worth renaming to something like `pseudo-after` once
    * someone can touch `interaction.ts` and `channel-properties.ts` in the same change.
    */
-  cssPrimitive('feedback-ripple', [CHANNEL.scale, CHANNEL.opacity, 'sweep'], {
-    parameters: ripple,
-    defaultActivation: 'click',
-  }),
+  {
+    ...cssPrimitive('feedback-ripple', [CHANNEL.scale, CHANNEL.opacity, 'sweep'], {
+      parameters: ripple,
+      defaultActivation: 'click',
+    }),
+    variantFor: (spec) => spec.params.origin === 'pointer'
+      ? { keyframes: [], prepare: prepareFeedbackOrigin('ripple'), channels: [SUBTREE_CHANNEL] }
+      : {},
+  },
   cssPrimitive('feedback-pop', [CHANNEL.scale], {
     parameters: pop,
     defaultActivation: 'manual',
@@ -290,6 +361,10 @@ export const FEEDBACK_PRIMITIVES: Primitive[] = [
       defaultActivation: 'click',
     }),
     variantFor(spec, warn) {
+      const { origin } = spec.params
+      if (origin === 'pointer' || origin === 'center') {
+        return { keyframes: [], prepare: prepareFeedbackOrigin('confetti-burst'), channels: [SUBTREE_CHANNEL] }
+      }
       const count = Number(spec.params.pieces)
       if (!Number.isInteger(count) || count <= 0 || count > 96) return {}
       if (spec.repeat !== undefined) warn('confetti-burst pieces play once; repeat: applies only to the host pop')
