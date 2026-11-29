@@ -868,6 +868,23 @@ Three things worth knowing:
   Catalog marks them). Those are gated too, and re-evaluated when the viewport crosses the
   breakpoint, but crossing one restarts the effect rather than morphing it.
 
+## Different numbers on different screens
+
+Write the numbers in the tag when one set fits every screen: `tween x:'6%,-56%' timeline:view`.
+When phones need other numbers, name them as CSS custom properties in your own CSS and read them
+in the tag:
+
+```css
+.strip-stage { --strip-from: 6%; --strip-to: -56%; }
+@media (max-width: 640px) { .strip-stage { --strip-from: 0%; --strip-to: -80%; } }
+```
+
+```html
+<div class="strip-stage" data-kui="tween x:'var(--strip-from),var(--strip-to)' timeline:view">
+```
+
+The names are yours, not library keywords; the effect reads whatever the screen sets.
+
 ---
 
 ## Knowing when an animation finished
