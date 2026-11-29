@@ -13,7 +13,6 @@ export const ATTR = {
   on: 'data-kui-on',
   timeline: 'data-kui-timeline',
   threshold: 'data-kui-threshold',
-  stagger: 'data-kui-stagger',
   cloak: 'data-kui-cloak',
   /** Reduced-motion policy, stamped from the primitive so the CSS layer can act on it. */
   rm: 'data-kui-rm',

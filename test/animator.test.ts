@@ -272,7 +272,7 @@ describe('Animator — recompilation and teardown', () => {
 describe('Animator — stagger', () => {
   it('indexes only the animated children', () => {
     build(`
-      <ul data-kui-stagger="60ms">
+      <ul data-kui="cascade:60ms">
         <li data-kui="fade-up"></li>
         <li>not animated</li>
         <li data-kui="fade-up"></li>
@@ -285,8 +285,27 @@ describe('Animator — stagger', () => {
   })
 
   it('writes the step onto the group', () => {
-    build('<ul data-kui-stagger="60ms"><li data-kui="fade-up"></li></ul>')
+    build('<ul data-kui="cascade:60ms"><li data-kui="fade-up"></li></ul>')
     expect(el('ul').style.getPropertyValue('--kui-stagger')).toBe('60ms')
+    expect(el('ul').hasAttribute(ATTR.state)).toBe(false)
+  })
+
+  it('skips group-only wrappers in the outer ranks but counts animated wrappers', () => {
+    build(`
+      <div id="outer" data-kui="cascade:60ms order:end">
+        <div id="first" data-kui="fade-up"></div>
+        <div id="inner" data-kui="cascade:90ms">
+          <div data-kui="fade-up"></div><div data-kui="fade-up"></div>
+        </div>
+        <div id="animated" data-kui="fade-up cascade:30ms"><div data-kui="fade-up"></div></div>
+      </div>
+    `)
+    expect(el('#outer').style.getPropertyValue('--kui-stagger-count')).toBe('2')
+    expect(el('#first').style.getPropertyValue('--kui-i')).toBe('1')
+    expect(el('#inner').style.getPropertyValue('--kui-i')).toBe('')
+    expect(el('#inner').hasAttribute(ATTR.state)).toBe(false)
+    expect(el('#inner > :last-child').style.getPropertyValue('--kui-i')).toBe('1')
+    expect(el('#animated').style.getPropertyValue('--kui-i')).toBe('0')
   })
 })
 
@@ -383,7 +402,7 @@ describe('Animator — teardown isolates a throwing instance', () => {
 
 describe('Animator — stagger group indexed at the scan root itself', () => {
   it('indexes the root element when it is itself the stagger group, not only its descendants', () => {
-    document.body.innerHTML = '<ul data-kui-stagger="60ms"><li data-kui="fade-up"></li></ul>'
+    document.body.innerHTML = '<ul data-kui="cascade:60ms"><li data-kui="fade-up"></li></ul>'
     const ul = document.body.firstElementChild as HTMLElement
     const animator = new Animator({
       root: ul,
@@ -453,6 +472,17 @@ describe('Animator — target: retargeting', () => {
     const items = [...document.querySelectorAll('li')] as HTMLElement[]
     expect(items.map((li) => li.style.getPropertyValue('--kui-i'))).toEqual(['0', '1', '2'])
     expect(el().style.getPropertyValue('--kui-stagger-count')).toBe('3')
+  })
+
+  it('binds a shared host gate only for the target group with scoped cascade:', () => {
+    build('<div data-kui="fade-up target:h2 cascade:90ms order:end on:enter, fade-up target:p on:enter">' +
+      '<h2>One</h2><h2>Two</h2><p>Independent</p></div>')
+    const headings = [...document.querySelectorAll('h2')]
+    expect(binder.bindings.map(({ el: node }) => node)).toEqual([el('p'), el()])
+    expect(headings.map((node) => node.style.getPropertyValue('--kui-i'))).toEqual(['1', '0'])
+    binder.fire(el())
+    expect(headings.map((node) => node.getAttribute(ATTR.state))).toEqual(['running', 'running'])
+    expect(el('p').getAttribute(ATTR.state)).toBe('ready')
   })
 
   it('warns and marks the host failed when the selector matches the whole document', () => {

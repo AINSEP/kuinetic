@@ -7,14 +7,14 @@ import { claimTargetGroupHost, isTargetGroupHost } from '../src/core/stagger-key
 /**
  * `claimTargetGroupHost`/`isTargetGroupHost`, exercised through the thing they exist to change:
  * `applyStagger`'s ordinary group scan (via `declaresGroup`, in `stagger.ts`). A `target:` host
- * left unclaimed looks exactly like any other `data-kui-stagger` element with animated children —
- * that HEAD behaviour is the baseline these tests start from before ever calling `claim`.
+ * left unclaimed looks exactly like any other `cascade:` wrapper with animated children —
+ * that behaviour is the baseline these tests start from before ever calling `claim`.
  */
 
 /** A host with `count` direct children, each carrying `data-kui` so `applyStagger` counts them. */
 function group(count = 3): { host: HTMLElement; children: HTMLElement[] } {
   const host = document.createElement('ul')
-  host.setAttribute(ATTR.stagger, '90ms')
+  host.setAttribute(ATTR.source, 'cascade:90ms')
   const children = Array.from({ length: count }, () => {
     const li = document.createElement('li')
     li.setAttribute(ATTR.source, 'fade-up')

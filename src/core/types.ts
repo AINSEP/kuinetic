@@ -220,8 +220,7 @@ export type ScalarParamType =
  * **This list is deliberately closed and deliberately short.** The alternative — a per-property
  * table of CSS grammars, so any parameter can declare any combination — is a second CSS parser to
  * own and keep correct, and every entry in it is a new way for an authored value to be accepted
- * into a declaration nobody checked. Three unions cover the properties the catalog actually has.
- * Adding a fourth should be a considered decision with a parameter that needs it, not a default.
+ * into a declaration nobody checked. Add a union only when a catalog parameter needs it.
  *
  * The member order is the order the grammars are tried, which matters only for
  * {@link ScalarParamType} overlaps; today there are none.
@@ -251,6 +250,8 @@ export type UnionParamType =
    * {@link KeywordParamSpec.keywords}, which is closed exactly as it is for `'keyword'` itself.
    */
   | 'angle|keyword'
+  /** A number or a closed set of words, as in the stack's `travel:auto`. */
+  | 'number|keyword'
 
 export type ParamType = ScalarParamType | UnionParamType
 
@@ -321,7 +322,7 @@ export interface ParamNoteDetail {
 
 /**
  * A parameter with a keyword half: either nothing but words (`'keyword'`), or words beside a
- * value grammar (`'angle|keyword'`).
+ * value grammar (`'angle|keyword'` or `'number|keyword'`).
  *
  * `keywords` is **required**, not optional. A keyword parameter with no list accepts nothing at
  * all and can only ever fall back to its default, which is a declaration bug that used to compile
@@ -329,11 +330,10 @@ export interface ParamNoteDetail {
  * the type checker.
  */
 export interface KeywordParamSpec extends ParamSpecBase {
-  type: 'keyword' | 'angle|keyword'
+  type: 'keyword' | 'angle|keyword' | 'number|keyword'
   /**
    * The complete set of words this parameter accepts. **Closed** — a value that is not in this
-   * list is rejected, and for `'angle|keyword'` is then tried against the angle grammar and
-   * nothing else.
+   * list is tried only against the other half of the grammar, if any.
    *
    * This field replaced `values`, which meant a closed set on `'keyword'` and *additive* extra
    * literals on every other type. One key with two meanings validated nothing on the second
@@ -352,7 +352,7 @@ export interface KeywordParamSpec extends ParamSpecBase {
  * to a numeric parameter a compile error rather than a silent no-op.
  */
 export interface ValueParamSpec extends ParamSpecBase {
-  type: Exclude<ParamType, 'keyword' | 'angle|keyword'>
+  type: Exclude<ParamType, KeywordParamSpec['type']>
   keywords?: never
 }
 
@@ -1070,10 +1070,8 @@ export interface ParsedValue {
   timeline?: string
   threshold?: string
   /**
-   * Stagger step for this element's animated children — the `data-kui` spelling of
-   * `data-kui-stagger`'s positional step. Raw text, deliberately unvalidated here: `stagger.ts`
-   * owns the grammar for both spellings and has always passed the step through verbatim so
-   * `var(--speed)` and `calc(90ms * 2)` keep working.
+   * Step between group members. Raw text so expressions such as `var(--speed)`
+   * and `calc(90ms * 2)` work.
    */
   cascade?: string
   /**
@@ -1085,7 +1083,7 @@ export interface ParsedValue {
    * to `--kui-stagger`, and `var(--speed)` divides exactly as well as `600ms` does.
    */
   spread?: string
-  /** Where the stagger wave starts — `data-kui-stagger`'s `from:`, under a name `data-kui` can hold. */
+  /** Where the stagger wave starts. */
   order?: string
   /**
    * The stagger group's column count, or `auto` to measure it — what turns `order:` from a rank
@@ -1098,7 +1096,7 @@ export interface ParsedValue {
   /**
    * Restrict a grid stagger to one axis — `x` or `y`. Spelled `along:` rather than GSAP's `axis:`
    * because `axis` is already a parameter on four primitives and a hoisted key never reaches
-   * `spec.params`; `data-kui-stagger` accepts both words.
+   * `spec.params`.
    */
   along?: string
   /**

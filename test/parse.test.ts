@@ -167,7 +167,7 @@ describe('parse', () => {
       expect(parse('fade-up on:hover').specs[0]?.params).toEqual({})
     })
 
-    it('hoists cascade: and order:, the two stagger keys data-kui-stagger owns', () => {
+    it('hoists cascade: and order:, the group step and order', () => {
       const result = parse('fade-up cascade:90ms order:center')
       expect(result.cascade).toBe('90ms')
       expect(result.order).toBe('center')
@@ -457,7 +457,7 @@ describe('parse', () => {
     })
 
     it('makes the group resolvable, which is the whole point', () => {
-      expect(resolveStaggerConfig(null, 'cascade:90ms')).toEqual({ from: 'start', step: '90ms' })
+      expect(resolveStaggerConfig('cascade:90ms')).toEqual({ from: 'start', step: '90ms' })
     })
 
     // The narrow escape hatch stays narrow: anything else in the segment means the author most

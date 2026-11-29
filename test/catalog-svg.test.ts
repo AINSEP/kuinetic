@@ -247,6 +247,61 @@ describe('path-morph prepare', () => {
     instance.destroy()
   })
 
+  it('takes a snapshot of d from an exact ID in the animated path’s own shadow root', () => {
+    const frames = stubFrames()
+    const root = document.createElement('div').attachShadow({ mode: 'open' })
+    const el = svgPath(SQUARE)
+    const shape = svgPath(DIAMOND)
+    shape.id = 'target:shape'
+    root.append(el, shape)
+    const warn = vi.fn()
+    const instance = registry().resolve('icon-morph')!.primitive.prepare!(
+      el, createParams({ to: '#target:shape', duration: '0ms' }), fakeCtx(el, { warn }),
+    )
+    instance.activate()
+    shape.setAttribute('d', SQUARE)
+    el.dispatchEvent(new Event('focusin'))
+    frames.tick(1)
+    expect(el.getAttribute('d')).toBe(createMorph(SQUARE, DIAMOND).morph!.at(1))
+    expect(warn).not.toHaveBeenCalled()
+    instance.destroy()
+  })
+
+  it.each(['missing', 'wrong', 'self', 'no-d', 'invalid', 'outside'])(
+    'warns and leaves an interactive morph inert for a %s destination',
+    (id) => {
+      const frames = stubFrames()
+      const root = document.createElement('div').attachShadow({ mode: 'open' })
+      const el = svgPath(SQUARE)
+      el.id = 'self'
+      const wrong = document.createElement('path')
+      wrong.id = 'wrong'
+      const noData = svgPath('')
+      noData.id = 'no-d'
+      noData.removeAttribute('d')
+      const invalid = svgPath(UNSUPPORTED)
+      invalid.id = 'invalid'
+      root.append(el, wrong, noData, invalid)
+      const outside = svgPath(DIAMOND)
+      outside.id = 'outside'
+      document.body.append(outside)
+      const warn = vi.fn()
+      const instance = registry().resolve('icon-morph')!.primitive.prepare!(
+        el, createParams({ to: `#${id}`, duration: '0ms' }), fakeCtx(el, { warn }),
+      )
+      try {
+        instance.activate()
+        el.dispatchEvent(new Event('pointerenter'))
+        frames.tick(1)
+        expect(warn).toHaveBeenCalledOnce()
+        expect(el.getAttribute('d')).toBe(SQUARE)
+      } finally {
+        instance.destroy()
+        outside.remove()
+      }
+    },
+  )
+
   it('drives d from the start shape toward the end shape on pointerenter/focusin, over multiple frames', () => {
     const reg = registry()
     const resolved = reg.resolve('icon-morph')!

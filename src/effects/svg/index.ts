@@ -14,7 +14,7 @@ import {
   TRIGGER_DELAY_PARAM,
 } from '../shared.js'
 import { withIconParts } from './icon-parts.js'
-import { prepareMorphLoop } from './morph-loop.js'
+import { prepareMorphLoop, resolveMorphDestination } from './morph-loop.js'
 import { TEXT_PATH_PRIMITIVE } from './text-path.js'
 
 /**
@@ -35,7 +35,9 @@ function prepareMorph(el: Element, params: EffectParams, ctx: PrepareContext): S
   if (params.is('loop')) return prepareMorphLoop(el, params, ctx)
   const path = el as SVGPathElement
   const startPath = params.text('from') || path.getAttribute('d') || ''
-  const { morph, reason } = createMorph(startPath, params.text('to'))
+  const destination = resolveMorphDestination(path, params.text('to').trim(), ctx.warn)
+  if (destination === undefined) return () => {}
+  const { morph, reason } = createMorph(startPath, destination)
 
   if (!morph) {
     // Fail loudly at setup rather than producing a subtly wrong shape at runtime.

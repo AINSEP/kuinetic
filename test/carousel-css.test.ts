@@ -76,7 +76,7 @@ describe('carousel.css reaches every deck preset the registry has', () => {
 
 describe('the stack’s stylesheet fallbacks are its parameter defaults', () => {
   const declared = Object.values(SPATIAL_STACK_PRIMITIVE.parameters).filter((spec) =>
-    spec.cssProperty?.startsWith('--kui-stack-') && !spec.cssProperty.includes('leave'),
+    spec.cssProperty?.startsWith('--kui-stack-') && !spec.cssProperty.includes('leave') && spec.cssProperty !== '--kui-stack-pile',
   )
 
   it('has the six existing geometry parameters and optional resting rotation to check', () => {
@@ -98,6 +98,17 @@ describe('the stack’s stylesheet fallbacks are its parameter defaults', () => 
     expect(css).toContain('var(--kui-stack-leave-fade, 2)')
     expect(css).toContain('var(--kui-stack-leave-rotate, 0deg)')
     expect(SPATIAL_STACK_PRIMITIVE.parameters.leave!.default).toBe('depth')
+  })
+
+  it('sets only the five recession defaults on marked flat stacks', () => {
+    const flat = /\[data-kui-fx~='carousel-stack'\]\[data-kui-stack-pile='flat'\]\s*\{([^}]+)\}/.exec(css)![1]!
+    expect(flat.trim().split('\n').map((line) => line.trim())).toEqual([
+      '--kui-stack-shift: 0px;',
+      '--kui-stack-rise: 0px;',
+      '--kui-stack-shrink: 0;',
+      '--kui-stack-blur: 0px;',
+      '--kui-stack-fade: 0;',
+    ])
   })
 })
 

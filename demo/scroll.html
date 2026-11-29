@@ -552,7 +552,7 @@
   .parallax-notes strong { color: var(--fg); font-weight: 600; }
 
   /* ---------- pinned rotate finale ----------
-     Layout only. The half-turn is `parallax-rotate from:-180deg angle:0deg timeline:pin` on the
+     Layout only. The half-turn is `parallax-rotate from:-180deg to:0deg timeline:pin` on the
      element itself — a view timeline stalls the moment an element is pinned, and `timeline:pin`
      is the library's answer to exactly that. This block used to carry the rotation as a
      hand-written `rotate: calc(-180deg + var(--kui-progress) * 180deg)`, which meant copying the
@@ -1177,6 +1177,7 @@
      already lived. What stays is what the library has no opinion about: the frame's shape, its
      ceiling, and the rounding that `overflow: clip` exists to serve. */
   .scrub-viewport {
+    --scrub-top: calc(var(--kui-pin-offset, 0px) + 2vh);
     margin-top: 2rem;
     aspect-ratio: 16 / 9; max-height: 80vh;
     border-radius: 14px; overflow: clip;
@@ -1535,7 +1536,7 @@
                        stops the moment the reader presses play and the `<img>` is swapped for the
                        iframe — which is the right answer for a video that is actually running. -->
                   <div class="video-frame" data-yt-id="jOjnRf88Eic">
-                    <img src="https://img.youtube.com/vi/jOjnRf88Eic/maxresdefault.jpg" alt="Vintage Camera Landing Page Scroll Animation in Figma — Zaid" loading="lazy" data-kui="parallax-scale from:1 scale:1.06 timeline:pin" />
+                    <img src="https://img.youtube.com/vi/jOjnRf88Eic/maxresdefault.jpg" alt="Vintage Camera Landing Page Scroll Animation in Figma — Zaid" loading="lazy" data-kui="parallax-scale from:1 to:1.06 timeline:pin" />
                     <button class="yt-play" type="button" data-kui="pop scale:1.08" aria-label="Play: Vintage Camera Landing Page Scroll Animation in Figma">
                       <svg viewBox="0 0 68 48" aria-hidden="true">
                         <rect class="yt-play-bg" x="0" y="0" width="68" height="48" rx="14" />
@@ -1650,7 +1651,7 @@
                      self-hosted `data-autoplay-in-view` video has no img to read. -->
                 <div class="kui-face-front" data-flip-label="IRIS_AI">
                   <video data-autoplay-in-view poster="./assets/webdesign/iris-ai-motion-poster.jpg" muted loop playsinline preload="none"
-                         data-kui="parallax-scale from:0.2 scale:1 timeline:view"
+                         data-kui="parallax-scale from:0.2 to:1 timeline:view"
                          aria-label="The IRIS_AI homepage animating — strands of golden fibre scattering and resolving into a radial burst behind the headline Where AI merges with your vision">
                     <source src="./assets/webdesign/iris-ai-motion.webm" type="video/webm" />
                     <source src="./assets/webdesign/iris-ai-motion.mp4" type="video/mp4" />
@@ -1668,7 +1669,7 @@
                   <span class="flip-side">IRIS_AI</span>
                 </button>
               </div>
-              <figcaption>data-kui="flip-card trigger:hover" · front face on data-kui="parallax-scale from:0.2 scale:1 timeline:view"</figcaption>
+              <figcaption>data-kui="flip-card trigger:hover" · front face on data-kui="parallax-scale from:0.2 to:1 timeline:view"</figcaption>
             </figure>
           </div>
         </div>
@@ -1759,11 +1760,11 @@
             <!-- scale and rotate get rows of their own. Both grow past their own edges as they
                  run, so a neighbour in the next column is the thing that was forcing them down to
                  values you could not see. Alone on a row, the empty column is the travel room. -->
-            <figure class="parallax-card is-solo is-scale" data-kui="parallax-scale from:0.25 scale:1.18 timeline:view" data-show-code>
+            <figure class="parallax-card is-solo is-scale" data-kui="parallax-scale from:0.25 to:1.18 timeline:view" data-show-code>
               <div class="parallax-frame" style="--ar: 645 / 396">
                 <img src="./assets/webdesign/nuorbit-dark-hero.jpg" alt="The NUORBIT NFT marketplace homepage — a wide-tracked wordmark over a figure stepping through a glowing ring, with 27K/876K/20K stat counters along the bottom" loading="lazy" />
               </div>
-              <figcaption>parallax-scale — from:0.25 scale:1.18</figcaption>
+              <figcaption>parallax-scale — from:0.25 to:1.18</figcaption>
             </figure>
           </div>
 
@@ -1779,11 +1780,11 @@
                  `mountToggle` looks for one anywhere inside the element it is given. The caption
                  names the card's own effect, matching every other card in this group. -->
             <div class="rotate-pin-stage" data-kui="pin-section distance:200vh" data-show-code>
-              <figure class="parallax-card rotate-pin-card" data-kui="parallax-rotate from:-180deg angle:0deg timeline:pin">
+              <figure class="parallax-card rotate-pin-card" data-kui="parallax-rotate from:-180deg to:0deg timeline:pin">
                 <div class="parallax-frame" style="--ar: 617 / 450">
                   <img src="./assets/webdesign/zenrixa-agency-hero.jpg" alt="The Zenrixa creative agency homepage — a black 3D bust in orange visor beside the headline &quot;We start from zero&quot;" loading="lazy" />
                 </div>
-                <figcaption>parallax-rotate — from:-180deg angle:0deg timeline:pin</figcaption>
+                <figcaption>parallax-rotate — from:-180deg to:0deg timeline:pin</figcaption>
               </figure>
             </div>
           </div>
@@ -2096,7 +2097,7 @@
           <!-- Same `data-show-code-target` shape as the horizontal track, and for the same reason:
                the effect is on an image inside an `overflow: clip` sticky viewport, so an
                auto-mounted chip would be laid out inside the clip and never seen. -->
-          <p class="kui-contract"><code>data-kui="sequence-scrub target:'.scrub-viewport img' distance:220vh offset-top:calc(var(--kui-pin-offset, 0px) + 2vh)"</code><button type="button" class="kui-show-code-toggle" data-show-code-target="scrub-demo">Show code</button></p>
+          <p class="kui-contract"><code>data-kui="sequence-scrub target:'.scrub-viewport img' distance:220vh offset-top:var(--scrub-top)"</code><button type="button" class="kui-show-code-toggle" data-show-code-target="scrub-demo">Show code</button></p>
           <!-- Five authored frames rather than one `<img>` whose `src` is rewritten from a
                `{i}` pattern. The pattern form fetched each frame at the moment scrolling
                reached it — measured on this page: zero frames present before the scrub, all
@@ -2107,7 +2108,7 @@
                Only the first frame carries alt text. The five are one picture as far as a
                reader is concerned, and only ever one is visible, so describing each would read
                out five descriptions of a single element. -->
-          <div class="scrub-viewport" id="scrub-demo" data-kui="sequence-scrub target:'.scrub-viewport img' distance:220vh offset-top:calc(var(--kui-pin-offset, 0px) + 2vh)">
+          <div class="scrub-viewport" id="scrub-demo" data-kui="sequence-scrub target:'.scrub-viewport img' distance:220vh offset-top:var(--scrub-top)">
             <img src="./assets/webdesign/scrub-dua-lipa.jpg" alt="Four music-artist websites swapping in frame by frame as you scroll" data-no-lightbox />
             <img src="./assets/webdesign/scrub-grammy-damn.jpg" alt="" data-no-lightbox />
             <img src="./assets/webdesign/scrub-starboy.jpg" alt="" data-no-lightbox />

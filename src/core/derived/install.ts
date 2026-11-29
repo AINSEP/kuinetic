@@ -270,10 +270,9 @@ export function installWithTargets(port: AnimatorPort, request: InstallRequest):
     split.decorative.setAttribute(ATTR.part, 'split')
     split.srOnly.setAttribute(ATTR.part, 'split')
     stage.cells = appendSpansFor(unit, split.decorative, doc)
-    split.decorative.querySelectorAll(`[${ATTR.source}], [${ATTR.define}], [${ATTR.stagger}]`).forEach((clone) => {
+    split.decorative.querySelectorAll(`[${ATTR.source}], [${ATTR.define}]`).forEach((clone) => {
       clone.removeAttribute(ATTR.source)
       clone.removeAttribute(ATTR.define)
-      clone.removeAttribute(ATTR.stagger)
     })
     if (stage.cells.length === 0) split.restore()
     else stage.restore = split.restore

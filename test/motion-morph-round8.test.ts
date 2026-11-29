@@ -115,6 +115,40 @@ describe('Motion batch 21', () => {
     expect(frames.pending.size).toBe(0)
   })
 
+  it('loops through fragment and literal destinations in the same list', () => {
+    const frames = clock()
+    vi.spyOn(document, 'hidden', 'get').mockReturnValue(false)
+    const { path, start, warn } = setup({ to: `#loop-heart|${LIGHTNING}` })
+    const shape = path.cloneNode() as SVGPathElement
+    shape.id = 'loop-heart'
+    shape.setAttribute('d', HEART)
+    document.body.append(shape)
+    const instance = start()
+    try {
+      frames.tick(50)
+      expect(path.getAttribute('d')).toBe(createMorph(STAR, HEART).morph!.at(0.5))
+      frames.tick(150)
+      expect(path.getAttribute('d')).toBe(createMorph(HEART, LIGHTNING).morph!.at(0.5))
+      expect(warn).not.toHaveBeenCalled()
+    } finally {
+      instance.destroy()
+      shape.remove()
+    }
+  })
+
+  it('leaves the whole loop inert when one destination cannot be resolved', () => {
+    const frames = clock()
+    vi.spyOn(document, 'hidden', 'get').mockReturnValue(false)
+    const { path, start, warn } = setup({ to: `${HEART}|#missing`, colors: `${COLORS}|red` })
+    path.animate = vi.fn()
+    const instance = start()
+    expect(warn).toHaveBeenCalledOnce()
+    expect(path.animate).not.toHaveBeenCalled()
+    expect(frames.pending.size).toBe(0)
+    expect(path.getAttribute('d')).toBe(STAR)
+    instance.destroy()
+  })
+
   it('seeks a paused native fill animation alongside the delayed shape and cancels it on teardown', () => {
     const frames = clock()
     vi.spyOn(document, 'hidden', 'get').mockReturnValue(false)

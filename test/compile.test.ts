@@ -108,6 +108,30 @@ describe('compile — parallax-scale/parallax-rotate "from"', () => {
     expect(plan.vars['--kui-from-angle']).toBe('45deg')
     expect(plan.vars['--kui-to-angle']).toBe('-30deg')
   })
+
+  it.each([
+    ['parallax-scale', 'scale', '1.06', '1.2', '2'],
+    ['parallax-rotate', 'angle', '0deg', '12deg', '6deg'],
+  ])('uses to: as the canonical endpoint for %s', (name, alias, value, fallback, other) => {
+    const property = `--kui-to-${alias}`
+    expect(registry.resolve(name)!.primitive.parameters.to!.default).toBe(fallback)
+    expect(run(name, 'view').vars).toEqual({})
+    expect(run(`${name} to:${value}`, 'view').vars[property]).toBe(value)
+    expect(run(`${name} ${alias}:${value}`, 'view').vars[property]).toBe(value)
+    expect(run(`${name} ${alias}:${value} to:${value}`, 'view').warnings).toEqual([])
+
+    for (const params of [`${alias}:${other} to:${value}`, `to:${value} ${alias}:${other}`]) {
+      const plan = run(`${name} ${params}`, 'view')
+      expect(plan.vars[property]).toBe(value)
+      expect(plan.warnings.join()).toContain('to: wins')
+    }
+
+    for (const params of [`${alias}:invalid`, `to:invalid ${alias}:${value}`]) {
+      const plan = run(`${name} ${params}`, 'view')
+      expect(plan.vars).not.toHaveProperty(property)
+      expect(plan.warnings.join()).toContain('parameter "to"')
+    }
+  })
 })
 
 describe('compile — unknown effects', () => {

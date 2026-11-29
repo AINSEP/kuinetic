@@ -206,10 +206,13 @@
           </div>
           <div class="hero-icon-cell">
             <svg viewBox="0 0 64 64" fill="none">
+              <defs>
+                <path id="hero-morph-round" d="M32,4 C46,4 60,18 60,32 C60,46 46,60 32,60 C18,60 4,46 4,32 C4,18 18,4 32,4 Z" />
+              </defs>
               <path
                 class="hero-morph-shape"
                 d="M20,4 L44,4 C54,4 60,10 60,20 L60,44 C60,54 54,60 44,60 L20,60 C10,60 4,54 4,44 L4,20 C4,10 10,4 20,4 Z"
-                data-kui="icon-morph 600ms to:'M32,4 C46,4 60,18 60,32 C60,46 46,60 32,60 C18,60 4,46 4,32 C4,18 18,4 32,4 Z'"
+                data-kui="icon-morph 600ms to:#hero-morph-round"
                 tabindex="0"
                 role="img"
                 aria-label="Decorative shape, morphs on hover or focus"
@@ -411,32 +414,38 @@
             <div class="demo-card" data-show-code>
               <div class="morph-stage">
                 <svg viewBox="0 0 64 64">
+                  <defs>
+                    <path id="icon-morph-round" d="M32,4 C46,4 60,18 60,32 C60,46 46,60 32,60 C18,60 4,46 4,32 C4,18 18,4 32,4 Z" />
+                  </defs>
                   <path
                     class="morph-shape"
                     d="M20,4 L44,4 C54,4 60,10 60,20 L60,44 C60,54 54,60 44,60 L20,60 C10,60 4,54 4,44 L4,20 C4,10 10,4 20,4 Z"
-                    data-kui="icon-morph 600ms to:'M32,4 C46,4 60,18 60,32 C60,46 46,60 32,60 C18,60 4,46 4,32 C4,18 18,4 32,4 Z'"
+                    data-kui="icon-morph 600ms to:#icon-morph-round"
                     tabindex="0"
                     role="img"
                     aria-label="Decorative shape, morphs on hover or focus"
                   />
                 </svg>
               </div>
-              <p class="demo-card-caption">data-kui="icon-morph 600ms"</p>
+              <p class="demo-card-caption">data-kui="icon-morph 600ms to:#icon-morph-round"</p>
             </div>
             <div class="demo-card" data-show-code>
               <div class="morph-stage">
                 <svg viewBox="0 0 64 64">
+                  <defs>
+                    <path id="blob-morph-tilt" d="M32,6 C52,10 58,30 52,46 C46,60 26,62 14,52 C4,44 4,24 12,12 C18,4 20,2 32,6 Z" />
+                  </defs>
                   <path
                     class="morph-shape"
                     d="M30,2 C50,0 62,20 60,38 C58,54 40,62 24,58 C8,54 2,36 6,20 C10,4 14,4 30,2 Z"
-                    data-kui="blob-morph 1200ms to:'M32,6 C52,10 58,30 52,46 C46,60 26,62 14,52 C4,44 4,24 12,12 C18,4 20,2 32,6 Z'"
+                    data-kui="blob-morph 1200ms to:#blob-morph-tilt"
                     tabindex="0"
                     role="img"
                     aria-label="Decorative shape, morphs on hover or focus"
                   />
                 </svg>
               </div>
-              <p class="demo-card-caption">data-kui="blob-morph 1200ms"</p>
+              <p class="demo-card-caption">data-kui="blob-morph 1200ms to:#blob-morph-tilt"</p>
             </div>
           </div>
         </div>

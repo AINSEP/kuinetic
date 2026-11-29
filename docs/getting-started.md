@@ -248,6 +248,9 @@ reader or a no-JS crawler reads it, unchanged, at every instant.
 <span data-kui="typewriter">Typed on load.</span>
 ```
 
+Use `typewriter loop:true` to type and erase the original text in a cycle. `typewriter-loop`
+is the equivalent preset. A `words:` list cycles through its entries on its own.
+
 ```html
 <h2 data-kui="tween-from y:-1.1em rotate:-70deg opacity:0 900ms split:chars cascade:32ms on:enter every:6s">You can also tween and scroll</h2>
 ```
@@ -328,9 +331,8 @@ Every effect accepts these; individual effects add their own on top (`distance:`
 | `rm:` | reduced-motion policy for this element; may only be made *stricter* | `spin rm:disable` |
 | `func:` | name a global function to call when this element finishes — see [below](#calling-a-function-when-it-finishes) | `fade-up func:onReveal` |
 
-Only the element-scoped settings have longhand attribute forms — `data-kui-on`,
-`data-kui-timeline`, `data-kui-threshold`, and `data-kui-stagger`. Where an inline key also exists
-it wins (`on:hover` beats `data-kui-on="click"`, `cascade:60ms` beats `data-kui-stagger="90ms"`).
+Three element-scoped settings also have longhand attribute forms — `data-kui-on`,
+`data-kui-timeline`, and `data-kui-threshold`. Inline keys win (`on:hover` beats `data-kui-on="click"`).
 Timing has no longhand: duration, delay, and easing are read from the `data-kui` value only.
 
 Cadence runs while the element and tab are visible, and respects pause scopes and reduced motion.
@@ -393,8 +395,8 @@ Three things worth knowing:
 
 - **`at:` is always relative.** `at:200ms` is refused, with a warning, because it would be nothing
   but `delay:200ms` under a second name.
-- **It positions against the previous *effect*, not the previous *element*.** Sequencing across
-  sibling elements is not built yet; use `data-kui-stagger` on the parent for that.
+- **It positions against the previous *effect*, not the previous *element*.** Use `cascade:`
+  on the parent to space out the start of sibling effects.
 - **It compiles to a delay**, so a scroll-driven `timeline:view`/`timeline:scroll` ignores it —
   position those with a range instead (`data-kui-timeline="view entry 0% cover 60%"`). It does work
   on `timeline:pin`, where the delay is the scrub head.
@@ -420,6 +422,15 @@ it goes there and comes back.
 Both are **per effect**, not per element — `glow-pulse repeat:infinite, fade-up` loops the pulse and
 leaves the fade playing once, which is the whole reason they are written inside the comma list
 rather than on the element.
+
+| Timing key | What it controls |
+|---|---|
+| `repeat:` | Number of whole runs of one effect |
+| `loop:` | A primitive's built-in cycle, such as typing then deleting in `typewriter` |
+| `cascade:` | Gap between authored children or `target:` / `split:` members |
+| `stagger:` | Gap between parts a primitive generates itself, as in `split-lines` |
+| `step:` | Typing or scramble tick |
+| `interval:` | For typing, how long the completed text holds before erasure |
 
 | Written | Means |
 |---|---|
@@ -598,7 +609,7 @@ of once per match:
 ```
 
 One `IntersectionObserver` on the `<ul>` starts every `<li>` in document order, each delayed by its
-own `--kui-i × 90ms` — the classic list reveal, the same shape a `data-kui-stagger` group on plain
+own `--kui-i × 90ms` — the classic list reveal, the same shape a `cascade:` group on authored
 children already gives you (see the next section). `cols:`/`along:` alone don't group a target — a
 column count or an axis has nothing to order without `cascade:`/`spread:`/`order:` alongside it, so
 `target:li cols:3` with no other stagger key still fires each `<li>` independently. A one-shot
@@ -641,26 +652,20 @@ Two more things worth knowing:
 
 ## Staggering a group
 
-Declare the group on the **parent** and every direct child that carries `data-kui` animates one step
-after the one before it. There are two spellings and they mean exactly the same thing.
-
-Inside `data-kui`, as `cascade:` — use this when the parent is already animating, so everything you
-write stays in one attribute:
+Write `cascade:` in the **parent's** `data-kui`. Each direct child that declares an effect starts
+one step after the previous one by default. A nested wrapper with only group settings does not
+take a place in the outer group.
 
 ```html
-<div class="grid" data-kui="fade-up cascade:90ms">
+<div class="grid" data-kui="cascade:90ms">
   <article data-kui="fade-up"></article>
   <article data-kui="fade-up"></article>
   <article data-kui="fade-up"></article>
 </div>
 ```
 
-Or on the longhand `data-kui-stagger`, for the very common case where the parent is a bare wrapper
-with no animation of its own:
-
-```html
-<div class="grid" data-kui-stagger="90ms">
-```
+If the wrapper also animates, write its effect alongside the group key, as in
+`data-kui="fade-up cascade:90ms"`.
 
 ### Budgeting the whole group — `spread:`
 
@@ -670,7 +675,7 @@ that. `spread:` states the total instead and lets the gap fall out of it:
 
 ```html
 <div class="grid" data-kui="fade-up spread:600ms">
-<div class="grid" data-kui-stagger="spread:600ms">
+<div class="grid" data-kui="spread:600ms">
 ```
 
 Three children or three hundred, the last one starts at 600ms. Adding children tightens the gaps
@@ -680,7 +685,7 @@ rather than lengthening the sequence.
   divides out. An element that writes both gets the budget and a warning naming the step it
   ignored.
 - **It composes with `order:`.** `order:center` puts the two middle children on the same beat, so
-  a six-child group has three beats rather than six — `spread:600ms` still finishes at 600ms, with
+  a six-child group has three beats rather than six — the last beat still starts at 600ms, with
   wider gaps.
 - **A group with one animated child gets no gaps at all**, which is a step of `0ms` rather than a
   division by zero.
@@ -692,15 +697,8 @@ rather than lengthening the sequence.
 By default the group runs first child to last. Add `order:` to change where the wave begins:
 
 ```html
-<div class="grid" data-kui="fade-up cascade:90ms order:center">
-<div class="grid" data-kui-stagger="90ms order:center">
-<div class="grid" data-kui-stagger="90ms from:center">
+<div class="grid" data-kui="cascade:90ms order:center">
 ```
-
-All three are the same request. `from:` is the original spelling on `data-kui-stagger` and keeps
-working forever; `order:` works in both attributes, and is the only spelling `data-kui` accepts —
-`from` is already a parameter name on eighteen effects (`count-up from:0`, `scale-in from:1`), so it
-could not be given a second, element-wide meaning there without becoming ambiguous.
 
 | `order:` | Order | Use it for |
 |---|---|---|
@@ -711,11 +709,8 @@ could not be given a second, element-wide meaning there without becoming ambiguo
 | `random` | scattered | a wall of tiles with no reading order |
 | a number | outward from that child index | drawing the eye to one card in the grid |
 
-Both parts are optional and order-independent: `data-kui-stagger="from:edges"` orders the group and
-leaves the step to CSS, and `data-kui-stagger="90ms"` is the plain stagger every example above uses.
-The two attributes are merged **per key**, so a parent may carry the step on one and the ordering on
-the other; where they disagree about the same key, `data-kui` wins and the displaced value is named
-in a warning.
+Both keys are optional and can appear in either order. `data-kui="order:edges"` orders the group
+and leaves the step to CSS. `data-kui="cascade:90ms"` starts in DOM order.
 
 ### Staggering across a grid — `cols:`
 
@@ -726,7 +721,7 @@ orderings become real 2D proximity:
 
 ```html
 <div class="grid" data-kui="fade-up cascade:60ms cols:6 order:center">
-<div class="grid" data-kui-stagger="60ms order:center cols:auto">
+<div class="grid" data-kui="cascade:60ms order:center cols:auto">
 ```
 
 `cols:auto` measures the laid-out children instead, which is the case a fixed number cannot serve —
@@ -738,12 +733,11 @@ Once a group has a grid:
   `edges` closes inward from the border of the block. `end` is the bottom-right corner.
 - **`order:` also takes a point**, as `x/y` fractions of the grid: `order:1/0` is the top-right
   corner, `order:0.5/0.5` the middle, `order:0/1` the bottom-left. A slash rather than a comma so
-  it needs no quoting in either attribute. Fractions rather than cell coordinates so the same
+  it needs no quoting. Fractions rather than cell coordinates so the same
   attribute keeps meaning the same thing when the grid reflows to a different width.
 - **`along:x` or `along:y` restricts the wave to one axis** — `x` staggers strictly by column
   whatever row a child is in, so the grid wipes left to right in hard columns; `y` does the same by
-  row. `data-kui-stagger` also accepts GSAP's word for it, `axis:`. Inside `data-kui` it has to be
-  `along:`, because `axis` is already an effect parameter (`parallax-y axis:x`).
+  row. Use `along:` for the group because `axis:` is an effect parameter (`parallax-y axis:x`).
 - **The step becomes a gap per unit of cell distance, not per item.** A child two columns and one
   row away starts `√5 × step` after the origin. `spread:` composes with this correctly — the budget
   is divided by the largest distance, so the group still finishes on time.
@@ -761,18 +755,18 @@ Five things worth knowing:
   under the reader — and an order you saw in a bug is an order you can reproduce. The trade-off is
   that two same-sized grids on one page scatter identically.
 - **A number is a child index, counting from 0**, and it is *clamped* to the group with a warning if
-  it falls outside — `from:0` is `from:start` and `from:<last>` is `from:end`, so the clamp lands on
+  it falls outside — `order:0` is `order:start` and `order:<last>` is `order:end`, so the clamp lands on
   a real ordering rather than on a long delay before anything moves.
 - **`cascade:` is not the same key as `stagger:`.** `split-lines stagger:320ms` is an *effect
   parameter* — the gap between the pieces `split-text` generates for itself — and several effects
-  read it directly to know when they have finished. `cascade:` is the gap between the children
-  *you* wrote. They land on the same CSS custom property, so writing both on one element is a
+  read it directly to know when they have finished. `cascade:` is the gap between group members.
+  They land on the same CSS custom property, so writing both on one element is a
   conflict worth avoiding.
 - **`from:` inside `data-kui` is never a group ordering.** `count-up from:0` and `scale-in from:1`
   are effect parameters; the group ordering there is always `order:`.
 - **The order is DOM order, not visual order.** In RTL that is what you want — `start` is the child
   where its row begins. Under `flex-direction: row-reverse` you have separated the two yourself, and
-  `from:end` is the fix.
+  `order:end` is the fix.
 
 ---
 
@@ -1199,12 +1193,11 @@ Without JavaScript, these examples retain their authored HTML. Linked lightbox i
 - **Two effects fighting over the same channel.** `fade-up` (opacity + translate) and `slide-left`
   (also translate) collide; compose `fade-up` with `blur-in` (filter) instead, or check the
   Channels column in the [Catalog](?doc=catalog) before combining two names.
-- **Forgetting a cascade needs a group, not a target.** Put it on the *parent*
-  (`cascade:60ms` or `data-kui-stagger="60ms"` on a list), not on each child — it is a group
-  behavior.
+- **Putting the cascade on each child.** Put `data-kui="cascade:60ms"` on the parent list
+  to stagger its direct animated children.
 - **Reaching for `from:` inside `data-kui` to order a group.** It means something else there —
   `count-up from:0`, `scale-in from:1` — and fourteen effects use it as their own parameter. Group
-  ordering is `order:` (or `from:`) on the parent, beside the step.
+  ordering is `order:` on the parent, beside the step.
 
 ---
 

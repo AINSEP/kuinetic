@@ -447,6 +447,14 @@
     padding-left: max(0px, -1 * var(--kui-stack-reach-x));
   }
 
+  [data-kui-fx~='carousel-stack'][data-kui-stack-pile='flat'] {
+    --kui-stack-shift: 0px;
+    --kui-stack-rise: 0px;
+    --kui-stack-shrink: 0;
+    --kui-stack-blur: 0px;
+    --kui-stack-fade: 0;
+  }
+
   [data-kui-stack-leave='swipe'] {
     --kui-stack-swipe-sign: -1;
     --kui-stack-leave-x: 300px;

@@ -144,11 +144,16 @@ Primitives 1, 25, 26. `css` with native timelines; observer fallback for `on:ent
 > `parallax-*` and `scroll-*` use `data-kui-timeline`, not `data-kui-on` — they are
 > progress-linked and reverse on scroll-up by design.
 
+Use `parallax-scale from:1 to:1.06`, `parallax-rotate from:-180deg to:0deg`, or
+`scroll-skew from:20deg to:0deg` to set both ends. The old `scale:` and `angle:` keys are
+aliases on `parallax-scale` and `parallax-rotate` respectively. If both endpoint keys are
+written, `to:` wins and differing values warn.
+
 > **Animating across a pin.** A `view` timeline stalls the moment an element is pinned — a stuck
 > element stops travelling through the viewport, so its progress freezes for exactly the span you
 > wanted to animate over. Use `timeline:pin` there instead: it seeks the animation from the
 > `--kui-progress` the pinning primitive publishes, so the driver and the effect it drives can sit
-> on one element. `data-kui="pin-section distance:200vh, parallax-rotate from:-180deg angle:0deg
+> on one element. `data-kui="pin-section distance:200vh, parallax-rotate from:-180deg to:0deg
 > timeline:pin"` holds a card still and unwinds half a turn across the hold. `timeline:pin` needs
 > no browser scroll-timeline support — it is a paused animation and a negative delay.
 
@@ -201,6 +206,11 @@ Primitives 27, 29. `js`. This is the JS-heaviest group in the catalog.
 > primitive under a fourth name, and that is exactly what its per-card stagger uses.
 > per-card stagger. Scope the token to a subtree rather than `:root` when only part of the page is
 > under the header.
+
+For a single scrub, write `sequence-scrub offset-top:calc(var(--kui-pin-offset, 0px) + 2vh)`.
+If you reuse that offset, set `--scrub-top: calc(var(--kui-pin-offset, 0px) + 2vh)` on the scrub
+or an ancestor and write `sequence-scrub offset-top:var(--scrub-top)`. This sets sticky `top`
+when the default `spacer:true` is used.
 
 > **`target:` — let the library mark the elements, so you write one rule instead of one per step.**
 >
@@ -335,7 +345,8 @@ Primitives 17–19, 13, 23, 24.
 `typewriter words:'Websites|Apps|Games'` types and fully deletes each word before advancing, looping the list.
 The `erase:scatter` option keeps typed graphemes as decorative spans, holds each complete word for `interval`,
 then drifts, rotates and fades them out over 400ms before the next word types.
-Without a word list, `loop:true` repeats the original text; a non-looping sentence still ends fully typed.
+Without a word list, `typewriter loop:true` types and erases the original text on each cycle.
+`typewriter-loop` is the equivalent preset. A non-looping sentence ends fully typed.
 Finishing during the exit restores the complete current word; teardown restores the authored nodes.
 The `rhythm:natural` option varies typing delays from 0.75 to 1.23 times `step`, with 1.8-step
 comma/semicolon/colon pauses and 3-step sentence punctuation pauses, bounded below by 1ms.
@@ -442,14 +453,22 @@ Primitives 15, 16. CSS draws plus JavaScript morphs and text-path offsets.
 > </button>
 > ```
 
-> **`logo-build`** goes on the *parts* of a mark, with `data-kui-stagger` on their wrapper. That
+> **`logo-build`** goes on the *parts* of a mark, with `data-kui="cascade:90ms"` on their wrapper. That
 > stagger is what makes it a build rather than one more scale-in.
 
 > `icon-morph` / `blob-morph` use primitive 16 (arbitrary path interpolation). The named
 > icon pairs are precomputed matched-point-count morphs — cheap and exact.
 
+Write `icon-morph to:#rounded` or `blob-morph to:#rounded` to reference another SVG
+`<path id="rounded" d="…">` in the same document or shadow root. Put it in the same SVG's
+`<defs>` for a self-contained example. The animated path keeps its starting `d` and snapshots
+only the destination's `d` at setup. Transforms, viewBox conversion, templates, and external
+URLs are not supported. A missing, self-referencing, non-path, or invalid destination warns
+and leaves the whole morph inert.
+
 Use `icon-morph loop:true to:'M0 0H20V20H0Z|M10 0L20 20H0Z'` with a starting `d` to loop through
-the starting path, each destination and back to the start. `duration` is per leg, the delay waits
+the starting path, each destination and back to the start. The pipe list can mix literal path
+data and references such as `to:'#rounded|M10 0L20 20H0Z'`. `duration` is per leg, the delay waits
 once before the first leg, and easing applies to each leg. Unlike outlines work; commands are
 `M/L/H/V/C/Z`, and the whole chain must fit the 200-character text limit.
 Optional `colors:'var(--accent)|var(--accent-ink)|var(--accent)'` gives one fill per shape, including
@@ -467,6 +486,7 @@ Primitive 20, plus 15 and 26.
 `star-rating-fill` · `sparkline-draw` · `donut-sweep`
 
 > Counters expose the final value to assistive tech and never spam `aria-live` mid-animation.
+> For `count-*`, `decimals:` sets the exact number of fractional digits (integer 0–6, default 0); compact formatting ignores it and shows at most one.
 > For live rolling digits, use `<span id="total" data-kui="odometer-roll attribute:data-value 500ms on:load" data-value="9">9</span>`.
 > Set each destination with `document.getElementById('total').setAttribute('data-value', String(nextValue))`; increases roll up, decreases down, and width follows the digit count.
 > The accessible value updates immediately; `from`/`to` still govern fixed playback when `attribute:` is omitted.
@@ -516,7 +536,7 @@ Primitives 5, 6, 7, 4, 30, 31.
 use a viewport or pixel length for a square, since percentages resolve separately on each axis.
 It beats `start-inset:`. Inside a viewport-sized
 `pin-section distance:150vh`, a viewport-sized image with `object-fit:cover` can use
-`curtain-reveal start-size:60vmin timeline:pin ease:linear, parallax-scale from:0.35 scale:1 timeline:pin ease:linear`.
+`curtain-reveal start-size:60vmin timeline:pin ease:linear, parallax-scale from:0.35 to:1 timeline:pin ease:linear`.
 The initial visible square is about 21vmin.
 
 > **`bg`** and **`background`** are two names for one effect: they turn an element into its own
@@ -647,6 +667,8 @@ Primitive 28. `js`. One technique unlocks the whole group.
 
 `flip-reorder` · `flip-filter` · `flip-sort` · `flip-shuffle` · `accordion-height` ·
 `expand-to-modal` · `grid-to-list` · `tab-indicator-slide` · `masonry-reflow`
+
+`tab-indicator-slide follow:` takes a document-wide selector for the first element whose horizontal position and width the indicator follows, such as `follow:'[aria-selected=true]'`.
 
 `flip-reorder attribute:data-layout scale:true 500ms` also animates when that attribute changes on
 the host or a descendant. Use an attribute only your layout changes: any change to it stops a move in
@@ -1461,6 +1483,8 @@ provide the ring recipe; these are flat strokes with no tube shading.
 > per card, `0.2`) and `depth:` (how many cards show behind the front one, `3`, from 1 to 8). Cards
 > past the depth are hidden with `visibility`, so they are not tab stops. The container is padded on
 > the diagonal's sides so the cards behind do not overlap what sits around it.
+> `pile:flat` defaults `shift:`, `rise:`, `shrink:`, `blur:`, and `fade:` to zero. An explicit
+> key still wins, as in `pile:flat rise:6px`. Depth, throw, and resting rotation are unchanged.
 >
 > With at least `depth + 3` cards, a card going from the front to the back of the deck is never seen
 > crossing it. With fewer, it appears at the back as it arrives.
@@ -1469,6 +1493,9 @@ provide the ring recipe; these are flat strokes with no tube shading.
 > goes by `leave-x:` (`300px`) and `leave-rotate:` (`15deg`) and fades as it goes, by `leave-fade:`
 > (opacity lost over the throw, `1`). `leave-fade:0` keeps the card opaque until the step's `duration`
 > ends, when it disappears at once. `rest-rotate:` gives the cards loose resting angles.
+> `travel:` sets pointer pixels per card and defaults to `220`, independently of the throw.
+> With `leave:swipe travel:auto`, it uses the magnitude of `leave-x:` (default `300px`).
+> Other modes, non-pixel values, and magnitudes below `1px` warn and fall back to `220`.
 
 > **`carousel-loop` is a horizontal flex row with mixed-width slides.** Author slide widths and
 > the host's `gap` in CSS; direct children are the slides unless `target:` selects direct children.
@@ -2224,6 +2251,7 @@ browser sends pointercancel; old hosts keep their existing touch-action and canc
 > The drag family differs only in what happens on release: nothing (`drag`), back to origin
 > (`elastic-pull`, `rubber-band`, `snap-back` — spring stiffness varies), or onward with
 > momentum (`drag-inertia`, `throwable`). One primitive, several parameter presets.
+> `drag-x detents:'0 120 240'` snaps the release position to the nearest listed offset, written as space-separated pixel numbers without units on the enabled axis.
 >
 > `swipe` publishes the direction of a flick as `data-kui-swipe="left|right|up|down"`; `swipe-x`
 > reports only left/right and `swipe-y` only up/down. The two axis-locked names also write
@@ -2299,6 +2327,8 @@ Two names over one primitive family, sitting outside the lettered A–T sections
 > It is still one static `@keyframes` block and one CSS animation per group; the list picks
 > which block. Even spacing is not a simplification but the mechanism: a keyframe's percentage is
 > the one part of a block that cannot be a `var()`. Repeat a value to hold it for a step.
+> The Burst demo's `x:'0%,0%,var(--spot-x),var(--spot-x),0%'` divides its 6s cycle into
+> four 1.5s legs: hold at rest, travel out, hold at the destination, then return.
 >
 > A list writes its own first state, so `tween` and `tween-from` do the same thing with one — and
 > the element paints its rest state until the library installs, so add `data-kui-cloak` if that

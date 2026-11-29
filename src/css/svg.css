@@ -204,7 +204,7 @@
 
   /*
    * `logo-build` assembles a mark part by part: each piece drops in slightly small and slightly
-   * turned. It is meant to go on the *parts* with `data-kui-stagger` on their wrapper, which is
+   * turned. It is meant to go on the *parts* with `cascade:` on their wrapper, which is
    * what makes it a build rather than one more scale-in.
    */
   @keyframes kui-logo-build {

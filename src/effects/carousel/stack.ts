@@ -75,6 +75,8 @@ export function stackPlace(offset: number, count: number): number {
 
 const STACK_PARAMETERS: ParameterSchema = {
   ...DECK_PARAMETERS,
+  travel: { ...DECK_PARAMETERS.travel!, type: 'number|keyword', keywords: ['auto'] },
+  pile: { type: 'keyword', default: '', keywords: ['flat'], cssProperty: '--kui-stack-pile' },
   /*
    * How far each card behind the front one steps sideways. Positive is to the right, negative to
    * the left. A length rather than a percentage because the host reserves `depth × shift` of room
@@ -115,6 +117,13 @@ const STACK_PARAMETERS: ParameterSchema = {
 function prepareSpatialStack(el: Element, params: EffectParams, ctx: PrepareContext): Cleanup {
   const depth = params.num('depth', 3)
   const swipe = params.is('leave', 'swipe')
+  let travelPx: number | undefined
+  if (params.is('travel', 'auto')) {
+    const leaveX = params.text('leave-x', '300px').toLowerCase()
+    const pixels = leaveX.endsWith('px') ? Math.abs(Number(leaveX.slice(0, -2))) : NaN
+    if (swipe && Number.isFinite(pixels) && pixels >= 1) travelPx = pixels
+    else ctx.warn('carousel-stack travel:auto requires leave:swipe and a pixel leave-x: of at least 1px in magnitude — using 220')
+  }
   return prepareSpatialDeck(el, params, ctx, {
     id: 'spatial-stack',
     label: 'carousel-stack',
@@ -124,7 +133,11 @@ function prepareSpatialStack(el: Element, params: EffectParams, ctx: PrepareCont
       return ahead > -1 && ahead < depth + 1 ? 'front' : 'back'
     },
     advanceBoth: swipe,
-    hostAttributes: swipe ? { 'data-kui-stack-leave': 'swipe' } : undefined,
+    travelPx,
+    hostAttributes: {
+      ...(swipe ? { 'data-kui-stack-leave': 'swipe' } : {}),
+      ...(params.is('pile', 'flat') ? { 'data-kui-stack-pile': 'flat' } : {}),
+    },
     placeOf: stackPlace,
     measure: false,
   })
@@ -153,7 +166,8 @@ export const SPATIAL_STACK_PRIMITIVE: Primitive = {
   reducedMotion: 'shorten',
   prepare: deferPrepare(prepareSpatialStack),
   variantFor: spec => ({ channels: [...(deckSourceVariant(spec).channels ?? []),
-    ...(spec.params.leave === 'swipe' ? [attributeChannel('data-kui-stack-leave'), '--kui-stack-swipe-sign'] : [])] }),
+    ...(spec.params.leave === 'swipe' ? [attributeChannel('data-kui-stack-leave'), '--kui-stack-swipe-sign'] : []),
+    ...(spec.params.pile === 'flat' ? [attributeChannel('data-kui-stack-pile')] : [])] }),
 }
 
 /**

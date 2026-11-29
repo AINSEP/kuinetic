@@ -68,7 +68,7 @@ export interface ParamDescription {
    * which has no grammar — any value that passes the escape screen, quoted if it has spaces.
    */
   spellings: string[]
-  /** The closed word list, for `keyword` and `angle|keyword`. */
+  /** The closed word list for a keyword or keyword union. */
   keywords?: readonly string[]
   minimum?: number
   maximum?: number
@@ -449,6 +449,7 @@ export function spellingsFor(spec: ParamSpec, fallback: string = spec.default): 
 const EXAMPLES: Record<ParamType, (value: string, keywords: readonly string[]) => string[]> = {
   angle: (value) => angleForms(value),
   'angle|keyword': (value, keywords) => [...angleForms(keywords.includes(value) ? '' : value), ...keywords],
+  'number|keyword': (value, keywords) => [keywords.includes(value) ? '1' : value || '1', ...keywords],
   keyword: (_, keywords) => [...keywords],
   time: timeForms,
   number: (value) => [value || '1'],

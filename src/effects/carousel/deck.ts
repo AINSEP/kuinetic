@@ -243,6 +243,8 @@ export interface DeckLayout {
   coastSpeed?(spinMs: number): number
   unwrapped?: boolean
   advanceBoth?: boolean
+  /** Optional shape-specific pointer travel in pixels per card. */
+  travelPx?: number
   /** The primitive's id: names the mirrored timing properties (`--kui-<id>-duration`). */
   id: string
   /** Prefix for warnings, the word an author would recognise. */
@@ -372,6 +374,7 @@ export function prepareSpatialDeck(
   layout: DeckLayout,
 ): Cleanup {
   const { label } = layout
+  const travelPx = layout.travelPx ?? params.num('travel', 220)
   // First, before this deck writes anything: see `glide.ts`. The attribute is read here so that
   // teardown can tell a switch of effect (it changed) from the deck going away or replaying.
   const arrival = claimDeckArrival(el as HTMLElement)
@@ -467,7 +470,7 @@ export function prepareSpatialDeck(
 
   const physicalPosition = (): number => {
     const delta = position - sampledPlace
-    sampledPixel -= (delta - Math.round(delta / rendered.count) * rendered.count) * params.num('travel', 220)
+    sampledPixel -= (delta - Math.round(delta / rendered.count) * rendered.count) * travelPx
     sampledPlace = position
     return sampledPixel
   }
@@ -604,7 +607,7 @@ export function prepareSpatialDeck(
     el,
     ctx,
     enabled: params.is('grab'),
-    travelPx: params.num('travel', 220),
+    travelPx,
     total,
     positionOf: () => position,
     travelSign: screenTravel,

@@ -196,7 +196,10 @@ export const SHOWCASE_NOTES: ParamNotes = {
   'spatial-ring.axis': 'Whether the ring turns like a carousel (y), or like a drum with the next card waiting at the top (x).',
 
   'spatial-stack.grab': 'Whether people can drag the stack with a finger or mouse.',
-  'spatial-stack.travel': 'How many pixels of dragging move the stack by one card.',
+  'spatial-stack.travel': {
+    why: 'Pointer pixels per card. With leave:swipe, auto uses the magnitude of a pixel leave-x of at least 1px.',
+    whenOmitted: '220 pixels per card, also used if auto cannot resolve.',
+  },
   'spatial-stack.target': {
     why: 'Which elements are the cards.',
     whenOmitted: 'Uses its direct children.',
@@ -242,6 +245,7 @@ export const SHOWCASE_NOTES: ParamNotes = {
   'spatial-stack.shrink': 'How much smaller each card behind gets, per place back.',
   'spatial-stack.blur': 'How much blurrier each card behind gets, per place back.',
   'spatial-stack.fade': 'How much fainter each card behind gets, per place back.',
+  'spatial-stack.pile': 'Use flat to zero out shift, rise, shrink, blur and fade unless you set them explicitly.',
   'spatial-stack.depth': 'How many cards show behind the front one; the rest wait hidden.',
   'spatial-stack.leave': 'Use swipe for a sideways exit that advances one card when dragged either way.',
   'spatial-stack.leave-x': 'How far the leaving card moves sideways, multiplied by the swipe direction.',
@@ -301,7 +305,7 @@ export const SHOWCASE_NOTES: ParamNotes = {
 }
 
 const STACK_ONLY_PARAMS = new Set([
-  'travel', 'shift', 'rise', 'shrink', 'blur', 'fade', 'depth',
+  'travel', 'pile', 'shift', 'rise', 'shrink', 'blur', 'fade', 'depth',
   'leave', 'leave-x', 'leave-rotate', 'leave-fade', 'rest-rotate',
 ])
 

@@ -55,7 +55,7 @@ import { customEasing } from './easing.js'
 import type { ElementAttributes, ElementConfig } from './element-config.js'
 import { createJsEffectPreparer } from './js-effect-preparer.js'
 import type { JsEffectPreparer, JsEffectPreparerOptions } from './js-effect-preparer.js'
-import { EASING_KEYWORDS, parse } from './parse.js'
+import { EASING_KEYWORDS, isGroupOnly, parse } from './parse.js'
 import { isInfiniteRepeat } from './repeat.js'
 import { createRootResolver, createScrollScheduler } from './scroll-scheduler.js'
 import type { ScrollRoot, ScrollScheduler } from './scroll-scheduler.js'
@@ -67,7 +67,7 @@ import type { Reporter } from './reporter.js'
 import { createCssInstance } from './instances.js'
 import { createLedgerSet } from './owned-styles.js'
 import type { LedgerSet } from './owned-styles.js'
-import { applyStagger, releaseStagger, restageAfterRemoval, restageAround } from './stagger.js'
+import { applyStagger, releaseStagger, releaseStaggerGroup, restageAfterRemoval, restageAround } from './stagger.js'
 import { planStyles } from './style-plan.js'
 import type { StylePlan } from './style-plan.js'
 import { queryScoped, selectorBreadth } from './target.js'
@@ -415,6 +415,12 @@ export class Animator {
     // `target:` grouping, `data-kui-fx` — sees the segments the author would have written by hand.
     // A bundle can therefore never behave differently from its own expansion.
     const parsed = scopeHoists(this.bundles.expand(parse(attributes.source)), this.registry)
+    if (isGroupOnly(parsed) || !el.hasAttribute(ATTR.source)) {
+      parsed.warnings.forEach((warning) => this.reporter.warn(warning, el))
+      el.removeAttribute(ATTR.state)
+      this.dropCadence(el)
+      return
+    }
     // `baseConfig` is `resolveConfig`'s output before `resolveActivation` mutates `activation` below
     // — what each derived `target:` group's own config is built from
     // (`resolveGroupConfig(baseConfig, target.hoists)`, phase 2a), since a group's activation is
@@ -1737,10 +1743,11 @@ export class Animator {
       },
       onElementRemoved: (el) => this.releaseTree(el),
       onAttributeChanged: (el) => {
+        // Restore group styles before replacing any effect styles on the same element.
+        releaseStaggerGroup(el)
         this.process(el)
         // The stagger half of the same edit. `process` recompiles one element and never looks at
-        // ranks, so without this a group retargeted from `100ms from:start` to
-        // `spread:600ms from:center` kept every index the old config had written.
+        // ranks, so the group and its parent need to be re-indexed after the edit.
         restageAround(el, this.reporter)
       },
     })

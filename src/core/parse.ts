@@ -395,16 +395,9 @@ const SEGMENT_SCOPABLE_HOISTS: ReadonlySet<string> = new Set([
 ])
 
 /**
- * The two hoists that are legitimately the *whole* attribute.
+ * The hoists that are legitimately the *whole* attribute.
  *
- * A stagger group is not the thing animating — its children are — so the element carrying
- * `cascade:`/`order:` names no effect, and `parseSegment`'s "the first token is the effect name"
- * rule reads that as a malformed segment. It warned and returned `null`, taking the hoists with
- * it: `parse("cascade:90ms")` yielded `specs: []` and *no* `cascade`, so
- * `resolveStaggerConfig(null, …)` returned `undefined`, `declaresGroup` said no, and
- * `applyStagger` never indexed the group. No `--kui-stagger`, no `--kui-i`, every child on one
- * identical delay. 69 groups across 16 demo pages were inert this way, each one warning to the
- * silent default reporter.
+ * A group-only wrapper does not animate. Its children are the ones that carry effects.
  *
  * Only the group keys qualify — `cascade`, `spread`, `order`, `cols`, `along`. The other hoists
  * (`on:`, `timeline:`, `threshold:`, `rm:`) do nothing on an element with no effect to apply them
@@ -440,6 +433,13 @@ const GROUP_ONLY_HOISTS: ReadonlySet<string> = new Set([
   'cols',
   'along',
 ])
+
+/** A wrapper that declares group timing without declaring an effect of its own. */
+export function isGroupOnly(parsed: ParsedValue): boolean {
+  if (parsed.specs.length > 0) return false
+  for (const key of GROUP_ONLY_HOISTS) if (Object.hasOwn(parsed, key)) return true
+  return false
+}
 
 /**
  * Assign a positional time value. The first is the duration, the second the delay — the same
@@ -680,18 +680,12 @@ const RM_POLICIES: ReadonlySet<string> = new Set(['shorten', 'crossfade', 'disab
  *
  * ## Why the stagger keys are spelled `cascade:` and `order:`
  *
- * The goal is that everything an author writes lives in one attribute, so the group step and the
- * group ordering both need a home here. Neither could keep the name it has on `data-kui-stagger`,
- * and the two reasons are different:
- *
- * **`from:` → `order:`.** `from` is a parameter name on eighteen primitives — `count-up from:0`,
+ * **`order:` rather than `from:`.** `from` is a parameter name on eighteen primitives — `count-up from:0`,
  * `scale-in from:1`, `gradient-shift from:#f00`, `path-morph from:...`. Hoisting it would make
  * every one of those unwritable, because a hoisted key never reaches `spec.params` at all. `order`
  * is declared by no primitive in the catalog (checked against all 131 by building the registry
  * from `createRegistry()` and unioning every `primitive.parameters` key), and it reads as what it
  * is beside `on:` and `timeline:` — what starts it, what drives it, what order it goes in.
- * `data-kui-stagger` keeps `from:` working and accepts `order:` as a synonym, so one word works in
- * both attributes.
  *
  * **`stagger:` → `cascade:`.** This one is subtler and was nearly missed. `stagger` is *also* an
  * existing parameter — on seventy-seven primitives, from `shared.ts`'s `COMMON` block — and it
@@ -760,10 +754,8 @@ const HOISTS: Record<string, (result: ParsedValue, value: string) => void> = {
     assignOnce(result, 'threshold', value, 'thresholds')
   },
   /**
-   * Deliberately unvalidated here. `data-kui-stagger` has always written its step straight into
-   * `--kui-stagger`, which is what makes `var(--speed)` and `calc(90ms * 2)` work today, and the
-   * two spellings have to accept the same values or "move it into `data-kui`" would silently be a
-   * narrowing. `stagger.ts` owns the one screen both spellings get.
+   * Deliberately unvalidated here so `var(--speed)` and `calc(90ms * 2)` work.
+   * `stagger-config.ts` screens the step before it reaches `--kui-stagger`.
    */
   cascade(result, value) {
     warnStepMode(result, 'spread', 'cascade', value)
@@ -806,7 +798,7 @@ const HOISTS: Record<string, (result: ParsedValue, value: string) => void> = {
    * Spelled `along:` rather than GSAP's `axis:` for the same reason `order:` is not `from:`: `axis`
    * is a parameter on four primitives (`parallax`, `slat-assemble`, and both draggables) and a
    * hoisted key never reaches `spec.params`, so lifting the word element-wide would make
-   * `data-kui="parallax-y axis:x"` unwritable. `data-kui-stagger` accepts both spellings.
+   * `data-kui="parallax-y axis:x"` unwritable.
    */
   along(result, value) {
     assignOnce(result, 'along', value, 'stagger axes')

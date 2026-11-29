@@ -810,18 +810,26 @@
             <figure class="demo-card tone-a" data-show-code>
               <div class="ambient-stage">
                 <svg viewBox="0 0 64 64" aria-hidden="true">
-                  <path class="morph-shape loop-morph" d="M32,4 C56,4 60,8 60,32 C60,56 56,60 32,60 C8,60 4,56 4,32 C4,8 8,4 32,4 Z" data-kui="icon-morph loop:true 900ms ease:ease-in-out to:'M32,4 C47,4 60,17 60,32 C60,47 47,60 32,60 C17,60 4,47 4,32 C4,17 17,4 32,4 Z|M32,18 C38,2 60,2 60,22 C60,38 44,48 32,58 C20,48 4,38 4,22 C4,2 26,2 32,18 Z'" />
+                  <defs>
+                    <path id="loop-icon-round" d="M32,4 C47,4 60,17 60,32 C60,47 47,60 32,60 C17,60 4,47 4,32 C4,17 17,4 32,4 Z" />
+                    <path id="loop-icon-heart" d="M32,18 C38,2 60,2 60,22 C60,38 44,48 32,58 C20,48 4,38 4,22 C4,2 26,2 32,18 Z" />
+                  </defs>
+                  <path class="morph-shape loop-morph" d="M32,4 C56,4 60,8 60,32 C60,56 56,60 32,60 C8,60 4,56 4,32 C4,8 8,4 32,4 Z" data-kui="icon-morph loop:true 900ms ease:ease-in-out to:'#loop-icon-round|#loop-icon-heart'" />
                 </svg>
               </div>
-              <figcaption>data-kui="icon-morph loop:true"</figcaption>
+              <figcaption>data-kui="icon-morph loop:true to:'#loop-icon-round|#loop-icon-heart'"</figcaption>
             </figure>
             <figure class="demo-card tone-b" data-show-code>
               <div class="ambient-stage">
                 <svg viewBox="0 0 64 64" aria-hidden="true">
-                  <path class="morph-shape loop-morph" d="M30,2 C50,0 62,20 60,38 C58,54 40,62 24,58 C8,54 2,36 6,20 C10,4 14,4 30,2 Z" data-kui="blob-morph loop:true 1400ms ease:ease-in-out to:'M32,6 C52,10 58,30 52,46 C46,60 26,62 14,52 C4,44 4,24 12,12 C18,4 20,2 32,6 Z|M26,4 C44,-2 64,12 60,30 C56,48 58,58 38,60 C18,62 2,50 4,32 C6,16 10,10 26,4 Z'" />
+                  <defs>
+                    <path id="loop-blob-tilt" d="M32,6 C52,10 58,30 52,46 C46,60 26,62 14,52 C4,44 4,24 12,12 C18,4 20,2 32,6 Z" />
+                    <path id="loop-blob-round" d="M26,4 C44,-2 64,12 60,30 C56,48 58,58 38,60 C18,62 2,50 4,32 C6,16 10,10 26,4 Z" />
+                  </defs>
+                  <path class="morph-shape loop-morph" d="M30,2 C50,0 62,20 60,38 C58,54 40,62 24,58 C8,54 2,36 6,20 C10,4 14,4 30,2 Z" data-kui="blob-morph loop:true 1400ms ease:ease-in-out to:'#loop-blob-tilt|#loop-blob-round'" />
                 </svg>
               </div>
-              <figcaption>data-kui="blob-morph loop:true"</figcaption>
+              <figcaption>data-kui="blob-morph loop:true to:'#loop-blob-tilt|#loop-blob-round'"</figcaption>
             </figure>
           </div>
           <button type="button" class="motion-pause" id="loops-pause" aria-pressed="false"><svg viewBox="0 0 12 12" aria-hidden="true"><rect x="2" y="1" width="3" height="10" rx="1" /><rect x="7" y="1" width="3" height="10" rx="1" /></svg><span>Pause</span></button>

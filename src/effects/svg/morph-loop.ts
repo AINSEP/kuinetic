@@ -7,11 +7,39 @@ import { timeScaleOf } from '../../core/time-scale.js'
 import type { EffectParams } from '../../core/types.js'
 import { resolveEasing } from '../catalog/numbers-shared.js'
 
+/** Resolve a fragment in the path's own root and snapshot its geometry at setup. */
+export function resolveMorphDestination(path: Element, value: string, warn: PrepareContext['warn']): string | undefined {
+  if (!value.startsWith('#')) return value
+  const root = path.getRootNode()
+  const scope = 'host' in root ? root as ShadowRoot : path.ownerDocument
+  const target = scope.getElementById(value.slice(1))
+  if (path.isSameNode(target) || target?.localName !== 'path' || target.namespaceURI !== 'http://www.w3.org/2000/svg') {
+    warn(`cannot morph: "${value}" must name another SVG path in the same root`)
+    return undefined
+  }
+  const d = target.getAttribute('d')
+  if (!d?.trim()) {
+    warn(`cannot morph: "${value}" has no path data`)
+    return undefined
+  }
+  return d
+}
+
 /** Precompute every adjacent pair, including the last shape's return to the first. */
-function loopShapes(paths: string[]) {
+function loopShapes(path: Element, start: string, destinations: string, warn: PrepareContext['warn']) {
+  const paths = [start]
+  for (const value of destinations.split('|')) {
+    const shape = resolveMorphDestination(path, value.trim(), warn)
+    if (shape === undefined) return undefined
+    paths.push(shape)
+  }
   const pairs = paths.map((path, index) => createMorph(path, paths[(index + 1) % paths.length]!))
   const failed = pairs.find((pair) => !pair.morph)
-  return failed ? { reason: failed.reason } : { morphs: pairs.map((pair) => pair.morph!) }
+  if (failed) {
+    warn(`cannot morph: ${failed.reason}`)
+    return undefined
+  }
+  return pairs.map((pair) => pair.morph!)
 }
 
 function loopColor(path: Element, value: string, count: number) {
@@ -32,13 +60,9 @@ export function prepareMorphLoop(path: Element, params: EffectParams, ctx: Prepa
   const duration = effectDurationMs(params, 300)
   if (ctx.reducedMotion || duration <= 0) return () => {}
   const start = params.text('from') || path.getAttribute('d') || ''
-  const shapes = [start, ...params.text('to').split('|').map((shape) => shape.trim())]
-  const { morphs, reason } = loopShapes(shapes)
-  if (!morphs) {
-    ctx.warn(`cannot morph: ${reason}`)
-    return () => {}
-  }
-  const { color, reason: colorReason } = loopColor(path, params.text('colors'), shapes.length)
+  const morphs = loopShapes(path, start, params.text('to'), ctx.warn)
+  if (!morphs) return () => {}
+  const { color, reason: colorReason } = loopColor(path, params.text('colors'), morphs.length)
   if (colorReason) {
     ctx.warn(colorReason)
     return () => {}

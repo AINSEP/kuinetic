@@ -1,5 +1,5 @@
 import { CHANNEL } from '../../core/types.js'
-import type { ParameterSchema, Preset, Primitive, Timeline } from '../../core/types.js'
+import type { EffectSpec, EffectVariant, ParameterSchema, Preset, Primitive, Timeline } from '../../core/types.js'
 import type { Registry } from '../../core/registry.js'
 import { cssPrimitive as css } from '../shared.js'
 
@@ -52,6 +52,20 @@ const distance = {
  * rejecting it.
  */
 const ENTRANCE_TIMELINES: Timeline[] = ['time', 'view', 'scroll', 'pin']
+
+function parallaxEndpoint(
+  alias: 'scale' | 'angle',
+  spec: EffectSpec,
+  warn: (message: string) => void,
+): EffectVariant {
+  const legacy = spec.params[alias]
+  if (legacy === undefined) return {}
+  const params = { ...spec.params }
+  delete params[alias]
+  if (params.to === undefined) params.to = legacy
+  else if (params.to !== legacy) warn(`"${alias}:${legacy}" conflicts with "to:${params.to}" — to: wins`)
+  return { params }
+}
 
 export const PRIMITIVES: Primitive[] = [
   // --- entrance / exit -------------------------------------------------------------------
@@ -135,25 +149,25 @@ export const PRIMITIVES: Primitive[] = [
   // these to "grow slightly" and "tilt slightly" — a scroll-driven element that should sweep in
   // from a quarter-size or from half a turn away had no way to say so. Same `--kui-from-*`
   // properties the entrance primitives already use, so the two stay spellable the same way.
-  css('parallax-scale', [CHANNEL.scale], {
+  { ...css('parallax-scale', [CHANNEL.scale], {
     parameters: {
-      scale: { type: 'number', default: '1.2', cssProperty: '--kui-to-scale' },
+      to: { type: 'number', default: '1.2', cssProperty: '--kui-to-scale' },
       from: { type: 'number', default: '1', cssProperty: '--kui-from-scale' },
     },
     timelines: ['view', 'scroll', 'pin'],
     activations: ['manual'],
     reducedMotion: 'disable',
-  }),
+  }), variantFor: (spec, warn) => parallaxEndpoint('scale', spec, warn) },
 
-  css('parallax-rotate', [CHANNEL.rotate], {
+  { ...css('parallax-rotate', [CHANNEL.rotate], {
     parameters: {
-      angle: { type: 'angle', default: '12deg', cssProperty: '--kui-to-angle' },
+      to: { type: 'angle', default: '12deg', cssProperty: '--kui-to-angle' },
       from: { type: 'angle', default: '0deg', cssProperty: '--kui-from-angle' },
     },
     timelines: ['view', 'scroll', 'pin'],
     activations: ['manual'],
     reducedMotion: 'disable',
-  }),
+  }), variantFor: (spec, warn) => parallaxEndpoint('angle', spec, warn) },
 
   css('scroll-fade', [CHANNEL.opacity], {
     // `'number|percentage'` for the reason `distance.opacity` above gives.

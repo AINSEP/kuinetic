@@ -131,7 +131,7 @@ export const MECHANICS_NOTES: ParamNotes = {
     whenOmitted: "Uses the path's own shape.",
   },
   'path-morph.to': {
-    why: 'The destination path, or a pipe-separated chain of destination paths with loop enabled.',
+    why: 'SVG path data or an SVG path ID such as #rounded in the same document or shadow root. With loop enabled, a pipe-separated list can mix both forms.',
     whenOmitted: 'Nothing to morph into: a warning, and the shape never changes.',
     required: true,
   },

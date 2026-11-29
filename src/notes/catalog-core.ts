@@ -82,10 +82,10 @@ export const CATALOG_CORE_NOTES: ParamNotes = {
 
   'parallax.distance': 'How far the element drifts against the scroll.',
 
-  'parallax-rotate.angle': 'How far the element has turned by the end of the scroll range.',
+  'parallax-rotate.to': 'How far the element has turned by the end of the scroll range. The old angle key is an alias.',
   'parallax-rotate.from': 'How far turned the element is at the start of the scroll range.',
 
-  'parallax-scale.scale': 'How big the element is at the end of the scroll range.',
+  'parallax-scale.to': 'How big the element is at the end of the scroll range. The old scale key is an alias.',
   'parallax-scale.from': 'How big the element is at the start of the scroll range.',
 
   'progress-stroke.length': {

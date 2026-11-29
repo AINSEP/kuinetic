@@ -5,6 +5,14 @@ version numbers are assigned at release.
 
 ## [Unreleased]
 
+### Removed
+
+- **`data-kui-stagger` and `ATTR.stagger`.** Move group settings into `data-kui`:
+  `90ms` → `cascade:90ms`, `from:` → `order:`, and `axis:` → `along:`.
+  An empty longhand becomes `order:start`. Keep `spread:`, `cols:`, and any existing inline
+  overrides. On a `target:` host, check activation when migrating: inline `cascade:`,
+  `spread:`, or `order:` binds one shared gate on the host instead of independent gates.
+
 ### Added
 
 - **`carousel-warp` and `transition:warp`.** A slideshow step that jumps to hyperspace: star streaks
