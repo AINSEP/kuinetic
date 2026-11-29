@@ -1,0 +1,74 @@
+// @vitest-environment jsdom
+import { expect, it } from 'vitest'
+import { build, el } from './support/js-effect-harness.js'
+
+const fixture = `<div data-kui="youtube id:IwCxNOOB_qE title:'Scroll demo'"><span>Authored</span></div>`
+
+it('builds a lazy labelled facade without an iframe', () => {
+  const animator = build(fixture).start()
+  const host = el()
+  const poster = host.querySelector('img')!
+  const play = host.querySelector('button')!
+  expect(poster.src).toBe('https://img.youtube.com/vi/IwCxNOOB_qE/maxresdefault.jpg')
+  expect(poster.loading).toBe('lazy')
+  expect(poster.alt).toBe('Scroll demo')
+  expect(play.type).toBe('button')
+  expect(play.getAttribute('aria-label')).toBe('Play: Scroll demo')
+  host.click()
+  expect(host.querySelector('iframe')).toBeNull()
+  animator.destroy()
+})
+
+it('loads one titled autoplay iframe and restores a replayable facade', () => {
+  const animator = build(fixture).start()
+  const host = el() as HTMLElement & { __restore: () => void }
+  const poster = host.querySelector('img')!
+  const play = host.querySelector('button')!
+  play.click()
+  play.click()
+  expect(host.querySelectorAll('iframe')).toHaveLength(1)
+  const player = host.querySelector('iframe')!
+  expect(player.src).toBe('https://www.youtube.com/embed/IwCxNOOB_qE?autoplay=1')
+  expect(player.title).toBe('Scroll demo')
+  expect(player.allow).toBe('accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture')
+  expect(player.allowFullscreen).toBe(true)
+  expect(host.querySelector('img, button')).toBeNull()
+  host.__restore()
+  host.__restore()
+  expect(host.querySelector('iframe')).toBeNull()
+  expect(host.querySelector('img')).toBe(poster)
+  expect(host.querySelector('button')).toBe(play)
+  play.click()
+  expect(host.querySelector('iframe')).not.toBeNull()
+  expect(host.querySelector('iframe')).not.toBe(player)
+  animator.destroy()
+})
+
+it('rejects a missing or invalid ID without generating media', () => {
+  for (const id of ['', ' id:short', " id:'x/../embed'"]) {
+    const animator = build(`<div data-kui="youtube${id}"><span>Authored</span></div>`).start()
+    expect(el().querySelector('img, button, iframe')).toBeNull()
+    expect(el()).not.toHaveProperty('__restore')
+    expect(el().textContent).toBe('Authored')
+    animator.destroy()
+  }
+})
+
+it('removes playback and owned nodes on reset and destroy without touching authored children', () => {
+  const animator = build(fixture).start()
+  const host = el()
+  const authored = host.firstElementChild
+  const play = host.querySelector('button')!
+  play.click()
+  animator.reset(host)
+  expect([...host.children]).toEqual([authored])
+  expect(host).not.toHaveProperty('__restore')
+  animator.process(host)
+  play.click()
+  expect(host.querySelector('iframe')).toBeNull()
+  host.querySelector('button')!.click()
+  expect(host.querySelector('iframe')).not.toBeNull()
+  animator.destroy()
+  expect([...host.children]).toEqual([authored])
+  expect(host).not.toHaveProperty('__restore')
+})
