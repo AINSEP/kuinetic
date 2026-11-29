@@ -65,7 +65,6 @@
 
   /* ---------- section heads ---------- */
   .section-head h2 { font-size: clamp(1.5rem, 1vw + 1.2rem, 1.85rem); letter-spacing: -0.02em; max-width: 26ch; }
-  .section-head p { margin-top: 0.6rem; color: var(--muted); max-width: 54ch; line-height: 1.6; }
 
   /* ---------- matrix groups (grouped by the catalog's own D subheadings) ---------- */
   .matrix-group { margin-top: 2.5rem; }
@@ -255,7 +254,7 @@
         </div>
         <div class="hero-media hero-media-type">
           <p class="hero-type-word" data-kui="text-wave on:load">MOVE</p>
-          <p class="hero-type-sub" data-kui="typewriter on:load">thirty-two primitives, one HTML attribute.</p>
+          <p class="hero-type-sub" data-kui="typewriter on:load">one HTML attribute.</p>
         </div>
       </section>
 
@@ -263,10 +262,6 @@
       <section id="matrix" data-od-id="segmentation">
         <div class="section-head">
           <h2 data-kui="fade-up on:enter">Segmentation &amp; reveals</h2>
-          <p data-kui="split-chars 700ms">
-            <code>split-text</code> reveals by character, word, or line, each with its own
-            stagger — triggers on scroll.
-          </p>
         </div>
 
         <div class="matrix-group">
@@ -310,7 +305,6 @@
       <section data-od-id="motion">
         <div class="section-head">
           <h2 data-kui="fade-up on:enter">Continuous motion</h2>
-          <p data-kui="fade-up 700ms expo-in">Runs the moment the page loads, and never stops — <code>on:load</code>.</p>
         </div>
         <div class="matrix-group">
           <p class="matrix-group-label">Motion — 2</p>
@@ -331,7 +325,6 @@
       <section data-od-id="typing">
         <div class="section-head">
           <h2 data-kui="fade-up on:enter">Typing</h2>
-          <p data-kui="typewriter">A caret, a cursor, a sentence assembling itself in real time.</p>
         </div>
         <div class="matrix-group">
           <p class="matrix-group-label">Typing — 4</p>
@@ -361,7 +354,6 @@
       <section data-od-id="resolve">
         <div class="section-head">
           <h2 data-kui="fade-up on:enter">Resolve</h2>
-          <p data-kui="glitch 2000ms">Character-by-character decode from a scrambled charset to the real text.</p>
         </div>
         <div class="matrix-group">
           <p class="matrix-group-label">Resolve — 3</p>
@@ -386,7 +378,6 @@
       <section data-od-id="color-line">
         <div class="section-head">
           <h2 data-kui="fade-up on:enter">Color &amp; line</h2>
-          <p data-kui="bounce-in 600ms, text-outline-fill 1100ms 600ms">Paint and stroke, layered onto text without touching layout.</p>
         </div>
 
         <div class="matrix-group">
@@ -398,15 +389,15 @@
             </figure>
             <figure class="demo-card demo-card-text" tabindex="0" data-show-code>
               <div class="stage-wrap"><p class="stage" data-kui="gradient-sweep 900ms on:hover">Hover to sweep a gradient across me.</p></div>
-              <figcaption>data-kui="gradient-sweep 900ms on:hover" — point at me</figcaption>
+              <figcaption>data-kui="gradient-sweep 900ms on:hover"</figcaption>
             </figure>
             <figure class="demo-card demo-card-text" tabindex="0" data-show-code>
               <div class="stage-wrap"><p class="stage" data-kui="highlight-sweep 500ms color:white on:hover">Hover for a highlighter to sweep behind me.</p></div>
-              <figcaption>data-kui="highlight-sweep 500ms color:white on:hover" — point at me</figcaption>
+              <figcaption>data-kui="highlight-sweep 500ms color:white on:hover"</figcaption>
             </figure>
             <figure class="demo-card demo-card-text" data-show-code>
               <div class="stage-wrap"><p class="stage">A marker runs behind <span class="highlight-mark" data-kui="highlight-sweep color:#e4f222">just these words</span> as I scroll in.</p></div>
-              <figcaption>data-kui="highlight-sweep color:#e4f222" — on a span, plays on scroll</figcaption>
+              <figcaption>data-kui="highlight-sweep color:#e4f222"</figcaption>
             </figure>
             <figure class="demo-card demo-card-text" data-show-code>
               <div class="stage-wrap"><p class="stage" data-kui="text-outline-fill 700ms">Outline first, then fills solid.</p></div>
@@ -420,7 +411,7 @@
           <div class="demo-grid" data-kui="cascade:90ms">
             <figure class="demo-card demo-card-text" tabindex="0" data-show-code>
               <div class="stage-wrap"><p class="stage" style="display: inline-block" data-kui="underline-draw 500ms on:hover">Hover to draw my underline.</p></div>
-              <figcaption>data-kui="underline-draw 500ms on:hover" — point at me</figcaption>
+              <figcaption>data-kui="underline-draw 500ms on:hover"</figcaption>
             </figure>
             <figure class="demo-card demo-card-text" data-show-code>
               <div class="stage-wrap">
@@ -451,29 +442,25 @@
       <section data-od-id="variable-font">
         <div class="section-head">
           <h2 data-kui="fade-up on:enter">Variable font</h2>
-          <p data-kui="text-reveal-up 600ms, var-slant 700ms 600ms on:hover">
-            Animates font-weight/stretch/style, or any axis by its tag, through Roboto Flex's
-            variable axes — no matching axis, no visible change.
-          </p>
         </div>
         <div class="matrix-group">
           <p class="matrix-group-label">Variable font — 4</p>
           <div class="demo-grid" data-kui="cascade:90ms">
             <figure class="demo-card demo-card-text is-variable" tabindex="0" data-show-code>
               <div class="stage-wrap"><p class="stage" data-kui="var-weight 700ms on:hover">Weight, thin to bold.</p></div>
-              <figcaption>data-kui="var-weight 700ms on:hover" — point at me</figcaption>
+              <figcaption>data-kui="var-weight 700ms on:hover"</figcaption>
             </figure>
             <figure class="demo-card demo-card-text is-variable" tabindex="0" data-show-code>
               <div class="stage-wrap"><p class="stage" data-kui="var-width 700ms on:hover">Width, condensed to wide.</p></div>
-              <figcaption>data-kui="var-width 700ms on:hover" — point at me</figcaption>
+              <figcaption>data-kui="var-width 700ms on:hover"</figcaption>
             </figure>
             <figure class="demo-card demo-card-text is-variable" tabindex="0" data-show-code>
               <div class="stage-wrap"><p class="stage" data-kui="var-slant 700ms on:hover">Slant, upright to oblique.</p></div>
-              <figcaption>data-kui="var-slant 700ms on:hover" — point at me</figcaption>
+              <figcaption>data-kui="var-slant 700ms on:hover"</figcaption>
             </figure>
             <figure class="demo-card demo-card-text is-variable" tabindex="0" data-show-code>
               <div class="stage-wrap"><p class="stage" data-kui="var-axis axis:GRAD from:-200 to:150 700ms on:hover">Grade, faint ink to heavy.</p></div>
-              <figcaption>data-kui="var-axis axis:GRAD from:-200 to:150 700ms on:hover" — point at me</figcaption>
+              <figcaption>data-kui="var-axis axis:GRAD from:-200 to:150 700ms on:hover"</figcaption>
             </figure>
           </div>
         </div>
@@ -489,15 +476,15 @@
           <div class="demo-grid" data-kui="cascade:90ms">
             <figure class="demo-card demo-card-text" data-show-code>
               <div class="stage-wrap"><button type="button" class="stage swap-label" data-kui="masked-label-swap"><span data-kui-swap="from">$49</span><span data-kui-swap="to">$29</span></button></div>
-              <figcaption>data-kui="masked-label-swap" — point at me, or tap</figcaption>
+              <figcaption>data-kui="masked-label-swap"</figcaption>
             </figure>
             <figure class="demo-card demo-card-text" data-show-code>
               <div class="stage-wrap"><button type="button" class="stage swap-label" data-kui="masked-label-swap-x distance:120%"><span data-kui-swap="from">Sign up</span><span data-kui-swap="to">Join us</span></button></div>
-              <figcaption>data-kui="masked-label-swap-x distance:120%" — point at me, or tap</figcaption>
+              <figcaption>data-kui="masked-label-swap-x distance:120%"</figcaption>
             </figure>
             <figure class="demo-card demo-card-text" data-show-code>
               <div class="stage-wrap"><button type="button" class="stage swap-label" data-kui="masked-label-swap-diagonal"><span data-kui-swap="from">Explore</span><span data-kui-swap="to">Let's go</span></button></div>
-              <figcaption>data-kui="masked-label-swap-diagonal" — point at me, or tap</figcaption>
+              <figcaption>data-kui="masked-label-swap-diagonal"</figcaption>
             </figure>
           </div>
         </div>
@@ -507,7 +494,6 @@
       <section data-od-id="structural">
         <div class="section-head">
           <h2 data-kui="fade-up on:enter">Structural</h2>
-          <p data-kui="redaction-reveal 900ms">Larger structural moves — cyclers, marquees, redaction, extrusion.</p>
         </div>
         <div class="matrix-group">
           <p class="matrix-group-label">Structural — 5</p>
@@ -531,7 +517,7 @@
                   >
                 </div>
               </div>
-              <figcaption>data-kui="marquee 14s" — infinite, time-driven</figcaption>
+              <figcaption>data-kui="marquee 14s"</figcaption>
             </figure>
 
             <figure class="demo-card demo-card-wide" data-show-code>

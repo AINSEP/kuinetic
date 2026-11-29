@@ -58,26 +58,26 @@
     {
       id: 'basic',
       label: 'Basic',
-      pages: ['reveals.html', 'text.html', 'ambient-feedback.html', 'tween.html'],
+      pages: ['reveals.html', 'text.html', 'ambient-feedback.html', 'icons-transitions.html'],
       links: [
         { href: './reveals.html', label: 'Reveals', page: 'reveals.html' },
         { href: './text.html', label: 'Text', page: 'text.html' },
         { href: './ambient-feedback.html', label: 'Ambient & Feedback', page: 'ambient-feedback.html' },
-        // { href: './tween.html', label: 'Tween', page: 'tween.html' },
+        { href: './icons-transitions.html', label: 'Icons & Transitions', page: 'icons-transitions.html' },
       ],
       comingSoon: 'Micro-Intxns (Soon)',
     },
     {
       id: 'advanced',
       label: 'Advanced',
-      pages: ['scroll.html', 'interactive.html', 'data-hover.html', 'carousels.html', 'shaders-audio.html', 'tween-advanced.html'],
+      pages: ['scroll.html', 'interactive.html', 'data-hover.html', 'carousels.html', 'shaders-audio.html', 'tween.html'],
       links: [
         { href: './scroll.html', label: 'Scroll', page: 'scroll.html' },
         { href: './interactive.html', label: 'Interactive', page: 'interactive.html' },
         { href: './data-hover.html', label: 'Data & Hover', page: 'data-hover.html' },
         { href: './carousels.html', label: 'Carousels', page: 'carousels.html' },
+        { href: './tween.html', label: 'Tween', page: 'tween.html' },
         // { href: './shaders-audio.html', label: 'Shaders & Audio', page: 'shaders-audio.html' },
-        // { href: './tween-advanced.html', label: 'Tween Advanced', page: 'tween-advanced.html' },
       ],
     },
     {

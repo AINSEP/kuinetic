@@ -43,7 +43,6 @@
 
   /* ---------- section heads ---------- */
   .section-head h2 { font-size: clamp(1.5rem, 1vw + 1.2rem, 1.85rem); letter-spacing: -0.02em; max-width: 30ch; }
-  .section-head p { margin-top: 0.6rem; color: var(--muted); max-width: 58ch; line-height: 1.6; }
 
   /* ---------- matrix groups ---------- */
   .matrix-group { margin-top: 2.5rem; }
@@ -340,14 +339,11 @@
       <!-- J: AMBIENT BACKGROUNDS -->
       <section id="ambient" data-od-id="ambient">
         <div class="section-head">
-          <h2 data-kui="fade-up on:enter">J — Ambient backgrounds</h2>
-          <p data-kui="slide-left 900ms, blur-in 500ms, zoom-in 700ms">
-            14 continuous effects, plus <code>beam-border</code>, all <code>on:load</code>.
-          </p>
+          <h2 data-kui="fade-up on:enter">Ambient backgrounds</h2>
         </div>
 
         <div class="matrix-group">
-          <p class="matrix-group-label">Gradient &amp; color fields — 2</p>
+          <p class="matrix-group-label">Gradient &amp; color fields</p>
           <div class="demo-grid" data-kui="cascade:90ms">
             <figure class="demo-card tone-a" data-show-code>
               <div class="ambient-stage" data-kui="gradient-mesh"></div>
@@ -361,7 +357,7 @@
         </div>
 
         <div class="matrix-group">
-          <p class="matrix-group-label">Border treatments — 4</p>
+          <p class="matrix-group-label">Border treatments</p>
           <div class="demo-grid" data-kui="cascade:90ms">
             <figure class="demo-card" data-show-code>
               <div class="ambient-border-pad">
@@ -378,7 +374,7 @@
                   <img src="./assets/futurism/grey-robot.jpg" alt="Profile of a figure in a glossy black dome visor and headphones, with a black glove raised to the chin" loading="lazy" />
                 </div>
               </div>
-              <figcaption>data-kui="beam-border-auto duration:12s" — hover/border family</figcaption>
+              <figcaption>data-kui="beam-border-auto duration:12s"</figcaption>
             </figure>
             <figure class="demo-card" data-show-code>
               <div class="ambient-border-pad">
@@ -401,7 +397,7 @@
         </div>
 
         <div class="matrix-group">
-          <p class="matrix-group-label">Texture &amp; scanlines — 1</p>
+          <p class="matrix-group-label">Texture &amp; scanlines</p>
           <div class="demo-grid" data-kui="cascade:90ms">
             <!-- noise-overlay cut 2026-08-26 — human call, the rewritten version wasn't useful.
                  Commented out, not deleted, in step with ambient.ts / ambient.css; uncomment
@@ -423,7 +419,7 @@
         </div>
 
         <div class="matrix-group">
-          <p class="matrix-group-label">Grid drift — 2</p>
+          <p class="matrix-group-label">Grid drift</p>
           <div class="demo-grid" data-kui="cascade:90ms">
             <figure class="demo-card tone-a" data-show-code>
               <div class="ambient-stage" data-kui="dot-grid-drift"></div>
@@ -437,7 +433,7 @@
         </div>
 
         <div class="matrix-group">
-          <p class="matrix-group-label">Floating &amp; orbiting shapes — 4</p>
+          <p class="matrix-group-label">Floating &amp; orbiting shapes</p>
           <div class="demo-grid" data-kui="cascade:90ms">
             <figure class="demo-card tone-a" data-show-code>
               <div class="ambient-stage">
@@ -463,7 +459,7 @@
         </div>
 
         <div class="matrix-group">
-          <p class="matrix-group-label">Light &amp; atmosphere — 3</p>
+          <p class="matrix-group-label">Light &amp; atmosphere</p>
           <div class="demo-grid" data-kui="cascade:90ms">
             <figure class="demo-card" data-show-code>
               <div class="ambient-stage is-dark" data-kui="starfield"></div>
@@ -486,12 +482,11 @@
       <!-- K: FEEDBACK & STATUS -->
       <section id="feedback" data-od-id="feedback">
         <div class="section-head">
-          <h2 data-kui="fade-up on:enter">K — Feedback &amp; status</h2>
-          <p data-kui="back-in-down">17 loading indicators and event-driven reactions. Trigger buttons are demo glue, not part of the library.</p>
+          <h2 data-kui="fade-up on:enter">Feedback &amp; status</h2>
         </div>
 
         <div class="matrix-group">
-          <p class="matrix-group-label">Loading indicators — 6</p>
+          <p class="matrix-group-label">Loading indicators</p>
           <div class="demo-grid" data-kui="cascade:90ms">
             <figure class="demo-card tone-a" data-show-code>
               <div class="feedback-body">
@@ -509,7 +504,7 @@
                   <div class="skeleton-block" id="sk-placeholder-1" style="width: 100%; background: var(--border)"></div>
                   <div class="skeleton-block" id="sk-placeholder-2" style="width: 70%; background: var(--border)"></div>
                   <p class="skeleton-content" id="sk-content" data-kui="skeleton-to-content on:manual">
-                    Loaded. This paragraph replaced the skeleton.
+                    Loaded.
                   </p>
                   <button type="button" class="btn btn-ghost" id="btn-skeleton-load" style="align-self:flex-start; padding:0.5rem 0.9rem; font-size:0.8rem;">Load content</button>
                 </div>
@@ -548,7 +543,7 @@
         </div>
 
         <div class="matrix-group">
-          <p class="matrix-group-label">Toast — 2</p>
+          <p class="matrix-group-label">Toast</p>
           <div class="demo-grid" data-kui="cascade:90ms">
             <figure class="demo-card tone-a" data-show-code>
               <div class="feedback-body">
@@ -576,7 +571,7 @@
         </div>
 
         <div class="matrix-group">
-          <p class="matrix-group-label">Error &amp; attention — 2</p>
+          <p class="matrix-group-label">Error &amp; attention</p>
           <div class="demo-grid" data-kui="cascade:90ms">
             <figure class="demo-card tone-b" data-show-code>
               <div class="feedback-body">
@@ -597,13 +592,13 @@
                   <button type="button" class="wobble-icon" data-kui="wobble on:click" aria-label="Wobble on click"></button>
                 </div>
               </div>
-              <figcaption>data-kui="wobble" — click me</figcaption>
+              <figcaption>data-kui="wobble"</figcaption>
             </figure>
           </div>
         </div>
 
         <div class="matrix-group">
-          <p class="matrix-group-label">Click reactions — 6</p>
+          <p class="matrix-group-label">Click reactions</p>
           <div class="demo-grid" data-kui="cascade:90ms">
             <figure class="demo-card tone-b" data-show-code>
               <div class="feedback-body">
@@ -643,7 +638,7 @@
                   <div class="heart-btn" data-kui="heart-burst on:click" role="button" tabindex="0" aria-label="Like">♥</div>
                 </div>
               </div>
-              <figcaption>data-kui="heart-burst" — click me</figcaption>
+              <figcaption>data-kui="heart-burst"</figcaption>
             </figure>
 
             <figure class="demo-card tone-b" data-show-code>
@@ -654,7 +649,7 @@
                   </button>
                 </div>
               </div>
-              <figcaption>data-kui="confetti-burst" — click me</figcaption>
+              <figcaption>data-kui="confetti-burst"</figcaption>
             </figure>
 
             <figure class="demo-card tone-a" data-show-code>
@@ -672,7 +667,7 @@
         </div>
 
         <div class="matrix-group">
-          <p class="matrix-group-label">Gesture-simulated — 1</p>
+          <p class="matrix-group-label">Gesture-simulated</p>
           <div class="demo-grid" data-kui="cascade:90ms">
             <figure class="demo-card tone-b" data-show-code>
               <div class="feedback-body">
@@ -687,7 +682,7 @@
         </div>
 
         <div class="matrix-group">
-          <p class="matrix-group-label">Options — 2</p>
+          <p class="matrix-group-label">Options</p>
           <div class="demo-grid" data-kui="cascade:90ms">
             <figure class="demo-card tone-a" data-show-code>
               <div class="feedback-body">
@@ -699,7 +694,7 @@
                   </div>
                 </div>
               </div>
-              <figcaption>data-kui="wobble direction:pointer" — hover from any side</figcaption>
+              <figcaption>data-kui="wobble direction:pointer"</figcaption>
             </figure>
             <figure class="demo-card tone-b is-open" data-show-code>
               <div class="feedback-body">
@@ -707,7 +702,7 @@
                   <button type="button" class="confetti-host" style="--kui-confetti-c1:var(--accent); --kui-confetti-c2:var(--fg); --kui-confetti-c3:var(--muted); --kui-confetti-c4:var(--accent); --kui-confetti-c5:var(--fg);" data-kui="confetti-burst pieces:48 on:click">Celebrate</button>
                 </div>
               </div>
-              <figcaption>data-kui="confetti-burst pieces:48" — click me</figcaption>
+              <figcaption>data-kui="confetti-burst pieces:48"</figcaption>
             </figure>
           </div>
         </div>
@@ -716,11 +711,11 @@
       <!-- E: SVG & ICONS -->
       <section id="icons" data-od-id="icons">
         <div class="section-head">
-          <h2 data-kui="fade-up on:enter">E — SVG &amp; icons</h2>
+          <h2 data-kui="fade-up on:enter">SVG &amp; icons</h2>
         </div>
 
         <div class="matrix-group">
-          <p class="matrix-group-label">Draws — 3</p>
+          <p class="matrix-group-label">Draws</p>
           <div class="demo-grid" data-kui="cascade:90ms">
             <figure class="demo-card tone-a" data-show-code>
               <button type="button" class="ambient-stage icon-stage" aria-label="Replay the checkmark">
@@ -728,7 +723,7 @@
                   <path class="draw-path" d="M8 26 L20 38 L40 10" pathLength="100" data-kui="checkmark-draw on:enter" />
                 </svg>
               </button>
-              <figcaption>data-kui="checkmark-draw" — click me</figcaption>
+              <figcaption>data-kui="checkmark-draw"</figcaption>
             </figure>
             <figure class="demo-card tone-b" data-show-code>
               <button type="button" class="ambient-stage icon-stage" aria-label="Replay the cross">
@@ -736,7 +731,7 @@
                   <path class="draw-path" d="M10 10 L38 38 M38 10 L10 38" pathLength="100" data-kui="cross-draw on:enter" />
                 </svg>
               </button>
-              <figcaption>data-kui="cross-draw" — click me</figcaption>
+              <figcaption>data-kui="cross-draw"</figcaption>
             </figure>
             <figure class="demo-card tone-a" data-show-code>
               <button type="button" class="ambient-stage icon-stage" aria-label="Replay the signature">
@@ -744,13 +739,13 @@
                   <path class="draw-path" d="M4 30 C 10 10, 18 10, 22 24 C 26 38, 30 12, 40 20 C 48 26, 46 40, 56 32 C 64 26, 70 14, 80 20 C 88 24, 84 36, 96 30" pathLength="100" data-kui="draw-signature on:enter" />
                 </svg>
               </button>
-              <figcaption>data-kui="draw-signature" — click me</figcaption>
+              <figcaption>data-kui="draw-signature"</figcaption>
             </figure>
           </div>
         </div>
 
         <div class="matrix-group">
-          <p class="matrix-group-label">Fills — 2</p>
+          <p class="matrix-group-label">Fills</p>
           <div class="demo-grid" data-kui="cascade:90ms">
             <figure class="demo-card tone-b" data-show-code>
               <button type="button" class="ambient-stage icon-stage fill-toggle" aria-pressed="false" aria-label="Like">
@@ -759,7 +754,7 @@
                   <path class="fill-solid" d="M32,54 C12,40 4,28 4,17 C4,7 12,2 20,6 C26,9 30,13 32,18 C34,13 38,9 44,6 C52,2 60,7 60,17 C60,28 52,40 32,54 Z" data-kui="heart-fill on:manual" />
                 </svg>
               </button>
-              <figcaption>data-kui="heart-fill" — click me</figcaption>
+              <figcaption>data-kui="heart-fill"</figcaption>
             </figure>
             <figure class="demo-card tone-a" data-show-code>
               <button type="button" class="ambient-stage icon-stage fill-toggle" aria-pressed="false" aria-label="Bookmark">
@@ -768,13 +763,13 @@
                   <path class="fill-solid" d="M8,4 L40,4 L40,56 L24,44 L8,56 Z" data-kui="bookmark-fill on:manual" />
                 </svg>
               </button>
-              <figcaption>data-kui="bookmark-fill" — click me</figcaption>
+              <figcaption>data-kui="bookmark-fill"</figcaption>
             </figure>
           </div>
         </div>
 
         <div class="matrix-group">
-          <p class="matrix-group-label">Icon toggles — 2</p>
+          <p class="matrix-group-label">Icon toggles</p>
           <div class="demo-grid" data-kui="cascade:90ms">
             <figure class="demo-card tone-a" data-show-code>
               <div class="ambient-stage">
@@ -782,7 +777,7 @@
                   <span class="kui-bar"></span><span class="kui-bar"></span>
                 </button>
               </div>
-              <figcaption>data-kui="play-to-pause" — click me</figcaption>
+              <figcaption>data-kui="play-to-pause"</figcaption>
             </figure>
             <figure class="demo-card tone-b" data-show-code>
               <div class="ambient-stage">
@@ -790,13 +785,13 @@
                   <span class="kui-bar"></span><span class="kui-bar"></span>
                 </button>
               </div>
-              <figcaption>data-kui="plus-to-minus" — click me</figcaption>
+              <figcaption>data-kui="plus-to-minus"</figcaption>
             </figure>
           </div>
         </div>
 
         <div class="matrix-group">
-          <p class="matrix-group-label">Logo build — 1</p>
+          <p class="matrix-group-label">Logo build</p>
           <div class="demo-grid">
             <figure class="demo-card tone-b" data-show-code>
               <button type="button" class="ambient-stage icon-stage" aria-label="Replay the logo build">
@@ -806,13 +801,13 @@
                   <span class="logo-part logo-part-c"></span>
                 </span>
               </button>
-              <figcaption>data-kui="logo-build" — click me</figcaption>
+              <figcaption>data-kui="logo-build"</figcaption>
             </figure>
           </div>
         </div>
 
         <div class="matrix-group">
-          <p class="matrix-group-label">Loops — 3</p>
+          <p class="matrix-group-label">Loops</p>
           <div class="demo-grid" data-kui="cascade:90ms">
             <figure class="demo-card" data-show-code>
               <div class="ambient-stage is-dark">

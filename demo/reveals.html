@@ -177,9 +177,7 @@
       <section id="matrix" data-od-id="matrix">
         <div class="section-head">
           <h2 data-kui="fade-up on:enter">The entrance matrix</h2>
-          <p id="matrix-intro" data-kui="blur-in 700ms">
-            All 32 entrance names the library ships, grouped like the <a href="./docs.html?doc=catalog">catalog</a>.
-          </p>
+          <p id="matrix-intro" data-kui="blur-in 700ms">data-kui="blur-in 700ms"</p>
           <button type="button" class="kui-show-code-toggle" data-show-code-target="matrix-intro">Show code</button>
         </div>
 
@@ -553,12 +551,11 @@
       <section data-od-id="composition">
         <div class="section-head">
           <h2 data-kui="fade-up on:enter">Composition</h2>
-          <p data-kui="fade-up 700ms, blur-in 500ms">Two or three effects in one attribute. They compile into a single declaration with parallel value lists, and are only allowed when the CSS channels they own are disjoint.</p>
         </div>
         <div class="demo-grid" data-kui="cascade:90ms">
           <figure class="demo-card" data-kui="slide-up 900ms, blur-in 600ms delay:1800ms" data-show-code>
             <img src="./assets/modeling/modeling_10.jpg" alt="Portrait dripping in glossy pink paint, eyes closed, dramatic pink backdrop" loading="lazy" />
-            <figcaption>slide-up 900ms, blur-in 600ms delay:1800ms — blur waits a full beat after the slide finishes</figcaption>
+            <figcaption>slide-up 900ms, blur-in 600ms delay:1800ms</figcaption>
           </figure>
           <figure class="demo-card" data-kui="fade-up 900ms, zoom-in 700ms" data-show-code>
             <img src="./assets/modeling/modeling_04.jpg" alt="Red silk fabric swept across the eyes, bold red lips exposed below" loading="lazy" />
@@ -566,7 +563,7 @@
           </figure>
           <figure class="demo-card" data-kui="slide-left 900ms, blur-in 500ms, zoom-in 700ms" data-show-code>
             <img src="./assets/modeling/modeling_11.jpg" alt="Portrait in a blue uniform and cap, a giant blue butterfly covering the eyes" loading="lazy" />
-            <figcaption>three disjoint channels</figcaption>
+            <figcaption>slide-left 900ms, blur-in 500ms, zoom-in 700ms</figcaption>
           </figure>
         </div>
       </section>
@@ -575,7 +572,6 @@
       <section data-od-id="parameters">
         <div class="section-head">
           <h2 data-kui="fade-up on:enter">Parameters</h2>
-          <p data-kui="fade-up 700ms distance:100px">Any parameter the primitive declares can be tuned inline, and is validated before it ever reaches CSS.</p>
         </div>
         <div class="demo-grid" data-kui="cascade:90ms">
           <figure class="demo-card" data-kui="fade-up 800ms distance:140px" data-show-code>
@@ -608,24 +604,23 @@
       <section data-od-id="triggers">
         <div class="section-head">
           <h2 data-kui="fade-up on:enter">Triggers</h2>
-          <p data-kui="zoom-in 600ms on:load">Effects don't have to fire on enter — hover, click, and load are first-class triggers too.</p>
         </div>
         <div class="demo-grid" data-kui="cascade:90ms">
           <figure class="demo-card" data-kui="zoom-in 400ms on:hover" data-show-code>
             <img src="./assets/modeling/modeling_19.jpg" alt="Side profile portrait lit entirely in green, curly hair and bare shoulder" loading="lazy" />
-            <figcaption>on:hover — point at me</figcaption>
+            <figcaption>on:hover</figcaption>
           </figure>
           <figure class="demo-card" data-kui="swing-in 600ms on:click" tabindex="0" data-show-code>
             <img src="./assets/autumn_model_finished.jpg" alt="Close portrait in monochrome yellow, autumn leaves resting over closed eyes" loading="lazy" />
-            <figcaption>on:click — click me</figcaption>
+            <figcaption>on:click</figcaption>
           </figure>
           <figure class="demo-card" data-kui="blur-out 700ms on:click" tabindex="0" data-show-code>
             <img src="./assets/modeling/teal-sculpted-hat.jpg" alt="Monochrome teal portrait in a curved sculptural hat" loading="lazy" />
-            <figcaption>on:click — click to toggle the blur</figcaption>
+            <figcaption>on:click</figcaption>
           </figure>
           <figure class="demo-card" id="load-fade" data-kui="fade-in 600ms on:load" data-show-code>
             <img src="./assets/modeling/modeling_17.jpg" alt="Portrait in black wind-swept fabric wrapped over the eyes, bold red lips against a red backdrop" loading="lazy" />
-            <figcaption>on:load — already ran</figcaption>
+            <figcaption>on:load</figcaption>
           </figure>
         </div>
       </section>

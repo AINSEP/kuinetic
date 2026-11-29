@@ -13,6 +13,18 @@ library should own it. Never call something "not the library's job" without grep
 - [x] scroll.html "Progress & steps": swapped the two wipe pictures for dark-premium/dark-03 (Arko Bureau) and dark-04 (orange asterisk studio), 2026-11-18.
 - [ ] Demo pages: no multi-sentence "how it works" prose under demos — owner removed a batch from scroll.html on 2026-11-18 ("useless text"). Heading + contract line + Show code is enough.
 
+## Tween gaps vs GSAP / Motion — owner's ask, 2026-11-28 ("put those on the to-dos, do it later")
+
+Library work: Codex plans, Claude does the anti-overbuild check, Codex builds; tests written, never run.
+
+- [ ] **Nested tweens leak axes (bug).** An inner `tween` with no `x` inherits the outer tween's inline `--kui-tween-x` (found on tween.html: the inner float loop sat 280px off-screen). Likely fix: `@property { syntax: '*'; inherits: false; }` for the `--kui-tween-*` vars, or write every axis of a rendered group.
+- [ ] **More than 5 waypoints.** `waypoints.ts` caps a list at 5 stops, so a 3-hop bounce needs two nested elements. GSAP/Motion keyframes are unlimited.
+- [ ] **Pause between repeats** (GSAP `repeatDelay`). Not found in `src/`.
+- [ ] **Relative values** (GSAP `x:"+=100"`). Not found in `src/`.
+- [ ] **Animate any property.** Tween allows 18 properties (`properties.ts`); GSAP/Motion animate width/height, CSS variables, SVG attributes. Biggest gap.
+- [ ] **Page-change animations** (Motion `animateView` / View Transitions). `capabilities.ts` detects support but nothing reads it.
+- [ ] **Wild choreographed motion paths, GSAP-showcase style.** Owner: "I feel like we don't have motion paths where we can do wildly complex animations… on GSAP I see it's probably a cascade of animations." Many elements on paths, staggered and layered. Mechanism, not the look.
+
 ## GSAP showcase study — owner's ask, 2026-11-05
 
 - [ ] **Be able to do what the sites on https://gsap.com/showcase/ do.** Owner: "The animations, the

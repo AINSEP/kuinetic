@@ -514,7 +514,7 @@ export async function run({ browser, ARTIFACT_DIR }) {
   rmSync(shotDir, { recursive: true, force: true })
   mkdirSync(shotDir, { recursive: true })
   const { origin, close } = await startStaticServer()
-  // KUI_PAGES=reveals.html,tween-advanced.html narrows a local run; CI never sets it.
+  // KUI_PAGES=reveals.html,tween.html narrows a local run; CI never sets it.
   const only = process.env.KUI_PAGES?.split(',')
   const pages = listDemoPages().filter((page) => !only || only.includes(page.file))
 

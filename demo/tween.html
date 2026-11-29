@@ -26,370 +26,80 @@
 <link rel="stylesheet" href="./system.css" />
 <script defer src="./nav.js"></script>
 <style>
-  /* =====================================================================================
-     demo/tween.html — page-local styles only. Tokens, buttons, header, footer, show-code
-     chip and the section rhythm all come from system.css and are never restated here.
+  /* Tween — one photo, one tween. Each <img> carries exactly one data-kui and
+     nothing else animates it, so what you see is what the tag says. */
+  main { overflow-x: clip; }
+  main section:first-child { border-top: none; }
 
-     ONE RULE THIS PAGE CANNOT BREAK, and the reason it is written at the top: the six
-     `@starting-style` presets in `src/css/discrete.css` live inside `@layer kui.effects`,
-     and everything below is unlayered — so an unlayered declaration beats the library's
-     no matter how weak its selector looks. Never set `display`, `opacity`, `scale`,
-     `translate` or `transition` on a `.tw-open-panel` from this file: each one is a
-     property one of those presets animates, and setting it here would win and freeze the
-     effect. Layout for those panels goes on a child, never on the panel itself.
-     ===================================================================================== */
+  .tw-hero { padding-top: clamp(7rem, 10vw, 9rem); padding-bottom: clamp(2rem, 4vw, 3rem); }
+  .tw-title { margin: 0; font-size: clamp(5rem, 19vw, 15rem); line-height: 0.8; letter-spacing: -0.07em; font-weight: 700; }
+  .tw-title span { display: inline-block; }
 
-  /* ---------- hero ---------- */
-  /* The pull-up margin and full-viewport min-height are system.css's, shared by every
-     showcase hero. Local is the two-column row; `align-items: center` handles the vertical
-     centring for free once the row is taller than its own content. */
-  .demo-hero {
-    padding-bottom: clamp(2.5rem, 4vw, 4rem);
-    display: grid; grid-template-columns: 1fr; gap: 2.5rem; align-items: center;
+  .band-head { display: flex; align-items: baseline; gap: 1rem; margin-bottom: clamp(1.5rem, 3vw, 2.5rem); }
+  .band-head h2 { font-size: clamp(3rem, 9vw, 7rem); line-height: 0.86; letter-spacing: -0.055em; font-weight: 640; }
+  
+  /* Bento: a 2x2 feature, four singles, two wides. */
+  .bento {
+    display: grid; gap: clamp(0.9rem, 2vw, 1.5rem);
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-auto-rows: clamp(330px, 32vw, 420px);
   }
-  @media (min-width: 900px) { .demo-hero { grid-template-columns: 1.05fr 0.95fr; gap: 3rem; } }
-  .demo-hero .hero-copy { max-width: 46rem; }
-  .demo-hero h1 { font-size: clamp(2.1rem, 1.5rem + 2.5vw, 3.5rem); line-height: 1.03; letter-spacing: -0.03em; max-width: 18ch; }
-  .demo-hero .hero-lede { margin-top: 1.15rem; color: var(--muted); max-width: 48ch; line-height: 1.6; font-size: 1.02rem; }
-  .demo-hero-actions { margin-top: 2rem; display: flex; flex-wrap: wrap; align-items: center; gap: 1rem; }
+  .bento .is-feature { grid-column: span 2; grid-row: span 2; }
+  .bento .is-wide { grid-column: span 2; }
+  .bento.is-short { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 
-  /* The hero is itself a tween demo, so the media column is a stage rather than a plain
-     image: the card inside it arrives with `tween-from`, and `overflow: clip` guarantees
-     that arrival can never widen the document (see the mobile note further down). */
-  .hero-stage {
-    overflow: clip; border-radius: 14px; border: 1px solid var(--border);
-    background: var(--surface); padding: clamp(1rem, 2vw, 1.75rem);
-    display: grid; gap: 0.9rem;
+  .tile { margin: 0; min-width: 0; display: grid; grid-template-rows: minmax(0, 1fr) auto; gap: 0.7rem; }
+  .tile img {
+    display: block; width: 100%; height: 100%; min-height: 0; object-fit: cover;
+    border-radius: 16px; box-shadow: 0 22px 50px rgb(8 9 10 / 0.16);
   }
-  .hero-stage figure { margin: 0; overflow: clip; border-radius: 10px; border: 1px solid var(--border); }
-  .hero-stage img { display: block; width: 100%; aspect-ratio: 4 / 5; object-fit: cover; }
-  .hero-stage .stage-attr {
-    font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.72rem;
-    line-height: 1.5; color: var(--muted); overflow-wrap: anywhere;
+  .tile figcaption { position: relative; z-index: 1; display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem 0.6rem; }
+  .tile .what { font-weight: 640; font-size: 1.05rem; letter-spacing: -0.02em; }
+  .tile .kui-show-code-toggle { margin: 0; }
+  .tile code {
+    flex-basis: 100%; font: 500 0.72rem/1.5 ui-monospace, SFMono-Regular, Menlo, monospace;
+    color: var(--muted); overflow-wrap: anywhere;
   }
 
-  /* ---------- section heads ---------- */
-  .section-head h2 { font-size: clamp(1.5rem, 1vw + 1.2rem, 1.9rem); letter-spacing: -0.02em; max-width: 28ch; }
-  .section-head p { margin-top: 0.65rem; color: var(--muted); max-width: 58ch; line-height: 1.65; }
-  .section-head .kui-show-code-toggle { margin-top: 0.75rem; }
+  .title-cap { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem 0.6rem; margin: 1.25rem 0 0; }
+  .title-cap .what { font-weight: 640; font-size: 1.05rem; letter-spacing: -0.02em; }
+  .title-cap .kui-show-code-toggle { margin: 0; }
+  .title-cap code { flex-basis: 100%; font: 500 0.72rem/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--muted); overflow-wrap: anywhere; }
 
-  /* ---------- the shared code block ---------- */
-  /* Wide content scrolls inside its own box. The document itself must never scroll
-     sideways — that is a standing requirement for this site, not a preference. */
-  .tw-code {
-    margin: 0; padding: 0.9rem 1rem; overflow-x: auto; border-radius: 10px;
-    border: 1px solid var(--border); background: var(--bg);
-    font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.76rem;
-    line-height: 1.65; white-space: pre; tab-size: 2;
-  }
-  .tw-code b { font-weight: 600; color: var(--fg); }
-  .tw-code i { font-style: normal; color: var(--muted); }
+  /* Bounce in: the photo rests at the right end of its track and hops in from the left. */
+  .hop-track { min-height: 0; display: flex; justify-content: flex-end; align-items: flex-end; padding-top: 80px; }
+  .hop-track img { width: 42%; height: 100%; }
+  /* Depth: z only reads as depth when the parent has a perspective. */
+  .tile.has-depth { perspective: 700px; }
+  /* Together: one full-width tile, four photos. */
+  .bento .is-full { grid-column: 1 / -1; }
+  .stagger-row { min-height: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: clamp(0.6rem, 1.5vw, 1.2rem); }
+  .stagger-row img { height: 100%; }
 
-  /* ---------- the mechanism: three panels, left to right ---------- */
-  .tw-pipeline { margin-top: 2.25rem; display: grid; gap: 1rem; grid-template-columns: 1fr; }
-  @media (min-width: 1000px) { .tw-pipeline { grid-template-columns: repeat(3, 1fr); gap: 1.25rem; } }
-  .tw-panel {
-    display: flex; flex-direction: column; gap: 0.75rem; min-width: 0;
-    padding: 1.1rem; border-radius: 12px; border: 1px solid var(--border); background: var(--surface);
-  }
-  .tw-panel-step {
-    display: flex; align-items: baseline; gap: 0.5rem;
-    font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.7rem;
-    letter-spacing: 0.09em; text-transform: uppercase; color: var(--muted);
-  }
-  .tw-panel-step b { color: var(--fg); font-weight: 600; }
-  .tw-panel .tw-code { flex: 1 0 auto; }
-
-  /* The live readout in panel 2 is printed from the element's own inline `style`
-     attribute at runtime — see the script at the foot of this page. Nothing here is
-     hand-written, which is the entire point of showing it. It wraps rather than scrolling:
-     the interesting lines are short, and the one long one is the plumbing summary. */
-  .tw-readout { white-space: pre-wrap; overflow-wrap: anywhere; }
-  .tw-readout:empty::before { content: 'press the card above'; color: var(--muted); font-style: italic; }
-  .tw-readout .rest { color: var(--muted); }
-
-  /* ---------- the driven stage used by the mechanism section ---------- */
-  .tw-driver { margin: 2.25rem auto 0; max-width: 30rem; }
-
-  /* ---------- stages and chips (the demo primitive of this page) ---------- */
-  /* `overflow: clip` on every stage is load-bearing, not cosmetic. This page translates
-     things sideways for a living; without a clip, a `tween x:140` on a 360px-wide phone
-     pushes the document 140px wider and the whole site scrolls horizontally. Clip (not
-     hidden) contains the paint without creating a scroll container. */
-  .tw-stage {
-    position: relative; overflow: clip; display: grid; place-items: center;
-    aspect-ratio: 16 / 10; border-radius: 10px; border: 1px solid var(--border);
-    background: color-mix(in srgb, var(--fg) 4%, var(--surface));
-  }
-  /* A dashed outline exactly where the chip comes to rest. Without it a still frame of a
-     motion demo is a box in an empty field and says nothing; with it, the same frame shows
-     whether the element is at its mark or away from it — which is precisely the difference
-     between `tween` and `tween-from`. Sized to `.tw-chip`, so the two must stay in step. */
-  .tw-stage.has-rest::after {
-    content: ''; position: absolute; inset: 0; margin: auto; width: 144px; height: 96px;
-    border: 1px dashed color-mix(in srgb, var(--fg) 26%, transparent); border-radius: 12px;
-    pointer-events: none;
+  .frame { min-height: 0; padding: 14px; border-radius: 22px; }
+  .frame img { height: 100%; }
+  .stagger-row.is-five { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  .play-btn {
+    font: 600 0.72rem/1 ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: 0.08em; text-transform: uppercase;
+    padding: 0.45rem 0.9rem; border-radius: 999px; border: 0; cursor: pointer; background: var(--accent); color: var(--accent-ink);
   }
 
-  /* Keep in step with `.tw-stage.has-rest::after` above — the marker is this box's outline. */
-  .tw-chip {
-    position: relative; display: grid; place-items: center; width: 128px; height: 80px;
-    border-radius: 10px; background: var(--fg); color: var(--bg);
-    font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.74rem; font-weight: 600;
-  }
+  /* Pivot points so the motion reads as physical. */
+  #t-swing   { transform-origin: 50% 0; }
+  #t-squash  { transform-origin: 50% 100%; }
 
-  /* ---------- vocabulary: one shared target, fifteen chips ----------
-     Fifteen static boxes duplicated the same demo fifteen times, and `.tw-stage`'s flat 4%-tint
-     gray (above) never matched the site's real palette. One target does both jobs: a single
-     photo card carries whichever property was last clicked, painted in the site's own three
-     colours (paper card, ink bar, accent value) instead of a demo-only tint. Mechanism copied
-     from `#lab` on the homepage — `data-fx` on the chip, `reset()`+`process()`+`activate()` on
-     click, same reason: `on:enter` never refires for an element that never left the viewport. */
-  .tw-vocab { display: grid; gap: 2rem; grid-template-columns: 1fr; align-items: start; margin-top: 1.75rem; }
-  @media (min-width: 900px) {
-    .tw-vocab { grid-template-columns: minmax(0, 0.82fr) minmax(0, 1.18fr); gap: 3rem; }
+  @media (max-width: 860px) {
+    .bento, .bento.is-short { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: clamp(320px, 62vw, 440px); }
+    .bento .is-feature { grid-column: span 2; grid-row: span 2; }
+    .bento .is-wide { grid-column: span 2; }
   }
-  .tw-vocab-chips { display: flex; flex-wrap: wrap; gap: 0.5rem; }
-  .tw-vocab-chip {
-    font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.75rem;
-    padding: 0.4rem 0.8rem; border-radius: 999px;
-    border: 1px solid var(--border); background: transparent; color: var(--muted);
-    transition: background-color 160ms ease, color 160ms ease, border-color 160ms ease;
-  }
-  .tw-vocab-chip:hover { border-color: var(--fg); color: var(--fg); }
-  .tw-vocab-chip[aria-pressed='true'] {
-    background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 600;
-  }
-
-  /* Perspective lives on the card, not the frame it drives — an element's own `perspective`
-     applies to its descendants' transforms, never to its own, so the `z` chip needs it up here
-     regardless of which chip is currently active. Same fix `#lab`'s `.lab-card` comment
-     documents, for the same reason. */
-  .tw-vocab-card {
-    perspective: 1400px;
-    max-width: 26rem; margin-inline: auto;
-    border-radius: 12px; overflow: clip; background: #000;
-    box-shadow: 0 20px 48px rgb(8 9 10 / 0.18);
-  }
-  :root[data-theme='dark'] .tw-vocab-card { box-shadow: 0 20px 48px rgb(0 0 0 / 0.5); }
-  .tw-vocab-frame {
-    position: relative; aspect-ratio: 3 / 4; overflow: clip; background: #000;
-    display: flex; align-items: center; justify-content: center;
-  }
-  .tw-vocab-frame img { display: block; width: 100%; height: 100%; object-fit: cover; }
-  /* The two colour chips retarget here instead of tweening the photo. Fixed values, not theme
-     tokens, and the same reasoning the old `.tw-stage.is-ink` gave: a colour demo needs a
-     surface that doesn't move with the theme. Black background so the accent-yellow start value
-     reads clearly; white resting text so both the accent-yellow-on-black start frame and the
-     accent-yellow background mid-tween stay legible.
-
-     The border and shadow are new and deliberately outside both tweened channels (`color` and
-     `background-color`) — a hairline edge that holds regardless of the tag's own fill. Without
-     it, `background-color`'s rest value (this element's own black) reads as the tag vanishing
-     into the photo's darker regions rather than landing on a visible resting state; the ring is
-     what keeps the pill's shape legible at every frame, not just the ones where its fill
-     happens to contrast with whatever the photo shows underneath. */
-  .tw-vocab-tag {
-    position: absolute; inset-block-end: 0.85rem; inset-inline-start: 0.85rem;
-    padding: 0.35rem 0.75rem; border-radius: 999px;
-    font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.78rem; font-weight: 600;
-    background: #000000; color: #ffffff;
-    border: 1px solid rgb(255 255 255 / 0.22);
-    box-shadow: 0 2px 10px rgb(0 0 0 / 0.45);
-  }
-  /* Centred and stacked, same call `#lab`'s `.lab-bar` makes and for the same reason — at this
-     card's width the attribute line and the show-code chip wrap anyway. */
-  .tw-vocab-bar {
-    display: flex; flex-direction: column; align-items: center; gap: 0.55rem;
-    padding: 0.75rem 0.9rem 0.85rem; background: #08090a; text-align: center;
-  }
-  .tw-vocab-bar .tw-attr-line { color: #8a8f98; }
-  /* Same mono-plus-accent-band treatment `index.html`'s `.attr-line`/`.v` use for both
-     playgrounds — wherever this site shows a live attribute, it looks like this. */
-  .tw-attr-line {
-    margin: 0; font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-    font-size: clamp(0.78rem, 0.4vw + 0.72rem, 0.92rem); line-height: 1.6; overflow-wrap: break-word;
-  }
-  .tw-attr-line .v {
-    padding: 0.12em 0.4em; border-radius: 3px; background: var(--accent); color: var(--accent-ink); font-weight: 600;
-  }
-
-  /* This picker (`.tw-vocab-chips` / `.tw-vocab-card` / `.tw-vocab-frame` / `.tw-vocab-bar`) is
-     one reusable piece, used four times on this page now — vocabulary, directions,
-     starting-style, controls. Each consumer overrides only what its content genuinely needs on
-     `.tw-vocab-frame` (a locked-aspect photo crop is the wrong shape for a floating chip or a
-     form), the same "override the one property that differs" rule `system.css`'s show-code chip
-     already documents — not a fourth stage class restating the whole card.
-
-     `directions` still needs a fixed box (nothing here grows), so it borrows this page's existing
-     motion-demo proportions and tint (`.tw-stage`'s own numbers, not a new pair) instead of the
-     photo frame's black 3:4 crop. */
-  #directions .tw-vocab-frame {
-    aspect-ratio: 16 / 10; background: color-mix(in srgb, var(--fg) 4%, var(--surface));
-  }
-
-  /* `starting-style` and `controls` hold interactive DOM content — an opening panel, a tabbed
-     form — that has to grow to fit what's inside it rather than sit inside a locked-aspect crop,
-     and reads top-aligned rather than centred. Same shape `.tw-open-stage`/`.tw-form-stage` use
-     elsewhere on this page, carried onto the shared frame rather than restating either stage. */
-  #starting-style .tw-vocab-frame, #controls .tw-vocab-frame {
-    aspect-ratio: auto; min-height: 14rem; background: color-mix(in srgb, var(--fg) 4%, var(--surface));
-    flex-direction: column; align-items: stretch; justify-content: flex-start;
-    padding: 1.1rem; gap: 0.85rem;
-  }
-
-  /* `controls`' one frame holds five demos (email/select/checkbox/range/cascade) and shows only
-     the chip-selected one — same idea as `vocab-target` swapping its `data-kui`, except here the
-     thing that swaps is which real form control is mounted, because a focus/hover/click trigger
-     has to fire on the actual control, not a replayed tween on a stand-in. */
-  .tw-ctrl-panel { display: none; width: 100%; }
-  .tw-ctrl-panel.is-active { display: grid; gap: 0.9rem; }
-
-  /* ---------- card grids ---------- */
-  /* `min(300px, 100%)` rather than a bare `300px`: on a 320px viewport the bare form makes
-     every track 300px wide plus the wrap's own padding and overflows the document. */
-  .tw-grid { margin-top: 1rem; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); gap: 1.25rem; }
-  .tw-grid.is-wide { grid-template-columns: repeat(auto-fill, minmax(min(380px, 100%), 1fr)); }
-  .tw-group { margin-top: 2.25rem; }
-  .tw-group-label {
-    display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.55rem;
-    font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.72rem;
-    letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted);
-  }
-  .tw-group-label b { color: var(--fg); font-weight: 600; }
-  .tw-group-label span { text-transform: none; letter-spacing: 0; }
-
-  .tw-card {
-    display: flex; flex-direction: column; margin: 0; overflow: clip;
-    border-radius: 12px; border: 1px solid var(--border); background: var(--surface);
-  }
-  /* The demo area absorbs whatever extra height CSS Grid's `align-items: stretch` adds to
-     match the tallest card in the row, and the caption stays sized to its own text.
-     reveals.html does the opposite deliberately — its cards hold a fixed-aspect `<img>`
-     that cannot grow, so the caption has to. These stages can grow, and giving a motion
-     demo the extra room rather than the label is the better use of it. */
-  .tw-card > .tw-stage, .tw-card > .tw-open-stage, .tw-card > .tw-form-stage { flex: 1 0 auto; }
-  .tw-card > .tw-stage { border: none; border-radius: 0; }
-  /* Same caption treatment as reveals.html's cards, for the same reason: black strip and
-     white text in light mode, the accent and black in dark. `--accent-ink` and `--accent`
-     are the same literal colour in both themes, so the pairing has to be spelled out per
-     theme rather than read off a token. */
-  .tw-card figcaption {
-    flex: 0 0 auto; display: flex; align-items: center;
-    padding: 0.65rem 0.9rem; font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-    font-size: 0.74rem; line-height: 1.45; color: #ffffff;
-    background: var(--accent-ink); border-top: 1px solid var(--accent-ink);
-    overflow-wrap: anywhere;
-  }
-  :root[data-theme='dark'] .tw-card figcaption {
-    color: var(--accent-ink); background: var(--accent); border-top-color: var(--accent);
-  }
-
-  /* ---------- the two directions, side by side ---------- */
-  .tw-press {
-    position: absolute; inset-inline-end: 0.5rem; inset-block-end: 0.5rem;
-    padding: 0.3rem 0.6rem; border-radius: 999px; border: 1px solid var(--border);
-    background: var(--surface); color: var(--muted);
-    font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.66rem;
-    letter-spacing: 0.04em; pointer-events: none;
-  }
-
-  /* ---------- what we will not animate ---------- */
-  .tw-why { margin-top: 2.25rem; display: grid; gap: 1.25rem; grid-template-columns: 1fr; }
-  @media (min-width: 900px) { .tw-why { grid-template-columns: repeat(3, 1fr); } }
-  .tw-why article {
-    display: flex; flex-direction: column; gap: 0.85rem; padding: 1.25rem;
-    border-radius: 12px; border: 1px solid var(--border); background: var(--surface);
-  }
-  .tw-tokens { display: flex; flex-wrap: wrap; gap: 0.4rem; }
-  .tw-tokens code {
-    padding: 0.2rem 0.5rem; border-radius: 6px; border: 1px dashed var(--border);
-    background: var(--bg); color: var(--muted); font-size: 0.74rem;
-    text-decoration: line-through; text-decoration-thickness: 1px;
-  }
-  .tw-why p { font-size: 0.88rem; line-height: 1.65; color: var(--muted); }
-  .tw-why .tw-instead {
-    margin-top: auto; padding-top: 0.85rem; border-top: 1px solid var(--border);
-    font-size: 0.82rem; color: var(--fg);
-  }
-  .tw-why .tw-instead code { font-size: 0.78rem; color: var(--muted); }
-
-  .tw-three { margin-top: 2.25rem; display: grid; gap: 1rem; grid-template-columns: 1fr; }
-  @media (min-width: 820px) { .tw-three { grid-template-columns: repeat(3, 1fr); } }
-  .tw-three div {
-    padding: 1rem 1.15rem; border-radius: 12px; border: 1px solid var(--border); background: var(--surface);
-  }
-  .tw-three h3 { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.86rem; }
-  .tw-three p { margin-top: 0.5rem; font-size: 0.85rem; line-height: 1.6; color: var(--muted); }
-
-  /* ---------- @starting-style ---------- */
-  /* Read the rule at the very top of this stylesheet before adding anything here. */
-  .tw-open-stage {
-    display: grid; gap: 0.75rem; align-content: start; padding: 1.1rem;
-    min-height: 12.5rem; background: color-mix(in srgb, var(--fg) 4%, var(--surface));
-  }
-  .tw-open-btn {
-    justify-self: start; padding: 0.55rem 1rem; border-radius: 999px;
-    border: 1px solid var(--fg); background: transparent; color: var(--fg);
-    font-size: 0.82rem; font-weight: 500; min-height: 2.75rem;
-  }
-  .tw-open-btn:hover { background: var(--fg); color: var(--bg); }
-  .tw-open-btn[aria-expanded='true'] { background: var(--fg); color: var(--bg); }
-  /* The panel itself carries only paint — no display, no opacity, no scale, no translate,
-     no transition. Everything structural lives on `.tw-open-body` inside it. */
-  .tw-open-panel {
-    border-radius: 10px; border: 1px solid var(--border); background: var(--surface);
-    box-shadow: var(--shadow-float); max-width: 100%;
-  }
-  .tw-open-body { padding: 0.85rem 1rem; font-size: 0.84rem; line-height: 1.55; color: var(--muted); }
-  .tw-open-body b { display: block; color: var(--fg); font-weight: 600; margin-bottom: 0.2rem; }
-  .tw-open-body ul { margin: 0.4rem 0 0; padding-left: 1.1rem; }
-  .tw-open-body li { margin-top: 0.2rem; }
-
-  /* A native popover and a modal dialog both render in the top layer, so they are laid out
-     against the viewport, not against their card. The UA already centres both with
-     `inset: 0; margin: auto` — do not restate that here. An earlier version wrote
-     `inset: auto` and pinned the popover to the top-left corner, half off screen. Width and
-     padding only, and still nothing from the animated set (see the note at the top). */
-  #open-popover { width: min(22rem, calc(100vw - 2rem)); padding: 0; }
-  #open-dialog { width: min(24rem, calc(100vw - 2rem)); padding: 0; }
-  #open-dialog::backdrop { background: rgb(0 0 0 / 0.45); }
-  .tw-open-close {
-    margin: 0 1rem 1rem; padding: 0.45rem 0.9rem; border-radius: 999px;
-    border: 1px solid var(--border); background: transparent; color: var(--fg); font-size: 0.8rem;
-    min-height: 2.25rem;
-  }
-
-  /* ---------- form controls ---------- */
-  .tw-form-stage { display: grid; gap: 0.9rem; align-content: start; padding: 1.25rem; min-height: 12.5rem; background: color-mix(in srgb, var(--fg) 4%, var(--surface)); }
-  .tw-field { display: grid; gap: 0.4rem; }
-  .tw-field label { font-size: 0.78rem; color: var(--muted); }
-  .tw-input, .tw-select {
-    width: 100%; min-height: 2.75rem; padding: 0.55rem 0.75rem;
-    border-radius: 8px; border: 1px solid var(--border);
-    background: var(--bg); color: var(--fg); font: inherit; font-size: 0.9rem;
-  }
-  .tw-input:focus-visible, .tw-select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-  .tw-submit {
-    justify-self: start; padding: 0.6rem 1.15rem; min-height: 2.75rem; border-radius: 999px;
-    border: 1px solid var(--fg); background: var(--fg); color: var(--bg);
-    font-size: 0.85rem; font-weight: 500;
-  }
-  .tw-check { display: flex; align-items: center; gap: 0.6rem; font-size: 0.86rem; }
-  .tw-check input { width: 1.15rem; height: 1.15rem; accent-color: var(--accent); flex: none; }
-  .tw-range { width: 100%; accent-color: var(--accent); min-height: 2.5rem; }
-  .tw-fieldset { margin: 0; padding: 0; border: 0; display: grid; gap: 0.9rem; }
-  .tw-fieldset legend { padding: 0; font-size: 0.78rem; color: var(--muted); }
-
-  /* ---------- one-line notes ---------- */
-  /* The single line each section is allowed to say in prose. If one of these ever needs a
-     second sentence, the sentence belongs in docs/catalog.md, not on a demo page. */
-  .tw-note {
-    margin-top: 1.5rem; font-size: 0.85rem; line-height: 1.7; color: var(--muted);
-  }
-  .tw-note code {
-    font-size: 0.78rem; padding: 0.1rem 0.35rem; border-radius: 5px;
-    background: color-mix(in srgb, var(--fg) 7%, transparent);
+  @media (max-width: 520px) {
+    .bento, .bento.is-short { grid-template-columns: minmax(0, 1fr); grid-auto-rows: 138vw; }
+    .bento .is-feature, .bento .is-wide { grid-column: auto; grid-row: auto; }
+    .bento .is-full { grid-row: span 2; }
+    .stagger-row, .stagger-row.is-five { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .stagger-row.is-five img:last-child { grid-column: 1 / -1; }
+    .hop-track img { width: 62%; }
   }
 </style>
 </head>
@@ -422,326 +132,148 @@
   <main id="top">
     <div class="wrap">
 
-      <!-- HERO -->
-      <section class="demo-hero" data-od-id="hero">
-        <div class="hero-copy">
-          <p class="kicker" data-kui="split-chars stagger:60ms on:load">Advanced · Generic tween</p>
-          <h1 data-kui="fade-up 800ms">Name the properties, not the effect.</h1>
-          <p class="hero-lede" data-kui="fade-up 800ms 120ms">Fifteen properties, two directions. Compiled to real CSS keyframes.</p>
-          <div class="demo-hero-actions" data-kui="fade-up 800ms 200ms">
-            <a href="#mechanism" class="btn btn-primary">What it compiles to</a>
-            <a href="./docs.html?doc=catalog" class="btn btn-accent" data-kui="shine-sweep">Catalog docs →</a>
-          </div>
-        </div>
-        <div class="hero-stage">
-          <figure data-kui="tween-from y:64px rotate:-7deg scale:0.88 opacity:0 1100ms expo-out on:load">
-            <img
-              src="./assets/modeling/teal-sculpted-hat.jpg"
-              alt="Monochrome teal portrait in a curved sculptural hat"
-            />
+      <section class="tw-hero" aria-labelledby="tween-heading">
+        <h1 id="tween-heading" class="tw-title" aria-label="Tween"><span aria-hidden="true" id="t-title" data-kui="tween 3s 0ms repeat:infinite y:'0px,-18px,0px' color:'#ff2d87,#2d6bff,#ff2d87' ease:ease-in-out">T</span><span aria-hidden="true" data-kui="tween 3s 180ms repeat:infinite y:'0px,-18px,0px' color:'#ff2d87,#2d6bff,#ff2d87' ease:ease-in-out">w</span><span aria-hidden="true" data-kui="tween 3s 360ms repeat:infinite y:'0px,-18px,0px' color:'#ff2d87,#2d6bff,#ff2d87' ease:ease-in-out">e</span><span aria-hidden="true" data-kui="tween 3s 540ms repeat:infinite y:'0px,-18px,0px' color:'#ff2d87,#2d6bff,#ff2d87' ease:ease-in-out">e</span><span aria-hidden="true" data-kui="tween 3s 720ms repeat:infinite y:'0px,-18px,0px' color:'#ff2d87,#2d6bff,#ff2d87' ease:ease-in-out">n</span></h1>
+        <p class="title-cap"><span class="what">Bob + color</span><button type="button" class="kui-show-code-toggle" data-show-code-target="t-title">Show code</button><code>data-kui="tween 3s 0ms repeat:infinite y:'0px,-18px,0px' color:'#ff2d87,#2d6bff,#ff2d87' ease:ease-in-out"</code></p>
+      </section>
+
+      <section aria-labelledby="move-heading">
+        <div class="band-head"><h2 id="move-heading">Move</h2></div>
+        <div class="bento">
+          <figure class="tile is-feature">
+            <img id="t-float" src="./assets/splash/splash-22.jpg" alt="Dancer mid-leap between blue, yellow and red paint" data-kui="tween 4s repeat:infinite y:'0px,-28px,0px' ease:ease-in-out" />
+            <figcaption><span class="what">Float</span><button type="button" class="kui-show-code-toggle" data-show-code-target="t-float">Show code</button><code>data-kui="tween 4s repeat:infinite y:'0px,-28px,0px' ease:ease-in-out"</code></figcaption>
           </figure>
-          <p class="stage-attr">data-kui="tween-from y:64px rotate:-7deg scale:0.88 opacity:0 1100ms expo-out on:load"</p>
-        </div>
-      </section>
-
-      <!-- THE MECHANISM -->
-      <section id="mechanism" data-od-id="mechanism">
-        <div class="section-head">
-          <h2 data-kui="fade-up on:enter">Arbitrary values. Still not JavaScript.</h2>
-          <p data-kui="fade-up 700ms">A block with only a <code>to</code> step gets its <code>from</code> from the element itself.</p>
-        </div>
-
-        <div class="tw-driver">
-          <figure class="tw-card" data-show-code>
-            <div class="tw-stage has-rest">
-              <div id="mech-chip" class="tw-chip" data-kui="tween x:96px rotate:12deg scale:1.12 900ms on:click" tabindex="0" role="button" aria-label="Play the tween">press</div>
-              <span class="tw-press">click the block</span>
-            </div>
-            <figcaption>data-kui="tween x:96px rotate:12deg scale:1.12 900ms on:click"</figcaption>
+          <figure class="tile">
+            <img id="t-swing" src="./assets/splash/splash-13.jpg" alt="Woman swinging a paintbrush through a ring of white paint" data-kui="tween 3s repeat:infinite rotate:'-7deg,7deg,-7deg' ease:ease-in-out" />
+            <figcaption><span class="what">Swing</span><button type="button" class="kui-show-code-toggle" data-show-code-target="t-swing">Show code</button><code>data-kui="tween 3s repeat:infinite rotate:'-7deg,7deg,-7deg' ease:ease-in-out"</code></figcaption>
+          </figure>
+          <figure class="tile">
+            <img id="t-pulse" src="./assets/splash/splash-12.jpg" alt="Face framed by bright blue paint" data-kui="tween 2s repeat:infinite scale:'1,1.1,1' ease:ease-in-out" />
+            <figcaption><span class="what">Pulse</span><button type="button" class="kui-show-code-toggle" data-show-code-target="t-pulse">Show code</button><code>data-kui="tween 2s repeat:infinite scale:'1,1.1,1' ease:ease-in-out"</code></figcaption>
+          </figure>
+          <figure class="tile">
+            <img id="t-squash" src="./assets/splash/splash-16.jpg" alt="Purple paint bursting over a face" data-kui="tween 1.6s repeat:infinite scale-x:'1,1.14,0.94,1' scale-y:'1,0.86,1.06,1' ease:ease-in-out" />
+            <figcaption><span class="what">Squash</span><button type="button" class="kui-show-code-toggle" data-show-code-target="t-squash">Show code</button><code>data-kui="tween 1.6s repeat:infinite scale-x:'1,1.14,0.94,1' scale-y:'1,0.86,1.06,1' ease:ease-in-out"</code></figcaption>
+          </figure>
+          <figure class="tile">
+            <img id="t-fade" src="./assets/splash/splash-19.jpg" alt="Glass-like figure rising from the sea" data-kui="tween 3s repeat:infinite opacity:'1,0.2,1' ease:ease-in-out" />
+            <figcaption><span class="what">Fade</span><button type="button" class="kui-show-code-toggle" data-show-code-target="t-fade">Show code</button><code>data-kui="tween 3s repeat:infinite opacity:'1,0.2,1' ease:ease-in-out"</code></figcaption>
+          </figure>
+          <figure class="tile is-wide">
+            <img id="t-slide" src="./assets/splash/splash-11.jpg" alt="Skater dissolving into red water" data-kui="tween-from x:-180px opacity:0 1200ms expo-out every:4s" />
+            <figcaption><span class="what">Slide in</span><button type="button" class="kui-show-code-toggle" data-show-code-target="t-slide">Show code</button><code>data-kui="tween-from x:-180px opacity:0 1200ms expo-out every:4s"</code></figcaption>
+          </figure>
+          <figure class="tile is-wide">
+            <img id="t-drop" src="./assets/splash/splash-08.jpg" alt="Fist punching through a sheet of water" data-kui="tween-from y:-180px 1300ms ease:spring(bounce:0.55) every:4s" />
+            <figcaption><span class="what">Spring drop</span><button type="button" class="kui-show-code-toggle" data-show-code-target="t-drop">Show code</button><code>data-kui="tween-from y:-180px 1300ms ease:spring(bounce:0.55) every:4s"</code></figcaption>
+          </figure>
+          <figure class="tile is-wide">
+            <div class="hop-track" id="t-bounce" data-kui="tween-from x:-340px 1800ms linear on:enter every:4.5s"><img src="./assets/splash/splash-25.jpg" alt="Dancer in a dripping yellow-and-black paint dress" data-kui="tween 300ms x:0px y:-72px ease:cubic-bezier(0,0.55,0.45,1) repeat:6 yoyo:true on:enter every:4.5s" /></div>
+            <figcaption><span class="what">Bounce in</span><button type="button" class="kui-show-code-toggle" data-show-code-target="t-bounce">Show code</button><code>data-kui="tween-from x:-340px 1800ms linear on:enter every:4.5s"</code><code>data-kui="tween 300ms x:0px y:-72px ease:cubic-bezier(0,0.55,0.45,1) repeat:6 yoyo:true on:enter every:4.5s"</code></figcaption>
+          </figure>
+          <figure class="tile is-wide">
+            <img id="t-combo" src="./assets/splash/splash-27.jpg" alt="Laughing face covered in paint" data-kui="tween 500ms y:'0px,-70px,0px' ease:ease-out every:4s, tween 600ms rotate:'0deg,360deg' at:-250ms, tween 450ms scale-x:'1,1.15,1' scale-y:'1,0.85,1' at:+0ms" />
+            <figcaption><span class="what">Combo</span><button type="button" class="kui-show-code-toggle" data-show-code-target="t-combo">Show code</button><code>data-kui="tween 500ms y:'0px,-70px,0px' ease:ease-out every:4s, tween 600ms rotate:'0deg,360deg' at:-250ms, tween 450ms scale-x:'1,1.15,1' scale-y:'1,0.85,1' at:+0ms"</code></figcaption>
           </figure>
         </div>
+      </section>
 
-        <div class="tw-pipeline">
-          <article class="tw-panel">
-            <p class="tw-panel-step"><b>1</b> you write</p>
-            <pre class="tw-code"><code>&lt;div <b>data-kui</b>=<i>"tween
-  x:96px
-  rotate:12deg
-  scale:1.12
-  900ms on:click"</i>&gt;</code></pre>
-          </article>
-          <article class="tw-panel">
-            <p class="tw-panel-step"><b>2</b> the compiler writes <i>— live</i></p>
-            <pre class="tw-code"><code class="tw-readout" id="mech-readout"></code></pre>
-          </article>
-          <article class="tw-panel">
-            <p class="tw-panel-step"><b>3</b> the browser interpolates</p>
-            <pre class="tw-code"><code>@keyframes <b>kui-tween-to-translate</b> {
-  <b>to</b> {
-    translate:
-      var(--kui-tween-x, 0)
-      var(--kui-tween-y, 0)
-      var(--kui-tween-z, 0);
-  }
-}
-<i>/* no `from` step */</i></code></pre>
-          </article>
+      <section aria-labelledby="color-heading">
+        <div class="band-head"><h2 id="color-heading">Color</h2></div>
+        <div class="bento">
+          <figure class="tile is-feature">
+            <img id="t-blur" src="./assets/splash/splash-09.jpg" alt="Dancer crouching under a spray of water" data-kui="tween 3s repeat:infinite blur:'0px,12px,0px' ease:ease-in-out" />
+            <figcaption><span class="what">Blur</span><button type="button" class="kui-show-code-toggle" data-show-code-target="t-blur">Show code</button><code>data-kui="tween 3s repeat:infinite blur:'0px,12px,0px' ease:ease-in-out"</code></figcaption>
+          </figure>
+          <figure class="tile">
+            <img id="t-gray" src="./assets/splash/splash-03.jpg" alt="Face behind a rippling sheet of blue water" data-kui="tween 3s repeat:infinite grayscale:'0,1,0' ease:ease-in-out" />
+            <figcaption><span class="what">Grayscale</span><button type="button" class="kui-show-code-toggle" data-show-code-target="t-gray">Show code</button><code>data-kui="tween 3s repeat:infinite grayscale:'0,1,0' ease:ease-in-out"</code></figcaption>
+          </figure>
+          <figure class="tile">
+            <img id="t-hue" src="./assets/splash/splash-02.jpg" alt="Water exploding across a model in sunglasses" data-kui="tween 6s repeat:infinite hue-rotate:'0deg,360deg' ease:linear" />
+            <figcaption><span class="what">Hue</span><button type="button" class="kui-show-code-toggle" data-show-code-target="t-hue">Show code</button><code>data-kui="tween 6s repeat:infinite hue-rotate:'0deg,360deg' ease:linear"</code></figcaption>
+          </figure>
+          <figure class="tile">
+            <img id="t-saturate" src="./assets/splash/splash-21.jpg" alt="Hot-pink paint splashing across a face" data-kui="tween 2.4s repeat:infinite saturate:'1,2.4,1' ease:ease-in-out" />
+            <figcaption><span class="what">Saturate</span><button type="button" class="kui-show-code-toggle" data-show-code-target="t-saturate">Show code</button><code>data-kui="tween 2.4s repeat:infinite saturate:'1,2.4,1' ease:ease-in-out"</code></figcaption>
+          </figure>
+          <figure class="tile">
+            <img id="t-contrast" src="./assets/splash/splash-06.jpg" alt="Close-up of a face beaded with water" data-kui="tween 2.4s repeat:infinite contrast:'1,1.8,1' ease:ease-in-out" />
+            <figcaption><span class="what">Contrast</span><button type="button" class="kui-show-code-toggle" data-show-code-target="t-contrast">Show code</button><code>data-kui="tween 2.4s repeat:infinite contrast:'1,1.8,1' ease:ease-in-out"</code></figcaption>
+          </figure>
+          <figure class="tile">
+            <img id="t-sepia" src="./assets/splash/splash-05.jpg" alt="Face rising out of dark water" data-kui="tween 3s repeat:infinite sepia:'0,1,0' ease:ease-in-out" />
+            <figcaption><span class="what">Sepia</span><button type="button" class="kui-show-code-toggle" data-show-code-target="t-sepia">Show code</button><code>data-kui="tween 3s repeat:infinite sepia:'0,1,0' ease:ease-in-out"</code></figcaption>
+          </figure>
+          <figure class="tile">
+            <img id="t-invert" src="./assets/splash/splash-14.jpg" alt="Figure in white walking through shattering ice" data-kui="tween 3s repeat:infinite invert:'0,1,0' ease:ease-in-out" />
+            <figcaption><span class="what">Invert</span><button type="button" class="kui-show-code-toggle" data-show-code-target="t-invert">Show code</button><code>data-kui="tween 3s repeat:infinite invert:'0,1,0' ease:ease-in-out"</code></figcaption>
+          </figure>
+          <figure class="tile">
+            <img id="t-bright" src="./assets/splash/splash-26.jpg" alt="Face bursting with neon paint" data-kui="tween 2.2s repeat:infinite brightness:'1,1,2.2,1' ease:ease-out" />
+            <figcaption><span class="what">Flash</span><button type="button" class="kui-show-code-toggle" data-show-code-target="t-bright">Show code</button><code>data-kui="tween 2.2s repeat:infinite brightness:'1,1,2.2,1' ease:ease-out"</code></figcaption>
+          </figure>
+          <figure class="tile">
+            <div class="frame" id="t-frame" data-kui="tween 4s repeat:infinite background-color:'#ff2d87,#2d6bff,#ffb800,#ff2d87' ease:linear"><img src="./assets/splash/splash-33.jpg" alt="Face lit in orange and blue with glossy makeup" /></div>
+            <figcaption><span class="what">Frame color</span><button type="button" class="kui-show-code-toggle" data-show-code-target="t-frame">Show code</button><code>data-kui="tween 4s repeat:infinite background-color:'#ff2d87,#2d6bff,#ffb800,#ff2d87' ease:linear"</code></figcaption>
+          </figure>
         </div>
       </section>
 
-      <!-- THE VOCABULARY -->
-      <section id="vocabulary" data-od-id="vocabulary">
-        <div class="section-head">
-          <h2 data-kui="fade-up on:enter">Fifteen properties, one block.</h2>
-          <p data-kui="fade-up 700ms">One shared target — click a chip and the compiled keyframes swap under it.</p>
-        </div>
-
-        <div class="tw-vocab">
-          <div class="tw-vocab-chips" role="group" aria-label="Choose a property" data-kui="cascade:45ms">
-            <button type="button" class="tw-vocab-chip" aria-pressed="true" data-kui="fade-up 400ms on:enter" data-fx="tween-from x:-160px 900ms expo-out">x</button>
-            <button type="button" class="tw-vocab-chip" aria-pressed="false" data-kui="fade-up 400ms on:enter" data-fx="tween-from y:120 900ms expo-out">y</button>
-            <button type="button" class="tw-vocab-chip" aria-pressed="false" data-kui="fade-up 400ms on:enter" data-fx="tween-from z:-560px 1100ms expo-out">z</button>
-            <button type="button" class="tw-vocab-chip" aria-pressed="false" data-kui="fade-up 400ms on:enter" data-fx="tween-from rotate:-720deg 3000ms expo-out">rotate</button>
-            <button type="button" class="tw-vocab-chip" aria-pressed="false" data-kui="fade-up 400ms on:enter" data-fx="tween-from rotate:45 1000ms bounce">rotate:45</button>
-            <button type="button" class="tw-vocab-chip" aria-pressed="false" data-kui="fade-up 400ms on:enter" data-fx="tween-from scale:0.2 900ms bounce">scale</button>
-            <button type="button" class="tw-vocab-chip" aria-pressed="false" data-kui="fade-up 400ms on:enter" data-fx="tween-from scale-x:0.1 900ms expo-out">scale-x</button>
-            <button type="button" class="tw-vocab-chip" aria-pressed="false" data-kui="fade-up 400ms on:enter" data-fx="tween-from scale:1.6 scale-y:0.1 900ms expo-out">scale-y</button>
-            <button type="button" class="tw-vocab-chip" aria-pressed="false" data-kui="fade-up 400ms on:enter" data-fx="tween-from opacity:0 1000ms">opacity</button>
-            <button type="button" class="tw-vocab-chip" aria-pressed="false" data-kui="fade-up 400ms on:enter" data-fx="tween-from blur:24px 1100ms">blur</button>
-            <button type="button" class="tw-vocab-chip" aria-pressed="false" data-kui="fade-up 400ms on:enter" data-fx="tween-from brightness:0.2 1100ms">brightness</button>
-            <button type="button" class="tw-vocab-chip" aria-pressed="false" data-kui="fade-up 400ms on:enter" data-fx="tween-from saturate:6 1100ms">saturate</button>
-            <button type="button" class="tw-vocab-chip" aria-pressed="false" data-kui="fade-up 400ms on:enter" data-fx="tween-from grayscale:1 1100ms">grayscale</button>
-            <!-- These two retarget onto `.tw-vocab-tag` instead of tweening the photo — a
-                 photograph doesn't demonstrate a colour change, a label sitting on top of one
-                 does. `target:` is generic (any primitive that doesn't declare its own `target`
-                 parameter gets it lifted for free — see `liftTarget` in `core/compile.ts`), and
-                 `tween`/`tween-from` don't declare one, so this needed no library change. -->
-            <button type="button" class="tw-vocab-chip" aria-pressed="false" data-kui="fade-up 400ms on:enter" data-fx="tween-from color:#e4f222 1200ms target:.tw-vocab-tag">color</button>
-            <button type="button" class="tw-vocab-chip" aria-pressed="false" data-kui="fade-up 400ms on:enter" data-fx="tween-from background-color:#e4f222 1200ms target:.tw-vocab-tag">background-color</button>
-          </div>
-
-          <div class="tw-vocab-card">
-            <!-- The attribute sits on the frame, not the `<img>` — `z` needs the frame's parent
-                 (`.tw-vocab-card`) to own `perspective`, and every other chip works on the frame
-                 too, so one target keeps every chip on the same footing. Same shape as `#lab`'s
-                 `.lab-frame` on the homepage. -->
-            <div class="tw-vocab-frame" id="vocab-target" data-kui="tween-from x:-160px 900ms expo-out">
-              <img src="./assets/modeling/blue-lip-gloves.jpg" alt="Beauty portrait with white curls, cobalt lips and blue fur gloves framing the face" loading="lazy" />
-              <span class="tw-vocab-tag">tween</span>
-            </div>
-            <div class="tw-vocab-bar">
-              <p class="tw-attr-line">data-kui="<span class="v" id="vocab-attr">tween-from x:-160px 900ms expo-out</span>"</p>
-              <button type="button" class="kui-show-code-toggle" data-show-code-target="vocab-target">Show code</button>
-            </div>
-          </div>
-        </div>
-
-        <p class="tw-note">A property is written whole — an axis you don't name returns to its initial value.</p>
-      </section>
-
-      <!-- TWO DIRECTIONS -->
-      <section id="directions" data-od-id="directions">
-        <div class="section-head">
-          <h2 data-kui="fade-up on:enter">To, and from</h2>
-          <p data-kui="fade-up 700ms">Same values, opposite ends — GSAP's <code>.to()</code>/<code>.from()</code> pair, in CSS.</p>
-        </div>
-
-        <div class="tw-vocab">
-          <div class="tw-vocab-chips" role="group" aria-label="Choose a direction" data-kui="cascade:45ms">
-            <button type="button" class="tw-vocab-chip" aria-pressed="true" data-kui="fade-up 400ms on:enter" data-fx="tween x:120px opacity:0.15 rotate:24deg 700ms" data-label="to">to</button>
-            <button type="button" class="tw-vocab-chip" aria-pressed="false" data-kui="fade-up 400ms on:enter" data-fx="tween-from x:120px opacity:0.15 rotate:24deg 700ms" data-label="from">from</button>
-            <button type="button" class="tw-vocab-chip" aria-pressed="false" data-kui="fade-up 400ms on:enter" data-fx="tween-from scale:0.5 900ms, fade-in 900ms" data-label="compose">compose</button>
-          </div>
-
-          <div class="tw-vocab-card">
-            <div class="tw-vocab-frame">
-              <div class="tw-chip" id="directions-target" data-kui="tween x:120px opacity:0.15 rotate:24deg 700ms">to</div>
-            </div>
-            <div class="tw-vocab-bar">
-              <p class="tw-attr-line">data-kui="<span class="v" id="directions-attr">tween x:120px opacity:0.15 rotate:24deg 700ms</span>"</p>
-              <button type="button" class="kui-show-code-toggle" data-show-code-target="directions-target">Show code</button>
-            </div>
-          </div>
-        </div>
-
-        <p class="tw-note">Channels come off your attribute. <code>tween-from scale:0.5</code> composes with <code>fade-in</code>; <code>tween-from y:120px</code> collides with it, because <code>fade-in</code> owns translate too.</p>
-      </section>
-
-      <!-- WHAT WE WILL NOT ANIMATE -->
-      <section id="excluded" data-od-id="excluded">
-        <div class="section-head">
-          <h2 data-kui="fade-up on:enter">What we won't animate, and why</h2>
-        </div>
-        <div class="tw-why">
-          <article>
-            <div class="tw-tokens"><code>width</code><code>height</code><code>top</code><code>left</code></div>
-            <p>All four animate <em>layout</em>. The tween declares <code>perfClass: 'paint'</code>.</p>
-            <p class="tw-instead">Instead: <code>flip-reorder</code>, <code>accordion-height</code>, <code>grid-to-list</code></p>
-          </article>
-          <article>
-            <div class="tw-tokens"><code>rotate-x</code><code>rotate-y</code></div>
-            <p>CSS's <code>rotate</code> takes one axis at a time, and perspective lives in the <code>transform</code> shorthand — a different channel.</p>
-            <p class="tw-instead">Instead: <code>flip-in-x</code>, <code>flip-in-y</code></p>
-          </article>
-          <article>
-            <div class="tw-tokens"><code>skew</code></div>
-            <p>Same shorthand problem — and there is no <code>skew</code> property to write.</p>
-            <p class="tw-instead">Instead: the named effects that own the shorthand</p>
-          </article>
-        </div>
-
-        <div class="tw-three">
-          <div>
-            <h3>tween</h3>
-            <p>Any named property, A to B.</p>
-          </div>
-          <div>
-            <h3>FLIP</h3>
-            <p>Moves it because the layout changed.</p>
-          </div>
-          <div>
-            <h3>motion-path</h3>
-            <p>Moves it along a curve you draw.</p>
-          </div>
+      <section aria-labelledby="more-heading">
+        <div class="band-head"><h2 id="more-heading">More</h2></div>
+        <div class="bento">
+          <figure class="tile">
+            <img id="t-radius" src="./assets/splash/splash-10.jpg" alt="Water crashing over mirrored sunglasses" data-kui="tween 3s repeat:infinite border-radius:'16px,50%,16px' ease:ease-in-out" />
+            <figcaption><span class="what">Round</span><button type="button" class="kui-show-code-toggle" data-show-code-target="t-radius">Show code</button><code>data-kui="tween 3s repeat:infinite border-radius:'16px,50%,16px' ease:ease-in-out"</code></figcaption>
+          </figure>
+          <figure class="tile has-depth">
+            <img id="t-depth" src="./assets/splash/splash-28.jpg" alt="Face glazed in glossy blue and red paint" data-kui="tween 3s repeat:infinite z:'0px,140px,0px' ease:ease-in-out" />
+            <figcaption><span class="what">Depth</span><button type="button" class="kui-show-code-toggle" data-show-code-target="t-depth">Show code</button><code>data-kui="tween 3s repeat:infinite z:'0px,140px,0px' ease:ease-in-out"</code></figcaption>
+          </figure>
+          <figure class="tile">
+            <img id="t-hover" src="./assets/splash/splash-01.jpg" alt="Figure wrapped in a wave of blue paint" data-kui="tween scale:1.08 rotate:-4deg saturate:1.6 300ms on:hover/unhover" />
+            <figcaption><span class="what">Hover me</span><button type="button" class="kui-show-code-toggle" data-show-code-target="t-hover">Show code</button><code>data-kui="tween scale:1.08 rotate:-4deg saturate:1.6 300ms on:hover/unhover"</code></figcaption>
+          </figure>
+          <figure class="tile">
+            <img id="t-click" src="./assets/splash/splash-20.jpg" alt="Woman in a dress made of bubbles" data-kui="tween scale:1.12 rotate:-8deg 700ms ease:spring(bounce:0.6) on:click" />
+            <figcaption><span class="what">Click me</span><button type="button" class="kui-show-code-toggle" data-show-code-target="t-click">Show code</button><code>data-kui="tween scale:1.12 rotate:-8deg 700ms ease:spring(bounce:0.6) on:click"</code></figcaption>
+          </figure>
+          <figure class="tile is-wide">
+            <img id="t-trigger" src="./assets/splash/splash-37.jpg" alt="Woman in a flowing teal gown" data-kui="tween 900ms rotate:'0deg,-9deg,9deg,0deg' scale:'1,1.12,1.12,1' ease:spring(bounce:0.5)" data-kui-on="click from:#t-play" />
+            <figcaption><span class="what">Remote trigger</span><button type="button" class="play-btn" id="t-play">Play</button><button type="button" class="kui-show-code-toggle" data-show-code-target="t-trigger">Show code</button><code>data-kui="tween 900ms rotate:'0deg,-9deg,9deg,0deg' scale:'1,1.12,1.12,1' ease:spring(bounce:0.5)"</code><code>data-kui-on=&quot;click from:#t-play&quot;</code></figcaption>
+          </figure>
+          <figure class="tile is-wide">
+            <img id="t-desk" src="./assets/splash/splash-32.jpg" alt="Figure under an umbrella in a cloud of pink powder" data-kui="tween 2.5s repeat:infinite scale:'1,1.1,1' ease:ease-in-out above:md" />
+            <figcaption><span class="what">Desktop only</span><button type="button" class="kui-show-code-toggle" data-show-code-target="t-desk">Show code</button><code>data-kui="tween 2.5s repeat:infinite scale:'1,1.1,1' ease:ease-in-out above:md"</code></figcaption>
+          </figure>
         </div>
       </section>
 
-      <!-- @STARTING-STYLE -->
-      <section id="starting-style" data-od-id="starting-style">
-        <div class="section-head">
-          <h2 data-kui="fade-up on:enter">Animating into and out of the DOM</h2>
-          <p data-kui="fade-up 700ms">Six names that animate a <code>display: none</code> element. Manual by construction — pick one, then open it.</p>
-        </div>
-
-        <div class="tw-vocab">
-          <div class="tw-vocab-chips" role="group" aria-label="Choose an entrance" data-kui="cascade:45ms">
-            <button type="button" class="tw-vocab-chip" aria-pressed="true" data-kui="fade-up 400ms on:enter" data-fx="fade-open" data-desc="Opacity only.">fade-open</button>
-            <button type="button" class="tw-vocab-chip" aria-pressed="false" data-kui="fade-up 400ms on:enter" data-fx="pop-open" data-desc="Opacity and scale.">pop-open</button>
-            <button type="button" class="tw-vocab-chip" aria-pressed="false" data-kui="fade-up 400ms on:enter" data-fx="scale-open" data-desc="Scale, no fade.">scale-open</button>
-            <button type="button" class="tw-vocab-chip" aria-pressed="false" data-kui="fade-up 400ms on:enter" data-fx="drop-open" data-desc="Settles down from above.">drop-open</button>
-            <button type="button" class="tw-vocab-chip" aria-pressed="false" data-kui="fade-up 400ms on:enter" data-fx="slide-open-up" data-desc="Arrives travelling upward.">slide-up</button>
-            <button type="button" class="tw-vocab-chip" aria-pressed="false" data-kui="fade-up 400ms on:enter" data-fx="slide-open-down" data-desc="The mirror.">slide-down</button>
-            <!-- Same three named effects above, with their own params turned up — a chip with a
-                 value-suffixed label reading as "the turned-up version", same convention
-                 `#vocabulary`'s `rotate:45` chip set next to plain `rotate`. -->
-            <button type="button" class="tw-vocab-chip" aria-pressed="false" data-kui="fade-up 400ms on:enter" data-fx="drop-open distance:20px 320ms" data-desc="Against the 8px default.">distance:20px</button>
-            <button type="button" class="tw-vocab-chip" aria-pressed="false" data-kui="fade-up 400ms on:enter" data-fx="scale-open scale:0.8 320ms" data-desc="Against the 0.92 default.">scale:0.8</button>
-            <button type="button" class="tw-vocab-chip" aria-pressed="false" data-kui="fade-up 400ms on:enter" data-fx="pop-open scale:0.7 700ms bounce" data-desc="Positional timing.">700ms bounce</button>
-          </div>
-
-          <div class="tw-vocab-card">
-            <div class="tw-vocab-frame" id="starting-target-wrap">
-              <button type="button" class="tw-open-btn" data-open-toggle="starting-target" aria-expanded="false" aria-controls="starting-target">Open</button>
-              <div class="tw-open-panel" id="starting-target" data-kui="fade-open">
-                <div class="tw-open-body"><b id="starting-target-desc">Opacity only.</b>Manual by construction — click Open to preview.</div>
-              </div>
+      <section aria-labelledby="together-heading">
+        <div class="band-head"><h2 id="together-heading">Together</h2></div>
+        <div class="bento">
+          <figure class="tile is-full">
+            <div class="stagger-row" id="t-stagger" data-kui="tween-from y:90px scale:0.7 opacity:0 900ms ease:spring(bounce:0.45) target:img cascade:160ms on:enter every:4s">
+              <img src="./assets/splash/splash-23.jpg" alt="Woman swept up in rainbow paint" />
+              <img src="./assets/splash/splash-24.jpg" alt="Woman on a stool covered in rainbow paint" />
+              <img src="./assets/splash/splash-29.jpg" alt="Face streaked with red and blue paint" />
+              <img src="./assets/splash/splash-30.jpg" alt="Face buried in neon paint" />
             </div>
-            <div class="tw-vocab-bar">
-              <p class="tw-attr-line">data-kui="<span class="v" id="starting-attr">fade-open</span>"</p>
-              <button type="button" class="kui-show-code-toggle" data-show-code-target="starting-target-wrap">Show code</button>
+            <figcaption><span class="what">Stagger</span><button type="button" class="kui-show-code-toggle" data-show-code-target="t-stagger">Show code</button><code>data-kui="tween-from y:90px scale:0.7 opacity:0 900ms ease:spring(bounce:0.45) target:img cascade:160ms on:enter every:4s"</code></figcaption>
+          </figure>
+          <figure class="tile is-full">
+            <div class="stagger-row is-five" id="t-center" data-kui="tween-from y:90px scale:0.7 opacity:0 900ms ease:spring(bounce:0.45) target:img cascade:130ms order:center on:enter every:4s">
+              <img src="./assets/splash/splash-31.jpg" alt="Face striped with rainbow paint" />
+              <img src="./assets/splash/splash-35.jpg" alt="Woman lit in neon pink and blue" />
+              <img src="./assets/splash/splash-36.jpg" alt="Face painted deep blue against orange" />
+              <img src="./assets/splash/splash-39.jpg" alt="Face melting in pastel paint" />
+              <img src="./assets/splash/splash-34.jpg" alt="Woman in sunglasses squeezing an orange over her face" />
             </div>
-          </div>
+            <figcaption><span class="what">From the center</span><button type="button" class="kui-show-code-toggle" data-show-code-target="t-center">Show code</button><code>data-kui="tween-from y:90px scale:0.7 opacity:0 900ms ease:spring(bounce:0.45) target:img cascade:130ms order:center on:enter every:4s"</code></figcaption>
+          </figure>
         </div>
-
-        <p class="tw-note">A <code>[data-open]</code> attribute is the trigger — <code>discrete.css</code>'s closed-state rule matches <code>:not([data-open])</code>, and <code>transition-behavior: allow-discrete</code> keeps the element rendered on the way out.</p>
-
-        <div class="tw-group">
-          <p class="tw-group-label"><b>three ways to drive one</b> <span>— [data-open] above, plus these two</span></p>
-          <div class="tw-grid is-wide" data-kui="cascade:90ms">
-            <figure class="tw-card" data-show-code>
-              <div class="tw-open-stage">
-                <button type="button" class="tw-open-btn" popovertarget="open-popover">Open a popover</button>
-                <div class="tw-open-panel" id="open-popover" popover data-kui="pop-open 320ms">
-                  <div class="tw-open-body"><b>Native popover</b>No page JavaScript.</div>
-                </div>
-              </div>
-              <figcaption>data-kui="pop-open 320ms" on a [popover] — driven by :popover-open</figcaption>
-            </figure>
-            <figure class="tw-card" data-show-code>
-              <div class="tw-open-stage">
-                <button type="button" class="tw-open-btn" data-dialog-open="open-dialog">Open a dialog</button>
-                <dialog class="tw-open-panel" id="open-dialog" data-kui="slide-open-up 320ms">
-                  <div class="tw-open-body"><b>Native &lt;dialog&gt;</b>Driven by <code>[open]</code>.</div>
-                  <button type="button" class="tw-open-close" data-dialog-close>Close</button>
-                </dialog>
-              </div>
-              <figcaption>data-kui="slide-open-up 320ms" on a &lt;dialog&gt; — driven by [open]</figcaption>
-            </figure>
-          </div>
-        </div>
-      </section>
-
-      <!-- FORM CONTROLS -->
-      <section id="controls" data-od-id="controls">
-        <div class="section-head">
-          <h2 data-kui="fade-up on:enter">A form control is just an element</h2>
-          <p data-kui="fade-up 700ms"><code>on:focus/blur</code> is a trigger pair — the second half reverses the first.</p>
-        </div>
-
-        <div class="tw-vocab">
-          <!-- Every other picker on this page swaps a `data-kui` value onto one shared target. A
-               focus/hover/click trigger can't do that — it has to fire on the real control, not a
-               replayed tween on a stand-in — so this chip row swaps which real control is
-               mounted in the frame instead. Five controls, five triggers, one frame. -->
-          <div class="tw-vocab-chips" role="group" aria-label="Choose a control" data-kui="cascade:45ms">
-            <button type="button" class="tw-vocab-chip" aria-pressed="true" data-kui="fade-up 400ms on:enter" data-panel="ctrl-email" data-fx="tween scale:1.03 brightness:1.08 220ms on:focus/blur">email</button>
-            <button type="button" class="tw-vocab-chip" aria-pressed="false" data-kui="fade-up 400ms on:enter" data-panel="ctrl-select" data-fx="tween rotate:1.5deg scale:1.02 180ms on:hover/unhover">select</button>
-            <button type="button" class="tw-vocab-chip" aria-pressed="false" data-kui="fade-up 400ms on:enter" data-panel="ctrl-checkbox" data-fx="tween scale:1.5 rotate:12deg 260ms bounce on:click">checkbox</button>
-            <button type="button" class="tw-vocab-chip" aria-pressed="false" data-kui="fade-up 400ms on:enter" data-panel="ctrl-range" data-fx="tween saturate:2.2 200ms on:hover/unhover">range</button>
-            <button type="button" class="tw-vocab-chip" aria-pressed="false" data-kui="fade-up 400ms on:enter" data-panel="ctrl-cascade" data-fx="cascade:70ms, tween-from y:24px opacity:0 600ms">cascade</button>
-          </div>
-
-          <div class="tw-vocab-card">
-            <div class="tw-vocab-frame" id="controls-target">
-              <div class="tw-ctrl-panel is-active" id="ctrl-email">
-                <div class="tw-field">
-                  <label for="tw-email">Email</label>
-                  <input id="tw-email" class="tw-input" type="email" placeholder="you@example.com" data-kui="tween scale:1.03 brightness:1.08 220ms on:focus/blur" />
-                </div>
-                <div class="tw-field">
-                  <label for="tw-city">City</label>
-                  <input id="tw-city" class="tw-input" type="text" placeholder="Lisbon" />
-                </div>
-              </div>
-              <div class="tw-ctrl-panel" id="ctrl-select">
-                <div class="tw-field">
-                  <label for="tw-plan">Plan</label>
-                  <select id="tw-plan" class="tw-select" data-kui="tween rotate:1.5deg scale:1.02 180ms on:hover/unhover">
-                    <option>Starter</option>
-                    <option>Studio</option>
-                    <option>Agency</option>
-                  </select>
-                </div>
-              </div>
-              <div class="tw-ctrl-panel" id="ctrl-checkbox">
-                <label class="tw-check"><input type="checkbox" data-kui="tween scale:1.5 rotate:12deg 260ms bounce on:click" /> Send me the changelog</label>
-              </div>
-              <div class="tw-ctrl-panel" id="ctrl-range">
-                <div class="tw-field">
-                  <label for="tw-vol">Volume</label>
-                  <input id="tw-vol" class="tw-range" type="range" min="0" max="100" value="55" data-kui="tween saturate:2.2 200ms on:hover/unhover" />
-                </div>
-              </div>
-              <div class="tw-ctrl-panel" id="ctrl-cascade">
-                <form onsubmit="return false">
-                  <fieldset class="tw-fieldset" data-kui="cascade:70ms">
-                    <legend>Every field cascades in</legend>
-                    <input class="tw-input" type="text" placeholder="Full name" data-kui="tween-from y:24px opacity:0 600ms" />
-                    <input class="tw-input" type="text" placeholder="Company" data-kui="tween-from y:24px opacity:0 600ms" />
-                    <input class="tw-input" type="text" placeholder="Role" data-kui="tween-from y:24px opacity:0 600ms" />
-                    <button type="submit" class="tw-submit" data-kui="tween-from y:24px opacity:0 600ms">Request access</button>
-                  </fieldset>
-                </form>
-              </div>
-            </div>
-            <div class="tw-vocab-bar">
-              <p class="tw-attr-line">data-kui="<span class="v" id="controls-attr">tween scale:1.03 brightness:1.08 220ms on:focus/blur</span>"</p>
-              <button type="button" class="kui-show-code-toggle" data-show-code-target="controls-target">Show code</button>
-            </div>
-          </div>
-        </div>
-
-        <p class="tw-note">Purpose-built form effects also ship — <code>label-float</code> <code>input-underline-grow</code> <code>focus-ring-grow</code> <code>checkbox-draw</code> <code>radio-fill</code> <code>range-fill</code> <code>toggle-morph</code> <code>strength-meter</code> <code>validate-check</code> <code>validate-shake</code> <code>step-progress</code> <code>submit-to-spinner-to-check</code></p>
       </section>
 
     </div>
@@ -754,236 +286,6 @@
   <script>
     window.__kui = kuinetic.kuinetic({ observe: true, reporter: kuinetic.consoleReporter() }).start()
   </script>
-  <script>
-    /**
-     * Page wiring. Three small jobs, none of which is animation — the library owns all of that.
-     *
-     *   1. The live readout in the mechanism section's middle panel. It prints the demo element's
-     *      own inline `style` attribute, split one declaration per line. Nothing is reconstructed
-     *      or prettified beyond the line breaks: the whole value of showing it is that a reader can
-     *      open devtools and find the same string.
-     *   2. `[data-open]` toggles for the six `@starting-style` cards. The presets are manual by
-     *      construction (there is no `transition-play-state` to defer one behind a trigger), so
-     *      flipping the attribute IS the activation. `discrete.css`'s closed-state rule matches
-     *      `:not([data-open])`, and `transition-behavior: allow-discrete` keeps the element
-     *      rendered on the way out.
-     *   3. `showModal()` / `close()` for the one native `<dialog>` card. `[open]` reflects both,
-     *      which is why the closed-state rule watches the attribute rather than `:modal`.
-     */
-    ;(function () {
-      // --- 1. the live readout -----------------------------------------------------------------
-      var chip = document.getElementById('mech-chip')
-      var readout = document.getElementById('mech-readout')
-      if (chip && readout) {
-        // The four declarations that carry the meaning — the author's values, and the track
-        // list they compiled into. The other six (`animation-delay`, `-timing-function`,
-        // `-iteration-count`, `-fill-mode`, `-play-state`) are the same plumbing every effect
-        // in the catalog gets, each repeated once per track; printed in full they run to
-        // roughly six hundred characters of nested `calc()` and bury the point. They are
-        // named rather than hidden, and devtools has the literal text.
-        var HEADLINE = /^(--kui-tween-|animation-name|animation-duration)/
-        var paintReadout = function () {
-          var parts = (chip.getAttribute('style') || '')
-            .split(';')
-            .map(function (part) { return part.trim() })
-            .filter(Boolean)
-          var headline = parts.filter(function (part) { return HEADLINE.test(part) })
-          var rest = parts
-            .filter(function (part) { return !HEADLINE.test(part) })
-            .map(function (part) { return part.split(':')[0] })
-          readout.textContent = ''
-          readout.appendChild(document.createTextNode(headline.join(';\n') + ';\n\n'))
-          var tail = document.createElement('span')
-          tail.className = 'rest'
-          tail.textContent = '/* plus ' + rest.join(', ') + ' — the same plumbing every\n   effect gets, one value per track */'
-          readout.appendChild(tail)
-        }
-        // The animator writes these during its own scan, which has already run by the time this
-        // script executes; repaint on click too, because the show-code modal's "try it" box can
-        // rewrite the attribute and recompile underneath us.
-        paintReadout()
-        chip.addEventListener('click', function () { window.setTimeout(paintReadout, 0) })
-        chip.addEventListener('keydown', function (event) {
-          if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); chip.click() }
-        })
-      }
-
-      // --- 2. the [data-open] toggles ----------------------------------------------------------
-      document.querySelectorAll('[data-open-toggle]').forEach(function (button) {
-        var panel = document.getElementById(button.getAttribute('data-open-toggle'))
-        if (!panel) return
-        button.addEventListener('click', function () {
-          var open = panel.hasAttribute('data-open')
-          if (open) panel.removeAttribute('data-open')
-          else panel.setAttribute('data-open', '')
-          button.setAttribute('aria-expanded', String(!open))
-          button.textContent = open ? 'Open' : 'Close'
-        })
-      })
-
-      // --- 3. the native dialog ----------------------------------------------------------------
-      document.querySelectorAll('[data-dialog-open]').forEach(function (button) {
-        var dialog = document.getElementById(button.getAttribute('data-dialog-open'))
-        if (dialog && typeof dialog.showModal === 'function') {
-          button.addEventListener('click', function () { dialog.showModal() })
-        }
-      })
-      document.querySelectorAll('[data-dialog-close]').forEach(function (button) {
-        button.addEventListener('click', function () { button.closest('dialog').close() })
-      })
-    })()
-  </script>
-  <script>
-    // --- Vocabulary: one shared target, fifteen chips ---------------------------------------
-    //
-    // Same mechanism as `#lab` on the homepage. `reset()` + `process()` is the same pair
-    // `replay.js` uses everywhere else — `process()` short-circuits when an element's
-    // configuration hasn't changed, so `reset()`, which releases the installed state, is what
-    // makes re-running a *different* attribute on the same element actually recompile rather
-    // than no-op.
-    ;(function () {
-      var target = document.getElementById('vocab-target')
-      var label = document.getElementById('vocab-attr')
-      // Scoped to `#vocabulary` — three more sections reuse the `.tw-vocab-chip` class below,
-      // and an unscoped query here would also catch their clicks.
-      var chips = document.querySelectorAll('#vocabulary .tw-vocab-chip')
-      if (!target || !label || !chips.length) return
-
-      chips.forEach(function (chip) {
-        chip.addEventListener('click', function () {
-          var fx = chip.getAttribute('data-fx')
-          chips.forEach(function (c) { c.setAttribute('aria-pressed', String(c === chip)) })
-          label.textContent = fx
-          target.setAttribute('data-kui', fx)
-          var kui = window.__kui
-          if (!kui || typeof kui.reset !== 'function') return
-          // `reset()` releases the installed state and `process()` re-plans — but `process()`
-          // leaves the effect GATED on its activation trigger, which with no `on:` token is
-          // `on:enter`. The element never left the viewport, so the observer never re-fires —
-          // a click IS the activation; say so. Same reasoning `#lab`'s script gives.
-          kui.reset(target)
-          kui.process(target)
-          kui.activate(target)
-        })
-      })
-    })()
-  </script>
-  <script>
-    // --- Directions: one shared chip, three attributes ---------------------------------------
-    //
-    // Same mechanism as `#vocabulary` above, pointed at a `.tw-chip` inside `.tw-stage`'s
-    // proportions instead of the photo frame — the target moves, so it needs the fixed box, not
-    // the photo's crop. `data-label` swaps the chip's own text so "to"/"from"/"compose" still
-    // reads on the thing actually moving, not just on the picker.
-    ;(function () {
-      var target = document.getElementById('directions-target')
-      var label = document.getElementById('directions-attr')
-      var chips = document.querySelectorAll('#directions .tw-vocab-chip')
-      if (!target || !label || !chips.length) return
-
-      chips.forEach(function (chip) {
-        chip.addEventListener('click', function () {
-          var fx = chip.getAttribute('data-fx')
-          chips.forEach(function (c) { c.setAttribute('aria-pressed', String(c === chip)) })
-          label.textContent = fx
-          target.textContent = chip.getAttribute('data-label') || chip.textContent
-          target.setAttribute('data-kui', fx)
-          var kui = window.__kui
-          if (!kui || typeof kui.reset !== 'function') return
-          kui.reset(target)
-          kui.process(target)
-          kui.activate(target)
-        })
-      })
-    })()
-  </script>
-  <script>
-    // --- Starting-style: one shared panel, nine entrances -------------------------------------
-    //
-    // These presets are manual by construction (see the comment on the `[data-open-toggle]`
-    // handler above): flipping `[data-open]` IS the activation, not an `animation-play-state`
-    // gate, so `activate()` here has nothing to release — it is still called, same as every
-    // picker on this page, because `reset()`+`process()` is the pair that guarantees a stale
-    // compile from a previous preset never lingers, and `activate()` is what that pair's own
-    // contract expects to follow it.
-    //
-    // Switching presets while the panel is open closes it first: an already-open panel sitting at
-    // rest has nothing to animate, so changing `data-kui` under it would silently do nothing until
-    // the next open/close — closing first means every chip click leads somewhere visible once you
-    // press Open.
-    ;(function () {
-      var wrap = document.getElementById('starting-target-wrap')
-      var panel = document.getElementById('starting-target')
-      var openBtn = wrap ? wrap.querySelector('[data-open-toggle]') : null
-      var label = document.getElementById('starting-attr')
-      var desc = document.getElementById('starting-target-desc')
-      var chips = document.querySelectorAll('#starting-style .tw-vocab-chip')
-      if (!panel || !label || !chips.length) return
-
-      chips.forEach(function (chip) {
-        chip.addEventListener('click', function () {
-          var fx = chip.getAttribute('data-fx')
-          chips.forEach(function (c) { c.setAttribute('aria-pressed', String(c === chip)) })
-          label.textContent = fx
-          if (desc) desc.textContent = chip.getAttribute('data-desc') || ''
-          if (panel.hasAttribute('data-open')) {
-            panel.removeAttribute('data-open')
-            if (openBtn) {
-              openBtn.setAttribute('aria-expanded', 'false')
-              openBtn.textContent = 'Open'
-            }
-          }
-          panel.setAttribute('data-kui', fx)
-          var kui = window.__kui
-          if (kui && typeof kui.reset === 'function') {
-            kui.reset(panel)
-            kui.process(panel)
-            kui.activate(panel)
-          }
-        })
-      })
-    })()
-  </script>
-  <script>
-    // --- Controls: one shared frame, five real controls --------------------------------------
-    //
-    // A focus/hover/click trigger has to fire on the real element, so the chips here don't replay
-    // a tween on a stand-in — they swap which `.tw-ctrl-panel` is visible. Every control already
-    // has its live `data-kui` from page load; toggling `hidden`-style visibility via a class
-    // doesn't detach the listeners the library bound at process time, so email/select/checkbox/
-    // range need nothing further. The cascade panel is the one exception: its four children are
-    // each an `on:enter` `tween-from`, gated the same way `#vocabulary`'s target is — switching to
-    // a panel that was never in the viewport (it was `display: none`) doesn't refire an observer
-    // that never fired at all, so replaying it needs the same explicit reset()+process()+
-    // activate() every other picker on this page uses, applied to each cascading child.
-    ;(function () {
-      var frame = document.getElementById('controls-target')
-      var label = document.getElementById('controls-attr')
-      var chips = document.querySelectorAll('#controls .tw-vocab-chip')
-      var panels = frame ? frame.querySelectorAll('.tw-ctrl-panel') : []
-      if (!frame || !label || !chips.length || !panels.length) return
-
-      chips.forEach(function (chip) {
-        chip.addEventListener('click', function () {
-          var panelId = chip.getAttribute('data-panel')
-          chips.forEach(function (c) { c.setAttribute('aria-pressed', String(c === chip)) })
-          label.textContent = chip.getAttribute('data-fx') || ''
-          panels.forEach(function (p) { p.classList.toggle('is-active', p.id === panelId) })
-
-          if (panelId === 'ctrl-cascade') {
-            var kui = window.__kui
-            if (!kui || typeof kui.reset !== 'function') return
-            var cascadePanel = document.getElementById('ctrl-cascade')
-            var fields = cascadePanel.querySelectorAll('[data-kui]')
-            fields.forEach(function (el) { kui.reset(el) })
-            fields.forEach(function (el) { kui.process(el) })
-            fields.forEach(function (el) { kui.activate(el) })
-          }
-        })
-      })
-    })()
-  </script>
   <script src="./replay.js"></script>
   <script src="./show-code.js"></script>
 </body>
-</html>

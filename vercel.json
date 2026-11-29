@@ -1,3 +1,10 @@
 {
-  "outputDirectory": "demo"
+  "outputDirectory": "demo",
+  "redirects": [
+    {
+      "source": "/tween-advanced.html",
+      "destination": "/tween.html",
+      "permanent": true
+    }
+  ]
 }

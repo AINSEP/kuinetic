@@ -34,8 +34,6 @@
   @media (min-width: 900px) { .demo-hero { grid-template-columns: 1.15fr 0.85fr; gap: 3rem; } }
   .demo-hero .hero-copy { max-width: 46rem; }
   .demo-hero h1 { font-size: clamp(2.25rem, 1.6rem + 2.6vw, 3.75rem); line-height: 1.02; letter-spacing: -0.03em; max-width: 20ch; }
-  .demo-hero .lede { margin-top: 1.25rem; max-width: 56ch; font-size: clamp(1.02rem, 0.3vw + 1rem, 1.15rem); line-height: 1.6; color: var(--muted); }
-  .demo-hero .lede code { font-size: 0.85em; padding: 0.15em 0.4em; border-radius: 4px; background: var(--surface); border: 1px solid var(--border); color: var(--fg); }
   .demo-hero-actions { margin-top: 2rem; display: flex; flex-wrap: wrap; align-items: center; gap: 1rem; }
 
   /* ---------- section heads (shared vocabulary, copied from three-d.html) ---------- */
@@ -168,7 +166,6 @@
     display: flex; flex-direction: column; gap: 0.85rem; align-items: flex-start;
   }
   @media (min-width: 720px) { .audio-bar { flex-direction: row; align-items: center; gap: 1.25rem; } }
-  .audio-bar p { color: var(--muted); font-size: 0.9rem; line-height: 1.55; max-width: 48ch; }
   /* 44px minimum, both axes — this is the one real control on the page and most of the traffic
      here is a thumb. */
   .audio-bar button { min-height: 44px; }
@@ -213,12 +210,6 @@
   .mic-optin button { min-height: 44px; }
 
   /* ---------- honest limits ---------- */
-  .limit-list { margin: 2rem 0 0; padding: 0; list-style: none; display: grid; gap: 1.1rem; }
-  @media (min-width: 900px) { .limit-list { grid-template-columns: repeat(2, 1fr); gap: 1.25rem 2rem; } }
-  .limit-list li { padding-top: 0.9rem; border-top: 1px solid var(--border); }
-  .limit-list h3 { font-size: 0.95rem; letter-spacing: -0.01em; }
-  .limit-list p { margin-top: 0.4rem; color: var(--muted); font-size: 0.9rem; line-height: 1.6; }
-  .limit-list code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.85em; color: var(--fg); }
 
   /* ---------- the load snippet ----------
      Every other showcase page needs one script tag. This one needs two and a registration call,
@@ -261,13 +252,8 @@
       <section class="demo-hero" data-od-id="hero">
         <div class="hero-copy">
           <p class="kicker" data-kui="split-chars stagger:60ms on:load">Advanced · Shaders &amp; Audio</p>
-          <p class="lab-badge">Experimental — outside the stability guarantees</p>
+          <p class="lab-badge">Experimental</p>
           <h1 data-kui="fade-up 700ms">The five things CSS could not do.</h1>
-          <p class="lede" data-kui="fade-up 700ms 90ms">
-            <code>src/advanced/</code> — one shared WebGL2 canvas running six fragment programs,
-            plus a Web-Audio driver that writes bass/mid/treble as custom properties anything
-            downstream can read.
-          </p>
           <div class="demo-hero-actions" data-kui="fade-up 700ms 160ms">
             <a href="#modes" class="btn btn-primary">See the modes</a>
             <a href="#limits" class="btn btn-accent" data-kui="shine-sweep">Read what it is not →</a>
@@ -290,45 +276,24 @@
       <!-- LOADING IT -->
       <section id="load" data-od-id="load">
         <div class="section-head">
-          <h2 data-kui="fade-up on:enter">Opt-in, but no longer wire-it-up-yourself</h2>
+          <h2 data-kui="fade-up on:enter">Load the advanced tier</h2>
         </div>
         <div class="load-snippet" data-kui="fade-up 700ms 190ms on:enter">
-<pre>&lt;!-- Script tags: either order, no JavaScript. This page loads exactly this. --&gt;
-&lt;script src="kuinetic.js"&gt;&lt;/script&gt;
+<pre>&lt;script src="kuinetic.js"&gt;&lt;/script&gt;
 &lt;script src="kuinetic.advanced.js"&gt;&lt;/script&gt;</pre>
         </div>
         <div class="load-snippet" data-kui="fade-up 700ms 240ms on:enter">
-<pre>// Bundler: still explicit, because importing must stay free of side effects.
-import { kuinetic } from 'kuinetic'
-import { registerAdvanced } from 'kuinetic/advanced'  // shaders, scene, camera, particles, cursor, audio
-
-const k = kuinetic({ observe: true })
-registerAdvanced(k)   // before start(), not after
-k.start()</pre>
         </div>
-        <p data-kui="fade-up 700ms 290ms on:enter">
-          Still opt-in: a page that never loads the second tag pays nothing for it, and core's
-          zero-dependency claims hold either way. What changed is that the two tags no longer have
-          to be one bundle. <code>registerAdvanced</code> used to gate on
-          <code>instanceof Registry</code> — class identity, not shape — so two separately-bundled
-          scripts each carrying their own copy of that class compared two different class objects
-          and threw on a perfectly valid animator. That check is duck-typed now.
-        </p>
       </section>
 
       <!-- THE MODES -->
       <section id="modes" data-od-id="modes">
         <div class="section-head">
-          <h2 data-kui="fade-up on:enter">One primitive, seven modes</h2>
-          <p data-kui="fade-up 700ms 60ms on:enter">
-            The five below all take a source image and transform it. Two more —
-            <code>gradient</code> and <code>logo</code> — generate a field from noise with no source
-            image at all, and do not have plates on this page yet.
-          </p>
+          <h2 data-kui="fade-up on:enter">Shader modes</h2>
         </div>
 
         <div class="matrix-group">
-          <p class="matrix-group-label">displace &amp; liquid — the two that bend the image</p>
+          <p class="matrix-group-label">displace &amp; liquid</p>
           <div class="gl-row" data-kui="cascade:90ms">
             <figure class="gl-plate" data-show-code>
               <img
@@ -350,7 +315,7 @@ k.start()</pre>
         </div>
 
         <div class="matrix-group">
-          <p class="matrix-group-label">fluid &amp; particles — the two that follow the pointer</p>
+          <p class="matrix-group-label">fluid &amp; particles</p>
           <div class="gl-row" data-kui="cascade:90ms">
             <figure class="gl-plate" data-show-code>
               <img
@@ -366,13 +331,13 @@ k.start()</pre>
                 alt="Abstract liquid-chrome face dissolving into pale blue splashes and tendrils, eyes closed and mouth open, against white"
                 data-kui="fluid-pointer strength:0.8 speed:1.4"
               />
-              <figcaption>data-kui="fluid-pointer strength:0.8 speed:1.4" — the preset, same program</figcaption>
+              <figcaption>data-kui="fluid-pointer strength:0.8 speed:1.4"</figcaption>
             </figure>
           </div>
         </div>
 
         <div class="matrix-group">
-          <p class="matrix-group-label">morph — the one that needs two images</p>
+          <p class="matrix-group-label">morph</p>
           <div class="gl-row">
             <figure class="gl-plate" data-show-code>
               <img
@@ -402,7 +367,7 @@ k.start()</pre>
       <!-- SCROLL-DRIVEN -->
       <section id="scroll-driven" data-od-id="scroll-driven">
         <div class="section-head">
-          <h2 data-kui="fade-up on:enter">Scroll drives the shader, through one custom property</h2>
+          <h2 data-kui="fade-up on:enter">Scroll-driven shaders</h2>
         </div>
 
         <!-- The driver. `scroll-progress` needs real height to measure against, so the track is
@@ -416,7 +381,7 @@ k.start()</pre>
                 alt="Glossy white face with black liquid tears dripping from closed eyes and parted lips down a pale surface"
                 data-kui="shaders mode:morph to:#scrub-b frequency:5 scrub:scroll"
               />
-              <figcaption>data-kui="shaders mode:morph to:#scrub-b frequency:5 scrub:scroll" — inside a div with data-kui="scroll-progress"</figcaption>
+              <figcaption>data-kui="shaders mode:morph to:#scrub-b frequency:5 scrub:scroll" — data-kui="scroll-progress"</figcaption>
             </figure>
           </div>
         </div>
@@ -450,7 +415,7 @@ k.start()</pre>
       <!-- AUDIO -->
       <section id="audio" data-od-id="audio">
         <div class="section-head">
-          <h2 data-kui="fade-up on:enter">Audio is a driver, not an effect</h2>
+          <h2 data-kui="fade-up on:enter">Audio-driven effects</h2>
         </div>
 
         <!-- The driver sits here, on the common ancestor of every consumer, and activates from the
@@ -466,7 +431,6 @@ k.start()</pre>
 
           <div class="audio-bar">
             <button type="button" class="btn btn-primary" data-audio-play aria-pressed="false">Play the test loop</button>
-            <p>8s test tone — bass pulse, mid tone, high-passed noise, each on its own tremolo.</p>
           </div>
 
           <div class="band-readout" aria-hidden="true">
@@ -483,7 +447,7 @@ k.start()</pre>
                 alt="Matte black face with a single streak of molten gold paint running from the forehead down past the lips and off the chin"
                 data-kui="shaders mode:liquid strength:0.4 speed:0.9 audio:bass"
               />
-              <figcaption>data-kui="shaders mode:liquid strength:0.4 speed:0.9 audio:bass" — wave depth doubles at a full band</figcaption>
+              <figcaption>data-kui="shaders mode:liquid strength:0.4 speed:0.9 audio:bass"</figcaption>
             </figure>
             <figure class="gl-plate" data-show-code>
               <div class="cam-stage" data-kui="camera-scene audio:bass depth:1200 mouse-tilt:off">
@@ -491,14 +455,14 @@ k.start()</pre>
                 <div class="cam-layer cam-layer-mid" data-kui="camera-layer z:-120">z:-120</div>
                 <div class="cam-layer cam-layer-near" data-kui="camera-layer z:160">z:160</div>
               </div>
-              <figcaption>data-kui="camera-scene audio:bass depth:1200 mouse-tilt:off" — CSS 3D, no WebGL</figcaption>
+              <figcaption>data-kui="camera-scene audio:bass depth:1200 mouse-tilt:off"</figcaption>
             </figure>
           </div>
         </div>
 
         <div class="mic-optin">
           <button type="button" class="btn btn-ghost" data-mic-start>Use my microphone instead</button>
-          <p><code>audio-source source:mic</code> — same driver, live stream, no <code>getUserMedia</code> until you press this.</p>
+          <p><code>audio-source source:mic</code></p>
         </div>
         <!-- A <template>, not a `hidden` div, and the distinction is the whole opt-in.
              `audio-source` defaults to `on:load`, and `hidden` does not stop the animator from
@@ -527,95 +491,9 @@ k.start()</pre>
         <div class="section-head">
           <h2 data-kui="fade-up on:enter">What this is not</h2>
           <p data-kui="fade-up 700ms 90ms on:enter">
-            Every item below is a real, current limit, not a caveat added for modesty. Most of them
-            are consequences of the one design decision that makes this tier cheap: a single fixed
-            canvas shared by every instance on the page.
+            Shader modes need WebGL2.
           </p>
         </div>
-        <ul class="limit-list" data-kui="cascade:80ms">
-          <li>
-            <h3><code>liquid</code> and <code>fluid</code> are not fluid simulation</h3>
-            <p>
-              Both are noise-driven UV offsets sampled from one still image. Nothing is advected,
-              nothing conserves mass, and there is no solver. They look like moving water because
-              water was photographed, not because water is being computed.
-            </p>
-          </li>
-          <li>
-            <h3>The shader paints over the element, at <code>z-index: 1</code></h3>
-            <p>
-              One fixed full-viewport canvas, scissored to each element's rect. The default used to
-              be <code>9999</code>, which put the replica over the page's own modals; at
-              <code>1</code> anything positioned above it — this page's code panel, the header —
-              composites correctly. <code>--kui-shader-z</code> moves it, page-wide, and is read
-              once when the canvas is created.
-            </p>
-            <p>
-              What a single canvas still cannot reproduce is per-element stacking. Un-positioned
-              content that overlaps a shader element is painted under the replica, because the
-              canvas is one layer for the whole document rather than a layer per element. A shader
-              cannot sit <em>behind</em> its own page content.
-            </p>
-          </li>
-          <li>
-            <h3>There is no amount knob on the audio response</h3>
-            <p>
-              A band is a gain of 1 to 2 on the amplitude a program already had — silence is exactly
-              1.0, a full band is double, and nothing in between is adjustable.
-              <code>camera-scene</code>'s push is a fixed tenth of its <code>depth</code>. A subtler
-              or stronger response is a parameter this code does not have.
-            </p>
-          </li>
-          <li>
-            <h3>Only two consumers read audio</h3>
-            <p>
-              <code>shaders</code> and <code>camera-scene</code>. Nothing in the main catalog reads
-              a band, because presets that depended on a driver which does not ship would be dead
-              weight in the shipped CSS.
-            </p>
-          </li>
-          <li>
-            <h3>Reduced motion turns all of it off</h3>
-            <p>
-              Every <code>prepare</code> here returns an inert instance under
-              <code>prefers-reduced-motion</code>, so you get the plain image and the plain layers.
-              A 1&nbsp;ms GPU loop is not a reduction for someone on constrained hardware, so these
-              declare <code>reducedMotion: 'disable'</code> rather than shortening.
-            </p>
-          </li>
-          <li>
-            <h3>A cross-origin track feeds silence</h3>
-            <p>
-              <code>createMediaElementSource</code> on a tainted media element hands the analyser
-              zeroes with no error. The loop on this page is same-origin for that reason, and it is
-              a browser rule the driver cannot work around.
-            </p>
-          </li>
-          <li>
-            <h3>No per-instance frame budget</h3>
-            <p>
-              Every instance draws inside one shared <code>requestAnimationFrame</code> loop. Draw
-              errors are isolated — one instance throwing does not stop the others — but a merely
-              <em>slow</em> instance has no circuit breaker and costs the whole page its frame.
-            </p>
-          </li>
-          <li>
-            <h3>Shipped, but opt-in and outside the guarantees</h3>
-            <p>
-              <code>src/advanced/</code> now ships: <code>package.json</code>'s exports map names
-              <code>./advanced</code>, <code>dist/</code> carries it, and this page loads the real
-              <code>kuinetic.advanced.js</code> tier bundle rather than a hand-built one. What has
-              not changed is that it stays out of <code>src/index.ts</code>, so a page that never
-              asks for it pays nothing.
-            </p>
-            <p>
-              Read "experimental" literally. Parameter names, preset names and module boundaries
-              here can change without a major version bump, and none of core's CSS-first,
-              zero-dependency claims describe this tier — every module is JavaScript and
-              the shader modes need WebGL2.
-            </p>
-          </li>
-        </ul>
       </section>
 
     </div>

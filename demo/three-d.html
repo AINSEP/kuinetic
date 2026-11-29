@@ -34,8 +34,6 @@
   @media (min-width: 900px) { .demo-hero { grid-template-columns: 1.15fr 0.85fr; gap: 3rem; } }
   .demo-hero .hero-copy { max-width: 46rem; }
   .demo-hero h1 { font-size: clamp(2.25rem, 1.6rem + 2.6vw, 3.75rem); line-height: 1.02; letter-spacing: -0.03em; max-width: 20ch; }
-  .demo-hero .lede { margin-top: 1.25rem; max-width: 56ch; font-size: clamp(1.02rem, 0.3vw + 1rem, 1.15rem); line-height: 1.6; color: var(--muted); }
-  .demo-hero .lede code { font-size: 0.85em; padding: 0.15em 0.4em; border-radius: 4px; background: var(--surface); border: 1px solid var(--border); color: var(--fg); }
   .demo-hero-actions { margin-top: 2rem; display: flex; flex-wrap: wrap; align-items: center; gap: 1rem; }
   .demo-hero .hero-media {
     overflow: clip; border-radius: 12px; border: 1px solid var(--border);
@@ -45,7 +43,6 @@
 
   /* ---------- section heads ---------- */
   .section-head h2 { font-size: clamp(1.5rem, 1vw + 1.2rem, 1.85rem); letter-spacing: -0.02em; max-width: 30ch; }
-  .section-head p { margin-top: 0.6rem; color: var(--muted); max-width: 58ch; line-height: 1.6; }
 
   /* ---------- matrix groups ---------- */
   .matrix-group { margin-top: 2.5rem; }
@@ -110,12 +107,6 @@
         <div class="hero-copy">
           <p class="kicker" data-kui="split-chars stagger:60ms on:load">CSS Animations · 3D &amp; Perspective</p>
           <h1 data-kui="fade-up 700ms">Real depth, from one attribute.</h1>
-          <p class="lede" data-kui="fade-up 700ms 90ms">
-            Catalog section <code>N</code> — six names that rotate an element in 3D space rather
-            than faking it with a 2D squash. Every keyframe here writes the <code>perspective()</code>
-            transform function onto the element that is actually turning, not the CSS
-            <code>perspective</code> property on some ancestor that never touches it.
-          </p>
           <div class="demo-hero-actions" data-kui="fade-up 700ms 160ms">
             <a href="#three-d" class="btn btn-primary">Scroll the effects</a>
             <a href="./docs.html?doc=catalog" class="btn btn-accent" data-kui="shine-sweep">Read the catalog docs →</a>
@@ -134,26 +125,14 @@
       <section id="three-d" data-od-id="three-d">
         <div class="section-head">
           <h2 data-kui="fade-up on:enter">N — 3D &amp; perspective</h2>
-          <p data-kui="fade-up 700ms 90ms on:enter">
-            Six names ship in this section. Two already appear elsewhere in the showcase —
-            <code>flip-card</code> is the front-and-back card in the homepage hero, and
-            <code>card-flip-y</code> is the entrance beside it — so this page covers the four that
-            don't: <code>card-flip-x</code>, <code>cube-rotate</code>, <code>book-page-turn</code>,
-            and <code>fold-panel</code>.
-          </p>
         </div>
 
         <div class="matrix-group">
           <p class="matrix-group-label">card-flip-x — perspective, compared</p>
-          <p style="margin: 0 0 0.85rem; color: var(--muted); max-width: 58ch; line-height: 1.6;">
-            Same rotation, two depths. <code>perspective:</code> sets how close the vanishing point
-            sits — a smaller value exaggerates the foreshortening instead of doing nothing, which is
-            what it did before today's fix.
-          </p>
           <div class="demo-grid" data-kui="cascade:90ms">
             <figure class="demo-card" data-show-code>
               <img src="./assets/futurism/asian-white-visor.jpg" alt="Portrait in a glossy white helmet visor lit from within by pink light, long pale hair falling past a structured white collar" loading="lazy" data-kui="card-flip-x 900ms on:enter" />
-              <figcaption>data-kui="card-flip-x 900ms on:enter" — default perspective, 1200px</figcaption>
+              <figcaption>data-kui="card-flip-x 900ms on:enter"</figcaption>
             </figure>
             <figure class="demo-card" data-show-code>
               <img src="./assets/futurism/red-fashion.jpg" alt="Portrait in a glossy deep-red helmet visor with a swept dark center part, drop earrings and a lip piercing" loading="lazy" data-kui="card-flip-x 900ms perspective:600px on:enter" />
@@ -167,15 +146,15 @@
           <div class="demo-grid" data-kui="cascade:90ms">
             <figure class="demo-card" data-show-code>
               <img src="./assets/spotted-shirt.jpg" alt="Street portrait of a man in a cream-and-navy swirl-patterned turtleneck sweater" loading="lazy" data-kui="cube-rotate 900ms on:enter" />
-              <figcaption>data-kui="cube-rotate 900ms on:enter" — angle:90deg by preset default</figcaption>
+              <figcaption>data-kui="cube-rotate 900ms on:enter"</figcaption>
             </figure>
             <figure class="demo-card" data-show-code>
               <img src="./assets/vase-dress.jpg" alt="Portrait in a strapless gown painted with gold-lined cubist faces, styled beside a matching vase and easel canvas" loading="lazy" data-kui="book-page-turn on:enter" />
-              <figcaption>data-kui="book-page-turn on:enter" — angle and duration both come from the preset</figcaption>
+              <figcaption>data-kui="book-page-turn on:enter"</figcaption>
             </figure>
             <figure class="demo-card" data-show-code>
               <img src="./assets/modeling/stripe-suit.jpg" alt="Portrait in a sharp-shouldered white pinstripe suit, cinched waist sash and white gloves" loading="lazy" data-kui="fold-panel 900ms on:enter" />
-              <figcaption>data-kui="fold-panel 900ms on:enter" — hinged from the top edge, not the center</figcaption>
+              <figcaption>data-kui="fold-panel 900ms on:enter"</figcaption>
             </figure>
           </div>
         </div>

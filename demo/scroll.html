@@ -219,7 +219,6 @@
     font-size: 0.75rem; color: var(--muted); line-height: 1.5;
   }
   .showcase-copy h2 { font-size: clamp(1.4rem, 1vw + 1.15rem, 1.95rem); letter-spacing: -0.02em; max-width: 20ch; }
-  .showcase-copy > p { margin-top: 0.7rem; color: var(--muted); line-height: 1.65; max-width: 44ch; }
   /* The gaps between beats are what give the pinned image its scroll distance. They are wider than
      they look like they should be on purpose: each beat used to carry a four-line paragraph, and
      cutting those to a single line took roughly sixteen lines of height out of this column — which
@@ -283,7 +282,6 @@
   .matrix-group-label::after {
     content: ''; flex: 1; height: 1px; background: var(--border);
   }
-  .matrix-group-note { margin: -0.4rem 0 0.85rem; font-size: 0.85rem; color: var(--muted); line-height: 1.6; max-width: 60ch; }
 
   /* ---------- chrome ----------
      The nav stays put. It was tried two ways first: hidden past the first screen, then
@@ -823,14 +821,12 @@
     font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.7rem;
     letter-spacing: 0.1em; text-transform: uppercase; color: var(--fg);
   }
-  .pin-until-aside h4 { font-size: 1.3rem; letter-spacing: -0.015em; line-height: 1.2; }
   /* `:not(.kui-contract)` because the contract bar is also a `<p>` in here, and this selector and
      `main .kui-contract` are both 0-1-1 — a specificity tie the later one wins, and this one is
      later. The bar was therefore rendering at 0.92rem in `--muted` grey inside a black bar sized
      for 0.76rem white, which is why it read as bigger and duller than the identical bar above it.
      Excluding it here rather than raising the component's specificity keeps the exception where
      the conflict is. */
-  .pin-until-aside p:not(.kui-contract) { margin-top: 0.6rem; color: var(--muted); line-height: 1.6; font-size: 0.92rem; }
   /* The data-kui line and its "Show code" chip are one `.kui-contract` now. They were previously a
      bordered code strip with a full-width button welded to its underside: two stacked boxes, each
      the full width of the aside, together taller and heavier than the heading above them. Joined
@@ -1596,28 +1592,26 @@
           </figure>
 
           <div class="showcase-copy">
-            <p class="kicker">Reference</p>
-            <h2 id="showcase-title" data-kui="text-reveal-up 700ms">A hero gets one job: make you stop.</h2>
-            <p>Four decisions are doing the work. Give the frame a column of its own and it stays pinned while they scroll past it.</p>
+            <h2 id="showcase-title" data-kui="text-reveal-up 700ms">Pinned showcase</h2>
 
             <div class="showcase-beat" data-kui="fade-up distance:12px timeline:view">
               <span class="beat-num">01</span>
-              <h3>It spends everything on one image</h3>
+              <h3>Image</h3>
             </div>
 
             <div class="showcase-beat" data-kui="fade-up distance:12px timeline:view">
               <span class="beat-num">02</span>
-              <h3>The type ranks itself</h3>
+              <h3>Type</h3>
             </div>
 
             <div class="showcase-beat" data-kui="fade-up distance:12px timeline:view">
               <span class="beat-num">03</span>
-              <h3>Contrast is protected, not assumed</h3>
+              <h3>Contrast</h3>
             </div>
 
             <div class="showcase-beat" data-kui="fade-up distance:12px timeline:view">
               <span class="beat-num">04</span>
-              <h3>One next step, stated twice</h3>
+              <h3>Next step</h3>
             </div>
           </div>
         </div>
@@ -1776,7 +1770,6 @@
           <!-- Pinned rotate. The card is held on screen for 200vh and unwinds a half turn while
                it sits there, so the rotation has real distance to happen over instead of the
                second or two an unpinned card spends crossing the viewport. -->
-          <p class="matrix-group-note" style="margin-top:2.5rem;">parallax-rotate, pinned — half a turn unwound across a 200vh hold.</p>
           <div class="rotate-stage">
             <!-- Two elements, two attributes: the stage is what gets pinned and the card is what
                  turns. See `.rotate-pin-stage` in the stylesheet for why they cannot be the same
@@ -1853,12 +1846,12 @@
                 </div>
                 <div class="pin-copy">
                   <ul class="mechanics-list" data-kui="cascade:90ms">
-                    <li data-kui="fade-up distance:14px timeline:pin"><strong>Pinning (4)</strong> — <code>pin-section</code>, <code>pin-until</code>, <code>pin-spacer</code>, <code>stacking-cards</code></li>
-                    <li data-kui="fade-up distance:14px timeline:pin"><strong>Scrollytelling (1)</strong> — a stepped narrative synced to one pinned scroll</li>
-                    <li data-kui="fade-up distance:14px timeline:pin"><strong>Horizontal travel (1)</strong> — vertical scroll drives horizontal motion</li>
-                    <li data-kui="fade-up distance:14px timeline:pin"><strong>Media scrub (1)</strong> — a frame sequence scrubbed by scroll position</li>
-                    <li data-kui="fade-up distance:14px timeline:pin"><strong>Navigation (1)</strong> — <code>scroll-spy</code> highlights the active section in the nav</li>
-                    <li data-kui="fade-up distance:14px timeline:pin"><strong>Native CSS passthroughs (2)</strong> — <code>scroll-snap-x</code>/<code>-y</code>, set once, no scroll listener</li>
+                    <li data-kui="fade-up distance:14px timeline:pin"><strong>Pinning</strong></li>
+                    <li data-kui="fade-up distance:14px timeline:pin"><strong>Scrollytelling</strong></li>
+                    <li data-kui="fade-up distance:14px timeline:pin"><strong>Horizontal travel</strong></li>
+                    <li data-kui="fade-up distance:14px timeline:pin"><strong>Media scrub</strong></li>
+                    <li data-kui="fade-up distance:14px timeline:pin"><strong>Navigation</strong></li>
+                    <li data-kui="fade-up distance:14px timeline:pin"><strong>Native CSS passthroughs</strong></li>
                   </ul>
                 </div>
               </div>
@@ -1874,8 +1867,6 @@
           <div class="pin-until-layout" id="pin-until-demo">
             <aside class="pin-until-aside" data-kui="pin-until offset-top:6rem above:lg">
               <p class="kicker">pin-until</p>
-              <h4>Three stops, one scroll.</h4>
-              <p>Sticks while the list beside it scrolls.</p>
               <p class="kui-contract"><code>data-kui="pin-until offset-top:6rem above:lg"</code><button type="button" class="kui-show-code-toggle" data-show-code-target="pin-until-demo">Show code</button></p>
             </aside>
             <div class="pin-until-content">
@@ -1965,10 +1956,10 @@
               <div class="story-copy">
                 <p class="kicker">One page, four stops</p>
                 <ol class="story-lines">
-                  <li>One — the hero spends everything on a single promise.</li>
-                  <li>Two — then it explains itself, once.</li>
-                  <li>Three — then it says what it stands for.</li>
-                  <li>Four — then it shows you who is behind it.</li>
+                  <li>Hero</li>
+                  <li>Summary</li>
+                  <li>Mission</li>
+                  <li>Team</li>
                 </ol>
                 <!-- `.kui-step-track` opts these four into the library's shipped segment styling.
                      The same `target:` marks them and the copy lines; only these asked to be

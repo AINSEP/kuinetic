@@ -76,8 +76,6 @@
     font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.72rem;
     letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); margin-bottom: 0.85rem;
   }
-  .note { margin-top: 0.5rem; color: var(--muted); font-size: 0.88rem; line-height: 1.6; max-width: 60ch; }
-  .note code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.92em; }
 
   /* ---------- demo grid / cards (identical vocabulary to reveals.html) ---------- */
   .demo-grid { margin-top: 2.5rem; display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 1.25rem; }
@@ -301,15 +299,15 @@
         <div class="hero-media hero-media-stats">
           <div class="hero-stat" data-kui="lift" tabindex="0">
             <b data-kui="count-up 1800ms on:load to:2450">0</b>
-            <span class="hero-stat-label">data-kui="count-up" · card: "lift" — hover or Tab</span>
+            <span class="hero-stat-label">data-kui="count-up" · card: "lift"</span>
           </div>
           <div class="hero-stat" data-kui="shine-sweep" tabindex="0">
             <b data-kui="count-currency 1800ms 140ms on:load to:4820 decimals:0">0</b>
-            <span class="hero-stat-label">data-kui="count-currency" · card: "shine-sweep" — hover or Tab</span>
+            <span class="hero-stat-label">data-kui="count-currency" · card: "shine-sweep"</span>
           </div>
           <div class="hero-stat" data-kui="icon-wiggle" tabindex="0">
             <b data-kui="count-compact 1800ms 280ms on:load to:128400">0</b>
-            <span class="hero-stat-label">data-kui="count-compact" · card: "icon-wiggle" — hover or Tab</span>
+            <span class="hero-stat-label">data-kui="count-compact" · card: "icon-wiggle"</span>
           </div>
           <div class="hero-stat">
             <b data-kui="count-percent 1800ms 420ms on:load to:0.94">0</b>
@@ -325,8 +323,7 @@
         </div>
 
         <div class="matrix-group">
-          <p class="matrix-group-label">Counters — 6</p>
-          <p class="note">Scroll each card into view to trigger its count.</p>
+          <p class="matrix-group-label">Counters</p>
           <div class="demo-grid" data-kui="cascade:80ms">
             <div class="demo-card" data-show-code>
               <div class="stat-body"><b data-kui="count-up 1800ms to:2450">0</b></div>
@@ -356,7 +353,7 @@
         </div>
 
         <div class="matrix-group">
-          <p class="matrix-group-label">Live formatting — 1</p>
+          <p class="matrix-group-label">Live formatting</p>
           <div class="demo-grid demo-grid--paper demo-grid--single">
             <div class="demo-card" data-show-code>
               <div class="stat-body number-body">
@@ -372,7 +369,7 @@
         </div>
 
         <div class="matrix-group">
-          <p class="matrix-group-label">Rings, gauges &amp; sweeps — 4</p>
+          <p class="matrix-group-label">Rings, gauges &amp; sweeps</p>
           <div class="demo-grid demo-grid--paper" data-kui="cascade:100ms">
             <div class="demo-card" data-show-code>
               <div class="meter-body">
@@ -437,7 +434,7 @@
         </div>
 
         <div class="matrix-group">
-          <p class="matrix-group-label">Bars, segments &amp; ratings — 3</p>
+          <p class="matrix-group-label">Bars, segments &amp; ratings</p>
           <div class="demo-grid demo-grid--paper" data-kui="cascade:100ms">
             <div class="demo-card" data-show-code>
               <div class="meter-body" style="flex-direction: column; align-items: stretch;">
@@ -457,7 +454,7 @@
                   <i data-kui="progress-segments 350ms"></i>
                 </div>
               </div>
-              <p class="demo-card-caption">data-kui="progress-segments" (staggered)</p>
+              <p class="demo-card-caption">data-kui="progress-segments"</p>
             </div>
             <div class="demo-card" data-show-code>
               <div class="meter-body">
@@ -466,13 +463,13 @@
                   <span class="filled" aria-hidden="true" data-kui="star-rating-fill 900ms">★★★★★</span>
                 </div>
               </div>
-              <p class="demo-card-caption">data-kui="star-rating-fill" — 70%</p>
+              <p class="demo-card-caption">data-kui="star-rating-fill"</p>
             </div>
           </div>
         </div>
 
         <div class="matrix-group">
-          <p class="matrix-group-label">Charts — 3</p>
+          <p class="matrix-group-label">Charts</p>
           <div class="demo-grid demo-grid--paper">
             <div class="demo-card" data-show-code>
               <div class="meter-body" style="flex-direction: column; align-items: stretch;">
@@ -526,11 +523,11 @@
         </div>
 
         <div class="matrix-group">
-          <p class="matrix-group-label">Buttons — 5</p>
+          <p class="matrix-group-label">Buttons</p>
           <div class="demo-grid">
             <div class="demo-card" data-show-code>
               <div class="fx-body"><button class="fx-btn" data-kui="lift">Lift</button></div>
-              <p class="demo-card-caption">data-kui="lift" — hover or Tab</p>
+              <p class="demo-card-caption">data-kui="lift"</p>
             </div>
             <div class="demo-card" data-show-code>
               <div class="fx-body"><button class="fx-btn" data-kui="lift-shadow">Lift + shadow</button></div>
@@ -538,7 +535,7 @@
             </div>
             <div class="demo-card" data-show-code>
               <div class="fx-body"><button class="fx-btn" data-kui="magnetic">Magnetic</button></div>
-              <p class="demo-card-caption">data-kui="magnetic" — move close</p>
+              <p class="demo-card-caption">data-kui="magnetic"</p>
             </div>
             <div class="demo-card" data-show-code>
               <div class="fx-body"><button class="fx-btn" data-kui="shine-sweep">Shine sweep</button></div>
@@ -552,7 +549,7 @@
         </div>
 
         <div class="matrix-group">
-          <p class="matrix-group-label">Borders — 3</p>
+          <p class="matrix-group-label">Borders</p>
           <div class="demo-grid">
             <div class="demo-card" data-show-code>
               <div class="fx-body"><button class="fx-btn" data-kui="border-draw">Border draw</button></div>
@@ -570,17 +567,17 @@
         </div>
 
         <div class="matrix-group">
-          <p class="matrix-group-label">Composition — 1</p>
+          <p class="matrix-group-label">Composition</p>
           <div class="demo-grid">
             <div class="demo-card" data-show-code>
               <div class="fx-body"><button class="fx-btn" data-kui="lift, border-glow color:#4f46e5">Lift + glow</button></div>
-              <p class="demo-card-caption">data-kui="lift, border-glow color:#4f46e5" — two presets, one eased merge</p>
+              <p class="demo-card-caption">data-kui="lift, border-glow color:#4f46e5"</p>
             </div>
           </div>
         </div>
 
         <div class="matrix-group">
-          <p class="matrix-group-label">Links — 2</p>
+          <p class="matrix-group-label">Links</p>
           <div class="demo-grid">
             <div class="demo-card" data-show-code>
               <div class="fx-body"><a href="#" class="fx-link" data-kui="underline-slide">underline-slide</a></div>
@@ -594,7 +591,7 @@
         </div>
 
         <div class="matrix-group">
-          <p class="matrix-group-label">Icons — 3</p>
+          <p class="matrix-group-label">Icons</p>
           <div class="demo-grid">
             <div class="demo-card" data-show-code>
               <div class="fx-body"><button class="icon-btn" data-kui="icon-wiggle" aria-label="icon-wiggle">⚑</button></div>
@@ -612,8 +609,7 @@
         </div>
 
         <div class="matrix-group">
-          <p class="matrix-group-label">Card tilt — 2</p>
-          <p class="note">Move the pointer over each card, or Tab to it.</p>
+          <p class="matrix-group-label">Card tilt</p>
           <div class="demo-grid" data-kui="cascade:120ms">
             <figure class="demo-card" data-kui="tilt-3d" tabindex="0" data-show-code>
               <img src="./assets/dark-premium/dark-02.jpg" alt="The Lunetra site hero — a woman in silhouette against deep blue light beside the Lunetra wordmark" loading="lazy" />
@@ -631,7 +627,7 @@
         </div>
 
         <div class="matrix-group" id="colour-demo">
-          <p class="matrix-group-label">Colour — 1</p>
+          <p class="matrix-group-label">Colour</p>
           <p class="kui-contract"><code>data-kui="tween background-color:#e4f222 color:#000000 400ms on:hover/unhover"</code><button type="button" class="kui-show-code-toggle" data-show-code-target="colour-demo">Show code</button></p>
           <div class="colour-set">
             <div class="colour-tile" tabindex="0" data-kui="tween background-color:#e4f222 color:#000000 400ms on:hover/unhover">Ink</div>
@@ -642,8 +638,7 @@
         </div>
 
         <div class="matrix-group">
-          <p class="matrix-group-label">Cursor — 5</p>
-          <p class="note">Each zone spawns its own follower — move the pointer across, or Tab in.</p>
+          <p class="matrix-group-label">Cursor</p>
           <div class="demo-grid">
             <div class="cursor-zone" data-kui="cursor-follow" tabindex="0" data-show-code>cursor-follow</div>
             <div class="cursor-zone" data-kui="cursor-lag" tabindex="0" data-show-code>cursor-lag</div>

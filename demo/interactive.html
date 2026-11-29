@@ -55,7 +55,6 @@
 
   /* ---------- section heads ---------- */
   .section-head h2 { font-size: clamp(1.5rem, 1vw + 1.2rem, 1.85rem); letter-spacing: -0.02em; max-width: 26ch; }
-  .section-head p { margin-top: 0.6rem; color: var(--muted); max-width: 54ch; line-height: 1.6; }
   /* Same drag affordance as .gesture-chip below — the library only writes the translate
      channel and a data-kui-dragging flag, cursor/touch-action is always the page's job. */
   .section-head [data-kui='rubber-band'] { touch-action: none; cursor: grab; }
@@ -512,7 +511,6 @@
   .morph-detail h3 { margin: 0; font-size: clamp(1.15rem, 1rem + 1.5vw, 2.1rem); line-height: 1.05; letter-spacing: -0.03em; }
 
   /* ---------- no hover: what each pointer effect does on a touchscreen ---------- */
-  .needs-mouse { display: none; }
   @media (hover: none), (pointer: coarse) {
     /* A tap gives focus but not :focus-visible, so the tap has to be named here. */
     .preview-word:focus { --kui-anchored-preview-shown: 1; }
@@ -520,7 +518,6 @@
     /* No pointer to follow: the trail's pictures sit in a row instead. */
     .trail-sources { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.75rem; margin-top: 1.5rem; }
     .trail-sources img { display: block; width: 100%; aspect-ratio: 3 / 4; object-fit: cover; object-position: top; border-radius: 8px; }
-    .needs-mouse { display: inline; }
   }
 </style>
 </head>
@@ -586,7 +583,7 @@
         </div>
 
         <div class="matrix-group">
-          <p class="matrix-group-label">Draggable · momentum — 2</p>
+          <p class="matrix-group-label">Draggable · momentum</p>
           <div class="gesture-grid">
             <figure class="gesture-arena" data-show-code>
               <div class="gesture-stage">
@@ -596,7 +593,7 @@
                   </div>
                 </div>
               </div>
-              <figcaption>data-kui="drag-inertia" — flick and release</figcaption>
+              <figcaption>data-kui="drag-inertia"</figcaption>
             </figure>
             <figure class="gesture-arena" data-show-code>
               <div class="gesture-stage">
@@ -606,13 +603,13 @@
                   </div>
                 </div>
               </div>
-              <figcaption>data-kui="throwable" — flick it away</figcaption>
+              <figcaption>data-kui="throwable"</figcaption>
             </figure>
           </div>
         </div>
 
         <div class="matrix-group">
-          <p class="matrix-group-label">Draggable · return springs — 3</p>
+          <p class="matrix-group-label">Draggable · return springs</p>
           <div class="gesture-grid">
             <figure class="gesture-arena" data-show-code>
               <div class="gesture-stage">
@@ -622,7 +619,7 @@
                   </div>
                 </div>
               </div>
-              <figcaption>data-kui="elastic-pull" — soft snap back</figcaption>
+              <figcaption>data-kui="elastic-pull"</figcaption>
             </figure>
             <figure class="gesture-arena" data-show-code>
               <div class="gesture-stage">
@@ -632,7 +629,7 @@
                   </div>
                 </div>
               </div>
-              <figcaption>data-kui="rubber-band" — wider give</figcaption>
+              <figcaption>data-kui="rubber-band"</figcaption>
             </figure>
             <figure class="gesture-arena" data-show-code>
               <div class="gesture-stage">
@@ -642,13 +639,13 @@
                   </div>
                 </div>
               </div>
-              <figcaption>data-kui="snap-back" — stiff spring</figcaption>
+              <figcaption>data-kui="snap-back"</figcaption>
             </figure>
           </div>
         </div>
 
         <div class="matrix-group">
-          <p class="matrix-group-label">Draggable · axis — 3</p>
+          <p class="matrix-group-label">Draggable · axis</p>
           <div class="gesture-grid">
             <figure class="gesture-arena" data-show-code>
               <div class="gesture-stage">
@@ -658,7 +655,7 @@
                   </div>
                 </div>
               </div>
-              <figcaption>data-kui="drag" — drag it anywhere</figcaption>
+              <figcaption>data-kui="drag"</figcaption>
             </figure>
             <figure class="gesture-arena" data-show-code>
               <div class="gesture-stage">
@@ -668,7 +665,7 @@
                   </div>
                 </div>
               </div>
-              <figcaption>data-kui="drag-x" — horizontal only</figcaption>
+              <figcaption>data-kui="drag-x"</figcaption>
             </figure>
             <figure class="gesture-arena" data-show-code>
               <div class="gesture-stage">
@@ -678,13 +675,13 @@
                   </div>
                 </div>
               </div>
-              <figcaption>data-kui="drag-y" — vertical only</figcaption>
+              <figcaption>data-kui="drag-y"</figcaption>
             </figure>
           </div>
         </div>
 
         <div class="matrix-group">
-          <p class="matrix-group-label">Swipeable — 2</p>
+          <p class="matrix-group-label">Swipeable</p>
           <div class="gesture-grid">
             <figure class="gesture-arena" data-show-code>
               <div class="gesture-stage">
@@ -694,7 +691,7 @@
                   </div>
                 </div>
               </div>
-              <figcaption>data-kui="swipe" — swipe any direction</figcaption>
+              <figcaption>data-kui="swipe"</figcaption>
             </figure>
             <figure class="gesture-arena" data-show-code>
               <div class="gesture-stage">
@@ -704,13 +701,13 @@
                   </div>
                 </div>
               </div>
-              <figcaption>data-kui="swipe-x" — left or right only</figcaption>
+              <figcaption>data-kui="swipe-x"</figcaption>
             </figure>
           </div>
         </div>
 
         <div class="matrix-group">
-          <p class="matrix-group-label">Swipe actions — 1</p>
+          <p class="matrix-group-label">Swipe actions</p>
           <div class="matrix-group-controls">
             <button type="button" class="kui-show-code-toggle" data-show-code-target="swipe-list">Show code</button>
           </div>
@@ -731,7 +728,7 @@
         </div>
 
         <div class="matrix-group">
-          <p class="matrix-group-label">Pressable — 1</p>
+          <p class="matrix-group-label">Pressable</p>
           <div class="gesture-grid">
             <figure class="gesture-arena" data-show-code>
               <div class="gesture-stage">
@@ -741,13 +738,13 @@
                   </div>
                 </div>
               </div>
-              <figcaption>data-kui="long-press" — press and hold</figcaption>
+              <figcaption>data-kui="long-press"</figcaption>
             </figure>
           </div>
         </div>
 
         <div class="matrix-group">
-          <p class="matrix-group-label">Magnetic — 2</p>
+          <p class="matrix-group-label">Magnetic</p>
           <div class="gesture-grid">
             <figure class="gesture-arena" data-show-code>
               <div class="gesture-stage">
@@ -757,7 +754,7 @@
                   </div>
                 </div>
               </div>
-              <figcaption>data-kui="magnetic" — move your pointer near</figcaption>
+              <figcaption>data-kui="magnetic"</figcaption>
             </figure>
             <figure class="gesture-arena" data-show-code>
               <div class="gesture-stage">
@@ -767,7 +764,7 @@
                   </div>
                 </div>
               </div>
-              <figcaption>data-kui="magnetic-snap" — stronger pull</figcaption>
+              <figcaption>data-kui="magnetic-snap"</figcaption>
             </figure>
           </div>
         </div>
@@ -781,7 +778,7 @@
         </div>
 
         <div class="matrix-group">
-          <p class="matrix-group-label">flip-filter — 1</p>
+          <p class="matrix-group-label">flip-filter</p>
           <div class="matrix-group-controls" id="filter-controls">
             <button type="button" data-filter="all" class="is-active">All</button>
             <button type="button" data-filter="classic">Classic</button>
@@ -801,8 +798,7 @@
         </div>
 
         <div class="matrix-group">
-          <p class="matrix-group-label">flip-reorder — 1</p>
-          <p style="margin-top:-0.4rem; margin-bottom:1rem; color:var(--muted); font-size:0.85rem;">Click any card — it jumps to the front and the rest reflow around it.</p>
+          <p class="matrix-group-label">flip-reorder</p>
           <div class="matrix-group-controls">
             <button type="button" class="kui-show-code-toggle" data-show-code-target="reorder-grid">Show code</button>
           </div>
@@ -815,7 +811,7 @@
         </div>
 
         <div class="matrix-group">
-          <p class="matrix-group-label">flip-reorder leave: — 1</p>
+          <p class="matrix-group-label">flip-reorder leave:</p>
           <div class="matrix-group-controls">
             <button type="button" id="leave-restore">Bring them back</button>
             <button type="button" class="kui-show-code-toggle" data-show-code-target="leave-list">Show code</button>
@@ -831,7 +827,7 @@
         </div>
 
         <div class="matrix-group">
-          <p class="matrix-group-label">flip-sort — 1</p>
+          <p class="matrix-group-label">flip-sort</p>
           <div class="matrix-group-controls">
             <button type="button" id="sort-asc">Sort ascending</button>
             <button type="button" id="sort-desc">Sort descending</button>
@@ -850,7 +846,7 @@
         </div>
 
         <div class="matrix-group">
-          <p class="matrix-group-label">flip-shuffle — 1</p>
+          <p class="matrix-group-label">flip-shuffle</p>
           <div class="matrix-group-controls" id="shuffle-controls">
             <button type="button" id="shuffle-btn">Shuffle order</button>
             <button type="button" data-filter="all" class="is-active">All</button>
@@ -867,7 +863,7 @@
         </div>
 
         <div class="matrix-group">
-          <p class="matrix-group-label">grid-to-list — 1</p>
+          <p class="matrix-group-label">grid-to-list</p>
           <div class="matrix-group-controls">
             <button type="button" id="list-toggle">Switch to list</button>
             <button type="button" class="kui-show-code-toggle" data-show-code-target="list-grid">Show code</button>
@@ -881,7 +877,7 @@
         </div>
 
         <div class="matrix-group">
-          <p class="matrix-group-label">masonry-reflow — 1</p>
+          <p class="matrix-group-label">masonry-reflow</p>
           <div class="matrix-group-controls" id="masonry-controls">
             <button type="button" data-filter="all" class="is-active">All</button>
             <button type="button" data-filter="classic">Classic</button>
@@ -902,8 +898,7 @@
         </div>
 
         <div class="matrix-group">
-          <p class="matrix-group-label">expand-to-modal — 1</p>
-          <p style="margin-top:-0.4rem; margin-bottom:1rem; color:var(--muted); font-size:0.85rem;">Click a card to expand it in place; the rest of the grid reflows around it.</p>
+          <p class="matrix-group-label">expand-to-modal</p>
           <div class="matrix-group-controls">
             <button type="button" class="kui-show-code-toggle" data-show-code-target="modal-grid">Show code</button>
           </div>
@@ -916,48 +911,38 @@
         </div>
 
         <div class="matrix-group">
-          <p class="matrix-group-label">accordion-height &amp; tab-indicator-slide — 2</p>
+          <p class="matrix-group-label">accordion-height &amp; tab-indicator-slide</p>
           <div class="accordion">
             <div class="accordion-item">
               <button type="button" class="accordion-header" aria-expanded="true" aria-controls="faq-1">
-                What's the difference between elastic-pull and snap-back?
+                Return springs
                 <span class="plus" aria-hidden="true">+</span>
               </button>
               <div class="accordion-panel" id="faq-1" data-kui="accordion-height" data-open>
                 <div class="accordion-panel-inner">
-                  Same primitive (<code>draggable</code> with <code>return:true</code>), different spring
-                  stiffness. <code>elastic-pull</code> ships a soft return, <code>rubber-band</code> widens
-                  the resistance before it lets go, and <code>snap-back</code> uses a stiff spring
-                  (<code>stiffness:260</code>) that whips home fast.
+                  The <code>draggable</code> presets use <code>return:true</code> with different springs (<code>elastic-pull</code>, <code>rubber-band</code>, and <code>snap-back</code> at <code>stiffness:260</code>).
                 </div>
               </div>
             </div>
             <div class="accordion-item">
               <button type="button" class="accordion-header" aria-expanded="false" aria-controls="faq-2">
-                Why don't swipe and long-press move the element?
+                Gesture state
                 <span class="plus" aria-hidden="true">+</span>
               </button>
               <div class="accordion-panel" id="faq-2" data-kui="accordion-height">
                 <div class="accordion-panel-inner">
-                  <code>swipeable</code> and <code>pressable</code> only own a <code>state</code> channel —
-                  they publish <code>data-kui-swipe</code> / <code>data-kui-pressed</code> attributes and
-                  leave the visual response to ordinary CSS, same as the swipe badge and press outline on
-                  the cards above.
+                  <code>swipeable</code> and <code>pressable</code> expose <code>state</code> through <code>data-kui-swipe</code> and <code>data-kui-pressed</code>.
                 </div>
               </div>
             </div>
             <div class="accordion-item">
               <button type="button" class="accordion-header" aria-expanded="false" aria-controls="faq-3">
-                What actually triggers a FLIP replay?
+                FLIP replay
                 <span class="plus" aria-hidden="true">+</span>
               </button>
               <div class="accordion-panel" id="faq-3" data-kui="accordion-height">
                 <div class="accordion-panel-inner">
-                  A <code>MutationObserver</code> on the container watching <code>childList</code>,
-                  <code>subtree</code>, and the <code>hidden</code> attribute. Reordering or hiding
-                  children fires it automatically — a bare CSS class change on the container (like
-                  <code>grid-to-list</code>'s view toggle) does not, so this page re-appends the children
-                  after a class swap to give the observer something to notice.
+                  A <code>MutationObserver</code> watches <code>childList</code>, <code>subtree</code>, and <code>hidden</code> changes (including reappends for <code>grid-to-list</code>).
                 </div>
               </div>
             </div>
@@ -972,13 +957,13 @@
             </div>
             <div class="tab-panels">
               <div class="tab-panel" id="panel-grid" role="tabpanel" aria-labelledby="tab-grid">
-                <p>Even columns, fixed aspect ratio — the entrance-matrix and filter demos above all use this.</p>
+                <p>Even columns with a fixed aspect ratio.</p>
               </div>
               <div class="tab-panel" id="panel-list" role="tabpanel" aria-labelledby="tab-list" hidden>
-                <p>Single column, image and caption side by side — what <code>grid-to-list</code> switches into.</p>
+                <p>One column with <code>grid-to-list</code>.</p>
               </div>
               <div class="tab-panel" id="panel-masonry" role="tabpanel" aria-labelledby="tab-masonry" hidden>
-                <p>Variable-height columns that pack tight — what <code>masonry-reflow</code> demonstrates above.</p>
+                <p>Tightly packed columns with <code>masonry-reflow</code>.</p>
               </div>
             </div>
           </div>
@@ -992,7 +977,7 @@
         </div>
 
         <div class="matrix-group">
-          <p class="matrix-group-label">anchored-preview — 3</p>
+          <p class="matrix-group-label">anchored-preview</p>
           <div class="gesture-grid">
             <figure class="gesture-arena" data-show-code>
               <div class="gesture-stage preview-stage">
@@ -1001,7 +986,7 @@
                   <img class="preview-pic" data-kui-preview src="./assets/futurism/asian-red-visor.jpg" alt="Portrait of a model with white hair wearing a glowing red LED visor and white high-collar jacket against a dark red background" />
                 </span>
               </div>
-              <figcaption>data-kui="anchored-preview" — pops out above</figcaption>
+              <figcaption>data-kui="anchored-preview"</figcaption>
             </figure>
             <figure class="gesture-arena" data-show-code>
               <div class="gesture-stage preview-stage">
@@ -1010,7 +995,7 @@
                   <img class="preview-pic" data-kui-preview src="./assets/futurism/gold-white-face.jpg" alt="Beauty portrait of a matte white face with molten liquid gold dripping over the eyes and mouth, bold red lips" />
                 </span>
               </div>
-              <figcaption>data-kui="anchored-preview-left" — pops out left</figcaption>
+              <figcaption>data-kui="anchored-preview-left"</figcaption>
             </figure>
             <figure class="gesture-arena" data-show-code>
               <div class="gesture-stage preview-stage">
@@ -1019,13 +1004,13 @@
                   <img class="preview-pic" data-kui-preview src="./assets/futurism/black-futurism.jpg" alt="Profile portrait of a model in a glossy black full-face helmet with a reflective visor and matching black leather jacket" />
                 </span>
               </div>
-              <figcaption>data-kui="anchored-preview-right" — pops out right</figcaption>
+              <figcaption>data-kui="anchored-preview-right"</figcaption>
             </figure>
           </div>
         </div>
 
         <div class="matrix-group">
-          <p class="matrix-group-label">group-dim — 1</p>
+          <p class="matrix-group-label">group-dim</p>
           <div class="matrix-group-controls">
             <button type="button" class="kui-show-code-toggle" data-show-code-target="dim-grid">Show code</button>
           </div>
@@ -1038,7 +1023,7 @@
         </div>
 
         <div class="matrix-group">
-          <p class="matrix-group-label">group-expand — 1</p>
+          <p class="matrix-group-label">group-expand</p>
           <div class="matrix-group-controls">
             <button type="button" class="kui-show-code-toggle" data-show-code-target="expand-row">Show code</button>
           </div>
@@ -1051,7 +1036,7 @@
         </div>
 
         <div class="matrix-group">
-          <p class="matrix-group-label">proximity-field &amp; proximity-glow — 2<span class="needs-mouse"> · needs a mouse</span></p>
+          <p class="matrix-group-label">proximity-field &amp; proximity-glow</p>
           <div class="matrix-group-controls">
             <button type="button" class="kui-show-code-toggle" data-show-code-target="glow-grid">Show code</button>
           </div>
@@ -1064,7 +1049,7 @@
         </div>
 
         <div class="matrix-group">
-          <p class="matrix-group-label">cursor-trail — 1</p>
+          <p class="matrix-group-label">cursor-trail</p>
           <figure class="gesture-arena" data-show-code>
             <div class="gesture-stage trail-stage" data-kui="cursor-trail images:'.trail-src' spacing:60px">
               <div>
@@ -1079,12 +1064,12 @@
                 </div>
               </div>
             </div>
-            <figcaption>data-kui="cursor-trail" — this box only</figcaption>
+            <figcaption>data-kui="cursor-trail"</figcaption>
           </figure>
         </div>
 
         <div class="matrix-group">
-          <p class="matrix-group-label">Curved label · cursor-follow over: — 1</p>
+          <p class="matrix-group-label">Curved label · cursor-follow over:</p>
           <div class="matrix-group-controls">
             <button type="button" class="motion-pause" id="curve-pause" aria-pressed="false"><svg viewBox="0 0 12 12" aria-hidden="true"><rect x="2" y="1" width="3" height="10" rx="1" /><rect x="7" y="1" width="3" height="10" rx="1" /></svg><span>Pause</span></button>
             <button type="button" class="kui-show-code-toggle" data-show-code-target="curve-stage">Show code</button>
@@ -1093,12 +1078,12 @@
             <div class="gesture-stage curve-stage" id="curve-stage" data-kui="cursor-follow over:.curve-badge snap:center dot-class:curve-cursor">
               PORT<span class="curve-badge"><svg class="curve-loop" viewBox="0 0 120 120" role="img" aria-label="See more" data-kui="tween rotate:360 12s ease:linear repeat:infinite"><defs><path id="curve-circle" d="M60 10 A50 50 0 1 1 60 110 A50 50 0 1 1 60 10" /></defs><text><textPath href="#curve-circle">SEE MORE · SEE MORE · SEE MORE · SEE MORE · SEE MORE ·</textPath></text></svg><span class="curve-photo" data-kui-cursor-content hidden><img src="./assets/futurism/gold-white-face.jpg" alt="" /></span></span>RAITS
             </div>
-            <figcaption>hover the ring — a photo snaps to its centre</figcaption>
+            <figcaption>Hover the ring.</figcaption>
           </figure>
         </div>
 
         <div class="matrix-group">
-          <p class="matrix-group-label">search-expand &amp; press-depth — 2</p>
+          <p class="matrix-group-label">search-expand &amp; press-depth</p>
           <div class="gesture-grid">
             <figure class="gesture-arena" data-show-code>
               <div class="gesture-stage">
@@ -1107,13 +1092,13 @@
                   <input data-kui-search-field type="search" placeholder="Search…" aria-label="Search" />
                 </label>
               </div>
-              <figcaption>data-kui="search-expand" — hover or tap</figcaption>
+              <figcaption>data-kui="search-expand"</figcaption>
             </figure>
             <figure class="gesture-arena" data-show-code>
               <div class="gesture-stage" style="padding-block: 2rem;">
                 <button type="button" class="depth-btn" data-kui="press-depth scale:0.9 depth:6px"><img src="./assets/futurism/sunny-visor.jpg" alt="Press and hold: a model in a golden dome-shaped reflective visor" draggable="false" /></button>
               </div>
-              <figcaption>data-kui="press-depth" — press and hold</figcaption>
+              <figcaption>data-kui="press-depth"</figcaption>
             </figure>
           </div>
         </div>
@@ -1126,7 +1111,7 @@
         </div>
 
         <div class="matrix-group">
-          <p class="matrix-group-label">card-flip-y · cube-rotate · book-page-turn · fold-panel — 4</p>
+          <p class="matrix-group-label">card-flip-y · cube-rotate · book-page-turn · fold-panel</p>
           <div class="matrix-group-controls">
             <button type="button" class="is-active" data-flip="card-flip-y 1200ms on:enter">card-flip-y</button>
             <button type="button" data-flip="cube-rotate 1200ms on:enter">cube-rotate</button>
@@ -1165,7 +1150,7 @@
         </div>
 
         <div class="matrix-group">
-          <p class="matrix-group-label">before-after-wipe &amp; lightbox-open — 2</p>
+          <p class="matrix-group-label">before-after-wipe &amp; lightbox-open</p>
           <div class="matrix-group-controls">
             <button type="button" id="media-replay">Replay both</button>
           </div>
@@ -1193,7 +1178,7 @@
         </div>
 
         <div class="matrix-group">
-          <p class="matrix-group-label">label-float · input-underline-grow · focus-ring-grow · strength-meter · validate-check · validate-shake · radio-fill · range-fill · toggle-morph · checkbox-draw · submit-to-spinner-to-check — 11</p>
+          <p class="matrix-group-label">label-float · input-underline-grow · focus-ring-grow · strength-meter · validate-check · validate-shake · radio-fill · range-fill · toggle-morph · checkbox-draw · submit-to-spinner-to-check</p>
           <div class="matrix-group-controls">
             <button type="button" class="kui-show-code-toggle" data-show-code-target="join-form">Show code</button>
           </div>
@@ -1253,7 +1238,7 @@
         </div>
 
         <div class="matrix-group" id="path-group">
-          <p class="matrix-group-label">path-arc · path-wave · path-loop · path-swoop · motion-path — 5</p>
+          <p class="matrix-group-label">path-arc · path-wave · path-loop · path-swoop · motion-path</p>
           <div class="matrix-group-controls">
             <button type="button" class="is-active" data-path="path-arc viewbox:'0 -60 160 70' anchor:center 2400ms yoyo:true repeat:infinite">path-arc</button>
             <button type="button" data-path="path-wave viewbox:'0 -30 150 60' anchor:center 2400ms yoyo:true repeat:infinite">path-wave</button>
@@ -1280,7 +1265,7 @@
         </div>
 
         <div class="matrix-group" id="menu-group">
-          <p class="matrix-group-label">dropdown-open · mega-menu-drop · menu-stagger-open · drawer-slide · menu-fullscreen — 5</p>
+          <p class="matrix-group-label">dropdown-open · mega-menu-drop · menu-stagger-open · drawer-slide · menu-fullscreen</p>
           <div class="matrix-group-controls">
             <button type="button" data-menu="dropdown-open" aria-controls="menu-drop" aria-expanded="false">dropdown-open</button>
             <button type="button" data-menu="mega-menu-drop" aria-controls="menu-mega" aria-expanded="false">mega-menu-drop</button>
@@ -1354,7 +1339,7 @@
         </div>
 
         <div class="matrix-group" id="page-group">
-          <p class="matrix-group-label">page-fade · page-slide · curtain-wipe — 3</p>
+          <p class="matrix-group-label">page-fade · page-slide · curtain-wipe</p>
           <div class="matrix-group-controls">
             <button type="button" class="is-active" data-page="page-fade 800ms on:enter">page-fade</button>
             <button type="button" data-page="page-slide 800ms on:enter">page-slide</button>
@@ -1383,7 +1368,7 @@
         </div>
 
         <div class="matrix-group" id="morph-group">
-          <p class="matrix-group-label">view-swap · page-morph — 2</p>
+          <p class="matrix-group-label">view-swap · page-morph</p>
           <div class="matrix-group-controls">
             <button type="button" id="morph-toggle" aria-controls="morph-stage" aria-expanded="false" data-kui="view-swap">Open the picture</button>
             <button type="button" class="kui-show-code-toggle" data-show-code-target="morph-group">Show code</button>
@@ -1411,7 +1396,6 @@
       <section data-od-id="programmatic">
         <div class="section-head">
           <h2 data-kui="fade-up on:enter">Programmatic API</h2>
-          <p>The same registry, driven from JavaScript. <code>anim.play()</code> accepts a selector, an Element, or any iterable.</p>
         </div>
         <div class="matrix-group-controls">
           <button type="button" id="replay">anim.play('#shuffle-grid .demo-card', 'pop-in', { stagger: 60 })</button>
