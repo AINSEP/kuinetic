@@ -48,6 +48,17 @@ function toPartSelector(selector: string): string {
 }
 
 describe('icon-parts.css — drift guard against svg.css', () => {
+  it('scopes default geometry to generated bars', () => {
+    const defaults = iconPartsCss.slice(iconPartsCss.indexOf('@layer kui.effects {'),
+      iconPartsCss.indexOf("  [data-kui-fx~='hamburger-to-x'] [data-kui-part='bar'] {"))
+    const selectors = defaults.split('\n').filter(line => line.includes('{') && !line.includes('@layer'))
+    expect(selectors).toHaveLength(7)
+    expect(selectors.every(line => line.includes('.kui-generated-icon-bar'))).toBe(true)
+    expect(ruleBodies(defaults, 'button:has(> .kui-generated-icon-bar)').join('')).toContain('display: inline-flex')
+    expect(ruleBodies(defaults, '.kui-generated-icon-bar').join('')).toContain('background: currentColor')
+    expect(ruleBodies(defaults, "[data-kui-fx~='plus-to-minus'] > .kui-generated-icon-bar").join('')).toContain('grid-area: 1 / 1')
+  })
+
   it('scopes dot geometry and crossing endpoints to the opted-in host for both part spellings', () => {
     const dots = iconPartsCss.slice(iconPartsCss.indexOf('/* Both authored'), iconPartsCss.indexOf('/* Reduced motion twin'))
     const selectors = dots.split('\n').filter(line => line.includes('{') && !line.includes('@layer'))

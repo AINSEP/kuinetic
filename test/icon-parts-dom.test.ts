@@ -59,6 +59,81 @@ afterEach(() => {
 })
 
 describe('withIconParts', () => {
+  it.each([false, true])('installs 3/2/2 decorative bars, including under reduced motion (%s)', reducedMotion => {
+    document.body.innerHTML = `
+      <button data-kui="hamburger-to-x" aria-expanded="false" aria-label="Menu"> </button>
+      <button data-kui="plus-to-minus" aria-expanded="false" aria-label="Expand"></button>
+      <button data-kui="play-to-pause" aria-pressed="false" aria-label="Play"></button>`
+    const reporter = collectingReporter()
+    const animator = new Animator({
+      root: document.body, registry: catalogRegistry(), capabilities: { ...CAPS, reducedMotion },
+      binder: createActivationBinder({ createObserver: undefined }), scheduler: idleScheduler,
+      rootResolver: () => fakeRoot, reporter,
+    })
+    try {
+      animator.start()
+      const hosts = Array.from(document.querySelectorAll('button'))
+      expect(hosts.map(host => host.children.length)).toEqual([3, 2, 2])
+      expect(hosts.map(host => host.getAttribute('aria-label'))).toEqual(['Menu', 'Expand', 'Play'])
+      expect(hosts.map(host => host.getAttribute('aria-expanded') ?? host.getAttribute('aria-pressed'))).toEqual(['false', 'false', 'false'])
+      for (const { children } of hosts) {
+        for (const bar of children) {
+          expect(bar.matches('span.kui-generated-icon-bar[data-kui-part="bar"][aria-hidden="true"]')).toBe(true)
+        }
+      }
+      expect(reporter.messages).toEqual([])
+    } finally {
+      animator.destroy()
+    }
+  })
+
+  it('removes generated bars on abort without duplicates on remount', () => {
+    const host = document.body.appendChild(document.createElement('button'))
+    host.setAttribute('data-kui-fx', 'hamburger-to-x')
+    const comment = host.appendChild(document.createComment('authored'))
+    const prepare = withIconParts(spyInner().inner)
+    const first = fakeCtx(host)
+    prepare(host, createParams({}), first.ctx)
+    const owned = Array.from(host.children)
+    const authored = host.appendChild(document.createElement('span'))
+    first.abort()
+    expect(Array.from(host.childNodes)).toEqual([comment, authored])
+    authored.remove()
+    const second = fakeCtx(host)
+    prepare(host, createParams({}), second.ctx)
+    expect(host.children).toHaveLength(3)
+    expect(owned.every(bar => !bar.isConnected)).toBe(true)
+    second.abort()
+    expect(host.firstChild).toBe(comment)
+    expect(host.children).toHaveLength(0)
+  })
+
+  it('leaves nonempty buttons, authored bars, and dots on their existing paths', () => {
+    const prepare = withIconParts(spyInner().inner)
+    const button = document.createElement('button')
+    button.setAttribute('data-kui-fx', 'hamburger-to-x')
+    button.textContent = 'Menu'
+    prepare(button, createParams({}), fakeCtx(button).ctx)
+    expect(button.innerHTML).toBe('Menu')
+    button.innerHTML = '<span class="kui-bar"></span><span class="kui-bar"></span>'
+    const authored = button.innerHTML
+    prepare(button, createParams({}), fakeCtx(button).ctx)
+    expect(button.innerHTML).toBe(authored)
+    const dots = createParams({ parts: 'dots' })
+    button.replaceChildren()
+    const empty = fakeCtx(button)
+    prepare(button, dots, empty.ctx)
+    expect(button.children).toHaveLength(0)
+    empty.abort()
+    button.innerHTML = '<span></span><span></span><span></span><span></span>'
+    const populated = fakeCtx(button)
+    prepare(button, dots, populated.ctx)
+    expect(button.getAttribute('data-kui-icon-parts')).toBe('dots')
+    expect(button.querySelectorAll('[data-kui-part="bar"]')).toHaveLength(4)
+    expect(button.querySelector('.kui-generated-icon-bar')).toBeNull()
+    populated.abort()
+  })
+
   it.each([false, true])('keeps dot geometry installed under reduced motion through Animator (classes: %s)', classed => {
     document.body.innerHTML = '<button data-kui="hamburger-to-x parts:dots 260ms" aria-expanded="false"></button>'
     const host = document.querySelector('button')!

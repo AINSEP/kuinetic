@@ -1,3 +1,5 @@
+import { installTileStage } from '../../effects/catalog/media-shared.js'
+import { appendSpansFor, hasInteractiveDescendant, installSplitLayers } from '../../effects/catalog/text-shared.js'
 import { ATTR } from '../attrs.js'
 import type { CompiledTarget } from '../compile.js'
 import { resolveGroupConfig } from '../element-config.js'
@@ -61,6 +63,7 @@ function formerHostOf(book: DerivedBook, match: Element): Element | undefined {
 /** One group's identity for a derived fingerprint or a union cache key — see `DerivedInstallContext`
  *  and `LiveTargetGroup`'s own doc comments for the exact format this mirrors. */
 function targetKey(target: CompiledTarget): string {
+  if (target.split) return `split ${target.split}`
   return `${target.scope} ${target.selector}`
 }
 
@@ -123,15 +126,15 @@ interface GroupResolution {
 function resolveGroups(
   port: AnimatorPort,
   context: DerivedInstallContext,
-  targets: CompiledTarget[],
+  { targets, pieces }: { targets: CompiledTarget[]; pieces: Element[] },
   cache: Map<CompiledTarget, ElementConfig>,
 ): GroupResolution {
   const live: LiveTargetGroup[] = []
   const resolved: ResolvedGroup[] = []
   const unmatched: string[] = []
   for (const target of targets) {
-    if (target.selector === '') continue
-    const matches = port.resolveGroupMatches(context.host, target)
+    if (target.split ? pieces.length === 0 : target.selector === '') continue
+    const matches = target.split ? pieces : port.resolveGroupMatches(context.host, target)
     if (matches.length === 0) unmatched.push(target.selector)
     resolved.push({ target, matches })
     live.push({
@@ -201,6 +204,7 @@ interface FinalizeInput {
   resolved: ResolvedGroup[]
   unmatched: string[]
   suspects: string[] | undefined
+  restoreSplit: (() => void) | undefined
 }
 
 /**
@@ -222,6 +226,8 @@ function finalizeInstall(port: AnimatorPort, context: DerivedInstallContext, inp
   registerCleanup(port, host, claimTargetGroupHost(host))
   restageTargets(port, host)
   bindGroups(port, host)
+  // Restore the authored nodes only after the pieces and the group's host binding are released.
+  if (input.restoreSplit) registerCleanup(port, host, input.restoreSplit)
   for (const [match, targets] of input.claims) {
     warnNested3d(port, host, match, installedTargetFor(port, context, targets))
   }
@@ -249,13 +255,37 @@ function finalizeInstall(port: AnimatorPort, context: DerivedInstallContext, inp
  */
 export function installWithTargets(port: AnimatorPort, request: InstallRequest): void {
   const context = buildContext(request)
+  const { host } = context
+  const { targets } = request.document
+  const group = targets.find((target) => target.split)
+  const unit = group?.split
+  const stage: { cells: Element[]; restore?: () => void } = { cells: [] }
+  if (unit === 'tiles') {
+    Object.assign(stage, installTileStage(host, group!, port.reporter))
+  } else if (unit && hasInteractiveDescendant(host)) {
+    port.reporter.warn(`split:${unit} cannot animate text with interactive descendants`, host)
+  } else if (unit) {
+    const doc = host.ownerDocument
+    const split = installSplitLayers(host, doc, true)
+    split.decorative.setAttribute(ATTR.part, 'split')
+    split.srOnly.setAttribute(ATTR.part, 'split')
+    stage.cells = appendSpansFor(unit, split.decorative, doc)
+    split.decorative.querySelectorAll(`[${ATTR.source}], [${ATTR.define}], [${ATTR.stagger}]`).forEach((clone) => {
+      clone.removeAttribute(ATTR.source)
+      clone.removeAttribute(ATTR.define)
+      clone.removeAttribute(ATTR.stagger)
+    })
+    if (stage.cells.length === 0) split.restore()
+    else stage.restore = split.restore
+  }
+
   const cache = new Map<CompiledTarget, ElementConfig>()
-  const { live, resolved, unmatched } = resolveGroups(port, context, request.document.targets, cache)
+  const { live, resolved, unmatched } = resolveGroups(port, context, { targets, pieces: stage.cells }, cache)
   port.book.contexts.set(context.host, context)
   port.book.groups.set(context.host, live)
 
   const claims = claimMatches(port, context.host, resolved)
-  const own = request.document.targets.find((target) => target.selector === '')
+  const own = targets.find((target) => target.selector === '' && !target.split)
   if (!own && claims.size === 0) {
     context.host.setAttribute(ATTR.state, 'failed')
     markUnmatched(context.host, [...unmatched, ...(request.document.suspectSelectors ?? [])])
@@ -264,7 +294,7 @@ export function installWithTargets(port: AnimatorPort, request: InstallRequest):
 
   installDerivedMatches(port, context, claims, cache)
   installHostGroup(port, request, own)
-  finalizeInstall(port, context, { claims, resolved, unmatched, suspects: request.document.suspectSelectors })
+  finalizeInstall(port, context, { claims, resolved, unmatched, suspects: request.document.suspectSelectors, restoreSplit: stage.restore })
 }
 
 /** Unlink a derived match from its host's bookkeeping, recording the host it came from first (see
@@ -314,7 +344,7 @@ export function releaseDerived(port: AnimatorPort, el: Element): void {
     releaseMatch(port, host, el)
     return
   }
-  if (port.book.derived.has(el)) releaseHost(port, el)
+  if (port.book.derived.has(el) || port.book.cleanups.has(el)) releaseHost(port, el)
 }
 
 /**
@@ -541,14 +571,20 @@ export function restageTargets(port: AnimatorPort, host: Element): void {
   const hostState = port.stateOf(host)
   if (!context || !live || !hostState) return
   const elementWide = elementStaggerKeys(context.parsed)
-  const styleOf = (el: Element): StyleLedger =>
-    el === host ? hostState.ledgers.style(host) : port.stateOf(el)!.ledgers.style(el)
   for (const group of live) {
     if (group.members.length === 0) continue
+    // Text layers and sibling tile stages both carry the timing for their own generated pieces.
+    const splitLayer = group.target.split
+      ? group.members[0]!.closest(`[${ATTR.part}="split"]`) ?? undefined
+      : undefined
+    const styleOf = (el: Element): StyleLedger =>
+      el === host || el === splitLayer ? hostState.ledgers.style(el) : port.stateOf(el)!.ledgers.style(el)
+    if (splitLayer) styleOf(splitLayer).set('--kui-stagger', '0ms')
     indexTargetGroup({
       host,
       matches: group.members,
       styleOf,
+      splitLayer,
       keys: staggerKeysFor(group.target.hoists, elementWide),
       reporter: port.reporter,
     })

@@ -943,6 +943,8 @@ export interface EffectSpec {
   duration?: string
   delay?: string
   easing?: string
+  split?: 'chars' | 'words' | 'tiles'
+  rows?: string
   /**
    * Authored `at:` position — where this segment starts relative to the one before it in the comma
    * list. Untrusted and unparsed; `core/sequence.ts` owns the grammar and every diagnostic.
@@ -999,7 +1001,7 @@ export interface EffectSpec {
   params: Record<string, string>
   /**
    * Segment-scoped hoists — see {@link SegmentHoists}. Present only when this segment carries a
-   * `target:` token and wrote at least one of these keys; `compile.ts`'s `scopeHoists` consumes
+   * `target:` or valid `split:` token and wrote at least one of these keys; `compile.ts`'s `scopeHoists` consumes
    * and clears it (for a declaring/unknown name) before anything else reads `EffectSpec`.
    */
   hoists?: SegmentHoists
@@ -1018,7 +1020,7 @@ export interface EffectSpec {
  */
 export type SegmentHoists = Pick<
   ParsedValue,
-  'activation' | 'actions' | 'timeline' | 'threshold' | 'cascade' | 'spread' | 'order' | 'cols' | 'along'
+  'activation' | 'via' | 'actions' | 'timeline' | 'threshold' | 'cascade' | 'spread' | 'order' | 'cols' | 'along'
 >
 
 /**
@@ -1031,6 +1033,7 @@ export type SegmentHoists = Pick<
  */
 export const SEGMENT_HOIST_KEYS = [
   'activation',
+  'via',
   'actions',
   'timeline',
   'threshold',
@@ -1054,6 +1057,7 @@ export interface ParsedValue {
    * single attribute, and all of them are lifted out of the per-effect `params`.
    */
   activation?: Activation
+  via?: string
   /**
    * What to do at each of the scroll trigger's four crossings, verbatim —
    * `play/pause/resume/reset`, in the order enter, leave, enter-back, leave-back.

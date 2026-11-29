@@ -393,7 +393,7 @@ Primitives 15, 16. CSS draws plus JavaScript morphs and text-path offsets.
 
 > **The draws** animate `stroke-dashoffset` from the shape's own length down to zero. Set the
 > length with `length:` — `data-kui="checkmark-draw length:48"` — or with `--kui-path-length` in
-> your own CSS. The library never measures your SVG: `getTotalLength()` is a layout read on every
+> your own CSS. Draw effects never measure your SVG: `getTotalLength()` is a layout read on every
 > element on every mount, to recover a number already sitting in your markup.
 > For a continuous `draw-stroke` without measuring the real length, author `pathLength="100"`
 > on the path so its normalized length matches the default dash length of 100.
@@ -404,30 +404,34 @@ Primitives 15, 16. CSS draws plus JavaScript morphs and text-path offsets.
 > gradient is a separate element in `<defs>`. It owns the `stroke` channel, so it will not compose
 > with a draw; the conflict detector says so rather than silently dropping one.
 
+> **Fills.** Add `outline:true` to a fill effect on one SVG `<path>`. kUInetic draws a stationary
+> outline behind it. Without the option, authored SVG stays unchanged.
+
+> **Curved text.** Use `curve:'…'` on plain text for an automatically repeated label and a
+> measured offset. Use an authored `<textPath>` when you need explicit `from:` and `to:` offsets.
+
 > **The three icon toggles** are state, not a one-shot animation, so they work like the
 > native-state group in section O: a CSS transition keyed off an attribute you already have to set
-> for accessibility. No JS, and no second source of truth for "is the menu open".
+> for accessibility. The app still owns `aria-expanded` or `aria-pressed`.
 >
-> | | attribute | markup it expects |
+> | | attribute | generated bars on an empty button |
 > |---|---|---|
-> | `hamburger-to-x` | `aria-expanded` | three `.kui-bar` children |
-> | `play-to-pause` | `aria-pressed` (`true` = playing, so the icon shows pause) | two `.kui-bar` children |
-> | `plus-to-minus` | `aria-expanded` (`true` = open, so the icon shows minus) | two `.kui-bar` children |
+> | `hamburger-to-x` | `aria-expanded` | three |
+> | `play-to-pause` | `aria-pressed` (`true` = playing, so the icon shows pause) | two |
+> | `plus-to-minus` | `aria-expanded` (`true` = open, so the icon shows minus) | two |
 >
 > ```html
-> <button data-kui="hamburger-to-x" aria-expanded="false" aria-label="Menu">
->   <span class="kui-bar"></span><span class="kui-bar"></span><span class="kui-bar"></span>
-> </button>
+> <button type="button" data-kui="hamburger-to-x" aria-expanded="false" aria-label="Menu"></button>
 > ```
 >
 > `--kui-bar-gap` is how far an outer bar travels to meet the centre. Set it to match your own
 > bar spacing.
-> `hamburger-to-x parts:dots 260ms` uses four decorative HTML parts in a square instead;
+> `hamburger-to-x parts:dots 260ms` uses four authored decorative HTML parts in a square instead;
 > they pair into two crossing strokes when `aria-expanded` becomes true and reverse when false.
 > Both `.kui-bar` and automatically marked parts work; the application still owns the state.
 >
-> **The `.kui-bar` classes are optional too**, the same positional fallback `flip-card` gets: a
-> host with none of its own gets `data-kui-part="bar"` stamped on its bars instead — the children
+> **Authored bars still work as before.** The `.kui-bar` classes are optional. A host with none
+> of its own gets `data-kui-part="bar"` stamped on its bars instead — the children
 > of a lone `<svg>` (its `line`/`rect`/`path`/`polyline`/`circle` elements), or, for plain markup,
 > every direct child that carries no text of its own (a label span is left alone). Either shape
 > works with zero classes:
@@ -2347,7 +2351,9 @@ Spatial decks accept `timeline:scroll distance:200vh`; the span moves one logica
 The timeline also scrubs composed effects on that host and `control()` refuses its scroll-owned playhead; put time effects on a wrapper.
 `speed:true` publishes signed physical pixels per second as `--kui-motion-speed` for drag, spin and scroll, with a finite decay to zero.
 
-`text-path` on an SVG `<textPath>` drives `startOffset` using native glyph layout; use `timeline:scroll` or a timed duration with optional `loop:true`. Offsets must share a numeric unit.
+Use `curve:'…'` on plain text for an automatically repeated label and a measured offset. Use an
+authored `<textPath>` when you need explicit `from:` and `to:` offsets. Those offsets must share a
+numeric unit. Both modes support `timeline:scroll` or a timed duration with optional `loop:true`.
 
 `carousel-3d shape:helix rise:32px arc:540deg radius:240px` makes a fitted vertical helix with visible far backs and faded open ends; inside and screen rings warn and ignore shape.
 

@@ -98,6 +98,8 @@
   .pill-row button.motion-pause { display: inline-flex; align-items: center; gap: 0.45rem; }
   .pill-row button.motion-pause[aria-pressed='true'] { background: var(--fg); border-color: var(--fg); color: var(--bg); }
   .motion-pause svg { width: 12px; height: 12px; fill: currentColor; }
+  .motion-pause .on-play, .motion-pause[aria-pressed='true'] .on-pause { display: none; }
+  .motion-pause[aria-pressed='true'] .on-play { display: inline; }
 
   /* One card, a row of pictures, one caption. The card's own `overflow: clip` is what an exit leaves through. */
   .switch-card { margin: 1.5rem 0 0; }
@@ -447,10 +449,10 @@
           </div>
         </div>
 
-        <div class="matrix-group">
+        <div class="matrix-group" data-kui="pause-scope pause:#ken-pause">
           <p class="matrix-group-label">Ken Burns — 2</p>
           <div class="pill-row">
-            <button type="button" class="motion-pause" id="ken-pause" aria-pressed="false"><svg viewBox="0 0 12 12" aria-hidden="true"><rect x="2" y="1" width="3" height="10" rx="1" /><rect x="7" y="1" width="3" height="10" rx="1" /></svg><span>Pause</span></button>
+            <button type="button" class="motion-pause" id="ken-pause" aria-pressed="false"><svg viewBox="0 0 12 12" aria-hidden="true"><rect x="2" y="1" width="3" height="10" rx="1" /><rect x="7" y="1" width="3" height="10" rx="1" /></svg><span class="on-pause">Pause</span><span class="on-play">Play</span></button>
           </div>
           <div class="demo-grid">
             <figure class="demo-card ken-card" data-kui="ken-burns 8000ms repeat:infinite yoyo:true scale:1.3 target:img" data-show-code>
@@ -680,17 +682,6 @@
           requestAnimationFrame(() => requestAnimationFrame(() => panel.setAttribute('data-open', '')))
         }, CLOSE_MS)
       }))
-
-      // Ken Burns runs for ever, so it gets a pause button.
-      const kenPause = document.getElementById('ken-pause')
-      kenPause.addEventListener('click', () => {
-        const paused = kenPause.getAttribute('aria-pressed') !== 'true'
-        kenPause.setAttribute('aria-pressed', String(paused))
-        kenPause.querySelector('span').textContent = paused ? 'Play' : 'Pause'
-        const handle = window.__kui.control('.ken-card')
-        if (paused) handle.pause()
-        else handle.play()
-      })
     })()
   </script>
   <script src="./replay.js"></script>

@@ -5,9 +5,8 @@ import type { Primitive } from '../../core/types.js'
 
 /**
  * Owned by phase 7b — the icon-toggle family's structural parts: a host with no authored
- * `.kui-bar` children gets `data-kui-part="bar"` stamped on its positional bars, restored on
- * teardown, so `svg.css` (via `icon-parts.css`'s twin rules) can style them without the author
- * having to add classes of their own (mirrors 7a's flip-card parts, one prepare layer up).
+ * `.kui-bar` children gets `data-kui-part="bar"` on its positional bars, or generated bars
+ * if it is an empty button. Both paths are undone on teardown.
  */
 
 /** The drawable shapes svg.css's icon-toggle markup uses in place of `<span class="kui-bar">`
@@ -64,10 +63,25 @@ function findBars(el: Element): Element[] {
  */
 export function withIconParts(inner: NonNullable<Primitive['prepare']>): NonNullable<Primitive['prepare']> {
   return inheritTimingContract<NonNullable<Primitive['prepare']>>(inner, (el, params, ctx) => {
-    if (params.is('parts', 'dots')) {
+    const dots = params.is('parts', 'dots')
+    if (dots) {
       const marker = createAttributeLedger(el)
       marker.set('data-kui-icon-parts', 'dots')
       ctx.signal.addEventListener('abort', () => marker.restore(), { once: true })
+    }
+    const hamburger = `[${ATTR.normalized}~="hamburger-to-x"]`
+    if (!dots && el.namespaceURI === 'http://www.w3.org/1999/xhtml' && !el.childElementCount && !el.textContent!.trim() &&
+      el.matches(`button:is(${hamburger}, [${ATTR.normalized}~="plus-to-minus"], [${ATTR.normalized}~="play-to-pause"])`)) {
+      const bars = Array.from({ length: el.matches(hamburger) ? 3 : 2 }, () => {
+        const bar = ctx.doc.createElement('span')
+        bar.className = 'kui-generated-icon-bar'
+        bar.setAttribute(ATTR.part, 'bar')
+        bar.setAttribute('aria-hidden', 'true')
+        return bar
+      })
+      el.append(...bars)
+      ctx.signal.addEventListener('abort', () => bars.forEach(bar => bar.remove()), { once: true })
+      return inner(el, params, ctx)
     }
     if (!el.querySelector('.kui-bar')) {
       const bars = findBars(el)

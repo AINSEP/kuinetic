@@ -164,15 +164,6 @@
     display: flex; gap: 2.25rem; white-space: nowrap; padding-left: 1.5rem;
     font-size: clamp(1.4rem, 1vw + 1.1rem, 2rem); font-weight: 700; text-transform: uppercase; letter-spacing: -0.01em;
   }
-  /* kuinetic.css bug (not fixed here — library file): declarationsFor() in kuinetic.js only ever
-     writes animation-name/-duration/-delay/-timing-function/-fill-mode, never
-     animation-iteration-count, and [data-kui-fx~=marquee] in kuinetic.css doesn't set it either.
-     So a plain time-driven "marquee 14s" plays exactly once (14s) then freezes at the keyframe's
-     `to` state (fill-mode:both) instead of looping — despite this card's caption claiming
-     "infinite, time-driven". Page-level workaround: force the loop here so the label is true. */
-  .demo-card-wide .marquee-viewport .stage[data-kui-fx~="marquee"] {
-    animation-iteration-count: infinite;
-  }
   /* kuinetic.css already covers [data-kui-fx~="marquee-scroll-linked"] for width/will-change —
      a prior comment here claiming that selector was missing was wrong, the library already
      matches both `marquee` and `marquee-scroll-linked`.
@@ -200,7 +191,8 @@
   .swap-label[data-swapped] { --kui-label-swap-shown: 1; }
 
   .draw-line { display: block; width: 100%; margin-top: 0.15rem; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; }
-  .curve-line { display: block; width: 100%; fill: currentColor; font-size: 34px; font-weight: 600; }
+  .curve-line { width: 100%; aspect-ratio: 400 / 130; overflow: hidden; font-size: 34px; font-weight: 600; }
+  .curve-line > svg { height: 100%; }
 
   .motion-pause {
     display: inline-flex; align-items: center; gap: 0.45rem; margin-top: 1rem;
@@ -426,12 +418,9 @@
             </figure>
             <figure class="demo-card demo-card-text demo-card-text-wide" data-show-code>
               <div class="stage-wrap">
-                <svg class="curve-line" id="curve-line" viewBox="0 0 400 130" role="img" aria-label="Letters follow the line, flowing along a curve">
-                  <defs><path id="curve-line-path" d="M0 120 Q200 -30 400 120" /></defs>
-                  <text><textPath href="#curve-line-path" data-kui="text-path from:-382px to:0px 10s loop:true">Letters follow the line · Letters follow the line · Letters follow the line · </textPath></text>
-                </svg>
+                <div class="curve-line" data-kui="text-path curve:'M0 120 Q200 -30 400 120' 10s loop:true">Letters follow the line</div>
               </div>
-              <figcaption>data-kui="text-path from:-382px to:0px 10s loop:true"</figcaption>
+              <figcaption>data-kui="text-path curve:'M0 120 Q200 -30 400 120' 10s loop:true"</figcaption>
             </figure>
           </div>
           <button type="button" class="motion-pause" id="curve-pause" aria-pressed="false"><svg viewBox="0 0 12 12" aria-hidden="true"><rect x="2" y="1" width="3" height="10" rx="1" /><rect x="7" y="1" width="3" height="10" rx="1" /></svg><span>Pause</span></button>
@@ -579,10 +568,10 @@
       }))
 
       // text-path's timer is a native SVG animation, so the SVG's own clock holds it.
-      const curve = document.getElementById('curve-line')
       wirePause(document.getElementById('curve-pause'), paused => {
-        if (paused) curve.pauseAnimations()
-        else curve.unpauseAnimations()
+        const curve = document.querySelector('.curve-line > svg')
+        if (paused) curve?.pauseAnimations()
+        else curve?.unpauseAnimations()
       })
     })()
   </script>

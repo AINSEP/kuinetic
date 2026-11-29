@@ -159,6 +159,20 @@ The names the library adds on top are the ones the DOM has no event for, or wher
 tidier than two: `load`, `enter` and `leave` (visibility), `manual` (API only), `hover`/`unhover`,
 `focus`/`blur`, and `click`.
 
+Add `from:#btn` to listen on another element: `data-kui-on="click from:#btn"` activates the effect
+when `#btn` is clicked. After an unpaired remote trigger's CSS animation finishes, activating it
+again restarts it from the beginning. Plain local `on:click` still reverses a finished animation,
+and paired triggers still play it back out on their exit event.
+
+```html
+<button id="t-play">Play</button>
+<img alt="Product preview" data-kui="tween 900ms rotate:'0deg,-9deg,9deg,0deg' on:click via:#t-play">
+```
+
+`via:` listens on matching elements elsewhere in the document. Quote selectors containing spaces
+or commas. After this animation finishes, pressing Play again restarts it, just as it would with
+`data-kui-on="click from:#t-play"`. Inside `data-kui`, `from:` remains an effect parameter.
+
 ### Playing an animation back out
 
 Write two activations separated by a slash and the effect plays forward on the first and backwards
@@ -234,6 +248,15 @@ reader or a no-JS crawler reads it, unchanged, at every instant.
 <span data-kui="typewriter">Typed on load.</span>
 ```
 
+```html
+<h2 data-kui="tween-from y:-1.1em rotate:-70deg opacity:0 900ms split:chars cascade:32ms on:enter every:6s">You can also tween and scroll</h2>
+```
+
+Use `split:chars` or `split:words` to animate generated text pieces without hand-written spans or
+CSS. Stagger runs across all pieces, not separately inside each word. The text is read once by
+assistive technology. Use one split unit per element, don't combine it with `target:` on the same
+attribute, and apply it to text that doesn't contain links or controls.
+
 ```live
 <span class="doc-demo-box" data-kui="typewriter" data-kui-on="load">Typed on load.</span>
 <span class="doc-demo-box">count-up: <b data-kui="count-up 1400ms to:237" data-kui-on="load">237</b></span>
@@ -257,6 +280,21 @@ A few things follow from that rule:
 > that is the moment the runtime starts plus any authored `delay:`, so the cost is the script's
 > download and start-up time, not the animation's length. Keep kuinetic.js small and early on pages
 > whose hero heading or image is cloaked, and don't give the hero a delay.
+
+---
+
+## Image tiles
+
+```html
+<img src="dancer.jpg" alt="Dancer leaping through colored powder"
+     data-kui="tween 1400ms scale:'1,0.3,1' split:tiles cols:8 rows:5 cascade:120ms order:center on:enter" />
+```
+
+Use `split:tiles cols:8 rows:5` on an `<img>` to animate its generated tiles. Both counts are
+required, up to 256 tiles total, and `cols:` also controls grid stagger. Tiles follow the image's
+position, and its `alt` remains the accessible name. Until the image loads, the plain image
+stays visible. Don't combine `split:` with `target:` on the same element.
+Tiles crop to cover the box by default. Add `fit:stretch` to fill the box without cropping.
 
 ---
 

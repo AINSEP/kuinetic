@@ -63,15 +63,16 @@ import type { EffectSpec, ParsedValue } from './types.js'
  * Element-scoped keys a bundle carries to its usage site. The stagger-group keys are excluded — see
  * `readBundle`.
  */
-type BundleHoists = Pick<ParsedValue, 'activation' | 'timeline' | 'threshold' | 'rm' | 'func' | 'every'>
+type BundleHoists = Pick<ParsedValue, 'activation' | 'via' | 'timeline' | 'threshold' | 'rm' | 'func' | 'every'>
 
-const HOIST_KEYS = ['activation', 'timeline', 'threshold', 'rm', 'func', 'every'] as const
+const HOIST_KEYS = ['activation', 'via', 'timeline', 'threshold', 'rm', 'func', 'every'] as const
 
 type HoistKey = (typeof HOIST_KEYS)[number]
 
 /** `activation` is the internal name for the key an author spells `on:`; diagnostics use theirs. */
 const HOIST_LABELS: Record<HoistKey, string> = {
   activation: 'on',
+  via: 'via',
   timeline: 'timeline',
   threshold: 'threshold',
   rm: 'rm',
@@ -382,6 +383,8 @@ function overlay(member: EffectSpec, ref: EffectSpec): EffectSpec {
     delay: ref.delay ?? member.delay,
     easing: ref.easing ?? member.easing,
     at: ref.at ?? member.at,
+    split: ref.split ?? member.split,
+    rows: ref.rows ?? member.rows,
     gate: ref.gate ?? member.gate,
     repeat: ref.repeat ?? member.repeat,
     yoyo: ref.yoyo ?? member.yoyo,

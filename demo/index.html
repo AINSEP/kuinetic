@@ -317,7 +317,7 @@
     --kui-bar-gap: 5px;
   }
   .kui-nav-toggle:hover, .kui-nav-toggle[aria-expanded='true'] { opacity: 0.7; }
-  .kui-nav-toggle .kui-bar {
+  .kui-nav-toggle :is(.kui-bar, [data-kui-part='bar']) {
     width: 15px; height: 2px; border-radius: 1px;
     background: currentColor; flex: none;
   }
@@ -2135,11 +2135,7 @@
       aria-label="Toggle navigation menu"
       aria-expanded="false"
       data-nav-hamburger
-    >
-      <span class="kui-bar"></span>
-      <span class="kui-bar"></span>
-      <span class="kui-bar"></span>
-    </button>
+    ></button>
   </header>
 
   <main id="top">

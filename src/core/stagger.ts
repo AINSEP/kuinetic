@@ -631,6 +631,8 @@ function restageOne(el: Element, reporter?: Reporter): void {
  */
 export interface TargetGroupIndexRequest {
   host: Element
+  /** Generated text is ranked as one list and inherits timing from this layer, not the host. */
+  splitLayer?: Element
   /** Document order. */
   matches: Element[]
   /** The style ledger to write through for `el` — the host (`--kui-stagger`, `--kui-stagger-count`)
@@ -643,22 +645,24 @@ export interface TargetGroupIndexRequest {
 }
 
 export function indexTargetGroup(request: TargetGroupIndexRequest): void {
-  const { host, matches, styleOf, keys, reporter } = request
+  const { host, splitLayer, matches, styleOf, keys, reporter } = request
   const warnings: string[] = []
   const attribute = host.getAttribute(ATTR.stagger)
   const config = (keys
     ? resolveStaggerConfigFrom(attribute, keys, warnings)
     : resolveStaggerConfig(attribute, host.getAttribute(ATTR.source) ?? '', warnings)) ?? { from: 'start' }
 
-  const maxRank = rankBuckets(bucketByParent(matches), config, styleOf, warnings)
+  const buckets = splitLayer ? [matches] : bucketByParent(matches).values()
+  const maxRank = rankBuckets(buckets, config, styleOf, warnings)
+  const timing = styleOf(splitLayer ?? host)
   // Written after the ranks for the same reason `indexStaggerGroup` writes it there — see
   // `resolveStep`. The budget is divided across the *largest bucket*'s span, since that is the one
   // the last-starting match belongs to.
   const step = resolveStep(config, maxRank)
-  if (step) styleOf(host).set('--kui-stagger', step)
+  if (step) timing.set('--kui-stagger', step)
   // Same `maxRank + 1` reasoning as `indexStaggerGroup`'s own — see that function's comment: the
   // largest offset in the group, not the member count, and the two only coincide for `start`.
-  styleOf(host).set('--kui-stagger-count', String(round(maxRank + 1)))
+  timing.set('--kui-stagger-count', String(round(maxRank + 1)))
 
   for (const warning of warnings) reporter?.warn(warning, host)
 }
@@ -692,13 +696,13 @@ function bucketByParent(matches: Element[]): Map<Element | null, Element[]> {
  * @overallScore 100
  */
 function rankBuckets(
-  byParent: Map<Element | null, Element[]>,
+  buckets: Iterable<Element[]>,
   config: StaggerConfig,
   styleOf: (el: Element) => StyleLedger,
   warnings: string[],
 ): number {
   let maxRank = 0
-  for (const siblings of byParent.values()) {
+  for (const siblings of buckets) {
     // Per bucket, because a bucket is a grid: two parallel matched sets can have different column
     // counts under `cols:auto`, and measuring the union of them would place both wrongly.
     const layout = resolveLayout(config, siblings, warnings)

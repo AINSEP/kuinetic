@@ -106,13 +106,12 @@ function startCssAnimations(
   el: Element,
   ledger: StyleLedger,
   ownedNames: ReadonlySet<string>,
-  activatedBefore: boolean,
+  restart: boolean,
 ): Animation[] {
-  let animations = ownedAnimationsOf(el, ownedNames)
-  if (!activatedBefore) {
+  if (restart) {
     restartCssAnimation(el, ledger)
     ledger.set('animation-play-state', 'running')
-    animations = ownedAnimationsOf(el, ownedNames)
+    const animations = ownedAnimationsOf(el, ownedNames)
     // First activation uses the CSS gate rather than drive(). An unscaled activation must not
     // overwrite an authored control rate on an animation that already exists.
     const scale = timeScaleOf(el)
@@ -121,6 +120,7 @@ function startCssAnimations(
     }
     return animations
   }
+  const animations = ownedAnimationsOf(el, ownedNames)
   const stale = animations.filter((animation) => animation.playState === 'finished')
   if (stale.length > 0) {
     for (const animation of stale) animation.reverse()
@@ -137,8 +137,9 @@ function startCssAnimations(
  * already holds the from-state, so there is no flash between compilation and activation.
  *
  * Repeat activation of the same instance and a fresh instance's first activation both can meet a
- * browser-level animation already sitting `finished`, but they need opposite responses. A second
- * `activate()` on the same instance is a click-gated toggle (a card flip): reversing playback is
+ * browser-level animation already sitting `finished`. A second `activate()` on a click-gated
+ * toggle (a card flip) reverses playback, while an unpaired remote trigger or split hover uses
+ * the same forward restart as a first activation. For a toggle, reversing playback is
  * the correct repeat — the property write only matters on the paused-to-running edge, so writing
  * the same value again is a no-op the browser silently ignores, which is what made two-state
  * effects look permanently stuck. A fresh instance's *first* activation meeting a `finished`
@@ -149,6 +150,7 @@ function startCssAnimations(
  * @param el - Element carrying the compiled animation.
  * @param ledger - Ledger owning the play-state write.
  * @param animationNames - Exact keyframe names emitted by the compiled plan.
+ * @param mode - `true` for a scrubbed instance, or `restart` for forward replay.
  * @returns A lifecycle handle over the element's owned CSS animations.
  * @complexity O(a) per call in the number of running animations; O(1) space.
  * @overallScore 100
@@ -162,8 +164,9 @@ export function createCssInstance(
   el: Element,
   ledger: StyleLedger,
   animationNames: readonly string[],
-  scrubbed = false,
+  mode: boolean | 'restart' = false,
 ): EffectInstance {
+  const scrubbed = mode === true
   const ownedNames = new Set(animationNames)
   let settle: (() => void) | undefined
   let finished = new Promise<void>((resolve) => {
@@ -254,7 +257,7 @@ export function createCssInstance(
       // reapplies it once. The restart only re-triggers the animation itself — the compiled
       // declaration still starts `animation-play-state: paused` (the gate), so this still needs
       // its own explicit running write, same as the plain no-stale case below.
-      const animations = startCssAnimations(el, ledger, ownedNames, activatedBefore)
+      const animations = startCssAnimations(el, ledger, ownedNames, !activatedBefore || mode === 'restart')
       activatedBefore = true
       watch(animations)
     },

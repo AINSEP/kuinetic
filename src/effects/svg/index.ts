@@ -4,7 +4,7 @@ import type { SetupResult } from '../../core/instances.js'
 import { effectDurationMs } from '../../core/js-params.js'
 import { createMorph } from '../../core/path-morph.js'
 import type { Registry } from '../../core/registry.js'
-import { CHANNEL, SUBTREE_CHANNEL } from '../../core/types.js'
+import { CHANNEL, inertInstance, SUBTREE_CHANNEL } from '../../core/types.js'
 import type { EffectParams, Preset, Primitive } from '../../core/types.js'
 import { resolveEasing } from '../catalog/numbers-shared.js'
 import {
@@ -115,10 +115,31 @@ const PATH_DRAW_PRIMITIVE: Primitive = cssPrimitive('path-draw', [CHANNEL.stroke
 })
 
 /**
- * A clip-path wipe over a shape that is already painted — the author stacks a filled copy over an
- * outline copy and this reveals the filled one. Same mechanism as `star-rating-fill`.
+ * A clip-path wipe over a shape that is already painted. An optional stationary outline sits
+ * behind it without taking part in the animation.
  */
-const SHAPE_FILL_PRIMITIVE: Primitive = cssPrimitive('shape-fill', [CHANNEL.clip])
+const SHAPE_FILL_PRIMITIVE: Primitive = {
+  ...cssPrimitive('shape-fill', [CHANNEL.clip], {
+    parameters: { outline: { type: 'keyword', default: 'false', keywords: ['true', 'false'], cssProperty: '' } },
+  }),
+  variantFor: spec => spec.params.outline === 'true' ? {
+    prepare(el, _params, ctx) {
+      const namespace = 'http://www.w3.org/2000/svg'
+      if (el.namespaceURI !== namespace || el.localName !== 'path') {
+        return { ...inertInstance(), setupOnly: true }
+      }
+      const outline = ctx.doc.createElementNS(namespace, 'path')
+      for (const name of ['d', 'transform']) {
+        const value = el.getAttribute(name)
+        if (value !== null) outline.setAttribute(name, value)
+      }
+      outline.setAttribute('aria-hidden', 'true')
+      outline.setAttribute('data-kui-part', 'outline')
+      el.before(outline)
+      return { ...inertInstance(() => outline.remove()), setupOnly: true }
+    },
+  } : {},
+}
 
 /**
  * A bar scaling up off its baseline. Separate from `shape-fill` so the two can compose.
@@ -167,8 +188,8 @@ const LOGO_BUILD_PRIMITIVE: Primitive = cssPrimitive('logo-assemble', [
 const ICON_TOGGLE_PRIMITIVE: Primitive = {
   id: 'icon-toggle',
   renderer: 'javascript',
-  // The subtree too: with no `.kui-bar` markup the host's own children are the bars
-  // (`icon-parts.ts` stamps them), so a deck or widget beside it would have its children moved.
+  // The subtree too: `icon-parts.ts` generates or stamps the host's bars, so a deck or widget
+  // beside it would have its children moved.
   channels: [
     CHANNEL.translate,
     CHANNEL.rotate,
@@ -276,8 +297,7 @@ export const SVG_PRESETS: Preset[] = [
 
   // Icon toggles — no `keyframes`, because their motion is a CSS transition in svg.css keyed off
   // aria state, not a compiled animation. Same shape as forms.ts's native-state presets.
-  // `requiresOwnSubtree: true` on all three: each moves its own `.kui-bar` children, assumed
-  // present under the fx element itself.
+  // `requiresOwnSubtree: true` on all three: each moves its own authored or generated bars.
   { name: 'hamburger-to-x', phase: 'state', primitive: 'icon-toggle', requiresOwnSubtree: true },
   { name: 'play-to-pause', phase: 'state', primitive: 'icon-toggle', requiresOwnSubtree: true },
   // Only `plus-to-minus` transitions on the shared `icon-toggle` primitive's host box — the other

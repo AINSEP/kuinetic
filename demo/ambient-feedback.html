@@ -254,7 +254,7 @@
   .ambient-stage svg { width: 84px; height: 84px; overflow: visible; }
   .ambient-stage svg.is-wide { width: 70%; height: auto; }
   .draw-path { fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
-  .fill-outline { fill: none; stroke: currentColor; stroke-width: 2.5; stroke-linejoin: round; }
+  .fill-toggle [data-kui-part='outline'] { stroke: currentColor; stroke-width: 2.5; stroke-linejoin: round; }
   .fill-solid { fill: currentColor; }
   .morph-shape { fill: currentColor; }
   .logo-parts { display: flex; gap: 0.6rem; }
@@ -268,10 +268,10 @@
     display: grid; place-items: center;
   }
   /* plus-to-minus crosses its two bars, so they share one grid cell. */
-  .mini-toggle .kui-bar { grid-area: 1 / 1; width: 22px; height: 3px; border-radius: 2px; background: currentColor; }
+  .mini-toggle :is(.kui-bar, [data-kui-part='bar']) { grid-area: 1 / 1; width: 22px; height: 3px; border-radius: 2px; background: currentColor; }
   /* play-to-pause rests as two upright bars side by side; each moves half the 4px gap to close it. */
   .mini-toggle.is-play { display: flex; align-items: center; justify-content: center; gap: 4px; --kui-bar-gap: 2px; }
-  .mini-toggle.is-play .kui-bar { width: 9px; height: 22px; border-radius: 1px; }
+  .mini-toggle.is-play :is(.kui-bar, [data-kui-part='bar']) { width: 9px; height: 22px; border-radius: 1px; }
   .mini-toggle:focus-visible { outline: 2px solid var(--fg); outline-offset: 3px; }
 
   /* Same pause control text.html and reveals.html use. */
@@ -307,11 +307,7 @@
       aria-label="Toggle navigation menu"
       aria-expanded="false"
       data-nav-hamburger
-    >
-      <span class="kui-bar"></span>
-      <span class="kui-bar"></span>
-      <span class="kui-bar"></span>
-    </button>
+    ></button>
   </header>
 
   <main id="top">
@@ -750,20 +746,18 @@
             <figure class="demo-card tone-b" data-show-code>
               <button type="button" class="ambient-stage icon-stage fill-toggle" aria-pressed="false" aria-label="Like">
                 <svg viewBox="0 0 64 60" aria-hidden="true">
-                  <path class="fill-outline" d="M32,54 C12,40 4,28 4,17 C4,7 12,2 20,6 C26,9 30,13 32,18 C34,13 38,9 44,6 C52,2 60,7 60,17 C60,28 52,40 32,54 Z" />
-                  <path class="fill-solid" d="M32,54 C12,40 4,28 4,17 C4,7 12,2 20,6 C26,9 30,13 32,18 C34,13 38,9 44,6 C52,2 60,7 60,17 C60,28 52,40 32,54 Z" data-kui="heart-fill on:manual" />
+                  <path class="fill-solid" d="M32,54 C12,40 4,28 4,17 C4,7 12,2 20,6 C26,9 30,13 32,18 C34,13 38,9 44,6 C52,2 60,7 60,17 C60,28 52,40 32,54 Z" data-kui="heart-fill outline:true on:manual" />
                 </svg>
               </button>
-              <figcaption>data-kui="heart-fill"</figcaption>
+              <figcaption>data-kui="heart-fill outline:true on:manual"</figcaption>
             </figure>
             <figure class="demo-card tone-a" data-show-code>
               <button type="button" class="ambient-stage icon-stage fill-toggle" aria-pressed="false" aria-label="Bookmark">
                 <svg viewBox="0 0 48 60" aria-hidden="true">
-                  <path class="fill-outline" d="M8,4 L40,4 L40,56 L24,44 L8,56 Z" />
-                  <path class="fill-solid" d="M8,4 L40,4 L40,56 L24,44 L8,56 Z" data-kui="bookmark-fill on:manual" />
+                  <path class="fill-solid" d="M8,4 L40,4 L40,56 L24,44 L8,56 Z" data-kui="bookmark-fill outline:true on:manual" />
                 </svg>
               </button>
-              <figcaption>data-kui="bookmark-fill"</figcaption>
+              <figcaption>data-kui="bookmark-fill outline:true on:manual"</figcaption>
             </figure>
           </div>
         </div>
@@ -773,17 +767,13 @@
           <div class="demo-grid" data-kui="cascade:90ms">
             <figure class="demo-card tone-a" data-show-code>
               <div class="ambient-stage">
-                <button type="button" class="mini-toggle is-play" data-kui="play-to-pause" aria-pressed="false" aria-label="Play" data-demo-toggle="play">
-                  <span class="kui-bar"></span><span class="kui-bar"></span>
-                </button>
+                <button type="button" class="mini-toggle is-play" data-kui="play-to-pause" aria-pressed="false" aria-label="Play" data-demo-toggle="play"></button>
               </div>
               <figcaption>data-kui="play-to-pause"</figcaption>
             </figure>
             <figure class="demo-card tone-b" data-show-code>
               <div class="ambient-stage">
-                <button type="button" class="mini-toggle" data-kui="plus-to-minus" aria-expanded="false" aria-label="Expand" data-demo-toggle="expand">
-                  <span class="kui-bar"></span><span class="kui-bar"></span>
-                </button>
+                <button type="button" class="mini-toggle" data-kui="plus-to-minus" aria-expanded="false" aria-label="Expand" data-demo-toggle="expand"></button>
               </div>
               <figcaption>data-kui="plus-to-minus"</figcaption>
             </figure>

@@ -7,7 +7,7 @@
  * the shape's own length down to zero — the same technique `progress-ring`, `sparkline-draw`, and
  * `scroll-progress-ring` already use, so this file is deliberately the same shape as the stroke
  * block at the top of `numbers.css`. The author sets `--kui-path-length` to the real geometry of
- * their own `<path>` (or passes `length:` in `data-kui`); the library never measures SVG itself,
+ * their own `<path>` (or passes `length:` in `data-kui`); draws never measure SVG themselves,
  * because measuring means `getTotalLength()` — a layout read on every element, every mount, to
  * recover a number the author already knows.
  *
@@ -15,7 +15,7 @@
  * express state that has to travel back again. So they follow the native-state group in
  * `forms.css`: a plain CSS transition scoped under the compiled `[data-kui-fx~='name']` marker,
  * driven by an attribute the author has to set for accessibility anyway — `aria-expanded` on a
- * disclosure button, `aria-pressed` on a toggle. No JS, and no second source of truth for "is the
+ * disclosure button, `aria-pressed` on a toggle. No second source of truth for "is the
  * menu open": the accessibility attribute *is* the state. An author who wires this up correctly
  * gets the animation for free, and one who skips the attribute has a broken button either way.
  *
@@ -24,6 +24,21 @@
  * select, so the parts have to be agreed on somewhere.
  */
 @layer kui.effects {
+  [data-kui-part='outline'] {
+    fill: none;
+    stroke: currentColor;
+    pointer-events: none;
+  }
+
+  svg[data-kui-part='text-path'] {
+    display: block;
+    width: 100%;
+    height: auto;
+    overflow: visible;
+    fill: currentColor;
+    white-space: pre;
+  }
+
   /* --- Stroke draws: dashoffset from the path's own length to zero --- */
 
   @keyframes kui-draw-stroke {

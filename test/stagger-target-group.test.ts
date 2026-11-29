@@ -4,6 +4,7 @@ import { ATTR } from '../src/core/attrs.js'
 import { createLedgerSet } from '../src/core/owned-styles.js'
 import { collectingReporter } from '../src/core/reporter.js'
 import { indexTargetGroup } from '../src/core/stagger.js'
+import { appendSpansFor } from '../src/effects/catalog/text-shared.js'
 
 /**
  * `indexTargetGroup` — ranking the elements a `target:` resolved to.
@@ -102,7 +103,7 @@ describe('indexTargetGroup', () => {
     expect(published(el)).toEqual({ step: '', count: '3' })
   })
 
-  it('numbers each parent bucket from zero rather than across the whole match set', () => {
+  it('preserves selector groups’ sibling ranking', () => {
     // D7 in docs/plan-scope-page.md, and the reason the matches are bucketed before they are
     // ranked: a selector naming two parallel groups — copy lines and the dots that track them —
     // reads 0..n-1 in each, not 0..2n-1 across both.
@@ -118,6 +119,36 @@ describe('indexTargetGroup', () => {
     // The count is the largest rank anywhere plus one — the biggest bucket's span, since that is
     // the one the last-starting match belongs to.
     expect(published(el).count).toBe('3')
+  })
+
+  it('ranks across word wrappers with authored cascade', () => {
+    const el = host({})
+    const splitLayer = document.createElement('span')
+    splitLayer.textContent = 'ab cd'
+    el.append(splitLayer)
+    const found = appendSpansFor('chars', splitLayer, document)
+    const ledgers = createLedgerSet(el)
+    expect(found[0]!.parentElement).not.toBe(found[2]!.parentElement)
+
+    indexTargetGroup({ host: el, splitLayer, matches: found, styleOf: (x) => ledgers.style(x), keys: { cascade: '25ms' } })
+
+    expect(ranksOf(found)).toEqual(['0', '1', '2', '3'])
+    expect(published(splitLayer)).toEqual({ step: '25ms', count: '4' })
+    expect(published(el)).toEqual({ step: '', count: '' })
+  })
+
+  it('budgets spread across all pieces in reverse order', () => {
+    const el = host({})
+    const splitLayer = document.createElement('span')
+    splitLayer.textContent = 'ab cd'
+    el.append(splitLayer)
+    const found = appendSpansFor('chars', splitLayer, document)
+    const ledgers = createLedgerSet(el)
+
+    indexTargetGroup({ host: el, splitLayer, matches: found, styleOf: (x) => ledgers.style(x), keys: { spread: '90ms', order: 'end' } })
+
+    expect(ranksOf(found)).toEqual(['3', '2', '1', '0'])
+    expect(published(splitLayer)).toEqual({ step: 'calc((90ms) / 3)', count: '4' })
   })
 
   it('reports a malformed declaration against the host that carried it', () => {

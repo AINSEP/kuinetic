@@ -23,8 +23,8 @@ import type {
  * rather than failing silently.
  *
  * Some `key:value` keys are reserved and never reach a primitive's parameters:
- * `on`/`actions`/`timeline`/`threshold`/`cascade`/`spread`/`order`/`cols`/`along`/`rm`/`func` are
- * hoisted element-wide (see `HOISTS`) — except that a segment carrying a `target:` token routes
+ * `on`/`via`/`actions`/`timeline`/`threshold`/`cascade`/`spread`/`order`/`cols`/`along`/`rm`/`func` are
+ * hoisted element-wide (see `HOISTS`) — except that a segment carrying `target:` or valid `split:` routes
  * all but `rm`/`func` into that segment's own `spec.hoists` instead, since `parse.ts` cannot yet
  * know whether the segment's primitive declares its own `target` parameter; `compile.ts`'s
  * `scopeHoists` folds a declaring/unknown name's hoists back to element-wide (see `types.ts`'s
@@ -173,7 +173,7 @@ function splitPair(token: string): [string, string] | null {
     else if (char === ':' && depth === 0) {
       const key = token.slice(0, i).trim()
       const value = unquote(token.slice(i + 1).trim())
-      return key && value ? [key, value] : null
+      return key && (value || key === 'split') ? [key, value] : null
     }
   }
   return null
@@ -307,7 +307,7 @@ function parseSegment(segment: string, result: ParsedValue): EffectSpec | null {
   // token provisionally routes its hoists into a scratch sink instead of straight onto the
   // element-wide `result`. `compile.ts`'s `scopeHoists` folds them back to element-wide for a
   // declaring primitive or an unknown name, where there is no group to scope them to (D-B).
-  const sink: ParsedValue | null = hasTargetToken(tokens) ? { specs: [], warnings: [] } : null
+  const sink: ParsedValue | null = hasGroupTarget(tokens) ? { specs: [], warnings: [] } : null
 
   for (const raw of tokens) {
     const token = classify(raw)
@@ -315,6 +315,10 @@ function parseSegment(segment: string, result: ParsedValue): EffectSpec | null {
     else applyToken(token, spec, { segment, result, sink })
   }
 
+  if (spec.split === 'tiles' && spec.params.rows !== undefined) {
+    spec.rows = spec.params.rows
+    delete spec.params.rows
+  }
   attachSegmentHoists(spec, sink, result)
   return spec
 }
@@ -341,9 +345,12 @@ function attachSegmentHoists(spec: EffectSpec, sink: ParsedValue | null, result:
   if (hoists) spec.hoists = hoists
 }
 
-/** Whether any of a segment's tokens (after the effect name has been shifted off) is `target:…`. */
-function hasTargetToken(tokens: string[]): boolean {
-  return tokens.some((t) => splitPair(t)?.[0] === 'target')
+/** Whether a segment provisionally targets a selector or generated pieces. */
+function hasGroupTarget(tokens: string[]): boolean {
+  return tokens.some((token) => {
+    const pair = splitPair(token)
+    return pair?.[0] === 'target' || (pair?.[0] === 'split' && ['chars', 'words', 'tiles'].includes(pair[1]))
+  })
 }
 
 /**
@@ -376,6 +383,7 @@ function collectHoists(sink: ParsedValue): SegmentHoists | undefined {
  */
 const SEGMENT_SCOPABLE_HOISTS: ReadonlySet<string> = new Set([
   'on',
+  'via',
   'actions',
   'timeline',
   'threshold',
@@ -546,6 +554,11 @@ function applyLifted(
   context: GateContext,
 ): boolean {
   const { segment, result } = context
+  if (key === 'split') {
+    if (value === 'chars' || value === 'words' || value === 'tiles') spec.split = value
+    else result.warnings.push(`invalid value "${value}" for "split:" — expected "chars", "words", or "tiles"`)
+    return true
+  }
   if (key === 'at') {
     if (spec.at !== undefined) result.warnings.push(`duplicate parameter "at" in "${segment}"`)
     spec.at = value
@@ -717,6 +730,9 @@ const HOISTS: Record<string, (result: ParsedValue, value: string) => void> = {
       return
     }
     assignOnce(result, 'activation', value, 'activations')
+  },
+  via(result, value) {
+    assignOnce(result, 'via', value, 'activation sources')
   },
   timeline(result, value) {
     assignOnce(result, 'timeline', value, 'timelines')
@@ -913,6 +929,7 @@ function warnStepMode(
 export function assignOnce<
   K extends
     | 'activation'
+    | 'via'
     | 'timeline'
     | 'threshold'
     | 'actions'

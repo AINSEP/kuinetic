@@ -6,6 +6,7 @@ import { createStyleLedger } from '../src/core/owned-styles.js'
 import type { PrepareContext } from '../src/core/effect-context.js'
 import { SVG_PRESETS, SVG_PRIMITIVES, registerSvg } from '../src/effects/svg/index.js'
 import { createMorph } from '../src/core/path-morph.js'
+import { build } from './support/js-effect-harness.js'
 
 const SQUARE = 'M0,0 L10,0 L10,10 L0,10 Z'
 const DIAMOND = 'M5,0 L10,5 L5,10 L0,5 Z'
@@ -139,6 +140,67 @@ describe('svg catalog registration', () => {
     const reg = registry()
     expect(reg.resolve('gradient-stroke')!.primitive.channels).toContain('stroke')
     expect(reg.resolve('draw-stroke')!.primitive.channels).toContain('stroke')
+  })
+})
+
+describe('shape-fill outlines', () => {
+  it('installs one outline before activation without adding a playhead', () => {
+    const animator = build(`<svg><path id="solid" d="${SQUARE}" transform="translate(2 3)" fill="red" data-kui="heart-fill outline:true on:manual"/></svg>`).start()
+    try {
+      const solid = document.getElementById('solid')!
+      const outline = solid.previousElementSibling!
+      expect(solid.parentElement!.querySelectorAll('[data-kui-part="outline"]')).toHaveLength(1)
+      expect(outline.getAttribute('data-kui-part')).toBe('outline')
+      expect(outline.namespaceURI).toBe(solid.namespaceURI)
+      expect(outline.getAttribute('d')).toBe(SQUARE)
+      expect(outline.getAttribute('transform')).toBe('translate(2 3)')
+      expect(outline.getAttribute('aria-hidden')).toBe('true')
+      expect(outline.getAttributeNames().sort()).toEqual(['aria-hidden', 'd', 'data-kui-part', 'transform'])
+      expect(solid.getAttribute('data-kui-state')).toBe('ready')
+      const instances = animator.stateOf(solid)!.instances
+      expect(instances.filter(instance => instance.setupOnly)).toHaveLength(1)
+      expect(instances.filter(instance => !instance.setupOnly)).toHaveLength(1)
+      animator.activate(solid)
+      animator.control(solid).reverse()
+      expect(animator.stateOf(solid)!.direction).toBe('reverse')
+      expect(solid.previousElementSibling).toBe(outline)
+    } finally {
+      animator.destroy()
+    }
+  })
+
+  it('removes and recreates only the owned outline on replay', () => {
+    const animator = build(`<svg><path id="authored" d="${DIAMOND}"/><path id="solid" d="${SQUARE}" data-kui="bookmark-fill outline:true on:manual"/></svg>`).start()
+    const solid = document.getElementById('solid')!
+    const authored = document.getElementById('authored')!
+    const first = solid.previousElementSibling!
+    try {
+      animator.replay(solid)
+      const second = solid.previousElementSibling!
+      expect(second).not.toBe(first)
+      expect(first.isConnected).toBe(false)
+      expect(second.previousElementSibling).toBe(authored)
+      expect(solid.parentElement!.querySelectorAll('[data-kui-part="outline"]')).toHaveLength(1)
+      animator.reset(solid)
+      expect(second.isConnected).toBe(false)
+      expect(solid.previousElementSibling).toBe(authored)
+    } finally {
+      animator.destroy()
+    }
+  })
+
+  it('leaves legacy pairs and non-path hosts unchanged', () => {
+    const animator = build(`<svg><path id="legacy" d="${SQUARE}"/><path id="solid" d="${SQUARE}" data-kui="heart-fill"/><rect data-kui="chart-area-fill outline:true"/></svg><div data-kui="heart-fill outline:true"></div>`)
+    const legacy = document.getElementById('legacy')!
+    const before = legacy.outerHTML
+    try {
+      animator.start()
+      expect(document.querySelectorAll('[data-kui-part="outline"]')).toHaveLength(0)
+      expect(document.getElementById('solid')!.previousElementSibling).toBe(legacy)
+      expect(legacy.outerHTML).toBe(before)
+    } finally {
+      animator.destroy()
+    }
   })
 })
 

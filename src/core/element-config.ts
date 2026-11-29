@@ -17,7 +17,7 @@ export interface ElementConfig {
   activation: Activation
   /** Whether the author named an activation, so a primitive default may fill in when not. */
   activationAuthored: boolean
-  /** Optional selector for the event source named by `data-kui-on`'s `from:` refinement. */
+  /** Optional event source selector from inline `via:` or longhand `from:`. */
   activationSource?: string
   /**
    * What to do at each of the observer's four crossings, when the author wrote `actions:`.
@@ -155,6 +155,7 @@ export function resolveGroupConfig(
     activation: authored ?? base.activation,
     activationAuthored: authored !== undefined || base.activationAuthored,
   }
+  if (hoists.via !== undefined) config.activationSource = hoists.via
   if (hoists.actions !== undefined) config.actions = parseToggleActions(hoists.actions)
   if (hoists.timeline !== undefined) {
     const [head = 'time', ...rest] = hoists.timeline.trim().split(/\s+/)
@@ -174,6 +175,7 @@ function sourceFromLonghand({
   parsed: ParsedValue
   longhand: ParsedActivationAttribute
 }): Pick<ElementConfig, 'activationSource'> {
+  if (parsed.via !== undefined) return { activationSource: parsed.via }
   if (parsed.activation !== undefined || longhand.from === undefined) return {}
   return { activationSource: longhand.from }
 }

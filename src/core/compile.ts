@@ -46,6 +46,7 @@ import type {
 export interface Entry {
   spec: EffectSpec
   resolved: ResolvedEffect
+  tileFit?: 'stretch'
   /**
    * Per-spec refinement from `primitive.variantFor`, computed once in `resolveEntries` and carried
    * on the entry so nothing downstream has to call it a second time. Absent for every primitive
@@ -246,9 +247,12 @@ export function compile(
  * itself — see `Entry.target`'s own comment for which primitives those are.
  */
 export interface CompiledTarget {
-  /** `''` for the host group. */
+  /** `''` for the host and split groups. */
   selector: string
   scope: TargetScope
+  split?: EffectSpec['split']
+  rows?: EffectSpec['rows']
+  tileFit?: Entry['tileFit']
   /**
    * Segment-scoped hoists merged across this group's own member entries, or absent when none of
    * them carried one — see `SegmentHoists` and `scopeHoists`. Not yet consumed at runtime (that is
@@ -316,6 +320,7 @@ export function compileTargets(
   registry: Registry,
   timeline: Timeline,
 ): CompiledDocument {
+  if (parsed.specs.some((spec) => spec.split !== undefined)) parsed = scopeHoists(parsed, registry)
   const warnings = [...parsed.warnings]
   // 9b: an unquoted, comma-containing `target:` selector splits into stray segments that look like
   // effect names and are not — caught here, against the raw parsed specs, before any of them are
@@ -353,7 +358,7 @@ export function compileTargets(
   // its own right, so its `supportedActivations`/`supportedTimelines`/`channels`/
   // `defaultActivation` are its own rather than the intersection/union of every group's. Only
   // `reducedMotion` still folds element-wide, below, via the narrowed `mergeHostFacts`.
-  const targets = partitionByTarget(sequenced).map(({ selector, scope, entries: group }) => {
+  const targets = partitionByTarget(sequenced).map(({ entries: group, ...identity }) => {
     // A sink of its own per group, never the document's. `buildPlan` stores the array it is handed
     // *by reference* as `plan.warnings`, so passing `warnings` here would make every plan and the
     // document share one object: `animator.ts` walks the document's list and then each group's,
@@ -361,6 +366,12 @@ export function compileTargets(
     const groupWarnings: string[] = []
     const composed = resolveComposition(group, registry, groupWarnings)
     const groupHoists = mergeGroupHoists(group, groupWarnings)
+    const [rows, ...conflicts] = new Set(group.flatMap(({ spec }) =>
+      spec.split === 'tiles' && spec.rows !== undefined ? [spec.rows] : [],
+    ))
+    for (const conflict of conflicts) {
+      groupWarnings.push(`conflicting tile row counts "${rows}" and "${conflict}" in one split:tiles group — the first wins`)
+    }
     // A group's own timeline, not the element-wide one: `parallax-scale target:video
     // timeline:view` must warn against `view`, not against `flip-card`'s (or any other host
     // segment's) `time` — see `scopeHoists`'s and `types.ts`'s `SegmentHoists` comments for why
@@ -376,7 +387,8 @@ export function compileTargets(
         defaultActivation: entry.resolved.primitive.defaultActivation,
       })),
     )
-    return { selector, scope, hoists: groupHoists, specs: group.map((entry) => entry.spec), plan }
+    const tileFit = group.find((entry) => entry.tileFit)?.tileFit
+    return { ...identity, ...(rows === undefined ? {} : { rows }), ...(tileFit && { tileFit }), hoists: groupHoists, specs: group.map((entry) => entry.spec), plan }
   })
   // Only `reducedMotion` remains a true single-element fact after D-B.4 — one author decision
   // (`rm:`) folded against the strictest declared policy across every group, however many there
@@ -416,22 +428,26 @@ export function compileTargets(
  * @overallScore 100
  */
 export function scopeHoists(parsed: ParsedValue, registry: Registry): ParsedValue {
-  if (!parsed.specs.some((spec) => spec.hoists)) return parsed
+  const ignoreSplit = parsed.specs.some((spec) => spec.split !== undefined) &&
+    parsed.specs.some((spec) => Object.hasOwn(spec.params, 'target'))
+  if (!ignoreSplit && !parsed.specs.some((spec) => spec.hoists)) return parsed
   const warnings = [...parsed.warnings]
+  if (ignoreSplit) warnings.push('cannot combine "split:" with "target:" on one element — ignoring "split:"')
   const folded: ParsedValue = { ...parsed, warnings }
   const specs = parsed.specs.map((spec) => {
-    if (!spec.hoists || !staysOnHost(spec, registry)) return spec
-    for (const key of SEGMENT_HOIST_KEYS) {
-      const value = spec.hoists[key]
-      if (value === undefined) continue
-      assignOnce(folded, key, value as never, HOIST_LABELS[key])
-    }
-    // Copy-and-delete rather than a rest destructure (`const { hoists: _hoists, ...rest } = spec`):
-    // that form needs a named binding for a key whose only purpose is to be thrown away, which is
-    // exactly what the unused-variable lint rule exists to catch — see `liftTarget`'s own comment
-    // for the same trade.
+    if (!ignoreSplit && !spec.hoists) return spec
     const rest = { ...spec }
-    delete rest.hoists
+    if (ignoreSplit) {
+      delete rest.split
+      delete rest.rows
+    }
+    if (rest.hoists && staysOnHost(rest, registry)) {
+      for (const key of SEGMENT_HOIST_KEYS) {
+        const value = rest.hoists[key]
+        if (value !== undefined) assignOnce(folded, key, value as never, HOIST_LABELS[key])
+      }
+      delete rest.hoists
+    }
     return rest
   })
   return { ...folded, specs }
@@ -447,6 +463,8 @@ export function scopeHoists(parsed: ParsedValue, registry: Registry): ParsedValu
  * @overallScore 100
  */
 function staysOnHost(spec: EffectSpec, registry: Registry): boolean {
+  if (spec.split !== undefined) return false
+  if (!spec.params.target) return true
   const resolved = registry.resolve(spec.name)
   if (!resolved) return true
   return Object.hasOwn(resolved.primitive.parameters, 'target')
@@ -459,6 +477,7 @@ function staysOnHost(spec: EffectSpec, registry: Registry): boolean {
  */
 const HOIST_LABELS: Record<SegmentHoistKey, string> = {
   activation: 'activations',
+  via: 'activation sources',
   actions: 'crossing actions',
   timeline: 'timelines',
   threshold: 'thresholds',
@@ -563,6 +582,7 @@ function warnCrossGroupSequencing(
 
 /** Same grouping key `partitionByTarget` uses, so two entries in one group are never flagged. */
 function groupKeyOf(entry: Entry): string {
+  if (entry.spec.split !== undefined) return `split ${entry.spec.split}`
   return `${entry.scope ?? 'self'} ${entry.target ?? ''}`
 }
 
@@ -583,12 +603,11 @@ function groupKeyOf(entry: Entry): string {
  * @complexity O(e) time and space in the entry count.
  * @overallScore 100
  */
-function partitionByTarget(
-  entries: (Entry & { step: SequenceStep })[],
-): { selector: string; scope: TargetScope; entries: (Entry & { step: SequenceStep })[] }[] {
+function partitionByTarget(entries: (Entry & { step: SequenceStep })[]) {
   interface Group {
     selector: string
     scope: TargetScope
+    split?: EffectSpec['split']
     entries: (Entry & { step: SequenceStep })[]
   }
   const byKey = new Map<string, Group>()
@@ -597,17 +616,18 @@ function partitionByTarget(
   for (const entry of entries) {
     const selector = entry.target ?? ''
     const scope = entry.scope ?? 'self'
-    const key = `${scope} ${selector}`
+    const key = groupKeyOf(entry)
     let group = byKey.get(key)
     if (!group) {
       group = { selector, scope, entries: [] }
+      if (entry.spec.split !== undefined) group.split = entry.spec.split
       byKey.set(key, group)
       order.push(group)
     }
     group.entries.push(entry)
   }
 
-  const hostIndex = order.findIndex((group) => group.selector === '')
+  const hostIndex = order.findIndex((group) => group.selector === '' && group.split === undefined)
   if (hostIndex > 0) {
     const [host] = order.splice(hostIndex, 1)
     order.unshift(host!)
@@ -647,6 +667,7 @@ function resolveEntries(
 ): { entries: Entry[]; unknown: string[] } {
   const entries: Entry[] = []
   const unknown: string[] = []
+  let split: EffectSpec['split']
 
   for (const spec of specs) {
     const resolved = registry.resolve(spec.name)
@@ -654,6 +675,13 @@ function resolveEntries(
       unknown.push(spec.name)
       warnUnknownEffect(spec.name, registry, warnings)
       continue
+    }
+    if (spec.split !== undefined) {
+      split ??= spec.split
+      if (spec.split !== split) {
+        warnings.push(`cannot combine "split:${split}" with "split:${spec.split}" — skipping "${spec.name}"`)
+        continue
+      }
     }
     entries.push(entryFor(spec, resolved, warnings))
   }
@@ -669,6 +697,11 @@ function resolveEntries(
  * @overallScore 100
  */
 function entryFor(spec: EffectSpec, resolved: ResolvedEffect, warnings: string[]): Entry {
+  const tileFit = spec.split === 'tiles' && spec.params.fit === 'stretch' ? 'stretch' : undefined
+  if (tileFit) {
+    spec = { ...spec, params: { ...spec.params } }
+    delete spec.params.fit
+  }
   const lifted = liftTarget(spec, resolved, warnings)
   // Variant is computed from the *lifted* spec, not the original: the generic tween's
   // `buildVariant` passes any parameter key it doesn't recognise straight through
@@ -679,6 +712,7 @@ function entryFor(spec: EffectSpec, resolved: ResolvedEffect, warnings: string[]
   const entry: Entry = variant
     ? { spec: lifted.spec, resolved, variant }
     : { spec: lifted.spec, resolved }
+  if (tileFit) entry.tileFit = tileFit
   if (lifted.target !== undefined) {
     entry.target = lifted.target
     entry.scope = lifted.scope

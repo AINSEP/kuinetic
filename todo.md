@@ -23,6 +23,8 @@ Library work: Codex plans, Claude does the anti-overbuild check, Codex builds; t
 - [ ] **Relative values** (GSAP `x:"+=100"`). Not found in `src/`.
 - [ ] **Animate any property.** Tween allows 18 properties (`properties.ts`); GSAP/Motion animate width/height, CSS variables, SVG attributes. Biggest gap.
 - [ ] **Page-change animations** (Motion `animateView` / View Transitions). `capabilities.ts` detects support but nothing reads it.
+- [ ] **`rotate` (and other angles) refuse `var()`.** Lengths take `x:var(--x)`, so one parent tag with `target:` can send each child to its own spot (GSAP's function-based values). Angles don't: `rotate:'var(--r0),var(--r1)'` warns "not a valid angle" and falls back to 0deg. Found on tween.html's Burst (2026-11-29); the page tilts cards with static CSS instead. Fix: let the angle validator pass `var()`/`calc()` like `params.ts` does for lengths.
+- [ ] **Stagger counts siblings only.** `target:.ch cascade:` ranks each match among its own siblings, so letters wrapped per word restart the cascade in every word. tween.html works around it by keeping all letters siblings. Decide: rank across all matches in document order, or document the sibling rule.
 - [ ] **Wild choreographed motion paths, GSAP-showcase style.** Owner: "I feel like we don't have motion paths where we can do wildly complex animations… on GSAP I see it's probably a cascade of animations." Many elements on paths, staggered and layered. Mechanism, not the look.
 
 ## GSAP showcase study — owner's ask, 2026-11-05

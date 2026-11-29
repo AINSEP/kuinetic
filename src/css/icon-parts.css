@@ -2,8 +2,8 @@
  * authored `.kui-bar` children.
  *
  * `icon-parts.ts`'s `withIconParts` stamps `data-kui-part="bar"` on a host's positional bars only
- * when it finds no `.kui-bar` inside it — so every rule below is `svg.css`'s matching `.kui-bar`
- * rule with the class swapped for the attribute, nothing else. The two are meant to be
+ * when it finds no `.kui-bar` inside it. The transition rules below match `svg.css`'s `.kui-bar`
+ * rules with the class swapped for the attribute. The two are meant to be
  * indistinguishable to an author who never sees which one fired; `test/icon-parts.test.ts` derives
  * this file's expectations straight from `svg.css` so the two cannot drift apart unnoticed.
  *
@@ -13,6 +13,41 @@
  * sibling, bar or not — so the `of` form restates the same "among the bars" scoping explicitly.
  */
 @layer kui.effects {
+  button:has(> .kui-generated-icon-bar) {
+    display: inline-flex;
+    place-items: center;
+    justify-content: center;
+  }
+
+  button[data-kui-fx~='hamburger-to-x']:has(> .kui-generated-icon-bar) {
+    flex-direction: column;
+    gap: calc(var(--kui-bar-gap, 6px) - 2px);
+  }
+
+  button[data-kui-fx~='play-to-pause']:has(> .kui-generated-icon-bar) {
+    gap: calc(var(--kui-bar-gap, 4px) * 2);
+  }
+
+  button[data-kui-fx~='plus-to-minus']:has(> .kui-generated-icon-bar) {
+    display: inline-grid;
+  }
+
+  .kui-generated-icon-bar {
+    flex: none;
+    width: 16px;
+    height: 2px;
+    background: currentColor;
+  }
+
+  [data-kui-fx~='play-to-pause'] > .kui-generated-icon-bar {
+    width: 8px;
+    height: 14px;
+  }
+
+  [data-kui-fx~='plus-to-minus'] > .kui-generated-icon-bar {
+    grid-area: 1 / 1;
+  }
+
   [data-kui-fx~='hamburger-to-x'] [data-kui-part='bar'] {
     transition:
       translate var(--kui-icon-toggle-duration, 260ms) var(--kui-icon-toggle-ease, ease-out),

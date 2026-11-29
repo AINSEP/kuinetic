@@ -362,7 +362,9 @@ export class Animator {
     const defined = this.bundles.collect(root, this.reporter)
     const selector = `[${ATTR.source}]`
     if (isElementNode(root) && root.matches(selector)) this.process(root)
-    for (const el of root.querySelectorAll(selector)) this.process(el)
+    for (const el of root.querySelectorAll(selector)) {
+      if (root.contains(el)) this.process(el)
+    }
     applyStagger(root, this.reporter)
     // The reverse of a forward reference: a definition *inserted* after the page was scanned. The
     // elements that named it are already stamped `pending`, and nothing else would ever retry
@@ -476,12 +478,12 @@ export class Animator {
       warn('every: needs a clock timeline; a scroll-driven element is already driven by scroll, so no cadence started')
       return
     }
-    if (specs.length > 0 && specs.every((spec) => isInfiniteRepeat(spec.repeat))) {
+    if (specs.every((spec) => isInfiniteRepeat(spec.repeat))) {
       this.dropCadence(el)
       warn('every: has nothing to replay; every effect is repeat:infinite and never finishes, so no cadence started')
       return
     }
-    const thunks = cycleThunks(el, document, warn)
+    const thunks = document.targets.some((target) => target.split) ? [] : cycleThunks(el, document, warn)
     const existing = this.cadences.get(el)
     if (existing && existing.every === every) {
       existing.thunks = thunks
@@ -545,9 +547,8 @@ export class Animator {
   /**
    * Run an element's effects again from their from-state: reset, recompile, activate.
    *
-   * The one replay route. A second `activate()` of a finished CSS element *reverses* it (toggle
-   * semantics), and `process()` short-circuits on an unchanged fingerprint, so neither alone starts
-   * the effect over; tearing down first is what makes both honest. `play()` and the `every:` cadence
+   * The remounting replay route. A local toggle can reverse on a second `activate()`, and
+   * `process()` short-circuits on an unchanged fingerprint. `play()` and the `every:` cadence
    * share it so "replay" cannot mean two things. The cadence survives the round trip because it
    * lives outside the state `reset()` releases (see `cadences`).
    *
@@ -695,10 +696,9 @@ export class Animator {
     this.process(el)
   }
 
-  /** Route a document with any non-empty-selector group through the derived-host path; `true`
-   *  when it did (a derived install's own `document` never carries one, so this cannot recurse). */
+  /** Route selector and split groups through the derived-host path, once per authored host. */
   private installedAsHost(request: InstallRequest): boolean {
-    if (!request.document.targets.some((t) => t.selector !== '')) return false
+    if (request.host || !request.document.targets.some((t) => t.selector !== '' || t.split)) return false
     installWithTargets(this.port, request)
     return true
   }
@@ -901,8 +901,11 @@ export class Animator {
       // commas yields two fragments, neither of which is a keyframe name. See
       // `CompiledPlan.keyframeNames`.
       const scrubbed = stylePlan.gate === 'scrubbed'
+      const trigger = stylePlan.activation && resolveActivationSpec(stylePlan.activation)
+      const restart = trigger && trigger.end === undefined && trigger.start.kind === 'events' &&
+        (context.config.activationSource !== undefined || (target.split && trigger.source === 'hover'))
       state.instances.push(
-        createCssInstance(match, matchLedger, target.plan.keyframeNames, scrubbed),
+        createCssInstance(match, matchLedger, target.plan.keyframeNames, restart ? 'restart' : scrubbed),
       )
     }
     state.instances.push(

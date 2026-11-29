@@ -35,6 +35,19 @@ describe('resolveConfig', () => {
     expect(config.activationSource).toBe('#signup form')
   })
 
+  it('inline via takes precedence without changing legacy from resolution', () => {
+    const longhand = { ...attrs, on: 'click from:#legacy' }
+    expect(resolveConfig(longhand, parse('fade-up')).activationSource).toBe('#legacy')
+    expect(resolveConfig(longhand, parse('fade-up on:hover')).activationSource).toBeUndefined()
+    expect(resolveConfig(longhand, parse('fade-up via:#play'))).toMatchObject({
+      activation: 'click', activationSource: '#play',
+    })
+    const base = resolveConfig(longhand, parse('fade-up on:hover via:#main'))
+    const scoped = parse('fade-up target:p on:click via:#group').specs[0]!.hoists
+    expect(resolveGroupConfig(base, scoped)).toMatchObject({ activation: 'click', activationSource: '#group' })
+    expect(base.activationSource).toBe('#main')
+  })
+
   it('falls back to the default when the longhand holds something unbindable', () => {
     // No reporter here, so a dropped value is silent at this layer by design — `parse.ts` warns
     // for the inline `on:` spelling and `animator.ts` for an event no document recognises.

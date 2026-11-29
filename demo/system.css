@@ -246,7 +246,7 @@ button, a.btn { font-family: inherit; cursor: pointer; }
   --kui-bar-gap: 5px;
 }
 .kui-nav-toggle:hover, .kui-nav-toggle[aria-expanded='true'] { color: var(--fg); }
-.kui-nav-toggle .kui-bar {
+.kui-nav-toggle :is(.kui-bar, [data-kui-part='bar']) {
   width: 15px; height: 2px; border-radius: 1px;
   background: currentColor; flex: none;
 }

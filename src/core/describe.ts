@@ -306,6 +306,8 @@ function writtenArgs(spec: EffectSpec): Record<string, string> {
 function writtenStepKeys(spec: EffectSpec): Record<string, string> {
   const written: Record<string, string> = {}
   if (spec.at !== undefined) written.at = spec.at
+  if (spec.split !== undefined) written.split = spec.split
+  if (spec.rows !== undefined) written.rows = spec.rows
   // `parse.ts`'s `applyGate` writes a direction only with a valid breakpoint, never `undefined`.
   Object.assign(written, spec.gate)
   if (spec.repeat !== undefined) written.repeat = spec.repeat
@@ -365,6 +367,7 @@ const RM_POLICIES = Object.keys({ shorten: 0, crossfade: 0, disable: 0 } satisfi
  */
 const ELEMENT_KEYS: Record<ElementField, KeySpec> = {
   activation: { key: 'on', type: 'text', default: '', spellings: ['enter', 'load', 'hover', 'click', 'hover/unhover'] },
+  via: { key: 'via', type: 'text', default: '', spellings: ['#play'] },
   actions: { key: 'actions', type: 'text', default: '', spellings: ['play/pause/resume/reset', 'play/none/none/reset'] },
   timeline: { key: 'timeline', type: 'keyword', default: '', spellings: TIMELINES, keywords: TIMELINES },
   threshold: { key: 'threshold', type: 'percentage', default: '', spellings: ['0%', '25%'] },
@@ -392,6 +395,8 @@ const gateKey = (key: GateDirection): KeySpec => ({
 /** The step-scoped keys, keyed by the `EffectSpec` field — compile-checked like {@link ELEMENT_KEYS}. */
 const STEP_KEYS: Record<StepField, KeySpec | Record<GateDirection, KeySpec>> = {
   at: { key: 'at', type: 'text', default: '', spellings: ['after', 'with', '-200ms', 'with+100ms'] },
+  split: { key: 'split', type: 'keyword', default: '', spellings: ['chars', 'words', 'tiles'], keywords: ['chars', 'words', 'tiles'] },
+  rows: { key: 'rows', type: 'number', default: '', spellings: ['5'] },
   gate: { above: gateKey('above'), below: gateKey('below'), wide: gateKey('wide'), narrow: gateKey('narrow') },
   repeat: { key: 'repeat', type: 'text', default: '', spellings: ['infinite', '3'] },
   yoyo: { key: 'yoyo', type: 'keyword', default: '', spellings: ['true', 'false'], keywords: ['true', 'false'] },

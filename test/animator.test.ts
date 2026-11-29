@@ -157,6 +157,97 @@ describe('Animator — activation', () => {
   })
 })
 
+describe('Animator — remote activation replay', () => {
+  function mount(inline: string, longhand?: string) {
+    document.body.innerHTML = '<button id="play">Play</button><div id="target"></div>'
+    const target = el('#target')
+    const remote = el('#play')
+    target.setAttribute(ATTR.source, `fade-up 400ms 75ms ${inline}`)
+    if (longhand) target.setAttribute(ATTR.on, longhand)
+    const reporter = collectingReporter()
+    const animator = new Animator({ root: target, registry: catalogRegistry(), capabilities: CAPS, reporter })
+    const reverse = vi.fn()
+    const play = vi.fn()
+    let finish!: () => void
+    const animation = {
+      animationName: 'kui-in-up',
+      playState: 'finished',
+      playbackRate: 1,
+      finished: new Promise<void>((resolve) => { finish = resolve }),
+      reverse,
+      play,
+      cancel: vi.fn(),
+    }
+    Object.defineProperty(target, 'getAnimations', { value: () => [animation] })
+    animator.start()
+    return { animator, target, remote, animation, finish, reporter }
+  }
+
+  const tick = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0))
+
+  it.each([
+    ['on:click via:#play', undefined],
+    ['', 'click from:#play'],
+  ])('remote via and legacy from both restart after finish (%s %s)', async (inline, longhand) => {
+    const { animator, target, remote, animation, finish } = mount(inline, longhand)
+    const writes = vi.spyOn(target.style, 'setProperty')
+    const delay = target.style.getPropertyValue('animation-delay')
+    expect(delay).toContain('75ms')
+    remote.click()
+    remote.click()
+    expect(writes.mock.calls.filter(([key, value]) => key === 'animation-name' && value === 'none')).toHaveLength(1)
+    finish()
+    await tick()
+    expect(animator.stateOf(target)?.status).toBe('finished')
+
+    writes.mockClear()
+    remote.click()
+    expect(writes).toHaveBeenCalledWith('animation-name', 'none')
+    expect(writes).toHaveBeenCalledWith('animation-name', 'kui-in-up')
+    expect(target.style.getPropertyValue('animation-delay')).toBe(delay)
+    expect(animation.reverse).not.toHaveBeenCalled()
+    animator.destroy()
+  })
+
+  it('plain click still reverses', async () => {
+    const { animator, target, animation, finish } = mount('on:click')
+    target.click()
+    finish()
+    await tick()
+    target.click()
+    expect(animation.reverse).toHaveBeenCalledOnce()
+    animator.destroy()
+  })
+
+  it('paired via events retain their exit', async () => {
+    const { animator, target, remote, animation, finish } = mount('on:hover/unhover via:#play')
+    remote.dispatchEvent(new Event('pointerenter'))
+    finish()
+    await tick()
+    expect(animator.stateOf(target)?.status).toBe('finished')
+    remote.dispatchEvent(new Event('pointerleave'))
+    expect(animator.stateOf(target)?.direction).toBe('reverse')
+    expect(animation.playbackRate).toBe(-1)
+    expect(animation.play).toHaveBeenCalledOnce()
+    animator.destroy()
+  })
+
+  it('unmatched via warns without binding locally and teardown removes the remote listener', () => {
+    const { animator, target, remote, reporter } = mount('on:click via:#absent')
+    expect(reporter.messages.join()).toContain('activation source "#absent" matched nothing')
+    target.click()
+    expect(animator.stateOf(target)?.status).toBe('ready')
+
+    const removed = vi.spyOn(remote, 'removeEventListener')
+    target.setAttribute(ATTR.source, 'fade-up on:click via:#play')
+    animator.process(target)
+    remote.click()
+    expect(animator.stateOf(target)?.status).toBe('running')
+    animator.destroy()
+    expect(removed).toHaveBeenCalledWith('click', expect.any(Function))
+  })
+})
+
 describe('Animator — recompilation and teardown', () => {
   it('recompiles when the source attribute changes', () => {
     const animator = build('<div data-kui="fade-up"></div>')

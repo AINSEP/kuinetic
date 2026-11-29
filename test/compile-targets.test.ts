@@ -25,6 +25,87 @@ function runTargets(source: string) {
   return compileTargets(parse(source), registry, 'time')
 }
 
+describe('compileTargets — split:', () => {
+  it('scopes tile columns and rows to the split group', () => {
+    const parsed = parse('glow-pulse cols:3, tween rows:5 on:enter cols:8 scale:0.5 order:center split:tiles cascade:120ms')
+    expect(parsed.cols).toBe('3')
+    expect(parsed.activation).toBeUndefined()
+    expect(parsed.specs[1]).toMatchObject({ rows: '5', params: { scale: '0.5' } })
+    expect(parsed.specs[1]!.params).not.toHaveProperty('rows')
+    const { targets, warnings } = compileTargets(parsed, registry, 'time')
+    expect(warnings).toEqual([])
+    expect(targets[0]).not.toHaveProperty('rows')
+    expect(targets[1]).toMatchObject({
+      split: 'tiles', rows: '5', hoists: { cols: '8', cascade: '120ms', order: 'center', activation: 'enter' },
+    })
+    expect(targets[1]!.plan.warnings).toEqual([])
+    expect(parse('fade-up rows:5 split:chars').specs[0]!.params.rows).toBe('5')
+  })
+
+  it('keeps the first grid dimensions across tile segments', () => {
+    const { targets } = runTargets('tween scale:0.5 split:tiles cols:8, tween rotate:90deg split:tiles rows:5 cols:4, blur-in split:tiles rows:3')
+    expect(targets).toHaveLength(1)
+    expect(targets[0]).toMatchObject({ split: 'tiles', rows: '5', hoists: { cols: '8' } })
+    expect(targets[0]!.plan.warnings).toEqual(expect.arrayContaining([
+      expect.stringContaining('conflicting stagger column counts "8" and "4"'),
+      expect.stringContaining('conflicting tile row counts "5" and "3"'),
+    ]))
+  })
+
+  it('drops tile rows when target wins and rejects mixed split units', () => {
+    const targeted = runTargets('tween scale:0.5 split:tiles rows:5 cols:8 target:img')
+    expect(targeted.warnings).toEqual([expect.stringContaining('cannot combine "split:" with "target:"')])
+    expect(targeted.targets[0]!.selector).toBe('img')
+    expect(targeted.targets[0]!.specs[0]).not.toHaveProperty('rows')
+    expect(targeted.targets[0]!.plan.warnings).toEqual([])
+
+    const mixed = runTargets('tween scale:0.5 split:tiles rows:5 cols:8, fade-up split:words')
+    expect(mixed.warnings).toEqual([expect.stringContaining('cannot combine "split:tiles" with "split:words"')])
+    expect(mixed.targets).toHaveLength(1)
+    expect(mixed.targets[0]!.plan.fxNames).toEqual(['tween'])
+  })
+
+  it('groups same-unit segments without retargeting unmarked segments', () => {
+    const { targets, warnings } = runTargets('fade-up split:chars, glow-pulse, tween-from rotate:-20deg split:chars')
+    expect(warnings).toEqual([])
+    expect(targets).toHaveLength(2)
+    expect(targets[0]!.split).toBeUndefined()
+    expect(targets[0]!.plan.fxNames).toEqual(['glow-pulse'])
+    expect(targets[1]!.split).toBe('chars')
+    expect(targets[1]!.selector).toBe('')
+    expect(targets[1]!.plan.fxNames).toEqual(['fade-up', 'tween-from'])
+  })
+
+  it('warns on invalid units and leaves the segment on the host', () => {
+    const parsed = parse('fade-up split:bogus on:hover')
+    const { targets, warnings } = compileTargets(parsed, registry, 'time')
+    expect(warnings).toEqual([expect.stringContaining('invalid value "bogus" for "split:"')])
+    expect(targets[0]!.split).toBeUndefined()
+    expect(targets[0]!.specs[0]!.params).toEqual({})
+    expect(parsed.activation).toBe('hover')
+  })
+
+  it('warns on mixed units and skips only the later conflicting segments', () => {
+    const { targets, warnings } = runTargets('fade-up split:words, fade-left split:chars, blur-in split:words')
+    expect(warnings).toEqual([expect.stringContaining('cannot combine "split:words" with "split:chars"')])
+    expect(targets).toHaveLength(1)
+    expect(targets[0]!.split).toBe('words')
+    expect(targets[0]!.specs.map((spec) => spec.name)).toEqual(['fade-up', 'blur-in'])
+  })
+
+  it.each(['blur-in target:em', 'scroll-progress target:em'])('warns once on split with %s and preserves target:', (targeted) => {
+    const source = `${targeted}, fade-up split:chars on:hover via:#play cascade:25ms, pop split:words`
+    const folded = scopeHoists(parse(source), registry)
+    expect(folded).toMatchObject({ activation: 'hover', via: '#play', cascade: '25ms' })
+    expect(folded.specs[0]!.params.target).toBe('em')
+    const { targets, warnings } = runTargets(source)
+    expect(warnings).toEqual([expect.stringContaining('cannot combine "split:" with "target:"')])
+    expect(targets.every((target) => !target.split)).toBe(true)
+    if (targeted.startsWith('blur-in')) expect(targets[1]!.selector).toBe('em')
+    else expect(targets[0]!.specs[0]!.params.target).toBe('em')
+  })
+})
+
 /**
  * `compileTargets` — the `scope:page` feature, docs/plan-scope-page.md step 5.
  *
