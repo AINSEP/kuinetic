@@ -34,6 +34,10 @@
   .tw-hero { padding-top: clamp(7rem, 10vw, 9rem); padding-bottom: clamp(2rem, 4vw, 3rem); }
   .tw-title { margin: 0; font-size: clamp(5rem, 19vw, 15rem); line-height: 0.8; letter-spacing: -0.07em; font-weight: 700; }
 
+  .tw-intro { margin-top: clamp(2.5rem, 6vw, 4.5rem); }
+  .tw-intro-line { margin: 0; max-width: 18ch; font-size: clamp(2rem, 6vw, 4.6rem); line-height: 1; letter-spacing: -0.045em; font-weight: 680; }
+  .tw-intro-line .is-tween { color: #ff2d87; }
+
   .band-head { display: flex; align-items: baseline; gap: 1rem; margin-bottom: clamp(1.5rem, 3vw, 2.5rem); }
   .band-head h2 { font-size: clamp(3rem, 9vw, 7rem); line-height: 0.86; letter-spacing: -0.055em; font-weight: 640; }
   
@@ -202,6 +206,10 @@
       <section class="tw-hero" aria-labelledby="tween-heading">
         <h1 id="tween-heading" class="tw-title" data-kui="tween 3s repeat:infinite y:'0px,-18px,0px' color:'#ff2d87,#2d6bff,#ff2d87' ease:ease-in-out split:chars cascade:180ms">Tween</h1>
         <p class="title-cap"><span class="what">Bob + color</span><button type="button" class="kui-show-code-toggle" data-show-code-target="tween-heading">Show code</button><code>data-kui="tween 3s repeat:infinite y:'0px,-18px,0px' color:'#ff2d87,#2d6bff,#ff2d87' ease:ease-in-out split:chars cascade:180ms"</code></p>
+        <div class="tw-intro" id="t-intro" data-kui="tween y:-90px scale:0.92 opacity:0 ease:linear" data-kui-timeline="view cover 45% cover 80%">
+          <p class="tw-intro-line" id="t-intro-line" data-kui="tween-from y:0.8em rotate:-30deg scale:0.4 opacity:0 800ms ease:spring(bounce:0.45) split:chars cascade:28ms on:load">Create amazing animations with <span class="is-tween">tween</span></p>
+        </div>
+        <p class="title-cap"><span class="what">Tween in, scroll out</span><button type="button" class="kui-show-code-toggle" data-show-code-target="t-intro">Show code</button><code>data-kui="tween y:-90px scale:0.92 opacity:0 ease:linear" data-kui-timeline="view cover 45% cover 80%"</code><code>data-kui="tween-from y:0.8em rotate:-30deg scale:0.4 opacity:0 800ms ease:spring(bounce:0.45) split:chars cascade:28ms on:load"</code></p>
       </section>
 
       <section aria-labelledby="move-heading">
