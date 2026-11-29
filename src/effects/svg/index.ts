@@ -1,4 +1,5 @@
 import type { PrepareContext } from '../../core/effect-context.js'
+import { ATTR } from '../../core/attrs.js'
 import { deferPrepare } from '../../core/instances.js'
 import type { SetupResult } from '../../core/instances.js'
 import { effectDurationMs } from '../../core/js-params.js'
@@ -263,6 +264,66 @@ export const SVG_PRIMITIVES: Primitive[] = [
   ICON_TOGGLE_PRIMITIVE,
 ]
 
+function chartTargets(part: 'chart-bar' | 'chart-line' | 'chart-area'): NonNullable<Preset['generatedTargets']> {
+  return {
+    selector: `[${ATTR.part}="${part}"]`,
+    mount(host, input, warn) {
+      const namespace = 'http://www.w3.org/2000/svg'
+      const number = (value: string): number => {
+        const token = value.trim()
+        return token && !/[^0-9eE.+-]/.test(token) ? Number(token) : NaN
+      }
+      const box = (host.getAttribute('viewBox') ?? '').split(',').flatMap((part) => part.trim().split(/\s+/)).map(number)
+      const [left, top, width, height] = box as [number, number, number, number]
+      const baseline = top + height
+      const validBox = [
+        host.namespaceURI === namespace, host.localName === 'svg', box.length === 4,
+        width > 0, height > 0, [...box, left + width, baseline].every(Number.isFinite),
+      ].every(Boolean)
+      if (!validBox) {
+        warn(`${part} values: requires an SVG with a valid viewBox`)
+        return []
+      }
+      const values = input.split(',').map(number)
+      if (!values.every((value) => Number.isFinite(value) && value >= 0)) {
+        warn(`${part} values: expected a quoted CSV of finite, nonnegative numbers`)
+        return []
+      }
+
+      const max = values.reduce((largest, value) => Math.max(largest, value), 0)
+      const slot = width / values.length
+      const barWidth = slot * 0.7
+      const points = values.map((value, i) => {
+        const h = max === 0 ? 0 : Number(((value / max) * (height * 0.9)).toPrecision(15))
+        return { x: left + (i + 0.5) * slot, y: baseline - h, h }
+      })
+      const doc = host.ownerDocument
+      let marks: SVGElement[]
+      if (part === 'chart-bar') {
+        marks = points.map(({ x, y, h }) => {
+          const rect = doc.createElementNS(namespace, 'rect')
+          rect.setAttribute('x', String(x - barWidth / 2))
+          rect.setAttribute('y', String(y))
+          rect.setAttribute('width', String(barWidth))
+          rect.setAttribute('height', String(h))
+          rect.setAttribute('rx', '1')
+          return rect
+        })
+      } else {
+        const path = doc.createElementNS(namespace, 'path')
+        let d = points.map(({ x, y }, i) => `${i === 0 ? 'M' : 'L'}${x},${y}`).join(' ')
+        if (part === 'chart-line') path.setAttribute('pathLength', '100')
+        else d += ` L${points.at(-1)!.x},${baseline} L${points[0]!.x},${baseline} Z`
+        path.setAttribute('d', d)
+        marks = [path]
+      }
+      marks.forEach((mark) => mark.setAttribute(ATTR.part, part))
+      host.append(...marks)
+      return marks
+    },
+  }
+}
+
 export const SVG_PRESETS: Preset[] = [
   { name: 'text-path', primitive: 'text-path' },
   { name: 'icon-morph', primitive: 'path-morph' },
@@ -276,13 +337,13 @@ export const SVG_PRESETS: Preset[] = [
   { name: 'draw-underline', primitive: 'path-draw', keyframes: 'kui-draw-underline', params: { duration: '420ms' }, cloak: true },
   { name: 'checkmark-draw', primitive: 'path-draw', keyframes: 'kui-checkmark-draw', params: { duration: '320ms' }, cloak: true },
   { name: 'cross-draw', primitive: 'path-draw', keyframes: 'kui-cross-draw', params: { duration: '260ms' }, cloak: true },
-  { name: 'chart-line-draw', primitive: 'path-draw', keyframes: 'kui-chart-line-draw', params: { duration: '1200ms', ease: 'ease-in-out' }, cloak: true },
+  { name: 'chart-line-draw', primitive: 'path-draw', keyframes: 'kui-chart-line-draw', params: { duration: '1200ms', ease: 'ease-in-out' }, cloak: true, generatedTargets: chartTargets('chart-line') },
   { name: 'gradient-stroke', phase: 'idle', primitive: 'path-draw', keyframes: 'kui-gradient-stroke', params: { duration: '2400ms', ease: 'ease-in-out' } },
 
   // Fills.
   { name: 'heart-fill', primitive: 'shape-fill', keyframes: 'kui-heart-fill', params: { duration: '420ms' }, cloak: true },
   { name: 'bookmark-fill', primitive: 'shape-fill', keyframes: 'kui-bookmark-fill', params: { duration: '360ms' }, cloak: true },
-  { name: 'chart-area-fill', primitive: 'shape-fill', keyframes: 'kui-chart-area-fill', params: { duration: '900ms' }, cloak: true },
+  { name: 'chart-area-fill', primitive: 'shape-fill', keyframes: 'kui-chart-area-fill', params: { duration: '900ms' }, cloak: true, generatedTargets: chartTargets('chart-area') },
   // `cloak: true`: `kui-chart-bar-grow`'s `from { scale: 1 0 }` (svg.css) is a zero-height box
   // while paused, not just an invisible one — so it occupies no space in layout for the whole
   // wait. Same defect `fold-panel` has, and the same fix shape: see svg.css's
@@ -293,6 +354,7 @@ export const SVG_PRESETS: Preset[] = [
     keyframes: 'kui-chart-bar-grow',
     params: { duration: '700ms', ease: 'back-out' },
     cloak: true,
+    generatedTargets: chartTargets('chart-bar'),
   },
 
   { name: 'logo-build', primitive: 'logo-assemble', keyframes: 'kui-logo-build', params: { duration: '520ms', ease: 'back-out' }, cloak: true },

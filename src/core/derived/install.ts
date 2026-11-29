@@ -101,13 +101,13 @@ function groupConfigFor(
   return config
 }
 
-/** {@link resolveGroups}'s three answers, kept together because every caller needs all three. */
 interface GroupResolution {
   live: LiveTargetGroup[]
   resolved: ResolvedGroup[]
   /** Selectors that matched nothing, in authored order — `resolveGroupMatches` has already warned
    *  each by name; this is only what `markUnmatched` still needs to stamp the host. */
   unmatched: string[]
+  generated: Element[]
 }
 
 /**
@@ -128,13 +128,19 @@ function resolveGroups(
   context: DerivedInstallContext,
   { targets, pieces }: { targets: CompiledTarget[]; pieces: Element[] },
   cache: Map<CompiledTarget, ElementConfig>,
-): GroupResolution {
+): GroupResolution | undefined {
   const live: LiveTargetGroup[] = []
   const resolved: ResolvedGroup[] = []
   const unmatched: string[] = []
-  for (const target of targets) {
-    if (target.split ? pieces.length === 0 : target.selector === '') continue
-    const matches = target.split ? pieces : port.resolveGroupMatches(context.host, target)
+  const mounted = new Map(targets.flatMap((target) => target.mountTargets
+    ? [[target, target.mountTargets(context.host, (message) => port.reporter.warn(message, context.host))] as const]
+    : []))
+  // Invalid values have already been reported. An SVG with only rejected plots needs no install.
+  if (targets.every((target) => mounted.get(target)?.length === 0)) return undefined
+  for (const target of targets.filter((group) => group.split ? pieces.length > 0 : group.selector !== '')) {
+    const marks = mounted.get(target)
+    if (marks?.length === 0) continue
+    const matches = marks ?? (target.split ? pieces : port.resolveGroupMatches(context.host, target))
     if (matches.length === 0) unmatched.push(target.selector)
     resolved.push({ target, matches })
     live.push({
@@ -144,7 +150,7 @@ function resolveGroups(
       members: [],
     })
   }
-  return { live, resolved, unmatched }
+  return { live, resolved, unmatched, generated: [...mounted.values()].flat() }
 }
 
 /** `InstallRequest` → `DerivedInstallContext` — the host's own install identity, kept for every
@@ -205,6 +211,7 @@ interface FinalizeInput {
   unmatched: string[]
   suspects: string[] | undefined
   restoreSplit: (() => void) | undefined
+  generated: Element[]
 }
 
 /**
@@ -228,6 +235,7 @@ function finalizeInstall(port: AnimatorPort, context: DerivedInstallContext, inp
   bindGroups(port, host)
   // Restore the authored nodes only after the pieces and the group's host binding are released.
   if (input.restoreSplit) registerCleanup(port, host, input.restoreSplit)
+  if (input.generated.length) registerCleanup(port, host, () => input.generated.forEach((el) => el.remove()))
   for (const [match, targets] of input.claims) {
     warnNested3d(port, host, match, installedTargetFor(port, context, targets))
   }
@@ -279,13 +287,15 @@ export function installWithTargets(port: AnimatorPort, request: InstallRequest):
   }
 
   const cache = new Map<CompiledTarget, ElementConfig>()
-  const { live, resolved, unmatched } = resolveGroups(port, context, { targets, pieces: stage.cells }, cache)
+  const groups = resolveGroups(port, context, { targets, pieces: stage.cells }, cache)
+  if (!groups) return
+  const { live, resolved, unmatched, generated } = groups
   port.book.contexts.set(context.host, context)
   port.book.groups.set(context.host, live)
 
   const claims = claimMatches(port, context.host, resolved)
   const own = targets.find((target) => target.selector === '' && !target.split)
-  if (!own && claims.size === 0) {
+  if ([own, claims.size].every((value) => !value)) {
     context.host.setAttribute(ATTR.state, 'failed')
     markUnmatched(context.host, [...unmatched, ...(request.document.suspectSelectors ?? [])])
     return
@@ -293,7 +303,7 @@ export function installWithTargets(port: AnimatorPort, request: InstallRequest):
 
   installDerivedMatches(port, context, claims, cache)
   installHostGroup(port, request, own)
-  finalizeInstall(port, context, { claims, resolved, unmatched, suspects: request.document.suspectSelectors, restoreSplit: stage.restore })
+  finalizeInstall(port, context, { claims, resolved, unmatched, suspects: request.document.suspectSelectors, restoreSplit: stage.restore, generated })
 }
 
 /** Unlink a derived match from its host's bookkeeping, recording the host it came from first (see

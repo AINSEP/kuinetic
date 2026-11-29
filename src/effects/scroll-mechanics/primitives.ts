@@ -47,7 +47,9 @@ function installSticky(
   ctx: PrepareContext,
 ): { spacer: HTMLElement | null; dispose: Cleanup } {
   ctx.style.set('position', 'sticky')
-  ctx.style.set('top', params.text('offset-top', 'var(--kui-pin-offset, 0px)'))
+  const offset = params.text('offset-top', 'var(--kui-pin-offset, 0px)')
+  const step = params.text('step', '0')
+  ctx.style.set('top', step === '0' ? offset : `calc(${offset} + var(--kui-i, 0) * ${step})`)
   const inserted = params.is('spacer') ? insertSpacer(node, params.text('distance'), ctx) : null
   return { spacer: inserted?.spacer ?? null, dispose: () => inserted?.remove() }
 }
@@ -728,6 +730,9 @@ export const SCROLL_PRIMITIVES: Primitive[] = [
     // spacer it can insert is a sibling, not a child, so the host's subtree is not claimed. And the
     // `data-kui-pinned` flag it publishes while holding.
     channels: ['position', 'progress', attributeChannel('data-kui-pinned')],
+    variantFor: (spec) => spec.name === 'stacking-cards' ? {
+      schema: { step: { type: 'length', default: '0', cssProperty: '' } },
+    } : {},
     parameters: {
       ...distanceParam,
       ...stickyParams,

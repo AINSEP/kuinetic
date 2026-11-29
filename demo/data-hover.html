@@ -142,8 +142,8 @@
   /* ---------- charts (section E) — one year of data, drawn three ways ---------- */
   .chart-svg { display: block; width: 100%; height: auto; }
   .chart-svg line { stroke: var(--border); stroke-width: 0.5; }
-  .chart-svg rect, .chart-area { fill: var(--accent); }
-  .chart-line { stroke: var(--accent); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .chart-svg [data-kui-part="chart-bar"], .chart-svg [data-kui-part="chart-area"] { fill: var(--accent); }
+  .chart-svg [data-kui-part="chart-line"] { stroke: var(--accent); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
   .chart-axis {
     display: flex; justify-content: space-between; margin-top: 0.5rem; color: var(--muted);
     font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.72rem;
@@ -473,44 +473,30 @@
           <div class="demo-grid demo-grid--paper">
             <div class="demo-card" data-show-code>
               <div class="meter-body" style="flex-direction: column; align-items: stretch;">
-                <svg class="chart-svg" viewBox="0 0 120 60" role="img" aria-label="Monthly revenue as bars, rising from 42 thousand in January to 108 thousand in December" data-kui="chart-bar-grow target:rect stagger:50ms">
+                <svg class="chart-svg" viewBox="0 0 120 60" role="img" aria-label="Monthly revenue as bars, rising from 42 thousand in January to 108 thousand in December" data-kui="chart-bar-grow values:'42,48,45,61,58,72,69,84,79,96,91,108' stagger:50ms">
                   <line x1="0" x2="120" y1="60" y2="60" />
-                  <rect x="1.5" y="39" width="7" height="21" rx="1" />
-                  <rect x="11.5" y="36" width="7" height="24" rx="1" />
-                  <rect x="21.5" y="37.5" width="7" height="22.5" rx="1" />
-                  <rect x="31.5" y="29.5" width="7" height="30.5" rx="1" />
-                  <rect x="41.5" y="31" width="7" height="29" rx="1" />
-                  <rect x="51.5" y="24" width="7" height="36" rx="1" />
-                  <rect x="61.5" y="25.5" width="7" height="34.5" rx="1" />
-                  <rect x="71.5" y="18" width="7" height="42" rx="1" />
-                  <rect x="81.5" y="20.5" width="7" height="39.5" rx="1" />
-                  <rect x="91.5" y="12" width="7" height="48" rx="1" />
-                  <rect x="101.5" y="14.5" width="7" height="45.5" rx="1" />
-                  <rect x="111.5" y="6" width="7" height="54" rx="1" />
                 </svg>
                 <div class="chart-axis" aria-hidden="true"><span>Jan</span><span>Jun</span><span>Dec</span></div>
               </div>
-              <p class="demo-card-caption">data-kui="chart-bar-grow target:rect stagger:50ms"</p>
+              <p class="demo-card-caption">data-kui="chart-bar-grow values:'42,48,…,108' stagger:50ms"</p>
             </div>
             <div class="demo-card" data-show-code>
               <div class="meter-body" style="flex-direction: column; align-items: stretch;">
-                <svg class="chart-svg" viewBox="0 0 120 60" fill="none" role="img" aria-label="Monthly revenue as a line, rising from 42 thousand in January to 108 thousand in December" data-kui="chart-line-draw target:.chart-line">
+                <svg class="chart-svg" viewBox="0 0 120 60" fill="none" role="img" aria-label="Monthly revenue as a line, rising from 42 thousand in January to 108 thousand in December" data-kui="chart-line-draw values:'42,48,45,61,58,72,69,84,79,96,91,108'">
                   <line x1="0" x2="120" y1="60" y2="60" />
-                  <path class="chart-line" pathLength="100" d="M5,39 L15,36 L25,37.5 L35,29.5 L45,31 L55,24 L65,25.5 L75,18 L85,20.5 L95,12 L105,14.5 L115,6" />
                 </svg>
                 <div class="chart-axis" aria-hidden="true"><span>Jan</span><span>Jun</span><span>Dec</span></div>
               </div>
-              <p class="demo-card-caption">data-kui="chart-line-draw target:.chart-line"</p>
+              <p class="demo-card-caption">data-kui="chart-line-draw values:'42,48,…,108'"</p>
             </div>
             <div class="demo-card" data-show-code>
               <div class="meter-body" style="flex-direction: column; align-items: stretch;">
-                <svg class="chart-svg" viewBox="0 0 120 60" role="img" aria-label="Monthly revenue as a filled area, rising from 42 thousand in January to 108 thousand in December" data-kui="chart-area-fill target:.chart-area">
+                <svg class="chart-svg" viewBox="0 0 120 60" role="img" aria-label="Monthly revenue as a filled area, rising from 42 thousand in January to 108 thousand in December" data-kui="chart-area-fill values:'42,48,45,61,58,72,69,84,79,96,91,108'">
                   <line x1="0" x2="120" y1="60" y2="60" />
-                  <path class="chart-area" d="M5,39 L15,36 L25,37.5 L35,29.5 L45,31 L55,24 L65,25.5 L75,18 L85,20.5 L95,12 L105,14.5 L115,6 L115,60 L5,60 Z" />
                 </svg>
                 <div class="chart-axis" aria-hidden="true"><span>Jan</span><span>Jun</span><span>Dec</span></div>
               </div>
-              <p class="demo-card-caption">data-kui="chart-area-fill target:.chart-area"</p>
+              <p class="demo-card-caption">data-kui="chart-area-fill values:'42,48,…,108'"</p>
             </div>
           </div>
         </div>

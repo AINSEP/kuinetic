@@ -836,6 +836,11 @@ export type DeliveryMechanism = 'stylesheet-animation'
 export interface Preset {
   name: string
   primitive: string
+  /** Internal: turn `values:` into a local group of generated targets. */
+  generatedTargets?: {
+    selector: string
+    mount(host: Element, values: string, warn: (message: string) => void): Element[]
+  }
   /** Parameter overrides that differentiate this name from its primitive's defaults. */
   params?: Record<string, string>
   /** CSS `@keyframes` name this preset animates, when renderer is `css-keyframes`. */

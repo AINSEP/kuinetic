@@ -203,10 +203,12 @@ Primitives 27, 29. `js`. This is the JS-heaviest group in the catalog.
 > Without it, every pin on such a page parks its top edge underneath the header and holds it there
 > for the whole pin — the failure is invisible in a static screenshot and obvious the moment you
 > scroll. Writing `offset-top:` on each pin instead puts one number in a dozen attributes, and
-> they drift. An authored `offset-top:` still wins outright — `stacking-cards` is the same `pin`
-> primitive under a fourth name, and that is exactly what its per-card stagger uses.
-> per-card stagger. Scope the token to a subtree rather than `:root` when only part of the page is
-> under the header.
+> they drift. An authored `offset-top:` still wins outright. Scope the token to a subtree rather
+> than `:root` when only part of the page is under the header.
+
+Put `data-kui="stacking-cards target:figure offset-top:5.5rem step:1.25rem"` on the cards' parent.
+Each matched sibling adds `step:` times its `--kui-i` rank, starting at zero. `step:` defaults to
+zero, and no timing `cascade:` is required.
 
 For a single scrub, write `sequence-scrub offset-top:calc(var(--kui-pin-offset, 0px) + 2vh)`.
 If you reuse that offset, set `--scrub-top: calc(var(--kui-pin-offset, 0px) + 2vh)` on the scrub
@@ -409,6 +411,10 @@ Primitives 15, 16. CSS draws plus JavaScript morphs and text-path offsets.
 > element on every mount, to recover a number already sitting in your markup.
 > For a continuous `draw-stroke` without measuring the real length, author `pathLength="100"`
 > on the path so its normalized length matches the default dash length of 100.
+
+Add `values:'42,48,45'` to any of the three chart presets on an SVG with a `viewBox`.
+kUInetic generates the plotted shapes. Keep labels and any baseline in your markup.
+Omit `values:` to animate authored shapes.
 
 > **`gradient-stroke`** travels the stroke *colour* between `--kui-stroke-from`, `--kui-stroke-via`,
 > and `--kui-stroke-to`, and loops. The literal reading of the name — an animated

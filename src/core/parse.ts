@@ -173,7 +173,7 @@ function splitPair(token: string): [string, string] | null {
     else if (char === ':' && depth === 0) {
       const key = token.slice(0, i).trim()
       const value = unquote(token.slice(i + 1).trim())
-      return key && (value || key === 'split') ? [key, value] : null
+      return key && (value || key === 'split' || key === 'values') ? [key, value] : null
     }
   }
   return null

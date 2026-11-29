@@ -85,6 +85,7 @@ export interface Entry {
   target?: string
   /** Which tree {@link target} is searched in. Only meaningful when `target` is set. */
   scope?: TargetScope
+  mountTargets?: CompiledTarget['mountTargets']
   /**
    * `animation-composition` for every track this entry compiles, when the composition resolver had
    * to make it additive to let a same-channel neighbour survive — see {@link resolveComposition}.
@@ -253,6 +254,7 @@ export interface CompiledTarget {
   split?: EffectSpec['split']
   rows?: EffectSpec['rows']
   tileFit?: Entry['tileFit']
+  mountTargets?(host: Element, warn: (message: string) => void): Element[]
   /**
    * Segment-scoped hoists merged across this group's own member entries, or absent when none of
    * them carried one — see `SegmentHoists` and `scopeHoists`. Not yet consumed at runtime (that is
@@ -608,6 +610,7 @@ function partitionByTarget(entries: (Entry & { step: SequenceStep })[]) {
     selector: string
     scope: TargetScope
     split?: EffectSpec['split']
+    mountTargets?: CompiledTarget['mountTargets']
     entries: (Entry & { step: SequenceStep })[]
   }
   const byKey = new Map<string, Group>()
@@ -624,6 +627,7 @@ function partitionByTarget(entries: (Entry & { step: SequenceStep })[]) {
       byKey.set(key, group)
       order.push(group)
     }
+    if (entry.mountTargets) group.mountTargets ??= entry.mountTargets
     group.entries.push(entry)
   }
 
@@ -713,6 +717,7 @@ function entryFor(spec: EffectSpec, resolved: ResolvedEffect, warnings: string[]
     ? { spec: lifted.spec, resolved, variant }
     : { spec: lifted.spec, resolved }
   if (tileFit) entry.tileFit = tileFit
+  if (lifted.mountTargets) entry.mountTargets = lifted.mountTargets
   if (lifted.target !== undefined) {
     entry.target = lifted.target
     entry.scope = lifted.scope
@@ -777,7 +782,21 @@ function liftTarget(
   spec: EffectSpec,
   resolved: ResolvedEffect,
   warnings: string[],
-): { spec: EffectSpec; target?: string; scope?: TargetScope } {
+): { spec: EffectSpec; target?: string; scope?: TargetScope; mountTargets?: CompiledTarget['mountTargets'] } {
+  const generator = resolved.preset.generatedTargets
+  const values = spec.params.values
+  if (generator && values !== undefined) {
+    const params = { ...spec.params }
+    delete params.values
+    delete params.target
+    delete params.scope
+    return {
+      spec: { ...spec, params, split: undefined },
+      target: generator.selector,
+      scope: 'self',
+      mountTargets: (host, warn) => generator.mount(host, values, warn),
+    }
+  }
   if (Object.hasOwn(resolved.primitive.parameters, 'target')) return { spec }
   const target = spec.params.target
   if (!target) return { spec }
