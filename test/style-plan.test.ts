@@ -22,7 +22,7 @@ const CAPS = defaultCapabilities({
 })
 
 function attributes(overrides: Partial<ElementAttributes> = {}): ElementAttributes {
-  return { source: '', on: null, timeline: null, threshold: null, ...overrides }
+  return { source: '', on: null, threshold: null, ...overrides }
 }
 
 function plan(
@@ -78,27 +78,25 @@ describe('planStyles — gates', () => {
   })
 
   it('uses a native timeline when supported and never pauses', () => {
-    const result = plan('parallax-y', { timeline: 'view' })
+    const result = plan('parallax-y timeline:view')
     expect(result.gate).toBe('native-timeline')
     expect(result.properties['animation-timeline']).toBe('view()')
     expect(result.properties['animation-play-state']).toBeUndefined()
   })
 
   it('emits scroll() for a scroll timeline', () => {
-    expect(plan('parallax-y', { timeline: 'scroll' }).properties['animation-timeline']).toBe(
+    expect(plan('parallax-y timeline:scroll').properties['animation-timeline']).toBe(
       'scroll()',
     )
   })
 
   it('writes the authored animation-range directly', () => {
-    expect(plan('parallax-y', { timeline: 'view 10% 90%' }).properties['animation-range']).toBe(
-      '10% 90%',
+    expect(plan("parallax-y timeline:view range:'cover 45% cover 80%'").properties['animation-range']).toBe(
+      'cover 45% cover 80%',
     )
   })
 
-  it('writes a default range even for an inline timeline, which sets no attribute', () => {
-    // The default previously lived in a CSS rule keyed on [data-kui-timeline], so an inline
-    // `timeline:view` silently got a different animation than the longhand form.
+  it('writes the default range when a view timeline has no range', () => {
     expect(plan('parallax-y timeline:view').properties['animation-range']).toBe(
       'entry 0% cover 60%',
     )
@@ -109,13 +107,24 @@ describe('planStyles — gates', () => {
     // element-relative "entry" phase, only the scroller's own offset. Applying the view()
     // default here made the range resolve as already fully elapsed, so the animation always
     // rendered at its end state regardless of scroll position.
-    expect(plan('parallax-y', { timeline: 'scroll' }).properties['animation-range']).toBe(
+    expect(plan('parallax-y timeline:scroll').properties['animation-range']).toBe(
       '0% 100%',
     )
   })
 
+  it('writes named and axis timelines with their explicit range', () => {
+    const named = plan("parallax-y timeline:'scroll inline --row' range:'96% 100%'")
+    expect(named.properties['animation-timeline']).toBe('--row')
+    expect(named.properties['animation-range']).toBe('96% 100%')
+    expect(plan("parallax-y timeline:'view x' range:'10% 90%'").properties).toMatchObject({
+      'animation-timeline': 'view(x)', 'animation-range': '10% 90%',
+    })
+    expect(plan("parallax-y timeline:'scroll inline --row'", {}, { scrollTimelineName: false })
+      .properties['animation-timeline']).toBeUndefined()
+  })
+
   it('omits animation-range when the browser lacks support', () => {
-    const result = plan('parallax-y', { timeline: 'view 10% 90%' }, { animationRange: false })
+    const result = plan("parallax-y timeline:view range:'10% 90%'", {}, { animationRange: false })
     expect(result.properties['animation-range']).toBeUndefined()
     expect(result.properties['animation-timeline']).toBe('view()')
   })
@@ -123,9 +132,9 @@ describe('planStyles — gates', () => {
   it('gates scroll timelines on scroll support, not view support', () => {
     // These ship separately. Gating both on viewTimeline degraded working browsers and emitted
     // view() for a scroll request on browsers that had both.
-    const degraded = plan('parallax-y', { timeline: 'scroll' }, { scrollTimeline: false })
+    const degraded = plan('parallax-y timeline:scroll', {}, { scrollTimeline: false })
     expect(degraded.gate).toBe('deferred')
-    const native = plan('parallax-y', { timeline: 'scroll' }, { viewTimeline: false })
+    const native = plan('parallax-y timeline:scroll', {}, { viewTimeline: false })
     expect(native.properties['animation-timeline']).toBe('scroll()')
   })
 })
@@ -134,7 +143,7 @@ describe('planStyles — degraded timeline path', () => {
   it('falls back to an observer rather than leaving the element paused forever', () => {
     // parallax declares `manual` activation because a native timeline would drive it. Without
     // that timeline there is nothing to start the animation, so it must degrade to `enter`.
-    const result = plan('parallax-y', { timeline: 'view' }, { viewTimeline: false })
+    const result = plan('parallax-y timeline:view', {}, { viewTimeline: false })
     expect(result.gate).toBe('deferred')
     expect(result.activation).toBe('enter')
     expect(result.properties['animation-timeline']).toBeUndefined()
@@ -143,7 +152,7 @@ describe('planStyles — degraded timeline path', () => {
   it('keeps a non-manual authored activation as-is on a degraded timeline', () => {
     // The `manual` -> `enter` fallback only applies when the configured activation is actually
     // `manual`; an explicitly authored non-manual activation is not second-guessed.
-    const result = plan('parallax-y on:hover', { timeline: 'view' }, { viewTimeline: false })
+    const result = plan('parallax-y on:hover timeline:view', {}, { viewTimeline: false })
     expect(result.gate).toBe('deferred')
     expect(result.activation).toBe('hover')
   })
@@ -153,7 +162,7 @@ describe('planStyles — degraded timeline path', () => {
     // from explicit authoring — it has no knowledge of a primitive's own default activation, which
     // is applied later, only inside Animator.resolveActivation. `on:manual` is what actually
     // reaches the `config.activation === 'manual'` check this function exists to handle.
-    const result = plan('parallax-y on:manual', { timeline: 'view' }, { viewTimeline: false })
+    const result = plan('parallax-y on:manual timeline:view', {}, { viewTimeline: false })
     expect(result.gate).toBe('deferred')
     expect(result.activation).toBe('enter')
   })
@@ -166,7 +175,7 @@ describe('planStyles — timeline unsupported by the effect itself', () => {
     // viewTimeline: true), so a time-only effect asked for `timeline:view` silently got turned
     // into a reversing view-timeline animation despite declaring `supportedTimelines: ['time']`.
     // Fixture is `typewriter` rather than the original `fade-up`, which supports view now.
-    const result = plan('typewriter', { timeline: 'view' })
+    const result = plan('typewriter timeline:view')
     expect(result.gate).not.toBe('native-timeline')
     expect(result.properties['animation-timeline']).toBeUndefined()
   })
@@ -176,13 +185,13 @@ describe('planStyles — timeline unsupported by the effect itself', () => {
     // keep it out. Entrances inherited the ['time'] default by omission, so `fade-up
     // timeline:view` left animation-timeline at `auto` and quietly degraded to a one-shot
     // observer — visible to the author only as "it never reverses".
-    const result = plan('fade-up', { timeline: 'view' })
+    const result = plan('fade-up timeline:view')
     expect(result.gate).toBe('native-timeline')
     expect(result.properties['animation-timeline']).toBe('view()')
   })
 
   it('still uses the native timeline when the composed effect does support it', () => {
-    expect(plan('parallax-y', { timeline: 'view' }).gate).toBe('native-timeline')
+    expect(plan('parallax-y timeline:view').gate).toBe('native-timeline')
   })
 
   it('applies no native timeline when the composition supports none', () => {
@@ -190,7 +199,7 @@ describe('planStyles — timeline unsupported by the effect itself', () => {
     // uninitialized one, so the third effect here repopulated it with ['scroll', 'view'] after
     // typewriter + parallax-scale had already reduced it to nothing — and view() landed on the
     // time-only effect. Originally written with fade-up, which supports view timelines now.
-    const result = plan('typewriter, parallax-scale, scroll-progress-ring', { timeline: 'view' })
+    const result = plan('typewriter, parallax-scale, scroll-progress-ring timeline:view')
     expect(result.attributes['data-kui-fx']).toBe('typewriter parallax-scale scroll-progress-ring')
     expect(result.gate).not.toBe('native-timeline')
     expect(result.properties['animation-timeline']).toBeUndefined()
@@ -232,7 +241,7 @@ describe('planStyles — reduced motion', () => {
 
   it('stamps the per-effect policy for the CSS layer', () => {
     expect(plan('fade-up').attributes['data-kui-rm']).toBe('shorten')
-    expect(plan('parallax-y', { timeline: 'view' }).attributes['data-kui-rm']).toBe('disable')
+    expect(plan('parallax-y timeline:view').attributes['data-kui-rm']).toBe('disable')
   })
 })
 

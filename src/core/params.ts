@@ -202,7 +202,7 @@ function grammarsFor(type: ParamType): readonly ScalarParamType[] {
   return UNION_GRAMMARS[type as UnionParamType] ?? [type as ScalarParamType]
 }
 
-const CALC_TYPES = new Set<ScalarParamType>(['length', 'percentage', 'number'])
+const CALC_TYPES = new Set<ScalarParamType>(['length', 'percentage', 'number', 'angle'])
 
 /**
  * Types that can be held to `finite`/`integer`/`minimum`/`maximum` after normalisation.

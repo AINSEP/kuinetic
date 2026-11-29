@@ -36,7 +36,7 @@ import type { TweenGroup } from './properties.js'
  * this number. Five states keeps this static vocabulary bounded. Longer choreography needs another keyframe
  * definition; two effects on the same property cannot bypass this budget by composing.
  */
-export const MAX_WAYPOINTS = 5
+export const MAX_WAYPOINTS = 8
 
 /** The fewest that make a list: an explicit from *and* to, which the two-point form cannot say. */
 const MIN_WAYPOINTS = 2

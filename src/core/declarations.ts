@@ -47,6 +47,8 @@ export interface AnimationTracks {
   ends: string[]
   easings: string[]
   iterationCounts: string[]
+  /** Gap in milliseconds, indexed by the corresponding position in animation-name. */
+  repeatDelays?: Map<number, number>
   /**
    * One `animation-direction` per track. Almost always every entry is `normal`, which is the CSS
    * initial value — see {@link declarationsFor} for why that case emits no declaration at all.
@@ -136,7 +138,7 @@ export function pushTrack(tracks: AnimationTracks, entry: Entry, step: SequenceS
   const duration = durationExpression(spec.duration, id)
   const delay = staggerDelay(step.delayExpr)
   // The segment's *whole* playback, so a `repeat:3` track is not read as ending after one play.
-  const end = `${step.delayExpr} + ${playbackExpression(duration, spec.repeat)}`
+  const end = `${step.delayExpr} + ${playbackExpression(duration, spec.repeat, spec.repeatDelay)}`
   const easing = easingValue(spec.easing, id)
   // Defaults to 1 (one-shot). A looping preset's own CSS sets its property to `infinite` — see
   // `iterationCountProperty`. Reading it per track, rather than a bare `animation-iteration-count:
@@ -161,6 +163,10 @@ export function pushTrack(tracks: AnimationTracks, entry: Entry, step: SequenceS
     // Every track this segment compiles carries the same gate, including the several a `tween`
     // variant produces: the author wrote one effect with one condition, and splitting it across
     // properties is an implementation detail of CSS keyframes that the gate must not leak through.
+    if (spec.repeatDelay) {
+      tracks.repeatDelays ??= new Map()
+      tracks.repeatDelays.set(tracks.names.length, spec.repeatDelay)
+    }
     tracks.names.push(gatedAnimationName(name, spec.gate))
     tracks.keyframes.push(name)
     tracks.durations.push(duration)

@@ -209,6 +209,7 @@ export interface SequenceMember {
    * rather than multiplied — see `refuseEndless`.
    */
   repeat?: string
+  repeatDelay?: number
   /**
    * Whether this segment's renderer can act on a computed delay at all.
    *
@@ -411,10 +412,12 @@ function follow(
   const played = playbackExpression(
     durationExpression(previous.duration, previous.primitiveId),
     previous.repeat,
+    previous.repeatDelay,
   )
+  const count = repeatCount(previous.repeat) ?? 1
   return {
     delayExpr: `${anchor.delayExpr} + ${played}${position.term}`,
-    delayMs: anchor.delayMs + durationMs * (repeatCount(previous.repeat) ?? 1) + position.offsetMs,
+    delayMs: anchor.delayMs + durationMs * count + (previous.repeatDelay ?? 0) * (count - 1) + position.offsetMs,
     sequenced: true,
   }
 }
@@ -480,9 +483,9 @@ function refuseEndless(chain: Chain, index: number, own: SequenceStep): Sequence
 function timelineRefusal(timeline: Timeline): string {
   return (
     `at: compiles to an animation-delay, and a "${timeline}" timeline is driven by scroll position ` +
-    `rather than a clock, so it ignores one — position a scroll-driven effect with a range instead ` +
-    `(the trailing tokens of data-kui-timeline, e.g. data-kui-timeline="${timeline} entry 0% cover ` +
-    `60%"). The delay still applies where the browser has no scroll-driven animations and the ` +
+    `rather than a clock, so it ignores one — position a scroll-driven effect with timeline:${timeline} ` +
+    `range:'${timeline === 'scroll' ? '0% 100%' : 'entry 0% cover 60%'}'. ` +
+    `The delay still applies where the browser has no scroll-driven animations and the ` +
     `effect degrades to a clock.`
   )
 }

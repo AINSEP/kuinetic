@@ -311,6 +311,7 @@ function writtenStepKeys(spec: EffectSpec): Record<string, string> {
   // `parse.ts`'s `applyGate` writes a direction only with a valid breakpoint, never `undefined`.
   Object.assign(written, spec.gate)
   if (spec.repeat !== undefined) written.repeat = spec.repeat
+  if (spec.repeatDelay !== undefined) written['repeat-delay'] = `${spec.repeatDelay}ms`
   if (spec.yoyo !== undefined) written.yoyo = String(spec.yoyo)
   for (const [field, value] of Object.entries(spec.hoists ?? {})) {
     written[ELEMENT_KEYS[field as ElementField].key] = value
@@ -370,6 +371,7 @@ const ELEMENT_KEYS: Record<ElementField, KeySpec> = {
   via: { key: 'via', type: 'text', default: '', spellings: ['#play'] },
   actions: { key: 'actions', type: 'text', default: '', spellings: ['play/pause/resume/reset', 'play/none/none/reset'] },
   timeline: { key: 'timeline', type: 'keyword', default: '', spellings: TIMELINES, keywords: TIMELINES },
+  range: { key: 'range', type: 'text', default: '', spellings: ["'entry 0% cover 60%'", "'0% 100%'"] },
   threshold: { key: 'threshold', type: 'percentage', default: '', spellings: ['0%', '25%'] },
   cascade: { key: 'cascade', type: 'time', default: '', spellings: ['90ms', '0.09s'] },
   spread: { key: 'spread', type: 'time', default: '', spellings: ['600ms', '0.6s'] },
@@ -399,6 +401,7 @@ const STEP_KEYS: Record<StepField, KeySpec | Record<GateDirection, KeySpec>> = {
   rows: { key: 'rows', type: 'number', default: '', spellings: ['5'] },
   gate: { above: gateKey('above'), below: gateKey('below'), wide: gateKey('wide'), narrow: gateKey('narrow') },
   repeat: { key: 'repeat', type: 'text', default: '', spellings: ['infinite', '3'] },
+  repeatDelay: { key: 'repeat-delay', type: 'time', default: '', spellings: ['300ms', '0.3s'] },
   yoyo: { key: 'yoyo', type: 'keyword', default: '', spellings: ['true', 'false'], keywords: ['true', 'false'] },
 }
 

@@ -151,6 +151,7 @@ function startCssAnimations(
  * @param ledger - Ledger owning the play-state write.
  * @param animationNames - Exact keyframe names emitted by the compiled plan.
  * @param mode - `true` for a scrubbed instance, or `restart` for forward replay.
+ * @param repeatDelays - Gaps in milliseconds at opted-in animation-name positions.
  * @returns A lifecycle handle over the element's owned CSS animations.
  * @complexity O(a) per call in the number of running animations; O(1) space.
  * @overallScore 100
@@ -159,12 +160,13 @@ function startCssAnimations(
 // a handful of small named operations sharing that state, not one long procedure. Splitting them
 // into free functions would mean threading a mutable state object through every one of them, which
 // is more code and less readable, not less.
-// eslint-disable-next-line max-lines-per-function
+// eslint-disable-next-line max-lines-per-function, max-params
 export function createCssInstance(
   el: Element,
   ledger: StyleLedger,
   animationNames: readonly string[],
   mode: boolean | 'restart' = false,
+  repeatDelays?: ReadonlyMap<number, number>,
 ): EffectInstance {
   const scrubbed = mode === true
   const ownedNames = new Set(animationNames)
@@ -174,6 +176,40 @@ export function createCssInstance(
   })
   let activatedBefore = false
   const watch = (animations: Animation[]): void => watchCompletion(animations, () => settle?.())
+
+  const gaps = repeatDelays && { tracks: repeatDelays, timed: new WeakSet<Animation>() }
+  function applyRepeatDelays(animations: Animation[]): void {
+    if (!gaps || animations.every((animation) => gaps.timed.has(animation))) return
+    // The computed list keeps gated-off slots as `none`. Match each same-name occurrence in CSS
+    // composite order so a gap cannot migrate to a sibling track even when they share keyframes.
+    const names = flushComputedAnimationName(el).split(',').map((name) => name.trim())
+    const indices = new Map<string, number>()
+    for (const animation of animations) {
+      const name = (animation as CSSAnimation).animationName
+      const index = names.indexOf(name, indices.get(name) ?? 0)
+      indices.set(name, index + 1)
+      const gap = gaps.tracks.get(index)
+      if (gap === undefined || gaps.timed.has(animation)) continue
+      const effect = animation.effect as KeyframeEffect | null
+      if (!effect) continue
+      const { duration, iterations, direction } = effect.getTiming() as Required<EffectTiming>
+      if (typeof duration !== 'number' || iterations <= 1) continue
+
+      // Remap effect progress without touching the CSS keyframes or their segment easing.
+      // Alternate runs need equal half-holds: the end of one cycle and the reversed start of
+      // the next add up to one gap. Skip the first half-hold and trim one gap from finite runs.
+      const cycle = duration + gap
+      const lead = Number(direction === 'alternate') * (gap / 2)
+      effect.updateTiming({
+        duration: cycle,
+        iterationStart: lead / cycle,
+        iterations: iterations - gap / cycle,
+        easing: `linear(0 0% ${100 * (lead / cycle)}%, 1 ${100 * ((lead + duration) / cycle)}% 100%)`,
+      })
+      gaps.timed.add(animation)
+    }
+  }
+  if (gaps) applyRepeatDelays(ownedAnimationsOf(el, ownedNames))
 
   /**
    * Drive the owned animations in one direction from wherever they currently sit.
@@ -258,6 +294,7 @@ export function createCssInstance(
       // declaration still starts `animation-play-state: paused` (the gate), so this still needs
       // its own explicit running write, same as the plain no-stale case below.
       const animations = startCssAnimations(el, ledger, ownedNames, !activatedBefore || mode === 'restart')
+      applyRepeatDelays(animations)
       activatedBefore = true
       watch(animations)
     },

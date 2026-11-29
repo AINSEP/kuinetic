@@ -6,6 +6,7 @@
 // returns `targets[0]`, and `targets[0]` is always the host group.
 import { beforeEach, describe, expect, it } from 'vitest'
 import { compile, compileTargets, scopeHoists } from '../src/core/compile.js'
+import { resolveConfig, resolveGroupConfig } from '../src/core/element-config.js'
 import { parse } from '../src/core/parse.js'
 import { Registry } from '../src/core/registry.js'
 import { SUBTREE_CHANNEL } from '../src/core/types.js'
@@ -295,6 +296,24 @@ describe('compileTargets — segment-scoped hoists (the flip-card regression)', 
 
     expect(bySelector.get('.yt-play')!.plan.fxNames).toEqual(['pop'])
     expect(bySelector.get('.yt-play')!.hoists).toBeUndefined()
+  })
+})
+
+it('inherits a host range, scopes an override, and drops the inherited range for a new timeline', () => {
+  const source = "parallax-y timeline:view range:'cover 45% cover 80%', parallax-y target:h2, " +
+    "parallax-y target:p range:'entry 0% cover 35%'"
+  const parsed = parse(source)
+  const base = resolveConfig({ source, on: null, threshold: null }, parsed)
+  const compiled = compileTargets(parsed, registry, base.timeline)
+  const [host, inherited, override] = compiled.targets
+  expect(host!.hoists).toBeUndefined()
+  expect(resolveGroupConfig(base, inherited!.hoists)).toMatchObject({ timeline: 'view', range: 'cover 45% cover 80%' })
+  expect(resolveGroupConfig(base, override!.hoists)).toMatchObject({ timeline: 'view', range: 'entry 0% cover 35%' })
+  const splitOverride = runTargets("parallax-y split:words range:'entry 10% cover 50%'").targets[0]!
+  expect(resolveGroupConfig(base, splitOverride.hoists)).toMatchObject({ timeline: 'view', range: 'entry 10% cover 50%' })
+  const split = runTargets("parallax-y split:words timeline:'scroll inline --row'").targets[0]!
+  expect(resolveGroupConfig(base, split.hoists)).toMatchObject({
+    timeline: 'scroll', timelineAxis: 'inline', timelineName: '--row', range: '',
   })
 })
 

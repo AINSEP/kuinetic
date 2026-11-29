@@ -997,6 +997,8 @@ export interface EffectSpec {
    * a repeat the compiled output cannot honour, with a warning, before the plan is built.
    */
   repeat?: string
+  /** Authored gap in milliseconds, validated against the track before sequencing. */
+  repeatDelay?: number
   /**
    * Authored `yoyo:` — whether this segment alternates direction between iterations, compiling to
    * `animation-direction: alternate`. Spelled `yoyo` and not `direction` because `direction` is
@@ -1025,7 +1027,7 @@ export interface EffectSpec {
  */
 export type SegmentHoists = Pick<
   ParsedValue,
-  'activation' | 'via' | 'actions' | 'timeline' | 'threshold' | 'cascade' | 'spread' | 'order' | 'cols' | 'along'
+  'activation' | 'via' | 'actions' | 'timeline' | 'range' | 'threshold' | 'cascade' | 'spread' | 'order' | 'cols' | 'along'
 >
 
 /**
@@ -1041,6 +1043,7 @@ export const SEGMENT_HOIST_KEYS = [
   'via',
   'actions',
   'timeline',
+  'range',
   'threshold',
   'cascade',
   'spread',
@@ -1055,7 +1058,7 @@ export type SegmentHoistKey = (typeof SEGMENT_HOIST_KEYS)[number]
 export interface ParsedValue {
   specs: EffectSpec[]
   /**
-   * Hoisted from the reserved `on:` / `actions:` / `timeline:` / `threshold:` / `cascade:` /
+   * Hoisted from the reserved `on:` / `actions:` / `timeline:` / `range:` / `threshold:` / `cascade:` /
    * `spread:` / `order:` / `cols:` / `along:` / `rm:` / `func:` keys. Element-scoped: one element
    * has one activation, one timeline, one stagger group, one reduced-motion policy and one
    * completion — so none of these can sensibly differ between the comma-separated segments of a
@@ -1073,6 +1076,7 @@ export interface ParsedValue {
    */
   actions?: string
   timeline?: string
+  range?: string
   threshold?: string
   /**
    * Step between group members. Raw text so expressions such as `var(--speed)`

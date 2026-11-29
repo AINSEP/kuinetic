@@ -112,13 +112,13 @@ describe('Animator — activation', () => {
   })
 
   it('does not bind when a native timeline drives progress', () => {
-    build('<div data-kui="parallax-y" data-kui-timeline="view"></div>')
+    build('<div data-kui="parallax-y timeline:view"></div>')
     expect(binder.bindings).toHaveLength(0)
     expect(el().style.getPropertyValue('animation-timeline')).toBe('view()')
   })
 
   it('binds an observer when the browser lacks native timelines', () => {
-    build('<div data-kui="parallax-y" data-kui-timeline="view"></div>', { viewTimeline: false })
+    build('<div data-kui="parallax-y timeline:view"></div>', { viewTimeline: false })
     expect(binder.bindings[0]?.activation).toBe('enter')
   })
 

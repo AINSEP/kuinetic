@@ -7,6 +7,10 @@ version numbers are assigned at release.
 
 ### Removed
 
+- **`data-kui-timeline` and `ATTR.timeline`.** Move the timeline and its range into `data-kui`.
+  Before: `data-kui="parallax-y" data-kui-timeline="view cover 45% cover 80%"`.
+  After: `data-kui="parallax-y timeline:view range:'cover 45% cover 80%'"`.
+
 - **`data-kui-stagger` and `ATTR.stagger`.** Move group settings into `data-kui`:
   `90ms` → `cascade:90ms`, `from:` → `order:`, and `axis:` → `along:`.
   An empty longhand becomes `order:start`. Keep `spread:`, `cols:`, and any existing inline

@@ -105,6 +105,32 @@ describe('the expanded custom properties', () => {
     expect(compiled.vars['--kui-tween-x-3']).toBe('40px')
   })
 
+  it('passes scalar and list angle expressions through, preserving the fallback comma', () => {
+    const scalar = plan("tween rotate:'calc(1turn / 4 + 10deg)'")
+    expect(scalar.vars['--kui-tween-rotate']).toBe('calc(1turn / 4 + 10deg)')
+    expect(scalar.warnings).toEqual([])
+    const list = plan("tween rotate:'var(--r0, 20deg),calc(var(--r1, 30deg) + 15deg),90'")
+    expect(list.declarations['animation-name']).toBe('kui-tween-keys3-rotate')
+    expect(list.vars).toMatchObject({
+      '--kui-tween-rotate-1': 'var(--r0, 20deg)',
+      '--kui-tween-rotate-2': 'calc(var(--r1, 30deg) + 15deg)',
+      '--kui-tween-rotate-3': '90deg',
+    })
+    expect(list.warnings).toEqual([])
+  })
+
+  it('leaves invalid angle slots unwritten so they fall back to the plain value', () => {
+    const list = plan("tween rotate:'30,calc(40deg +),var(--r, 45deg; color:red)'")
+    expect(list.vars['--kui-tween-rotate']).toBe('30deg')
+    expect(list.vars['--kui-tween-rotate-2']).toBeUndefined()
+    expect(list.vars['--kui-tween-rotate-3']).toBeUndefined()
+    expect(list.warnings.join()).toContain('parameter "rotate[2]"')
+    expect(list.warnings.join()).toContain('parameter "rotate[3]"')
+    const scalar = plan("tween rotate:'calc(40deg +)'")
+    expect(scalar.vars['--kui-tween-rotate']).toBeUndefined()
+    expect(scalar.warnings.join()).toContain('parameter "rotate"')
+  })
+
   it('splits on top-level commas only, so a list of colours survives', () => {
     expect(plan("tween color:'rgb(1,2,3),rgb(4,5,6)'").vars).toMatchObject({
       '--kui-tween-color-1': 'rgb(1,2,3)',
@@ -155,8 +181,8 @@ describe('lists that disagree', () => {
 
   it('keeps expansion bounded for a very long list', () => {
     const compiled = plan(`tween x:'${Array.from({ length: 2000 }, (_, i) => i).join(',')}'`)
-    expect(compiled.vars['--kui-tween-x-5']).toBe('4px')
-    expect(compiled.vars['--kui-tween-x-6']).toBeUndefined()
+    expect(compiled.vars['--kui-tween-x-8']).toBe('7px')
+    expect(compiled.vars['--kui-tween-x-9']).toBeUndefined()
     expect(compiled.warnings.join()).toContain('2000 waypoints')
   })
   it('holds a shorter list at its last value, and says so', () => {
@@ -171,11 +197,24 @@ describe('lists that disagree', () => {
     expect(plan("tween x:'0,100,40' y:'0,-60'").warnings.join()).toContain('"translate"')
   })
 
-  it('truncates past the ceiling and says where the animation now ends', () => {
-    const compiled = plan("tween x:'0,1,2,3,4,5,6'")
-    expect(names("tween x:'0,1,2,3,4,5,6'")).toBe(`kui-tween-keys${String(MAX_WAYPOINTS)}-translate`)
-    expect(compiled.warnings.join()).toContain('at most 5 are supported')
-    expect(compiled.vars['--kui-tween-x-6']).toBeUndefined()
+  it('keeps all eight waypoints and pads the shorter axis to the new ceiling', () => {
+    const compiled = plan("tween x:'0,1,2,3,4,5,6,7' y:'0,-60'")
+    expect(MAX_WAYPOINTS).toBe(8)
+    expect(compiled.declarations['animation-name']).toBe('kui-tween-keys8-translate')
+    for (let i = 1; i <= MAX_WAYPOINTS; i++) {
+      expect(compiled.vars[`--kui-tween-x-${i}`]).toBe(`${i - 1}px`)
+      expect(compiled.vars[`--kui-tween-y-${i}`]).toBe(i === 1 ? '0px' : '-60px')
+    }
+    expect(compiled.warnings.join()).toContain('holds at "-60px" for the rest')
+  })
+
+  it('truncates the ninth point and names the eighth as the new endpoint', () => {
+    const compiled = plan("tween x:'0px,1px,2px,3px,4px,5px,6px,7px,8px'")
+    expect(compiled.declarations['animation-name']).toBe('kui-tween-keys8-translate')
+    expect(compiled.warnings.join()).toContain('9 waypoints — at most 8 are supported')
+    expect(compiled.warnings.join()).toContain('ends at "7px"')
+    expect(compiled.vars['--kui-tween-x-8']).toBe('7px')
+    expect(compiled.vars['--kui-tween-x-9']).toBeUndefined()
   })
 })
 

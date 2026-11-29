@@ -162,6 +162,7 @@ export interface CompiledPlan {
    * `finished` while the animation was still visibly running.
    */
   keyframeNames: string[]
+  repeatDelays?: AnimationTracks['repeatDelays']
   /** Effects whose renderer needs JS setup. */
   jsEffects: Entry[]
   /** Names that are not registered. Must NOT be stamped, or the element is never rescanned. */
@@ -314,6 +315,7 @@ export interface CompiledDocument {
  * @param parsed - Output of `parse`.
  * @param registry - Effect catalog to resolve names against.
  * @param timeline - Element-scoped timeline, used to warn on unsupported combinations.
+ * @param repeatDelaySupport - Runtime timing support, or 'reduced' to omit holds for reduced motion.
  * @complexity O(e * p) time in composed effects and their parameters; O(e) space.
  * @overallScore 100
  */
@@ -321,6 +323,7 @@ export function compileTargets(
   parsed: ParsedValue,
   registry: Registry,
   timeline: Timeline,
+  repeatDelaySupport: boolean | 'reduced' = true,
 ): CompiledDocument {
   if (parsed.specs.some((spec) => spec.split !== undefined)) parsed = scopeHoists(parsed, registry)
   const warnings = [...parsed.warnings]
@@ -346,9 +349,13 @@ export function compileTargets(
   // Both sanitizers run before the sequencer, and `refusePlayback` has to: `at:after` measures the
   // previous segment's whole playback, so it must see the repeat that survived rather than the one
   // that was authored.
-  const sanitized = entries.map((entry) =>
-    refusePlayback(refuseContainerGate(entry, warnings), timeline, warnings),
-  )
+  // Last write to the map wins, so use reverse author order to match mergeGroupHoists.
+  const scopedTimelines = new Map(entries.flatMap((entry) =>
+    entry.spec.hoists?.timeline === undefined ? [] : [[groupKeyOf(entry), entry.spec.hoists.timeline] as const],
+  ).reverse())
+  const sanitized = entries.map((entry) => refusePlayback(refuseContainerGate(entry, warnings),
+    entry.spec.repeatDelay ? resolveTimelineHead(scopedTimelines.get(groupKeyOf(entry)), timeline) : timeline,
+    repeatDelaySupport, warnings))
   // Sequenced once, over the full list, before the group split below — see this function's own
   // comment. `resolveSequence` always returns one step per member, in the same order, so zipping
   // by index is safe.
@@ -482,6 +489,7 @@ const HOIST_LABELS: Record<SegmentHoistKey, string> = {
   via: 'activation sources',
   actions: 'crossing actions',
   timeline: 'timelines',
+  range: 'ranges',
   threshold: 'thresholds',
   cascade: 'stagger steps',
   spread: 'stagger budgets',
@@ -884,9 +892,16 @@ function entryPolicy(entry: Entry): ReducedMotionPolicy {
  * @complexity O(1) time and space.
  * @overallScore 100
  */
-function refusePlayback(entry: Entry, timeline: Timeline, warnings: string[]): Entry {
+// The count and gap have independent eligibility checks, but must be sanitized together.
+// eslint-disable-next-line complexity
+function refusePlayback(
+  entry: Entry,
+  timeline: Timeline,
+  repeatDelaySupport: boolean | 'reduced',
+  warnings: string[],
+): Entry {
   const { spec, resolved } = entry
-  if (spec.repeat === undefined && spec.yoyo === undefined) return entry
+  if (spec.repeat === undefined && spec.yoyo === undefined && spec.repeatDelay === undefined) return entry
 
   const { repeat, yoyo, warnings: raised } = resolvePlayback({
     name: resolved.preset.name,
@@ -898,7 +913,19 @@ function refusePlayback(entry: Entry, timeline: Timeline, warnings: string[]): E
     repeatable: resolved.primitive.repeatable === true,
   })
   warnings.push(...raised)
-  return { ...entry, spec: { ...spec, repeat, yoyo } }
+  if (!spec.repeatDelay) return { ...entry, spec: { ...spec, repeat, yoyo } }
+  const count = Number(repeat)
+  const wholeRepeat = repeat === 'infinite' || (Number.isInteger(count) && count > 1)
+  const keyframeTrack = resolved.primitive.renderer === 'css-keyframes' && entry.variant?.keyframes?.length !== 0
+  const eligible = timeline === 'time' && wholeRepeat && keyframeTrack
+  const reason = eligible
+    ? 'this browser lacks the required animation timing support'
+    : 'it needs a time-driven CSS keyframe track with an explicit whole repeat count above one or repeat:infinite'
+  if (!eligible || repeatDelaySupport === false) {
+    warnings.push(`"${spec.name}" ignores repeat-delay: ${reason}`)
+  }
+  const repeatDelay = eligible && repeatDelaySupport === true ? spec.repeatDelay : undefined
+  return { ...entry, spec: { ...spec, repeat, yoyo, repeatDelay } }
 }
 
 /**
@@ -1124,6 +1151,7 @@ function buildPlan(
 
   Object.assign(plan.declarations, declarationsFor(tracks, timeline))
   plan.keyframeNames = tracks.keyframes
+  if (tracks.repeatDelays) plan.repeatDelays = tracks.repeatDelays
   if (transitionSegments.length > 0) plan.transition = transitionSegments.join(', ')
   // `activations`/`timelines` start `undefined` only until the loop's first iteration; `compile`
   // already returns `emptyPlan` before `buildPlan` is ever called with zero entries, so the loop
@@ -1157,6 +1185,7 @@ function memberFor(entry: Entry): SequenceMember {
     cascadeDelay: cascadeValue(authored, preset, primitive.parameters, 'delay'),
     cascadeDuration: cascadeValue(authored, preset, primitive.parameters, 'duration'),
     repeat: spec.repeat,
+    repeatDelay: spec.repeatDelay,
     // A `css-keyframes` segment is always positionable — it compiles to an `animation-delay` and
     // the browser honours it. A JavaScript-rendered one is positionable only if it declares the
     // parameter, which is the single compile-time signal that it reads a delay at all.

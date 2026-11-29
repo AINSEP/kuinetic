@@ -598,13 +598,8 @@ function restageOne(el: Element, reporter?: Reporter): void {
  * the way an ordinary stagger group is — `--kui-i` has to be assigned right where the matches are
  * resolved.
  *
- * **Per-parent, not flat document order** — settled as D7 in `docs/plan-scope-page.md`, matching
- * `createStepMarker`'s own numbering (`effects/step-marking.ts`) for the same reason that function
- * gives: a target naming two parallel groups — copy lines and the dots that track them — should
- * read 0..n-1 in each, not 0..2n-1 across both. Unlike that function, this one has to know each
- * parent-group's full size before it can rank anything (`center`/`edges`/`random` all measure from
- * a size-dependent origin — see {@link staggerRanks}), so matches are bucketed by parent first and
- * ranked bucket by bucket, rather than counted in one streaming pass.
+ * Selector matches form one list in document order unless `cols:` declares a grid. Grids rank
+ * within each parent so separate layouts keep their own column counts and origins.
  *
  * **Writes through `ledgers`, never `element.style` directly** — the one place this deliberately
  * does *not* follow {@link indexStaggerGroup}, whose direct `style.setProperty` calls are a
@@ -638,7 +633,7 @@ export function indexTargetGroup(request: TargetGroupIndexRequest): void {
     ? resolveStaggerConfigFrom(keys, warnings)
     : resolveStaggerConfig(host.getAttribute(ATTR.source) ?? '', warnings)) ?? { from: 'start' }
 
-  const buckets = splitLayer ? [matches] : bucketByParent(matches).values()
+  const buckets = splitLayer || config.cols === undefined ? [matches] : bucketByParent(matches).values()
   const maxRank = rankBuckets(buckets, config, styleOf, warnings)
   const timing = styleOf(splitLayer ?? host)
   // Written after the ranks for the same reason `indexStaggerGroup` writes it there — see
@@ -657,9 +652,6 @@ export function indexTargetGroup(request: TargetGroupIndexRequest): void {
  * Bucket a matched set by parent element, in the document order `matches` already carries, so each
  * bucket's own order is preserved for {@link staggerRanks} to rank.
  *
- * See {@link indexTargetGroup}'s own comment for why a single streaming pass — the shape
- * `createStepMarker` uses — cannot do this job.
- *
  * @complexity O(n) time and space in the match count.
  * @overallScore 100
  */
@@ -674,7 +666,7 @@ function bucketByParent(matches: Element[]): Map<Element | null, Element[]> {
 }
 
 /**
- * Write `--kui-i` for every match, ranked within its own parent bucket.
+ * Write `--kui-i` for every match, ranked within the list or its own grid bucket.
  *
  * @returns The largest rank written across every bucket — what `--kui-stagger-count` is derived
  *   from, and deliberately not the match count: `center`/`edges` reuse offsets, so the two differ.
@@ -689,8 +681,7 @@ function rankBuckets(
 ): number {
   let maxRank = 0
   for (const siblings of buckets) {
-    // Per bucket, because a bucket is a grid: two parallel matched sets can have different column
-    // counts under `cols:auto`, and measuring the union of them would place both wrongly.
+    // Under `cols:auto` separate grids can have different column counts, so measure each alone.
     const layout = resolveLayout(config, siblings, warnings)
     const ranks = staggerRanks(siblings.length, config.from, warnings, layout)
     for (const [index, match] of siblings.entries()) {

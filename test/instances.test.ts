@@ -9,6 +9,9 @@ import {
 import { createStyleLedger } from '../src/core/owned-styles.js'
 import { createActivationBinder } from '../src/core/activation.js'
 import { TIME_SCALE_ATTR } from '../src/core/time-scale.js'
+import { Animator } from '../src/core/animator.js'
+import { CAPS, fakeBinder } from './support/animator-harness.js'
+import { catalogRegistry } from './support/registry.js'
 
 interface FakeAnimation extends Animation {
   animationName: string
@@ -586,5 +589,85 @@ describe('deferredInstance teardown', () => {
     instance.cancel()
     expect(setup).toHaveBeenCalledTimes(2)
     expect(cleanups[1]).toHaveBeenCalledOnce()
+  })
+})
+
+describe('createCssInstance repeat-delay', () => {
+  it.each([
+    ['normal', 3, 0, 'linear(0 0% 0%, 1 60% 100%)'],
+    ['alternate', 3, 0.2, 'linear(0 0% 20%, 1 80% 100%)'],
+    ['normal', Infinity, 0, 'linear(0 0% 0%, 1 60% 100%)'],
+    ['alternate', Infinity, 0.2, 'linear(0 0% 20%, 1 80% 100%)'],
+  ] as const)('remaps %s with %s plays without changing delay or direction', (direction, iterations, start, easing) => {
+    const el = document.createElement('div')
+    el.style.animationName = 'kui-in-up'
+    const handle = fakeAnimation('kui-in-up')
+    const updateTiming = vi.fn<(timing: OptionalEffectTiming) => void>()
+    Object.defineProperty(handle, 'effect', { value: {
+      getTiming: () => ({ duration: 600, delay: 75, iterations, direction }),
+      updateTiming,
+    } })
+    withAnimations(el, [handle])
+
+    const instance = createCssInstance(el, createStyleLedger(el), ['kui-in-up'], false, new Map([[0, 400]]))
+    const timing = updateTiming.mock.calls[0]![0]
+    expect(timing).toEqual({ duration: 1000, iterationStart: start, iterations: iterations - 0.4, easing })
+    if (iterations !== Infinity) expect(Number(timing.duration) * timing.iterations!).toBe(2600)
+    instance.activate()
+    expect(updateTiming).toHaveBeenCalledOnce()
+  })
+
+  it.each([false, true])('respects the reduced-motion setting %s', (reduce) => {
+    const root = document.createElement('main')
+    const el = document.createElement('div')
+    root.append(el)
+    el.setAttribute('data-kui', 'tween x:100 600ms repeat:3 repeat-delay:400ms on:manual')
+    const handle = fakeAnimation('kui-tween-to-translate')
+    const updateTiming = vi.fn()
+    Object.defineProperty(handle, 'effect', { value: {
+      getTiming: () => ({ duration: 600, iterations: 3 }),
+      updateTiming,
+    } })
+    const animations = Object.getOwnPropertyDescriptor(Element.prototype, 'getAnimations')
+    Object.defineProperty(Element.prototype, 'getAnimations', { configurable: true, value: () => [handle] })
+    vi.stubGlobal('KeyframeEffect', { prototype: { updateTiming } })
+    vi.stubGlobal('CSS', { supports: () => true })
+    const animator = new Animator({
+      root, registry: catalogRegistry(), capabilities: { ...CAPS, reducedMotion: reduce }, binder: fakeBinder(),
+    })
+    try {
+      animator.start()
+      expect(updateTiming).toHaveBeenCalledTimes(reduce ? 0 : 1)
+      expect(el.style.animationIterationCount).toBe('3')
+    } finally {
+      animator.destroy()
+      if (animations) Object.defineProperty(Element.prototype, 'getAnimations', animations)
+      else Reflect.deleteProperty(Element.prototype, 'getAnimations')
+      vi.unstubAllGlobals()
+    }
+  })
+
+  it('isolates a composed track with a repeated name and applies the gap to its new restart handle', () => {
+    const el = document.createElement('div')
+    el.style.animationName = 'none, shared, shared'
+    const handles = [fakeAnimation('shared'), fakeAnimation('shared'), fakeAnimation('shared')]
+    const updates = handles.map((handle) => {
+      const updateTiming = vi.fn()
+      Object.defineProperty(handle, 'effect', { value: {
+        getTiming: () => ({ duration: 600, iterations: 3 }),
+        updateTiming,
+      } })
+      return updateTiming
+    })
+    const active = [handles[0]!, handles[1]!]
+    withAnimations(el, active)
+    const instance = createCssInstance(el, createStyleLedger(el), ['gated', 'shared', 'shared'], 'restart', new Map([[2, 400]]))
+    expect(updates[0]).not.toHaveBeenCalled()
+    expect(updates[1]).toHaveBeenCalledOnce()
+    active[1] = handles[2]!
+    instance.activate()
+    expect(updates[0]).not.toHaveBeenCalled()
+    expect(updates[1]).toHaveBeenCalledOnce()
+    expect(updates[2]).toHaveBeenCalledOnce()
   })
 })

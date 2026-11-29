@@ -102,7 +102,7 @@ Rules:
 - Positional args must appear in the order above. Unknown or out-of-order tokens produce a
   **dev-mode console warning naming the element and the token** — never a silent no-op.
 - Some `key:value` keys are reserved and never reach a primitive's parameter schema. `on:`,
-  `actions:`, `timeline:`, `threshold:`, `cascade:`, `spread:`, `order:`, `cols:`, `along:`, `rm:`
+  `actions:`, `timeline:`, `range:`, `threshold:`, `cascade:`, `spread:`, `order:`, `cols:`, `along:`, `rm:`
   and `func:` are hoisted element-wide
   (below), because one element has one activation, one timeline, one stagger group, one
   reduced-motion policy and one completion. `at:` is per-segment and positions that segment relative
@@ -114,7 +114,7 @@ Rules:
   neighbour's loop.
 - Parser must be paren-aware (`ease:cubic-bezier(.2,.8,.2,1)` contains commas). ~30 lines.
 - Attribute values may contain newlines; whitespace normalizes.
-- Element-scoped settings (`on`, `timeline`, `threshold`) also have longhand attribute forms
+- Element-scoped settings (`on`, `threshold`) also have longhand attribute forms
   (`data-kui-on` etc.) for server-side templating; the inline key wins when both are present.
   Timing is grammar-only — there is no `data-kui-duration`.
 - The three timing tokens also have a `key:value` spelling (`fade-up duration:800ms delay:200ms`).
@@ -174,7 +174,7 @@ Scope and boundaries, all warned by name rather than left silent:
 - **JavaScript-rendered effects** need a concrete number rather than an expression, so they are
   positioned only when the primitive declares a `delay`. One that does not is named in a warning.
 - **`view`/`scroll` timelines** are driven by scroll position and ignore `animation-delay`; use an
-  `animation-range` instead. `pin` positions normally — there the delay *is* the scrub head.
+  `range:` instead. `pin` positions normally — there the delay *is* the scrub head.
 - **Stagger composes without double-counting**: `at:` spaces segments within one element, stagger
   shifts the whole element against its siblings.
 
@@ -264,7 +264,7 @@ definition site because it never renders and needs no `hidden`.
   stored *unexpanded*, so a bundle naming another bundle has no ordering requirement at all.
 - **A bundle may name another bundle**, with cycle detection; a cycle warns with the path it took
   (`a → b → a`) and drops that one reference, keeping the rest of the composition.
-- **A bundle carries `on:`, `timeline:`, `threshold:`, `rm:` and `func:`** to its usage site,
+- **A bundle carries `on:`, `timeline:`, `range:`, `threshold:`, `rm:` and `func:`** to its usage site,
   taking the place an inline key would — so it also outranks the longhand `data-kui-on`. What the
   element writes itself always wins; two bundles that disagree warn. The group keys
   (`cascade:`/`spread:`/`order:`/`cols:`/`along:`) are the exception and are refused with a warning, because `stagger.ts` reads them off the group element's
@@ -353,8 +353,8 @@ one thing:
 
 ```html
 <div data-kui="fade-up"  data-kui-on="enter" data-kui-threshold="30%">
-<div data-kui="parallax" data-kui-timeline="view 10% 90%">
-<div data-kui="progress" data-kui-timeline="scroll">
+<div data-kui="parallax timeline:view range:'10% 90%'">
+<div data-kui="progress timeline:scroll">
 ```
 
 Contract:

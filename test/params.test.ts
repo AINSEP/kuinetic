@@ -129,7 +129,7 @@ describe('validate', () => {
       },
     )
 
-    it.each([time, angle, angleWithLiterals, color, keyword])('does not admit numeric functions for $type', (spec) => {
+    it.each([time, color, keyword])('does not admit numeric functions for $type', (spec) => {
       expect(validate('var(--x, 0)', spec).ok).toBe(false)
     })
   })
@@ -255,6 +255,18 @@ describe('validate', () => {
   })
 
   describe('angle values', () => {
+    it.each(['var(--r)', 'var(--r, var(--fallback, 45deg))', 'calc(var(--r, 15deg) + 0.25turn)'])(
+      'passes %s through as a CSS expression, including the angle half of a union', (value) => {
+        for (const spec of [angle, angleWithLiterals]) expect(validate(value, spec)).toEqual({ value, ok: true })
+      },
+    )
+
+    it.each(['calc(10deg +)', 'var(not-a-custom-property, 15deg)', 'var(--r, 10deg; color:red)'])(
+      'rejects %s and returns the angle fallback', (value) => {
+        expect(validate(value, angle)).toMatchObject({ value: angle.default, ok: false })
+      },
+    )
+
     it.each(['180deg', '-8deg', '0.5turn', '1.2rad', '100grad'])('accepts %s unchanged', (value) => {
       expect(validate(value, angle)).toEqual({ value, ok: true })
     })

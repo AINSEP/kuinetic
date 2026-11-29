@@ -436,7 +436,36 @@ describe('tween.css', () => {
     }
   })
 
-  it('keeps every rule inside the effects layer', () => {
-    expect(TWEEN_CSS).toContain('@layer kui.effects {')
+  it('resets every keyframe and toggle destination slot on both installed markers', () => {
+    const tokens = readBalancedBlock(TWEEN_CSS, TWEEN_CSS.indexOf('@layer kui.tokens {') + '@layer kui.tokens {'.length)
+    const marker = ":where([data-kui-fx~='tween'], [data-kui-fx~='tween-from']) {"
+    expect(tokens).toContain(marker)
+    const reset = readBalancedBlock(tokens, tokens.indexOf(marker) + marker.length)
+    const slots = new Set([...TWEEN_CSS.matchAll(/var\((--kui-tween-[\w-]+)/g)].map((match) => match[1]!))
+    for (const key of Object.keys(TWEEN_PROPERTIES)) slots.add(`--kui-tween-${key}`)
+    for (const slot of slots) expect(reset).toContain(`${slot}: initial;`)
+    expect(reset).not.toContain('--spot-x')
+    expect(reset).not.toContain('--kui-tween-duration')
+  })
+
+  it('leaves an inner tween’s unnamed scalar and numbered axes to the local CSS reset', () => {
+    const fixture = {
+      source: "tween x:'0,10,20,30,40,50,60,70'",
+      child: "tween-from y:'10,20' z:4",
+    }
+    const outer = run(fixture.source)
+    const inner = run(fixture.child)
+    expect(outer.vars).toMatchObject({ '--kui-tween-x': '0px', '--kui-tween-x-8': '70px' })
+    expect(inner.vars).toMatchObject({ '--kui-tween-y-2': '20px', '--kui-tween-z': '4px' })
+    expect(inner.vars).not.toHaveProperty('--kui-tween-x')
+    expect(inner.vars).not.toHaveProperty('--kui-tween-x-2')
+    expect(inner.declarations['animation-name']).toBe('kui-tween-keys2-translate')
+    expect(TWEEN_CSS).toContain('var(--kui-tween-x-2, var(--kui-tween-x, 0))')
+  })
+
+  it('keeps animation keyframes inside the effects layer', () => {
+    const effects = TWEEN_CSS.indexOf('@layer kui.effects {')
+    expect(effects).toBeGreaterThan(-1)
+    expect(TWEEN_CSS.indexOf('@keyframes')).toBeGreaterThan(effects)
   })
 })

@@ -171,16 +171,6 @@
   }
 
   /*
-   * Native timelines only. Without them the runtime falls back to an `on:enter` reveal, which is
-   * a documented behavioural difference (no scrubbing, no reverse), not an equivalent.
-   */
-  @supports (animation-timeline: view()) {
-    [data-kui-timeline] {
-      animation-range: var(--kui-range, entry 0% cover 60%);
-    }
-  }
-
-  /*
    * --- horizontal-scroll, before the runtime has touched anything ---
    *
    * `horizontal-track` ships no CSS at all: the sticky window, the clip, the grid and the spacer

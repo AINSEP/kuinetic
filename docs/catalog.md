@@ -38,7 +38,7 @@ kuinetic.describe('carousel-3d', { notes: kuineticNotes.PARAM_NOTES })
 Pass `registry: window.__kuinetic.registry` to include effects registered by a tier.
 
 `kuinetic.describeElement('fade-up on:click, lift at:-200ms')` also lists the reserved keys —
-`on:`, `timeline:`, `cascade:`, `rm:`, `every:` apply to the whole element, `at:`, `repeat:`, `above:` to
+`on:`, `timeline:`, `range:`, `cascade:`, `rm:`, `every:` apply to the whole element, `at:`, `repeat:`, `repeat-delay:`, `above:` to
 their own step — and what the markup set: `written` per step, with bare values under their name.
 A bare timing slot an effect cannot use is marked `honoured: false`, with the reason.
 
@@ -142,7 +142,7 @@ Primitives 1, 25, 26. `css` with native timelines; observer fallback for `on:ent
 `depth-layer` · `scroll-progress-bar` · `scroll-progress-bar-y` · `scroll-progress-ring` ·
 `scroll-fade` · `scroll-desaturate` · `scroll-skew` · `reveal-direction-aware`†
 
-> `parallax-*` and `scroll-*` use `data-kui-timeline`, not `data-kui-on` — they are
+> `parallax-*` and `scroll-*` use `timeline:` in `data-kui`, with optional `range:` — they are
 > progress-linked and reverse on scroll-up by design.
 
 Use `parallax-scale from:1 to:1.06`, `parallax-rotate from:-180deg to:0deg`, or
@@ -2340,7 +2340,8 @@ Two names over one primitive family, sitting outside the lettered A–T sections
 > else is reported by name rather than ignored. A bare number takes the unit the property implies
 > — `x:100` is `100px`, `rotate:45` is `45deg` — and a value containing spaces or a comma must be
 > quoted, e.g. `x:"calc(100% - 20px)"`. Scientific notation and a leading plus work too:
-> `x:1e3` means 1000px and `rotate:+45` means 45deg. Number-valued properties accept percentages:
+> `x:1e3` means 1000px and `rotate:+45` means 45deg. CSS resolves angle expressions such as
+> `rotate:'var(--r0),var(--r1)'` and `rotate:'calc(1turn / 4 + 10deg)'`. Number-valued properties accept percentages:
 > `scale:50%`, `opacity:50%`, and `contrast:150%` mean 0.5, 0.5, and 1.5 respectively.
 > `z` and `blur` require lengths without percentages; blur and numeric filter amounts cannot be
 > negative. CSS-wide keywords (`inherit`, `initial`, `unset`, `revert`, `revert-layer`) warn and
@@ -2352,15 +2353,16 @@ Two names over one primitive family, sitting outside the lettered A–T sections
 > composed with anything that does not. That is why this is one family and not one effect.
 >
 > **A property is written whole.** `translate` is a single CSS property, so an axis you do not name
-> resolves to its initial value rather than to whatever the element currently has: on an element
-> already carrying `translate: 0 50px`, `tween x:100` returns y to 0 as well. Same for `scale` and
-> for the eight `filter` functions. Name every axis you need to keep.
+> falls back locally to its initial value. On an element already carrying `translate: 0 50px`,
+> `tween x:100` returns its own y to 0, and a nested tween never picks up an unnamed axis from
+> the outer tween. The same local fallback applies to `scale` and the eight `filter` functions.
+> Name every axis you need to keep.
 >
 > **Several states, not just two: give a property a list.**
 >
 >     <div data-kui="tween x:'0,100,40' y:'0,-60,0' 1200ms">
 >
-> Two to five comma-separated values, quoted because a bare comma separates effects. The values are
+> Two to eight comma-separated values, quoted because a bare comma separates effects. The values are
 > spread evenly across the duration and the property is smoothed through all of them — the shape
 > every other library spells as a keyframe array (`animate(el, { x: [0, 100, 40] })`), and the one
 > thing the catalog had no primitive for at all.
@@ -2382,7 +2384,7 @@ Two names over one primitive family, sitting outside the lettered A–T sections
 >
 > Empty entries (`x:'0,,100'`, including leading/trailing commas) warn at their waypoint index and
 > retain their place in the rhythm, using the plain property's fallback value. A list longer than
-> five entries is truncated with a warning naming its new endpoint. Commas inside CSS functions
+> eight entries is truncated with a warning naming its new endpoint. Commas inside CSS functions
 > are preserved: `color:'rgb(0,0,0),rgb(255,255,255)'` has two waypoints.
 >
 > **Easing per group.** Add `translate-ease`, `rotate-ease`, `scale-ease`, `opacity-ease`,

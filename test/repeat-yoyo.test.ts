@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest'
-import { compile } from '../src/core/compile.js'
+import { compile, compileTargets } from '../src/core/compile.js'
 import { parse } from '../src/core/parse.js'
 import { Registry } from '../src/core/registry.js'
 import { resolvePlayback } from '../src/core/repeat.js'
@@ -33,6 +33,59 @@ function iterations(source: string, timeline: Timeline = 'time'): string | undef
 function warnings(source: string, timeline: Timeline = 'time'): string {
   return run(source, timeline).warnings.join('\n')
 }
+
+describe('repeat-delay:', () => {
+  it('adds metadata only to opted-in keyframe tracks, leaving CSS declarations unchanged', () => {
+    const source = 'tween x:100 rotate:25deg 600ms repeat:3'
+    const plain = run(`${source}, blur-in 300ms`)
+    const gap = run(`${source} repeat-delay:0.4s, blur-in 300ms`)
+    expect(plain.repeatDelays).toBeUndefined()
+    expect(gap.repeatDelays).toEqual(new Map([[0, 400], [1, 400]]))
+    expect(gap.declarations).toEqual(plain.declarations)
+    expect(gap.warnings).toEqual([])
+    expect(run(`${source} repeat-delay:0ms, blur-in 300ms`)).toEqual(plain)
+  })
+
+  it('accepts an explicit infinite loop', () => {
+    const plan = run('glow-pulse repeat:infinite repeat-delay:250ms')
+    expect(plan.repeatDelays).toEqual(new Map([[0, 250]]))
+    expect(plan.declarations['animation-iteration-count']).toBe('infinite')
+    expect(plan.warnings).toEqual([])
+  })
+
+  it.each(['-20ms', '20', 'calc(10ms + 5ms)', 'var(--gap)'])('drops invalid literal %s with a warning', (raw) => {
+    const plan = run(`tween x:100 repeat:3 repeat-delay:'${raw}'`)
+    expect(plan.warnings.join()).toContain('needs a nonnegative literal time')
+    expect(plan.repeatDelays).toBeUndefined()
+    expect(plan.declarations['animation-iteration-count']).toBe('3')
+  })
+
+  it.each([
+    ['tween x:100', 'time'],
+    ['tween x:100 repeat:1', 'time'],
+    ['tween x:100 repeat:2.5', 'time'],
+    ['tween x:100 repeat:3 toggle:true', 'time'],
+    ['tween x:100 repeat:3', 'view'],
+    ['tween x:100 repeat:3', 'scroll'],
+    ['tween x:100 repeat:3', 'pin'],
+    ['count-up repeat:3', 'time'],
+  ] as const)('warns and keeps ordinary playback for %s on %s', (source, timeline) => {
+    const plain = run(source, timeline)
+    const gap = run(`${source} repeat-delay:100ms`, timeline)
+    expect(gap.repeatDelays).toBeUndefined()
+    expect(gap.declarations).toEqual(plain.declarations)
+    expect(gap.transition).toBe(plain.transition)
+    expect(gap.jsEffects.map(({ spec }) => spec.repeat)).toEqual(plain.jsEffects.map(({ spec }) => spec.repeat))
+    expect(gap.warnings.join()).toContain('ignores repeat-delay:')
+  })
+
+  it('checks the timeline of the whole target group, not just the segment that sets a gap', () => {
+    const compiled = compileTargets(parse('tween x:100 target:.item timeline:pin, ' +
+      'tween rotate:25deg target:.item repeat:3 repeat-delay:100ms'), registry, 'time')
+    expect(compiled.targets[0]!.plan.repeatDelays).toBeUndefined()
+    expect(compiled.warnings.join()).toContain('ignores repeat-delay:')
+  })
+})
 
 describe('repeat: — the value grammar', () => {
   it('lifts a count onto the spec rather than into params', () => {

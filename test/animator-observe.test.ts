@@ -124,6 +124,27 @@ describe('Animator — observe: true real DOM-watcher wiring', () => {
     expect(target.getAttribute(ATTR.normalized)).toBe('zoom-in')
   })
 
+  it('recompiles the range when only the inline range changes', async () => {
+    stubSyncFrame()
+    document.body.innerHTML = `<div data-kui="parallax-y timeline:view range:'cover 45% cover 80%'"></div>`
+    const target = document.body.firstElementChild as HTMLElement
+    const animator = new Animator({
+      root: document.body,
+      registry: catalogRegistry(),
+      capabilities: CAPS,
+      binder: fakeBinder(),
+      observe: true,
+    }).start()
+    running.push(animator)
+    expect(target.style.getPropertyValue('animation-range')).toBe('cover 45% cover 80%')
+
+    target.setAttribute(ATTR.source, "parallax-y timeline:view range:'entry 10% cover 90%'")
+    await flushMutations()
+
+    expect(target.style.getPropertyValue('animation-range')).toBe('entry 10% cover 90%')
+    expect(target.style.getPropertyValue('animation-timeline')).toBe('view()')
+  })
+
   it('disconnects the real dom watcher on destroy, so later mutations are ignored', async () => {
     stubSyncFrame()
     document.body.innerHTML = ''

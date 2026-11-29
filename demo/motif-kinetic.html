@@ -1146,16 +1146,16 @@
            delay slot becomes `animation-range`. A stagger written here would have compiled, read
            correctly, and moved nothing. Their cascade comes from where they sit on the page. -->
       <ul class="proof-lines">
-        <li data-kui="fade-up distance:36px" data-kui-timeline="view entry 0% cover 38%">
+        <li data-kui="fade-up distance:36px timeline:view range:'entry 0% cover 38%'">
           <span>on:enter</span>Plays once, <em>stays finished</em>.
         </li>
-        <li data-kui="fade-up distance:36px" data-kui-timeline="view entry 0% cover 38%">
+        <li data-kui="fade-up distance:36px timeline:view range:'entry 0% cover 38%'">
           <span>timeline:view</span>Tied to the element's trip <em>through the viewport</em>.
         </li>
-        <li data-kui="fade-up distance:36px" data-kui-timeline="view entry 0% cover 38%">
+        <li data-kui="fade-up distance:36px timeline:view range:'entry 0% cover 38%'">
           <span>timeline:scroll</span>Tied to the page's own <em>scroll offset</em>.
         </li>
-        <li data-kui="fade-up distance:36px" data-kui-timeline="view entry 0% cover 38%">
+        <li data-kui="fade-up distance:36px timeline:view range:'entry 0% cover 38%'">
           <span>separate axes</span>Activation and timeline are <em>not two tiers of one thing</em>.
         </li>
       </ul>

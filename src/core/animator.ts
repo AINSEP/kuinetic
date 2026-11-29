@@ -88,7 +88,7 @@ const CLOAK_WATCHDOG_MS = 3000
 
 /** Configuration identity: every attribute that changes what gets compiled. */
 function fingerprintOf(attributes: ElementAttributes): string {
-  return [attributes.source, attributes.on, attributes.timeline, attributes.threshold].join('\u0000')
+  return [attributes.source, attributes.on, attributes.threshold].join('\u0000')
 }
 
 /**
@@ -284,6 +284,7 @@ export class Animator {
   private readonly book: DerivedBook = createDerivedBook()
   /** The narrow window the `derived/*` modules get onto this animator — see `AnimatorPort`. */
   private readonly port: AnimatorPort
+  private readonly repeatDelaySupport: boolean | 'reduced'
 
   constructor(options: AnimatorOptions = {}) {
     const resolved = resolveCollaborators(options)
@@ -299,6 +300,12 @@ export class Animator {
     this.domWatcher = resolved.domWatcher
     this.respectReducedMotion = resolved.respectReducedMotion
     this.shouldObserve = resolved.shouldObserve
+    const canHold = typeof globalThis.Element?.prototype.getAnimations === 'function' &&
+      typeof globalThis.KeyframeEffect?.prototype.updateTiming === 'function' &&
+      globalThis.CSS?.supports('animation-timing-function', 'linear(0, 1 80% 100%)') === true
+    this.repeatDelaySupport = canHold && (this.respectReducedMotion && this.capabilities.reducedMotion
+      ? 'reduced'
+      : true)
     this.port = {
       registry: this.registry,
       reporter: this.reporter,
@@ -404,7 +411,7 @@ export class Animator {
     if (el.hasAttribute(ATTR.define)) return
     const attributes = readAttributes(el)
     // The whole configuration, not just `data-kui`. Keying on the source alone meant a change to
-    // `data-kui-on`, `data-kui-timeline`, or `data-kui-threshold` was ignored permanently — even
+    // `data-kui-on` or `data-kui-threshold` was ignored permanently — even
     // when `process()` was called again by hand.
     const fingerprint = fingerprintOf(attributes)
     const existing = this.states.get(el)
@@ -428,7 +435,7 @@ export class Animator {
     // still the identical values at this point, so this split changes nothing this element sees.
     const baseConfig = resolveConfig(attributes, parsed)
     const config: ElementConfig = { ...baseConfig }
-    const document = compileTargets(parsed, this.registry, baseConfig.timeline)
+    const document = compileTargets(parsed, this.registry, baseConfig.timeline, this.repeatDelaySupport)
     // `targets[0]` — the host group — for every element-scoped fact below. `reducedMotion` there is
     // still the one merged answer `compileTargets`' `mergeHostFacts` folds across every `target:`
     // group (`rm:` is one author decision regardless of group count). `supportedActivations`/
@@ -911,7 +918,8 @@ export class Animator {
       const restart = trigger && trigger.end === undefined && trigger.start.kind === 'events' &&
         (context.config.activationSource !== undefined || (target.split && trigger.source === 'hover'))
       state.instances.push(
-        createCssInstance(match, matchLedger, target.plan.keyframeNames, restart ? 'restart' : scrubbed),
+        createCssInstance(match, matchLedger, target.plan.keyframeNames,
+          restart ? 'restart' : scrubbed, target.plan.repeatDelays),
       )
     }
     state.instances.push(

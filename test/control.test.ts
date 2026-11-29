@@ -481,7 +481,7 @@ describe('control() over a live animator', () => {
 
   it('refuses to touch a scroll-driven element and says why', () => {
     const { animator, reporter } = build(
-      '<div id="a" data-kui="fake-fade" data-kui-timeline="view"></div>',
+      '<div id="a" data-kui="fake-fade timeline:view"></div>',
       { ...CAPS, viewTimeline: true },
     )
     const el = document.getElementById('a')!
@@ -923,7 +923,7 @@ describe('control().reverse() and the direction the animator owns', () => {
   })
 
   it('refuses an element whose playhead belongs to the scroller', () => {
-    const { animator } = build('<div id="a" data-kui="fake-fade" data-kui-timeline="view"></div>', {
+    const { animator } = build('<div id="a" data-kui="fake-fade timeline:view"></div>', {
       ...CAPS,
       viewTimeline: true,
     })

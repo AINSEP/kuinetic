@@ -91,7 +91,7 @@ export function createDomWatcher(options: DomWatcherOptions): DomWatcher {
         subtree: true,
         childList: true,
         attributes: true,
-        attributeFilter: [ATTR.source, ATTR.on, ATTR.timeline, ATTR.threshold],
+        attributeFilter: [ATTR.source, ATTR.on, ATTR.threshold],
       })
     },
     destroy() {

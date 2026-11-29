@@ -23,7 +23,7 @@ import type {
  * rather than failing silently.
  *
  * Some `key:value` keys are reserved and never reach a primitive's parameters:
- * `on`/`via`/`actions`/`timeline`/`threshold`/`cascade`/`spread`/`order`/`cols`/`along`/`rm`/`func` are
+ * `on`/`via`/`actions`/`timeline`/`range`/`threshold`/`cascade`/`spread`/`order`/`cols`/`along`/`rm`/`func` are
  * hoisted element-wide (see `HOISTS`) — except that a segment carrying `target:` or valid `split:` routes
  * all but `rm`/`func` into that segment's own `spec.hoists` instead, since `parse.ts` cannot yet
  * know whether the segment's primitive declares its own `target` parameter; `compile.ts`'s
@@ -31,7 +31,7 @@ import type {
  * `SegmentHoists`);
  * `at:` is lifted onto the spec as a relative position, which `core/sequence.ts` owns;
  * `above:`/`below:`/`wide:`/`narrow:` are lifted onto the spec as a gate — viewport for the first
- * pair, container for the second — which `core/breakpoints.ts` owns; and `repeat:`/`yoyo:` are
+ * pair, container for the second — which `core/breakpoints.ts` owns; and `repeat:`/`repeat-delay:`/`yoyo:` are
  * lifted onto the spec as playback settings, which `core/repeat.ts` owns.
  *
  * The tokenizer is paren- and quote-aware because legitimate values contain both commas and
@@ -386,6 +386,7 @@ const SEGMENT_SCOPABLE_HOISTS: ReadonlySet<string> = new Set([
   'via',
   'actions',
   'timeline',
+  'range',
   'threshold',
   'cascade',
   'spread',
@@ -731,6 +732,9 @@ const HOISTS: Record<string, (result: ParsedValue, value: string) => void> = {
   timeline(result, value) {
     assignOnce(result, 'timeline', value, 'timelines')
   },
+  range(result, value) {
+    assignOnce(result, 'range', value, 'ranges')
+  },
   /**
    * What to do at each of a scroll trigger's four crossings —
    * `actions:play/pause/resume/reset`, in the order enter, leave, enter-back, leave-back.
@@ -923,6 +927,7 @@ export function assignOnce<
     | 'activation'
     | 'via'
     | 'timeline'
+    | 'range'
     | 'threshold'
     | 'actions'
     | 'cascade'

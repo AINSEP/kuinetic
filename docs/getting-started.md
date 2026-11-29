@@ -314,6 +314,7 @@ Every effect accepts these; individual effects add their own on top (`distance:`
 | `spring(…)` | a tuned spring, in either easing slot — see [Springs](#springs) | `fade-up 700ms spring(bounce:0.5)` |
 | `at:` | position this effect relative to the previous one in the comma list | `blur-in at:-200ms` |
 | `repeat:` | how many times this effect plays — a number, or `infinite` | `shake-error repeat:3` |
+| `repeat-delay:` | pause between plays of a time-driven CSS effect | `bob repeat:3 repeat-delay:300ms` |
 | `yoyo:` | alternate direction between plays, so it goes there and comes back | `bob repeat:4 yoyo:true` |
 | `every:` | replay on a cadence with a 2s minimum period | `flip-shuffle every:2.6s` |
 | `above:` | run this effect only from a breakpoint up | `parallax-y above:md` |
@@ -321,6 +322,7 @@ Every effect accepts these; individual effects add their own on top (`distance:`
 | `on:` | activation: a library name, any DOM event, or a `start/end` pair | `fade-up on:hover` |
 | `actions:` | what to do at each of a scroll trigger's four crossings | `actions:play/pause/resume/none` |
 | `timeline:` | what drives progress: `time` `view` `scroll` `pin` | `parallax-rotate timeline:view` |
+| `range:` | the scroll or view interval over which progress runs | `timeline:view range:'cover 45% cover 80%'` |
 | `timeline:pin` | seek from a pinning primitive's own progress, for effects that must animate *while* pinned (a `view` timeline stalls when an element sticks) | `pin-section distance:200vh, parallax-rotate timeline:pin` |
 | `threshold:` | how much of the element must be visible before `on:enter` fires | `fade-up threshold:30%` |
 | `cascade:` | delay increment applied to this element's animated children | `cascade:60ms` |
@@ -331,8 +333,10 @@ Every effect accepts these; individual effects add their own on top (`distance:`
 | `rm:` | reduced-motion policy for this element; may only be made *stricter* | `spin rm:disable` |
 | `func:` | name a global function to call when this element finishes — see [below](#calling-a-function-when-it-finishes) | `fade-up func:onReveal` |
 
-Three element-scoped settings also have longhand attribute forms — `data-kui-on`,
-`data-kui-timeline`, and `data-kui-threshold`. Inline keys win (`on:hover` beats `data-kui-on="click"`).
+Two element-scoped settings also have longhand attribute forms — `data-kui-on` and
+`data-kui-threshold`. Inline keys win (`on:hover` beats `data-kui-on="click"`). Author timeline
+settings in `data-kui`. An explicit `range:` takes precedence over any trailing range in a quoted
+`timeline:` value.
 Timing has no longhand: duration, delay, and easing are read from the `data-kui` value only.
 
 Cadence runs while the element and tab are visible, and respects pause scopes and reduced motion.
@@ -398,7 +402,7 @@ Three things worth knowing:
 - **It positions against the previous *effect*, not the previous *element*.** Use `cascade:`
   on the parent to space out the start of sibling effects.
 - **It compiles to a delay**, so a scroll-driven `timeline:view`/`timeline:scroll` ignores it —
-  position those with a range instead (`data-kui-timeline="view entry 0% cover 60%"`). It does work
+  position those with `timeline:view range:'entry 0% cover 60%'` or a scroll range instead. It does work
   on `timeline:pin`, where the delay is the scrub head.
 
 ---
@@ -419,13 +423,14 @@ it goes there and comes back.
 <div class="doc-demo-box" data-kui="bob 900ms repeat:4 yoyo:true" data-kui-on="load">repeat:4 yoyo:true</div>
 ```
 
-Both are **per effect**, not per element — `glow-pulse repeat:infinite, fade-up` loops the pulse and
+Playback settings are **per effect**, not per element — `glow-pulse repeat:infinite, fade-up` loops the pulse and
 leaves the fade playing once, which is the whole reason they are written inside the comma list
 rather than on the element.
 
 | Timing key | What it controls |
 |---|---|
 | `repeat:` | Number of whole runs of one effect |
+| `repeat-delay:` | Pause between runs of one effect, with no pause after the last |
 | `loop:` | A primitive's built-in cycle, such as typing then deleting in `typewriter` |
 | `cascade:` | Gap between authored children or `target:` / `split:` members |
 | `stagger:` | Gap between parts a primitive generates itself, as in `split-lines` |
@@ -443,6 +448,14 @@ rather than on the element.
 > `animation-iteration-count` exactly, so what you write is what appears in devtools. GSAP's
 > `repeat: 2` means three plays; ours means two.
 
+Use `repeat-delay:` for a pause between plays of one time-driven CSS keyframe effect. It takes a
+nonnegative literal `ms` or `s` value, with an explicit whole `repeat:` count above one or
+`repeat:infinite`. With `yoyo:true`, it holds at each turnaround. For example,
+`tween y:-28px 2s repeat:infinite repeat-delay:450ms yoyo:true` pauses for 450ms at either end.
+If the browser lacks the required animation timing support, it plays without the gap. Reduced
+motion also omits the gap. Use `every:` instead to replay the entire element on a cadence,
+including any other effects composed on it.
+
 Five things worth knowing:
 
 - **`yoyo:` and not `direction:`.** `direction` is already a parameter on the split-text effects
@@ -455,7 +468,7 @@ Five things worth knowing:
   the element frozen at its end state. The repeat is dropped with a warning; a *finite* count works
   fine on all three, and on `timeline:pin` the scrub runs through every play across the pin.
 - **`at:after` measures the whole playback.** `fade-up 400ms repeat:3, blur-in at:after` starts the
-  blur at 1200ms, not 400ms. Anchoring to the end of a `repeat:infinite` effect is refused with a
+  blur at 1200ms, not 400ms. Add `repeat-delay:200ms` and it starts at 1600ms, with two gaps. Anchoring to the end of a `repeat:infinite` effect is refused with a
   warning — it has no end — so use `at:with` to start alongside it instead.
 - Repeatable JavaScript effects such as `slat-assemble` and `count-up` accept positive whole counts
   or `infinite`. They replay whole runs. `yoyo:` is ignored.
@@ -538,7 +551,7 @@ read it themselves and are unaffected by anything below.
 
 **Each match animates as if it carried the attribute itself.** `fade-up target:li` on a list gives
 every `<li>` its own trigger, its own `data-kui-state`, its own lifecycle events — not one shared
-animation relocated onto twenty elements. `on:`, `timeline:`, `threshold:`, `actions:`, and the
+animation relocated onto twenty elements. `on:`, `timeline:`, `range:`, `threshold:`, `actions:`, and the
 stagger keys (`cascade:`/`spread:`/`order:`/`cols:`/`along:`) written *in the targeted segment*
 belong to that segment alone; the same keys written in an untargeted segment on the same element
 stay element-wide and are inherited by every target group that doesn't override them. `rm:` and
@@ -551,7 +564,9 @@ scroll-driven scale on the video only, a separate pop on the play button:
 ```
 
 `timeline:view` belongs to the `video` segment alone; it never has to agree with `flip-card`'s own
-(unrelated) timeline, because the two no longer share one compiled plan.
+(unrelated) timeline. A `target:` or `split:` group can override just `range:` and keep the host's
+timeline. A group that sets its own `timeline:` uses that timeline's default range unless the group
+also supplies a range.
 
 **A host with no untargeted segment has nothing of its own to run**, so its `data-kui-state`
 mirrors its matches' instead: `running` the moment any of them starts, `finished` once every one
@@ -610,7 +625,9 @@ of once per match:
 
 One `IntersectionObserver` on the `<ul>` starts every `<li>` in document order, each delayed by its
 own `--kui-i × 90ms` — the classic list reveal, the same shape a `cascade:` group on authored
-children already gives you (see the next section). `cols:`/`along:` alone don't group a target — a
+children already gives you (see the next section). Selector matches without `cols:` now form one
+list, even across different parents. `order:` and `spread:` apply to that entire list. For parallel
+non-grid waves, give each list its own selector group. `cols:`/`along:` alone don't group a target — a
 column count or an axis has nothing to order without `cascade:`/`spread:`/`order:` alongside it, so
 `target:li cols:3` with no other stagger key still fires each `<li>` independently. A one-shot
 trigger (`on:enter`) only starts members still at rest; a toggle (`click`, `hover`) reaches every
@@ -620,8 +637,8 @@ cross-bind to the group yet.
 
 **Late-inserted matches are picked up automatically, but only under `observe: true` and only for
 the default `scope:self`.** Append a new `<li>` to a live `target:li` host and it gets its own
-derived state, numbered correctly into the existing `--kui-i` sequence, without restarting anything
-already running — every other sibling's instance and index are untouched. A `scope:page` group
+derived state and the group is re-ranked in document order without reinstalling the existing
+instances. A `scope:page` group
 still resolves once, same as before this existed. Without `observe: true`, or for a `scope:page`
 group, re-run the two steps that install effects by hand instead (the `kui` from
 [Controlling a running animation](#controlling-a-running-animation) below):
@@ -725,7 +742,8 @@ orderings become real 2D proximity:
 ```
 
 `cols:auto` measures the laid-out children instead, which is the case a fixed number cannot serve —
-a grid that is four columns wide on a desktop and two on a phone.
+a grid that is four columns wide on a desktop and two on a phone. For selector groups, both
+fixed and measured grids are ranked per parent so each grid keeps its own layout and origin.
 
 Once a group has a grid:
 

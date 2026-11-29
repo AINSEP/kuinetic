@@ -10,8 +10,8 @@ import { appendSpansFor } from '../src/effects/catalog/text-shared.js'
  * `indexTargetGroup` — ranking the elements a `target:` resolved to.
  *
  * The retargeted half of `indexStaggerGroup`, and it cannot borrow that function's suite: a matched
- * set has no group element of its own. The ranks go on the matches, bucketed by their own parents,
- * while the step and the count go on the authored *host* — and all of it through the host's
+ * set has no group element of its own. The ranks go on the matches, while the step and the count
+ * go on the authored *host* — and all of it through the host's
  * `LedgerSet` rather than onto `element.style`, because under `scope:page` a match need not be a
  * descendant of the host at all and there is no ambient ledger it would otherwise fall under.
  *
@@ -86,22 +86,46 @@ describe('indexTargetGroup', () => {
     expect(published(el)).toEqual({ step: '', count: '3' })
   })
 
-  it('preserves selector groups’ sibling ranking', () => {
-    // D7 in docs/plan-scope-page.md, and the reason the matches are bucketed before they are
-    // ranked: a selector naming two parallel groups — copy lines and the dots that track them —
-    // reads 0..n-1 in each, not 0..2n-1 across both.
+  it('ranks all selector matches together across parents without a grid', () => {
     const el = host('cascade:90ms')
-    const left = matches(3)
-    const right = matches(2)
+    const found = [...matches(3), ...matches(2)]
     const ledgers = createLedgerSet(el)
 
-    indexTargetGroup({ host: el, matches: [...left, ...right], styleOf: (x) => ledgers.style(x) })
+    indexTargetGroup({ host: el, matches: found, styleOf: (x) => ledgers.style(x) })
 
-    expect(ranksOf(left)).toEqual(['0', '1', '2'])
-    expect(ranksOf(right)).toEqual(['0', '1'])
-    // The count is the largest rank anywhere plus one — the biggest bucket's span, since that is
-    // the one the last-starting match belongs to.
-    expect(published(el).count).toBe('3')
+    expect(ranksOf(found)).toEqual(['0', '1', '2', '3', '4'])
+    expect(published(el)).toEqual({ step: '90ms', count: '5' })
+  })
+
+  it('applies order:end and the full spread budget to the combined list', () => {
+    const el = host('spread:600ms order:end')
+    const found = [...matches(3), ...matches(2)]
+    const ledgers = createLedgerSet(el)
+
+    indexTargetGroup({ host: el, matches: found, styleOf: (x) => ledgers.style(x) })
+
+    expect(ranksOf(found)).toEqual(['4', '3', '2', '1', '0'])
+    expect(published(el)).toEqual({ step: 'calc((600ms) / 4)', count: '5' })
+  })
+
+  it.each([
+    ['2', ['1', '0', '1', '1', '0']],
+    ['auto', ['2', '1', '0', '1', '0']],
+  ])('keeps separate parent grid origins with cols:%s', (cols, ranks) => {
+    const el = host(`cascade:90ms cols:${cols} order:end along:x`)
+    const left = matches(3)
+    const right = matches(2)
+    for (const grid of [left, right]) {
+      grid.forEach((el, i) => {
+        el.getBoundingClientRect = () => new DOMRect(i * 30, 0, 20, 20)
+      })
+    }
+    const found = [...left, ...right]
+    const ledgers = createLedgerSet(el)
+
+    indexTargetGroup({ host: el, matches: found, styleOf: (x) => ledgers.style(x) })
+
+    expect(ranksOf(found)).toEqual(ranks)
   })
 
   it('ranks across word wrappers with authored cascade', () => {

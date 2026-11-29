@@ -13,11 +13,21 @@ describe('readAttributes', () => {
 })
 
 describe('resolveConfig', () => {
-  const attrs = { source: '', on: null, timeline: null, threshold: null }
+  const attrs = { source: '', on: null, threshold: null }
 
   it('falls back to time for an unrecognised timeline value', () => {
-    const config = resolveConfig({ ...attrs, timeline: 'bogus' }, parse(''))
+    const config = resolveConfig(attrs, parse('fade-up timeline:bogus'))
     expect(config.timeline).toBe('time')
+  })
+
+  it('uses the explicit intro range and keeps quoted axis/name syntax', () => {
+    const range = "range:'cover 45% cover 80%'"
+    expect(resolveConfig(attrs, parse(`fade-up timeline:view ${range}`))).toMatchObject({
+      timeline: 'view', range: 'cover 45% cover 80%',
+    })
+    expect(resolveConfig(attrs, parse(`fade-up timeline:'view block --hero entry 0% cover 60%' ${range}`))).toMatchObject({
+      timeline: 'view', timelineAxis: 'block', timelineName: '--hero', range: 'cover 45% cover 80%',
+    })
   })
 
   it('accepts any event name in the longhand attribute, not a closed list of six', () => {
@@ -58,7 +68,7 @@ describe('resolveConfig', () => {
 })
 
 describe('resolveGroupConfig', () => {
-  const attrs = { source: '', on: null, timeline: null, threshold: null }
+  const attrs = { source: '', on: null, threshold: null }
   const base = resolveConfig(attrs, parse(''))
 
   it('returns the base config unchanged when the group scoped no hoists at all', () => {
@@ -69,6 +79,20 @@ describe('resolveGroupConfig', () => {
     const config = resolveGroupConfig(base, { timeline: 'view 300px' } as SegmentHoists)
     expect(config.timeline).toBe('view')
     expect(config.range).toBe('300px')
+  })
+
+  it('overrides only the range without discarding the host axis or name', () => {
+    const named = resolveConfig(attrs, parse("fade-up timeline:'scroll inline --row' range:'10% 90%'"))
+    expect(resolveGroupConfig(named, { range: '20% 80%' })).toMatchObject({
+      timeline: 'scroll', timelineAxis: 'inline', timelineName: '--row', range: '20% 80%',
+    })
+    expect(resolveGroupConfig(named, { timeline: 'view block' })).toMatchObject({
+      timeline: 'view', timelineAxis: 'block', range: '',
+    })
+    expect(resolveGroupConfig(named, {
+      timeline: 'view block entry 0% cover 60%', range: 'cover 45% cover 80%',
+    }).range).toBe('cover 45% cover 80%')
+    expect(named.range).toBe('10% 90%')
   })
 
   it('falls back to the base timeline for an unrecognised scoped timeline head', () => {

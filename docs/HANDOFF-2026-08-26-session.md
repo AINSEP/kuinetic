@@ -154,7 +154,7 @@ This is the "one attribute describes what happens to each sub-element" paradigm 
 
 1. **The existing convention is two conventions.** `scrollytelling-step` (`scroll-mechanics/primitives.ts:229`), `media-scrub`, and `scroll-spy`'s section form resolve with `ctx.doc.querySelectorAll` — **document-wide**. `horizontal-scroll` (`:275`) and `scroll-snap` (`:629`) use `el.querySelector(All)` — descendant-scoped. Per-section `scroll-spy` *has* to reach the document, since the nav link it marks lives in another subtree. "Keep their meaning exactly" and "never leak to the whole document" are contradictory requirements today. **Owner decision needed before any code.**
 2. **Cloak breaks silently.** The `kui.cloak` layer is **108 selectors, all `[data-kui~=…]`, zero `data-kui-fx`** — it keys on the authored element. With `target:h1` on an `<article>`, the whole article is cloaked and the `h1` that actually animates gets no pre-JS flash protection. The manual override at `base.css:106` compounds it: `html[data-kui-cloak] [data-kui][data-kui-reveal]:not([data-kui-state])` requires both attributes on the same element.
-3. **Nothing would rescan.** `dom-watcher.ts` filters on `[data-kui, data-kui-on, data-kui-timeline, data-kui-threshold]`, and `scan()`'s selector is `[data-kui]` (`animator.ts:224`). An `<h1>` inserted later under an installed `target:h1` host is invisible to both paths.
+3. **Nothing would rescan.** `dom-watcher.ts` filters on `[data-kui, data-kui-on, data-kui-threshold]`, and `scan()`'s selector is `[data-kui]` (`animator.ts:224`). An `<h1>` inserted later under an installed `target:h1` host is invisible to both paths.
 
 ### What it concretely requires, in order
 

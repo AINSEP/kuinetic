@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it } from 'vitest'
-import { compile } from '../src/core/compile.js'
+import { compile, compileTargets } from '../src/core/compile.js'
 import { createJsEffectPreparer } from '../src/core/js-effect-preparer.js'
 import { createStyleLedger } from '../src/core/owned-styles.js'
 import { parse, splitTopLevel } from '../src/core/parse.js'
@@ -289,7 +289,7 @@ describe('resolveSequence — scroll-driven timelines', () => {
     ]
     const steps = resolveSequence(members, 'view', (m) => warnings.push(m))
     expect(warnings).toHaveLength(1)
-    expect(warnings[0]).toContain('data-kui-timeline')
+    expect(warnings[0]).toContain("range:'entry 0% cover 60%'")
     // Warned, not dropped: a browser without scroll-driven animations degrades the element to a
     // clock, where this delay is once again exactly right.
     expect(steps[1]!.sequenced).toBe(true)
@@ -404,6 +404,29 @@ describe('at: — anchors', () => {
     expect(delayOf(source, 2)).toContain(
       'var(--kui-reveal-delay, 0ms) + 600ms - 200ms + 400ms + 50ms',
     )
+  })
+})
+
+describe('at:after with repeat-delay', () => {
+  it('includes only the gaps between plays in both forms of the finish time', () => {
+    const { steps, warnings } = resolve([
+      member({ duration: '600ms', delay: '75ms', repeat: '3', repeatDelay: 400 }),
+      member({ at: 'after' }),
+    ])
+    expect(warnings).toEqual([])
+    expect(steps[1]!.delayMs).toBe(2675)
+    expect(steps[1]!.delayExpr).toContain('75ms + 600ms * 3 + 800ms')
+    const source = 'tween x:100 600ms 75ms repeat:3 repeat-delay:400ms yoyo:true, blur-in at:after'
+    expect(delayOf(source, 1)).toContain('75ms + 600ms * 3 + 800ms')
+  })
+
+  it.each([false, 'reduced'] as const)('drops the gap before sequencing when support is %s', (support) => {
+    const source = 'tween x:100 600ms repeat:3 repeat-delay:400ms, blur-in at:after'
+    const { targets, warnings } = compileTargets(parse(source), registry, 'time', support)
+    expect(targets[0]!.plan.repeatDelays).toBeUndefined()
+    expect(targets[0]!.plan.declarations).toEqual(run(source.replace(' repeat-delay:400ms', '')).declarations)
+    if (support === false) expect(warnings.join()).toContain('required animation timing support')
+    else expect(warnings).toEqual([])
   })
 })
 
