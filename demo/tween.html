@@ -39,16 +39,13 @@
     position: absolute; width: clamp(54px, 9vw, 124px); aspect-ratio: 1; object-fit: cover;
     border-radius: 50%; box-shadow: 0 14px 30px rgb(8 9 10 / 0.25);
   }
-  .sticker.s1 { left: 8%;  top: -14%; }
-  .sticker.s2 { left: 40%; top: -22%; width: clamp(40px, 6vw, 84px); }
-  .sticker.s3 { right: -6%; top: 2%; }
-  .sticker.s4 { left: 62%; bottom: -16%; width: clamp(46px, 7vw, 96px); }
-  .sticker.s5 { left: -5%; bottom: -10%; width: clamp(40px, 6vw, 80px); }
+  /* The stickers cluster in the space right of the word, never over the letters. */
+  .sticker.s1 { left: calc(100% + 2%);  top: -6%; }
+  .sticker.s2 { left: calc(100% + 16%); top: 8%;   width: clamp(40px, 6vw, 84px); }
+  .sticker.s3 { left: calc(100% + 30%); top: -12%; }
+  .sticker.s4 { left: calc(100% + 9%);  top: 58%;  width: clamp(46px, 7vw, 96px); }
+  .sticker.s5 { left: calc(100% + 25%); top: 52%;  width: clamp(40px, 6vw, 80px); }
   .tw-title { margin: 0; font-size: clamp(5rem, 19vw, 15rem); line-height: 0.8; letter-spacing: -0.07em; font-weight: 700; }
-
-  .tw-intro { margin-top: clamp(2.5rem, 6vw, 4.5rem); }
-  .tw-intro-line { margin: 0; max-width: 18ch; font-size: clamp(2rem, 6vw, 4.6rem); line-height: 1; letter-spacing: -0.045em; font-weight: 680; }
-  .tw-intro-line .is-tween { color: #ff2d87; }
 
   .band-head { display: flex; align-items: baseline; gap: 1rem; margin-bottom: clamp(1.5rem, 3vw, 2.5rem); }
   .band-head h2 { font-size: clamp(3rem, 9vw, 7rem); line-height: 0.86; letter-spacing: -0.055em; font-weight: 640; }
@@ -168,10 +165,14 @@
     .stagger-row, .stagger-row.is-five { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .stagger-row.is-five img:last-child { grid-column: 1 / -1; }
     .hop-track img { width: 62%; }
-    .sticker { width: 38px; }
-    .sticker.s2, .sticker.s5 { width: 28px; }
-    .sticker.s4 { width: 32px; bottom: -22%; }
-    .sticker.s1 { top: -24%; }
+    /* Phones: the word fills the width, so the stickers sit in a row above its right end. */
+    .sticker { width: 34px; top: -30%; }
+    .sticker.s2, .sticker.s5 { width: 26px; }
+    .sticker.s1 { left: auto; right: 0; }
+    .sticker.s2 { left: auto; right: 12%; top: -22%; }
+    .sticker.s3 { left: auto; right: 22%; }
+    .sticker.s4 { left: auto; right: 34%; top: -26%; }
+    .sticker.s5 { left: auto; right: 45%; top: -20%; }
     .burst { aspect-ratio: 3 / 4; }
     .burst img { width: 27%; }
     .burst .core { width: 32%; }
@@ -225,10 +226,6 @@
           <div class="stickers" id="t-stickers" aria-hidden="true" data-kui="tween-from scale:0.05 rotate:-160deg 800ms ease:spring(bounce:0.6) target:.sticker cascade:200ms on:load, tween 2.4s repeat:infinite yoyo:true y:-16px ease:ease-in-out target:.sticker cascade:200ms"><img class="sticker s1" src="./assets/splash/splash-41.jpg" alt="" /><img class="sticker s2" src="./assets/splash/splash-52.jpg" alt="" /><img class="sticker s3" src="./assets/splash/splash-63.jpg" alt="" /><img class="sticker s4" src="./assets/splash/splash-46.jpg" alt="" /><img class="sticker s5" src="./assets/splash/splash-66.jpg" alt="" /></div>
         </div>
         <p class="title-cap"><span class="what">Pop in, then bob</span><button type="button" class="kui-show-code-toggle" data-show-code-target="tween-heading">Show code</button><code>data-kui="tween-from scale:0.05 rotate:-80deg opacity:0 900ms ease:spring(bounce:0.55) split:chars cascade:150ms on:load, tween 1.5s repeat:infinite yoyo:true y:-18px color:'#ff2d87,#2d6bff' ease:ease-in-out split:chars cascade:150ms"</code><span class="what">Stickers</span><button type="button" class="kui-show-code-toggle" data-show-code-target="t-stickers">Show code</button><code>data-kui="tween-from scale:0.05 rotate:-160deg 800ms ease:spring(bounce:0.6) target:.sticker cascade:200ms on:load, tween 2.4s repeat:infinite yoyo:true y:-16px ease:ease-in-out target:.sticker cascade:200ms"</code></p>
-        <div class="tw-intro" id="t-intro" data-kui="tween y:-90px scale:0.92 opacity:0 ease:linear" data-kui-timeline="view cover 45% cover 80%">
-          <p class="tw-intro-line" id="t-intro-line" data-kui="tween-from y:0.8em rotate:-30deg scale:0.4 opacity:0 800ms ease:spring(bounce:0.45) split:chars cascade:28ms on:load">Create amazing animations with <span class="is-tween">tween</span></p>
-        </div>
-        <p class="title-cap"><span class="what">Tween in, scroll out</span><button type="button" class="kui-show-code-toggle" data-show-code-target="t-intro">Show code</button><code>data-kui="tween y:-90px scale:0.92 opacity:0 ease:linear" data-kui-timeline="view cover 45% cover 80%"</code><code>data-kui="tween-from y:0.8em rotate:-30deg scale:0.4 opacity:0 800ms ease:spring(bounce:0.45) split:chars cascade:28ms on:load"</code></p>
       </section>
 
       <section aria-labelledby="move-heading">
