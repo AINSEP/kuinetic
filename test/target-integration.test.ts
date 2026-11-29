@@ -98,6 +98,47 @@ it('every replays the tile tween without leaving a second grid', async () => {
 })
 
 describe('split: text targets', () => {
+  it('skips a group without a provider, warns once, and still installs the host group', () => {
+    document.body.innerHTML = '<h2 data-kui="fade-up split:words, fade-up on:manual">One two</h2>'
+    const host = document.querySelector('h2')!
+    const reporter = collectingReporter()
+    const { primitive, preset } = catalogRegistry().resolve('fade-up')!
+    const registry = new Registry().registerPrimitive(primitive).registerPreset(preset)
+    const animator = new Animator({ root: document.body, registry, capabilities: CAPS, reporter })
+    running.push(animator)
+    animator.start()
+    animator.scan()
+
+    expect(reporter.messages.filter((message) => message.includes('no split provider'))).toEqual([
+      expect.stringContaining('split:words'),
+    ])
+    expect(animator.derivedOf(host)).toHaveLength(0)
+    expect(host.textContent).toBe('One two')
+    expect(host.children).toHaveLength(0)
+    expect(host.getAttribute(ATTR.normalized)).toBe('fade-up')
+  })
+
+  it('uses the registered provider’s pieces and restores them on reset', () => {
+    document.body.innerHTML = '<h2 data-kui="fade-up split:words on:manual">One two</h2>'
+    const host = document.querySelector('h2')!
+    const piece = document.createElement('span')
+    const restore = vi.fn(() => piece.remove())
+    const { primitive, preset } = catalogRegistry().resolve('fade-up')!
+    const registry = new Registry().registerPrimitive(primitive).registerPreset(preset)
+    registry.registerSplitProvider('words', (el) => {
+      el.appendChild(piece)
+      return { cells: [piece], restore }
+    })
+    const animator = new Animator({ root: document.body, registry, capabilities: CAPS })
+    running.push(animator)
+    animator.start()
+
+    expectOrder(animator.derivedOf(host), piece)
+    animator.reset(host)
+    expect(restore).toHaveBeenCalledTimes(1)
+    expect(piece.isConnected).toBe(false)
+  })
+
   it('preserves graphemes, inline markup, and one accessible copy', () => {
     const { animator } = build(
       '<h2 id="host" data-kui="fade-up split:chars on:manual"><em data-kui="fade-up">é</em> 👩‍👩‍👦</h2>',

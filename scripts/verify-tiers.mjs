@@ -35,6 +35,10 @@ function check(passed, label, detail = '') {
   console.log(`  FAIL ${label}${because}`)
 }
 
+function hasSplitProviders(registry) {
+  return ['chars', 'words', 'tiles'].every((unit) => typeof registry?.getSplitProvider?.(unit) === 'function')
+}
+
 // ---------------------------------------------------------------------------------------------
 // 1. The ESM output must not have learned to start itself.
 //
@@ -67,7 +71,12 @@ check(
 // kind of claim that quietly stops being true.
 // ---------------------------------------------------------------------------------------------
 console.log('\nIIFE global parity')
-const esmExports = Object.keys(await import(`${dist}/esm/index.mjs`)).sort()
+const esm = await import(`${dist}/esm/index.mjs`)
+const esmExports = Object.keys(esm).sort()
+check(hasSplitProviders(esm.kuinetic().registry), 'the default ESM animator has all split providers')
+const { Registry } = await import(`${dist}/esm/core/index.mjs`)
+const { registerCore } = await import(`${dist}/esm/effects/index.mjs`)
+check(hasSplitProviders(registerCore(new Registry())), 'the split ESM effects entry registers all split providers on core')
 
 async function loadPage(html, { name }) {
   const file = join(stage, `${name}.html`)
@@ -111,6 +120,7 @@ const TIER_TAG = '<script src="./kuinetic.advanced.js"></script>'
   check(missing.length === 0, 'the global exposes every ESM export', missing.join(', '))
   check(typeof window.kuinetic.default === 'function', '`default` survives the guard')
   check(window.kuinetic.default === window.kuinetic.kuinetic, '`default` and `kuinetic` are the same guarded function')
+  check(hasSplitProviders(window.__kuinetic?.registry), 'the browser core bundle alone has all split providers')
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -131,6 +141,7 @@ for (const [label, tags] of [
   const registry = animator?.registry
   check(!!registry?.resolve('fade-up'), `${label}: core's catalog is registered`)
   check(!!registry?.resolve('particle-dissolve'), `${label}: the advanced tier registered into it`)
+  check(hasSplitProviders(registry), `${label}: the shared registry has all split providers`)
   check(
     registry === window.__kuinetic?.registry,
     `${label}: both tiers registered into one animator`,

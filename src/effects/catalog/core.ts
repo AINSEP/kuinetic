@@ -2,6 +2,8 @@ import { CHANNEL } from '../../core/types.js'
 import type { EffectSpec, EffectVariant, ParameterSchema, Preset, Primitive, Timeline } from '../../core/types.js'
 import type { Registry } from '../../core/registry.js'
 import { cssPrimitive as css } from '../shared.js'
+import { installTileStage } from './media-shared.js'
+import { installTextStage } from './text-shared.js'
 
 /**
  * The v1 catalog: entrance/exit, scroll reveal, and parallax. All CSS-rendered.
@@ -443,5 +445,9 @@ export const COMBOS: Array<[string[], string]> = [
 export function registerCore(registry: Registry): Registry {
   registry.registerPrimitives(PRIMITIVES).registerPresets(PRESETS)
   for (const [names, preset] of COMBOS) registry.registerCombo(names, preset)
+  // These are shared target generators, even for effects registered by another tier.
+  registry.registerSplitProvider('chars', (host, _group, reporter) => installTextStage(host, 'chars', reporter))
+  registry.registerSplitProvider('words', (host, _group, reporter) => installTextStage(host, 'words', reporter))
+  registry.registerSplitProvider('tiles', installTileStage)
   return registry
 }

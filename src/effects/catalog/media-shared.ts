@@ -1,6 +1,7 @@
 import { ATTR } from '../../core/attrs.js'
 import { cssEasingValue } from '../../core/easing.js'
 import { watchElementSize } from '../../core/element-size.js'
+import type { SplitStage } from '../../core/registry.js'
 import type { Reporter } from '../../core/reporter.js'
 import type { Cleanup, EffectParams } from '../../core/types.js'
 import { createStyleLedger } from '../../core/owned-styles.js'
@@ -359,7 +360,7 @@ function syncTileStage(stage: HTMLElement, img: HTMLImageElement, win: Window, p
 export function installTileStage(
   host: Element, grid: { hoists?: { cols?: string }; rows?: string; tileFit?: 'stretch' },
   reporter: Reporter,
-): { cells: Element[]; ready: boolean; onReady(install: Cleanup): void; restore: Cleanup } | undefined {
+): SplitStage | undefined {
   if (host.localName !== 'img') {
     reporter.warn('split:tiles requires an <img> host', host)
     return
@@ -389,7 +390,8 @@ export function installTileStage(
   const paints = cells.map((cell) => (cell.firstElementChild as HTMLElement).style)
   stage.append(...cells)
   img.after(stage)
-  return { cells, ...watchTileImage(img, { stage, win, paints }) }
+  const { ready, onReady, restore } = watchTileImage(img, { stage, win, paints })
+  return ready ? { cells, restore } : { cells: [], restore, onReady: (install) => onReady(() => install(cells)) }
 }
 
 function watchTileImage(

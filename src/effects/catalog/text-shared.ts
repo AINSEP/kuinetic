@@ -1,4 +1,7 @@
+import { ATTR } from '../../core/attrs.js'
 import { cssEasingValue } from '../../core/easing.js'
+import type { SplitStage } from '../../core/registry.js'
+import type { Reporter } from '../../core/reporter.js'
 import type {
   Cleanup,
   EffectParams,
@@ -11,6 +14,28 @@ import { captureChildren } from './subtree-capture.js'
 
 /** How `split-text` breaks a string into decorative pieces. */
 export type SplitUnit = 'chars' | 'words' | 'lines'
+
+/** Mount the decorative pieces for a `split:` group, not for a text effect. */
+export function installTextStage(host: Element, unit: 'chars' | 'words', reporter: Reporter): SplitStage | undefined {
+  if (hasInteractiveDescendant(host)) {
+    reporter.warn(`split:${unit} cannot animate text with interactive descendants`, host)
+    return
+  }
+  const doc = host.ownerDocument
+  const split = installSplitLayers(host, doc, true)
+  split.decorative.setAttribute(ATTR.part, 'split')
+  split.srOnly.setAttribute(ATTR.part, 'split')
+  const cells = appendSpansFor(unit, split.decorative, doc)
+  split.decorative.querySelectorAll(`[${ATTR.source}], [${ATTR.define}]`).forEach((clone) => {
+    clone.removeAttribute(ATTR.source)
+    clone.removeAttribute(ATTR.define)
+  })
+  if (cells.length === 0) {
+    split.restore()
+    return
+  }
+  return { cells, restore: split.restore }
+}
 
 const SR_ONLY_CLASS = 'kui-sr-only'
 const DECORATIVE_CLASS = 'kui-split-decorative'
