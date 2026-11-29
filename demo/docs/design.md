@@ -146,7 +146,7 @@ after the pointer has gone.
 
 ### 3.1 Sequencing — `at:`
 
-Comma-separated effects start together. `at:` moves one **relative to the previous segment**:
+Comma-separated effects start together by default. `at:` moves one **relative to the previous segment**:
 
 | Spelling | Anchor |
 |---|---|
@@ -176,7 +176,10 @@ Scope and boundaries, all warned by name rather than left silent:
 - **`view`/`scroll` timelines** are driven by scroll position and ignore `animation-delay`; use an
   `range:` instead. `pin` positions normally — there the delay *is* the scrub head.
 - **Stagger composes without double-counting**: `at:` spaces segments within one element, stagger
-  shifts the whole element against its siblings.
+  shifts the element against its siblings. A shared split or target group can use different
+  `cascade:` gaps per CSS step, so the relative starts can differ by member rank.
+- **An end anchor needs a finite predecessor.** Its playback includes all finite repeats and
+  the holds from `repeat-delay:`. An infinite step has a start but no end.
 
 Implementation: `src/core/sequence.ts`.
 
@@ -321,7 +324,12 @@ Compiler resolution order for a comma list:
    animation-name:     kui-slide-up, kui-blur-in;
    animation-duration: 800ms,        400ms;
    ```
-2. **Channel collision** → dev warning naming both effects and the channel they share, and only
+2. **Clock-driven CSS handoff** → emit both when the same symbolic timing used in CSS proves
+   that one finishes no later than the other starts, including any per-member stagger difference.
+   The earlier track fills through a gap and the successor fills only forwards. Scalar `tween-from`
+   and `tween` use separate value and easing inputs. If timed tracks still need different values in
+   the same static keyframe inputs, the warning names the shared input instead of a time overlap.
+3. **Unresolved channel collision** → dev warning naming both effects and the channel they share, and only
    the **first** effect in the list compiles. Falling back to one effect is deliberate: the
    alternative is emitting a visibly wrong animation.
 

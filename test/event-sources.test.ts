@@ -218,3 +218,62 @@ describe('resolveEventSources', () => {
     expect(resolveEventSources({ el: el(), from: '.nowhere' })).toEqual([])
   })
 })
+
+it('synthesizes one click for shared custom button bindings until the last release', () => {
+  const source = document.body.appendChild(document.createElement('div'))
+  source.setAttribute('role', 'button')
+  source.tabIndex = 0
+  source.focus()
+  const click = vi.fn()
+  const first = vi.fn()
+  const second = vi.fn()
+  const bindings = createEventSourceBindings()
+  source.addEventListener('click', click)
+  const press = () => source.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', cancelable: true }))
+  try {
+    const releaseFirst = bindings.bind({ sources: [source], types: ['click'], run: first })
+    const releaseSecond = bindings.bind({ sources: [source], types: ['click'], run: second })
+    press()
+    expect(click).toHaveBeenCalledTimes(1)
+    expect(first).toHaveBeenCalledTimes(1)
+    expect(second).toHaveBeenCalledTimes(1)
+    releaseFirst()
+    press()
+    expect(click).toHaveBeenCalledTimes(2)
+    expect(first).toHaveBeenCalledTimes(1)
+    expect(second).toHaveBeenCalledTimes(2)
+    releaseSecond()
+    press()
+    expect(click).toHaveBeenCalledTimes(2)
+
+    bindings.bind({ sources: [source], types: ['click'], run: first })
+    source.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', cancelable: true }))
+    bindings.destroy()
+    source.dispatchEvent(new KeyboardEvent('keyup', { key: ' ' }))
+    press()
+    expect(click).toHaveBeenCalledTimes(2)
+  } finally {
+    bindings.destroy()
+    source.remove()
+  }
+})
+
+it('leaves native button keyboard defaults and click delivery alone', () => {
+  const source = document.body.appendChild(document.createElement('button'))
+  source.setAttribute('role', 'button')
+  source.focus()
+  const run = vi.fn()
+  const bindings = createEventSourceBindings()
+  try {
+    bindings.bind({ sources: [source], types: ['click'], run })
+    const down = new KeyboardEvent('keydown', { key: 'Enter', cancelable: true })
+    source.dispatchEvent(down)
+    expect(down.defaultPrevented).toBe(false)
+    expect(run).not.toHaveBeenCalled()
+    source.click()
+    expect(run).toHaveBeenCalledOnce()
+  } finally {
+    bindings.destroy()
+    source.remove()
+  }
+})

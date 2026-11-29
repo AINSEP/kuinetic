@@ -38,8 +38,11 @@ kuinetic.describe('carousel-3d', { notes: kuineticNotes.PARAM_NOTES })
 Pass `registry: window.__kuinetic.registry` to include effects registered by a tier.
 
 `kuinetic.describeElement('fade-up on:click, lift at:-200ms')` also lists the reserved keys —
-`on:`, `timeline:`, `range:`, `cascade:`, `rm:`, `every:` apply to the whole element, `at:`, `repeat:`, `repeat-delay:`, `above:` to
-their own step — and what the markup set: `written` per step, with bare values under their name.
+`rm:` and `every:` apply to the whole declaration. `on:`, `timeline:`, `range:`, and `cascade:`
+can also be scoped to a group.
+`at:`, `repeat:`, `repeat-delay:`, and `above:` apply to their own step. CSS steps sharing
+`split:` or `target:` can each set their own `cascade:` gap. The report lists what the markup set
+as `written` per step, with bare values under their name.
 A bare timing slot an effect cannot use is marked `honoured: false`, with the reason.
 
 ## Legend
@@ -50,7 +53,9 @@ A bare timing slot an effect cannot use is marked `honoured: false`, with the re
   (`x` also covers every channel named after the one property or attribute it guards — `position`,
   `overflow`, `padding`, `attr:data-kui-step` — and `subtree`, held by an effect that builds inside
   its host or takes its children as items: the showcase widgets, the step decks, `bg`)
-- Effects with **disjoint** channels compose in one comma list; collisions warn.
+- A comma list runs in parallel by default. Disjoint channels compose, and clock-driven CSS
+  steps can hand off a shared channel with `at:after` when their inputs can coexist. Unresolved
+  overlaps or shared keyframe inputs warn.
 
 ---
 
@@ -1007,6 +1012,8 @@ Primitives 9, 10, 13, 15.
 pointer's entry side; plain `wobble` keeps its fixed motion and `y:` option.
 
 `ripple origin:pointer` and `confetti-burst origin:pointer` start at the click, or at the center for non-pointer activation.
+Inspect `:scope > [data-kui-feedback-layer="ripple"]` on the host. Its `::after` paints the disc,
+and the layer is absent when the library respects reduced motion.
 `confetti-burst origin:center` keeps the burst centered without popping the control itself.
 
 `confetti-burst pieces:48 on:click` replaces the five gradient dots with a bounded set of strips
@@ -1524,6 +1531,7 @@ provide the ring recipe; these are flat strokes with no tube shading.
 > **`carousel-loop` is a horizontal flex row with mixed-width slides.** Author slide widths and
 > the host's `gap` in CSS; direct children are the slides unless `target:` selects direct children.
 > The host clips horizontal overflow, keeps vertical touch scrolling, and centres the live slide.
+> Let an enclosing grid or flex item shrink with `min-inline-size: 0` if its intrinsic width overflows.
 > It shares the deck's keyboard, optional controls and automatic-motion parameters, but has no
 > `travel:` parameter: dragging follows measured slide spacing and releases to the nearest place.
 > A loop needs one cycle at least as wide as the viewport plus its

@@ -9,7 +9,7 @@ import { claimTargetGroupHost, elementStaggerKeys, staggerKeysFor } from '../sta
 import { indexTargetGroup } from '../stagger.js'
 import { compileUnion, syncAggregate } from './aggregate.js'
 import { markUnmatched, warnNested3d, warnPageScopeCloak } from './diagnostics.js'
-import { bindGroups, groupGateOwner } from './group-gate.js'
+import { bindGroups, bindOneGroup, groupGateOwner } from './group-gate.js'
 import type {
   AnimatorPort,
   DerivedBook,
@@ -266,25 +266,7 @@ export function installWithTargets(port: AnimatorPort, request: InstallRequest):
   const { host } = context
   const { targets } = request.document
   const group = targets.find((target) => target.split)
-  const unit = group?.split
-  const stage: { cells: Element[]; restore?: () => void } = { cells: [] }
-  if (unit === 'tiles') {
-    Object.assign(stage, installTileStage(host, group!, port.reporter))
-  } else if (unit && hasInteractiveDescendant(host)) {
-    port.reporter.warn(`split:${unit} cannot animate text with interactive descendants`, host)
-  } else if (unit) {
-    const doc = host.ownerDocument
-    const split = installSplitLayers(host, doc, true)
-    split.decorative.setAttribute(ATTR.part, 'split')
-    split.srOnly.setAttribute(ATTR.part, 'split')
-    stage.cells = appendSpansFor(unit, split.decorative, doc)
-    split.decorative.querySelectorAll(`[${ATTR.source}], [${ATTR.define}]`).forEach((clone) => {
-      clone.removeAttribute(ATTR.source)
-      clone.removeAttribute(ATTR.define)
-    })
-    if (stage.cells.length === 0) split.restore()
-    else stage.restore = split.restore
-  }
+  const stage = makeSplitStage(port, host, group)
 
   const cache = new Map<CompiledTarget, ElementConfig>()
   const groups = resolveGroups(port, context, { targets, pieces: stage.cells }, cache)
@@ -295,7 +277,7 @@ export function installWithTargets(port: AnimatorPort, request: InstallRequest):
 
   const claims = claimMatches(port, context.host, resolved)
   const own = targets.find((target) => target.selector === '' && !target.split)
-  if ([own, claims.size].every((value) => !value)) {
+  if (!own && claims.size === 0 && !stage.pendingTiles) {
     context.host.setAttribute(ATTR.state, 'failed')
     markUnmatched(context.host, [...unmatched, ...(request.document.suspectSelectors ?? [])])
     return
@@ -304,6 +286,65 @@ export function installWithTargets(port: AnimatorPort, request: InstallRequest):
   installDerivedMatches(port, context, claims, cache)
   installHostGroup(port, request, own)
   finalizeInstall(port, context, { claims, resolved, unmatched, suspects: request.document.suspectSelectors, restoreSplit: stage.restore, generated })
+  if (stage.pendingTiles) {
+    const state = port.stateOf(host)!
+    if (!own && claims.size === 0) port.writeStatus(host, state, 'pending')
+    armTileGroup(port, context, { tiles: stage.pendingTiles, target: group!, cache })
+  }
+}
+
+function makeSplitStage(port: AnimatorPort, host: Element, group: CompiledTarget | undefined): {
+  cells: Element[]; restore?: () => void; pendingTiles?: ReturnType<typeof installTileStage>
+} {
+  const unit = group?.split
+  if (!unit) return { cells: [] }
+  if (unit === 'tiles') {
+    const tiles = installTileStage(host, group!, port.reporter)
+    return tiles?.ready ? tiles : { cells: [], restore: tiles?.restore, pendingTiles: tiles }
+  }
+  if (hasInteractiveDescendant(host)) {
+    port.reporter.warn(`split:${unit} cannot animate text with interactive descendants`, host)
+    return { cells: [] }
+  }
+  const doc = host.ownerDocument
+  const split = installSplitLayers(host, doc, true)
+  split.decorative.setAttribute(ATTR.part, 'split')
+  split.srOnly.setAttribute(ATTR.part, 'split')
+  const cells = appendSpansFor(unit, split.decorative, doc)
+  split.decorative.querySelectorAll(`[${ATTR.source}], [${ATTR.define}]`).forEach((clone) => {
+    clone.removeAttribute(ATTR.source)
+    clone.removeAttribute(ATTR.define)
+  })
+  if (cells.length === 0) {
+    split.restore()
+    return { cells }
+  }
+  return { cells, restore: split.restore }
+}
+
+function armTileGroup(
+  port: AnimatorPort,
+  context: DerivedInstallContext,
+  { tiles, target, cache }: { tiles: NonNullable<ReturnType<typeof installTileStage>>; target: CompiledTarget; cache: Map<CompiledTarget, ElementConfig> },
+): void {
+  const { host } = context
+  const root = host.getRootNode()
+  const state = port.stateOf(host)
+  tiles.onReady(() => {
+    if (port.stateOf(host) !== state || host.getRootNode() !== root) return
+    const group: LiveTargetGroup = {
+      target,
+      config: groupConfigFor(port, context, target, cache),
+      gateOwner: groupGateOwner(port, context, target),
+      members: [],
+    }
+    port.book.groups.get(host)!.push(group)
+    const claims = claimMatches(port, host, [{ target, matches: tiles.cells }])
+    installDerivedMatches(port, context, claims, cache)
+    restageTargets(port, host)
+    if (group.gateOwner === host) bindOneGroup(port, host, group)
+    syncAggregate(port, host)
+  })
 }
 
 /** Unlink a derived match from its host's bookkeeping, recording the host it came from first (see

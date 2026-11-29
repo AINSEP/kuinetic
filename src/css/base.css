@@ -55,6 +55,8 @@
   [data-kui-fx] {
     --kui-dir: 1;
     --kui-i: 0;
+    --kui-stagger-offset: initial;
+    --kui-stagger-span: initial;
 
     /*
      * The motion-path properties, reset for the same reason `--kui-i` above is.

@@ -387,3 +387,36 @@ describe('applyStagger', () => {
     expect(ranksOf(root)).toEqual(['0', '1'])
   })
 })
+
+it('uses the owning group step for each level of a nested cascade', () => {
+  const root = document.createElement('div')
+  root.setAttribute(ATTR.source, 'cascade:300ms')
+  for (let i = 0; i < 3; i++) root.append(group(3, 3, 'fade-up cascade:60ms'))
+  applyStagger(root)
+  const groups = [...root.children] as HTMLElement[]
+  const offset = (member: HTMLElement) => member.style.getPropertyValue('--kui-stagger-offset')
+  expect(groups.map(offset)).toEqual([0, 1, 2].map((rank) => `calc(0ms + ${rank} * var(--kui-stagger-step-0))`))
+  expect(root.style.getPropertyValue('--kui-stagger')).toBe('300ms')
+  expect(root.style.getPropertyValue('--kui-stagger-step-0')).toBe('var(--kui-stagger, 0ms)')
+  const second = groups[1]!
+  expect(second.style.getPropertyValue('--kui-stagger')).toBe('60ms')
+  expect(second.style.getPropertyValue('--kui-stagger-step-1')).toBe('var(--kui-stagger, 0ms)')
+  expect((Array.from(second.children) as HTMLElement[]).map(offset)).toEqual([0, 1, 2].map((rank) =>
+    `calc(calc(0ms + 1 * var(--kui-stagger-step-0)) + ${rank} * var(--kui-stagger-step-1))`,
+  ))
+  expect((second.firstElementChild as HTMLElement).style.getPropertyValue('--kui-stagger-span'))
+    .toBe('calc(calc(0ms + 2 * var(--kui-stagger-step-0)) + 2 * var(--kui-stagger-step-1))')
+  const steps = [root, second].map((owner) => parseFloat(owner.style.getPropertyValue('--kui-stagger')))
+  const milliseconds = (member: HTMLElement) => [...offset(member).matchAll(/(\d+) \* var\(--kui-stagger-step-(\d+)\)/g)]
+    .reduce((total, [, rank, depth]) => total + Number(rank) * steps[Number(depth)]!, 0)
+  expect(groups.map(milliseconds)).toEqual([0, 300, 600])
+  expect((Array.from(second.children) as HTMLElement[]).map(milliseconds)).toEqual([300, 360, 420])
+
+  root.setAttribute(ATTR.source, 'cascade:var(--step)')
+  root.style.setProperty('--step', '300ms')
+  second.style.setProperty('--step', '60ms')
+  applyStagger(root)
+  expect(root.style.getPropertyValue('--kui-stagger')).toBe('var(--step)')
+  expect(root.style.getPropertyValue('--kui-stagger-step-0')).toBe('var(--kui-stagger, 0ms)')
+  expect(offset(second)).toBe('calc(0ms + 1 * var(--kui-stagger-step-0))')
+})

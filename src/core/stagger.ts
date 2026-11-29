@@ -428,6 +428,7 @@ export function indexStaggerGroup(group: Element, reporter?: Reporter): void {
   // point is `2.1180000000000003`. Both are valid CSS, but only one of them is stable across a
   // re-index and readable in devtools.
   ledgers.style(group).set('--kui-stagger-count', String(round(maxRank + 1)))
+  indexNestedStagger(group, { children, ranks, maxRank, ledgers }, reporter)
 
   for (const warning of warnings) reporter?.warn(warning, group)
 }
@@ -452,6 +453,36 @@ export function indexStaggerGroup(group: Element, reporter?: Reporter): void {
  * first, so the effect ledger — which snapshotted before either wrote — has the last word.
  */
 const GROUP_LEDGERS = new WeakMap<Element, LedgerSet>()
+
+const NESTED_STAGGER = new WeakMap<Element, {
+  owner: LedgerSet; depth: number; offset: string; span: string
+}>()
+
+function indexNestedStagger(
+  group: Element,
+  { children, ranks, maxRank, ledgers }: { children: Element[]; ranks: number[]; maxRank: number; ledgers: LedgerSet },
+  reporter?: Reporter,
+): void {
+  const inherited = NESTED_STAGGER.get(group)
+  const outer = GROUP_LEDGERS.get(group.parentElement!) === inherited?.owner ? inherited : undefined
+  const [base, outerSpan, depth] = outer ? [outer.offset, outer.span, outer.depth + 1] as const : ['0ms', '0ms', 0] as const
+  // Capture the step on its declaring group, before a nested group can shadow either the
+  // step or a custom property it references. The private slot differs at each active depth.
+  const step = `--kui-stagger-step-${depth}`
+  const span = `calc(${outerSpan} + ${maxRank} * var(${step}))`
+  const nestedGroups = new Set([...group.children].filter(declaresGroup))
+  if (!outer && !nestedGroups.size) return
+  ledgers.style(group).set(step, 'var(--kui-stagger, 0ms)')
+  for (const [index, child] of children.entries()) {
+    const nested = nestedGroups.has(child)
+    if (!outer && !nested) continue
+    const offset = `calc(${base} + ${ranks[index]!} * var(${step}))`
+    ledgers.style(child).set('--kui-stagger-offset', offset)
+    ledgers.style(child).set('--kui-stagger-span', span)
+    NESTED_STAGGER.set(child, { owner: ledgers, depth, offset, span })
+  }
+  for (const nested of nestedGroups) indexStaggerGroup(nested, reporter)
+}
 
 /**
  * Which group last ranked a child, so a `childList` removal can re-rank the survivors without ever
@@ -560,9 +591,8 @@ export function releaseStagger(root: ParentNode): void {
  * The element itself may declare a group, and an edit may also change whether it counts
  * as an animated member of its parent's group.
  *
- * Two named elements rather than a subtree walk: an attribute change is delivered per element, and
- * re-scanning each changed element's whole subtree would cost O(subtree) per change against a
- * frame budget of a hundred of them.
+ * Re-index only the affected groups and their nested cascades, so descendants pick up changed
+ * ancestor offsets without scanning unrelated subtrees.
  *
  * @param el - The element whose watched attribute changed.
  * @param reporter - Diagnostic sink, threaded through to each group.
@@ -570,9 +600,16 @@ export function releaseStagger(root: ParentNode): void {
  * @overallScore 100
  */
 export function restageAround(el: Element, reporter?: Reporter): void {
-  restageOne(el, reporter)
   const parent = el.parentElement
+  const parentIsGroup = parent !== null && declaresGroup(parent)
   if (parent) restageOne(parent, reporter)
+  if (declaresGroup(el)) {
+    if (!parentIsGroup) indexStaggerGroup(el, reporter)
+    return
+  }
+  releaseStaggerGroup(el)
+  const nested = [...el.children].filter((child) => NESTED_STAGGER.has(child) && declaresGroup(child))
+  for (const child of nested) indexStaggerGroup(child, reporter)
 }
 
 /**
@@ -825,7 +862,11 @@ function animatedChildren(group: Element): HTMLElement[] {
 export function applyStagger(root: ParentNode, reporter?: Reporter): void {
   const selector = `[${ATTR.source}]`
   if (root instanceof Element && root.matches(selector)) restageOne(root, reporter)
-  for (const group of root.querySelectorAll(selector)) restageOne(group, reporter)
+  for (const group of root.querySelectorAll(selector)) {
+    const parent = group.parentElement
+    if (parent && root.contains(parent) && declaresGroup(parent) && declaresGroup(group)) continue
+    restageOne(group, reporter)
+  }
 }
 
 /**

@@ -359,7 +359,7 @@ function syncTileStage(stage: HTMLElement, img: HTMLImageElement, win: Window, p
 export function installTileStage(
   host: Element, grid: { hoists?: { cols?: string }; rows?: string; tileFit?: 'stretch' },
   reporter: Reporter,
-): { cells: Element[]; restore: Cleanup } | undefined {
+): { cells: Element[]; ready: boolean; onReady(install: Cleanup): void; restore: Cleanup } | undefined {
   if (host.localName !== 'img') {
     reporter.warn('split:tiles requires an <img> host', host)
     return
@@ -389,15 +389,30 @@ export function installTileStage(
   const paints = cells.map((cell) => (cell.firstElementChild as HTMLElement).style)
   stage.append(...cells)
   img.after(stage)
+  return { cells, ...watchTileImage(img, { stage, win, paints }) }
+}
 
+function watchTileImage(
+  img: HTMLImageElement,
+  { stage, win, paints }: { stage: HTMLElement; win: Window; paints: CSSStyleDeclaration[] },
+): { ready: boolean; onReady(install: Cleanup): void; restore: Cleanup } {
   const imageStyles = createStyleLedger(img)
+  const root = img.getRootNode()
+  let ready = false
+  let install: Cleanup | undefined
   const load = (): void => {
+    if (img.parentNode !== stage.parentNode || img.getRootNode() !== root) return
     const url = img.currentSrc || img.src
     if (!url) return
     syncTileStage(stage, img, win, paints)
     for (const paint of paints) paint.backgroundImage = `url("${url}")`
     imageStyles.set('opacity', '0')
     stage.style.visibility = 'visible'
+    if (ready) return
+    ready = true
+    const pending = install
+    install = undefined
+    pending?.()
   }
   const error = (): void => {
     stage.style.visibility = 'hidden'
@@ -409,7 +424,11 @@ export function installTileStage(
   watch.observe(img)
   if (img.complete && img.naturalWidth > 0) load()
   else syncTileStage(stage, img, win, paints)
-  return { cells, restore: () => {
+  return { ready, onReady: (callback) => {
+    if (ready) callback()
+    else install = callback
+  }, restore: () => {
+    install = undefined
     watch.disconnect()
     img.removeEventListener('load', load)
     img.removeEventListener('error', error)

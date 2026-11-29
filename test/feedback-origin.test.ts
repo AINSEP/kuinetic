@@ -108,3 +108,20 @@ it('cleans up the opt-in layer and listener without leaving reduced-motion resid
   expect(host.hasAttribute('data-kui-rm')).toBe(false)
   expect(host.innerHTML).toBe('<span>Authored</span>')
 })
+
+it('installs c34’s ripple layer up front and moves the same node for corner and center clicks', () => {
+  const animator = build('<div class="imgbox wide" id="c34" role="img" aria-label="Ripple origin" data-probe style="background:url(./assets/splash/splash-61.jpg) center/cover;position:relative;overflow:hidden" data-kui="ripple origin:pointer on:click"></div>').start()
+  try {
+    const host = el()
+    vi.spyOn(host, 'getBoundingClientRect').mockReturnValue({ left: 10, top: 20 } as DOMRect)
+    const node = host.querySelector<HTMLElement>(':scope > [data-kui-feedback-layer="ripple"]')!
+    expect(node).not.toBeNull()
+    click(host, 12, 24)
+    expect(position(node)).toEqual(['2px', '4px'])
+    click(host, 60, 70)
+    expect(position(node)).toEqual(['50px', '50px'])
+    expect(layer(host)).toBe(node)
+  } finally {
+    animator.destroy()
+  }
+})

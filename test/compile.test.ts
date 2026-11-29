@@ -484,3 +484,32 @@ describe('compile — viewport gates', () => {
     expect(run('fade-up above:md').fxNames).toEqual(['fade-up'])
   })
 })
+
+describe('clock-driven composition on one channel', () => {
+  it('hands off a property between independently authored keyframe inputs', () => {
+    const plan = run('fade-up 200ms, tween 300ms at:after opacity:0.5')
+    expect(plan.warnings).toEqual([])
+    expect(plan.fxNames).toEqual(['fade-up', 'tween'])
+    expect(plan.declarations['animation-fill-mode']).toBe('both, forwards')
+    expect(plan.declarations['animation-delay']).toContain('var(--kui-reveal-delay, 0ms) + 200ms')
+  })
+
+  it('orders a handoff by its proven timing even when the later effect is listed first', () => {
+    const plan = run('tween 200ms 400ms rotate:10deg, tween-from 200ms 0ms rotate:-160deg')
+    expect(plan.keyframeNames).toEqual(['kui-tween-from-rotate', 'kui-tween-to-rotate'])
+    expect(plan.declarations['animation-fill-mode']).toBe('both, forwards')
+  })
+
+  it('names shared static inputs instead of reporting a false time overlap', () => {
+    const plan = run('fade-up 200ms distance:20px, fade-up 300ms at:after distance:45px')
+    expect(plan.fxNames).toEqual(['fade-up'])
+    expect(plan.warnings.join(' ')).toContain('have disjoint playback but share the keyframe input')
+    expect(plan.warnings.join(' ')).not.toContain('both animate')
+  })
+
+  it('does not grant a time-window exemption to a scroll-driven pin', () => {
+    const plan = compile(parse('tween-from 600ms rotate:-160deg, tween 1s at:after rotate:10deg'), registry, 'pin')
+    expect(plan.fxNames).toEqual(['tween-from'])
+    expect(plan.warnings.join(' ')).toContain('both animate rotate')
+  })
+})

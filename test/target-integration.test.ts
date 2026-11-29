@@ -644,3 +644,117 @@ describe('a class-free trigger:click flip card gets its faces and an injected co
     expect(control!.textContent).toBe('Flip card')
   })
 })
+
+it('keeps c01 idle until hover and never replays it on cadence', async () => {
+  document.body.innerHTML = '<p id="c01" data-kui="tween-from y:-1em opacity:0 600ms split:chars cascade:30ms on:hover every:3s">Hi</p>'
+  const host = document.getElementById('c01')!
+  const reporter = collectingReporter()
+  const starts = vi.fn()
+  host.addEventListener('kui:start', starts)
+  const visible = vi.spyOn(document, 'hidden', 'get').mockReturnValue(false)
+  vi.useFakeTimers()
+  const animator = new Animator({ root: document.body, registry: catalogRegistry(), capabilities: CAPS, reporter })
+  try {
+    animator.start()
+    const before = animator.derivedOf(host)
+    await vi.advanceTimersByTimeAsync(9000)
+    expect(starts).not.toHaveBeenCalled()
+    expect(before.every((piece) => animator.stateOf(piece)?.status === 'ready')).toBe(true)
+    host.dispatchEvent(new Event('pointerenter'))
+    expect(starts).toHaveBeenCalled()
+    await vi.advanceTimersByTimeAsync(0)
+    expect(animator.stateOf(host)?.status).toBe('finished')
+    const count = starts.mock.calls.length
+    await vi.advanceTimersByTimeAsync(9000)
+    expect(starts).toHaveBeenCalledTimes(count)
+    expectOrder(animator.derivedOf(host), ...before)
+    expect(reporter.messages.join(' ')).toContain('every: cannot replay a DOM-event trigger')
+  } finally {
+    animator.destroy()
+    vi.useRealTimers()
+    visible.mockRestore()
+  }
+})
+
+it('does not start late tiles even on a cadence tick, and arms enter only after offscreen load', async () => {
+  document.body.innerHTML = '<img id="late" alt="Late dancer" data-kui="tween 100ms scale:0.5 split:tiles cols:2 rows:2 on:enter every:2s">'
+  const host = document.querySelector<HTMLImageElement>('#late')!
+  const notify: Array<(isIntersecting: boolean) => void> = []
+  vi.stubGlobal('IntersectionObserver', class {
+    constructor(callback: IntersectionObserverCallback) {
+      notify.push((isIntersecting) => callback([{
+        target: host, isIntersecting, intersectionRatio: Number(isIntersecting), time: 0,
+        boundingClientRect: new DOMRect(), intersectionRect: new DOMRect(), rootBounds: null,
+      }], this as unknown as IntersectionObserver))
+    }
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  })
+  const starts: EventTarget[] = []
+  const onStart = (event: Event) => { if (event.target) starts.push(event.target) }
+  document.body.addEventListener('kui:start', onStart)
+  const visible = vi.spyOn(document, 'hidden', 'get').mockReturnValue(false)
+  vi.useFakeTimers()
+  const animator = new Animator({ root: document.body, registry: catalogRegistry(), capabilities: CAPS })
+  try {
+    animator.start()
+    expect(notify).toHaveLength(1) // Cadence only. There is no activation observer yet.
+    notify[0]!(true)
+    await vi.advanceTimersByTimeAsync(6000)
+    expect(starts).toEqual([])
+    expect(animator.derivedOf(host)).toHaveLength(0)
+    notify[0]!(false)
+    host.src = 'photo.jpg'
+    host.dispatchEvent(new Event('load'))
+    expect(notify).toHaveLength(2)
+    notify[1]!(false)
+    expect(animator.derivedOf(host)).toHaveLength(4)
+    expect(starts).toEqual([])
+    notify[1]!(true)
+    expect(starts.filter((target) => target !== host)).toHaveLength(4)
+  } finally {
+    animator.destroy()
+    vi.useRealTimers()
+    visible.mockRestore()
+    document.body.removeEventListener('kui:start', onStart)
+  }
+})
+
+it('starts a late tile on:load immediately without delaying an unrelated host track', () => {
+  const { animator } = build('<img id="late" alt="Late dancer" data-kui="blur-in on:load, tween scale:0.5 split:tiles cols:2 rows:2 on:load">')
+  const host = document.querySelector<HTMLImageElement>('#late')!
+  expect(animator.stateOf(host)?.status).toBe('running')
+  expect(animator.derivedOf(host)).toHaveLength(0)
+  const starts = vi.fn((event: Event) => {
+    expect((event.target as Element).parentElement?.style.visibility).toBe('visible')
+  })
+  const stage = host.nextElementSibling!
+  stage.addEventListener('kui:start', starts)
+  host.src = 'photo.jpg'
+  host.dispatchEvent(new Event('load'))
+  expect(starts).toHaveBeenCalledTimes(4)
+  expect(animator.derivedOf(host)).toHaveLength(4)
+})
+
+it.each([
+  ['tween rotate:20deg', 'tween opacity:0.5', 'both, both'],
+  ['tween-from rotate:-160deg', 'tween rotate:10deg at:after', 'both, forwards'],
+])('uses one split layer and one gate with per-step gaps (%s)', (first, second, fill) => {
+  const { animator, binder } = build(`<h2 id="pieces" data-kui="${first} split:chars cascade:110ms on:manual, ${second} split:chars cascade:180ms">ABC</h2>`)
+  const host = document.getElementById('pieces')!
+  const pieces = animator.derivedOf(host) as HTMLElement[]
+  expect(host.querySelectorAll('.kui-split-decorative')).toHaveLength(1)
+  expect(binder.bindings).toHaveLength(1)
+  expect(binder.bindings[0]!.el).toBe(host)
+  expect(pieces).toHaveLength(3)
+  const delays = pieces.map((piece) => {
+    const steps = [...piece.style.animationDelay.matchAll(/var\(--kui-i, 0\) \* \((\d+)ms\)/g)]
+    const rank = Number(piece.style.getPropertyValue('--kui-i'))
+    expect(piece.style.animationFillMode).toBe(fill)
+    return steps.map(([, step]) => rank * Number(step))
+  })
+  expect(delays).toEqual([[0, 0], [110, 180], [220, 360]])
+  binder.fire(host)
+  expect(pieces.every((piece) => animator.stateOf(piece)?.status === 'running')).toBe(true)
+})

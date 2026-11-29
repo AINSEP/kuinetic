@@ -55,7 +55,9 @@ beforeEach(() => {
 describe('split:tiles — derived targets', () => {
   const photo = '<img src="photo.jpg" alt="A dancer" data-kui="tween 1400ms scale:0.5 split:tiles cols:8 rows:5 cascade:120ms order:center on:enter">'
 
-  it('installs 40 decorative tile targets and binds once on the original image', () => {
+  it('installs 40 cached tile targets synchronously and binds once on the original image', () => {
+    const complete = vi.spyOn(HTMLImageElement.prototype, 'complete', 'get').mockReturnValue(true)
+    const width = vi.spyOn(HTMLImageElement.prototype, 'naturalWidth', 'get').mockReturnValue(800)
     const animator = build(photo)
     try {
       const image = el('img')
@@ -72,6 +74,8 @@ describe('split:tiles — derived targets', () => {
       expect(binder.bindings[0]!.activation).toBe('enter')
     } finally {
       animator.destroy()
+      complete.mockRestore()
+      width.mockRestore()
     }
   })
 
@@ -80,6 +84,7 @@ describe('split:tiles — derived targets', () => {
     try {
       const image = el('img')
       const overlay = image.nextElementSibling as HTMLElement
+      image.dispatchEvent(new Event('load'))
       const cells = animator.derivedOf(image) as HTMLElement[]
       expect(overlay.style.gridTemplateColumns).toBe('repeat(8, minmax(0, 1fr))')
       expect(overlay.style.gridTemplateRows).toBe('repeat(5, minmax(0, 1fr))')
@@ -145,13 +150,24 @@ describe('split:tiles — derived targets', () => {
       expect(image.style.opacity).toBe('')
       expect(overlay.style.visibility).toBe('hidden')
       binder.fire(image)
-      expect(animator.stateOf(animator.derivedOf(image)[0]!)?.status).toBe('running')
+      expect(binder.bindings).toHaveLength(0)
+      expect(animator.derivedOf(image)).toHaveLength(0)
       image.dispatchEvent(new Event('load'))
       expect(image.style.opacity).toBe('0')
       expect(overlay.style.visibility).toBe('visible')
+      const cells = animator.derivedOf(image)
+      expect(cells).toHaveLength(40)
+      expect(binder.bindings).toHaveLength(1)
+      binder.fire(image)
+      expect(animator.stateOf(cells[0]!)?.status).toBe('running')
       image.dispatchEvent(new Event('error'))
       expect(image.style.opacity).toBe('')
       expect(overlay.style.visibility).toBe('hidden')
+      image.setAttribute('src', 'other.jpg')
+      image.dispatchEvent(new Event('load'))
+      expect(animator.derivedOf(image)[0]).toBe(cells[0])
+      expect(binder.bindings).toHaveLength(1)
+      expect((cells[0]!.firstElementChild as HTMLElement).style.backgroundImage).toContain('other.jpg')
     } finally {
       animator.destroy()
     }
@@ -193,6 +209,24 @@ describe('split:tiles — derived targets', () => {
     } finally {
       removeImageListener.mockRestore()
       removeWindowListener.mockRestore()
+      animator.destroy()
+    }
+  })
+
+  it.each(['reset', 'recompile', 'removal'])('does not install pending tiles after %s', (change) => {
+    const animator = build(photo)
+    const image = el('img')
+    try {
+      if (change === 'reset') animator.reset(image)
+      if (change === 'removal') image.remove()
+      if (change === 'recompile') {
+        image.setAttribute(ATTR.source, 'blur-in on:load')
+        animator.process(image)
+      }
+      image.dispatchEvent(new Event('load'))
+      expect(animator.derivedOf(image)).toHaveLength(0)
+      expect(binder.bindings).toHaveLength(0)
+    } finally {
       animator.destroy()
     }
   })

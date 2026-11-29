@@ -374,3 +374,30 @@ describe('compile() — legacy single-plan contract', () => {
     expect(plan.fxNames).toEqual(['fade-up'])
   })
 })
+
+describe('shared groups with CSS step gaps', () => {
+  it.each(['split:chars', 'target:li'])('keeps track gaps and a fallback in one %s group', (selector) => {
+    const source = `tween x:10 ${selector} cascade:110ms, tween rotate:20deg ${selector} cascade:180ms, tween opacity:0.5 ${selector}`
+    const { targets } = runTargets(source)
+    expect(targets).toHaveLength(1)
+    const group = targets[0]!
+    expect(group.hoists?.cascade).toBe('110ms')
+    expect(group.plan.warnings).toEqual([])
+    expect(group.plan.keyframeNames).toEqual(['kui-tween-to-translate', 'kui-tween-to-rotate', 'kui-tween-to-opacity'])
+    expect(group.plan.declarations['animation-delay']).toContain('var(--kui-i, 0) * (110ms)')
+    expect(group.plan.declarations['animation-delay']).toContain('var(--kui-i, 0) * (180ms)')
+    expect(group.plan.declarations['animation-delay']).toContain('var(--kui-i, 0) * var(--kui-stagger, 0ms)')
+    const pin = compileTargets(parse(source), registry, 'pin').targets[0]!.plan.declarations['animation-delay']
+    expect(pin).toContain('max(')
+    expect(pin).toContain('(var(--kui-stagger-count, 1) - 1) * (110ms)')
+    expect(pin).toContain('(var(--kui-stagger-count, 1) - 1) * (180ms)')
+  })
+
+  it('leaves the shared spread budget in charge of every track', () => {
+    const group = runTargets('tween x:10 split:chars cascade:110ms spread:360ms, tween rotate:20deg split:chars cascade:180ms').targets[0]!
+    const delay = group.plan.declarations['animation-delay']!
+    expect(delay).not.toContain('110ms')
+    expect(delay).not.toContain('180ms')
+    expect(delay.match(/--kui-stagger,/g)).toHaveLength(2)
+  })
+})

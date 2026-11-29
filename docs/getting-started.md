@@ -159,6 +159,10 @@ The names the library adds on top are the ones the DOM has no event for, or wher
 tidier than two: `load`, `enter` and `leave` (visibility), `manual` (API only), `hover`/`unhover`,
 `focus`/`blur`, and `click`.
 
+Prefer a native `<button>` for click triggers. A custom host needs `role="button"` and a focusable
+`tabindex` (usually `tabindex="0"`). Enter activates it on keydown, and Space activates it on release
+if focus hasn't moved. This also works on button sources selected by `via:` or `from:`.
+
 Add `from:#btn` to listen on another element: `data-kui-on="click from:#btn"` activates the effect
 when `#btn` is clicked. After an unpaired remote trigger's CSS animation finishes, activating it
 again restarts it from the beginning. Plain local `on:click` still reverses a finished animation,
@@ -259,6 +263,8 @@ Use `split:chars` or `split:words` to animate generated text pieces without hand
 CSS. Stagger runs across all pieces, not separately inside each word. The text is read once by
 assistive technology. Use one split unit per element, don't combine it with `target:` on the same
 attribute, and apply it to text that doesn't contain links or controls.
+When several CSS effects share one split, each step can set its own `cascade:` gap without making
+another set of pieces or another trigger. `spread:` still takes precedence for the whole group.
 
 ```live
 <span class="doc-demo-box" data-kui="typewriter" data-kui-on="load">Typed on load.</span>
@@ -296,7 +302,9 @@ A few things follow from that rule:
 Use `split:tiles cols:8 rows:5` on an `<img>` to animate its generated tiles. Both counts are
 required, up to 256 tiles total, and `cols:` also controls grid stagger. Tiles follow the image's
 position, and its `alt` remains the accessible name. Until the image loads, the plain image
-stays visible. Don't combine `split:` with `target:` on the same element.
+stays visible. Tile triggers arm only after a successful image load, including a cached image
+that's already loaded. At that point `on:load` plays immediately and `on:enter` waits for the image
+to be visible. Don't combine `split:` with `target:` on the same element.
 Tiles crop to cover the box by default. Add `fit:stretch` to fill the box without cropping.
 
 ---
@@ -325,7 +333,7 @@ Every effect accepts these; individual effects add their own on top (`distance:`
 | `range:` | the scroll or view interval over which progress runs | `timeline:view range:'cover 45% cover 80%'` |
 | `timeline:pin` | seek from a pinning primitive's own progress, for effects that must animate *while* pinned (a `view` timeline stalls when an element sticks) | `pin-section distance:200vh, parallax-rotate timeline:pin` |
 | `threshold:` | how much of the element must be visible before `on:enter` fires | `fade-up threshold:30%` |
-| `cascade:` | delay increment applied to this element's animated children | `cascade:60ms` |
+| `cascade:` | delay increment for animated children, or a CSS step's gap on shared `split:`/`target:` members | `cascade:60ms` |
 | `spread:` | total time the whole cascade may take, however many children there are | `spread:600ms` |
 | `order:` | where the cascade starts | `cascade:60ms order:center` |
 | `cols:` | the group's column count, so the ordering is 2D — or `auto` to measure it | `cols:6 order:center` |
@@ -340,6 +348,9 @@ settings in `data-kui`. An explicit `range:` takes precedence over any trailing 
 Timing has no longhand: duration, delay, and easing are read from the `data-kui` value only.
 
 Cadence runs while the element and tab are visible, and respects pause scopes and reduced motion.
+If any group starts or exits on a DOM event, such as `hover` or `click`, the library warns and
+ignores `every:` for the whole declaration. The event trigger still works. Cadence can still be
+used with `load`, visibility triggers, or `manual`.
 
 ---
 
@@ -356,17 +367,16 @@ declaration — no extra markup, no wrapper element.
 <div class="doc-demo-box" data-kui="slide-up 800ms, blur-in 400ms" data-kui-on="load">slide-up + blur-in</div>
 ```
 
-If two effects in the same list *do* write the same CSS property, the library keeps the first and
-warns in the console naming both — never a silent drop — see
-[Architecture §4](?doc=design#4-composition-the-channel-model) for the full resolution order. The
-one exception is two effects that can never run at the same viewport width (`fade-up below:md,
-fade-left above:md`): they cannot collide, so they compose.
+Two effects that write the same CSS property can compose if the compiler can prove their playback
+windows don't overlap and their keyframe inputs can coexist. Unresolved collisions warn and keep
+the first effect. Mutually exclusive viewport gates (`fade-up below:md, fade-left above:md`) also
+let effects share a property. See [Architecture §4](?doc=design#4-composition-the-channel-model).
 
 ---
 
 ## Sequencing — `at:`
 
-Comma-separated effects all start at the same instant. `at:` moves one of them **relative to the
+Comma-separated effects run in parallel by default. `at:` moves one of them **relative to the
 one before it in the list**, so you stop hand-computing delays:
 
 ```html
@@ -394,6 +404,17 @@ Each `at:` chains off the one before it, so a three-effect list reads front to b
 ```html
 <h1 data-kui="fade-up 600ms, blur-in 400ms at:-200ms, zoom-in 300ms at:+50ms">
 ```
+
+For a timed handoff on one property, use `at:after` or add a gap with `at:+100ms`.
+
+```html
+<div data-kui="tween-from 600ms rotate:-160deg, tween 1s at:after repeat:infinite rotate:10deg"></div>
+```
+
+The first step holds through any gap, and the next one doesn't apply until its start. Finite
+repeats and their `repeat-delay:` count toward the end. An infinite step can follow a finite one,
+but it has no end to follow. Repeating a preset or waypoint track with different values may still
+warn if both tracks read the same keyframe inputs, even when their times don't overlap.
 
 Three things worth knowing:
 
@@ -549,6 +570,9 @@ and `media-scrub` (catalog section C), `step-progress` (section O), `spatial-rin
 `carousel-3d` family), and `audio-source`/`model-3d` (the advanced and 3D tiers) — those nine still
 read it themselves and are unaffected by anything below.
 
+CSS steps with the same `target:` can each set a `cascade:` gap on the shared matches. The group
+still supplies a fallback gap and shares its ordering. A `spread:` budget takes precedence.
+
 **Each match animates as if it carried the attribute itself.** `fade-up target:li` on a list gives
 every `<li>` its own trigger, its own `data-kui-state`, its own lifecycle events — not one shared
 animation relocated onto twenty elements. `on:`, `timeline:`, `range:`, `threshold:`, `actions:`, and the
@@ -683,6 +707,8 @@ take a place in the outer group.
 
 If the wrapper also animates, write its effect alongside the group key, as in
 `data-kui="fade-up cascade:90ms"`.
+With `cascade:300ms` on the outer parent and three animated groups each declaring `cascade:60ms`,
+the group starts are `0/300/600ms`. The second group's three children start at `300/360/420ms`.
 
 ### Budgeting the whole group — `spread:`
 

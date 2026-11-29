@@ -123,7 +123,7 @@ function registerCleanup(port: AnimatorPort, host: Element, cleanup: () => void)
  * @complexity O(1) time and space — the fan-out lives in the closures this installs, not here.
  * @overallScore 100
  */
-function bindOneGroup(port: AnimatorPort, host: Element, group: LiveTargetGroup): void {
+export function bindOneGroup(port: AnimatorPort, host: Element, group: LiveTargetGroup): void {
   const stylePlan = planStyles({
     plan: group.target.plan,
     config: group.config,

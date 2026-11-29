@@ -42,6 +42,7 @@ import { compileTargets, scopeHoists } from './compile.js'
 import type { CompiledDocument, CompiledPlan, CompiledTarget } from './compile.js'
 import { control, emitLifecycle, KUI_EVENT } from './control.js'
 import type { ControlHandle, LifecycleEventType, LifecycleReason } from './control.js'
+import { withNestedStagger } from './declarations.js'
 import { syncAggregate } from './derived/aggregate.js'
 import { createDerivedBook, derivedOf as bookDerivedOf, hostOf as bookHostOf } from './derived/book.js'
 import { skipsOwnBinding } from './derived/group-gate.js'
@@ -50,7 +51,7 @@ import { adoptLateMatches } from './derived/late-matches.js'
 import type { AnimatorPort, DerivedBook, InstallRequest, ResolvedGroup } from './derived/types.js'
 import { createDomWatcher } from './dom-watcher.js'
 import type { DomWatcher } from './dom-watcher.js'
-import { readAttributes, resolveConfig } from './element-config.js'
+import { readAttributes, resolveConfig, resolveGroupConfig } from './element-config.js'
 import { customEasing } from './easing.js'
 import type { ElementAttributes, ElementConfig } from './element-config.js'
 import { createJsEffectPreparer } from './js-effect-preparer.js'
@@ -463,7 +464,7 @@ export class Animator {
     }
 
     this.install({ el, fingerprint, parsed, config, baseConfig, document })
-    this.syncCadence(el, parsed, config, document)
+    this.syncCadence(el, parsed, baseConfig, document)
   }
 
   /**
@@ -485,15 +486,10 @@ export class Animator {
       return
     }
     const warn = (message: string): void => this.reporter.warn(message, el)
-    const specs = document.targets.flatMap((target) => target.specs)
-    if (config.timeline !== 'time') {
+    const refusal = cadenceRefusal(config, document)
+    if (refusal) {
       this.dropCadence(el)
-      warn('every: needs a clock timeline; a scroll-driven element is already driven by scroll, so no cadence started')
-      return
-    }
-    if (specs.every((spec) => isInfiniteRepeat(spec.repeat))) {
-      this.dropCadence(el)
-      warn('every: has nothing to replay; every effect is repeat:infinite and never finishes, so no cadence started')
+      warn(refusal)
       return
     }
     const thunks = document.targets.some((target) => target.split) ? [] : cycleThunks(el, document, warn)
@@ -876,6 +872,8 @@ export class Animator {
     const hasCssAnimation = Object.keys(stylePlan.properties).some((property) =>
       property.startsWith('animation-'),
     )
+    const delay = stylePlan.properties['animation-delay']
+    if (delay && !context.state.host) stylePlan.properties['animation-delay'] = withNestedStagger(delay)
 
     const writes: GroupWrites = { target, stylePlan, hasCssAnimation }
     for (const match of matches) this.installMatch(match, writes, context)
@@ -1853,6 +1851,23 @@ function defaultRootResolver(root: ParentNode | undefined): (el: Element) => Scr
  * @complexity O(1) time, O(1) space.
  * @overallScore 100
  */
+function cadenceRefusal(config: ElementConfig, document: CompiledDocument): string | undefined {
+  if (config.timeline !== 'time') {
+    return 'every: needs a clock timeline; a scroll-driven element is already driven by scroll, so no cadence started'
+  }
+  const eventDriven = document.targets.some(({ plan, hoists }) => {
+    if (!plan.fxNames.length) return false
+    const group = resolveGroupConfig(config, hoists)
+    const activation = group.activationAuthored ? group.activation : plan.defaultActivation ?? group.activation
+    const { start, end } = resolveActivationSpec(activation)
+    return start.kind === 'events' || end?.kind === 'events'
+  })
+  if (eventDriven) return 'every: cannot replay a DOM-event trigger; no cadence started and the authored trigger still works'
+  if (document.targets.every(({ specs }) => specs.every(({ repeat }) => isInfiniteRepeat(repeat)))) {
+    return 'every: has nothing to replay; every effect is repeat:infinite and never finishes, so no cadence started'
+  }
+}
+
 function isDirectional(instance: EffectInstance): boolean {
   return !instance.setupOnly && instance.play !== undefined && instance.reverse !== undefined
 }

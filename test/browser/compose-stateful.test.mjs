@@ -62,6 +62,24 @@ export async function run({ browser }) {
   const down = await read(page)
   check('a swipe down steps it back', down.swipe === 'down' && down.step === '0', JSON.stringify(down))
 
+  const handoff = await page.evaluate(() => {
+    const host = document.body.appendChild(document.createElement('div'))
+    host.style.rotate = '0deg'
+    host.setAttribute('data-kui', 'tween-from 600ms linear rotate:-160deg, tween 1s linear at:+200ms repeat:infinite rotate:10deg on:load')
+    window.__kui.process(host)
+    const animations = host.getAnimations()
+    for (const animation of animations) animation.pause()
+    const angles = [0, 300, 700, 1300].map((time) => {
+      for (const animation of animations) animation.currentTime = time
+      return parseFloat(getComputedStyle(host).rotate)
+    })
+    window.__kui.reset(host)
+    host.remove()
+    return { count: animations.length, angles }
+  })
+  check('a timed scalar tween paints the first step, holds through the gap and hands off',
+    handoff.count === 2 && handoff.angles.every((angle, i) => Math.abs(angle - [-160, -80, 0, 5][i]) < 1), JSON.stringify(handoff))
+
   await page.evaluate(() => window.__kui.destroy())
   const after = await page.evaluate(() => {
     const deck = document.getElementById('deck')

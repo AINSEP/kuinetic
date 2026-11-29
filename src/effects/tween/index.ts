@@ -159,12 +159,18 @@ function buildVariant(
   const waypoints = collectWaypoints(values, warn)
   const schema: ParameterSchema = {}
   for (const group of waypoints.values()) expandWaypoints(group, params, schema, warn)
-  for (const group of touched) {
+  touched.forEach((group) => {
     const key = `${group}[ease]`
-    const easing = groupEasing(direction, spec, group)
+    const easing = groupEasing(direction, spec)
     params[key] = easing.value
-    schema[key] = easing.schema
-  }
+    // Scalar from/to blocks can hand off a property without overwriting each other's inputs.
+    const prefix = direction === 'from' && !waypoints.has(group) ? '--kui-tween-from-' : '--kui-tween-'
+    for (const [name, property] of Object.entries(TWEEN_PROPERTIES)) {
+      if (property.group === group) schema[name] = { ...property.spec, cssProperty: `${prefix}${name}` }
+    }
+    schema[`${group}-ease`] = { ...TWEEN_SCHEMA[`${group}-ease`]!, cssProperty: `${prefix}${group}-ease` }
+    schema[key] = { ...easing.schema, cssProperty: `${prefix}${group}-default-ease` }
+  })
 
   const variant: EffectVariant = {
     channels: touched.map((group) => TWEEN_GROUP_CHANNELS[group]),
@@ -233,16 +239,15 @@ function authoredValues(spec: EffectSpec, params: Record<string, string>, warn: 
  * being validated is a different thing in each case (an author's curve, or this function's own
  * generated `var()`), and only one of them ever needed the literal.
  */
-function groupEasing(direction: TweenDirection, spec: EffectSpec, group: TweenGroup) {
+function groupEasing(direction: TweenDirection, spec: EffectSpec) {
   const id = direction === 'from' ? 'tween-from' : 'tween'
   const fallback = `var(--kui-${id}-ease, ease-out)`
-  const cssProperty = `--kui-tween-${group}-default-ease`
   if (spec.easing) {
-    return { value: spec.easing, schema: { type: 'easing' as const, default: fallback, cssProperty } }
+    return { value: spec.easing, schema: { type: 'easing' as const, default: fallback } }
   }
   return {
     value: fallback,
-    schema: { type: 'keyword' as const, default: fallback, keywords: [fallback], cssProperty },
+    schema: { type: 'keyword' as const, default: fallback, keywords: [fallback] },
   }
 }
 

@@ -7,7 +7,7 @@ import { parse, splitTopLevel } from '../src/core/parse.js'
 import { collectingReporter } from '../src/core/reporter.js'
 import { Registry } from '../src/core/registry.js'
 import { createScrollScheduler, createRootResolver } from '../src/core/scroll-scheduler.js'
-import { parsePosition, resolveSequence } from '../src/core/sequence.js'
+import { parsePosition, resolveSequence, startsAfter } from '../src/core/sequence.js'
 import type { SequenceMember } from '../src/core/sequence.js'
 import { detect } from '../src/core/capabilities.js'
 import { inertInstance } from '../src/core/types.js'
@@ -744,5 +744,28 @@ describe('at: — refusals name the effect and leave it where it was', () => {
     expect(run('not-an-effect, fade-up at:-200ms').warnings.join()).toContain(
       'first effect in the list',
     )
+  })
+})
+
+describe('proving disjoint clock windows', () => {
+  it.each([
+    ['after', true],
+    ['+150ms', true],
+    ['-1ms', false],
+    ['with+750ms', false],
+  ])('uses symbolic duration rather than the 600ms fallback at:%s', (at, expected) => {
+    const earlier = member({ cascadeDuration: '600ms', repeat: '3', repeatDelay: 80 })
+    const { steps } = resolve([earlier, member({ at })])
+    expect(startsAfter({ member: earlier, step: steps[0]! }, { step: steps[1]! })).toBe(expected)
+  })
+
+  it('proves touching after repeat holds, only when stagger cannot shorten the boundary', () => {
+    const first = member({ duration: '300ms', repeat: '2', repeatDelay: 50 })
+    const { steps } = resolve([first, member({ at: 'after', repeat: 'infinite' })])
+    expect(steps[1]!.delayExpr).toContain('300ms * 2 + 50ms')
+    const earlier = { member: first, step: steps[0]!, stagger: '110ms' }
+    expect(startsAfter(earlier, { step: steps[1]!, stagger: '180ms' })).toBe(true)
+    expect(startsAfter(earlier, { step: steps[1]!, stagger: '60ms' })).toBe(false)
+    expect(startsAfter(earlier, { step: steps[1]!, stagger: 'var(--gap)' })).toBe(false)
   })
 })

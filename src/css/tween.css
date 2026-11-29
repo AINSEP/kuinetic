@@ -35,6 +35,41 @@
   /* Keep nested tweens from inheriting each other's private slots. An invalid slot falls back
    * locally to a scalar value or the property's identity, just as an unwritten slot does. */
   :where([data-kui-fx~='tween'], [data-kui-fx~='tween-from']) {
+    --kui-tween-from-translate-ease: initial;
+    --kui-tween-from-translate-default-ease: initial;
+    --kui-tween-from-x: initial;
+    --kui-tween-from-y: initial;
+    --kui-tween-from-z: initial;
+    --kui-tween-from-rotate-ease: initial;
+    --kui-tween-from-rotate-default-ease: initial;
+    --kui-tween-from-rotate: initial;
+    --kui-tween-from-scale-ease: initial;
+    --kui-tween-from-scale-default-ease: initial;
+    --kui-tween-from-scale-x: initial;
+    --kui-tween-from-scale: initial;
+    --kui-tween-from-scale-y: initial;
+    --kui-tween-from-opacity-ease: initial;
+    --kui-tween-from-opacity-default-ease: initial;
+    --kui-tween-from-opacity: initial;
+    --kui-tween-from-filter-ease: initial;
+    --kui-tween-from-filter-default-ease: initial;
+    --kui-tween-from-blur: initial;
+    --kui-tween-from-brightness: initial;
+    --kui-tween-from-saturate: initial;
+    --kui-tween-from-grayscale: initial;
+    --kui-tween-from-contrast: initial;
+    --kui-tween-from-hue-rotate: initial;
+    --kui-tween-from-invert: initial;
+    --kui-tween-from-sepia: initial;
+    --kui-tween-from-color-ease: initial;
+    --kui-tween-from-color-default-ease: initial;
+    --kui-tween-from-color: initial;
+    --kui-tween-from-background-ease: initial;
+    --kui-tween-from-background-default-ease: initial;
+    --kui-tween-from-background-color: initial;
+    --kui-tween-from-border-radius-ease: initial;
+    --kui-tween-from-border-radius-default-ease: initial;
+    --kui-tween-from-border-radius: initial;
     --kui-tween-x: initial;
     --kui-tween-y: initial;
     --kui-tween-z: initial;
@@ -238,8 +273,8 @@
 
   @keyframes kui-tween-from-translate {
     from {
-      animation-timing-function: var(--kui-tween-translate-ease, var(--kui-tween-translate-default-ease, ease-out));
-      translate: var(--kui-tween-x, 0) var(--kui-tween-y, 0) var(--kui-tween-z, 0);
+      animation-timing-function: var(--kui-tween-from-translate-ease, var(--kui-tween-from-translate-default-ease, ease-out));
+      translate: var(--kui-tween-from-x, 0) var(--kui-tween-from-y, 0) var(--kui-tween-from-z, 0);
     }
   }
 
@@ -255,8 +290,8 @@
 
   @keyframes kui-tween-from-rotate {
     from {
-      animation-timing-function: var(--kui-tween-rotate-ease, var(--kui-tween-rotate-default-ease, ease-out));
-      rotate: var(--kui-tween-rotate, 0deg);
+      animation-timing-function: var(--kui-tween-from-rotate-ease, var(--kui-tween-from-rotate-default-ease, ease-out));
+      rotate: var(--kui-tween-from-rotate, 0deg);
     }
   }
 
@@ -283,9 +318,9 @@
 
   @keyframes kui-tween-from-scale {
     from {
-      animation-timing-function: var(--kui-tween-scale-ease, var(--kui-tween-scale-default-ease, ease-out));
-      scale: var(--kui-tween-scale-x, var(--kui-tween-scale, 1))
-        var(--kui-tween-scale-y, var(--kui-tween-scale, 1));
+      animation-timing-function: var(--kui-tween-from-scale-ease, var(--kui-tween-from-scale-default-ease, ease-out));
+      scale: var(--kui-tween-from-scale-x, var(--kui-tween-from-scale, 1))
+        var(--kui-tween-from-scale-y, var(--kui-tween-from-scale, 1));
     }
   }
 
@@ -301,8 +336,8 @@
 
   @keyframes kui-tween-from-opacity {
     from {
-      animation-timing-function: var(--kui-tween-opacity-ease, var(--kui-tween-opacity-default-ease, ease-out));
-      opacity: var(--kui-tween-opacity, 1);
+      animation-timing-function: var(--kui-tween-from-opacity-ease, var(--kui-tween-from-opacity-default-ease, ease-out));
+      opacity: var(--kui-tween-from-opacity, 1);
     }
   }
 
@@ -327,10 +362,10 @@
 
   @keyframes kui-tween-from-filter {
     from {
-      animation-timing-function: var(--kui-tween-filter-ease, var(--kui-tween-filter-default-ease, ease-out));
-      filter: blur(var(--kui-tween-blur, 0px)) brightness(var(--kui-tween-brightness, 1))
-        saturate(var(--kui-tween-saturate, 1)) grayscale(var(--kui-tween-grayscale, 0)) contrast(var(--kui-tween-contrast, 1))
-        hue-rotate(var(--kui-tween-hue-rotate, 0deg)) invert(var(--kui-tween-invert, 0)) sepia(var(--kui-tween-sepia, 0));
+      animation-timing-function: var(--kui-tween-from-filter-ease, var(--kui-tween-from-filter-default-ease, ease-out));
+      filter: blur(var(--kui-tween-from-blur, 0px)) brightness(var(--kui-tween-from-brightness, 1))
+        saturate(var(--kui-tween-from-saturate, 1)) grayscale(var(--kui-tween-from-grayscale, 0)) contrast(var(--kui-tween-from-contrast, 1))
+        hue-rotate(var(--kui-tween-from-hue-rotate, 0deg)) invert(var(--kui-tween-from-invert, 0)) sepia(var(--kui-tween-from-sepia, 0));
     }
   }
 
@@ -346,8 +381,8 @@
 
   @keyframes kui-tween-from-color {
     from {
-      animation-timing-function: var(--kui-tween-color-ease, var(--kui-tween-color-default-ease, ease-out));
-      color: var(--kui-tween-color, currentcolor);
+      animation-timing-function: var(--kui-tween-from-color-ease, var(--kui-tween-from-color-default-ease, ease-out));
+      color: var(--kui-tween-from-color, currentcolor);
     }
   }
 
@@ -363,8 +398,8 @@
 
   @keyframes kui-tween-from-background {
     from {
-      animation-timing-function: var(--kui-tween-background-ease, var(--kui-tween-background-default-ease, ease-out));
-      background-color: var(--kui-tween-background-color, transparent);
+      animation-timing-function: var(--kui-tween-from-background-ease, var(--kui-tween-from-background-default-ease, ease-out));
+      background-color: var(--kui-tween-from-background-color, transparent);
     }
   }
 
@@ -1481,8 +1516,8 @@
   }
   @keyframes kui-tween-from-border-radius {
     from {
-      animation-timing-function: var(--kui-tween-border-radius-ease, var(--kui-tween-border-radius-default-ease, ease-out));
-      border-radius: var(--kui-tween-border-radius, 0px);
+      animation-timing-function: var(--kui-tween-from-border-radius-ease, var(--kui-tween-from-border-radius-default-ease, ease-out));
+      border-radius: var(--kui-tween-from-border-radius, 0px);
     }
   }
   @keyframes kui-tween-keys2-border-radius {

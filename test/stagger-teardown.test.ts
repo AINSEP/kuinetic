@@ -231,3 +231,28 @@ describe('restageAfterRemoval — re-ranking after a childList removal', () => {
     expect(ranksOf(ul(root))).toEqual(before)
   })
 })
+
+it('restages nested offsets after an outer removal and clears them when the group is dropped', () => {
+  const root = tree('<ul data-kui="cascade:300ms"><li data-kui="fade-up"></li><li data-kui="fade-up cascade:60ms"><i data-kui="fade-up"></i><i data-kui="fade-up"></i></li></ul>')
+  const outer = ul(root)
+  const first = outer.firstElementChild!
+  const inner = outer.lastElementChild as HTMLElement
+  const child = inner.lastElementChild as HTMLElement
+  const offset = () => child.style.getPropertyValue('--kui-stagger-offset')
+  applyStagger(root)
+  expect(offset()).toContain('1 * var(--kui-stagger-step-0)')
+  first.remove()
+  restageAfterRemoval([first])
+  expect(offset()).toContain('0 * var(--kui-stagger-step-0)')
+  expect(first.getAttribute('style')).toBeNull()
+
+  outer.removeAttribute(ATTR.source)
+  restageAround(outer)
+  expect(offset()).toBe('')
+  expect(inner.style.getPropertyValue('--kui-stagger-offset')).toBe('')
+  expect(child.style.getPropertyValue('--kui-i')).toBe('1')
+
+  releaseStagger(root)
+  expect(child.getAttribute('style')).toBeNull()
+  expect(inner.getAttribute('style')).toBeNull()
+})

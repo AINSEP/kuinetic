@@ -57,6 +57,8 @@ export interface ChannelClaim {
    * knowledge, not this module's.
    */
   inlineAnimation?: boolean
+  /** Prior CSS claims whose active interval ends before this claim starts. */
+  follows?: Set<ChannelClaim>
 }
 
 export interface Conflict {
@@ -172,8 +174,13 @@ export function additiveChannels(channels: readonly Channel[]): boolean {
 }
 
 /** Whether two claims really contest one of the channels being rescued. */
-function contestsChannel(a: ChannelClaim, b: ChannelClaim, contested: Set<Channel>): boolean {
+export function claimsOverlap(a: ChannelClaim, b: ChannelClaim): boolean {
   return gatesOverlap(a.gate, b.gate) && !independentPhases(a, b) &&
+    !a.follows?.has(b) && !b.follows?.has(a)
+}
+
+function contestsChannel(a: ChannelClaim, b: ChannelClaim, contested: Set<Channel>): boolean {
+  return claimsOverlap(a, b) &&
     a.channels.some((channel) => contested.has(channel) && b.channels.includes(channel))
 }
 
@@ -242,7 +249,7 @@ export function findConflicts(claims: ChannelClaim[]): Conflict[] {
         // Same effect name twice in one list claims the channel against itself; still a conflict,
         // and a more likely author typo than a deliberate choice. Phase cannot exempt that pair
         // either, because a phase is only ever independent of a *different* one.
-        (other) => gatesOverlap(other.gate, claim.gate) && !independentPhases(other, claim),
+        (other) => claimsOverlap(other, claim),
       )
       if (clash) conflicts.push({ channel, effects: [clash.name, claim.name] })
       claimants.push(claim)

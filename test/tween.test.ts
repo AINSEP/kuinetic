@@ -359,18 +359,20 @@ describe('tween.css', () => {
   it.each(expectedBlocks)('%s reads every property in its vocabulary group', (name) => {
     const group = TWEEN_GROUP_ORDER.find((candidate) => name.endsWith(`-${candidate}`))!
     const body = readBalancedBlock(TWEEN_CSS, TWEEN_CSS.indexOf('{', TWEEN_CSS.indexOf(name)) + 1)
+    const prefix = name.startsWith('kui-tween-from-') ? '--kui-tween-from-' : '--kui-tween-'
     for (const [key, entry] of Object.entries(TWEEN_PROPERTIES)) {
-      if (entry.group === group) expect(body).toContain(`var(--kui-tween-${key},`)
+      if (entry.group === group) expect(body).toContain(`var(${prefix}${key},`)
     }
   })
 
   it.each(expectedBlocks)('%s applies its group easing to every outgoing segment', (name) => {
     const group = TWEEN_GROUP_ORDER.find((candidate) => name.endsWith(`-${candidate}`))!
     const body = readBalancedBlock(TWEEN_CSS, TWEEN_CSS.indexOf('{', TWEEN_CSS.indexOf(name)) + 1)
+    const prefix = name.startsWith('kui-tween-from-') ? '--kui-tween-from-' : '--kui-tween-'
     for (const block of body.split('}')) {
       const [selector, step] = block.trim().split('{')
       if (step === undefined || ['to', '100%'].includes(selector!.trim())) continue
-      expect(step).toContain(`animation-timing-function: var(--kui-tween-${group}-ease, var(--kui-tween-${group}-default-ease, ease-out))`)
+      expect(step).toContain(`animation-timing-function: var(${prefix}${group}-ease, var(${prefix}${group}-default-ease, ease-out))`)
     }
   })
   it('has blocks to guard, so this suite cannot pass vacuously', () => {
@@ -467,5 +469,39 @@ describe('tween.css', () => {
     const effects = TWEEN_CSS.indexOf('@layer kui.effects {')
     expect(effects).toBeGreaterThan(-1)
     expect(TWEEN_CSS.indexOf('@keyframes')).toBeGreaterThan(effects)
+  })
+})
+
+describe('scalar tween handoffs', () => {
+  it.each(['after', '+100ms'])('keeps both authored values and easing inputs with at:%s', (at) => {
+    const plan = run(`tween-from 600ms ease-in rotate:-160deg, tween 1s at:${at} repeat:infinite rotate:10deg rotate-ease:linear`)
+    expect(plan.warnings).toEqual([])
+    expect(plan.vars).toMatchObject({
+      '--kui-tween-from-rotate': '-160deg',
+      '--kui-tween-from-rotate-default-ease': 'ease-in',
+      '--kui-tween-rotate': '10deg',
+      '--kui-tween-rotate-ease': 'linear',
+    })
+    expect(plan.declarations['animation-fill-mode']).toBe('both, forwards')
+    expect(plan.declarations['animation-iteration-count']).toBe('1, infinite')
+  })
+
+  it.each(['', ' at:-1ms'])('still warns about overlap%s', (at) => {
+    const plan = run(`tween-from 600ms rotate:-160deg, tween 1s${at} repeat:infinite rotate:10deg`)
+    expect(plan.keyframeNames).toEqual(['kui-tween-from-rotate'])
+    expect(plan.warnings.join(' ')).toContain('both animate rotate')
+  })
+
+  it('anchors the successor after all finite repeats and their holds', () => {
+    const plan = run('tween-from 600ms repeat:3 repeat-delay:200ms rotate:-160deg, tween 1s at:after rotate:10deg')
+    expect(plan.warnings).toEqual([])
+    expect(plan.declarations['animation-delay']).toContain('600ms * 3 + 400ms')
+    expect(plan.declarations['animation-fill-mode']).toBe('both, forwards')
+  })
+
+  it('warns when different waypoint values still share a static input', () => {
+    const plan = run("tween 600ms rotate:'-160deg,0deg', tween 1s at:after rotate:'0deg,10deg'")
+    expect(plan.keyframeNames).toEqual(['kui-tween-keys2-rotate'])
+    expect(plan.warnings.join(' ')).toContain('have disjoint playback but share the keyframe input')
   })
 })
