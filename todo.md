@@ -871,3 +871,5 @@ up cold, so nobody has to re-derive the diagnosis.
 - [ ] **Owner asked to hide `icons-transitions.html` and `three-d.html` from the CSS-animations
       nav** (2026-08-23), then softened it — not done, needs confirmation. The nav is generated; see
       commit `e6c132b`. Note that hiding the pages does not fix the two entries above.
+- [ ] **Per-step cascade on one group.** Two steps targeting the same pieces (e.g. `tween-from … split:chars cascade:110ms, tween … split:chars cascade:180ms`) warn "conflicting stagger steps — the first wins". Each step should keep its own gap. Found on tween.html's hero, 2026-11-29.
+- [ ] **Sequenced steps on the same property.** `tween-from rotate:-160deg …, tween repeat:infinite rotate:10deg …` warns "cannot compose … both animate rotate. Dropped tween". When the second step runs after the first, they don't overlap in time, so both should be allowed (GSAP timelines do this). Found on tween.html's stickers, 2026-11-29.

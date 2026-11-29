@@ -32,6 +32,18 @@
   main section:first-child { border-top: none; }
 
   .tw-hero { padding-top: clamp(7rem, 10vw, 9rem); padding-bottom: clamp(2rem, 4vw, 3rem); }
+  /* Hero: the title and a layer of round photo stickers placed around it. */
+  .hero-stage { position: relative; width: fit-content; }
+  .stickers { position: absolute; inset: 0; pointer-events: none; }
+  .sticker {
+    position: absolute; width: clamp(54px, 9vw, 124px); aspect-ratio: 1; object-fit: cover;
+    border-radius: 50%; box-shadow: 0 14px 30px rgb(8 9 10 / 0.25);
+  }
+  .sticker.s1 { left: 8%;  top: -14%; }
+  .sticker.s2 { left: 40%; top: -22%; width: clamp(40px, 6vw, 84px); }
+  .sticker.s3 { right: -6%; top: 2%; }
+  .sticker.s4 { left: 62%; bottom: -16%; width: clamp(46px, 7vw, 96px); }
+  .sticker.s5 { left: -5%; bottom: -10%; width: clamp(40px, 6vw, 80px); }
   .tw-title { margin: 0; font-size: clamp(5rem, 19vw, 15rem); line-height: 0.8; letter-spacing: -0.07em; font-weight: 700; }
 
   .tw-intro { margin-top: clamp(2.5rem, 6vw, 4.5rem); }
@@ -156,6 +168,10 @@
     .stagger-row, .stagger-row.is-five { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .stagger-row.is-five img:last-child { grid-column: 1 / -1; }
     .hop-track img { width: 62%; }
+    .sticker { width: 38px; }
+    .sticker.s2, .sticker.s5 { width: 28px; }
+    .sticker.s4 { width: 32px; bottom: -22%; }
+    .sticker.s1 { top: -24%; }
     .burst { aspect-ratio: 3 / 4; }
     .burst img { width: 27%; }
     .burst .core { width: 32%; }
@@ -204,8 +220,11 @@
     <div class="wrap">
 
       <section class="tw-hero" aria-labelledby="tween-heading">
-        <h1 id="tween-heading" class="tw-title" data-kui="tween 3s repeat:infinite y:'0px,-18px,0px' color:'#ff2d87,#2d6bff,#ff2d87' ease:ease-in-out split:chars cascade:180ms">Tween</h1>
-        <p class="title-cap"><span class="what">Bob + color</span><button type="button" class="kui-show-code-toggle" data-show-code-target="tween-heading">Show code</button><code>data-kui="tween 3s repeat:infinite y:'0px,-18px,0px' color:'#ff2d87,#2d6bff,#ff2d87' ease:ease-in-out split:chars cascade:180ms"</code></p>
+        <div class="hero-stage">
+          <h1 id="tween-heading" class="tw-title" data-kui="tween-from scale:0.05 rotate:-80deg opacity:0 900ms ease:spring(bounce:0.55) split:chars cascade:150ms on:load, tween 1.5s repeat:infinite yoyo:true y:-18px color:'#ff2d87,#2d6bff' ease:ease-in-out split:chars cascade:150ms">Tween</h1>
+          <div class="stickers" id="t-stickers" aria-hidden="true" data-kui="tween-from scale:0.05 rotate:-160deg 800ms ease:spring(bounce:0.6) target:.sticker cascade:200ms on:load, tween 2.4s repeat:infinite yoyo:true y:-16px ease:ease-in-out target:.sticker cascade:200ms"><img class="sticker s1" src="./assets/splash/splash-41.jpg" alt="" /><img class="sticker s2" src="./assets/splash/splash-52.jpg" alt="" /><img class="sticker s3" src="./assets/splash/splash-63.jpg" alt="" /><img class="sticker s4" src="./assets/splash/splash-46.jpg" alt="" /><img class="sticker s5" src="./assets/splash/splash-66.jpg" alt="" /></div>
+        </div>
+        <p class="title-cap"><span class="what">Pop in, then bob</span><button type="button" class="kui-show-code-toggle" data-show-code-target="tween-heading">Show code</button><code>data-kui="tween-from scale:0.05 rotate:-80deg opacity:0 900ms ease:spring(bounce:0.55) split:chars cascade:150ms on:load, tween 1.5s repeat:infinite yoyo:true y:-18px color:'#ff2d87,#2d6bff' ease:ease-in-out split:chars cascade:150ms"</code><span class="what">Stickers</span><button type="button" class="kui-show-code-toggle" data-show-code-target="t-stickers">Show code</button><code>data-kui="tween-from scale:0.05 rotate:-160deg 800ms ease:spring(bounce:0.6) target:.sticker cascade:200ms on:load, tween 2.4s repeat:infinite yoyo:true y:-16px ease:ease-in-out target:.sticker cascade:200ms"</code></p>
         <div class="tw-intro" id="t-intro" data-kui="tween y:-90px scale:0.92 opacity:0 ease:linear" data-kui-timeline="view cover 45% cover 80%">
           <p class="tw-intro-line" id="t-intro-line" data-kui="tween-from y:0.8em rotate:-30deg scale:0.4 opacity:0 800ms ease:spring(bounce:0.45) split:chars cascade:28ms on:load">Create amazing animations with <span class="is-tween">tween</span></p>
         </div>
