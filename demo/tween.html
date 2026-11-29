@@ -166,13 +166,12 @@
     .stagger-row.is-five img:last-child { grid-column: 1 / -1; }
     .hop-track img { width: 62%; }
     /* Phones: the word fills the width, so the stickers sit in a row above its right end. */
-    .sticker { width: 34px; top: -30%; }
-    .sticker.s2, .sticker.s5 { width: 26px; }
-    .sticker.s1 { left: auto; right: 0; }
-    .sticker.s2 { left: auto; right: 12%; top: -22%; }
-    .sticker.s3 { left: auto; right: 22%; }
-    .sticker.s4 { left: auto; right: 34%; top: -26%; }
-    .sticker.s5 { left: auto; right: 45%; top: -20%; }
+    .sticker.s1, .sticker.s2, .sticker.s3, .sticker.s4, .sticker.s5 { width: 34px; top: auto; bottom: calc(100% + 10px); left: auto; }
+    .sticker.s1 { right: 0; }
+    .sticker.s2 { right: 44px; }
+    .sticker.s3 { right: 88px; }
+    .sticker.s4 { right: 132px; }
+    .sticker.s5 { right: 176px; }
     .burst { aspect-ratio: 3 / 4; }
     .burst img { width: 27%; }
     .burst .core { width: 32%; }
@@ -223,9 +222,9 @@
       <section class="tw-hero" aria-labelledby="tween-heading">
         <div class="hero-stage">
           <h1 id="tween-heading" class="tw-title" data-kui="tween-from scale:0.05 rotate:-80deg opacity:0 900ms ease:spring(bounce:0.55) split:chars cascade:150ms on:load, tween 1.5s repeat:infinite yoyo:true y:-18px color:'#ff2d87,#2d6bff' ease:ease-in-out split:chars cascade:150ms">Tween</h1>
-          <div class="stickers" id="t-stickers" aria-hidden="true" data-kui="tween-from scale:0.05 rotate:-160deg 800ms ease:spring(bounce:0.6) target:.sticker cascade:200ms on:load, tween 2.4s repeat:infinite yoyo:true y:-16px ease:ease-in-out target:.sticker cascade:200ms"><img class="sticker s1" src="./assets/splash/splash-41.jpg" alt="" /><img class="sticker s2" src="./assets/splash/splash-52.jpg" alt="" /><img class="sticker s3" src="./assets/splash/splash-63.jpg" alt="" /><img class="sticker s4" src="./assets/splash/splash-46.jpg" alt="" /><img class="sticker s5" src="./assets/splash/splash-66.jpg" alt="" /></div>
+          <div class="stickers" id="t-stickers" aria-hidden="true" data-kui="tween 6s repeat:infinite x:'60vw,0vw,0vw,0vw,60vw' y:'-80px,0px,0px,0px,-80px' scale:'1.8,1,1,1,1.8' blur:'14px,0px,0px,0px,14px' opacity:'0,1,1,1,0' ease:ease-in-out target:.sticker cascade:140ms on:load, tween 14s repeat:infinite rotate:360deg ease:linear target:.sticker cascade:140ms"><img class="sticker s1" src="./assets/splash/splash-41.jpg" alt="" /><img class="sticker s2" src="./assets/splash/splash-52.jpg" alt="" /><img class="sticker s3" src="./assets/splash/splash-63.jpg" alt="" /><img class="sticker s4" src="./assets/splash/splash-46.jpg" alt="" /><img class="sticker s5" src="./assets/splash/splash-66.jpg" alt="" /></div>
         </div>
-        <p class="title-cap"><span class="what">Pop in, then bob</span><button type="button" class="kui-show-code-toggle" data-show-code-target="tween-heading">Show code</button><code>data-kui="tween-from scale:0.05 rotate:-80deg opacity:0 900ms ease:spring(bounce:0.55) split:chars cascade:150ms on:load, tween 1.5s repeat:infinite yoyo:true y:-18px color:'#ff2d87,#2d6bff' ease:ease-in-out split:chars cascade:150ms"</code><span class="what">Stickers</span><button type="button" class="kui-show-code-toggle" data-show-code-target="t-stickers">Show code</button><code>data-kui="tween-from scale:0.05 rotate:-160deg 800ms ease:spring(bounce:0.6) target:.sticker cascade:200ms on:load, tween 2.4s repeat:infinite yoyo:true y:-16px ease:ease-in-out target:.sticker cascade:200ms"</code></p>
+        <p class="title-cap"><span class="what">Pop in, then bob</span><button type="button" class="kui-show-code-toggle" data-show-code-target="tween-heading">Show code</button><code>data-kui="tween-from scale:0.05 rotate:-80deg opacity:0 900ms ease:spring(bounce:0.55) split:chars cascade:150ms on:load, tween 1.5s repeat:infinite yoyo:true y:-18px color:'#ff2d87,#2d6bff' ease:ease-in-out split:chars cascade:150ms"</code><span class="what">In, out, again</span><button type="button" class="kui-show-code-toggle" data-show-code-target="t-stickers">Show code</button><code>data-kui="tween 6s repeat:infinite x:'60vw,0vw,0vw,0vw,60vw' y:'-80px,0px,0px,0px,-80px' scale:'1.8,1,1,1,1.8' blur:'14px,0px,0px,0px,14px' opacity:'0,1,1,1,0' ease:ease-in-out target:.sticker cascade:140ms on:load, tween 14s repeat:infinite rotate:360deg ease:linear target:.sticker cascade:140ms"</code></p>
       </section>
 
       <section aria-labelledby="move-heading">
