@@ -125,10 +125,11 @@ async function openPage(browser, contextOptions) {
  */
 function readPins(page) {
   return page.evaluate(() =>
-    [...document.querySelectorAll('[data-kui]')]
-      .filter((el) => /\b(pin-section|pin-until|pin-spacer|stacking-cards|horizontal-scroll|sequence-scrub)\b/.test(el.getAttribute('data-kui')))
+    // Elements that carry the tag, plus targets a parent tag pins on their behalf (`target:`).
+    [...document.querySelectorAll('[data-kui], [data-kui-fx]')]
+      .filter((el) => /\b(pin-section|pin-until|pin-spacer|stacking-cards|horizontal-scroll|sequence-scrub)\b/.test(el.getAttribute('data-kui') ?? el.getAttribute('data-kui-fx')))
       .map((el) => ({
-        attr: el.getAttribute('data-kui'),
+        attr: el.getAttribute('data-kui') ?? el.getAttribute('data-kui-fx'),
         label: el.id || el.className.toString().split(/\s+/)[0] || el.tagName,
         asked: el.style.position === 'sticky',
         resolved: getComputedStyle(el).position,
@@ -301,7 +302,8 @@ export async function run({ browser, ARTIFACT_DIR }) {
     for (const fraction of [0, 0.5, 1]) {
       await scrollTo(page, Math.round(box.top + box.height * fraction) - 400)
       scales.push(
-        await page.$eval('[data-kui*="parallax-scale"][data-kui*="timeline:pin"]', (el) =>
+        // The YouTube widget's generated poster is seeked by the pin's --kui-progress (scroll.html CSS).
+        await page.$eval('#showcase-flip-demo .kui-youtube-poster', (el) =>
           Number.parseFloat(getComputedStyle(el).scale),
         ),
       )
