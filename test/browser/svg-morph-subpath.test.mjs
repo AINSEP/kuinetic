@@ -63,6 +63,36 @@ export async function run({ browser, ARTIFACT_DIR }) {
     `expected >=2 "Z" commands, found ${closeCount(afterD)} — d=${afterD}`,
   )
 
+  for (const trigger of ['hover', 'focus']) {
+    // A fresh document makes each trigger the first activation of both paths.
+    await page.reload()
+    await page.waitForFunction(() => window.__kui !== undefined)
+    const circle = await page.$eval('#c36-dest', (el) => el.getAttribute('d').replace(/[\s,]/g, ''))
+    for (const destination of ['fragment', 'literal']) {
+      const selector = `#c36-${destination}`
+      const path = page.locator(selector)
+      const before = await path.getAttribute('d')
+      const squareLength = await path.evaluate((el) => el.getTotalLength())
+
+      if (trigger === 'hover') await path.hover()
+      else await path.focus()
+      const reached = await page.waitForFunction(({ selector, before, circle }) => {
+        const d = document.querySelector(selector).getAttribute('d')
+        return d !== before && d.replace(/[\s,]/g, '') === circle
+      }, { selector, before, circle }, { timeout: 2000 }).then(() => true, () => false)
+      check(`c36 ${destination}: d reaches the circle on first ${trigger}`, reached, `d=${await path.getAttribute('d')}`)
+
+      if (trigger === 'hover') await page.mouse.move(0, 0)
+      else await path.blur()
+      if (!reached) continue
+      // The square returns as equivalent cubics, not as its original H/V spelling.
+      const returned = await page.waitForFunction(({ selector, squareLength }) => {
+        return Math.abs(document.querySelector(selector).getTotalLength() - squareLength) < 0.01
+      }, { selector, squareLength }, { timeout: 2000 }).then(() => true, () => false)
+      check(`c36 ${destination}: returns to the square after ${trigger} ends`, returned, `d=${await path.getAttribute('d')}`)
+    }
+  }
+
   await context.close()
   return results
 }

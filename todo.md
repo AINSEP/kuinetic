@@ -17,14 +17,13 @@ library should own it. Never call something "not the library's job" without grep
 
 Library work: Codex plans, Claude does the anti-overbuild check, Codex builds; tests written, never run.
 
-- [ ] **Nested tweens leak axes (bug).** An inner `tween` with no `x` inherits the outer tween's inline `--kui-tween-x` (found on tween.html: the inner float loop sat 280px off-screen). Likely fix: `@property { syntax: '*'; inherits: false; }` for the `--kui-tween-*` vars, or write every axis of a rendered group.
-- [ ] **More than 5 waypoints.** `waypoints.ts` caps a list at 5 stops, so a 3-hop bounce needs two nested elements. GSAP/Motion keyframes are unlimited.
-- [ ] **Pause between repeats** (GSAP `repeatDelay`). Not found in `src/`.
+- [x] **Nested tweens no longer leak axes.** `e9c8a8a` resets tween variables locally, including `--kui-tween-x`.
+- [x] **More than 5 waypoints.** `e9c8a8a` raises the cap to 8 stops.
+- [x] **Pause between tween repeats.** `e9c8a8a` adds `repeat-delay:` for time-driven CSS keyframes. JS effects are out of scope.
 - [ ] **Relative values** (GSAP `x:"+=100"`). Not found in `src/`.
 - [ ] **Animate any property.** Tween allows 18 properties (`properties.ts`); GSAP/Motion animate width/height, CSS variables, SVG attributes. Biggest gap.
-- [ ] **Page-change animations** (Motion `animateView` / View Transitions). `capabilities.ts` detects support but nothing reads it.
-- [ ] **`rotate` (and other angles) refuse `var()`.** Lengths take `x:var(--x)`, so one parent tag with `target:` can send each child to its own spot (GSAP's function-based values). Angles don't: `rotate:'var(--r0),var(--r1)'` warns "not a valid angle" and falls back to 0deg. Found on tween.html's Burst (2026-11-29); the page tilts cards with static CSS instead. Fix: let the angle validator pass `var()`/`calc()` like `params.ts` does for lengths.
-- [ ] **Stagger counts siblings only.** `target:.ch cascade:` ranks each match among its own siblings, so letters wrapped per word restart the cascade in every word. tween.html works around it by keeping all letters siblings. Decide: rank across all matches in document order, or document the sibling rule.
+- [x] **Angles accept `var()` and `calc()`.** `e9c8a8a` includes angles in numeric CSS-function validation.
+- [x] **Selector stagger ranks across parents.** `e9c8a8a` ranks a flat selector match list across parents. Explicit grids still group by parent.
 - [ ] **Wild choreographed motion paths, GSAP-showcase style.** Owner: "I feel like we don't have motion paths where we can do wildly complex animations… on GSAP I see it's probably a cascade of animations." Many elements on paths, staggered and layered. Mechanism, not the look.
 
 ## GSAP showcase study — owner's ask, 2026-11-05
@@ -44,14 +43,13 @@ Library work: Codex plans, Claude does the anti-overbuild check, Codex builds; t
       Owner, 2026-11-05: animations only, not components, so UI parts come from DaisyUI. Order: library additions, then
       three.js and 3D effects, then look at it, then edit pages. New demos go on `showcase.html` or one holding page for
       now and get split up later (rough idea: carousels and galleries, page transitions, 3D).
-- [ ] **Images and words that follow a line, including a carousel of images on a 3D line.** Owner's ask,
+- [ ] **Responsive motion paths and a curved 3D image carousel with bending.** Owner's ask,
       2026-11-05. Reference: https://www.pinterest.com/pin/1107181889668067699 (a strip of images sweeps along a
       curve in perspective, and the pictures bend with it) and https://www.pinterest.com/pin/1010917447609301375/.
-      Three parts, on scroll and on a timer: (A) one element rides a curve: `motion-path ... timeline:scroll`
-      moved correctly in Chrome at desktop width on 2026-11-05, but curves are fixed pixels, so phones are still open,
-      and it is a flat 2D path; (B) letters curve along a line: not built; (C) many images spaced along one line in
-      3D, as a carousel, bending like a ribbon: not built. Bending needs a decision: WebGL add-on (recommended) or
-      CSS slices. See the Canvas / WebGL entry below: opt-in only, never the main bundle.
+      Plain-text curve authoring shipped in `f2081db` (`demo/text.html`). The fixed-pixel 2D path still needs a
+      phone-friendly version. The responsive carousel should bend images along a 3D curve during both
+      scroll and timed playback. The existing depth-line carousel does not bend its cards. Bending still needs a
+      decision between an opt-in WebGL add-on and CSS slices.
 - [ ] **A misspelt easing name fails silently.** `EASING_KEYWORD` in `src/core/params.ts` accepts any name ending in -in, -out or
       -in-out, so `ease:bounce-out` passes with no warning and falls back to `ease-out`. Found 2026-11-06. Make unknown names warn.
 - [ ] **Motion effects the owner wants later, not now.** Owner, 2026-11-05: "I do want to build that, but not now."
@@ -64,12 +62,11 @@ Library work: Codex plans, Claude does the anti-overbuild check, Codex builds; t
       Adds 135-190 KB gzip for three.js, in the separate 3D file only. Needs `three` installed. Design and options: `ADS-memory/.local-artifacts/motion-examples/build/BEND-SPEC.md`. Plan and corrections: `TRIMMED-SCOPE.md`, `REST-PLAN-CHECK.md`, `REST-PLAN-CHECK-2.md` there. JS effects need `repeat:` support first (check item X1).
 - [ ] **Later: blade effect on images, also called reeded or fluted glass.** Owner asked, 2026-11-06, with a screenshot of a portrait dissolving into vertical blurred strips on one side. Not in the library. Likely build: vertical strips, each showing the same picture shifted and stretched sideways, blur and shift growing toward one edge, sharing the slicing in `src/effects/catalog/media-shared.ts` (`installSlatStage`) with `slat-assemble`. Plain CSS first, no WebGL; check it holds up while animated.
 - [ ] **`gallery-depth-of-field`.** Left out on purpose when the last Motion lane was cut, 2026-11-06. Small: about 20-35 lines once the sphere exists (`REST-PLAN.md` entry 31, `REST-PLAN-CHECK-2.md`).
-- [ ] **Vertical spin for `carousel-3d` ring and helix, and a helix that fits phones.** Owner's request via tovu-3f, 2026-11-10.
-      **Ring part BUILT 2026-11-10 (uncommitted):** `carousel-3d axis:x` (the drum), checked in Chrome at 390/500/1440, tests written (`test/carousel-drum.test.ts`) but never run. Still open: `axis:x` with `shape:helix`/`sphere`/`-inside`/`plane:screen` (warns and is ignored), and a phone-fit helix.
+- [ ] **Vertical spin for `carousel-3d` helix and a helix that fits phones.** Owner's request via tovu-3f, 2026-11-10.
+      The ring already supports `axis:x` and appears as the drum in `demo/carousels.html`. `axis:x` still warns and is ignored with `shape:helix`, `shape:sphere`, `carousel-3d-inside`, or `plane:screen`.
       The Broadcast portfolio theme runs `carousel-3d shape:helix rise:24px arc:540deg radius:420px perspective:1600px facing:camera target:.helix-card`, 12 cards 220-290px wide, scroll-driven `--kui-step-position`. At ~390px it does not fit, so the theme switches it off below 1024px. The owner does not want motion off on phones.
-      Checked in code: the ring only turns about Y. `tilt` is clamped to ±80° (`src/effects/carousel/index.ts:210`). There is no axis parameter. `plane:screen` turns about the axis pointing at the viewer, not a drum. A helix that reaches the camera only warns and gives up (`src/effects/carousel/shape-fit.ts:142`).
-      Ask: (1) `axis:x` or `orientation:vertical` for ring and helix: a drum turning about X, cards rolling top to bottom, with fit, `facing:camera` and front/back working the same. (2) Helix scales radius/rise down to fit a narrow viewport instead of giving up. Scope and priority: the owner's call.
-      **Reference design, owner loves it (2026-11-10):** Tovu's theme-side drum in `~/Documents/Tovu/leons-portfolio/themes/static/broadcast/`: `scripts/broadcast.js:248-294` (section 4d), `css/theme.css:1007-1033`, `render/pages/index.html:271`. Below 1024px it swaps `data-kui` to `carousel-3d shape:ring tilt:0deg perspective:1200px hover:none grab:false target:.helix-card rm:disable` (`k.reset(el)` then `k.process(el)` on crossing). The stage gets `rotate:-90deg`, and each `.helix-tv` gets `rotate:90deg` to stand back up. The stage is sized in ring space (`--drum-tv: min(100vw - 64px, 420px)`, height `min(drum-tv*1.8, 80svh)`). Fit is beaten with `--kui-ring-fit: 100000px` plus `translate: 0 0 calc(-1 * var(--kui-ring-radius))` on the card, because the fit reads the on-screen box, which the turn makes narrow. `overflow: clip` plus a mask fades the screens at the ends. A built-in `axis:x` should replace the counter-rotations, the ring-space sizing and the fit override: fit the radius to the host's height, keep cards upright via `facing`, and make front/back and travelSign work on X.
+      Ask for the helix: (1) spin about X, with cards rolling top to bottom and fit, `facing:camera`, and front/back working as before. (2) Scale radius/rise down to fit a narrow viewport instead of giving up. Scope and priority: the owner's call.
+      **Reference design, owner loves it (2026-11-10):** Tovu's theme-side drum in `~/Documents/Tovu/leons-portfolio/themes/static/broadcast/`: `scripts/broadcast.js:248-294` (section 4d), `css/theme.css:1007-1033`, `render/pages/index.html:271`. Below 1024px it swaps `data-kui` to `carousel-3d shape:ring tilt:0deg perspective:1200px hover:none grab:false target:.helix-card rm:disable` (`k.reset(el)` then `k.process(el)` on crossing). The stage gets `rotate:-90deg`, and each `.helix-tv` gets `rotate:90deg` to stand back up. The stage is sized in ring space (`--drum-tv: min(100vw - 64px, 420px)`, height `min(drum-tv*1.8, 80svh)`). Fit is beaten with `--kui-ring-fit: 100000px` plus `translate: 0 0 calc(-1 * var(--kui-ring-radius))` on the card, because the fit reads the on-screen box, which the turn makes narrow. `overflow: clip` plus a mask fades the screens at the ends. For the vertical helix, keep the same goals: fit to the host's height, keep cards upright via `facing`, and make front/back and `travelSign` work on X.
 - [ ] **Gaps and possible bugs from the Broadcast theme, sent by tovu-3f with the owner's OK, 2026-11-10.** A Tovu Opus agent checked each item against src; kUInetic has NOT re-verified them. Theme: `~/Documents/Tovu/leons-portfolio/themes/static/broadcast/`. Owner sets priority.
       Gaps:
       1. No latch/once mode for scroll-linked effects (they reverse on scroll-up by design; theme keeps the max, `scripts/ch-darkroom.js:34-38`).
@@ -96,14 +93,12 @@ Library work: Codex plans, Claude does the anti-overbuild check, Codex builds; t
       `carousel-3d-inside` sweep sits 0.385 of a card left of centre (`src/effects/carousel/index.ts:630` named, cause not found; carousels page nudges it).
       Leaving `carousel-loop`, a card across its edge shows its cut part on the first frame (per-card clip might fix it).
       Scroll-linked presets still default to `ease-out`: parallax-x/y/rotate/scale, depth-layer, image-parallax-frame, scroll-fade, scroll-desaturate, scroll-skew, scroll-progress-bar(-y), scroll-progress-ring. `marquee-scroll-linked` was fixed to linear.
-      `play-to-pause` probably shows "=" in `demo/icons-transitions.html:125` (`.mini-toggle` bar layout, not seen running).
+      `play-to-pause` still needs a visual check in `demo/icons-transitions.html`. The authored bars were removed in `f2081db`, but `.mini-toggle` still forces a column and overrides bar dimensions. Whether the pause icon still looks like "=" is unverified.
       A drag does not step the `carousel` step deck (may be by design).
-      `video-scrub` with no `frames:` never scrubs: it skips the seek when the frame number has not changed, and `frames:` defaults to 1 (`src/effects/scroll-mechanics/primitives.ts:587`, `:787`). Seen in Chrome: progress .21 to .80, video stayed at 0s. Scroll page uses `frames:120`. This one looks like a real bug in a shipped effect.
       `scroll-story` on phones: steps ride over the picture at 45% opacity, though the catalog says they scroll beneath it, and their `Canvas` background is not the page's black in dark mode (`src/showcase/showcase.css:486-520`; scroll page overrides it).
       `video-hero` and `video-backdrop` have no `pause:` setting; scroll page added Pause buttons with a small script.
       `focus-ring-grow` never takes its ring down after blur (`src/css/forms.css:39`, `src/effects/forms/primitives.ts:122`; interactive page resets it on blur). In a comma chain after `label-float` and `strength-meter` it plays at load.
       `label-float` and `input-underline-grow` refuse to compose, though they move different elements.
-      `docs/catalog.md:1062` says `page-morph` is not implemented, but it runs.
       `curtain` on `reveals.html` shows only the pixels cover; its other covers are on no page.
       `tab-indicator-slide` lands off its tab at every width, on load and on clicks, on `interactive.html`: it reads the box mid-slide and re-runs the move, adding the shift again (`src/effects/layout/primitives.ts:305,308,339-341`).
       `play()` seems to drop `on:manual` from `data-kui` (`src/core/play.ts:199`).
@@ -122,14 +117,9 @@ Library work: Codex plans, Claude does the anti-overbuild check, Codex builds; t
       Pin 1's cards settling into a grid is covered by `bend land:grid`, see `build/BEND-SPEC.md` there.
 - [ ] **More Pinterest assets.** Owner: "We're also going to need some more assets from Pinterest. I want new images."
 - [ ] **Named animations added from separate scripts.** Idea: `data-kui="fadeup 200ms, name:carrot-div"`, so other scripts can add animations by name. Owner said not now.
-- [ ] **3D card shapes: helix and sphere.** Owner's ask, 2026-11-05, from the helix/barrel/ring/sphere
-      demo on motion.dev. Plain CSS 3D, no WebGL. Barrel (`carousel-3d`, `carousel-3d-inside`) and ring
-      (`carousel-3d plane:screen facing:radial`) should already exist: compare them in a browser first,
-      including the dark card backs. New: a per-card height step for helix, and per-card latitude for
-      sphere, on the shared deck in `src/effects/carousel/`. Watch for: helix's jump when the last card
-      wraps to the first; sphere dragging on more than one axis is extra work (the deck tracks one
-      position); `fit.ts` assumes a flat circle, so both shapes need their own fit, especially on phones.
-      Code was read, nothing was built or run.
+- [ ] **Shipped 3D card shapes: check the helix wrap and sphere phone fit.** Helix (`a57e5be`) and
+      sphere (`054d47c`) already ship with shape-specific fit, and the sphere supports `drag-axis:both`.
+      Check for a visible jump at the helix's last-to-first wrap and verify the sphere fits on phones.
 
 ---
 
@@ -324,9 +314,9 @@ dispatching it.
 
 ## Open
 
-- [ ] **showcase.html: `carousel-stack` autoplay 3s → 0.5s, and find the slow first start.**
-      Owner's request, 2026-10-06: not now, later. `#stack-demo` (demo/showcase.html:613, and the
-      contract line at :610) says `autoplay:3s`; make it `autoplay:500ms`. Separately, the stack
+- [ ] **`carousel-stack` autoplay 2s → 500ms, and find the slow first start.**
+      Owner's request, 2026-10-06: not now, later. `#stack-demo` in `demo/carousels.html` and its
+      contract line say `autoplay:2s`; make it `autoplay:500ms`. Separately, the stack
       takes a long time to start playing at first, longer than the autoplay interval. Find out
       why (cloak release? on:enter? image load? the first tick waiting a full interval?) before
       just shortening the number, which may only hide it.
@@ -597,46 +587,6 @@ dispatching it.
       guessing at eight items from two names.
 
 
-- [ ] **`path-morph`'s tokeniser silently drops what it cannot match, so two classes of `d` string
-      produce a wrong shape with no `reason`.** Found 2026-09-07 while adversarially auditing that
-      day's two path-morph fixes. Those fixes are sound and are not what this is about — this is one
-      layer below them, in `COMMAND` (`src/core/path-morph.ts:54`) and the `matchAll` that feeds it.
-      `[...d.matchAll(COMMAND)]` keeps only what matches and discards every other character without
-      a word, which is the same "plausible-looking wrong shape" the module's own header doc
-      (`:9-11`) says the whole file exists to prevent. Two reachable symptoms, both measured by
-      bundling the module with esbuild and running it in node:
-
-      (a) **Scientific notation is mangled into two numbers.** The number branch is
-      `-?(?:\d+(?:\.\d+)?|\.\d+)` — no exponent. So `e` matches nothing, is dropped, and the
-      digits either side become separate tokens:
-      `parsePath('M0,0 L1e3,1e3')` → `reason: undefined`, **2** segments, both to **(1,3)**. The
-      author asked for one line to (1000,1000). SVG 1.1/2 both allow exponents in path data, and
-      several icon/optimiser toolchains emit them (SVGO will happily produce `1e3`), so this is not
-      a theoretical input. Related: `5e-3` is *rejected*, but with the misleading
-      `'L' expects 2 numbers, found 1`, because the `-3` survives as its own number token.
-
-      (b) **An unrecognised command letter vanishes and its arguments get absorbed.**
-      `UNSUPPORTED` (`:55`) only screens `A S Q T`. Any *other* letter — a typo, a future SVG
-      command, junk — matches neither branch and is simply dropped:
-      `parsePath('M0,0 X10,10 L5,5')` → `reason: undefined`, 2 segments, with `10,10` silently
-      eaten as a lineto continuation of the preceding `M`. A single mistyped letter turns into a
-      different shape rather than an error.
-
-      Both are **pre-existing** — `COMMAND` is unchanged by anything in the 2026-09-07 work — and
-      neither is a regression from the `Number.isNaN` guard or `takeCommand`. Verified in the same
-      run that the new guards break no valid path: implicit repetition (`M 10 20 30 40`),
-      `M...Z M...Z`, `Z Z`, relative implicit (`m0,0 l10,10 20,20`), and the empty/whitespace/bare-`Z`
-      cases all still parse or reject correctly.
-
-      Owner's call 2026-09-07: **not worth fixing right now.** When it is picked up, the shape is
-      probably: add an exponent to the number branch, and screen *any* letter outside `mlhvcz`
-      rather than only `ASQT` — a third alternation group that matches a stray letter and lets the
-      walk reject it by name, so the failure says which letter it choked on. Both want the same
-      kind of test as the `takeCommand` ones: assert the exact `reason` string, not just that one
-      exists. Low user impact today (the site's own icons are hand-authored and clean), which is
-      why it is parked rather than urgent.
-
-
 - [ ] **`draggable` has no hard, viewport-aware bound — so `show-code.js` hand-rolls its drag.**
       Investigated 2026-08-26, and this is a real capability gap, not a lazy demo. All four drag
       effects (`drag`, `drag-inertia`, `drag-x`, `drag-y`) route through one `draggable` primitive
@@ -714,9 +664,9 @@ dispatching it.
       doing before trusting any more hand-added demo effects.
 
 
-- [ ] **Give `stacking-cards` a browser-tier behavioural test.** Still needed after the
-      2026-08-22 foreground-browser verification: scroll the deck and assert each card pins
-      and its progress advances. Unit-tier coverage does not replace that rendered check.
+- [ ] **Give `stacking-cards` a browser-tier behavioural test.** The mobile sticky census now
+      counts derived cards (`5034115`). The test still needs to scroll the deck and assert that each
+      card pins and its progress advances.
 
 - [ ] **A browser suite for replay (D5).** `src/core/instances.ts` has the forward-restart path and
       the unit tests are at 100%, but that is exactly the evidence that failed to catch D5 the first
@@ -737,9 +687,6 @@ dispatching it.
       playwright script, which the owner has objected to before.
 
 
-- [ ] **`demo/text.html:146-152` carries a stale workaround** claiming `marquee` never loops.
-      `src/css/text.css:331` sets `--kui-fx-marquee-iterations: infinite` and `compile.ts` does emit
-      the longhand. Verify in a browser, then delete the page patch.
 - [ ] **Only 7 of section B's 12 effects are demoed** in the matrix section.
       `scroll-progress-bar`, `scroll-progress-bar-y`, `scroll-progress-ring`, and
       `scroll-desaturate` have no card there.
@@ -795,8 +742,7 @@ dispatching it.
 Deferred deliberately 2026-08-26 — owner wants the library work closed out first. Measured against
 `integration/gsap-parity`: `tween` has 15 hits across `demo/*.html`, the other four have **zero**.
 
-- [ ] **`motion-path` / `follow-path` has no demo card anywhere.** Task D shipped the primitive plus
-      named presets and nothing to look at. CSS-native (`offset-path`), so a card is cheap.
+- [x] **Motion-path demo.** `8113c9d` added the Motion paths section to `demo/interactive.html`.
 
 Note `check:css-coverage` will flag any new class that has no CSS rule, and `test/demo-markup.test.ts`
 must pass after edits — index-based scripted HTML edits eat closing tags in this repo.
@@ -818,9 +764,7 @@ were queued as overnight cloud agents and are specified in
 often an author would actually hit them.
 
 
-- [ ] **Arbitrary scroll ranges — add an inline spelling.** The remaining design work is a
-      `range:` parameter so expressing a range does not need a second attribute. Check what
-      task C concluded about `at:` under a scroll timeline (§9.4) first. Re-scoped 2026-08-27.
+- [x] **Inline arbitrary scroll ranges.** `e9c8a8a` adds `range:` and removes `data-kui-timeline`.
 
 
 - [ ] **Canvas / WebGL — deliberately NOT doing this.** Recorded so it stops getting re-litigated.
@@ -832,13 +776,12 @@ often an author would actually hit them.
 
 ## Needs JavaScript — do not start without asking
 
-Four documented names cannot be done in CSS. The stated position is *"the whole point of this
+Three documented names cannot be done in CSS. The stated position is *"the whole point of this
 library is to not have JavaScript."* Noted for accuracy: the library **does** already ship JS
 primitives (drag, cursor, tilt, all of scroll-mechanics), so the principle is CSS-**first**, not
 CSS-only — but a new JS primitive is a decision, not a default.
 
 - [ ] `reveal-direction-aware` — must know scroll direction.
-- [ ] `page-morph` — needs the View Transitions API.
 - [ ] `depth-layers-pointer` — pointer-driven.
 - [ ] `perspective-grid` — pointer-driven.
 
@@ -871,7 +814,7 @@ up cold, so nobody has to re-derive the diagnosis.
 - [ ] **Owner asked to hide `icons-transitions.html` and `three-d.html` from the CSS-animations
       nav** (2026-08-23), then softened it — not done, needs confirmation. The nav is generated; see
       commit `e6c132b`. Note that hiding the pages does not fix the two entries above.
-- [ ] **Per-step cascade on one group.** Two steps targeting the same pieces (e.g. `tween-from … split:chars cascade:110ms, tween … split:chars cascade:180ms`) warn "conflicting stagger steps — the first wins". Each step should keep its own gap. Found on tween.html's hero, 2026-11-29.
-- [ ] **Sequenced steps on the same property.** `tween-from rotate:-160deg …, tween repeat:infinite rotate:10deg …` warns "cannot compose … both animate rotate. Dropped tween". When the second step runs after the first, they don't overlap in time, so both should be allowed (GSAP timelines do this). Found on tween.html's stickers, 2026-11-29.
-- [ ] **`icon-morph to:#id` silently does nothing** when start and end paths use different commands (start `M1 1H19V19H1Z`, end uses `C` curves): state goes ready→finished in ~100ms, `d` never changes, no warning. Either normalise the paths or warn. Found by demo/stress-lab.html c36, 2026-11-29.
-- [ ] **`every:` never fires next to an infinite step.** `tween-from … on:load every:6s, tween … repeat:infinite` never replays: the cadence skips "busy" ticks and the infinite step keeps the element busy forever. Either ignore infinite steps when deciding busy, or warn. Found on tween.html's title, 2026-11-29.
+- [x] **Per-step cascade on one group.** `defb381` lets supported CSS steps keep their own `cascade:`. Shared `spread:` still takes precedence.
+- [x] **Sequenced steps on the same property.** `defb381` allows a timed handoff when playback is provably disjoint and shared inputs are compatible. Overlap and shared-input conflicts still warn.
+- [x] **`icon-morph` starts on the first hover or focus.** `1c66d78` fixes the missed activation in c36, including `to:#id`. The mixed path commands were already supported.
+- [x] **`every:` replays alongside an infinite step.** `9737648` skips ticks while finite work is busy. An eligible tick replays the whole declaration, restarting its loops.

@@ -273,12 +273,14 @@ function accumulateTime(expression: string, direction: number, vars: Map<string,
   for (let i = 0, sign = direction; i < parts.length;) {
     const term = parts[i++]!
     if (term === '+' || term === '-') {
-      sign = direction * Number(`${term}1`)
+      sign = term === '+' ? direction : -direction
       continue
     }
-    const multiplied = parts[i] === '*'
-    const weight = multiplied ? sign * Number(parts[i + 1]) : sign
-    i += 2 * Number(multiplied)
+    let weight = sign
+    if (parts[i] === '*') {
+      weight *= Number(parts[i + 1])
+      i += 2
+    }
     const ms = timeMs(term)
     if (ms !== undefined) {
       total += weight * ms

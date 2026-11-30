@@ -175,7 +175,11 @@ export function createCssInstance(
     settle = resolve
   })
   let activatedBefore = false
-  const watch = (animations: Animation[]): void => watchCompletion(animations, () => settle?.())
+  let cadenceTracks: Animation[] = []
+  const watch = (animations: Animation[]): void => {
+    cadenceTracks = animations
+    watchCompletion(animations, () => settle?.())
+  }
 
   const gaps = repeatDelays && { tracks: repeatDelays, timed: new WeakSet<Animation>() }
   function applyRepeatDelays(animations: Animation[]): void {
@@ -314,6 +318,10 @@ export function createCssInstance(
     },
     get finished() {
       return finished
+    },
+    get cadenceFinished() {
+      const finite = cadenceTracks.filter((animation) => Number.isFinite(animation.effect?.getComputedTiming?.().endTime))
+      return finite.length === 0 ? null : new Promise<void>((resolve) => watchCompletion(finite, resolve))
     },
     destroy() {
       settle?.()
@@ -629,6 +637,9 @@ export function repeatedInstance(inner: EffectInstance, repeat: string, win: Win
     destroy: () => { stop(); inner.destroy() },
     get finished() {
       return finished
+    },
+    get cadenceFinished() {
+      return inner.setupOnly || (total === Infinity && inner.finite === true) ? null : finished
     },
     get continuous() {
       return inner.continuous

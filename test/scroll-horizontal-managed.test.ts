@@ -61,6 +61,21 @@ describe('horizontal-scroll, managed by target:', () => {
     expect(host.style.translate).toBe('')
   })
 
+  it('translates by the authored 200px instead of the measured overflow', () => {
+    const animator = build(markup.replace('travel:1000px', 'travel:200px'))
+    const host = el()
+    const rail = el('.rail')
+    Object.defineProperty(host, 'clientWidth', { value: 300 })
+    Object.defineProperty(rail, 'offsetWidth', { value: 800 })
+
+    animator.start()
+    stubRectWithSpacer(host, -400)
+    scheduler.emit(400)
+
+    expect(rail.style.translate).toBe('-200px 0')
+    animator.destroy()
+  })
+
   it('hands every element back untouched on destroy, spacer included', () => {
     const animator = build(`<div class="outer">${markup}</div>`)
     const host = el()
@@ -122,7 +137,7 @@ describe('horizontal-scroll, managed by target:', () => {
     expect(second.style.width).toBe('')
   })
 
-  it('drives the rail and tears down on an element with no parent at all', () => {
+  it.each(['auto', ''])('measures travel %j and tears down on a detached host', (travel) => {
     const registry = catalogRegistry()
     const resolved = registry.resolve('horizontal-scroll')!
     const detached = document.createElement('div')
@@ -144,8 +159,10 @@ describe('horizontal-scroll, managed by target:', () => {
       style,
     } as unknown as PrepareContext
     const rail = detached.querySelector('.rail') as HTMLElement
+    Object.defineProperty(detached, 'clientWidth', { value: 300 })
+    Object.defineProperty(rail, 'offsetWidth', { value: 1300 })
     const instance = resolved.primitive.prepare!(detached, createParams({
-      target: '.rail', distance: '400px', travel: '1000px', 'offset-top': '0px',
+      target: '.rail', distance: '400px', travel, 'offset-top': '0px',
     }), ctx)
     instance.activate()
     expect(detached.parentElement).toBeNull()

@@ -36,21 +36,26 @@ function fakeCtx(el: Element, overrides: Partial<PrepareContext> = {}): PrepareC
  * seam, unlike `spring.ts`'s `now` dependency), so the fake clock has to back both or `t` comes out
  * negative from mixing a real `performance.now()` start time with fake per-tick frame times.
  */
-function stubFrames(): { tick: (count: number) => void } {
-  const frames: Array<(time: number) => void> = []
+function stubFrames() {
+  const frames = new Map<number, (time: number) => void>()
+  let id = 0
   let time = 0
-  vi.stubGlobal('requestAnimationFrame', (cb: (time: number) => void) => {
-    frames.push(cb)
-    return frames.length
+  const requestFrame = vi.fn((cb: (time: number) => void) => {
+    frames.set(++id, cb)
+    return id
   })
-  vi.stubGlobal('cancelAnimationFrame', () => {})
+  vi.stubGlobal('requestAnimationFrame', requestFrame)
+  vi.stubGlobal('cancelAnimationFrame', (id: number) => frames.delete(id))
   vi.stubGlobal('performance', { now: () => time })
   return {
+    requestFrame,
     tick(count: number) {
       for (let i = 0; i < count; i++) {
-        const next = frames.shift()
         time += 16
-        next?.(time)
+        const next = frames.entries().next().value
+        if (!next) continue
+        frames.delete(next[0])
+        next[1](time)
       }
     },
   }
@@ -480,6 +485,48 @@ describe('path-morph prepare', () => {
     instance.destroy()
   })
 
+  it('arms an already hovered path and resumes from its current shape on rapid re-entry', async () => {
+    const { requestFrame, tick } = stubFrames()
+    const el = svgPath(SQUARE)
+    const matches = vi.spyOn(el, 'matches').mockReturnValue(true)
+    const instance = registry().resolve('icon-morph')!.primitive.prepare!(
+      el, createParams({ to: DIAMOND, duration: '64ms' }), fakeCtx(el),
+    )
+    const morph = createMorph(SQUARE, DIAMOND).morph!
+    try {
+      instance.activate()
+      tick(4)
+      expect(el.getAttribute('d')).toBe(morph.at(1))
+      await instance.finished
+
+      el.dispatchEvent(new Event('pointerleave'))
+      tick(1)
+      expect(el.getAttribute('d')).toBe(morph.at(0.75))
+
+      requestFrame.mockClear()
+      instance.activate() // The explicit hover gate runs before the morph's own listener.
+      el.dispatchEvent(new Event('pointerenter'))
+      expect(requestFrame).toHaveBeenCalledOnce()
+      expect(el.getAttribute('d')).toBe(morph.at(0.75))
+      tick(1)
+      expect(el.getAttribute('d')).toBe(morph.at(0.8125))
+
+      instance.cancel()
+      expect(el.getAttribute('d')).toBe(SQUARE)
+      matches.mockReturnValue(false)
+      instance.activate()
+      tick(1)
+      expect(el.getAttribute('d')).toBe(SQUARE)
+      requestFrame.mockClear()
+      el.dispatchEvent(new Event('pointerenter'))
+      expect(requestFrame).toHaveBeenCalledOnce()
+      tick(1)
+      expect(el.getAttribute('d')).toBe(morph.at(0.25))
+    } finally {
+      instance.destroy()
+    }
+  })
+
   it('falls all the way through to an empty from: string when neither from: nor a d attribute is present, which then fails to parse', () => {
     const reg = registry()
     const resolved = reg.resolve('icon-morph')!
@@ -505,7 +552,7 @@ describe('path-morph prepare', () => {
     const reg = registry()
     const resolved = reg.resolve('icon-morph')!
     const el = svgPath(SQUARE)
-    const frames = stubFrames()
+    const { requestFrame, tick } = stubFrames()
 
     const instance = resolved.primitive.prepare!(
       el,
@@ -514,19 +561,21 @@ describe('path-morph prepare', () => {
     )
     instance.activate()
     el.dispatchEvent(new Event('pointerenter'))
-    frames.tick(1)
+    tick(1)
     expect(el.getAttribute('d')).not.toBe(SQUARE)
 
     instance.destroy()
     expect(el.getAttribute('d')).toBe(SQUARE)
 
     // A pending frame fired after destroy must not resurrect the morph — `cancelled` gates `step`.
-    frames.tick(5)
+    requestFrame.mock.calls.at(-1)![0](32)
+    tick(5)
     expect(el.getAttribute('d')).toBe(SQUARE)
 
-    // Listeners are gone too: a post-destroy pointerenter drives nothing.
-    el.dispatchEvent(new Event('pointerenter'))
-    frames.tick(5)
-    expect(el.getAttribute('d')).toBe(SQUARE)
+    requestFrame.mockClear()
+    for (const type of ['pointerenter', 'pointerleave', 'focusin', 'focusout']) {
+      el.dispatchEvent(new Event(type))
+    }
+    expect(requestFrame).not.toHaveBeenCalled()
   })
 })

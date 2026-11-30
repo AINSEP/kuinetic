@@ -76,7 +76,15 @@ it('every replays the tile tween without leaving a second grid', async () => {
   try {
     animator.start()
     const before = host.nextElementSibling
-    expect(animator.derivedOf(host)).toHaveLength(4)
+    const beforeCells = animator.derivedOf(host)
+    expect(beforeCells).toHaveLength(4)
+    for (const cell of beforeCells) {
+      Object.defineProperty(cell, 'getAnimations', { value: () => [{
+        animationName: 'kui-tween-to-scale',
+        effect: { getComputedTiming: () => ({ endTime: 100 }) },
+        finished: Promise.resolve(),
+      }] })
+    }
     notify.forEach((enter) => enter())
     expect(animator.stateOf(host)?.status).toBe('running')
     await vi.advanceTimersByTimeAsync(0)
@@ -189,6 +197,15 @@ describe('split: text targets', () => {
     expect(host.style.getPropertyValue('--kui-stagger')).toBe('')
   })
 
+  it('isolates split timing when only the parent declares a cascade', () => {
+    build('<section data-kui="cascade:90ms"><h2 data-kui="fade-up split:words on:manual">One two</h2></section>')
+    const parent = document.querySelector('section')!
+    const layer = parent.querySelector<HTMLElement>('.kui-split-decorative')!
+    expect(parent.style.getPropertyValue('--kui-stagger')).toBe('90ms')
+    expect(layer.style.getPropertyValue('--kui-stagger')).toBe('0ms')
+    expect(layer.style.getPropertyValue('--kui-stagger-count')).toBe('2')
+  })
+
   it('skips interactive descendants and empty content', () => {
     document.body.innerHTML = '<h2 data-kui="fade-up split:words"><a href="#">Link</a></h2>' +
       '<h2 data-kui="fade-up split:chars"><em>  </em></h2>'
@@ -267,6 +284,13 @@ describe('split: text targets', () => {
       const before = animator.derivedOf(host)
       expect(before).toHaveLength(4)
       expect(animator.stateOf(host)?.status).toBe('ready')
+      for (const piece of before) {
+        Object.defineProperty(piece, 'getAnimations', { value: () => [{
+          animationName: 'kui-in-up',
+          effect: { getComputedTiming: () => ({ endTime: 900 }) },
+          finished: Promise.resolve(),
+        }] })
+      }
       notify.forEach((enter) => enter())
       // The split group and the unmarked host effect both observe the same element.
       expect(animator.stateOf(host)?.status).toBe('running')
@@ -280,6 +304,53 @@ describe('split: text targets', () => {
       expect(after[0]).not.toBe(before[0])
       expect(after.map((piece) => piece.style.getPropertyValue('--kui-i'))).toEqual(['0', '1', '2', '3'])
       expect(host.querySelector<HTMLElement>('.kui-split-decorative')!.style.getPropertyValue('--kui-stagger')).toBe('32ms')
+      expect(after.every((piece) => piece.style.animationPlayState === 'running')).toBe(true)
+    } finally {
+      animator.destroy()
+      vi.useRealTimers()
+      visible.mockRestore()
+    }
+  })
+
+  it('waits for every split piece to start and complete its finite track before replaying its loops', async () => {
+    const visible = vi.spyOn(document, 'hidden', 'get').mockReturnValue(false)
+    vi.useFakeTimers()
+    const { animator } = build('<h2 id="host" data-kui="tween-from opacity:0 split:words on:manual every:2s, bob split:words repeat:infinite">One two</h2>')
+    try {
+      const host = document.getElementById('host')!
+      const before = animator.derivedOf(host)
+      expect(before).toHaveLength(2)
+      const finished: Array<() => void> = []
+      for (const piece of before) {
+        const tracks = [{
+          animationName: 'kui-tween-from-opacity',
+          effect: { getComputedTiming: () => ({ endTime: 900 }) },
+          finished: new Promise<void>((resolve) => { finished.push(resolve) }),
+        }, {
+          animationName: 'kui-bob',
+          effect: { getComputedTiming: () => ({ endTime: Infinity }) },
+          finished: new Promise<void>(() => {}),
+        }]
+        Object.defineProperty(piece, 'getAnimations', { value: () => tracks })
+      }
+
+      animator.activate(before[0]!)
+      finished[0]!()
+      await vi.advanceTimersByTimeAsync(2000)
+      expectOrder(animator.derivedOf(host), ...before)
+      expect(animator.stateOf(before[1]!)?.status).toBe('ready')
+
+      animator.activate(before[1]!)
+      await vi.advanceTimersByTimeAsync(2000)
+      expectOrder(animator.derivedOf(host), ...before)
+
+      finished[1]!()
+      await vi.advanceTimersByTimeAsync(0)
+      expect(animator.stateOf(host)?.status).toBe('running')
+      await vi.advanceTimersByTimeAsync(2000)
+      const after = animator.derivedOf(host) as HTMLElement[]
+      expect(after).toHaveLength(2)
+      expect(before.every((piece) => !piece.isConnected)).toBe(true)
       expect(after.every((piece) => piece.style.animationPlayState === 'running')).toBe(true)
     } finally {
       animator.destroy()

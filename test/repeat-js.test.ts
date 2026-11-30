@@ -83,6 +83,18 @@ const flushFrame = (): void => {
 }
 
 describe('repeatedInstance', () => {
+  it('only exposes cadence completion for repeats that can finish', () => {
+    const setupOnly = Object.assign(fakeInner(), { setupOnly: true as const })
+    expect(repeatedInstance(setupOnly, '2', win).cadenceFinished).toBeNull()
+    expect(repeatedInstance(fakeInner(), 'infinite', win).cadenceFinished).toBeNull()
+
+    const singleRun = repeatedInstance(fakeInner(false), 'infinite', win)
+    expect(singleRun.cadenceFinished).toBe(singleRun.finished)
+
+    const finite = repeatedInstance(fakeInner(), '2', win)
+    expect(finite.cadenceFinished).toBe(finite.finished)
+  })
+
   it('runs the setup repeat:3 times and resolves once after the third', async () => {
     const inner = fakeInner()
     const outer = repeatedInstance(inner, '3', win)

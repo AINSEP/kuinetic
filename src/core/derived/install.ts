@@ -100,6 +100,20 @@ function groupConfigFor(
   return config
 }
 
+function createLiveGroup(
+  port: AnimatorPort,
+  context: DerivedInstallContext,
+  target: CompiledTarget,
+  cache: Map<CompiledTarget, ElementConfig>,
+): LiveTargetGroup {
+  return {
+    target,
+    config: groupConfigFor(port, context, target, cache),
+    gateOwner: groupGateOwner(port, context, target),
+    members: [],
+  }
+}
+
 interface GroupResolution {
   live: LiveTargetGroup[]
   resolved: ResolvedGroup[]
@@ -142,12 +156,7 @@ function resolveGroups(
     const matches = marks ?? (target.split ? pieces : port.resolveGroupMatches(context.host, target))
     if (matches.length === 0) unmatched.push(target.selector)
     resolved.push({ target, matches })
-    live.push({
-      target,
-      config: groupConfigFor(port, context, target, cache),
-      gateOwner: groupGateOwner(port, context, target),
-      members: [],
-    })
+    live.push(createLiveGroup(port, context, target, cache))
   }
   return { live, resolved, unmatched, generated: [...mounted.values()].flat() }
 }
@@ -312,12 +321,7 @@ function armSplitGroup(
   const state = port.stateOf(host)
   stage.onReady?.((cells) => {
     if (port.stateOf(host) !== state || host.getRootNode() !== root) return
-    const group: LiveTargetGroup = {
-      target,
-      config: groupConfigFor(port, context, target, cache),
-      gateOwner: groupGateOwner(port, context, target),
-      members: [],
-    }
+    const group = createLiveGroup(port, context, target, cache)
     port.book.groups.get(host)!.push(group)
     const claims = claimMatches(port, host, [{ target, matches: cells }])
     installDerivedMatches(port, context, claims, cache)
@@ -609,7 +613,6 @@ export function restageTargets(port: AnimatorPort, host: Element): void {
       : undefined
     const styleOf = (el: Element): StyleLedger =>
       el === host || el === splitLayer ? hostState.ledgers.style(el) : port.stateOf(el)!.ledgers.style(el)
-    if (splitLayer) styleOf(splitLayer).set('--kui-stagger', '0ms')
     indexTargetGroup({
       host,
       matches: group.members,

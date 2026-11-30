@@ -471,6 +471,9 @@ Omit `values:` to animate authored shapes.
 > `icon-morph` / `blob-morph` use primitive 16 (arbitrary path interpolation). The named
 > icon pairs are precomputed matched-point-count morphs — cheap and exact.
 
+The first hover or focus starts the interactive morph, including with `on:hover`. Path data can
+mix `M/L/H/V/C/Z` commands. Unsupported commands warn and leave the path unchanged.
+
 Write `icon-morph to:#rounded` or `blob-morph to:#rounded` to reference another SVG
 `<path id="rounded" d="…">` in the same document or shadow root. For a self-contained example,
 put it in the same SVG's `<defs>`. The animated path keeps its starting `d` and snapshots

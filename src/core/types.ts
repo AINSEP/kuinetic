@@ -428,6 +428,8 @@ export interface EffectInstance {
   reverse?(): void
   /** Resolves when the effect completes. Resolves — never rejects — on cancel. */
   readonly finished: Promise<void>
+  /** Cadence-only completion for this run. `null` means no finite work, omitted uses `finished`. */
+  readonly cadenceFinished?: Promise<void> | null
   /**
    * Whether this effect has no end — a pin, a scroll progress track, a media scrub.
    *
