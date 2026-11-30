@@ -8,7 +8,7 @@ A composition of several of these names can itself be given a name, with no buil
 `data-kui-define` — see [Architecture §3.3](?doc=design#33-named-bundles-data-kui-define). Those
 names are yours and are not listed here.
 
-**Counts:** **316** named effects, **49 primitive families** — the table below enumerates all 49,
+**Counts:** **317** named effects, **49 primitive families** — the table below enumerates all 49,
 so this is a count rather than a floor. Note that 48 names come from a
 single family (the entrance/exit matrix), so name count is not work count. The families below are
 the architectural grouping, not registry ids — the registry holds more entries than that, because a
@@ -514,7 +514,7 @@ Primitive 20, plus 15 and 26.
 
 ---
 
-## G. Media & images — 24 names
+## G. Media & images — 25 names
 
 Primitives 5, 6, 7, 4, 30, 31.
 
@@ -522,7 +522,10 @@ Primitives 5, 6, 7, 4, 30, 31.
 `mask-reveal` · `curtain-reveal` · `ken-burns` · `ken-burns-out` · `blur-up` ·
 `duotone-hover` · `grayscale-hover` · `saturate-hover` · `image-parallax-frame` ·
 `before-after-wipe` · `lightbox-open` · `slat-assemble` · `bg` · `background` ·
-`video-backdrop` · `video-hero` · `image-flight` · `line-boil`
+`video-backdrop` · `video-hero` · `image-flight` · `line-boil` · `video`
+
+> Add `data-kui="video"` to a muted video to play it only while visible and active.
+> On a slideshow, `media:active` opts its muted slide videos in without tagging each clip.
 
 > **Measured image flight:** put a button inside an authored `data-kui-flight-source` wrapper
 > holding its product image, with `data-kui="image-flight image:img destination:#basket lift:60px on:click"`.
@@ -2255,7 +2258,7 @@ need to track.
 | D Text & typography | 27 |
 | E SVG & icons | 18 |
 | F Numbers & data viz | 14 |
-| G Media & images | 24 |
+| G Media & images | 25 |
 | H Layout & FLIP | 9 |
 | I Hover & pointer | 37 |
 | J Ambient backgrounds | 15 |
@@ -2270,7 +2273,7 @@ need to track.
 | S Materials | 1 |
 | T Showcase | 13 |
 | Generic tween | 2 |
-| **Total shipped** | **316** |
+| **Total shipped** | **317** |
 | Documented but not yet shipped | 3 |
 
 Registry renderer split: **165 `css-keyframes`** · **151 `javascript`** (including setup-only widgets).
