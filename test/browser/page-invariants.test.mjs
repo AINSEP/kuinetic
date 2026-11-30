@@ -311,14 +311,23 @@ async function measureHeroTitle(page) {
   })
 }
 
-/** Read the reel's live progress (custom property on the `horizontal-scroll` host) and its track's x translation. */
+/** Read the reel's live progress, translation, and the geometry that determines its travel. */
 async function readReel(page) {
   return page.evaluate(() => {
     const host = document.querySelector('#reel-track')
     const track = host.querySelector('.track')
-    const translate = getComputedStyle(track).translate
-    const x = translate === 'none' ? 0 : Number.parseFloat(translate.split(' ')[0])
-    return { progress: Number.parseFloat(host.style.getPropertyValue('--kui-progress') || '0'), x: Number.isFinite(x) ? x : 0 }
+    const computedTranslate = getComputedStyle(track).translate
+    const x = computedTranslate === 'none' ? 0 : Number.parseFloat(computedTranslate.split(' ')[0])
+    return {
+      progress: Number.parseFloat(host.style.getPropertyValue('--kui-progress') || '0'),
+      x: Number.isFinite(x) ? x : 0,
+      scrollWidth: track.scrollWidth,
+      clientWidth: track.clientWidth,
+      offsetWidth: track.offsetWidth,
+      hostClientWidth: host.clientWidth,
+      inlineTranslate: track.style.translate,
+      computedTranslate,
+    }
   })
 }
 
@@ -352,11 +361,19 @@ async function checkReel(page, record) {
   const advanced = middle.progress - before.progress >= 0.2
   const slid = before.x - middle.x >= 40
   const keptGoing = late.progress > middle.progress
+  const samples = [before, middle, late]
+  const proportional = samples.every(({ x, progress, offsetWidth, hostClientWidth }) =>
+    Math.abs(x + progress * Math.max(0, offsetWidth - hostClientWidth)) < 2,
+  )
   await record(
     'reel progress advances and the track slides as the page scrolls through it',
-    landed && advanced && slid && keptGoing,
+    landed && advanced && slid && keptGoing && proportional,
     `progress ${before.progress.toFixed(2)} -> ${middle.progress.toFixed(2)} -> ${late.progress.toFixed(2)}, ` +
       `track x ${Math.round(before.x)} -> ${Math.round(middle.x)} -> ${Math.round(late.x)}px, ` +
+      `samples [row scrollWidth/clientWidth/offsetWidth, host clientWidth, inline/computed translate]: ` +
+      samples.map(({ scrollWidth, clientWidth, offsetWidth, hostClientWidth, inlineTranslate, computedTranslate }) =>
+        `[${scrollWidth}/${clientWidth}/${offsetWidth}, ${hostClientWidth}, "${inlineTranslate}"/"${computedTranslate}"]`,
+      ).join(' -> ') + ', ' +
       `middle sample landed at ${Math.round(middle.landing.landed)} (asked ${Math.round(middle.landing.asked)}, max ${Math.round(middle.landing.max)})`,
   )
 }

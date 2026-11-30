@@ -5,15 +5,10 @@ import { createChecker, createFrameRecorder } from '../../scripts/browser-harnes
  * The pinned-track `horizontal-scroll` variant must actually translate the track, not just
  * publish `--kui-progress`.
  *
- * Root cause (docs/live-testing-backlog.md D4): `trackTravel`'s "auto" measurement computed
- * `node.scrollWidth - node.clientWidth` on the track itself. That is only non-zero when the track
- * has its own fixed width narrower than its content — the nested-scroller pattern already covered
- * by `scroll-nested.test.mjs`. `demo/showcase/scroll.html`'s pinned-track pattern instead gives the
- * track `width: max-content` and lets a separate `overflow: hidden` `.track-viewport` do the
- * clipping, so the track's own box always exactly fits its content and that subtraction was
- * permanently zero — `--kui-progress` ticked up correctly while `translate` sat frozen at `0px`.
- * This fixture mirrors that exact structure; `scroll-nested.test.mjs` covers the other one and is
- * untouched by this fix.
+ * The bare row is sized to its content without self-overflow, so it falls back to measuring
+ * against the clipping parent. `scroll-nested.test.mjs` covers the self-clipping bare pattern.
+ * The managed max-content row has 4px of descendant overflow that used to win over the real
+ * measurement. Auto travel must use the row's layout width minus its clipping host's width.
  */
 export const name = 'horizontal-track-pinned'
 
@@ -31,13 +26,14 @@ function translateX(computedTranslate) {
   return Number.parseFloat(computedTranslate.split(' ')[0] ?? 'NaN')
 }
 
-async function scrollAndRead(page, y) {
+async function scrollAndRead(page, y, selector = '.track-viewport .track') {
   await page.evaluate((sy) => window.scrollTo(0, sy), y)
   await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(resolve)))
   await page.waitForTimeout(30)
-  return page.$eval('.track', (el) => ({
+  return page.$eval(selector, (el) => ({
     translate: getComputedStyle(el).translate,
-    progress: Number.parseFloat(el.style.getPropertyValue('--kui-progress')),
+    progress: Number.parseFloat(el.closest('[data-kui]').style.getPropertyValue('--kui-progress')),
+    selfOverflow: el.scrollWidth - el.clientWidth,
   }))
 }
 
@@ -76,6 +72,25 @@ export async function run({ browser, ARTIFACT_DIR }) {
     'translate at each sampled point is proportional to its own progress reading',
     Math.abs(translateX(midway.translate) - -midway.progress * EXPECTED_TRAVEL_PX) < 5,
     `translate=${midway.translate}, progress=${midway.progress}, expected≈${-midway.progress * EXPECTED_TRAVEL_PX}px`,
+  )
+
+  const managedTop = await page.$eval('#managed-track', (el) => el.getBoundingClientRect().top + window.scrollY)
+  const managedDistance = 2.5 * 700 // 250vh at the fixture's 700px-tall viewport
+  const managedTravel = TRACK_CONTENT_WIDTH - 700 // The managed host is 700px wide.
+  const managedMidway = await scrollAndRead(page, managedTop + managedDistance / 2, '#managed-track .track')
+  const managedEnd = await scrollAndRead(page, managedTop + managedDistance, '#managed-track .track')
+  check(
+    'managed row has 4px of descendant overflow',
+    managedMidway.selfOverflow === 4,
+    `scrollWidth - clientWidth=${managedMidway.selfOverflow}px`,
+  )
+  check(
+    'managed translate at mid and full progress uses the row width minus the host width',
+    Math.abs(managedMidway.progress - 0.5) < 0.01 && Math.abs(managedEnd.progress - 1) < 0.01 &&
+      Math.abs(translateX(managedMidway.translate) + managedTravel / 2) < 1 &&
+      Math.abs(translateX(managedEnd.translate) + managedTravel) < 1,
+    `midway=${managedMidway.translate} at ${managedMidway.progress} (expected ${-managedTravel / 2}px), ` +
+      `end=${managedEnd.translate} at ${managedEnd.progress} (expected ${-managedTravel}px)`,
   )
 
   await context.close()

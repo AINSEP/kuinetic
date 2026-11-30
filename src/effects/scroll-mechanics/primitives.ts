@@ -381,7 +381,11 @@ function prepareManagedTrack(
   rail.set('width', 'max-content')
 
   const authored = params.text('travel', 'auto')
-  const travel = createMeasureCache(() => trackTravel(track, authored, track.ownerDocument))
+  const travel = createMeasureCache(() =>
+    authored && authored !== 'auto'
+      ? toPixels(authored, ABSOLUTE_BASIS, 0)
+      : Math.max(0, track.offsetWidth - host.clientWidth),
+  )
   /*
    * Read progress from the spacer, not from the containing block.
    *
@@ -421,17 +425,13 @@ function prepareManagedTrack(
 }
 
 /**
- * How far a horizontal track must move: its overflow past the viewport, unless overridden.
+ * How far a bare horizontal track must move, unless overridden.
  *
- * "The viewport" is ambiguous by construction, because a pinned track is used two different ways.
- * Give the track itself a fixed width narrower than its content (the nested-scroller pattern) and
- * it clips its own children, so `scrollWidth - clientWidth` already measures the overflow. Size it
- * to its content instead — `width: max-content`, the natural choice when a separate `overflow:
- * hidden`/`clip` ancestor does the visual clipping, as in `demo/showcase/scroll.html`'s
- * `.track-viewport` — and the track's own box always exactly fits its content, so that same
- * subtraction is permanently zero: there is nothing for the track to overflow relative to itself.
- * Falling back to the parent's width only when self-overflow reads zero handles both without
- * requiring a particular ancestor structure.
+ * The bare track may be its own clipping box, as in a nested scroller, so prefer positive
+ * `scrollWidth - clientWidth`. If it has no self-overflow, fall back to the parent's width.
+ * A managed track instead knows its clipping host and measures the row's layout width (including
+ * padding) against that host. Descendant overflow can extend beyond a max-content row without
+ * changing its layout width.
  *
  * @complexity O(1) time and space.
  * @overallScore 100

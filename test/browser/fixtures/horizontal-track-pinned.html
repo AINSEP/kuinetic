@@ -17,9 +17,9 @@
       /*
        * Mirrors demo/showcase/scroll.html's .track-stage/.track-viewport/.track structure — the
        * pinned-container pattern, distinct from test/browser/fixtures/scroll-nested.html's
-       * `overflow: auto` variant. `.track-viewport` clips; `.track` sizes to its own content via
-       * `width: max-content`, so it never overflows itself — that is exactly what made the "auto"
-       * travel calculation read zero. See docs/live-testing-backlog.md D4.
+       * `overflow: auto` variant. The bare row has no self-overflow, so auto travel falls back to
+       * the clipping parent's width. The managed row below has a 4px overhang that must not set
+       * its travel distance.
        */
       .track-stage {
         height: 300vh;
@@ -32,11 +32,26 @@
         align-content: center;
         overflow: hidden;
       }
-      .track {
+      .track-viewport .track {
         display: flex;
-        gap: 24px;
         width: max-content;
+      }
+      .track {
+        gap: 24px;
         padding: 0 64px;
+      }
+      #managed-track {
+        width: 700px;
+      }
+      #managed-track .track {
+        position: relative;
+      }
+      #managed-track .overhang {
+        position: absolute;
+        top: 0;
+        left: 100%;
+        width: 4px;
+        height: 1px;
       }
       .panel {
         width: 380px;
@@ -62,6 +77,19 @@
       </div>
     </div>
     <div style="height: 100vh"></div>
+
+    <section>
+      <div id="managed-track" data-kui="horizontal-scroll distance:250vh target:.track">
+        <div class="track">
+          <div class="panel">1</div>
+          <div class="panel">2</div>
+          <div class="panel">3</div>
+          <div class="panel">4</div>
+          <div class="panel">5</div>
+          <span class="overhang"></span>
+        </div>
+      </div>
+    </section>
 
     <script src="../../../demo/kuinetic.js"></script>
     <script>
