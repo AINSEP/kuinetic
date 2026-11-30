@@ -187,7 +187,6 @@
   }
   .motion-pause:hover { border-color: var(--fg); }
   .motion-pause[aria-pressed='true'] { background: var(--fg); color: var(--bg); border-color: var(--fg); }
-  .motion-pause svg { width: 12px; height: 12px; fill: currentColor; }
 </style>
 </head>
 <body>
@@ -303,7 +302,7 @@
         <div class="section-head">
           <h2 data-kui="fade-up on:enter">Typing</h2>
         </div>
-        <div class="matrix-group">
+        <div class="matrix-group" data-kui="pause-scope pause:#typing-pause">
           <p class="matrix-group-label">Typing — 4</p>
           <div class="demo-grid" data-kui="cascade:90ms">
             <figure class="demo-card demo-card-text" data-show-code>
@@ -323,7 +322,7 @@
               <figcaption>data-kui="typewriter rhythm:natural step:65ms loop:true on:load"</figcaption>
             </figure>
           </div>
-          <button type="button" class="motion-pause" id="typing-pause" aria-pressed="false"><svg viewBox="0 0 12 12" aria-hidden="true"><rect x="2" y="1" width="3" height="10" rx="1" /><rect x="7" y="1" width="3" height="10" rx="1" /></svg><span>Pause</span></button>
+          <button type="button" class="motion-pause" id="typing-pause"></button>
         </div>
       </section>
 
@@ -402,13 +401,13 @@
               <figcaption>data-kui="draw-underline 900ms on:enter"</figcaption>
             </figure>
             <figure class="demo-card demo-card-text demo-card-text-wide" data-show-code>
-              <div class="stage-wrap">
+              <div class="stage-wrap" data-kui="pause-scope pause:#curve-pause">
                 <div class="curve-line" data-kui="text-path curve:'M0 120 Q200 -30 400 120' 10s loop:true">Letters follow the line</div>
               </div>
               <figcaption>data-kui="text-path curve:'M0 120 Q200 -30 400 120' 10s loop:true"</figcaption>
             </figure>
           </div>
-          <button type="button" class="motion-pause" id="curve-pause" aria-pressed="false"><svg viewBox="0 0 12 12" aria-hidden="true"><rect x="2" y="1" width="3" height="10" rx="1" /><rect x="7" y="1" width="3" height="10" rx="1" /></svg><span>Pause</span></button>
+          <button type="button" class="motion-pause" id="curve-pause"></button>
         </div>
       </section>
 
@@ -532,32 +531,6 @@
       document.querySelectorAll('.swap-label').forEach(button => button.addEventListener('click', () => {
         if (window.matchMedia('(hover: none)').matches) button.toggleAttribute('data-swapped')
       }))
-
-      function wirePause(button, setPaused) {
-        button.addEventListener('click', () => {
-          const paused = button.getAttribute('aria-pressed') !== 'true'
-          button.setAttribute('aria-pressed', String(paused))
-          button.querySelector('span').textContent = paused ? 'Play' : 'Pause'
-          setPaused(paused)
-        })
-      }
-
-      // Typing is JavaScript, so control() has no playhead to hold. Dropping the attribute settles
-      // each loop on its full text, and writing it back starts the loop again (`observe: true`).
-      const loops = new Map()
-      document.querySelectorAll('[data-od-id="typing"] :is([data-kui~="typewriter-loop"], [data-kui~="loop:true"], [data-kui~="erase:scatter"])')
-        .forEach(el => loops.set(el, el.getAttribute('data-kui')))
-      wirePause(document.getElementById('typing-pause'), paused => loops.forEach((spec, el) => {
-        if (paused) el.removeAttribute('data-kui')
-        else el.setAttribute('data-kui', spec)
-      }))
-
-      // text-path's timer is a native SVG animation, so the SVG's own clock holds it.
-      wirePause(document.getElementById('curve-pause'), paused => {
-        const curve = document.querySelector('.curve-line > svg')
-        if (paused) curve?.pauseAnimations()
-        else curve?.unpauseAnimations()
-      })
     })()
   </script>
   <script src="./replay.js"></script>

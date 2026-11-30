@@ -3,6 +3,7 @@ import { effectDurationMs } from '../../core/js-params.js'
 import { continuousSetup } from '../../core/instances.js'
 import type { SetupResult } from '../../core/instances.js'
 import { createMorph } from '../../core/path-morph.js'
+import { isPausedByScope, watchPauseScope } from '../../core/pause-scope.js'
 import { timeScaleOf } from '../../core/time-scale.js'
 import type { EffectParams } from '../../core/types.js'
 import { resolveEasing } from '../catalog/numbers-shared.js'
@@ -87,12 +88,14 @@ export function prepareMorphLoop(path: Element, params: EffectParams, ctx: Prepa
   const visibility = (): void => {
     cancelAnimationFrame(frame)
     previous = performance.now()
-    if (!ctx.doc.hidden) frame = requestAnimationFrame(step)
+    if (!ctx.doc.hidden && !isPausedByScope(path)) frame = requestAnimationFrame(step)
   }
   ctx.doc.addEventListener('visibilitychange', visibility)
+  const unwatch = watchPauseScope(path, ctx.doc, visibility)
   visibility()
   return continuousSetup(() => {
     cancelAnimationFrame(frame)
+    unwatch()
     color?.cancel()
     ctx.doc.removeEventListener('visibilitychange', visibility)
     path.setAttribute('d', start)

@@ -6,11 +6,12 @@ import type { AttributeLedger } from '../../core/owned-styles.js'
 import type { Registry } from '../../core/registry.js'
 import { announcePauseScope, PAUSE_SCOPE_ATTR } from '../../core/pause-scope.js'
 import { attributeChannel } from '../../core/types.js'
-import type { EffectParams, ParameterSchema, Preset, Primitive } from '../../core/types.js'
+import type { Cleanup, EffectParams, ParameterSchema, Preset, Primitive } from '../../core/types.js'
 import { PAUSE_PARAM } from '../auto-motion.js'
 import { bindControl, delegateControls } from '../step-index.js'
 import { queryControls, resolveTarget } from '../../core/target.js'
 import { withTimingContract } from '../shared.js'
+import { captureChildren } from './subtree-capture.js'
 
 const pauseScopeParams: ParameterSchema = {
   pause: PAUSE_PARAM,
@@ -34,10 +35,35 @@ function isScriptAnimation(animation: Animation): boolean {
   return !('animationName' in animation) && !('transitionProperty' in animation)
 }
 
+const scriptHolds = new WeakMap<Animation, number>()
+
+function holdScripts(el: Element, doc: Document, held: Set<Animation>): void {
+  for (const animation of animationsOf(el)) {
+    // Scroll- and view-timeline animations follow scroll position, not the document clock.
+    if (animation.timeline !== doc.timeline || !isScriptAnimation(animation)) continue
+    const count = scriptHolds.get(animation) ?? 0
+    if (!count && animation.playState !== 'running') continue
+    if (!count) animation.pause()
+    scriptHolds.set(animation, count + 1)
+    held.add(animation)
+  }
+}
+
+function releaseScripts(held: Set<Animation>): void {
+  for (const animation of held) {
+    const count = scriptHolds.get(animation)!
+    if (count > 1) { scriptHolds.set(animation, count - 1); continue }
+    scriptHolds.delete(animation)
+    // Playing an animation that finished or was cancelled meanwhile would restart it.
+    if (animation.playState === 'paused') animation.play()
+  }
+  held.clear()
+}
+
 function preparePauseScope(el: Element, params: EffectParams, ctx: PrepareContext): SetupResult {
   const doc = ctx.doc
   const attrs = createAttributeLedger(el)
-  const controlLedgers = new Map<Element, AttributeLedger>()
+  const controls = new Map<Element, { attrs: AttributeLedger; restore: Cleanup }>()
   const held = new Set<Animation>()
   const selector = resolveTarget(params.text('pause'), ctx, 'pause-scope pause')
   let paused = params.is('paused', 'true')
@@ -45,34 +71,20 @@ function preparePauseScope(el: Element, params: EffectParams, ctx: PrepareContex
   const reflectControls = (): void => {
     if (!selector) return
     for (const node of queryControls(el, ctx, selector)) {
-      const ledger = controlLedgers.get(node) ?? createAttributeLedger(node)
-      controlLedgers.set(node, ledger)
-      ledger.set('aria-pressed', String(paused))
+      const control = controls.get(node) ?? { attrs: createAttributeLedger(node), restore: captureChildren(node) }
+      controls.set(node, control)
+      control.attrs.set('aria-pressed', String(paused))
+      control.attrs.set('aria-label', 'Pause motion')
+      node.textContent = paused ? 'Play' : 'Pause'
     }
-  }
-  const holdScripts = (): void => {
-    for (const animation of animationsOf(el)) {
-      // Scroll- and view-timeline animations follow scroll position; pausing one would detach it.
-      if (animation.timeline !== doc.timeline || !isScriptAnimation(animation)) continue
-      if (animation.playState !== 'running') continue
-      animation.pause()
-      held.add(animation)
-    }
-  }
-  const releaseScripts = (): void => {
-    for (const animation of held) {
-      // Skipped if something else finished or cancelled it meanwhile; play() on those would restart.
-      if (animation.playState === 'paused') animation.play()
-    }
-    held.clear()
   }
   const apply = (): void => {
     if (paused) {
       attrs.set(PAUSE_SCOPE_ATTR, '')
-      holdScripts()
+      holdScripts(el, doc, held)
     } else {
       attrs.remove(PAUSE_SCOPE_ATTR)
-      releaseScripts()
+      releaseScripts(held)
     }
     reflectControls()
     announcePauseScope(doc, el)
@@ -90,10 +102,12 @@ function preparePauseScope(el: Element, params: EffectParams, ctx: PrepareContex
     unbind()
     const wasPaused = paused
     paused = false
-    releaseScripts()
+    releaseScripts(held)
     attrs.restore()
-    for (const ledger of controlLedgers.values()) ledger.restore()
-    controlLedgers.clear()
+    for (const control of controls.values()) {
+      control.attrs.restore()
+      control.restore()
+    }
     if (wasPaused) announcePauseScope(doc, el)
   })
 }

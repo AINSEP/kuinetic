@@ -269,7 +269,6 @@
   }
   .motion-pause:hover { border-color: var(--fg); }
   .motion-pause[aria-pressed='true'] { background: var(--fg); color: var(--bg); border-color: var(--fg); }
-  .motion-pause svg { width: 12px; height: 12px; fill: currentColor; }
 
   @media (min-width: 560px) { .demo-card.is-wide { grid-column: span 2; } }
 </style>
@@ -779,7 +778,7 @@
           </div>
         </div>
 
-        <div class="matrix-group">
+        <div class="matrix-group" data-kui="pause-scope pause:#loops-pause">
           <p class="matrix-group-label">Loops</p>
           <div class="demo-grid" data-kui="cascade:90ms">
             <figure class="demo-card" data-show-code>
@@ -815,7 +814,7 @@
               <figcaption>data-kui="blob-morph loop:true to:'#loop-blob-tilt|#loop-blob-round'"</figcaption>
             </figure>
           </div>
-          <button type="button" class="motion-pause" id="loops-pause" aria-pressed="false"><svg viewBox="0 0 12 12" aria-hidden="true"><rect x="2" y="1" width="3" height="10" rx="1" /><rect x="7" y="1" width="3" height="10" rx="1" /></svg><span>Pause</span></button>
+          <button type="button" class="motion-pause" id="loops-pause"></button>
         </div>
       </section>
 
@@ -907,31 +906,6 @@
             button.setAttribute(attr, String(on))
             button.setAttribute('aria-label', play ? (on ? 'Pause' : 'Play') : (on ? 'Collapse' : 'Expand'))
           })
-        })
-
-        // These loops run for ever, so each set gets a pause button. JS loops have no playhead to
-        // hold, so pausing takes the attribute off and resuming puts it back.
-        function wirePause(button, setPaused) {
-          button.addEventListener('click', function () {
-            var paused = button.getAttribute('aria-pressed') !== 'true'
-            button.setAttribute('aria-pressed', String(paused))
-            button.querySelector('span').textContent = paused ? 'Play' : 'Pause'
-            setPaused(paused)
-          })
-        }
-        function holdAttribute(el, paused) {
-          if (paused) {
-            el.dataset.heldKui = el.getAttribute('data-kui')
-            el.removeAttribute('data-kui')
-          } else {
-            el.setAttribute('data-kui', el.dataset.heldKui)
-          }
-        }
-        wirePause(document.getElementById('loops-pause'), function (paused) {
-          var stroke = kui.control('.loop-stroke')
-          if (paused) stroke.pause()
-          else stroke.play()
-          document.querySelectorAll('.loop-morph').forEach(function (el) { holdAttribute(el, paused) })
         })
 
         on('btn-shake', 'click', function () {

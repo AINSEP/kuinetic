@@ -49,6 +49,7 @@ export async function run({ browser }) {
             await checkIndexHoists(page, collected, subjects, `${file} @ ${viewportName}`, check)
             await checkHeroTaps(page, `${file} @ ${viewportName}`, check)
           }
+          if (file === 'interactive.html') await checkPausedPathSwap(page, `${file} @ ${viewportName}`, check)
           const doubled = collected.kuiWarnings.filter((message) => /animator was created by hand/.test(message))
           check(
             `${file} @ ${viewportName}: exactly one animator (no "created by hand" warning)`,
@@ -64,6 +65,29 @@ export async function run({ browser }) {
     await close()
   }
   return results
+}
+
+async function checkPausedPathSwap(page, label, check) {
+  const pause = page.locator('#path-pause')
+  await pause.click()
+  await page.locator('button[data-path^="path-wave "]').click()
+  await page.waitForFunction(() => document.querySelector('#path-rider').getAttribute('data-kui-fx')?.split(' ').includes('path-wave'))
+  const held = await page.locator('#path-rider').evaluate(async (rider) => {
+    const animation = rider.getAnimations().find((item) => item.animationName === 'kui-motion-travel')
+    const frame = () => new Promise(resolve => requestAnimationFrame(resolve))
+    await frame()
+    const time = animation?.currentTime
+    await frame()
+    await frame()
+    return typeof time === 'number' && animation.playState === 'paused' && animation.currentTime === time
+  })
+  const pressed = await pause.getAttribute('aria-pressed')
+  const text = await pause.textContent()
+  await pause.click()
+  const running = await page.locator('#path-rider').evaluate((rider) =>
+    rider.getAnimations().some((item) => item.animationName === 'kui-motion-travel' && item.playState === 'running'))
+  check(`${label}: paused path stays paused after swap`, held && pressed === 'true' && text === 'Play' && running,
+    `held=${held}, pressed=${pressed}, button=${text}, resumed=${running}`)
 }
 
 /** Check 2. Runs in the page; returns plain data so the assertions stay out here. */

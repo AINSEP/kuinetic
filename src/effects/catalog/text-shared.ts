@@ -1,5 +1,6 @@
 import { ATTR } from '../../core/attrs.js'
 import { cssEasingValue } from '../../core/easing.js'
+import { isPausedByScope, watchPauseScope } from '../../core/pause-scope.js'
 import type { SplitStage } from '../../core/registry.js'
 import type { Reporter } from '../../core/reporter.js'
 import type {
@@ -266,6 +267,8 @@ export function splitRevealFinishMs(params: EffectParams, itemCount: number): nu
 }
 
 export interface StepRunOptions {
+  /** Host whose pause scope suspends the timer, when supplied. */
+  scope?: Element
   /** Milliseconds before the first tick. */
   delayMs: number
   /** Milliseconds between ticks. */
@@ -304,29 +307,59 @@ export function createStepRunner(win: Window, options: StepRunOptions): StepRun 
   })
   let interval: number | undefined
   let timeout: number | undefined
-  const nextDelay = options.nextDelay
+  let remaining = options.delayMs
+  let due = 0
+  let next = start
+  const { scope, stepMs, nextDelay, tick } = options
 
-  function stop(): void {
-    win.clearTimeout(start)
+  function clear(): void {
     win.clearTimeout(timeout)
     if (interval !== undefined) win.clearInterval(interval)
+    interval = undefined
+  }
+
+  function stop(): void {
+    clear()
+    unwatch?.()
     settle?.()
   }
 
-  const start = win.setTimeout(() => {
-    if (nextDelay) {
-      const tick = (): void => {
-        if (options.tick()) stop()
-        else timeout = win.setTimeout(tick, nextDelay())
-      }
-      timeout = win.setTimeout(tick, nextDelay())
+  function schedule(): void {
+    due = win.performance.now() + remaining
+    timeout = win.setTimeout(next, remaining)
+  }
+
+  function fixedTick(): void {
+    if (tick()) stop()
+    else startInterval()
+  }
+
+  function startInterval(): void {
+    due = win.performance.now() + stepMs
+    interval ??= win.setInterval(fixedTick, stepMs)
+  }
+
+  function start(): void {
+    if (!nextDelay) {
+      next = fixedTick
+      startInterval()
       return
     }
-    interval = win.setInterval(() => {
-      if (options.tick()) stop()
-    }, options.stepMs)
-  }, options.delayMs)
+    next = () => {
+      if (tick()) stop()
+      else { remaining = nextDelay(); schedule() }
+    }
+    remaining = nextDelay()
+    schedule()
+  }
 
+  const unwatch = scope && watchPauseScope(scope, scope.ownerDocument, paused => {
+    if (paused) {
+      remaining = Math.max(0, due - win.performance.now())
+      clear()
+    } else schedule()
+  })
+  if (!scope || !isPausedByScope(scope)) schedule()
   return { finished, stop }
 }
 
