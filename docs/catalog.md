@@ -472,8 +472,8 @@ Omit `values:` to animate authored shapes.
 > icon pairs are precomputed matched-point-count morphs — cheap and exact.
 
 Write `icon-morph to:#rounded` or `blob-morph to:#rounded` to reference another SVG
-`<path id="rounded" d="…">` in the same document or shadow root. Put it in the same SVG's
-`<defs>` for a self-contained example. The animated path keeps its starting `d` and snapshots
+`<path id="rounded" d="…">` in the same document or shadow root. For a self-contained example,
+put it in the same SVG's `<defs>`. The animated path keeps its starting `d` and snapshots
 only the destination's `d` at setup. Transforms, viewBox conversion, templates, and external
 URLs are not supported. A missing, self-referencing, non-path, or invalid destination warns
 and leaves the whole morph inert.

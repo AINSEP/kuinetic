@@ -320,15 +320,15 @@ function readBalancedBlock(source: string, start: number): string {
   return source.slice(start)
 }
 
-/** Keyframe block name → the CSS properties it declares. */
-const blocks = new Map<string, Set<string>>()
+/** Read from the actual @keyframes rule, not an earlier custom property with a matching name. */
+const blocks = new Map<string, { body: string; properties: Set<string> }>()
 for (const match of TWEEN_CSS.matchAll(/@keyframes\s+([\w-]+)\s*\{/g)) {
   const body = readBalancedBlock(TWEEN_CSS, match.index + match[0].length)
   const properties = new Set<string>()
   for (const [, property] of body.matchAll(/(?:^|[{;])\s*(-?[a-z][a-z-]*)\s*:/g)) {
     properties.add(property!)
   }
-  blocks.set(match[1]!, properties)
+  blocks.set(match[1]!, { body, properties })
 }
 
 /** The half-keyframe pair a plain two-point tween compiles to. */
@@ -350,7 +350,7 @@ const expectedBlocks = [...halfBlocks, ...waypointBlocks]
 describe('tween.css', () => {
   it.each(waypointBlocks.filter((name) => name.endsWith('-scale')))(
     '%s gives a scalar axis precedence over a uniform waypoint', (name) => {
-      const body = readBalancedBlock(TWEEN_CSS, TWEEN_CSS.indexOf('{', TWEEN_CSS.indexOf(name)) + 1)
+      const { body } = blocks.get(name)!
       expect(body).toContain('var(--kui-tween-scale-x-1, var(--kui-tween-scale-x, var(--kui-tween-scale-1,')
       expect(body).toContain('var(--kui-tween-scale-y-1, var(--kui-tween-scale-y, var(--kui-tween-scale-1,')
     },
@@ -358,7 +358,7 @@ describe('tween.css', () => {
 
   it.each(expectedBlocks)('%s reads every property in its vocabulary group', (name) => {
     const group = TWEEN_GROUP_ORDER.find((candidate) => name.endsWith(`-${candidate}`))!
-    const body = readBalancedBlock(TWEEN_CSS, TWEEN_CSS.indexOf('{', TWEEN_CSS.indexOf(name)) + 1)
+    const { body } = blocks.get(name)!
     const prefix = name.startsWith('kui-tween-from-') ? '--kui-tween-from-' : '--kui-tween-'
     for (const [key, entry] of Object.entries(TWEEN_PROPERTIES)) {
       if (entry.group === group) expect(body).toContain(`var(${prefix}${key},`)
@@ -367,7 +367,7 @@ describe('tween.css', () => {
 
   it.each(expectedBlocks)('%s applies its group easing to every outgoing segment', (name) => {
     const group = TWEEN_GROUP_ORDER.find((candidate) => name.endsWith(`-${candidate}`))!
-    const body = readBalancedBlock(TWEEN_CSS, TWEEN_CSS.indexOf('{', TWEEN_CSS.indexOf(name)) + 1)
+    const { body } = blocks.get(name)!
     const prefix = name.startsWith('kui-tween-from-') ? '--kui-tween-from-' : '--kui-tween-'
     for (const block of body.split('}')) {
       const [selector, step] = block.trim().split('{')
@@ -390,14 +390,14 @@ describe('tween.css', () => {
   it.each(expectedBlocks)('%s writes only properties on its own channel', (name) => {
     const group = TWEEN_GROUP_ORDER.find((candidate) => name.endsWith(`-${candidate}`))!
     const allowed = group === 'border-radius' ? ['border-radius'] : CHANNEL_PROPERTIES[TWEEN_GROUP_CHANNELS[group]] ?? []
-    expect([...blocks.get(name)!].filter((property) => property !== 'animation-timing-function' && !allowed.includes(property))).toEqual([])
+    expect([...blocks.get(name)!.properties].filter((property) => property !== 'animation-timing-function' && !allowed.includes(property))).toEqual([])
   })
 
   it.each(halfBlocks)('%s declares exactly one endpoint, so the other stays implicit', (name) => {
     // The half-keyframe is the feature: the browser builds the missing step from the element's own
     // computed style, which is what "from the element's current state" means with no JS at all.
     // Adding the other half would pin it to a fixed value and silently break that.
-    const body = readBalancedBlock(TWEEN_CSS, TWEEN_CSS.indexOf('{', TWEEN_CSS.indexOf(name)) + 1)
+    const { body } = blocks.get(name)!
     const wanted = name.includes('-to-') ? 'to' : 'from'
     const unwanted = wanted === 'to' ? 'from' : 'to'
     expect(new RegExp(`\\b${wanted}\\s*\\{`).test(body), `${name} declares ${wanted}`).toBe(true)
@@ -410,7 +410,7 @@ describe('tween.css', () => {
     // block rather than the same one with more steps: a list writes every state including the
     // first, so there is nothing left implicit and the block must run 0% to 100%.
     const count = Number(/keys(\d+)-/.exec(name)![1])
-    const body = readBalancedBlock(TWEEN_CSS, TWEEN_CSS.indexOf('{', TWEEN_CSS.indexOf(name)) + 1)
+    const { body } = blocks.get(name)!
     // Read line by line rather than with a regex: every step selector in a generated block is its
     // own line, and a percentage pattern scanned across a whole stylesheet is exactly the
     // backtracking shape `sonarjs/slow-regex` exists to refuse.
@@ -432,7 +432,7 @@ describe('tween.css', () => {
   it.each(waypointBlocks)('%s falls back through the plain property at every step', (name) => {
     // The broadcast rule. Without the inner `var(--kui-tween-<key>, …)` a key that wrote one value
     // beside a neighbour that wrote a list would snap to its identity on every step but the first.
-    const body = readBalancedBlock(TWEEN_CSS, TWEEN_CSS.indexOf('{', TWEEN_CSS.indexOf(name)) + 1)
+    const { body } = blocks.get(name)!
     for (const [, numbered] of body.matchAll(/var\(--kui-tween-([a-z-]+)-\d+,/g)) {
       expect(body).toContain(`var(--kui-tween-${numbered!},`)
     }

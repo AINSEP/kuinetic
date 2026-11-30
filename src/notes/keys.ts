@@ -10,6 +10,10 @@ export const KEY_NOTES: ParamNotes = {
     why: 'What starts it: scrolling into view, a hover, a click, or any event name.',
     whenOmitted: 'Each effect picks: most start in view, hover and drag ones are ready on load.',
   },
+  'data-kui.via': {
+    why: 'Which other elements can send the event that starts the effect.',
+    whenOmitted: 'The effect listens for events on its own element.',
+  },
   'data-kui.actions': {
     why: 'What to do each time it scrolls in, out, back in and back out.',
     whenOmitted: 'It plays on the way in and nothing else.',
@@ -17,6 +21,10 @@ export const KEY_NOTES: ParamNotes = {
   'data-kui.timeline': {
     why: 'Choose time, view or scroll, optionally followed by an axis and a CSS timeline name inside quotes.',
     whenOmitted: 'It plays over time, at its own speed.',
+  },
+  'data-kui.range': {
+    why: 'Where the effect starts and ends along a scroll or view timeline.',
+    whenOmitted: 'It uses the full timeline unless timeline sets a range.',
   },
   'data-kui.threshold': {
     why: 'How much of the element must be in view before it starts.',
@@ -58,6 +66,14 @@ export const KEY_NOTES: ParamNotes = {
     why: 'Start this step relative to the one before: with it, after it, or a time off.',
     whenOmitted: 'It starts at the same moment as the other steps.',
   },
+  'data-kui.split': {
+    why: 'Split text into characters or words, or slice an image into tiles that crop unless you set fit:stretch.',
+    whenOmitted: 'The step runs without splitting its subject into pieces.',
+  },
+  'data-kui.rows': {
+    why: 'How many rows of tiles to make when splitting an image.',
+    whenOmitted: 'Tiles are not generated without a row count.',
+  },
   'data-kui.above': {
     why: 'Only run this step when the screen is at least this wide.',
     whenOmitted: 'It runs at every screen width.',
@@ -77,6 +93,10 @@ export const KEY_NOTES: ParamNotes = {
   'data-kui.repeat': {
     why: 'How many times this step plays, or infinite to keep going.',
     whenOmitted: 'It plays once.',
+  },
+  'data-kui.repeat-delay': {
+    why: 'How long to hold the end of one play before starting the next.',
+    whenOmitted: 'The next play starts without a wait.',
   },
   'data-kui.yoyo': {
     why: 'Play every other repeat backwards, so it swings back and forth.',

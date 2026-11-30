@@ -256,10 +256,11 @@ describe('the zero-area trap', () => {
 describe('easing per property group', () => {
   it.each(['tween', 'tween-from'])('lets %s move and fade on different curves', (name) => {
     const compiled = plan(`${name} x:100 opacity:0 translate-ease:linear opacity-ease:back-out 800ms`)
+    const prefix = `--kui-${name}-`
     expect(compiled.vars).toMatchObject({
-      '--kui-tween-translate-ease': 'linear',
-      '--kui-tween-opacity-ease': 'var(--kui-ease-back-out, ease-out)',
-      '--kui-tween-translate-default-ease': `var(--kui-${name}-ease, ease-out)`,
+      [`${prefix}translate-ease`]: 'linear',
+      [`${prefix}opacity-ease`]: 'var(--kui-ease-back-out, ease-out)',
+      [`${prefix}translate-default-ease`]: `var(--kui-${name}-ease, ease-out)`,
     })
     expect(compiled.warnings).toEqual([])
     expect(compiled.keyframeNames).toHaveLength(2)

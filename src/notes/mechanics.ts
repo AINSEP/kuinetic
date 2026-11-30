@@ -6,6 +6,7 @@ import type { ParamNotes } from '../core/describe.js'
  * `rotate`, `skew`, `progress` primitives in `effects/catalog/core.ts`.
  */
 export const MECHANICS_NOTES: ParamNotes = {
+  'text-path.curve': 'The SVG path data that sets the curve for plain text to follow.',
   'text-path.from': 'The starting offset of the lettering along its SVG path.',
   'text-path.to': 'The ending offset, using the same unit as from.',
   'text-path.duration': 'How long timed lettering takes to travel along its path.',
@@ -125,13 +126,14 @@ export const MECHANICS_NOTES: ParamNotes = {
     why: 'The total length of the line, so it draws fully; match it to your shape.',
     whenOmitted: 'Assumes 100.',
   },
+  'shape-fill.outline': 'Set to true to keep a still outline behind the animated fill on an SVG path.',
 
   'path-morph.from': {
     why: 'The starting shape, as SVG path data.',
     whenOmitted: "Uses the path's own shape.",
   },
   'path-morph.to': {
-    why: 'SVG path data or an SVG path ID such as #rounded in the same document or shadow root. With loop enabled, a pipe-separated list can mix both forms.',
+    why: 'Use SVG path data or IDs like #rounded, with a pipe-separated list of either form when looping.',
     whenOmitted: 'Nothing to morph into: a warning, and the shape never changes.',
     required: true,
   },

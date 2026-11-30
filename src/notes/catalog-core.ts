@@ -44,6 +44,7 @@ export const CATALOG_CORE_NOTES: ParamNotes = {
 
   'feedback-burst.scale': 'How much the element swells at the peak of the pop.',
   'feedback-burst.distance': 'How far the confetti flies, as a size or a share of the element.',
+  'feedback-burst.origin': 'Start the confetti at the pointer or at the centre of the element.',
   'feedback-burst.fan': 'How wide the confetti spreads sideways; 0 is a narrow fountain.',
   'feedback-burst.size': 'How big each confetti speck is.',
   'feedback-burst.spill': 'How far past the element the confetti is allowed to show.',
@@ -67,6 +68,7 @@ export const CATALOG_CORE_NOTES: ParamNotes = {
   'feedback-pull.distance': 'How far the element is pulled down before it springs back.',
 
   'feedback-ripple.extent': 'How many times larger the ripple grows than the element.',
+  'feedback-ripple.origin': 'Start the ripple where the pointer clicks instead of at the centre.',
   'feedback-ripple.color': { why: 'Colour of the ripple disc.', whenOmitted: "Uses the element's own text colour." },
   'feedback-ripple.strength': 'How solid the ripple looks at its brightest, from 0 to 1.',
   'feedback-ripple.startScale': 'How big the ripple begins, as a share of the element.',

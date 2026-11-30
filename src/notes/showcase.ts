@@ -1,19 +1,25 @@
 import type { ParamNotes } from '../core/describe.js'
 
+const DECK_CONTROLS_NOTE = 'Which buttons to add: dots, arrows, both (auto), thumbnails, pause only, or none.'
+
 /**
  * `showcase/*` (compare, device-frame, hotspots, lightbox, scroll-story, slideshow, slow-mo) and
  * the step decks in `effects/carousel/*` and `effects/step-index.ts` (spatial-ring, spatial-stack,
  * step-progress).
  */
 export const SHOWCASE_NOTES: ParamNotes = {
+  'spatial-ring.controls': DECK_CONTROLS_NOTE,
+  'spatial-ring.copies': 'How many sets of the direct images to lay out around a full ring in the screen plane.',
   'spatial-ring.shape': 'Places cards on the usual ring, an outward vertical helix or a sphere.',
   'spatial-ring.drag-axis': 'Lets a drag also tumble a sphere vertically when set to both.',
   'spatial-ring.rise': 'The vertical distance between neighboring cards when shape is helix.',
   'spatial-ring.distance': 'How much scrolling moves the deck through one full cycle on a scroll timeline.',
   'spatial-ring.speed': 'Publishes signed movement speed in pixels per second when true.',
   'spatial-stack.distance': 'How much scrolling moves the deck through one full cycle on a scroll timeline.',
+  'spatial-stack.controls': DECK_CONTROLS_NOTE,
   'spatial-stack.speed': 'Publishes signed movement speed in pixels per second when true.',
   'spatial-row.copies': 'Adds inert image copies to fill a short row when set to auto.',
+  'spatial-row.controls': DECK_CONTROLS_NOTE,
   'spatial-row.release': 'Lets a dragged row coast freely instead of snapping when set to free.',
   'spatial-row.shape': 'Places the row flat or along a diagonal depth line.',
   'spatial-row.rise': 'The vertical distance per card stride along the line.',
@@ -51,6 +57,9 @@ export const SHOWCASE_NOTES: ParamNotes = {
     why: 'How rounded the corners of the screen inside the device are.',
     whenOmitted: 'The screen follows the outer corners, less the bezel, and is always at least a little rounded.',
   },
+
+  'youtube.id': { why: 'The 11-character YouTube video ID, not the whole link.', required: true },
+  'youtube.title': 'The video name read by screen readers on the poster, play button and player.',
 
   'hotspots.target': {
     why: 'Which elements are the notes, one marker each.',
@@ -257,6 +266,7 @@ export const SHOWCASE_NOTES: ParamNotes = {
   'spatial-stack.rest-rotate': 'Alternate resting card angles by stable card index using this angle.',
 
   'step-progress.duration': 'Passed to your slide styles; autoplay also waits this long after someone moves it.',
+  'step-progress.controls': DECK_CONTROLS_NOTE,
   'step-progress.delay': 'Passed to your slide styles to use as a start wait; the library adds no pause itself.',
   'step-progress.ease': 'Passed to your slide styles to use as their speed curve.',
   'step-progress.steps': {

@@ -2,6 +2,7 @@ import { continuousSetup, deferPrepare } from '../core/instances.js'
 import type { SetupResult } from '../core/instances.js'
 import { SUBTREE_CHANNEL } from '../core/types.js'
 import type { EffectParams, PrepareContext, Preset } from '../core/types.js'
+import { withTimingContract } from '../effects/shared.js'
 import { isYouTubeId } from './media-source.js'
 import { widgetPrimitive } from './shared.js'
 
@@ -67,7 +68,11 @@ export const YOUTUBE_PRIMITIVE = widgetPrimitive('youtube', {
     title: { type: 'text', default: 'YouTube video', cssProperty: '' },
   },
   perfClass: 'layout',
-}, deferPrepare(prepareYouTube))
+}, withTimingContract(
+  'youtube',
+  { because: 'the play button loads the video on click and the player owns its playback' },
+  deferPrepare(prepareYouTube),
+))
 
 export const YOUTUBE_PRESETS: Preset[] = [
   { name: 'youtube', primitive: 'youtube', requiresOwnSubtree: true },
