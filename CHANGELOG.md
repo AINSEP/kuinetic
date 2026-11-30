@@ -5,6 +5,8 @@ version numbers are assigned at release.
 
 ## [Unreleased]
 
+## [0.4.0] — 2026-11-29
+
 ### Removed
 
 - **`data-kui-timeline` and `ATTR.timeline`.** Move the timeline and its range into `data-kui`.
@@ -18,6 +20,23 @@ version numbers are assigned at release.
   `spread:`, or `order:` binds one shared gate on the host instead of independent gates.
 
 ### Added
+
+- **Library generates repeated markup from a parameter.** `split:chars|words` on any effect
+  (letters/words become targets, cascade runs across the whole element); `split:tiles cols: rows:`
+  (+ `fit:stretch`) cuts an image into a grid; fill icons take `outline:true`; `text-path curve:`
+  builds the SVG from plain text; empty `hamburger-to-x`/`plus-to-minus`/`play-to-pause` buttons
+  get their bars; `youtube id: title:` builds a click-to-play poster; `ripple`/`confetti-burst`
+  take `origin:pointer|center`; carousels accept bare `<img>`, generate `controls:` and fill
+  rings with `copies:`; chart effects draw from `values:`; `stacking-cards step:`.
+- **One attribute.** `via:#id` (remote trigger inside `data-kui`; remote activations replay),
+  `range:` for scroll timelines, `repeat-delay:` between repeats.
+- **Readable endpoints.** `to:` on parallax-scale / parallax-rotate (old `scale:`/`angle:` still
+  work), `to:#shape-id` for morphs, `travel:auto` and `pile:flat` on carousel stacks.
+- **Fixes.** Angles accept `var()`/`calc()`; nested tweens no longer inherit the outer tween's
+  axes; tween waypoints up to 8; selector targets rank across parents; nested cascades add up;
+  each step keeps its own cascade; same-property steps can hand off with `at:after`;
+  `role="button"` hosts activate on Enter/Space; `every:` is refused (with a warning) on
+  hover/click triggers; tiles start after the image loads.
 
 - **`carousel-warp` and `transition:warp`.** A slideshow step that jumps to hyperspace: star streaks
   burst out, the old slide flies past and the new one rushes in. Any slideshow can use it. Slideshows
