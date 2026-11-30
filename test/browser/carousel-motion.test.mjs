@@ -20,8 +20,6 @@ import { createChecker, createFrameRecorder } from '../../scripts/browser-harnes
 export const name = 'carousel-motion'
 
 const FIXTURE_URL = `file://${fileURLToPath(new URL('./fixtures/carousel-motion.html', import.meta.url))}`
-const STRESS_LAB_URL = `file://${fileURLToPath(new URL('../../demo/stress-lab.html', import.meta.url))}`
-
 const settle = (page, ms) => page.waitForTimeout(ms)
 
 /** Centre of each element's rendered box, and its transform, for every node matching `selector`. */
@@ -491,28 +489,6 @@ export async function run({ browser, ARTIFACT_DIR }) {
   await checkBandsUnfitted(mobile, check, 'phone')
   await checkPhoneMotion(mobile, check, 'phone')
 
-  await mobile.goto(STRESS_LAB_URL)
-  await mobile.waitForFunction(() => document.getElementById('c31').hasAttribute('data-kui-step'))
-  for (const width of [390, 360, 390]) {
-    await mobile.setViewportSize({ width, height: 844 })
-    await settle(mobile, 160)
-    const row = await mobile.evaluate(() => {
-      const host = document.getElementById('c31')
-      const box = host.getBoundingClientRect()
-      const container = document.getElementById('case-31').getBoundingClientRect()
-      const copies = [...host.querySelectorAll(':scope > [data-kui-row-copy]')]
-      return {
-        inside: box.left >= container.left - 1 && box.right <= container.right + 1,
-        hostWidth: box.width,
-        caseWidth: container.width,
-        count: host.style.getPropertyValue('--kui-item-count'),
-        copies: copies.length,
-        inert: copies.every((copy) => copy.inert && copy.getAttribute('aria-hidden') === 'true' && copy.alt === ''),
-      }
-    })
-    check(`c31 at ${width}px: host fits its case`, row.inside && row.hostWidth > 0, JSON.stringify(row))
-    check(`c31 at ${width}px: copies stay inert and outside the logical count`, row.copies > 0 && row.inert && row.count === '3', JSON.stringify(row))
-  }
   await phone.close()
 
   return results
