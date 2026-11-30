@@ -1,10 +1,12 @@
 // @vitest-environment jsdom
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { announcePauseScope } from '../src/core/pause-scope.js'
 import { autoplayInView, startPlayback } from '../src/effects/catalog/background-media.js'
 import type {
   AutoplayMode,
   BackgroundMediaOptions,
 } from '../src/effects/catalog/background-media.js'
+import { build } from './support/js-effect-harness.js'
 
 /**
  * jsdom implements no `IntersectionObserver`, so the real environment's branch is exercised by a
@@ -44,8 +46,8 @@ describe('autoplayInView', () => {
   }
 
   /** jsdom's `play()`/`pause()` are unimplemented, so both are stubbed and observed. */
-  function fakeVideo(): HTMLVideoElement & { plays: number; pauses: number } {
-    const video = document.createElement('video') as HTMLVideoElement & {
+  function fakeVideo(element = document.createElement('video')): HTMLVideoElement & { plays: number; pauses: number } {
+    const video = element as HTMLVideoElement & {
       plays: number
       pauses: number
     }
@@ -131,6 +133,174 @@ describe('autoplayInView', () => {
       FakeIntersectionObserver.instances.at(-1)!.callback([{ isIntersecting: true }])
       stop()
       expect(video.pauses).toBe(1)
+    })
+  })
+
+  describe('authored video playback', () => {
+    let animator: ReturnType<typeof build> | undefined
+
+    function mount(html: string) {
+      animator = build(html)
+      const videos = Array.from(document.querySelectorAll('video'), (element) => {
+        element.muted = element.defaultMuted
+        return fakeVideo(element)
+      })
+      animator.start()
+      return videos
+    }
+
+    function observerFor(video: HTMLVideoElement) {
+      return FakeIntersectionObserver.instances.find((observer) => observer.observed.includes(video))
+    }
+
+    function intersect(video: HTMLVideoElement, isIntersecting: boolean): void {
+      observerFor(video)!.callback([{ isIntersecting }])
+    }
+
+    afterEach(() => {
+      animator?.destroy()
+      animator = undefined
+      document.body.innerHTML = ''
+      vi.unstubAllGlobals()
+      vi.restoreAllMocks()
+    })
+
+    it('offscreen video never starts', () => {
+      withFakeObserver(() => {
+        const [managed, unmanaged, audible, copy, viewer] = mount(`
+          <video muted data-kui="parallax-scale from:0.2 to:1 timeline:view, video"></video>
+          <video muted></video>
+          <video data-kui="video"></video>
+          <div data-kui-ring-copy><video muted data-kui="video"></video></div>
+          <dialog class="kui-lightbox"><video muted data-kui="video"></video></dialog>
+          <div data-kui="video"></div>
+        `)
+        expect(observerFor(managed!)?.observed).toEqual([managed])
+        expect(managed!.getAttribute('data-kui-fx')).toBe('parallax-scale video')
+        for (const video of [unmanaged!, audible!, copy!, viewer!]) {
+          expect(observerFor(video)).toBeUndefined()
+        }
+        expect(managed!.plays).toBe(0)
+        observerFor(managed!)!.callback([])
+        intersect(managed!, false)
+        expect(managed!.plays).toBe(0)
+        intersect(managed!, true)
+        expect(managed!.plays).toBe(1)
+        intersect(managed!, false)
+        expect(managed!.pauses).toBe(1)
+      })
+      animator!.destroy()
+      const [unsupported] = mount('<video muted data-kui="video"></video>')
+      expect(observerFor(unsupported!)).toBeUndefined()
+      expect(unsupported!.plays).toBe(0)
+    })
+
+    it('only active visible slide plays', () => {
+      withFakeObserver(() => {
+        const [first, second] = mount(`
+          <section data-kui="carousel-slide media:active target:.slide" aria-label="Clips">
+            <div><div class="slide"><video muted data-kui="video"></video></div><video class="slide" muted></video></div>
+          </section>
+        `)
+        expect(FakeIntersectionObserver.instances.filter((observer) => observer.observed.includes(first!))).toHaveLength(1)
+        intersect(first!, true)
+        intersect(second!, true)
+        expect(second!.plays).toBe(0)
+        intersect(second!, false)
+        expect(first!.plays).toBe(1)
+        document.querySelector<HTMLButtonElement>('[aria-label="Next slide"]')!.click()
+        expect(first!.pauses).toBe(1)
+        expect(second!.plays).toBe(0)
+        intersect(first!, true)
+        intersect(second!, true)
+        expect(first!.plays).toBe(1)
+        expect(second!.plays).toBe(1)
+      })
+    })
+
+    it('user pause and reduced motion beat resume', () => {
+      const motion = Object.assign(new EventTarget(), { matches: false })
+      vi.stubGlobal('matchMedia', () => motion)
+      const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(false)
+      withFakeObserver(() => {
+        const [video] = mount(`
+          <section data-kui="carousel-fade media:active autoplay:4s hover:none" aria-label="Clips">
+            <ul><li><video muted></video></li><li>A still</li></ul>
+          </section>
+        `)
+        const host = document.querySelector('section')!
+        const pause = host.querySelector<HTMLButtonElement>('[aria-label="Pause slideshow"]')!
+        intersect(video!, true)
+        pause.click()
+        expect(video!.pauses).toBe(1)
+        motion.matches = true
+        motion.dispatchEvent(new Event('change'))
+        pause.click()
+        expect(video!.plays).toBe(1)
+        host.setAttribute('data-kui-paused', '')
+        announcePauseScope(document, host)
+        motion.matches = false
+        motion.dispatchEvent(new Event('change'))
+        expect(video!.plays).toBe(1)
+        hidden.mockReturnValue(true)
+        document.dispatchEvent(new Event('visibilitychange'))
+        host.removeAttribute('data-kui-paused')
+        announcePauseScope(document, host)
+        expect(video!.plays).toBe(1)
+        hidden.mockReturnValue(false)
+        document.dispatchEvent(new Event('visibilitychange'))
+        expect(video!.plays).toBe(2)
+        video!.muted = false
+        video!.dispatchEvent(new Event('volumechange'))
+        expect(video!.pauses).toBe(2)
+      })
+    })
+
+    it('hidden flip face cannot restart', async () => {
+      let toggle!: HTMLButtonElement
+      let front!: ReturnType<typeof fakeVideo>
+      let back!: ReturnType<typeof fakeVideo>
+      withFakeObserver(() => {
+        const videos = mount(`
+          <div data-kui="flip-card">
+            <div><video muted data-kui="video"></video></div>
+            <div><video muted data-kui="video"></video></div>
+          </div>
+        `)
+        front = videos[0]!
+        back = videos[1]!
+        toggle = document.querySelector<HTMLButtonElement>('.kui-flip-control')!
+        intersect(front, true)
+        intersect(back, true)
+      })
+      expect(front.plays).toBe(1)
+      expect(back.plays).toBe(0)
+      toggle.click()
+      await Promise.resolve()
+      expect(front.pauses).toBe(1)
+      expect(back.plays).toBe(1)
+      intersect(front, false)
+      intersect(front, true)
+      expect(front.plays).toBe(1)
+    })
+
+    it('teardown pauses pending playback', async () => {
+      let reject!: (reason: Error) => void
+      withFakeObserver(() => {
+        const [video] = mount('<video muted data-kui="video"></video>')
+        video!.play = vi.fn(() => new Promise<void>((_resolve, fail) => { reject = fail }))
+        intersect(video!, true)
+        intersect(video!, true)
+        expect(video!.play).toHaveBeenCalledTimes(1)
+        animator!.destroy()
+        animator = undefined
+        expect(video!.pause).toHaveBeenCalledTimes(1)
+        expect(observerFor(video!)?.disconnected).toBe(true)
+        intersect(video!, true)
+        expect(video!.play).toHaveBeenCalledTimes(1)
+      })
+      reject(new Error('interrupted by pause'))
+      await Promise.resolve()
     })
   })
 

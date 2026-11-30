@@ -1,10 +1,86 @@
 import { ATTR } from '../../core/attrs.js'
 import { cssEasingValue } from '../../core/easing.js'
 import { watchElementSize } from '../../core/element-size.js'
+import type { PrepareContext } from '../../core/effect-context.js'
+import { isPausedByScope, watchPauseScope } from '../../core/pause-scope.js'
 import type { SplitStage } from '../../core/registry.js'
 import type { Reporter } from '../../core/reporter.js'
 import type { Cleanup, EffectParams } from '../../core/types.js'
 import { createStyleLedger } from '../../core/owned-styles.js'
+import { isFlipFaceActive } from '../three-d/flip-parts.js'
+
+/** An interrupted load or a browser autoplay veto is not an error for the page. */
+export function playVideo(video: HTMLVideoElement): void {
+  void video.play()?.catch(() => {})
+}
+
+export function bindVideoPlayback(video: HTMLVideoElement, win: Window, reducedMotion = false) {
+  const { IntersectionObserver, MutationObserver } = win as Window & typeof globalThis
+  if (!IntersectionObserver) return
+  const doc = video.ownerDocument
+  const motion = win.matchMedia?.('(prefers-reduced-motion: reduce)')
+  const permits = new Set<() => boolean>()
+  let visible = false
+  let requested = false
+  let released = false
+  const active = (): boolean => !isPausedByScope(video) && isFlipFaceActive(video)
+    && !video.closest('[data-kui-slideshow-list] > [inert]')
+    && Array.from(permits).every((permit) => permit())
+  const sync = (): void => {
+    const next = visible && !doc.hidden && !(motion?.matches ?? reducedMotion) && active()
+    // A rejected play is retried only after leaving and re-entering the allowed state.
+    if (next === requested) return
+    requested = next
+    if (next) playVideo(video)
+    else video.pause()
+  }
+  const observer = new IntersectionObserver((entries) => {
+    if (released) return
+    visible = entries.at(-1)?.isIntersecting ?? false
+    sync()
+  }, { threshold: 0 })
+  observer.observe(video)
+  const inert = new MutationObserver(sync)
+  for (let node: Element | null = video; node; node = node.parentElement) {
+    inert.observe(node, { attributeFilter: ['inert'] })
+  }
+  const unwatch = watchPauseScope(video, doc, sync)
+  doc.addEventListener('visibilitychange', sync)
+  motion?.addEventListener('change', sync)
+  video.addEventListener('volumechange', sync)
+  return { permits, sync, release: () => {
+    released = true
+    visible = false
+    observer.disconnect()
+    inert.disconnect()
+    unwatch()
+    doc.removeEventListener('visibilitychange', sync)
+    motion?.removeEventListener('change', sync)
+    video.removeEventListener('volumechange', sync)
+    sync()
+  } }
+}
+
+const contentPlayback = new WeakMap<HTMLVideoElement, NonNullable<ReturnType<typeof bindVideoPlayback>>>()
+
+/** A tagged clip inside an opted-in slide gets one observer and must pass both owners' gates. */
+export function bindContentVideo(video: HTMLVideoElement, ctx: PrepareContext, active = () => true) {
+  if (!video.muted || video.closest('[data-kui-row-copy], [data-kui-ring-copy], .kui-lightbox')) return
+  const gate = contentPlayback.get(video) ?? bindVideoPlayback(video, ctx.win, ctx.reducedMotion)
+  if (!gate) return
+  contentPlayback.set(video, gate)
+  const permit = (): boolean => video.isConnected && video.muted && active()
+  gate.permits.add(permit)
+  gate.sync()
+  return { sync: gate.sync, release: () => {
+    gate.permits.delete(permit)
+    if (gate.permits.size) gate.sync()
+    else {
+      gate.release()
+      contentPlayback.delete(video)
+    }
+  } }
+}
 
 /**
  * DOM-surgery helpers behind `slat-assemble` (catalog section G).

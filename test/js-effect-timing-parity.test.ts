@@ -479,6 +479,7 @@ const TIMING_REFUSALS: Record<string, string> = {
     '::view-transition pseudo-elements hang off the document root, so no per-element value ' +
     'could reach them anyway (set --kui-vt-duration on :root)',
   'background-media': 'it paints a backdrop rather than animating',
+  video: 'visibility and activity control playback',
   glass: 'it paints a resting surface material rather than animating',
   'beam-border-auto': 'an always-on loop with no start moment',
   'rotate-static': 'it writes its one property once, synchronously, on activation',

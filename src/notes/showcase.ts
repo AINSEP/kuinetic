@@ -141,6 +141,7 @@ export const SHOWCASE_NOTES: ParamNotes = {
   },
   'slideshow.transition': 'Whether slides cross-fade, slide sideways, or warp through a burst of star streaks.',
   'slideshow.swipe': 'Whether a left or right swipe changes the slide.',
+  'slideshow.media': 'Use active to play muted video only while its slide is active and visible.',
   'slideshow.mute': {
     why: 'Your own button, inside the slideshow, that mutes and unmutes the video on the current slide.',
     whenOmitted: 'No mute button.',

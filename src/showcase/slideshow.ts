@@ -8,6 +8,7 @@ import { queryScoped, resolveTarget, scopeParam, SCOPE_PARAM } from '../core/tar
 import { attributeChannel, SUBTREE_CHANNEL } from '../core/types.js'
 import type { Cleanup, EffectParams, ParameterSchema, Preset, Primitive } from '../core/types.js'
 import { createHostPlayhead, HOVER_PARAM } from '../effects/auto-motion.js'
+import { bindContentVideo } from '../effects/catalog/media-shared.js'
 import { createStepIndex } from '../effects/step-index.js'
 import type { StepIndex } from '../effects/step-index.js'
 import { withTimingContract } from '../effects/shared.js'
@@ -31,6 +32,7 @@ const slideshowParams: ParameterSchema = {
   transition: { type: 'keyword', default: 'fade', cssProperty: '--kui-slideshow-transition', keywords: ['fade', 'slide', 'warp'] },
   swipe: { type: 'keyword', default: 'true', cssProperty: '--kui-slideshow-swipe', keywords: ['true', 'false'] },
   mute: { type: 'text', default: '', cssProperty: '--kui-slideshow-mute' },
+  media: { type: 'keyword', default: 'none', cssProperty: '--kui-slideshow-media', keywords: ['none', 'active'] },
   duration: { type: 'time', default: '500ms', cssProperty: '--kui-slideshow-duration' },
   'enter-delay': { type: 'time', default: '0ms', cssProperty: '--kui-slideshow-enter-delay' },
   ease: { type: 'easing', default: 'ease', cssProperty: '--kui-slideshow-ease' },
@@ -249,6 +251,7 @@ interface AutoplayOptions {
   interval: number
   /** False under `hover:none`: a resting pointer keeps the slides moving. */
   pauseOnHover: boolean
+  onPause(paused: boolean): void
 }
 
 function bindAutoplay(options: AutoplayOptions): () => void {
@@ -272,6 +275,7 @@ function bindAutoplay(options: AutoplayOptions): () => void {
     if (timer !== null) clearTimeout(timer)
     timer = null
     holdHost(userPaused)
+    options.onPause(userPaused)
     listAttrs.set('aria-live', active() ? 'off' : 'polite')
     pauseAttrs.set('aria-pressed', String(userPaused))
     pauseAttrs.set('aria-label', userPaused ? 'Play slideshow' : 'Pause slideshow')
@@ -329,6 +333,17 @@ function bindSwipe(el: Element, params: EffectParams, index: StepIndex): Cleanup
   } }, { axis: 'x', capturePointer: 'drag' })
 }
 
+function bindSlideMedia(slides: Element[], ctx: PrepareContext, active: (position: number) => boolean) {
+  const media = slides.flatMap((slide, at) => {
+    const videos = slide.localName === 'video' ? [slide as HTMLVideoElement] : slide.querySelectorAll('video')
+    return Array.from(videos, (video) => bindContentVideo(video, ctx, () => active(at)))
+  })
+  return {
+    sync: () => media.forEach((playback) => playback?.sync()),
+    release: () => media.forEach((playback) => playback?.release()),
+  }
+}
+
 /** Build an accessible, keyboard and swipe operable slideshow from authored slides.
  * @complexity O(n) setup and per index change in slide count; O(n) space.
  * @overallScore 100
@@ -356,6 +371,8 @@ function prepareSlideshow(el: Element, params: EffectParams, ctx: PrepareContext
   const controls = buildControls(el, slides, mode, interval > 0)
   applyTiming(params, ctx)
   let renderMute = (): void => {}
+  let media: ReturnType<typeof bindSlideMedia> | undefined
+  let mediaPaused = false
   let shown: number | null = null
   const index = createStepIndex({
     el, params, ctx, resolveSteps, name: 'slideshow', clickFallback: false,
@@ -364,17 +381,23 @@ function prepareSlideshow(el: Element, params: EffectParams, ctx: PrepareContext
       markPassage(decorations.slides, shown, position)
       shown = position
       renderMute()
+      media?.sync()
     },
   })
   const releaseNavigation = bindNavigation(controls, index)
   const releaseSwipe = bindSwipe(el, params, index)
   const mute = bindMute({ el, params, ctx, index, slides })
   renderMute = mute.render
+  if (params.is('media', 'active')) {
+    media = bindSlideMedia(slides, ctx, (at) => shown === at && !mediaPaused)
+  }
   const releaseAutoplay = bindAutoplay({
     el, ctx, index, controls, liveList: decorations.liveList, interval, pauseOnHover: !params.is('hover', 'none'),
+    onPause: (paused) => { mediaPaused = paused; media?.sync() },
   })
   return continuousSetup(() => {
     releaseAutoplay()
+    media?.release()
     mute.release()
     releaseSwipe()
     releaseNavigation()

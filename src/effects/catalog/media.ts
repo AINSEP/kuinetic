@@ -14,6 +14,7 @@ import {
 import type { AutoplayMode } from './background-media.js'
 import {
   applySlatTimingVars,
+  bindContentVideo,
   installSlatStage,
   slatAngleDegrees,
   slatAssembleFinishMs,
@@ -512,6 +513,23 @@ export const MEDIA_JS_PRIMITIVES: Primitive[] = [
   IMAGE_FLIGHT_PRIMITIVE,
   LINE_BOIL_PRIMITIVE,
   {
+    id: 'video',
+    renderer: 'javascript',
+    channels: ['video-playback'],
+    parameters: {},
+    supportedTimelines: TIMELINE_AGNOSTIC,
+    supportedActivations: ['load'],
+    defaultActivation: 'load',
+    perfClass: 'paint',
+    reducedMotion: 'shorten',
+    prepare: withTimingContract('video', { because: 'visibility and activity control playback' },
+      deferPrepare((el: Element, _params: EffectParams, ctx: PrepareContext) => {
+        const playback = el.localName === 'video' ? bindContentVideo(el as HTMLVideoElement, ctx) : undefined
+        return continuousSetup(playback?.release ?? (() => {}))
+      }),
+    ),
+  },
+  {
     id: 'slat-assemble',
     renderer: 'javascript',
     // `position` for the `relative` it gives an unpositioned host, and the subtree because
@@ -597,6 +615,7 @@ export const MEDIA_JS_PRIMITIVES: Primitive[] = [
 ]
 
 export const MEDIA_JS_PRESETS: Preset[] = [
+  { name: 'video', primitive: 'video', phase: 'state' },
   { name: 'image-flight', primitive: 'image-flight' },
   { name: 'line-boil', primitive: 'line-boil' },
   { name: 'slat-assemble', primitive: 'slat-assemble', cloak: true },

@@ -1429,21 +1429,18 @@
         <!-- Two videos, one slot. `flip-card` is the library's stateful two-sided card — not
              `card-flip-y`, which is a one-shot entrance with nothing on the other side. The state
              is `aria-pressed` on the control, read with `:has()`, so the button's accessibility
-             state and the card's visual state are the same fact rather than two that can drift.
-             Both faces are self-hosted `data-autoplay-in-view` loops (same asset pipeline as the
-             gallery cards below), not the YouTube facade pattern the pin-section demo further down
-             uses. -->
+             state and the card's visual state are the same fact rather than two that can drift. -->
         <div class="hero-video" data-kui="slide-up 700ms 90ms, blur-in 700ms 90ms on:load">
           <div class="hero-flip" id="hero-flip-demo" data-kui="flip-card">
             <div class="kui-face-front" role="group" aria-label="Noomo Labs">
-              <video data-autoplay-in-view poster="./assets/webdesign/noomo-labs-3d-interaction-poster.jpg" muted loop playsinline preload="none"
+              <video data-kui="video" poster="./assets/webdesign/noomo-labs-3d-interaction-poster.jpg" muted loop playsinline preload="none"
                      aria-label="The Noomo Labs homepage animating — a pink 3D jellyfish dissolving through the oversized NOOMO LABS wordmark as it tilts and resolves into the heading DESIGN, promoting the studio's 3D websites, AR activations and interactive experiences">
                 <source src="./assets/webdesign/noomo-labs-3d-interaction.webm" type="video/webm" />
                 <source src="./assets/webdesign/noomo-labs-3d-interaction.mp4" type="video/mp4" />
               </video>
             </div>
             <div class="kui-face-back" role="group" aria-label="Sandhill Studio">
-              <video data-autoplay-in-view poster="./assets/webdesign/lagunitas-ipa-landing-poster.jpg" muted loop playsinline preload="none"
+              <video data-kui="video" poster="./assets/webdesign/lagunitas-ipa-landing-poster.jpg" muted loop playsinline preload="none"
                      aria-label="The Lagunitas IPA landing page — bottle hero shots under an UNLIMITED RELEASE IPA headline with ingredient callouts">
                 <source src="./assets/webdesign/lagunitas-ipa-landing.webm" type="video/webm" />
                 <source src="./assets/webdesign/lagunitas-ipa-landing.mp4" type="video/mp4" />
@@ -1571,15 +1568,15 @@
             <figure class="demo-card" style="--ar: 632 / 418" data-show-code>
               <div class="matrix-flip" data-kui="flip-card trigger:hover">
                 <div class="kui-face-front" role="group" aria-label="IRIS_AI">
-                  <video data-autoplay-in-view poster="./assets/webdesign/iris-ai-motion-poster.jpg" muted loop playsinline preload="none"
-                         data-kui="parallax-scale from:0.2 to:1 timeline:view"
+                  <video poster="./assets/webdesign/iris-ai-motion-poster.jpg" muted loop playsinline preload="none"
+                         data-kui="parallax-scale from:0.2 to:1 timeline:view, video"
                          aria-label="The IRIS_AI homepage animating — strands of golden fibre scattering and resolving into a radial burst behind the headline Where AI merges with your vision">
                     <source src="./assets/webdesign/iris-ai-motion.webm" type="video/webm" />
                     <source src="./assets/webdesign/iris-ai-motion.mp4" type="video/mp4" />
                   </video>
                 </div>
                 <div class="kui-face-back" role="group" aria-label="WoodNest">
-                  <video data-autoplay-in-view poster="./assets/webdesign/woodnest-cabin-booking-poster.jpg" muted loop playsinline preload="none"
+                  <video data-kui="video" poster="./assets/webdesign/woodnest-cabin-booking-poster.jpg" muted loop playsinline preload="none"
                          aria-label="The WoodNest cabin-booking site — a glass panel over a lit timber lodge in misty pines, reading Nature's Perfect Hideaways, with an Evergreen Pine Family Lodge reservation card at $359 a night">
                     <source src="./assets/webdesign/woodnest-cabin-booking.webm" type="video/webm" />
                     <source src="./assets/webdesign/woodnest-cabin-booking.mp4" type="video/mp4" />
@@ -1607,7 +1604,7 @@
               <figcaption>data-kui="zoom-in timeline:view"</figcaption>
             </figure>
             <figure class="demo-card" style="--ar: 646 / 404" data-kui="bounce-in-up, rotate-in angle:180deg, blur-in timeline:view" data-show-code>
-              <video data-autoplay-in-view poster="./assets/webdesign/deadpool3-cinedaily-hero-poster.jpg" muted loop playsinline preload="none"
+              <video data-kui="video" poster="./assets/webdesign/deadpool3-cinedaily-hero-poster.jpg" muted loop playsinline preload="none"
                      aria-label="The Cine Daily film-news site running a Deadpool III feature — the character stands arms crossed over an oversized DEADPOOL title with the cast listed above">
                 <source src="./assets/webdesign/deadpool3-cinedaily-hero.webm" type="video/webm" />
                 <source src="./assets/webdesign/deadpool3-cinedaily-hero.mp4" type="video/mp4" />
@@ -1621,7 +1618,7 @@
           <p class="matrix-group-label">Reveal, fade &amp; skew</p>
           <div class="demo-grid">
             <figure class="demo-card" style="--ar: 1200 / 900" data-kui="reveal-once" data-show-code>
-              <video data-autoplay-in-view poster="./assets/webdesign/fuselab-spatial-clinic-poster.jpg" muted loop playsinline preload="none"
+              <video data-kui="video" poster="./assets/webdesign/fuselab-spatial-clinic-poster.jpg" muted loop playsinline preload="none"
                      aria-label="A spatial clinic-scheduling interface by fuselab creative — translucent patient cards and a weekly availability grid floating in a sunlit living room, panels sliding and resolving as a doctor's calendar fills in">
                 <source src="./assets/webdesign/fuselab-spatial-clinic.webm" type="video/webm" />
                 <source src="./assets/webdesign/fuselab-spatial-clinic.mp4" type="video/mp4" />
@@ -1796,7 +1793,7 @@
           <div class="pin-spacer-demo" id="pin-spacer-demo">
             <div class="pin-spacer-track">
               <div class="pin-spacer-card" data-kui="pin-spacer distance:120vh">
-                <video data-autoplay-in-view poster="./assets/webdesign/museum-ancient-art-hero-poster.jpg" muted loop playsinline preload="none"
+                <video data-kui="video" poster="./assets/webdesign/museum-ancient-art-hero-poster.jpg" muted loop playsinline preload="none"
                        aria-label="The Lourve Museum of Ancient Art homepage — a bronze bust lit behind a glowing white ring, under a serif Museum of Ancient Art headline">
                   <source src="./assets/webdesign/museum-ancient-art-hero.webm" type="video/webm" />
                   <source src="./assets/webdesign/museum-ancient-art-hero.mp4" type="video/mp4" />
@@ -2082,7 +2079,7 @@
           <p class="kui-contract"><code>data-kui="scroll-snap-x target:figure"</code><button type="button" class="kui-show-code-toggle" data-show-code-target="snap-x-demo">Show code</button></p>
           <div class="snap-x-row" id="snap-x-demo" data-kui="scroll-snap-x target:figure">
             <figure>
-              <video data-autoplay-in-view poster="./assets/webdesign/deadpool3-cinedaily-hero-poster.jpg" muted loop playsinline preload="none"
+              <video data-kui="video" poster="./assets/webdesign/deadpool3-cinedaily-hero-poster.jpg" muted loop playsinline preload="none"
                      aria-label="The Cine Daily film-news site running a Deadpool III feature — the character stands arms crossed over an oversized DEADPOOL title with the cast listed above">
                 <source src="./assets/webdesign/deadpool3-cinedaily-hero.webm" type="video/webm" />
                 <source src="./assets/webdesign/deadpool3-cinedaily-hero.mp4" type="video/mp4" />
@@ -2212,42 +2209,6 @@
       }
       window.addEventListener('scroll', sync, { passive: true })
       sync()
-    })()
-  </script>
-  <script>
-    // Play a decorative loop only while it is actually on screen.
-    //
-    // These started as plain `autoplay preload="metadata"`. Three of them on a page that already
-    // runs 25 view-timeline bullets, several parallax cards, a frame-scrub sequence and a 320vh
-    // pinned section was enough to wedge the renderer outright — Chrome pauses an offscreen
-    // autoplaying video but still fetches and decodes it, so the cost lands at load, all at once.
-    //
-    // `preload="none"` plus an observer moves that cost to the moment a video is worth playing,
-    // and pausing on exit keeps at most one or two decoding at a time. Reduced motion opts out
-    // entirely and keeps the poster frame, since a looping video is motion nobody asked for.
-    ;(function () {
-      var vids = document.querySelectorAll('video[data-autoplay-in-view]')
-      if (!vids.length) return
-      var reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches
-      if (reduce || !('IntersectionObserver' in window)) return
-
-      var io = new IntersectionObserver(
-        function (entries) {
-          entries.forEach(function (e) {
-            var v = e.target
-            if (e.isIntersecting) {
-              // load() is implicit on play() with preload="none"; ignore the rejection a
-              // pause-during-load race produces, it is not an error worth surfacing.
-              var r = v.play()
-              if (r && r.catch) r.catch(function () {})
-            } else if (!v.paused) {
-              v.pause()
-            }
-          })
-        },
-        { threshold: 0.25 },
-      )
-      for (var i = 0; i < vids.length; i++) io.observe(vids[i])
     })()
   </script>
   <script src="./replay.js"></script>

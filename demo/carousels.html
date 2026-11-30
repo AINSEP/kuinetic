@@ -1185,7 +1185,7 @@
           <article class="show-card" id="carousel-slide">
             <h3><code>carousel-slide</code></h3>
             <p class="kui-contract"><code>data-kui="carousel-slide transition:slide autoplay:4s hover:none target:'.show-list &gt; li', lightbox"</code><button type="button" class="kui-show-code-toggle" data-show-code-target="slide-demo">Show code</button></p>
-            <div class="show" id="slide-demo" aria-label="Paper and puppet stop-motion clips, sliding" data-kui="carousel-slide transition:slide autoplay:4s hover:none target:'.show-list > li', lightbox">
+            <div class="show" id="slide-demo" aria-label="Paper and puppet stop-motion clips, sliding" data-kui="carousel-slide transition:slide autoplay:4s hover:none target:'.show-list > li' media:active, lightbox">
               <ul class="show-list">
                 <li><video src="./assets/anim-video/stopmo-02.mp4" poster="./assets/anim-video/stopmo-02-poster.jpg" muted loop playsinline preload="none" aria-label="A paper cloud castle on a teal ground"></video></li>
                 <li><video src="./assets/anim-video/stopmo-03.mp4" poster="./assets/anim-video/stopmo-03-poster.jpg" muted loop playsinline preload="none" aria-label="A puppet in a purple armchair"></video></li>
@@ -1366,29 +1366,6 @@
         archive.dataset.layout = button.dataset.archive
         archiveButtons.forEach(other => other.classList.toggle('is-active', other === button))
       }))
-    })()
-
-    // Stop-motion slides: only the active slide's video plays, never under reduced motion,
-    // off-screen, or while the slideshow's own pause button is pressed.
-    ;(function () {
-      const show = document.getElementById('slide-demo')
-      if (!show) return
-      const reduce = window.matchMedia('(prefers-reduced-motion: reduce)')
-      let inView = true
-      const sync = () => {
-        const pauseBtn = show.querySelector('.kui-slideshow-controls [aria-pressed]')
-        const held = reduce.matches || !inView || (pauseBtn && pauseBtn.getAttribute('aria-pressed') === 'true')
-        show.querySelectorAll('.show-list > li').forEach(li => {
-          const video = li.querySelector('video')
-          if (!video) return
-          if (li.getAttribute('data-kui-step-state') === 'active' && !held) video.play().catch(() => {})
-          else video.pause()
-        })
-      }
-      new MutationObserver(sync).observe(show, { subtree: true, childList: true, attributes: true, attributeFilter: ['data-kui-step-state', 'aria-pressed'] })
-      new IntersectionObserver(entries => { inView = entries[entries.length - 1].isIntersecting; sync() }).observe(show)
-      reduce.addEventListener('change', sync)
-      sync()
     })()
   </script>
   <script src="./replay.js"></script>
