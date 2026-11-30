@@ -1,12 +1,11 @@
 import type { PrepareContext } from '../../core/effect-context.js'
 import { ATTR } from '../../core/attrs.js'
-import { deferPrepare } from '../../core/instances.js'
-import type { SetupResult } from '../../core/instances.js'
+import { createJsInstance, deferredInstance } from '../../core/instances.js'
 import { effectDurationMs } from '../../core/js-params.js'
 import { createMorph } from '../../core/path-morph.js'
 import type { Registry } from '../../core/registry.js'
 import { CHANNEL, inertInstance, SUBTREE_CHANNEL } from '../../core/types.js'
-import type { EffectParams, Preset, Primitive } from '../../core/types.js'
+import type { Cleanup, EffectParams, Preset, Primitive } from '../../core/types.js'
 import { resolveEasing } from '../catalog/numbers-shared.js'
 import {
   ALL_TIMING_TOKENS,
@@ -32,18 +31,17 @@ import { TEXT_PATH_PRIMITIVE } from './text-path.js'
  * @complexity O(s) per frame in segment count; O(s) space. Parsing happens once in `prepare`.
  * @overallScore 100
  */
-function prepareMorph(el: Element, params: EffectParams, ctx: PrepareContext): SetupResult {
-  if (params.is('loop')) return prepareMorphLoop(el, params, ctx)
+function prepareMorph(el: Element, params: EffectParams, ctx: PrepareContext): Cleanup | undefined {
   const path = el as SVGPathElement
   const startPath = params.text('from') || path.getAttribute('d') || ''
   const destination = resolveMorphDestination(path, params.text('to').trim(), ctx.warn)
-  if (destination === undefined) return () => {}
+  if (destination === undefined) return
   const { morph, reason } = createMorph(startPath, destination)
 
   if (!morph) {
     // Fail loudly at setup rather than producing a subtly wrong shape at runtime.
     ctx.warn(`cannot morph: ${reason}`)
-    return () => {}
+    return
   }
 
   const duration = effectDurationMs(params, 300)
@@ -90,6 +88,9 @@ function prepareMorph(el: Element, params: EffectParams, ctx: PrepareContext): S
   el.addEventListener('focusin', enter, { passive: true })
   el.addEventListener('pointerleave', leave, { passive: true })
   el.addEventListener('focusout', leave, { passive: true })
+
+  // An explicit hover or focus gate opens on the event that installed these listeners.
+  if (el.matches(':hover, :focus-within')) drive(1)
 
   return () => {
     cancelled = true
@@ -246,13 +247,26 @@ export const SVG_PRIMITIVES: Primitive[] = [
     },
     supportedTimelines: ['time'],
     supportedActivations: ['hover', 'focus', 'manual', 'load'],
-    // The morph attaches its own hover listeners, so it must be wired up on load, not on enter.
+    // Arm on load by default so the morph can handle hover and focus itself.
     defaultActivation: 'load',
     perfClass: 'paint',
     reducedMotion: 'disable',
     // No `withTimingContract` wrapper: this primitive honours all three tokens, so there is
     // nothing for one to warn about.
-    prepare: deferPrepare(prepareMorph),
+    prepare(el, params, ctx) {
+      if (params.is('loop')) return deferredInstance(() => prepareMorphLoop(el, params, ctx))
+      let cleanup: Cleanup | undefined
+      const disarm = (): void => {
+        cleanup?.()
+        cleanup = undefined
+      }
+      return createJsInstance({
+        // Subsequent gates leave the listeners and any in-flight interpolation in place.
+        activate() { cleanup ??= prepareMorph(el, params, ctx) },
+        cancel: disarm,
+        destroy: disarm,
+      })
+    },
     variantFor: (spec) => spec.params.loop === 'true' && spec.params.colors
       ? { channels: [CHANNEL.stroke] }
       : {},

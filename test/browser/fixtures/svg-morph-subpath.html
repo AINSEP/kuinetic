@@ -36,6 +36,26 @@
       />
     </svg>
 
+    <!-- The stress lab's c36 square and circle, with both spellings of the destination. -->
+    <svg width="200" height="100" viewBox="0 0 40 20">
+      <defs>
+        <path id="c36-dest" d="M10 1C15 1 19 5 19 10C19 15 15 19 10 19C5 19 1 15 1 10C1 5 5 1 10 1Z" />
+      </defs>
+      <path
+        id="c36-fragment"
+        d="M1 1H19V19H1Z"
+        tabindex="0"
+        data-kui="icon-morph to:#c36-dest 120ms on:hover"
+      />
+      <path
+        id="c36-literal"
+        d="M1 1H19V19H1Z"
+        transform="translate(20)"
+        tabindex="0"
+        data-kui='icon-morph to:"M10 1C15 1 19 5 19 10C19 15 15 19 10 19C5 19 1 15 1 10C1 5 5 1 10 1Z" 120ms on:hover'
+      />
+    </svg>
+
     <script src="../../../demo/kuinetic.js"></script>
     <script>
       window.__kui = kuinetic.kuinetic({ reporter: kuinetic.consoleReporter() }).start()
