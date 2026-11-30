@@ -868,7 +868,7 @@
             <button type="button" id="list-toggle">Switch to list</button>
             <button type="button" class="kui-show-code-toggle" data-show-code-target="list-grid">Show code</button>
           </div>
-          <div class="demo-grid" id="list-grid" data-kui="grid-to-list">
+          <div class="demo-grid" id="list-grid" data-kui="grid-to-list attribute:class">
             <figure class="demo-card"><img src="./assets/futurism/albino-rings.jpg" alt="Close-up portrait of a model with pale features and metallic wire choker rings, wearing reflective black visor sunglasses" loading="lazy" /><figcaption>data-kui="grid-to-list"</figcaption></figure>
             <figure class="demo-card"><img src="./assets/futurism/black-futurism.jpg" alt="Profile portrait of a model in a glossy black full-face helmet with a reflective visor and matching black leather jacket" loading="lazy" /><figcaption>data-kui="grid-to-list"</figcaption></figure>
             <figure class="demo-card"><img src="./assets/futurism/grey-robot.jpg" alt="Profile portrait of a model in a glossy grey rounded helmet with an integrated mechanical ear piece, gloved hand raised to the chin" loading="lazy" /><figcaption>data-kui="grid-to-list"</figcaption></figure>
@@ -902,7 +902,7 @@
           <div class="matrix-group-controls">
             <button type="button" class="kui-show-code-toggle" data-show-code-target="modal-grid">Show code</button>
           </div>
-          <div class="demo-grid modal-grid" id="modal-grid" data-kui="expand-to-modal">
+          <div class="demo-grid modal-grid" id="modal-grid" data-kui="expand-to-modal attribute:class">
             <figure class="demo-card" tabindex="0"><img src="./assets/silver-glitter.jpg" alt="Close-up portrait of a model in a rhinestone-mesh hood and turtleneck, red lipstick and a nose ring" loading="lazy" /><figcaption>click to expand</figcaption></figure>
             <figure class="demo-card" tabindex="0"><img src="./assets/futurism/black-futurism.jpg" alt="Profile portrait of a model in a glossy black full-face helmet and black leather jacket" loading="lazy" /><figcaption>click to expand</figcaption></figure>
             <figure class="demo-card" tabindex="0"><img src="./assets/pink-mc.jpg" alt="Model in a pink floral blouse and matching trousers blowing a bubblegum bubble, seated cross-legged on a pink pedestal against a pink background" loading="lazy" /><figcaption>click to expand</figcaption></figure>
@@ -942,7 +942,7 @@
               </button>
               <div class="accordion-panel" id="faq-3" data-kui="accordion-height">
                 <div class="accordion-panel-inner">
-                  A <code>MutationObserver</code> watches <code>childList</code>, <code>subtree</code>, and <code>hidden</code> changes (including reappends for <code>grid-to-list</code>).
+                  <code>grid-to-list attribute:class</code> &middot; <code>expand-to-modal attribute:class</code>
                 </div>
               </div>
             </div>
@@ -1425,16 +1425,6 @@
         })
       }
 
-      // flip-container primitives are driven by a MutationObserver watching childList/subtree
-      // changes and the `hidden` attribute — a bare class toggle on the container or a child is
-      // invisible to it, so any move that's "same elements, new layout" needs an explicit
-      // re-append to register as a childList mutation the observer will actually see.
-      function touchMutation(container) {
-        Array.prototype.slice.call(container.children).forEach(function (child) {
-          container.appendChild(child)
-        })
-      }
-
       // flip-filter — gallery filtered by the `hidden` attribute (native MutationObserver trigger)
       var filterGallery = document.querySelector('#filter-gallery')
       var filterButtons = document.querySelectorAll('#filter-controls [data-filter]')
@@ -1487,13 +1477,12 @@
         })
       })
 
-      // grid-to-list — toggle layout, then touch the DOM so the FLIP observer notices the resize
+      // grid-to-list — toggle the layout class watched by FLIP
       var listGrid = document.querySelector('#list-grid')
       var listToggle = document.querySelector('#list-toggle')
       listToggle.addEventListener('click', function () {
         var isList = listGrid.classList.toggle('is-list')
         listToggle.textContent = isList ? 'Switch to grid' : 'Switch to list'
-        touchMutation(listGrid)
       })
 
       // masonry-reflow — filter by tone, classic vs futuristic (native `hidden` trigger, real
@@ -1519,7 +1508,6 @@
             if (other !== card) other.classList.remove('is-expanded')
           })
           card.classList.toggle('is-expanded')
-          touchMutation(modalGrid)
         })
       })
 
