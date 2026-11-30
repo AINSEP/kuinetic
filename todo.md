@@ -31,13 +31,13 @@ Library work: Codex plans, Claude does the anti-overbuild check, Codex builds; t
 From the 2026-11-29 tag audit (`harness-tmp/.../8e804518-…/scratchpad/tag-audit/report.md`), never built in 0.4.0/0.4.1.
 Each one deletes hand-written page script. Library work: Codex plans, Claude does the anti-overbuild check, Codex builds; tests written, never run locally.
 
-- [ ] **Switcher button: swap a stage's `data-kui` and replay it.** Hand-rolled on 4 pages (reveals R2, scroll S4, interactive N3, carousels C7): about 45 buttons and about 250 page-script lines, each also rewriting a printed tag and toggling `is-active`.
-- [ ] **Library-owned pause button.** 5 pages hand-roll `wirePause()` (reveals R3, text X4, ambient A8, interactive N6, carousels). `pause-scope` exists but does not reach JS loops (typewriter, SVG SMIL) and does not own the button's label or `aria-pressed`.
-- [ ] **FLIP layout effects miss class changes.** `interactive.html` re-appends every child (`touchMutation`) after a class toggle so `grid-to-list` / `expand-to-modal` notice.
-- [ ] **`scroll()` timelines get trapped by a scrolling parent.** `text.html` forces `animation-timeline: scroll(root) !important` on `marquee-scroll-linked`.
-- [ ] **Videos that play only while on screen.** `scroll.html`: 12 `<video data-autoplay-in-view>` plus a 22-line observer. Related: carousels play only the active slide's video (C8, ~22 lines).
-- [ ] **`flip-card` owns its control.** `scroll.html` ~50 lines: the `.kui-flip-control` button, `aria-pressed`, the "other side" label, and tearing down a YouTube iframe on the hidden face.
-- [ ] **Form-check animations (`on:invalid` / `on:valid`).** `interactive.html` ~70 lines: on submit, shake invalid fields, mark them, focus the first; clear marks on input.
+- [x] **Switcher button: swap a stage's `data-kui` and replay it.** Hand-rolled on 4 pages (reveals R2, scroll S4, interactive N3, carousels C7): about 45 buttons and about 250 page-script lines, each also rewriting a printed tag and toggling `is-active`. **Built 2026-11-30 on `feat/page-scripts-to-library`.**
+- [x] **Library-owned pause button.** 5 pages hand-roll `wirePause()` (reveals R3, text X4, ambient A8, interactive N6, carousels). `pause-scope` exists but does not reach JS loops (typewriter, SVG SMIL) and does not own the button's label or `aria-pressed`. **Built 2026-11-30 on `feat/page-scripts-to-library`.**
+- [x] **FLIP layout effects miss class changes.** `interactive.html` re-appends every child (`touchMutation`) after a class toggle so `grid-to-list` / `expand-to-modal` notice. **Built 2026-11-30 on `feat/page-scripts-to-library`.**
+- [x] **`scroll()` timelines get trapped by a scrolling parent.** `text.html` forces `animation-timeline: scroll(root) !important` on `marquee-scroll-linked`. **Built 2026-11-30 on `feat/page-scripts-to-library`.**
+- [x] **Videos that play only while on screen.** `scroll.html`: 12 `<video data-autoplay-in-view>` plus a 22-line observer. Related: carousels play only the active slide's video (C8, ~22 lines). **Built 2026-11-30 on `feat/page-scripts-to-library`.**
+- [x] **`flip-card` owns its control.** `scroll.html` ~50 lines: the `.kui-flip-control` button, `aria-pressed`, the "other side" label, and tearing down a YouTube iframe on the hidden face. **Built 2026-11-30 on `feat/page-scripts-to-library`.**
+- [x] **Form-check animations (`on:invalid` / `on:valid`).** `interactive.html` ~70 lines: on submit, shake invalid fields, mark them, focus the first; clear marks on input. **Built 2026-11-30 on `feat/page-scripts-to-library`.**
 - [ ] **Auto Show-code captions.** All 9 audited pages hand-copy each tag's `data-kui` text into a caption with a matching id and `data-show-code-target` (~300 copies). `show-code.js` already holds the clean source, so it could print the caption itself.
 - [ ] **Icon click-toggles.** The same ~20-line `aria-pressed` / `aria-expanded` / label-swap script is copied in `icons-transitions.html`, `ambient-feedback.html` and `nav.js`.
 
@@ -51,6 +51,36 @@ Also from the 2026-11-29 audits, found missing by kuinetic-22's request audit (2
 - [ ] **Replay workaround on 3 pages.** `reset` + `getComputedStyle` + `process` to replay a finished one-shot; ambient-feedback's 11 click handlers and interactive `#replay` can use `via:` now that it replays.
 - [ ] **Quick-fix leftovers.** `scroll.html` showcase-beat ×4 + `li` ×6 → one `target:` tag each (first try changed the scrub, reverted); data-hover hero stats → parent `cascade:`.
 - [ ] **Tag readability proposals** (readability B7, B9, B11-B14). Drop `transition:` when the effect name implies it; `target:` skip marker instead of long `:not()` selectors; quote `words:` lists consistently; `duration:` vs positional time; name the magic `cubic-bezier` in tween; `data-kui-step="0"` should be implicit. (`define:` was declined by the owner.)
+
+## Found by the 2026-11-30 chat audit (chats Nov 6 – Nov 28)
+
+Reports: `ADS-memory/.local-artifacts/2026-11-30-chat-audit/` (the Nov 18 table was not saved; its findings are below). Each item was asked for or promised and never done or recorded.
+
+To build or fix:
+- [x] **More carousel styles: coverflow, fanned card deck, expanding panels.** Owner, 2026-11-28: "I do want to do the other carousel styles." Claude said Codex plans them first; never started. This reverses the 2026-08-28 "not doing coverflow" entry. Claude's cube-carousel question was never answered. **Built 2026-11-30 on `feat/page-scripts-to-library`.**
+- [x] **`llms.txt` and `llms-full.txt` on kuinetic.com.** Proposed 2026-11-08, never refused; the URL still 404s. **Built 2026-11-30 on `feat/page-scripts-to-library`.**
+- [x] **`origin:right-angle`** (SVG corner pivot). Codex skipped it on 2026-11-06; the owner never dropped it. **Built 2026-11-30 on `feat/page-scripts-to-library`.**
+- [ ] **Put the hidden "Style?" notes back on `carousels.html`.** Owner, 2026-11-18: "save the animation style name in the page, but hidden." `d1f0077` deleted all 36 with the explainer prose. Showcase and index still have theirs.
+- [ ] **`carousel-warp` and `pause-scope` onto a Basic and an Advanced page.** Promised 2026-11-17 and 2026-11-28. `carousel-warp` is only on `showcase.html`.
+- [ ] **Re-check 5 older `cascade:` grids on `data-hover.html` that reported "failed".** Noted 2026-11-07; later cascade rewrites may have fixed them.
+- [ ] **Dark mode and real-touch checks** on Reveals, Ambient, Scroll and Data & Hover. Skipped 2026-11-07.
+- [ ] **Never-reviewed sections:** "E — SVG & icons" on `ambient-feedback.html` and about 1,000 lines of `interactive.html`.
+- [ ] **Picture repeats.** Showcase wall and the landing Showcase tile both use `astronaut/editorial-13`–`17`; Astra hero uses `editorial-06` twice; `interactive.html` flip demos repeat pictures 4-6 times; Reveals portraits reused on motif-editorial (18), motif-kinetic (4), motif-swiss (3), three-d (1). Unused astronaut pictures exist. New per-page pictures were also asked for.
+- [x] **Lightbox opening styles (wipe, pop).** Needs library work. **Built 2026-11-30 on `feat/page-scripts-to-library`.**
+- [ ] **Demo tiles for the new features:** `shape:coverflow`, `shape:fan`, `shape:panels` (Carousels), `open:wipe`/`open:pop` (Interactive → Media), `origin:right-angle` (Icons & Transitions → SVG). Claude builds these; check at desktop and 390px. Touch paths (flip-card `hover:none`, panels tap) still need a real phone.
+- [x] **Overbuild review of `src/core/play.ts` and `pause-scope`.** Done 2026-11-30 by Codex: 4 tiny behaviour-preserving tidy-ups found, none worth a change (`ADS-memory/.local-artifacts/2026-11-30-chat-audit/` has the plan copy).
+- [ ] **Show the owner how `flip-filter` items pop in** after its fix (promised 2026-11-08).
+- [ ] **Artist credits before going public** on `clip-book`, `cartoon-14`, `terrace` (listed in `demo/assets/cartoon/SOURCES.md:22,24`).
+- [ ] **`demo/cartoon.html` is untracked but `demo/nav.js:86-89` links to it.** Commit it, or drop the link.
+
+For the owner to try by hand:
+- [ ] A 1200ms hold on Android; the no-fade card vanishing at +260px; `pop press:` with a real held mouse button; the flip-card "Flip card" button on a real phone (Astra frames).
+
+Owner to decide:
+- [ ] Port motion-lab's ~6 unique pieces onto real pages (drop-open fan menu, circle/corner fade-open, curtain wipes, drag with throw, scramble text, springy cursor)? The page was deleted 2026-11-28 without an answer.
+- [ ] `wipe-*` with `threshold:` above 0 may never start (`src/core/activation.ts:471`): bug, or documented behaviour?
+- [ ] `carousel-loop`: a slide added while the row is still stays off-screen with a gap. Accept, or fix?
+- [ ] Remove the 40px default margin on demo cards? Asked 2026-11-07, never answered.
 
 ## GSAP showcase study — owner's ask, 2026-11-05
 
@@ -76,7 +106,7 @@ Also from the 2026-11-29 audits, found missing by kuinetic-22's request audit (2
       phone-friendly version. The responsive carousel should bend images along a 3D curve during both
       scroll and timed playback. The existing depth-line carousel does not bend its cards. Bending still needs a
       decision between an opt-in WebGL add-on and CSS slices.
-- [ ] **A misspelt easing name fails silently.** `EASING_KEYWORD` in `src/core/params.ts` accepts any name ending in -in, -out or
+- [x] **A misspelt easing name fails silently.** Done in `4df3fba` (`warnNamedEasings`, `src/core/animator.ts`); it warns through the reporter. `EASING_KEYWORD` in `src/core/params.ts` accepts any name ending in -in, -out or
       -in-out, so `ease:bounce-out` passes with no warning and falls back to `ease-out`. Found 2026-11-06. Make unknown names warn.
 - [ ] **Motion effects the owner wants later, not now.** Owner, 2026-11-05: "I do want to build that, but not now."
       Codex's plan (`ADS-memory/.local-artifacts/motion-examples/build/newjs-plan.md`, batches 23-25 and 30) advised against building
@@ -137,7 +167,7 @@ Also from the 2026-11-29 audits, found missing by kuinetic-22's request audit (2
       `threejs-ocarina-watercolour` and `vgpu-majora-watercolour` (170-250). three.js scenes, all needing the foundation below:
       `three-materials` (25-45), `three-motion-values` and `vgpu-motion-values` (60-90), `three-orbit` and `vgpu-orbit` (190-280),
       `vgpu-uniforms` (55-85). `three-tsl`, `vgpu-effect` and `particle-orb` are in the high-priority lane D item above, which also pays for the foundation.
-- [ ] **Effects from the owner's pins: being built, lane P (2026-11-06).** Owner sent these as animations they like; the planning brief left them out by mistake.
+- [x] **Effects from the owner's pins: shipped in `587cb4a`** (image grows to fill the screen; `group-expand` hover-widen row). Owner sent these as animations they like; the planning brief left them out by mistake.
       Frames: `ADS-memory/.local-artifacts/motion-examples/sheets/pin2-reference.jpg`, video `videos/pin2-reference.mp4` there.
       (a) A small image grows to fill the screen, on scroll (`parallax-scale` plus a pin gets part of it, no preset). (b) A row of cards where the hovered one widens and the others narrow (missing).
       Pin 1's cards settling into a grid is covered by `bend land:grid`, see `build/BEND-SPEC.md` there.
@@ -558,7 +588,7 @@ dispatching it.
          state. Needs a JS primitive, so it needs sign-off per the ground rule at the top of this file.
 
 
-- [x] **3D image carousel / coverflow — NOT DOING THIS, owner's call 2026-08-28.** Came up as an
+- [x] **3D image carousel / coverflow — REVERSED 2026-11-28: the owner now wants it** (see "Found by the 2026-11-30 chat audit"). Old entry: NOT DOING THIS, owner's call 2026-08-28. Came up as an
       idea (images in a row, one up front in 3D, others receding — like the old iTunes coverflow).
       Two directions were scoped (a quick CSS-only fan reveal reusing the stagger `--kui-i`
       machinery vs. a real interactive coverflow needing a new JS primitive to track "which image
@@ -741,7 +771,7 @@ dispatching it.
       demo page doesn't reach for them standalone again. `card-flip-y` does work standalone and
       is safe to use.
 
-- [ ] **Redo "A slice of every category" on `index.html` — owner is not happy with it.** Owner's
+- [x] **Redo "A slice of every category" on `index.html`.** Replaced by a 22-tile bento grid in `8113c9d`. Original ask kept below for reference. Owner's
       ask, 2026-08-23. The 12-tile grid (`<section id="catalog">`, `index.html:1413-1586`, class
       `.slices`) is boring and doesn't let you try anything. Two specific problems, in the owner's
       words: it needs to **"pop more,"** and there's **no way to try out a bunch of animations** —

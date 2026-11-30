@@ -1,1 +1,13 @@
 demo/stress-lab.html
+
+# Vercel runs `npm run build` and serves demo/. It needs src/, scripts/, docs/, demo/ and the
+# package files. Everything below is never served, and each deploy used to upload ~1 GB of it.
+.claude/
+AI-Dev-Shop/
+ADS-memory/
+test/
+.artifacts/
+.playwright-mcp/
+dist/
+.github/
+websites-inspiration.md
