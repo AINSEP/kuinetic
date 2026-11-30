@@ -19,7 +19,6 @@ export const SHOWCASE_NOTES: ParamNotes = {
   'spatial-stack.controls': DECK_CONTROLS_NOTE,
   'spatial-stack.speed': 'Publishes signed movement speed in pixels per second when true.',
   'spatial-row.copies': 'Adds inert image copies to fill a short row when set to auto.',
-  'spatial-row.controls': DECK_CONTROLS_NOTE,
   'spatial-row.release': 'Lets a dragged row coast freely instead of snapping when set to free.',
   'spatial-row.shape': 'Places the row flat or along a diagonal depth line.',
   'spatial-row.rise': 'The vertical distance per card stride along the line.',
