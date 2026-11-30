@@ -582,8 +582,9 @@ export class Animator {
    * @complexity O(e) time in composed effects; O(e) space for the recompiled plan.
    * @overallScore 100
    */
-  replay(el: Element): void {
+  replay(el: Element, declaration?: string): void {
     this.reset(el)
+    if (declaration !== undefined && declaration !== el.getAttribute(ATTR.source)) el.setAttribute(ATTR.source, declaration)
     this.process(el)
     this.activate(el)
   }
@@ -944,6 +945,7 @@ export class Animator {
         signal: context.signal,
         ledger: matchLedger,
         cancel: () => this.cancel(match),
+        replay: (stage, declaration) => this.replay(stage, declaration),
       }),
     )
   }

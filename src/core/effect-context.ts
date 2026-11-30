@@ -44,6 +44,8 @@ export interface PrepareContext {
   signal: AbortSignal
   /** Cancel this host through its animator, suppressing completion when geometry invalidates it. */
   cancel?(): void
+  /** Replace one stage declaration and replay it through the owning animator. */
+  replay?(stage: Element, declaration: string): void
   /**
    * Ledger for this element's inline style.
    *

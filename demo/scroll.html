@@ -1490,26 +1490,13 @@
               </div>
             </div>
 
-            <!-- The live half of the flip-card contract. The bar prints the attribute; the chips
-                 under it rewrite one token of it and re-plan the card in place through the
-                 animator's own reset/process/activate — the supported way to re-apply an element
-                 whose `data-kui` changed, and the same three calls index.html's effect lab uses.
-                 Nothing here reaches for `aria-pressed`: that is the library's job now.
-
-                 Deliberately no "Show code" chip on this one bar, unlike every other contract on
-                 the page. That modal prints from a freshly fetched copy of this file, so it would
-                 keep saying `trigger:hover-toggle` after the reader had switched to `click` —
-                 a code block disagreeing with the live attribute two lines above it. The bar
-                 itself is the code here, and it is the copy that updates. The markup contract the
-                 modal would have taught (two faces, one control outside both) is already one
-                 "Show code" away on the hero card at the top of this page. -->
-            <p class="kui-contract"><code>data-kui="flip-card <span id="flip-trigger-token">trigger:hover-toggle</span>"</code></p>
-            <div class="trigger-switch" role="group" aria-label="flip-card trigger value">
+            <p class="kui-contract"><code id="flip-trigger-token">data-kui="flip-card trigger:hover-toggle"</code></p>
+            <div class="trigger-switch" role="group" aria-label="flip-card trigger value" data-kui="switcher stage:#showcase-flip-demo print:#flip-trigger-token">
               <span class="trigger-switch-label" aria-hidden="true">trigger:</span>
-              <button type="button" class="trigger-chip" aria-pressed="false" data-trigger="click">click</button>
-              <button type="button" class="trigger-chip" aria-pressed="false" data-trigger="hover">hover</button>
-              <button type="button" class="trigger-chip" aria-pressed="false" data-trigger="hover-latch">hover-latch</button>
-              <button type="button" class="trigger-chip" aria-pressed="true" data-trigger="hover-toggle">hover-toggle</button>
+              <button type="button" class="trigger-chip" value="flip-card trigger:click">click</button>
+              <button type="button" class="trigger-chip" value="flip-card trigger:hover">hover</button>
+              <button type="button" class="trigger-chip" value="flip-card trigger:hover-latch">hover-latch</button>
+              <button type="button" class="trigger-chip" value="flip-card trigger:hover-toggle">hover-toggle</button>
             </div>
           </figure>
 
@@ -2152,44 +2139,6 @@
   <script src="./kuinetic.js" data-kui-manual></script>
   <script>
     window.__kui = kuinetic.kuinetic({ observe: true, reporter: kuinetic.consoleReporter() }).start()
-  </script>
-  <script>
-    // Opening showcase card (Zaid / Rupz Web): the `trigger:` switcher.
-    //
-    // What used to be here was the hover behaviour itself — a `pointerenter` listener reaching into
-    // the card and flipping `aria-pressed` by hand. That is `trigger:hover-toggle` now, authored on
-    // the element, and the whole of it is gone. What is left is the demo affordance: four chips
-    // that rewrite one token of the attribute so a reader can feel the difference between the
-    // values, which is entirely a difference in what happens *after* the pointer leaves and so
-    // cannot be shown in a still.
-    //
-    // `reset()` releases the installed state (including the trigger's listener — that is what makes
-    // switching modes not accumulate them) and `process()` re-plans from the new attribute.
-    // `activate()` completes the trio the effect lab on index.html uses; `flip-card` activates
-    // `on:load`, so `process()` has already opened its gate synchronously by the time this runs and
-    // the call is a no-op here rather than a second setup.
-    ;(function () {
-      var card = document.getElementById('showcase-flip-demo')
-      var token = document.getElementById('flip-trigger-token')
-      var chips = document.querySelectorAll('.trigger-chip')
-      if (!card || !token || !chips.length) return
-
-      chips.forEach(function (chip) {
-        chip.addEventListener('click', function () {
-          var value = chip.getAttribute('data-trigger')
-          chips.forEach(function (other) {
-            other.setAttribute('aria-pressed', String(other === chip))
-          })
-          token.textContent = 'trigger:' + value
-          card.setAttribute('data-kui', 'flip-card trigger:' + value)
-          var kui = window.__kui
-          if (!kui || typeof kui.reset !== 'function') return
-          kui.reset(card)
-          kui.process(card)
-          kui.activate(card)
-        })
-      })
-    })()
   </script>
   <script>
     // Hide the progress dial past the first screen — it duplicates the red rail, so keeping both

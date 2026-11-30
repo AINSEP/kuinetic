@@ -106,3 +106,44 @@ it('refuses fitted geometry on SVG without writing non-finite offsets', () => {
   expect(document.querySelector<SVGElement>('circle')!.style.getPropertyValue('--kui-motion-path')).toBe('')
   animator.destroy()
 })
+
+it('path guide matches fitted route', () => {
+  vi.useFakeTimers()
+  document.body.innerHTML = `<div><img data-kui="motion-path path:'M0,0 L100,100' viewbox:'0 0 100 100' anchor:center guide:true"></div>`
+  const node = document.querySelector('img')!
+  const parent = node.parentElement!
+  let width = 220
+  Object.defineProperties(parent, { clientWidth: { get: () => width }, clientHeight: { value: 220 } })
+  Object.defineProperties(node, {
+    offsetWidth: { value: 20 }, offsetHeight: { value: 20 },
+    offsetLeft: { value: 35 }, offsetTop: { value: 45 }, offsetParent: { value: parent },
+  })
+  const animator = animatorOverBody().start()
+  const guide = parent.querySelector('.kui-motion-path-guide')!
+  const svg = guide.querySelector('svg')!
+  const line = svg.querySelector('path')!
+  const coordinates = () => line.getAttribute('d')!.match(/[-+]?\d+/g)!.map(Number)
+  expect(guide.getAttribute('aria-hidden')).toBe('true')
+  expect(svg.style.transform).toBe('translate(35px, 45px)')
+  expect(coordinates()).toEqual([-25, -35, 175, 165])
+  expect(node.style.getPropertyValue('--kui-motion-path')).toBe(`"${line.getAttribute('d')}"`)
+
+  width = 120
+  window.dispatchEvent(new Event('resize'))
+  vi.advanceTimersByTime(20)
+  expect(coordinates()).toEqual([-25, 15, 75, 115])
+  expect(node.style.getPropertyValue('--kui-motion-path')).toBe(`"${line.getAttribute('d')}"`)
+
+  animator.replay(node, 'path-wave')
+  expect(parent.querySelector('.kui-motion-path-guide')).toBeNull()
+  expect(node.style.getPropertyValue('--kui-motion-path')).toBe('')
+  animator.destroy()
+})
+
+it('draws an unfitted guide without replacing the CSS path', () => {
+  document.body.innerHTML = `<div><img data-kui="path-arc guide:true"></div>`
+  const animator = animatorOverBody().start()
+  expect(document.querySelector('.kui-motion-path-guide path')?.getAttribute('d')).toBe('M 0 0 C 40 -70 120 -70 160 0')
+  expect(document.querySelector('img')!.style.getPropertyValue('--kui-motion-path')).toBe('')
+  animator.destroy()
+})

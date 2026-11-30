@@ -93,7 +93,7 @@
     background: var(--surface); color: var(--fg); font-size: 0.8rem; font-weight: 590;
   }
   .matrix-group-controls button:not(.kui-show-code-toggle):hover { border-color: var(--fg); }
-  .matrix-group-controls button:not(.kui-show-code-toggle).is-active { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+  .matrix-group-controls button:not(.kui-show-code-toggle):is(.is-active, [value][aria-pressed='true']) { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
   /* One "Show code" per Layout & FLIP block, opening the whole grid's markup rather than a
      single card (see show-code.js's data-show-code-target). Placement in this control row is the
      only thing the page has any business changing: `margin-left: auto` pushes it to the far right
@@ -460,11 +460,7 @@
   .gesture-arena.is-flush { margin: 0; }
 
   /* ---------- page-specific: motion paths ---------- */
-  /* The route is the same data as the attribute's path, inset by half the rider so it runs
-     through the point the library puts the rider's centre on. */
-  .path-stage { --rider: clamp(60px, 8vw, 84px); min-height: clamp(300px, 36vw, 420px); }
-  .path-route { position: absolute; left: calc(var(--rider) / 2); top: calc(var(--rider) / 2); width: calc(100% - var(--rider)); height: calc(100% - var(--rider)); pointer-events: none; }
-  .path-route path { fill: none; stroke: var(--muted); stroke-width: 1.5; stroke-dasharray: 4 6; vector-effect: non-scaling-stroke; }
+  .path-stage { --rider: clamp(60px, 8vw, 84px); --kui-motion-guide-stroke: var(--muted); min-height: clamp(300px, 36vw, 420px); }
   .path-rider { position: relative; display: block; width: var(--rider); height: var(--rider); box-sizing: border-box; border-radius: 50%; border: 2px solid var(--bg); object-fit: cover; object-position: top; box-shadow: var(--shadow-float); }
 
   /* ---------- page-specific: menus ---------- */
@@ -1111,11 +1107,11 @@
 
         <div class="matrix-group">
           <p class="matrix-group-label">card-flip-y · cube-rotate · book-page-turn · fold-panel</p>
-          <div class="matrix-group-controls">
-            <button type="button" class="is-active" data-flip="card-flip-y 1200ms on:enter">card-flip-y</button>
-            <button type="button" data-flip="cube-rotate 1200ms on:enter">cube-rotate</button>
-            <button type="button" data-flip="book-page-turn 1200ms on:enter">book-page-turn</button>
-            <button type="button" data-flip="fold-panel 1200ms on:enter">fold-panel</button>
+          <div class="matrix-group-controls" data-kui="switcher stage:#flip-stage print:#flip-line">
+            <button type="button" value="card-flip-y 1200ms on:enter">card-flip-y</button>
+            <button type="button" value="cube-rotate 1200ms on:enter repeat:2 yoyo:true repeat-delay:450ms">cube-rotate</button>
+            <button type="button" value="book-page-turn 1200ms on:enter repeat:2 yoyo:true repeat-delay:450ms">book-page-turn</button>
+            <button type="button" value="fold-panel 1200ms on:enter">fold-panel</button>
             <button type="button" class="motion-pause" id="cube-pause"></button>
           </div>
           <div class="three-grid">
@@ -1238,19 +1234,18 @@
 
         <div class="matrix-group" id="path-group" data-kui="pause-scope pause:#path-pause">
           <p class="matrix-group-label">path-arc · path-wave · path-loop · path-swoop · motion-path</p>
-          <div class="matrix-group-controls">
-            <button type="button" class="is-active" data-path="path-arc viewbox:'0 -60 160 70' anchor:center 2400ms yoyo:true repeat:infinite">path-arc</button>
-            <button type="button" data-path="path-wave viewbox:'0 -30 150 60' anchor:center 2400ms yoyo:true repeat:infinite">path-wave</button>
-            <button type="button" data-path="path-loop viewbox:'-5 -60 120 120' anchor:center 3600ms repeat:infinite">path-loop</button>
-            <button type="button" data-path="path-swoop viewbox:'-125 -5 130 80' anchor:center 1800ms yoyo:true repeat:infinite">path-swoop</button>
-            <button type="button" data-path="motion-path path:'M 0 50 C 40 0 80 0 120 50 C 160 100 200 100 240 50 C 200 0 160 0 120 50 C 80 100 40 100 0 50' viewbox:'-5 0 250 100' anchor:center 5s ease:linear repeat:infinite">motion-path</button>
+          <div class="matrix-group-controls" data-kui="switcher stage:#path-rider print:#path-line">
+            <button type="button" value="path-arc guide:true viewbox:'0 -60 160 70' anchor:center 2400ms yoyo:true repeat:infinite">path-arc</button>
+            <button type="button" value="path-wave guide:true viewbox:'0 -30 150 60' anchor:center 2400ms yoyo:true repeat:infinite">path-wave</button>
+            <button type="button" value="path-loop guide:true viewbox:'-5 -60 120 120' anchor:center 3600ms repeat:infinite">path-loop</button>
+            <button type="button" value="path-swoop guide:true viewbox:'-125 -5 130 80' anchor:center 1800ms yoyo:true repeat:infinite">path-swoop</button>
+            <button type="button" value="motion-path guide:true path:'M 0 50 C 40 0 80 0 120 50 C 160 100 200 100 240 50 C 200 0 160 0 120 50 C 80 100 40 100 0 50' viewbox:'-5 0 250 100' anchor:center 5s ease:linear repeat:infinite">motion-path</button>
             <button type="button" class="motion-pause" id="path-pause"></button>
             <button type="button" class="kui-show-code-toggle" data-show-code-target="path-group">Show code</button>
           </div>
           <figure class="gesture-arena is-flush">
             <div class="gesture-stage path-stage">
-              <svg class="path-route" id="path-route" viewBox="0 -60 160 70" aria-hidden="true"><path d="M 0 0 C 40 -70 120 -70 160 0" /></svg>
-              <img class="path-rider" id="path-rider" src="./assets/futurism/gold-helmet.jpg" alt="Portrait in a mirrored gold visor helmet and a gold chain collar" data-kui="path-arc viewbox:'0 -60 160 70' anchor:center 2400ms yoyo:true repeat:infinite" />
+              <img class="path-rider" id="path-rider" src="./assets/futurism/gold-helmet.jpg" alt="Portrait in a mirrored gold visor helmet and a gold chain collar" data-kui="path-arc guide:true viewbox:'0 -60 160 70' anchor:center 2400ms yoyo:true repeat:infinite" />
             </div>
             <figcaption class="switch-line" id="path-line"></figcaption>
           </figure>
@@ -1340,9 +1335,11 @@
         <div class="matrix-group" id="page-group">
           <p class="matrix-group-label">page-fade · page-slide · curtain-wipe</p>
           <div class="matrix-group-controls">
-            <button type="button" class="is-active" data-page="page-fade 800ms on:enter">page-fade</button>
-            <button type="button" data-page="page-slide 800ms on:enter">page-slide</button>
-            <button type="button" data-page="curtain-wipe 900ms on:enter">curtain-wipe</button>
+            <div style="display: contents" data-kui="curtain 0ms controls:#mini-page attribute:data-scene value:next values:'one two three', switcher stage:#mini-page print:#page-line">
+              <button type="button" value="page-fade 800ms on:enter">page-fade</button>
+              <button type="button" value="page-slide 800ms on:enter">page-slide</button>
+              <button type="button" value="curtain-wipe 900ms on:enter">curtain-wipe</button>
+            </div>
             <button type="button" class="kui-show-code-toggle" data-show-code-target="page-group">Show code</button>
           </div>
           <figure class="gesture-arena is-flush">
@@ -1569,8 +1566,6 @@
         })
       })
 
-      // One 3D picture, four effects. A new value reinstalls through `observe: true`; the same
-      // value does nothing there, so a second press of a button resets and plays it again.
       function replay(el) {
         window.__kui.reset(el)
         // Reading the style lets the browser drop the old animation. Without it the new one
@@ -1578,34 +1573,6 @@
         getComputedStyle(el).animationName
         window.__kui.process(el)
       }
-      var flipStage = document.querySelector('#flip-stage')
-      var flipLine = document.querySelector('#flip-line')
-      var flipButtons = document.querySelectorAll('[data-flip]')
-      // The switch lines are filled here, not in the markup: Show code prints the authored page, and
-      // a line written there would still name the first effect after a button had changed it.
-      flipLine.textContent = 'data-kui="' + flipStage.getAttribute('data-kui') + '"'
-      // cube-rotate rests side-on and book-page-turn rests mirrored, so the page plays them back.
-      var flipReturn = 0
-      flipStage.addEventListener('animationend', function (event) {
-        if (event.target !== flipStage || !/^kui-(cube-rotate|book-page-turn)$/.test(event.animationName)) return
-        var motion = flipStage.getAnimations().filter(function (animation) {
-          return animation.animationName === event.animationName && animation.playbackRate > 0
-        })[0]
-        if (!motion) return
-        flipReturn = window.setTimeout(function () {
-          if (motion.playState === 'finished') motion.reverse()
-        }, 450)
-      })
-      flipButtons.forEach(function (button) {
-        button.addEventListener('click', function () {
-          window.clearTimeout(flipReturn)
-          if (flipStage.getAttribute('data-kui') === button.dataset.flip) replay(flipStage)
-          else flipStage.setAttribute('data-kui', button.dataset.flip)
-          flipLine.textContent = 'data-kui="' + button.dataset.flip + '"'
-          flipButtons.forEach(function (other) { other.classList.toggle('is-active', other === button) })
-        })
-      })
-
       // before-after-wipe and lightbox-open are one-shots, so they get a replay button
       document.querySelector('#media-replay').addEventListener('click', function () {
         document.querySelectorAll('.media-replay').forEach(replay)
@@ -1627,31 +1594,6 @@
             input.dispatchEvent(new Event('input', { bubbles: true }))
           })
         }, 2900)
-      })
-
-      // One picture, five paths. Same value twice replays; a new value reinstalls.
-      var pathRider = document.querySelector('#path-rider')
-      var pathRoute = document.querySelector('#path-route')
-      var pathLine = document.querySelector('#path-line')
-      var pathButtons = document.querySelectorAll('[data-path]')
-      pathLine.textContent = 'data-kui="' + pathRider.getAttribute('data-kui') + '"'
-      var pathRoutes = {
-        'path-arc': 'M 0 0 C 40 -70 120 -70 160 0',
-        'path-wave': 'M 0 0 C 45 -45 105 45 150 0',
-        'path-loop': 'M 0 0 C 0 -70 110 -70 110 0 C 110 70 0 70 0 0',
-        'path-swoop': 'M -120 70 C -70 70 -25 25 0 0',
-        'motion-path': 'M 0 50 C 40 0 80 0 120 50 C 160 100 200 100 240 50 C 200 0 160 0 120 50 C 80 100 40 100 0 50',
-      }
-      pathButtons.forEach(function (button) {
-        button.addEventListener('click', function () {
-          var value = button.dataset.path
-          if (pathRider.getAttribute('data-kui') === value) replay(pathRider)
-          else pathRider.setAttribute('data-kui', value)
-          pathRoute.setAttribute('viewBox', value.match(/viewbox:'([^']+)'/)[1])
-          pathRoute.firstElementChild.setAttribute('d', pathRoutes[button.textContent])
-          pathLine.textContent = 'data-kui="' + value + '"'
-          pathButtons.forEach(function (other) { other.classList.toggle('is-active', other === button) })
-        })
       })
 
       // Menus. The library animates the panel; open, close and focus stay with the page, so each
@@ -1689,23 +1631,6 @@
       })
       document.addEventListener('keydown', function (event) {
         if (event.key === 'Escape' && openMenuButton) closeMenu(true)
-      })
-
-      // Mini page: each press goes to the next page and plays the arrival on it.
-      var miniPage = document.querySelector('#mini-page')
-      var pageLine = document.querySelector('#page-line')
-      var pageButtons = document.querySelectorAll('[data-page]')
-      pageLine.textContent = 'data-kui="' + miniPage.getAttribute('data-kui') + '"'
-      var miniScenes = ['one', 'two', 'three']
-      pageButtons.forEach(function (button) {
-        button.addEventListener('click', function () {
-          var at = miniScenes.indexOf(miniPage.getAttribute('data-scene'))
-          miniPage.setAttribute('data-scene', miniScenes[(at + 1) % miniScenes.length])
-          if (miniPage.getAttribute('data-kui') === button.dataset.page) replay(miniPage)
-          else miniPage.setAttribute('data-kui', button.dataset.page)
-          pageLine.textContent = 'data-kui="' + button.dataset.page + '"'
-          pageButtons.forEach(function (other) { other.classList.toggle('is-active', other === button) })
-        })
       })
 
       // view-swap flips the stage's data-scene itself; this only keeps the button's words true.

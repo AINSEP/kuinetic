@@ -94,7 +94,7 @@
     background: var(--surface); color: var(--fg); font-size: 0.8rem; font-weight: 590;
   }
   .pill-row button:hover { border-color: var(--fg); }
-  .pill-row button.is-active { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+  .pill-row button[value][aria-pressed='true'] { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
   .pill-row button.motion-pause[aria-pressed='true'] { background: var(--fg); border-color: var(--fg); color: var(--bg); }
 
   /* One card, a row of pictures, one caption. The card's own `overflow: clip` is what an exit leaves through. */
@@ -365,37 +365,37 @@
         </div>
       </section>
 
-      <!-- EXITS: one set of pictures, a button per exit. The script at the bottom brings them back. -->
+      <!-- EXITS -->
       <section id="exits" data-od-id="exits">
         <div class="section-head">
           <h2 data-kui="fade-up on:enter">Exits</h2>
           <button type="button" class="kui-show-code-toggle" data-show-code-target="exit-stage">Show code</button>
         </div>
-        <div class="pill-row" role="group" aria-label="Play an exit">
-          <button type="button" class="is-active" data-exit="fade-out 1000ms target:.exit-pic on:load">fade-out</button>
-          <button type="button" data-exit="fade-out-up 1000ms distance:120px target:.exit-pic on:load">fade-out-up</button>
-          <button type="button" data-exit="fade-out-down 1000ms distance:120px target:.exit-pic on:load">fade-out-down</button>
-          <button type="button" data-exit="fade-out-left 1000ms distance:120px target:.exit-pic on:load">fade-out-left</button>
-          <button type="button" data-exit="fade-out-right 1000ms distance:120px target:.exit-pic on:load">fade-out-right</button>
-          <button type="button" data-exit="slide-out-up 1000ms distance:100vh target:.exit-pic on:load">slide-out-up</button>
-          <button type="button" data-exit="slide-out-down 1000ms distance:100vh target:.exit-pic on:load">slide-out-down</button>
-          <button type="button" data-exit="slide-out-left 1000ms distance:100vw target:.exit-pic on:load">slide-out-left</button>
-          <button type="button" data-exit="slide-out-right 1000ms distance:100vw target:.exit-pic on:load">slide-out-right</button>
-          <button type="button" data-exit="zoom-out 1000ms scale:0.05 target:.exit-pic on:load">zoom-out</button>
-          <button type="button" data-exit="pop-out 1000ms scale:0.05 target:.exit-pic on:load">pop-out</button>
-          <button type="button" data-exit="rotate-out 1000ms angle:-90deg target:.exit-pic, fade-out 1000ms target:.exit-pic on:load">rotate-out</button>
-          <button type="button" data-exit="roll-out 1000ms distance:240px target:.exit-pic on:load">roll-out</button>
-          <button type="button" data-exit="flip-out-x 1000ms target:.exit-pic on:load">flip-out-x</button>
-          <button type="button" data-exit="flip-out-y 1000ms target:.exit-pic on:load">flip-out-y</button>
+        <div class="pill-row" role="group" aria-label="Play an exit" data-kui="switcher stage:#exit-stage print:#exit-attr">
+          <button type="button" value="fade-out 1000ms target:.exit-pic, fade-in 500ms at:+400ms target:.exit-pic">fade-out</button>
+          <button type="button" value="fade-out-up 1000ms distance:120px target:.exit-pic, tween y:'0,0' opacity:'0,1' 500ms at:+400ms target:.exit-pic">fade-out-up</button>
+          <button type="button" value="fade-out-down 1000ms distance:120px target:.exit-pic, tween y:'0,0' opacity:'0,1' 500ms at:+400ms target:.exit-pic">fade-out-down</button>
+          <button type="button" value="fade-out-left 1000ms distance:120px target:.exit-pic, tween x:'0,0' opacity:'0,1' 500ms at:+400ms target:.exit-pic">fade-out-left</button>
+          <button type="button" value="fade-out-right 1000ms distance:120px target:.exit-pic, tween x:'0,0' opacity:'0,1' 500ms at:+400ms target:.exit-pic">fade-out-right</button>
+          <button type="button" value="slide-out-up 1000ms distance:100vh target:.exit-pic, tween y:'0,0' opacity:'0,1' 500ms at:+400ms target:.exit-pic">slide-out-up</button>
+          <button type="button" value="slide-out-down 1000ms distance:100vh target:.exit-pic, tween y:'0,0' opacity:'0,1' 500ms at:+400ms target:.exit-pic">slide-out-down</button>
+          <button type="button" value="slide-out-left 1000ms distance:100vw target:.exit-pic, tween x:'0,0' opacity:'0,1' 500ms at:+400ms target:.exit-pic">slide-out-left</button>
+          <button type="button" value="slide-out-right 1000ms distance:100vw target:.exit-pic, tween x:'0,0' opacity:'0,1' 500ms at:+400ms target:.exit-pic">slide-out-right</button>
+          <button type="button" value="zoom-out 1000ms scale:0.05 target:.exit-pic, tween scale:'1,1' opacity:'0,1' 500ms at:+400ms target:.exit-pic">zoom-out</button>
+          <button type="button" value="pop-out 1000ms scale:0.05 target:.exit-pic, tween scale:'1,1' opacity:'0,1' 500ms at:+400ms target:.exit-pic">pop-out</button>
+          <button type="button" value="rotate-out 1000ms angle:-90deg target:.exit-pic, fade-out 1000ms target:.exit-pic, tween rotate:'0deg,0deg' opacity:'0,1' 500ms at:+400ms target:.exit-pic">rotate-out</button>
+          <button type="button" value="roll-out 1000ms distance:240px target:.exit-pic, tween x:'0,0' rotate:'0deg,0deg' opacity:'0,1' 500ms at:+400ms target:.exit-pic">roll-out</button>
+          <button type="button" value="flip-out-x 1000ms repeat:2 yoyo:true repeat-delay:400ms target:.exit-pic">flip-out-x</button>
+          <button type="button" value="flip-out-y 1000ms repeat:2 yoyo:true repeat-delay:400ms target:.exit-pic">flip-out-y</button>
         </div>
-        <figure class="demo-card switch-card" id="exit-stage" data-kui="fade-out 1000ms target:.exit-pic on:manual">
+        <figure class="demo-card switch-card" id="exit-stage" data-kui-on="manual" data-kui="fade-out 1000ms target:.exit-pic, fade-in 500ms at:+400ms target:.exit-pic">
           <div class="switch-pics">
             <img class="exit-pic" src="./assets/modeling/akira-pantsuit.jpg" alt="Seated model in a navy vest, red tie and huge navy trousers, tan heeled boots" loading="lazy" />
             <img class="exit-pic" src="./assets/modeling/black-and-yellow.jpg" alt="Runway look in black with gold leaf embroidery and a gold belt" loading="lazy" />
             <img class="exit-pic" src="./assets/modeling/stripe-suit.jpg" alt="White pinstripe suit with sharp shoulders, black tie and white gloves" loading="lazy" />
             <img class="exit-pic" src="./assets/modeling/motion_blur_model.jpg" alt="Long-exposure blur of a figure, pale streaks falling through deep blue" loading="lazy" />
           </div>
-          <figcaption><span id="exit-attr">data-kui="fade-out 1000ms target:.exit-pic on:load"</span></figcaption>
+          <figcaption><span id="exit-attr">data-kui="fade-out 1000ms target:.exit-pic, fade-in 500ms at:+400ms target:.exit-pic"</span></figcaption>
         </figure>
       </section>
 
@@ -523,13 +523,13 @@
           <h2 data-kui="fade-up on:enter">Open and close</h2>
           <button type="button" class="kui-show-code-toggle" data-show-code-target="open-card">Show code</button>
         </div>
-        <div class="pill-row" role="group" aria-label="Close the panel, then open it with this effect">
-          <button type="button" class="is-active" data-open-switch="fade-open 600ms">fade-open</button>
-          <button type="button" data-open-switch="scale-open 600ms scale:0.6">scale-open</button>
-          <button type="button" data-open-switch="pop-open 600ms scale:0.7">pop-open</button>
-          <button type="button" data-open-switch="drop-open 600ms distance:60px">drop-open</button>
-          <button type="button" data-open-switch="slide-open-up 600ms distance:90px">slide-open-up</button>
-          <button type="button" data-open-switch="slide-open-down 600ms distance:90px">slide-open-down</button>
+        <div class="pill-row" role="group" aria-label="Close the panel, then open it with this effect" data-kui="switcher stage:#open-panel print:#open-attr reopen:true">
+          <button type="button" value="fade-open 600ms">fade-open</button>
+          <button type="button" value="scale-open 600ms scale:0.6">scale-open</button>
+          <button type="button" value="pop-open 600ms scale:0.7">pop-open</button>
+          <button type="button" value="drop-open 600ms distance:60px">drop-open</button>
+          <button type="button" value="slide-open-up 600ms distance:90px">slide-open-up</button>
+          <button type="button" value="slide-open-down 600ms distance:90px">slide-open-down</button>
         </div>
         <figure class="demo-card switch-card" id="open-card">
           <div class="open-stage">
@@ -541,7 +541,7 @@
               </div>
             </div>
           </div>
-          <figcaption><span id="open-attr">data-kui="fade-open 600ms" data-open</span></figcaption>
+          <figcaption><span id="open-attr">data-kui="fade-open 600ms"</span> data-open</figcaption>
         </figure>
       </section>
 
@@ -633,52 +633,6 @@
   <script>
     window.__kui = kuinetic.kuinetic({ observe: true, reporter: kuinetic.consoleReporter() }).start()
 
-    // The switchers only rewrite one attribute. `observe: true` reinstalls the effect.
-    ;(function () {
-      function markActive(buttons, active) {
-        buttons.forEach(other => other.classList.toggle('is-active', other === active))
-      }
-
-      // Exits: play, wait, then let the pictures fade back so the button can be pressed again.
-      const exitStage = document.getElementById('exit-stage')
-      const exitLine = document.getElementById('exit-attr')
-      const exitButtons = document.querySelectorAll('[data-exit]')
-      const EXIT_MS = 1400
-      let exitTimer
-      exitButtons.forEach(button => button.addEventListener('click', () => {
-        clearTimeout(exitTimer)
-        if (exitStage.getAttribute('data-kui') === button.dataset.exit) {
-          window.__kui.reset(exitStage)
-          window.__kui.process(exitStage)
-          window.__kui.activate(exitStage)
-        } else {
-          exitStage.setAttribute('data-kui', button.dataset.exit)
-        }
-        exitLine.textContent = `data-kui="${button.dataset.exit}"`
-        markActive(exitButtons, button)
-        exitTimer = setTimeout(() => {
-          exitStage.setAttribute('data-kui', 'fade-in 500ms target:.exit-pic on:load')
-        }, EXIT_MS)
-      }))
-
-      // Open and close: the app owns `data-open`, the library owns the motion in both directions.
-      const panel = document.getElementById('open-panel')
-      const openLine = document.getElementById('open-attr')
-      const openButtons = document.querySelectorAll('[data-open-switch]')
-      const CLOSE_MS = 650
-      let openTimer
-      openButtons.forEach(button => button.addEventListener('click', () => {
-        clearTimeout(openTimer)
-        panel.removeAttribute('data-open')
-        markActive(openButtons, button)
-        openTimer = setTimeout(() => {
-          panel.setAttribute('data-kui', button.dataset.openSwitch)
-          openLine.textContent = `data-kui="${button.dataset.openSwitch}" data-open`
-          // Two frames: the new effect's closed state has to be painted before opening can start from it.
-          requestAnimationFrame(() => requestAnimationFrame(() => panel.setAttribute('data-open', '')))
-        }, CLOSE_MS)
-      }))
-    })()
   </script>
   <script src="./replay.js"></script>
   <script src="./show-code.js"></script>

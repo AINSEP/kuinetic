@@ -46,7 +46,7 @@
     background: var(--surface); color: var(--fg); font-size: 0.8rem; font-weight: 590;
   }
   .pill-row button:hover { border-color: var(--fg); }
-  .pill-row button.is-active { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+  .pill-row button[value][aria-pressed='true'] { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
 
   .hero-index {
     margin-top: 1.5rem; display: flex; flex-wrap: wrap; gap: 0.35rem 1.25rem;
@@ -406,13 +406,13 @@
         <div class="hero-copy">
           <p class="kicker">Advanced · Carousels</p>
           <h1 data-kui="fade-up 800ms on:load">One set of pictures. Every arrangement.</h1>
-          <div class="pill-row" role="group" aria-label="Choose an arrangement, or pause">
-            <button type="button" class="is-active" data-switch="carousel-3d target:img spin:40s hover:none pause:#switch-pause lightbox:true">carousel-3d</button>
-            <button type="button" data-switch="carousel-3d-high target:img spin:40s hover:none pause:#switch-pause lightbox:true">carousel-3d-high</button>
-            <button type="button" data-switch="carousel-orbit target:img radius:180px spin:40s hover:none pause:#switch-pause lightbox:true">carousel-orbit</button>
-            <button type="button" data-switch="carousel-stack target:img autoplay:3s hover:none pause:#switch-pause lightbox:true">carousel-stack</button>
-            <button type="button" data-switch="carousel-3d-inside target:img spin:40s hover:none pause:#switch-pause lightbox:true">carousel-3d-inside</button>
-            <button type="button" data-switch="carousel-loop target:img spin:40s hover:none pause:#switch-pause lightbox:true">carousel-loop</button>
+          <div class="pill-row" role="group" aria-label="Choose an arrangement, or pause" data-kui="switcher stage:#switcher-deck print:#switcher-attr">
+            <button type="button" value="carousel-3d target:img spin:40s hover:none pause:#switch-pause lightbox:true">carousel-3d</button>
+            <button type="button" value="carousel-3d-high target:img spin:40s hover:none pause:#switch-pause lightbox:true">carousel-3d-high</button>
+            <button type="button" value="carousel-orbit target:img radius:180px spin:40s hover:none pause:#switch-pause lightbox:true">carousel-orbit</button>
+            <button type="button" value="carousel-stack target:img autoplay:3s hover:none pause:#switch-pause lightbox:true">carousel-stack</button>
+            <button type="button" value="carousel-3d-inside target:img spin:40s hover:none pause:#switch-pause lightbox:true">carousel-3d-inside</button>
+            <button type="button" value="carousel-loop target:img spin:40s hover:none pause:#switch-pause lightbox:true">carousel-loop</button>
             <button type="button" class="motion-pause" id="switch-pause" aria-label="Pause"></button>
           </div>
           <p class="kui-contract"><code id="switcher-attr">data-kui="carousel-3d target:img spin:40s hover:none pause:#switch-pause lightbox:true"</code><button type="button" class="kui-show-code-toggle" data-show-code-target="switcher-deck">Show code</button></p>
@@ -1151,9 +1151,9 @@
             <h3>Column or line</h3>
             <p class="kui-contract"><code>data-kui="carousel-loop shape:line attribute:data-layout rise:-60px depth:120px perspective:1000px yaw:-25deg spin:30s hover:none pause:#archive-pause target:figure lightbox:true"</code><button type="button" class="kui-show-code-toggle" data-show-code-target="archive-demo">Show code</button></p>
           </div>
-          <div class="pill-row" role="group" aria-label="Choose the archive arrangement">
-            <button type="button" data-archive="column">Column</button>
-            <button type="button" class="is-active" data-archive="line">Depth line</button>
+          <div class="pill-row" role="group" aria-label="Choose the archive arrangement" data-kui="switcher stage:#archive-demo attribute:data-layout">
+            <button type="button" value="column">Column</button>
+            <button type="button" value="line">Depth line</button>
           </div>
           <div class="archive-stage">
             <div class="line line-archive" id="archive-demo" data-layout="line" aria-label="Eight clay characters, in a column or a depth line" data-kui="carousel-loop shape:line attribute:data-layout rise:-60px depth:120px perspective:1000px yaw:-25deg spin:30s hover:none pause:#archive-pause target:figure lightbox:true">
@@ -1348,25 +1348,6 @@
   <script>
     window.__kui = kuinetic.kuinetic({ observe: true, reporter: kuinetic.consoleReporter() }).start()
 
-    // The switcher's only job is to rewrite one attribute. `observe: true` reinstalls the effect.
-    ;(function () {
-      const deck = document.getElementById('switcher-deck')
-      const line = document.getElementById('switcher-attr')
-      const buttons = document.querySelectorAll('[data-switch]')
-      buttons.forEach(button => button.addEventListener('click', () => {
-        deck.setAttribute('data-kui', button.dataset.switch)
-        line.textContent = `data-kui="${button.dataset.switch}"`
-        buttons.forEach(other => other.classList.toggle('is-active', other === button))
-      }))
-
-      // Gallery archive: the app owns the attribute, the library owns the flight.
-      const archive = document.getElementById('archive-demo')
-      const archiveButtons = document.querySelectorAll('[data-archive]')
-      archiveButtons.forEach(button => button.addEventListener('click', () => {
-        archive.dataset.layout = button.dataset.archive
-        archiveButtons.forEach(other => other.classList.toggle('is-active', other === button))
-      }))
-    })()
   </script>
   <script src="./replay.js"></script>
   <script src="./show-code.js"></script>
