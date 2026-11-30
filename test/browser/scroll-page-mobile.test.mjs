@@ -173,13 +173,7 @@ async function maxOverlapAcross(page, sectionSelector, aSelector, bSelector, ste
 /**
  * Where each flip control sits inside its own card, as insets from that card's bottom-left.
  *
- * `#showcase-flip-demo`'s control is `display: none` while a hover trigger is driving that card,
- * which is the desktop default — it exists there to hold `aria-pressed`, and nobody is meant to
- * press it. A hidden element has no rect to measure, so for that one the placement *contract* is
- * read instead: `grid-area: 1 / 1` plus `justify-self: start`, `align-self: end` and an even
- * `0.85rem` margin is the bottom-left corner, and it is the same declaration the two measured
- * cards resolve their geometry from. Its rendered geometry is covered anyway — under
- * `(hover: none)` the page shows this control, so every phone viewport below measures it for real.
+ * Quiet hover controls keep their layout box, so measure the same corner on every device.
  */
 function readFlipCorners(page) {
   return page.evaluate(() =>
@@ -187,16 +181,11 @@ function readFlipCorners(page) {
       const control = card.querySelector(':scope > .kui-flip-control')
       // A card with no control is itself a finding, not a card to skip: report it and fail it below.
       if (!control) return { id: card.id || card.className, missingControl: true }
-      const style = getComputedStyle(control)
       const cardRect = card.getBoundingClientRect()
       const controlRect = control.getBoundingClientRect()
       return {
         // Not every card carries an id (the matrix-flip one does not); fall back to its class.
         id: card.id || card.className,
-        hidden: style.display === 'none',
-        justifySelf: style.justifySelf,
-        alignSelf: style.alignSelf,
-        margin: [style.marginTop, style.marginRight, style.marginBottom, style.marginLeft].join(' '),
         fromLeft: Math.round((controlRect.left - cardRect.left) * 10) / 10,
         fromBottom: Math.round((cardRect.bottom - controlRect.bottom) * 10) / 10,
       }
@@ -204,14 +193,9 @@ function readFlipCorners(page) {
   )
 }
 
-/** Bottom-left: measured off the card when the control is rendered, declared when it is not. */
+/** Bottom-left, measured off the card. */
 function inBottomLeftCorner(card, inset) {
   if (card.missingControl) return false
-  if (card.hidden) {
-    return (
-      card.justifySelf === 'start' && card.alignSelf === 'end' && card.margin === `${inset}px ${inset}px ${inset}px ${inset}px`
-    )
-  }
   return Math.abs(card.fromLeft - inset) <= EPSILON && Math.abs(card.fromBottom - inset) <= EPSILON
 }
 
@@ -221,8 +205,6 @@ function describeCorners(cards) {
     .map((card) =>
       card.missingControl
         ? `${card.id}: no .kui-flip-control`
-        : card.hidden
-        ? `${card.id}: hidden, ${card.justifySelf}/${card.alignSelf} margin ${card.margin}`
         : `${card.id}: ${card.fromLeft}/${card.fromBottom}`,
     )
     .join('; ')
@@ -441,6 +423,15 @@ export async function run({ browser, ARTIFACT_DIR }) {
     )
 
     await snap(page, `flip-corners-${label}`)
+    if (options === PHONE) {
+      const control = page.locator('#showcase-flip-demo').getByRole('button', { name: 'Flip card', exact: true })
+      const visible = await control.evaluate((button) => getComputedStyle(button).opacity === '1')
+      await control.tap({ timeout: 5000 })
+      const tapped = await control.getAttribute('aria-pressed')
+      await control.press('Space')
+      const keyed = await control.getAttribute('aria-pressed')
+      check('injected flip works by touch and keyboard', visible && tapped === 'true' && keyed === 'false')
+    }
     await context.close()
   }
 

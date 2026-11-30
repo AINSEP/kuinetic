@@ -160,28 +160,6 @@
   .showcase-flip > .kui-face-front,
   .showcase-flip > .kui-face-back { aspect-ratio: 9 / 16; }
   .showcase-flip .video-frame { width: 100%; height: 100%; aspect-ratio: 9 / 16; }
-  /* The `.kui-flip-control` in this card exists first of all to hold `aria-pressed` state — under
-     a hover trigger nobody is meant to press it, so it is hidden here rather than being left to the
-     `hidden` attribute, which loses outright to `.kui-flip-control`'s own `display: flex` (further
-     down) and left an empty dark pill sitting in the card's corner. */
-  #showcase-flip-demo > .kui-flip-control { display: none; }
-  /* Except in the one mode where hiding it removes the whole interaction. `trigger:click` wires no
-     listener at all — the control *is* the affordance — so the card grows its Flip pill back the
-     moment the chips below select it, keyed off the same attribute string the contract bar prints.
-     `~=` matches one whitespace-separated token, which is what a `data-kui` parameter is. */
-  #showcase-flip-demo[data-kui~='trigger:click'] > .kui-flip-control { display: flex; }
-  /* And in every mode, for the two readers the hover trigger deliberately never wires itself for.
-     On a touch screen `pointerenter` fires from a tap, so a hover-flipped card would turn on the
-     same tap that was reaching for the play button on the face in front of it — the library checks
-     `(hover: hover) and (pointer: fine)` and declines. Under reduced motion the animator refuses to
-     activate the primitive at all (`reducedMotion: 'disable'`), which takes the listener with it,
-     though the card itself still turns because the transition is stamped by `data-kui-fx` either
-     way. Both cases leave three of the four modes unreachable without a button; the button is the
-     honest affordance for both anyway. */
-  @media (hover: none), (pointer: coarse), (prefers-reduced-motion: reduce) {
-    #showcase-flip-demo > .kui-flip-control { display: flex; }
-  }
-
   /* ---------- the trigger switcher, under the showcase card ----------
      `flip-card`'s four `trigger:` values differ entirely in what happens *after* the pointer
      leaves, which is a thing you have to feel rather than read — so the chips rewrite one token of
@@ -333,15 +311,6 @@
      off its top and bottom, which is the same treatment every other card in this grid gives its
      media, rather than a second ratio for one face. */
   .matrix-flip { align-self: stretch; }
-  /* Under a hover trigger the control only holds `aria-pressed`; nobody is meant to press it, and
-     a permanent pill would sit on top of the very media the card is showing off. It comes back for
-     the two readers the hover trigger deliberately never wires itself for — a coarse pointer,
-     where `pointerenter` fires from a tap, and reduced motion, where the animator declines to
-     activate the primitive at all. For both, the button is the only way in. */
-  .matrix-flip > .kui-flip-control { display: none; }
-  @media (hover: none), (pointer: coarse), (prefers-reduced-motion: reduce) {
-    .matrix-flip > .kui-flip-control { display: flex; }
-  }
   .demo-card figcaption,
   .parallax-card figcaption {
     flex: 1 0 auto; display: flex; align-items: center;
@@ -659,9 +628,7 @@
     }
   }
   .kui-flip-control:hover, .kui-flip-control:focus-visible { background: rgb(8 9 10 / 0.82); border-color: rgb(255 255 255 / 0.5); }
-  .kui-flip-control .flip-label { font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; }
-  /* The side label is the affordance doing the real work: "Flip" alone never says flip to *what*. */
-  .kui-flip-control .flip-side {
+  .kui-flip-control [data-kui-part='side'] {
     padding: 0.2rem 0.6rem; border-radius: 999px;
     background: rgb(255 255 255 / 0.14); color: rgb(255 255 255 / 0.88);
   }
@@ -1465,17 +1432,17 @@
              state and the card's visual state are the same fact rather than two that can drift.
              Both faces are self-hosted `data-autoplay-in-view` loops (same asset pipeline as the
              gallery cards below), not the YouTube facade pattern the pin-section demo further down
-             uses. `data-flip-label` on each face gives the flip script its name. -->
+             uses. -->
         <div class="hero-video" data-kui="slide-up 700ms 90ms, blur-in 700ms 90ms on:load">
           <div class="hero-flip" id="hero-flip-demo" data-kui="flip-card">
-            <div class="kui-face-front" data-flip-label="Noomo Labs">
+            <div class="kui-face-front" role="group" aria-label="Noomo Labs">
               <video data-autoplay-in-view poster="./assets/webdesign/noomo-labs-3d-interaction-poster.jpg" muted loop playsinline preload="none"
                      aria-label="The Noomo Labs homepage animating — a pink 3D jellyfish dissolving through the oversized NOOMO LABS wordmark as it tilts and resolves into the heading DESIGN, promoting the studio's 3D websites, AR activations and interactive experiences">
                 <source src="./assets/webdesign/noomo-labs-3d-interaction.webm" type="video/webm" />
                 <source src="./assets/webdesign/noomo-labs-3d-interaction.mp4" type="video/mp4" />
               </video>
             </div>
-            <div class="kui-face-back" data-flip-label="Sandhill Studio">
+            <div class="kui-face-back" role="group" aria-label="Sandhill Studio">
               <video data-autoplay-in-view poster="./assets/webdesign/lagunitas-ipa-landing-poster.jpg" muted loop playsinline preload="none"
                      aria-label="The Lagunitas IPA landing page — bottle hero shots under an UNLIMITED RELEASE IPA headline with ingredient callouts">
                 <source src="./assets/webdesign/lagunitas-ipa-landing.webm" type="video/webm" />
@@ -1487,10 +1454,6 @@
                  the same pill, which reads as secondary without needing to be smaller or dimmer
                  enough to be hard to hit. -->
             <button type="button" class="hero-flip-code" data-show-code-target="hero-flip-demo">Show code</button>
-            <button type="button" class="kui-flip-control" aria-pressed="false">
-              <span class="flip-label">Flip</span>
-              <span class="flip-side">Noomo Labs</span>
-            </button>
           </div>
         </div>
 
@@ -1521,22 +1484,12 @@
                    YouTube Shorts facades — the self-hosted WoodNest capture that used to sit on the front
                    has moved to the back of the IRIS_AI card in the matrix further down. -->
               <div class="showcase-flip" id="showcase-flip-demo" data-kui="flip-card trigger:hover-toggle">
-                <div class="kui-face-front" data-flip-label="Zaid">
+                <div class="kui-face-front" role="group" aria-label="Zaid">
                   <div class="video-frame" data-kui="youtube id:jOjnRf88Eic title:'Vintage Camera Landing Page Scroll Animation in Figma — Zaid'"></div>
                 </div>
-                <div class="kui-face-back" data-flip-label="Rupz Web">
+                <div class="kui-face-back" role="group" aria-label="Rupz Web">
                   <div class="video-frame" data-kui="youtube id:IwCxNOOB_qE title:'This Horizontal Scroll Animation is EASY! (GSAP &amp; Lenis) — Rupz Web'"></div>
                 </div>
-                <!-- Required in every mode, visible in some: this is where the card's state lives,
-                     and `trigger:hover*` writes exactly the `aria-pressed` a click would. The CSS
-                     above hides it while a hover trigger is driving the card and shows it for
-                     `trigger:click`, which is the mode where a card with no visible control is a
-                     card with no way in. The `hidden` attribute is gone with it — one mechanism
-                     deciding visibility, and it is the one that can tell the modes apart. -->
-                <button type="button" class="kui-flip-control" aria-pressed="false">
-                  <span class="flip-label">Flip</span>
-                  <span class="flip-side">Zaid</span>
-                </button>
               </div>
             </div>
 
@@ -1617,7 +1570,7 @@
                  moment the pointer leaves rather than a state you have to undo. -->
             <figure class="demo-card" style="--ar: 632 / 418" data-show-code>
               <div class="matrix-flip" data-kui="flip-card trigger:hover">
-                <div class="kui-face-front" data-flip-label="IRIS_AI">
+                <div class="kui-face-front" role="group" aria-label="IRIS_AI">
                   <video data-autoplay-in-view poster="./assets/webdesign/iris-ai-motion-poster.jpg" muted loop playsinline preload="none"
                          data-kui="parallax-scale from:0.2 to:1 timeline:view"
                          aria-label="The IRIS_AI homepage animating — strands of golden fibre scattering and resolving into a radial burst behind the headline Where AI merges with your vision">
@@ -1625,17 +1578,13 @@
                     <source src="./assets/webdesign/iris-ai-motion.mp4" type="video/mp4" />
                   </video>
                 </div>
-                <div class="kui-face-back" data-flip-label="WoodNest">
+                <div class="kui-face-back" role="group" aria-label="WoodNest">
                   <video data-autoplay-in-view poster="./assets/webdesign/woodnest-cabin-booking-poster.jpg" muted loop playsinline preload="none"
                          aria-label="The WoodNest cabin-booking site — a glass panel over a lit timber lodge in misty pines, reading Nature's Perfect Hideaways, with an Evergreen Pine Family Lodge reservation card at $359 a night">
                     <source src="./assets/webdesign/woodnest-cabin-booking.webm" type="video/webm" />
                     <source src="./assets/webdesign/woodnest-cabin-booking.mp4" type="video/mp4" />
                   </video>
                 </div>
-                <button type="button" class="kui-flip-control" aria-pressed="false">
-                  <span class="flip-label">Flip</span>
-                  <span class="flip-side">IRIS_AI</span>
-                </button>
               </div>
               <figcaption>data-kui="flip-card trigger:hover" · front face on data-kui="parallax-scale from:0.2 to:1 timeline:view"</figcaption>
             </figure>
@@ -1785,16 +1734,12 @@
                 <figcaption class="kui-contract pin-section-contract"><code>data-kui="pin-section distance:200vh"</code></figcaption>
                 <div class="pin-section-media">
                   <div id="pin-flip-demo" data-kui="flip-card">
-                    <div class="kui-face-front" data-flip-label="7 Minutes">
+                    <div class="kui-face-front" role="group" aria-label="7 Minutes">
                       <div class="video-frame" data-kui="youtube id:1NTKwpAVcHg title:'Give Me 7 Minutes &amp; Your Web Design Skills Will Take Off — Self-Made Web Designer — 7 Minutes'"></div>
                     </div>
-                    <div class="kui-face-back" data-flip-label="5 Skills">
+                    <div class="kui-face-back" role="group" aria-label="5 Skills">
                       <div class="video-frame" data-kui="youtube id:vbFn0C-pvis title:'The Only 5 Web Design Skills That Actually Matter (2026) — Self-Made Web Designer — 5 Skills'"></div>
                     </div>
-                    <button type="button" class="kui-flip-control" aria-pressed="false">
-                      <span class="flip-label">Flip</span>
-                      <span class="flip-side">7 Minutes</span>
-                    </button>
                   </div>
                 </div>
                 <div class="pin-copy">
@@ -2231,7 +2176,6 @@
       var token = document.getElementById('flip-trigger-token')
       var chips = document.querySelectorAll('.trigger-chip')
       if (!card || !token || !chips.length) return
-      var control = card.querySelector('.kui-flip-control')
 
       chips.forEach(function (chip) {
         chip.addEventListener('click', function () {
@@ -2241,59 +2185,12 @@
           })
           token.textContent = 'trigger:' + value
           card.setAttribute('data-kui', 'flip-card trigger:' + value)
-          // Every mode starts from the front face. `reset()` restores the attributes the library
-          // owns, and `aria-pressed` is deliberately not one of them — it is the author's state —
-          // so a card left showing its back would otherwise carry that over into a mode whose
-          // first hover is supposed to be the reveal. Going back through the control's own click
-          // rather than writing the attribute here is what also stops a YouTube iframe playing on
-          // the face we are turning away, and keeps the pill's side label honest; that teardown
-          // already lives in the flip script below and does not want a second copy.
-          if (control && control.getAttribute('aria-pressed') === 'true') control.click()
           var kui = window.__kui
           if (!kui || typeof kui.reset !== 'function') return
           kui.reset(card)
           kui.process(card)
           kui.activate(card)
         })
-      })
-    })()
-  </script>
-  <script>
-    // flip-card is CSS; the one thing it cannot do for itself is toggle the attribute. That is the
-    // author's line, the same as the icon toggles in catalog section E.
-    //
-    // The teardown is not optional. `backface-visibility` only stops a face being *painted* — a
-    // YouTube iframe on the side you just turned away keeps running, and keeps playing its audio,
-    // out of sight. Flipping restores whichever face is now hidden to its click-to-play poster.
-    ;(function () {
-      document.querySelectorAll('.kui-flip-control').forEach(function (control) {
-        var card = control.closest('[data-kui]')
-        if (!card) return
-        var sides = [
-          card.querySelector('.kui-face-front'),
-          card.querySelector('.kui-face-back'),
-        ]
-        var names = sides.map(function (side) {
-          return side ? side.dataset.flipLabel : ''
-        })
-        var label = control.querySelector('.flip-side')
-        control.addEventListener('click', function () {
-          control.setAttribute('aria-pressed', String(control.getAttribute('aria-pressed') !== 'true'))
-        })
-        function sync() {
-          var flipped = control.getAttribute('aria-pressed') === 'true'
-          var hidden = sides[flipped ? 0 : 1]
-          if (hidden) {
-            hidden.querySelectorAll('.video-frame').forEach(function (frame) {
-              if (frame.__restore) frame.__restore()
-            })
-          }
-          var name = names[flipped ? 1 : 0]
-          if (label && name && label.textContent !== name) label.textContent = name
-        }
-        // Hover modes also flip the card by writing aria-pressed, without dispatching a click.
-        new MutationObserver(sync).observe(control, { attributeFilter: ['aria-pressed'] })
-        sync()
       })
     })()
   </script>

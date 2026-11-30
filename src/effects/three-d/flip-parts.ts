@@ -10,7 +10,7 @@ import { ATTR } from '../../core/attrs.js'
  * since the author already owns its click handler), or a control this module injects and wires
  * itself: `<button type="button" class="kui-flip-control" data-kui-part="control injected"
  * aria-pressed="false">Flip card</button>` (the `quiet` token joins it for a hover trigger, so
- * `flip-card-parts.css` can hide it until `:focus-visible` — the pointer path already has one).
+ * `flip-card-parts.css` can hide it on fine-hover devices until focused).
  *
  * Classes win throughout: a card the author already marked up with `.kui-face-front`/`-back`/
  * `.kui-flip-control` gets no redundant attribute next to a class its own CSS may already select.
@@ -21,6 +21,8 @@ export interface FlipParts {
   /** The card's toggle control, whether authored or injected. `resolveControl`'s injected branch
    *  always succeeds, so this is never absent. */
   control: Element
+  isFlipped(): boolean
+  setFace(flipped: boolean): void
   /** Undo every attribute stamp and remove every injected node. */
   cleanup: Cleanup
 }
@@ -28,17 +30,35 @@ export interface FlipParts {
 /** A card's own class already marks its faces — stamping `data-kui-part` next to one would be
  *  redundant, and this selector is how every branch below checks for that first. */
 const FACE_CLASS_SELECTOR = ':scope > .kui-face-front, :scope > .kui-face-back'
+const flipPlayers = new WeakMap<Element, Cleanup>()
 
-/**
- * Matches whichever control {@link prepareFlipParts} resolved for a card, whichever of the three
- * branches produced it — an authored `.kui-flip-control`, an authored `button[aria-pressed]`
- * (stamped `data-kui-part="control"`), or the injected fallback (both class and stamp). `three-d/
- * index.ts`'s deferred `prepareCardToggle` re-finds the control through this selector rather than
- * calling {@link prepareFlipParts} a second time — target:-everywhere reconcile R-7 moved the one
- * call that stamps/injects to prepare time, before `prepareCardToggle` (deferred to activation)
- * ever runs, so by the time it looks, the control this selector matches already exists.
- */
-export const CONTROL_SELECTOR = `:scope > :is(.kui-flip-control, [${ATTR.part}~='control'])`
+/** Internal media gate. An inner card can still be inside a hidden outer face. */
+export function isFlipFaceActive(el: Element): boolean {
+  return !el.closest(`:is(.kui-face-front, .kui-face-back, [${ATTR.part}='front'], [${ATTR.part}='back'])[inert]`)
+}
+
+export function trackFlipPlayer(player: Element, restore: Cleanup): void {
+  flipPlayers.set(player, restore)
+}
+
+export function untrackFlipPlayer(player: Element): void {
+  flipPlayers.delete(player)
+}
+
+function restoreHiddenPlayers(face: Element): void {
+  face.querySelectorAll('iframe').forEach((frame) => flipPlayers.get(frame)?.())
+}
+
+function resolveFace(card: Element, side: 'front' | 'back') {
+  const face = card.querySelector(`:scope > :is(.kui-face-${side}, [${ATTR.part}='${side}'])`)
+  return face && { face, attrs: face.hasAttribute('inert') ? null : createAttributeLedger(face) }
+}
+
+function hideFace(part: NonNullable<ReturnType<typeof resolveFace>>, control: Element, active: Element | null): void {
+  if (part.face.contains(active)) (control as HTMLElement).focus({ preventScroll: true })
+  part.attrs?.set('inert', '')
+  restoreHiddenPlayers(part.face)
+}
 
 /**
  * Stamp the card's first two non-button direct children `data-kui-part="front"`/`"back"`, unless
@@ -70,6 +90,7 @@ function injectControl(el: Element, doc: Document, quiet: boolean): HTMLButtonEl
   button.type = 'button'
   button.className = 'kui-flip-control'
   button.setAttribute(ATTR.part, quiet ? 'control injected quiet' : 'control injected')
+  button.setAttribute('aria-label', 'Flip card')
   button.setAttribute('aria-pressed', 'false')
   button.textContent = 'Flip card'
   el.append(button)
@@ -106,13 +127,11 @@ function resolveControl(
  *
  * @param el - The flip card element.
  * @param params - The effect's authored parameters; only `trigger` is read, to decide whether an
- *   injected control starts quiet (hidden until `:focus-visible`) — a hover trigger already has a
- *   pointer path, so the injected control is a keyboard fallback rather than the primary control.
+ *   injected control starts quiet (hidden until focused on fine-hover devices).
  * @param ctx - The prepare-time context; only `doc` is read, so an injected button is built
  *   through the same document the rest of this codebase's primitives use rather than a global.
  * @returns The card's control and a cleanup that undoes every stamp and removes the injected node.
- * @complexity O(c) time in the card's direct children; O(1) additional space per stamped/injected
- *   node.
+ * @complexity O(c + s) time in the direct children and hidden subtree; O(1) retained space.
  * @overallScore 100
  */
 export function prepareFlipParts(el: Element, params: EffectParams, ctx: PrepareContext): FlipParts {
@@ -128,27 +147,33 @@ export function prepareFlipParts(el: Element, params: EffectParams, ctx: Prepare
   const quiet = params.text('trigger', 'click') !== 'click'
   const { control, injected } = resolveControl(el, ctx.doc, quiet, stamp)
 
-  // `injected` and its listener travel together in one nullable pair, rather than as two
-  // independently-nullable variables: `resolveControl` guarantees one implies the other, and a
-  // pair says so structurally instead of leaving an `injected && onClick` combination that can
-  // never actually happen for a branch check to wonder about.
-  const wired = injected
-    ? {
-        button: injected,
-        onClick: (): void => {
-          injected.setAttribute('aria-pressed', String(injected.getAttribute('aria-pressed') !== 'true'))
-        },
-      }
-    : null
-  if (wired) wired.button.addEventListener('click', wired.onClick)
+  const side = injected?.appendChild(ctx.doc.createElement('span'))
+  side?.setAttribute(ATTR.part, 'side')
+  const faces = [resolveFace(el, 'front'), resolveFace(el, 'back')]
+  const isFlipped = (): boolean => control.getAttribute('aria-pressed') === 'true'
+  const setFace = (flipped: boolean): void => {
+    if (isFlipped() !== flipped) control.setAttribute('aria-pressed', String(flipped))
+    const visible = faces[flipped ? 1 : 0]
+    const hidden = faces[flipped ? 0 : 1]
+    visible?.attrs?.remove('inert')
+    if (hidden) hideFace(hidden, control, ctx.doc.activeElement)
+    if (side) side.textContent = ` ${visible?.face.getAttribute('aria-label') ?? ''}`.trimEnd()
+  }
+
+  const sync = (): void => setFace(isFlipped())
+  const toggle = (): void => setFace(!isFlipped())
+  const observer = injected ? null : new MutationObserver(sync)
+  observer?.observe(control, { attributeFilter: ['aria-pressed'] })
+  injected?.addEventListener('click', toggle)
+  sync()
 
   const cleanup: Cleanup = () => {
-    if (wired) {
-      wired.button.removeEventListener('click', wired.onClick)
-      wired.button.remove()
-    }
+    observer?.disconnect()
+    injected?.removeEventListener('click', toggle)
+    injected?.remove()
+    for (const face of faces) face?.attrs?.restore()
     for (const ledger of ledgers) ledger.restore()
   }
 
-  return { control, cleanup }
+  return { control, isFlipped, setFace, cleanup }
 }

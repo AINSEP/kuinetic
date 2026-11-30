@@ -11,7 +11,8 @@ import { deferPrepare } from '../../core/instances.js'
 import type { Registry } from '../../core/registry.js'
 import { ALL_TIMING_TOKENS, cssPrimitive, mirrorTimingToCss, TRIGGER_DELAY_PARAM } from '../shared.js'
 import { supportsFineHover } from '../catalog/interaction-shared.js'
-import { CONTROL_SELECTOR, prepareFlipParts } from './flip-parts.js'
+import { prepareFlipParts } from './flip-parts.js'
+import type { FlipParts } from './flip-parts.js'
 import { cubeVariant } from './cube.js'
 
 /**
@@ -25,25 +26,19 @@ import { cubeVariant } from './cube.js'
 /**
  * Wire a hover trigger onto a flip card, for the `trigger:` values that need one.
  *
- * `click` needs nothing here — the control is a real `<button>` and toggling it is the author's
- * one line, exactly as before this parameter existed. The two latching modes deliberately do not
- * listen for `pointerleave`: "stays where you left it" is the whole difference between them and
- * `hover`, and a leave handler is precisely what would undo it.
+ * `click` needs nothing here — the control is already wired by the author or `prepareFlipParts`.
+ * The two latching modes do not listen for `pointerleave`: they stay where you left them.
  *
  * No-ops without fine hover. On a touch screen `pointerenter` fires from a tap, so a hover-flipped
  * card would flip on the same tap that was trying to press something inside it — the control stays
  * clickable, which is the accessible path on those devices anyway.
  *
- * Runs deferred (via `deferPrepare`, wired up by {@link prepareCard} below), so — unlike that
- * function — it never stamps or injects the card's parts itself: by the time this runs, at
- * activation, `prepareCard` has already resolved them, and this only re-finds the control through
- * `CONTROL_SELECTOR`. It is therefore never absent here (target:-everywhere reconcile R-6 dropped
- * the old "no control" bail-out that used to guard a direct, un-injected lookup).
+ * Runs deferred with the same face state the prepare-time click path uses.
  *
  * @complexity O(1) time and space; one listener.
  * @overallScore 100
  */
-function prepareCardToggle(el: Element, params: EffectParams, ctx: PrepareContext): Cleanup {
+function prepareCardToggle(el: Element, params: EffectParams, ctx: PrepareContext, parts: FlipParts): Cleanup {
   // Before any trigger branch, and before the bail-outs below: three-d.css reads
   // `--kui-card-toggle-duration`/`-delay`/`-ease`, and only the `key:value` spelling of those
   // reaches it on its own (`declarations.ts`'s `pushTrack` writes the positional tokens for `css-keyframes`
@@ -56,20 +51,12 @@ function prepareCardToggle(el: Element, params: EffectParams, ctx: PrepareContex
   if (trigger === 'click') return () => {}
   if (!supportsFineHover(ctx.win)) return () => {}
 
-  // Guaranteed present: `prepareCard` already ran `prepareFlipParts` on this element before this
-  // deferred function could ever be reached, and `resolveControl`'s injected branch always
-  // succeeds — see `FlipParts.control`'s own doc comment.
-  const control = el.querySelector(CONTROL_SELECTOR)!
-
-  const set = (flipped: boolean): void => control.setAttribute('aria-pressed', String(flipped))
-  const isFlipped = (): boolean => control.getAttribute('aria-pressed') === 'true'
-
   const onEnter = (): void => {
     // `hover-toggle` alternates on each entry; `hover` and `hover-latch` both just turn it on,
     // and differ only in whether anything ever turns it back off (see `onLeave`).
-    set(trigger === 'hover-toggle' ? !isFlipped() : true)
+    parts.setFace(trigger === 'hover-toggle' ? !parts.isFlipped() : true)
   }
-  const onLeave = (): void => set(false)
+  const onLeave = (): void => parts.setFace(false)
 
   el.addEventListener('pointerenter', onEnter, { passive: true })
   if (trigger === 'hover') el.addEventListener('pointerleave', onLeave, { passive: true })
@@ -104,7 +91,7 @@ function prepareCardToggle(el: Element, params: EffectParams, ctx: PrepareContex
 function prepareCard(el: Element, params: EffectParams, ctx: PrepareContext): EffectInstance {
   const parts = prepareFlipParts(el, params, ctx)
   ctx.signal.addEventListener('abort', parts.cleanup, { once: true })
-  return deferPrepare(prepareCardToggle)(el, params, ctx)
+  return deferPrepare(prepareCardToggle)(el, params, ctx, parts)
 }
 
 /**
