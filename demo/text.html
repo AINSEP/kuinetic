@@ -164,21 +164,6 @@
     display: flex; gap: 2.25rem; white-space: nowrap; padding-left: 1.5rem;
     font-size: clamp(1.4rem, 1vw + 1.1rem, 2rem); font-weight: 700; text-transform: uppercase; letter-spacing: -0.01em;
   }
-  /* kuinetic.css already covers [data-kui-fx~="marquee-scroll-linked"] for width/will-change —
-     a prior comment here claiming that selector was missing was wrong, the library already
-     matches both `marquee` and `marquee-scroll-linked`.
-     The real, remaining bug: `scroll()`'s default "nearest ancestor scroll container" resolution
-     gets trapped before it ever reaches the page. Two separate wrappers between this stage and
-     <body> both qualify as scroll containers — `.marquee-viewport` (overflow:hidden above) and
-     `.demo-card` (overflow:clip) — and CSS offers no way to opt just one axis out: setting only
-     overflow-x non-visible forces overflow-y to compute as `auto` instead of `visible` (an
-     Overflow-spec rule to avoid an escape hatch on one axis only), so it's still a container.
-     `scroll(root)` sidesteps the whole nearest-ancestor search by naming the true scroller
-     directly; needs !important to beat the library's own inline `animation-timeline: scroll()`,
-     written via el.style.setProperty at normal priority. */
-  .demo-card-wide .marquee-viewport .stage[data-kui-fx~="marquee-scroll-linked"] {
-    animation-timeline: scroll(root) !important;
-  }
 
   /* The label-swap cards hold a bare button: the swap's clip is the button's box, and its travel is
      one label height, so any padding here would leave the outgoing copy showing inside the clip. */
@@ -511,12 +496,12 @@
 
             <figure class="demo-card demo-card-wide" data-show-code>
               <div class="marquee-viewport">
-                <div class="stage" data-kui="marquee-scroll-linked timeline:scroll">
+                <div class="stage" data-kui="marquee-scroll-linked timeline:'scroll root'">
                   <span>SCROLL TO DRIVE THIS ROW&nbsp;·&nbsp;SCROLL TO DRIVE THIS ROW&nbsp;·&nbsp;SCROLL TO DRIVE THIS ROW&nbsp;·&nbsp;SCROLL TO DRIVE THIS ROW&nbsp;·&nbsp;SCROLL TO DRIVE THIS ROW&nbsp;·&nbsp;SCROLL TO DRIVE THIS ROW&nbsp;·&nbsp;</span>
                   <span aria-hidden="true">SCROLL TO DRIVE THIS ROW&nbsp;·&nbsp;SCROLL TO DRIVE THIS ROW&nbsp;·&nbsp;SCROLL TO DRIVE THIS ROW&nbsp;·&nbsp;SCROLL TO DRIVE THIS ROW&nbsp;·&nbsp;SCROLL TO DRIVE THIS ROW&nbsp;·&nbsp;SCROLL TO DRIVE THIS ROW&nbsp;·&nbsp;</span>
                 </div>
               </div>
-              <figcaption>data-kui="marquee-scroll-linked timeline:scroll"</figcaption>
+              <figcaption>data-kui="marquee-scroll-linked timeline:'scroll root'"</figcaption>
             </figure>
 
             <figure class="demo-card demo-card-text" data-show-code>

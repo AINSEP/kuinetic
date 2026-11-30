@@ -177,8 +177,9 @@ function timelineProperties(
   useNativeTimeline: boolean,
 ): Record<string, string> {
   if (!useNativeTimeline) return {}
+  const args = [config.timelineScroller, config.timelineAxis].filter(Boolean).join(' ')
   const properties: Record<string, string> = {
-    'animation-timeline': config.timelineName ?? `${config.timeline}(${config.timelineAxis ?? ''})`,
+    'animation-timeline': config.timelineName ?? `${config.timeline}(${args})`,
   }
   if (capabilities.animationRange) {
     // Named ranges like `entry`/`cover` are defined only for view() progress timelines; a
