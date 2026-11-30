@@ -516,6 +516,8 @@ export function prepareSpatialDeck(
    * Between step changes, update position, faces and cached control distances only. A step change
    * defers to the full render, which resolves controls and re-marks every slot's offset.
    */
+  /** Controls that cache a live distance; filled once the jump marker and generated controls exist. */
+  let distanceMarkers: ReadonlyArray<{ updateDistance(drift: number): void }> = []
   const renderFrame = (): void => {
     const { step, drift } = snapPosition(position, rendered.count)
     if (step !== rendered.step) {
@@ -523,8 +525,7 @@ export function prepareSpatialDeck(
       return
     }
     publishPosition(step, drift)
-    jumpMarker?.updateDistance(drift)
-    generated?.updateDistance(drift)
+    for (const distanceMarker of distanceMarkers) distanceMarker.updateDistance(drift)
     markFaces(rendered.nodes, rendered.count, drift)
   }
 
@@ -583,6 +584,7 @@ export function prepareSpatialDeck(
   }
   const jump = bindControl(request, 'jump', (_node, at) => { if (at >= 0) goTo(atPlace(at)) })
   const jumpMarker = jump ? createStepMarker(() => queryDeckControls(el, ctx, jump.selector), undefined, total) : null
+  distanceMarkers = [jumpMarker, generated].filter((distanceMarker) => distanceMarker != null)
   const groups = [
     bindControl(request, 'next', () => stepTo(1)),
     bindControl(request, 'prev', () => stepTo(-1)),
