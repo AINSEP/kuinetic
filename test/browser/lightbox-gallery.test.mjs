@@ -200,6 +200,66 @@ async function checkShortScreen(browser, check) {
   }
 }
 
+async function checkOpenStyles(browser, check) {
+  const context = await browser.newContext()
+  const page = await context.newPage()
+  await page.goto(FIXTURE_URL)
+  await page.waitForSelector('#pop img[role="button"]')
+  const openings = await page.evaluate(() => {
+    const dialog = () => document.querySelector('dialog.kui-lightbox')
+    const open = (style) => document.querySelector(`#${style} img`).click()
+    const close = () => dialog().querySelector('.kui-lightbox-close').click()
+    return ['wipe', 'pop'].map((style) => {
+      open(style)
+      const gallery = dialog().querySelector('.kui-lightbox-gallery')
+      const figure = gallery.querySelector('figure')
+      const name = `kui-lightbox-${style}`
+      const animation = figure.getAnimations().find((motion) => motion.animationName === name)
+      const stationary = getComputedStyle(gallery).scale === 'none' && getComputedStyle(gallery).translate === 'none'
+      animation?.finish()
+      gallery.querySelector('.kui-lightbox-next').click()
+      const navigated = gallery.querySelector('.kui-lightbox-counter').textContent === '2 of 2'
+      const replayed = gallery.getAnimations({ subtree: true }).some((motion) =>
+        motion.animationName === name && motion.playState !== 'finished')
+      close()
+      return { animated: !!animation, stationary, navigated, replayed }
+    })
+  })
+  check('wipe and pop animate only on gallery open', openings.every(({ animated, stationary, navigated, replayed }) =>
+    animated && stationary && navigated && !replayed), JSON.stringify(openings))
+
+  const reentry = await page.evaluate(async () => {
+    const open = (style) => document.querySelector(`#${style} img`).click()
+    open('wipe')
+    const dialog = document.querySelector('dialog.kui-lightbox')
+    const wipe = dialog.querySelector('[data-kui-lightbox-open="wipe"]')
+    dialog.querySelector('.kui-lightbox-close').click()
+    const fading = dialog.open && !dialog.classList.contains('is-open')
+    open('pop')
+    const pop = dialog.querySelector('[data-kui-lightbox-open="pop"] > figure')
+    const animation = pop?.getAnimations().find((motion) => motion.animationName === 'kui-lightbox-pop')
+    await animation?.finished.catch(() => {})
+    return fading && !!animation && dialog.open && !!wipe && !wipe.isConnected && pop.isConnected
+  })
+  await page.locator('dialog.kui-lightbox[open] .kui-lightbox-close').evaluateAll((buttons) => buttons.forEach((button) => button.click()))
+  await page.waitForSelector('dialog.kui-lightbox:not([open])', { state: 'attached' })
+  const cleared = await page.locator('dialog.kui-lightbox .kui-lightbox-gallery').count() === 0
+  await page.click('#row a >> nth=0')
+  const ordinary = await page.locator('dialog.kui-lightbox.is-open .kui-lightbox-gallery:not([data-kui-lightbox-open])').count() === 1
+  check('styled lightboxes dismiss and reopen without leaking state', reentry && cleared && ordinary)
+
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.goto(FIXTURE_URL)
+  await page.waitForSelector('#pop img[role="button"]')
+  const reduced = await page.evaluate(() => ['wipe', 'pop'].every((style) => {
+    document.querySelector(`#${style} img`).click()
+    const figure = document.querySelector(`dialog.is-open [data-kui-lightbox-open="${style}"] > figure`)
+    return figure && figure.getAnimations().length === 0 && getComputedStyle(figure).animationName === 'none'
+  }))
+  check('reduced motion skips wipe and pop', reduced)
+  await context.close()
+}
+
 export async function run({ browser }) {
   const { check, results } = createChecker()
   for (const [label, viewport] of [['desktop', { width: 1280, height: 900 }], ['phone', { width: 390, height: 844 }]]) {
@@ -212,5 +272,6 @@ export async function run({ browser }) {
   }
   await checkShortScreen(browser, check)
   await checkSwipe(browser, check)
+  await checkOpenStyles(browser, check)
   return results
 }

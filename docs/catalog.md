@@ -2104,6 +2104,11 @@ these manage UI behaviour such as dialogs, an ARIA carousel, and popovers. They 
 > **No-JS:** linked images and videos open through their original URLs. A bare image stays visible.
 > `lightbox-open` is a one-shot image entrance effect, not this dialog widget.
 
+> **Gallery opening:** `data-kui="lightbox open:wipe"` reveals the figure from left to right.
+> `data-kui="lightbox open:pop"` scales it in with a small overshoot. Both run only when the
+> gallery opens, not when changing items, and are skipped under reduced motion. An explicit
+> `open:` takes precedence over `flight:true` and reports a warning if both are set.
+
 > **Thumbnail flight:** `data-kui="lightbox flight:true"` flies fitted images through the dialog's
 > top layer and back to their current thumbnails. The larger image gets a bounded 150ms decode wait;
 > failed or late decodes, missing/offscreen thumbnails and unsupported crops use the

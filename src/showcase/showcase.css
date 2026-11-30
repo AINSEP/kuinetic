@@ -842,6 +842,34 @@
   /* Settle on `none`, not `1` / `0 0`: any other value keeps the gallery the containing block of its
      fixed prev/next buttons. */
   .kui-lightbox.is-open .kui-lightbox-gallery { opacity: 1; scale: none; translate: none; }
+  /* Only the new figure moves. It stays mounted through navigation and the closing fade. */
+  .kui-lightbox-gallery[data-kui-lightbox-open] {
+    scale: none;
+    translate: none;
+    transition-property: opacity;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .kui-lightbox-gallery[data-kui-lightbox-open] > figure {
+      animation-duration: var(--kui-lightbox-duration, 280ms);
+      animation-timing-function: var(--kui-lightbox-ease, ease);
+    }
+    .kui-lightbox-gallery[data-kui-lightbox-open='wipe'] > figure {
+      animation-name: kui-lightbox-wipe;
+    }
+    .kui-lightbox-gallery[data-kui-lightbox-open='pop'] > figure {
+      animation-name: kui-lightbox-pop;
+    }
+  }
+  @keyframes kui-lightbox-wipe {
+    /* Leave room for the media shadow on the revealed side. */
+    from { clip-path: inset(-80px 100% -100px -80px); }
+    to { clip-path: inset(-80px -80px -100px -80px); }
+  }
+  @keyframes kui-lightbox-pop {
+    from { scale: 0.9; }
+    72% { scale: 1.035; }
+    to { scale: 1; }
+  }
   dialog.kui-lightbox.kui-lightbox-flight[open] {
     opacity: 1;
     background: transparent;

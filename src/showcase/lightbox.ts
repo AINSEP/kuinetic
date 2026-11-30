@@ -30,6 +30,7 @@ const paramsSchema: ParameterSchema = {
   ease: { type: 'easing', default: DEFAULT_EASE, cssProperty: '--kui-lightbox-ease' },
   loop: { type: 'keyword', default: 'true', cssProperty: '--kui-lightbox-loop', keywords: ['true', 'false'] },
   flight: { type: 'keyword', default: 'false', keywords: ['true', 'false'], cssProperty: '--kui-lightbox-flight' },
+  open: { type: 'keyword', default: '', keywords: ['wipe', 'pop'], cssProperty: '--kui-lightbox-open' },
   aspect: { type: 'keyword', default: '', cssProperty: '--kui-lightbox-aspect', keywords: ['wide', 'tall', 'square'] },
   caption: { type: 'keyword', default: 'figcaption', cssProperty: '--kui-lightbox-caption', keywords: ['figcaption', 'alt', 'title', 'none'] },
   arrows: { type: 'keyword', default: 'bottom-right', cssProperty: '--kui-lightbox-arrows',
@@ -393,6 +394,7 @@ function chevron(doc: Document, path: string): SVGSVGElement {
 }
 
 interface ViewerOptions extends Pick<ModalContent, 'duration' | 'scale' | 'ease' | 'reducedMotion'> {
+  opening?: string
   flight?: { easing: string; warn: PrepareContext['warn'] }
   loop: boolean
   aspect: string
@@ -409,6 +411,7 @@ function galleryContent(items: LightboxItem[], initial: number, options: ViewerO
   const doc = items[initial]!.trigger.ownerDocument
   const box = doc.createElement('div')
   box.className = 'kui-lightbox-gallery'
+  if (options.opening) box.setAttribute('data-kui-lightbox-open', options.opening)
   const figure = doc.createElement('figure')
   figure.tabIndex = -1
   const view = doc.createElement('img')
@@ -661,8 +664,11 @@ function prepareLightbox(el: Element, params: EffectParams, ctx: PrepareContext)
   if (triggers.length === 0) return () => {}
   const controller = new AbortController()
   const shell = acquireModalShell(ctx.doc)
-  const options = { ...modalOptions(params, ctx), loop: params.is('loop'), aspect: params.text('aspect'),
-    flight: params.is('flight') ? { easing: waapiEasingValue(effectEasing(params, DEFAULT_EASE), el, ctx.warn)!, warn: ctx.warn } : undefined,
+  const opening = params.text('open')
+  const flight = params.is('flight')
+  if (opening && flight) ctx.warn('lightbox open: takes precedence over flight:true')
+  const options = { ...modalOptions(params, ctx), opening, loop: params.is('loop'), aspect: params.text('aspect'),
+    flight: flight && !opening ? { easing: waapiEasingValue(effectEasing(params, DEFAULT_EASE), el, ctx.warn)!, warn: ctx.warn } : undefined,
     arrows: params.text('arrows', 'bottom-right'), arrowGap: params.text('arrow-gap') }
   const restore = wireTriggers(triggers, { shell, options, signal: controller.signal, media,
     captionSource: params.text('caption', 'figcaption'), ctx, warned: new Set() })
