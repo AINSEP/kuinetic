@@ -320,15 +320,15 @@ function readBalancedBlock(source: string, start: number): string {
   return source.slice(start)
 }
 
-/** Keyframe block name → the CSS properties it declares. */
-const blocks = new Map<string, Set<string>>()
+/** Read from the actual @keyframes rule, not an earlier custom property with a matching name. */
+const blocks = new Map<string, { body: string; properties: Set<string> }>()
 for (const match of TWEEN_CSS.matchAll(/@keyframes\s+([\w-]+)\s*\{/g)) {
   const body = readBalancedBlock(TWEEN_CSS, match.index + match[0].length)
   const properties = new Set<string>()
   for (const [, property] of body.matchAll(/(?:^|[{;])\s*(-?[a-z][a-z-]*)\s*:/g)) {
     properties.add(property!)
   }
-  blocks.set(match[1]!, properties)
+  blocks.set(match[1]!, { body, properties })
 }
 
 /** The half-keyframe pair a plain two-point tween compiles to. */
@@ -350,7 +350,7 @@ const expectedBlocks = [...halfBlocks, ...waypointBlocks]
 describe('tween.css', () => {
   it.each(waypointBlocks.filter((name) => name.endsWith('-scale')))(
     '%s gives a scalar axis precedence over a uniform waypoint', (name) => {
-      const body = readBalancedBlock(TWEEN_CSS, TWEEN_CSS.indexOf('{', TWEEN_CSS.indexOf(name)) + 1)
+      const { body } = blocks.get(name)!
       expect(body).toContain('var(--kui-tween-scale-x-1, var(--kui-tween-scale-x, var(--kui-tween-scale-1,')
       expect(body).toContain('var(--kui-tween-scale-y-1, var(--kui-tween-scale-y, var(--kui-tween-scale-1,')
     },
@@ -358,19 +358,21 @@ describe('tween.css', () => {
 
   it.each(expectedBlocks)('%s reads every property in its vocabulary group', (name) => {
     const group = TWEEN_GROUP_ORDER.find((candidate) => name.endsWith(`-${candidate}`))!
-    const body = readBalancedBlock(TWEEN_CSS, TWEEN_CSS.indexOf('{', TWEEN_CSS.indexOf(name)) + 1)
+    const { body } = blocks.get(name)!
+    const prefix = name.startsWith('kui-tween-from-') ? '--kui-tween-from-' : '--kui-tween-'
     for (const [key, entry] of Object.entries(TWEEN_PROPERTIES)) {
-      if (entry.group === group) expect(body).toContain(`var(--kui-tween-${key},`)
+      if (entry.group === group) expect(body).toContain(`var(${prefix}${key},`)
     }
   })
 
   it.each(expectedBlocks)('%s applies its group easing to every outgoing segment', (name) => {
     const group = TWEEN_GROUP_ORDER.find((candidate) => name.endsWith(`-${candidate}`))!
-    const body = readBalancedBlock(TWEEN_CSS, TWEEN_CSS.indexOf('{', TWEEN_CSS.indexOf(name)) + 1)
+    const { body } = blocks.get(name)!
+    const prefix = name.startsWith('kui-tween-from-') ? '--kui-tween-from-' : '--kui-tween-'
     for (const block of body.split('}')) {
       const [selector, step] = block.trim().split('{')
       if (step === undefined || ['to', '100%'].includes(selector!.trim())) continue
-      expect(step).toContain(`animation-timing-function: var(--kui-tween-${group}-ease, var(--kui-tween-${group}-default-ease, ease-out))`)
+      expect(step).toContain(`animation-timing-function: var(${prefix}${group}-ease, var(${prefix}${group}-default-ease, ease-out))`)
     }
   })
   it('has blocks to guard, so this suite cannot pass vacuously', () => {
@@ -388,14 +390,14 @@ describe('tween.css', () => {
   it.each(expectedBlocks)('%s writes only properties on its own channel', (name) => {
     const group = TWEEN_GROUP_ORDER.find((candidate) => name.endsWith(`-${candidate}`))!
     const allowed = group === 'border-radius' ? ['border-radius'] : CHANNEL_PROPERTIES[TWEEN_GROUP_CHANNELS[group]] ?? []
-    expect([...blocks.get(name)!].filter((property) => property !== 'animation-timing-function' && !allowed.includes(property))).toEqual([])
+    expect([...blocks.get(name)!.properties].filter((property) => property !== 'animation-timing-function' && !allowed.includes(property))).toEqual([])
   })
 
   it.each(halfBlocks)('%s declares exactly one endpoint, so the other stays implicit', (name) => {
     // The half-keyframe is the feature: the browser builds the missing step from the element's own
     // computed style, which is what "from the element's current state" means with no JS at all.
     // Adding the other half would pin it to a fixed value and silently break that.
-    const body = readBalancedBlock(TWEEN_CSS, TWEEN_CSS.indexOf('{', TWEEN_CSS.indexOf(name)) + 1)
+    const { body } = blocks.get(name)!
     const wanted = name.includes('-to-') ? 'to' : 'from'
     const unwanted = wanted === 'to' ? 'from' : 'to'
     expect(new RegExp(`\\b${wanted}\\s*\\{`).test(body), `${name} declares ${wanted}`).toBe(true)
@@ -408,7 +410,7 @@ describe('tween.css', () => {
     // block rather than the same one with more steps: a list writes every state including the
     // first, so there is nothing left implicit and the block must run 0% to 100%.
     const count = Number(/keys(\d+)-/.exec(name)![1])
-    const body = readBalancedBlock(TWEEN_CSS, TWEEN_CSS.indexOf('{', TWEEN_CSS.indexOf(name)) + 1)
+    const { body } = blocks.get(name)!
     // Read line by line rather than with a regex: every step selector in a generated block is its
     // own line, and a percentage pattern scanned across a whole stylesheet is exactly the
     // backtracking shape `sonarjs/slow-regex` exists to refuse.
@@ -430,13 +432,76 @@ describe('tween.css', () => {
   it.each(waypointBlocks)('%s falls back through the plain property at every step', (name) => {
     // The broadcast rule. Without the inner `var(--kui-tween-<key>, …)` a key that wrote one value
     // beside a neighbour that wrote a list would snap to its identity on every step but the first.
-    const body = readBalancedBlock(TWEEN_CSS, TWEEN_CSS.indexOf('{', TWEEN_CSS.indexOf(name)) + 1)
+    const { body } = blocks.get(name)!
     for (const [, numbered] of body.matchAll(/var\(--kui-tween-([a-z-]+)-\d+,/g)) {
       expect(body).toContain(`var(--kui-tween-${numbered!},`)
     }
   })
 
-  it('keeps every rule inside the effects layer', () => {
-    expect(TWEEN_CSS).toContain('@layer kui.effects {')
+  it('resets every keyframe and toggle destination slot on both installed markers', () => {
+    const tokens = readBalancedBlock(TWEEN_CSS, TWEEN_CSS.indexOf('@layer kui.tokens {') + '@layer kui.tokens {'.length)
+    const marker = ":where([data-kui-fx~='tween'], [data-kui-fx~='tween-from']) {"
+    expect(tokens).toContain(marker)
+    const reset = readBalancedBlock(tokens, tokens.indexOf(marker) + marker.length)
+    const slots = new Set([...TWEEN_CSS.matchAll(/var\((--kui-tween-[\w-]+)/g)].map((match) => match[1]!))
+    for (const key of Object.keys(TWEEN_PROPERTIES)) slots.add(`--kui-tween-${key}`)
+    for (const slot of slots) expect(reset).toContain(`${slot}: initial;`)
+    expect(reset).not.toContain('--spot-x')
+    expect(reset).not.toContain('--kui-tween-duration')
+  })
+
+  it('leaves an inner tween’s unnamed scalar and numbered axes to the local CSS reset', () => {
+    const fixture = {
+      source: "tween x:'0,10,20,30,40,50,60,70'",
+      child: "tween-from y:'10,20' z:4",
+    }
+    const outer = run(fixture.source)
+    const inner = run(fixture.child)
+    expect(outer.vars).toMatchObject({ '--kui-tween-x': '0px', '--kui-tween-x-8': '70px' })
+    expect(inner.vars).toMatchObject({ '--kui-tween-y-2': '20px', '--kui-tween-z': '4px' })
+    expect(inner.vars).not.toHaveProperty('--kui-tween-x')
+    expect(inner.vars).not.toHaveProperty('--kui-tween-x-2')
+    expect(inner.declarations['animation-name']).toBe('kui-tween-keys2-translate')
+    expect(TWEEN_CSS).toContain('var(--kui-tween-x-2, var(--kui-tween-x, 0))')
+  })
+
+  it('keeps animation keyframes inside the effects layer', () => {
+    const effects = TWEEN_CSS.indexOf('@layer kui.effects {')
+    expect(effects).toBeGreaterThan(-1)
+    expect(TWEEN_CSS.indexOf('@keyframes')).toBeGreaterThan(effects)
+  })
+})
+
+describe('scalar tween handoffs', () => {
+  it.each(['after', '+100ms'])('keeps both authored values and easing inputs with at:%s', (at) => {
+    const plan = run(`tween-from 600ms ease-in rotate:-160deg, tween 1s at:${at} repeat:infinite rotate:10deg rotate-ease:linear`)
+    expect(plan.warnings).toEqual([])
+    expect(plan.vars).toMatchObject({
+      '--kui-tween-from-rotate': '-160deg',
+      '--kui-tween-from-rotate-default-ease': 'ease-in',
+      '--kui-tween-rotate': '10deg',
+      '--kui-tween-rotate-ease': 'linear',
+    })
+    expect(plan.declarations['animation-fill-mode']).toBe('both, forwards')
+    expect(plan.declarations['animation-iteration-count']).toBe('1, infinite')
+  })
+
+  it.each(['', ' at:-1ms'])('still warns about overlap%s', (at) => {
+    const plan = run(`tween-from 600ms rotate:-160deg, tween 1s${at} repeat:infinite rotate:10deg`)
+    expect(plan.keyframeNames).toEqual(['kui-tween-from-rotate'])
+    expect(plan.warnings.join(' ')).toContain('both animate rotate')
+  })
+
+  it('anchors the successor after all finite repeats and their holds', () => {
+    const plan = run('tween-from 600ms repeat:3 repeat-delay:200ms rotate:-160deg, tween 1s at:after rotate:10deg')
+    expect(plan.warnings).toEqual([])
+    expect(plan.declarations['animation-delay']).toContain('600ms * 3 + 400ms')
+    expect(plan.declarations['animation-fill-mode']).toBe('both, forwards')
+  })
+
+  it('warns when different waypoint values still share a static input', () => {
+    const plan = run("tween 600ms rotate:'-160deg,0deg', tween 1s at:after rotate:'0deg,10deg'")
+    expect(plan.keyframeNames).toEqual(['kui-tween-keys2-rotate'])
+    expect(plan.warnings.join(' ')).toContain('have disjoint playback but share the keyframe input')
   })
 })

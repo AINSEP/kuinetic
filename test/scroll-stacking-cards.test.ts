@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { build, scheduler, stubRect } from './support/scroll-mechanics-harness.js'
 
 /**
@@ -26,6 +26,28 @@ const stubContainer = (top: number, height = 400): void => stubRect(document.bod
 // no primitive of its own, so its only coverage until now was a name check in the registration
 // list below; nothing exercised what the preset actually does.
 describe('stacking-cards', () => {
+  it('one parent declaration pins four figures with ranks 0–3 and no spacers', () => {
+    const animator = build('<div data-kui="stacking-cards target:figure offset-top:5.5rem step:1.25rem">' +
+      '<figure></figure>'.repeat(4) + '</div>')
+    const stack = document.querySelector('div')!
+    const cards = [...stack.querySelectorAll('figure')]
+    stubRect(stack, 0)
+    const writes = vi.spyOn(CSSStyleDeclaration.prototype, 'setProperty')
+    try {
+      animator.start()
+      expect(cards.map((card) => card.style.position)).toEqual(Array(4).fill('sticky'))
+      expect(writes.mock.calls.filter(([property]) => property === 'top')).toEqual(
+        Array.from({ length: 4 }, () => ['top', 'calc(5.5rem + var(--kui-i, 0) * 1.25rem)']),
+      )
+      expect(cards.map((card) => card.style.getPropertyValue('--kui-i'))).toEqual(['0', '1', '2', '3'])
+      expect(stack.style.getPropertyValue('--kui-stagger')).toBe('')
+      expect(document.querySelectorAll('[data-kui-spacer]')).toHaveLength(0)
+    } finally {
+      writes.mockRestore()
+      animator.destroy()
+    }
+  })
+
   it('makes each sibling card sticky at its own offset, with no spacer — unlike pin-section', () => {
     const animator = build(
       '<div class="stack">' +

@@ -3,9 +3,9 @@ import type { AutoMotion, AutoMotionRequest } from '../core/auto-motion.js'
 import type { PrepareContext } from '../core/effect-context.js'
 import { createAttributeLedger } from '../core/owned-styles.js'
 import type { AttributeLedger } from '../core/owned-styles.js'
-import { queryControls, resolveTarget } from '../core/target.js'
+import { resolveTarget } from '../core/target.js'
 import type { Cleanup, EffectParams, ParamSpec } from '../core/types.js'
-import { bindControl } from './step-index.js'
+import { bindControl, queryDeckControls } from './step-index.js'
 import type { ControlGroup } from './step-index.js'
 
 /*
@@ -55,9 +55,7 @@ export const AUTOPLAY_PARAM: ParamSpec = { type: 'time', default: '0s', cssPrope
 /*
  * A control that pauses and resumes the deck's own motion, resolved like `next:`/`prev:`/`jump:`.
  *
- * The library does not invent the button, unlike `slideshow`, which builds its own chrome: every
- * other control on a deck is the author's markup, and a pause button that appeared from nowhere
- * beside arrows the page styled itself would be the one control that did not match. It gets
+ * An empty authored button gets the same icon as a generated pause button. It gets
  * `aria-pressed` (true while paused) so it announces as the toggle it is. Moving content that starts
  * on its own and runs past five seconds needs a way to stop it (WCAG 2.2.2); hover and keyboard
  * focus already pause, and this is the control for everyone else.
@@ -92,6 +90,7 @@ export interface DeckMotionRequest {
   /** Step the deck one place. */
   step(direction: 1 | -1): void
   onAutoplayProgress?: AutoMotionRequest['onAutoplayProgress']
+  generatedPause?: HTMLButtonElement
   /**
    * The continuous half, for a deck that has a continuous position to spin (`spin:`). Omitted, the
    * deck has no `spin:` parameter and only `autoplay:` is read.
@@ -150,6 +149,14 @@ function motionPeriods(request: DeckMotionRequest): { spin: number; autoplay: nu
  */
 const carriedPauses = new WeakSet<Element>()
 
+interface PauseButton {
+  users: number
+  ledger: AttributeLedger
+  icon?: { svg: SVGSVGElement; path: SVGPathElement }
+}
+
+const pauseButtons = new WeakMap<Element, PauseButton>()
+
 /** Hand this element's pause to whichever deck replaces it in this task. O(1). */
 function carryPause(el: Element): void {
   carriedPauses.add(el)
@@ -170,25 +177,39 @@ function carryPause(el: Element): void {
  * @complexity O(1) at setup plus one scoped query for a named `pause:`; O(m) per pause toggle in the
  *   matched controls.
  */
+// Keep shared button ownership and pause carryover in the scheduler's own lifecycle.
+// eslint-disable-next-line max-lines-per-function
 export function createDeckMotion(request: DeckMotionRequest): DeckMotion {
-  const { el, ctx, params, label, settleMs, step } = request
+  const { el, ctx, params, label, settleMs, step, generatedPause } = request
   const { spin, autoplay } = motionPeriods(request)
-  const ledgers = new Map<Element, AttributeLedger>()
+  const buttons = new Map<Element, PauseButton>()
   const pauseSelector = resolveTarget(params.text('pause'), ctx, `${label} pause`)
-  const startPaused = carriedPauses.delete(el) && pauseSelector !== '' && queryControls(el, ctx, pauseSelector).length > 0
+  const targets = (): Element[] => {
+    if (generatedPause) return [generatedPause]
+    return pauseSelector ? queryDeckControls(el, ctx, pauseSelector) : []
+  }
+  const startPaused = carriedPauses.delete(el) && targets().length > 0
   let paused = startPaused
   const holdHost = createHostPlayhead(ctx)
   const reflectPaused = (next: boolean): void => {
     paused = next
     holdHost(next)
-    if (!pauseSelector) return
-    for (const node of queryControls(el, ctx, pauseSelector)) {
-      let ledger = ledgers.get(node)
-      if (!ledger) {
-        ledger = createAttributeLedger(node)
-        ledgers.set(node, ledger)
+    for (const node of targets()) {
+      const button = pauseButtons.get(node) ?? { users: 0, ledger: createAttributeLedger(node) }
+      if (node.localName === 'button' && !node.childElementCount && !node.textContent?.trim()) {
+        node.insertAdjacentHTML('beforeend', '<svg data-kui-part="icon" aria-hidden="true" viewBox="0 0 12 12" width="12" height="12" fill="currentColor"><path/></svg>')
+        const svg = node.lastElementChild as SVGSVGElement
+        button.icon = { svg, path: svg.firstElementChild as SVGPathElement }
       }
-      ledger.set('aria-pressed', String(next))
+      if (!buttons.has(node)) {
+        button.users++
+        buttons.set(node, button)
+        pauseButtons.set(node, button)
+      }
+      button.ledger.set('aria-pressed', String(next))
+      button.icon?.path.setAttribute('d', next
+        ? 'M3 1 L11 6 L3 11 Z'
+        : 'M3 1 H4 Q5 1 5 2 V10 Q5 11 4 11 H3 Q2 11 2 10 V2 Q2 1 3 1 Z M8 1 H9 Q10 1 10 2 V10 Q10 11 9 11 H8 Q7 11 7 10 V2 Q7 1 8 1 Z')
     }
   }
 
@@ -206,13 +227,15 @@ export function createDeckMotion(request: DeckMotionRequest): DeckMotion {
     onPausedChange: reflectPaused,
     startPaused,
   })
+  const toggle = (): void => motion.toggle()
+  generatedPause?.addEventListener('click', toggle)
 
   let pause: ControlGroup | null = null
   if (pauseSelector && !motion.enabled) {
     ctx.warn(`${label} pause: has nothing to pause without ${request.spin ? 'spin: or ' : ''}autoplay:`)
   } else if (pauseSelector) {
     // Re-resolving an already-valid selector warns nothing, so an invalid one is named once.
-    pause = bindControl({ el, ctx, params, label }, 'pause', () => motion.toggle())
+    pause = bindControl({ el, ctx, params, label }, 'pause', toggle)
   }
 
   return {
@@ -220,8 +243,14 @@ export function createDeckMotion(request: DeckMotionRequest): DeckMotion {
     pause,
     release() {
       motion.release()
-      for (const ledger of ledgers.values()) ledger.restore()
-      ledgers.clear()
+      generatedPause?.removeEventListener('click', toggle)
+      for (const [node, button] of buttons) {
+        if (--button.users > 0) continue
+        button.ledger.restore()
+        button.icon?.svg.remove()
+        pauseButtons.delete(node)
+      }
+      buttons.clear()
       if (paused) carryPause(el)
     },
   }

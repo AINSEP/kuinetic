@@ -6,6 +6,44 @@ import type { Cleanup } from './types.js'
 interface EventBinding {
   listener: EventListener
   runs: Set<() => void>
+  releaseKeys?: Cleanup
+}
+
+const NATIVE_CONTROLS = 'button, input, select, textarea, a[href], summary, audio[controls], video[controls]'
+const NESTED_CONTROLS = `${NATIVE_CONTROLS}, [tabindex], [contenteditable], [role="button"], [role="link"], [role="checkbox"], [role="radio"], [role="switch"], [role="textbox"], [role="combobox"], [role="slider"], [role="tab"], [role^="menuitem"]`
+
+function bindButtonKeys(source: Element): Cleanup | undefined {
+  const button = source as HTMLElement
+  if (!source.matches('[role="button"][tabindex]') || typeof button.click !== 'function' || source.matches(NATIVE_CONTROLS)) return
+
+  let space = false
+  const blur = (): void => { space = false }
+  const eligible = (event: KeyboardEvent): boolean => {
+    const control = event.composedPath().find((target) => target === source || (target as Element).matches?.(NESTED_CONTROLS))
+    return !event.defaultPrevented && source.hasAttribute('tabindex') && source.matches(':focus') &&
+      !source.matches(':disabled, [disabled], [aria-disabled="true"]') && control === source
+  }
+  const down = (event: KeyboardEvent): void => {
+    if (event.key !== 'Enter' && event.key !== ' ') return
+    if (!eligible(event)) return
+    event.preventDefault()
+    if (event.repeat) return
+    if (event.key === 'Enter') button.click()
+    else space = true
+  }
+  const up = (event: KeyboardEvent): void => {
+    if (event.key !== ' ' || !space) return
+    blur()
+    if (!event.repeat && eligible(event)) button.click()
+  }
+  button.addEventListener('keydown', down)
+  button.addEventListener('keyup', up)
+  button.addEventListener('blur', blur)
+  return () => {
+    button.removeEventListener('keydown', down)
+    button.removeEventListener('keyup', up)
+    button.removeEventListener('blur', blur)
+  }
 }
 
 /** Everything needed to retain callbacks for a group of source elements and event types. */
@@ -32,8 +70,8 @@ export function createEventSourceBindings(): EventSourceBindings {
 
   /**
    * Retain one callback on a source/event pair, installing a native listener only for its first
-   * consumer and removing it after its last consumer releases. Every listener stays passive: this
-   * binder starts animations but never cancels the source event, including `wheel` and `submit`.
+   * consumer and removing it after its last consumer releases. Shared trigger listeners stay
+   * passive. Only the custom button keyboard adapter cancels its keys' browser defaults.
    *
    * @complexity O(1) to retain or release; O(r) to deliver to r current callbacks.
    */
@@ -51,7 +89,7 @@ export function createEventSourceBindings(): EventSourceBindings {
         // down while this shared listener is delivering the event.
         for (const callback of [...runs]) callback()
       }
-      binding = { listener, runs }
+      binding = { listener, runs, releaseKeys: type === 'click' ? bindButtonKeys(source) : undefined }
       types.set(type, binding)
       source.addEventListener(type, listener, { passive: true })
     }
@@ -64,6 +102,7 @@ export function createEventSourceBindings(): EventSourceBindings {
       binding.runs.delete(run)
       if (binding.runs.size > 0) return
       source.removeEventListener(type, binding.listener)
+      binding.releaseKeys?.()
       types?.delete(type)
       if (types?.size === 0) bindings.delete(source)
     }
@@ -82,7 +121,10 @@ export function createEventSourceBindings(): EventSourceBindings {
 
     destroy() {
       for (const [source, types] of bindings) {
-        for (const [type, binding] of types) source.removeEventListener(type, binding.listener)
+        for (const [type, binding] of types) {
+          source.removeEventListener(type, binding.listener)
+          binding.releaseKeys?.()
+        }
       }
       bindings.clear()
     },

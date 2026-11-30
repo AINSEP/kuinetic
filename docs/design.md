@@ -102,7 +102,7 @@ Rules:
 - Positional args must appear in the order above. Unknown or out-of-order tokens produce a
   **dev-mode console warning naming the element and the token** — never a silent no-op.
 - Some `key:value` keys are reserved and never reach a primitive's parameter schema. `on:`,
-  `actions:`, `timeline:`, `threshold:`, `cascade:`, `spread:`, `order:`, `cols:`, `along:`, `rm:`
+  `actions:`, `timeline:`, `range:`, `threshold:`, `cascade:`, `spread:`, `order:`, `cols:`, `along:`, `rm:`
   and `func:` are hoisted element-wide
   (below), because one element has one activation, one timeline, one stagger group, one
   reduced-motion policy and one completion. `at:` is per-segment and positions that segment relative
@@ -114,7 +114,7 @@ Rules:
   neighbour's loop.
 - Parser must be paren-aware (`ease:cubic-bezier(.2,.8,.2,1)` contains commas). ~30 lines.
 - Attribute values may contain newlines; whitespace normalizes.
-- Element-scoped settings (`on`, `timeline`, `threshold`) also have longhand attribute forms
+- Element-scoped settings (`on`, `threshold`) also have longhand attribute forms
   (`data-kui-on` etc.) for server-side templating; the inline key wins when both are present.
   Timing is grammar-only — there is no `data-kui-duration`.
 - The three timing tokens also have a `key:value` spelling (`fade-up duration:800ms delay:200ms`).
@@ -146,7 +146,7 @@ after the pointer has gone.
 
 ### 3.1 Sequencing — `at:`
 
-Comma-separated effects start together. `at:` moves one **relative to the previous segment**:
+Comma-separated effects start together by default. `at:` moves one **relative to the previous segment**:
 
 | Spelling | Anchor |
 |---|---|
@@ -174,9 +174,12 @@ Scope and boundaries, all warned by name rather than left silent:
 - **JavaScript-rendered effects** need a concrete number rather than an expression, so they are
   positioned only when the primitive declares a `delay`. One that does not is named in a warning.
 - **`view`/`scroll` timelines** are driven by scroll position and ignore `animation-delay`; use an
-  `animation-range` instead. `pin` positions normally — there the delay *is* the scrub head.
+  `range:` instead. `pin` positions normally — there the delay *is* the scrub head.
 - **Stagger composes without double-counting**: `at:` spaces segments within one element, stagger
-  shifts the whole element against its siblings.
+  shifts the element against its siblings. A shared split or target group can use different
+  `cascade:` gaps per CSS step, so the relative starts can differ by member rank.
+- **An end anchor needs a finite predecessor.** Its playback includes all finite repeats and
+  the holds from `repeat-delay:`. An infinite step has a start but no end.
 
 Implementation: `src/core/sequence.ts`.
 
@@ -264,7 +267,7 @@ definition site because it never renders and needs no `hidden`.
   stored *unexpanded*, so a bundle naming another bundle has no ordering requirement at all.
 - **A bundle may name another bundle**, with cycle detection; a cycle warns with the path it took
   (`a → b → a`) and drops that one reference, keeping the rest of the composition.
-- **A bundle carries `on:`, `timeline:`, `threshold:`, `rm:` and `func:`** to its usage site,
+- **A bundle carries `on:`, `timeline:`, `range:`, `threshold:`, `rm:` and `func:`** to its usage site,
   taking the place an inline key would — so it also outranks the longhand `data-kui-on`. What the
   element writes itself always wins; two bundles that disagree warn. The group keys
   (`cascade:`/`spread:`/`order:`/`cols:`/`along:`) are the exception and are refused with a warning, because `stagger.ts` reads them off the group element's
@@ -321,7 +324,12 @@ Compiler resolution order for a comma list:
    animation-name:     kui-slide-up, kui-blur-in;
    animation-duration: 800ms,        400ms;
    ```
-2. **Channel collision** → dev warning naming both effects and the channel they share, and only
+2. **Clock-driven CSS handoff** → emit both when the same symbolic timing used in CSS proves
+   that one finishes no later than the other starts, including any per-member stagger difference.
+   The earlier track fills through a gap and the successor fills only forwards. Scalar `tween-from`
+   and `tween` use separate value and easing inputs. If timed tracks still need different values in
+   the same static keyframe inputs, the warning names the shared input instead of a time overlap.
+3. **Unresolved channel collision** → dev warning naming both effects and the channel they share, and only
    the **first** effect in the list compiles. Falling back to one effect is deliberate: the
    alternative is emitting a visibly wrong animation.
 
@@ -353,8 +361,8 @@ one thing:
 
 ```html
 <div data-kui="fade-up"  data-kui-on="enter" data-kui-threshold="30%">
-<div data-kui="parallax" data-kui-timeline="view 10% 90%">
-<div data-kui="progress" data-kui-timeline="scroll">
+<div data-kui="parallax timeline:view range:'10% 90%'">
+<div data-kui="progress timeline:scroll">
 ```
 
 Contract:
@@ -464,7 +472,7 @@ The build-time template scanner becomes an **optional optimizer, not a correctne
 It breaks on dynamic names, CMS markup, JSX abstractions, `.play()` aliases, A/B tests, custom
 template languages, and out-of-graph monorepo templates. Ship a safelist + extraction callback.
 
-**Do not create one runtime chunk per name.** 315 named effects come from 48 primitive families — ship a compressed
+**Do not create one runtime chunk per name.** 316 named effects come from 49 primitive families — ship a compressed
 alias table (names → primitive + defaults), CSS per primitive/category, and lazy chunks only
 for expensive JS. Fifteen small requests can lose to one 10KB stylesheet. **Generate the full
 catalog CSS and measure gzip/Brotli before designing any splitting.**
@@ -662,7 +670,7 @@ Classify every effect by `perfClass` and attach automated layout/paint/long-task
 
 Names are additive: adding a new named effect is a row in an alias table (name → primitive +
 defaults), not new code, provided the underlying primitive and parameter schema already exist.
-That's why the catalog can carry 315 named effects from only 48 primitive families.
+That's why the catalog can carry 316 named effects from only 49 primitive families.
 
 Deliberately out of scope:
 - **Accessible UI components, as *effects*.** Accordion, carousel, and menu components own their

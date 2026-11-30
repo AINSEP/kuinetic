@@ -262,7 +262,9 @@ describe('docs/catalog.md against the live registry', () => {
 
   it('keeps the landing meta description and counter destination aligned with the registry', () => {
     const index = read('demo/index.html')
-    expect(index).toContain(`${registered.size} named effects from 48 primitive families`)
+    // Families are the catalog's curated grouping, not the registry's individual primitive IDs.
+    const families = [...catalog.matchAll(/^\| \d{1,3} \| `/gm)].length
+    expect(index).toContain(`${registered.size} named effects from ${families} primitive families`)
     expect(index).toContain(`data-kui="count-up 1600ms to:${registered.size},`)
   })
 

@@ -1,4 +1,5 @@
 import { toMilliseconds } from './js-params.js'
+import { splitTopLevel } from './parse.js'
 import { timingProperty } from './registry.js'
 import { isInfiniteRepeat, playbackExpression, repeatCount } from './repeat.js'
 import type { Timeline } from './types.js'
@@ -209,6 +210,7 @@ export interface SequenceMember {
    * rather than multiplied — see `refuseEndless`.
    */
   repeat?: string
+  repeatDelay?: number
   /**
    * Whether this segment's renderer can act on a computed delay at all.
    *
@@ -240,6 +242,51 @@ export interface SequenceStep {
   delayMs: number
   /** Whether `at:` actually moved this segment, as opposed to being refused or absent. */
   sequenced: boolean
+}
+
+/** Can this track start at or after the earlier track's end at every nonnegative member rank? */
+export function startsAfter(
+  earlier: { step: SequenceStep; member: SequenceMember; stagger?: string },
+  later: { step: SequenceStep; stagger?: string },
+): boolean {
+  const { member } = earlier
+  if (isInfiniteRepeat(member.repeat)) return false
+  if (earlier.stagger !== later.stagger) {
+    const first = timeMs(earlier.stagger ?? '')
+    const second = timeMs(later.stagger ?? '')
+    if (first === undefined || second === undefined || second < first) return false
+  }
+  const duration = durationExpression(member.duration, member.primitiveId)
+  const end = `${earlier.step.delayExpr} + ${playbackExpression(duration, member.repeat, member.repeatDelay)}`
+  const vars = new Map<string, number>()
+  const lowerBound = accumulateTime(later.step.delayExpr, 1, vars) + accumulateTime(end, -1, vars)
+  // Unknown delays have no bound. Valid durations are nonnegative, so a positive net duration
+  // can only widen the gap. Equal symbolic terms cancel without consulting their CSS fallbacks.
+  return lowerBound >= 0 && [...vars].every(([term, weight]) =>
+    weight === 0 || (weight > 0 && term.startsWith('var(') && term.includes('-duration,')),
+  )
+}
+
+function accumulateTime(expression: string, direction: number, vars: Map<string, number>): number {
+  const parts = splitTopLevel(expression, ' ')
+  let total = 0
+  for (let i = 0, sign = direction; i < parts.length;) {
+    const term = parts[i++]!
+    if (term === '+' || term === '-') {
+      sign = direction * Number(`${term}1`)
+      continue
+    }
+    const multiplied = parts[i] === '*'
+    const weight = multiplied ? sign * Number(parts[i + 1]) : sign
+    i += 2 * Number(multiplied)
+    const ms = timeMs(term)
+    if (ms !== undefined) {
+      total += weight * ms
+      continue
+    }
+    vars.set(term, (vars.get(term) ?? 0) + weight)
+  }
+  return total
 }
 
 /** The members resolved so far, plus where diagnostics go. Grouped to stay inside `max-params`. */
@@ -411,10 +458,12 @@ function follow(
   const played = playbackExpression(
     durationExpression(previous.duration, previous.primitiveId),
     previous.repeat,
+    previous.repeatDelay,
   )
+  const count = repeatCount(previous.repeat) ?? 1
   return {
     delayExpr: `${anchor.delayExpr} + ${played}${position.term}`,
-    delayMs: anchor.delayMs + durationMs * (repeatCount(previous.repeat) ?? 1) + position.offsetMs,
+    delayMs: anchor.delayMs + durationMs * count + (previous.repeatDelay ?? 0) * (count - 1) + position.offsetMs,
     sequenced: true,
   }
 }
@@ -480,9 +529,9 @@ function refuseEndless(chain: Chain, index: number, own: SequenceStep): Sequence
 function timelineRefusal(timeline: Timeline): string {
   return (
     `at: compiles to an animation-delay, and a "${timeline}" timeline is driven by scroll position ` +
-    `rather than a clock, so it ignores one — position a scroll-driven effect with a range instead ` +
-    `(the trailing tokens of data-kui-timeline, e.g. data-kui-timeline="${timeline} entry 0% cover ` +
-    `60%"). The delay still applies where the browser has no scroll-driven animations and the ` +
+    `rather than a clock, so it ignores one — position a scroll-driven effect with timeline:${timeline} ` +
+    `range:'${timeline === 'scroll' ? '0% 100%' : 'entry 0% cover 60%'}'. ` +
+    `The delay still applies where the browser has no scroll-driven animations and the ` +
     `effect degrades to a clock.`
   )
 }

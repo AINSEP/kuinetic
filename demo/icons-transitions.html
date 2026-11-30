@@ -61,7 +61,7 @@
     border-radius: 8px; color: var(--accent-ink); cursor: pointer;
     display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
   }
-  .hero-mini-toggle .kui-bar { width: 15px; height: 2px; border-radius: 1px; background: currentColor; flex: none; }
+  .hero-mini-toggle [data-kui-part='bar'] { width: 15px; height: 2px; border-radius: 1px; background: currentColor; flex: none; }
   .hero-morph-shape { fill: var(--accent-ink); }
   .hero-loading-track { width: 44px; height: 4px; border-radius: 999px; background: color-mix(in srgb, var(--accent-ink) 25%, transparent); overflow: hidden; }
   .hero-loading-fill { height: 100%; width: 100%; background: var(--accent-ink); }
@@ -102,7 +102,7 @@
      mechanism star-rating-fill uses in data-hover.html, just SVG geometry instead of glyphs ---------- */
   .fill-stage { flex: 1 0 auto; display: flex; align-items: center; justify-content: center; padding: 1.5rem 1.25rem; min-height: 84px; }
   .fill-stage svg { width: 72px; height: 72px; overflow: visible; }
-  .fill-outline { fill: none; stroke: var(--border); stroke-width: 3; }
+  .fill-stage [data-kui-part='outline'] { stroke: var(--border); stroke-width: 3; }
   .fill-solid { fill: var(--accent); }
   .chart-bar { width: 30px; height: 68px; background: var(--fg); border-radius: 3px 3px 0 0; }
 
@@ -124,7 +124,7 @@
     --kui-bar-gap: 5px;
   }
   .mini-toggle:hover, .mini-toggle[aria-expanded='true'], .mini-toggle[aria-pressed='true'] { border-color: var(--fg); }
-  .mini-toggle .kui-bar { width: 15px; height: 2px; border-radius: 1px; background: currentColor; flex: none; }
+  .mini-toggle [data-kui-part='bar'] { width: 15px; height: 2px; border-radius: 1px; background: currentColor; flex: none; }
   .mini-menu { display: flex; flex-direction: column; gap: 0.35rem; font-size: 0.85rem; }
   .mini-menu[hidden] { display: none; }
   .mini-answer { font-size: 0.82rem; color: var(--muted); max-width: 22ch; }
@@ -169,11 +169,7 @@
       aria-label="Toggle navigation menu"
       aria-expanded="false"
       data-nav-hamburger
-    >
-      <span class="kui-bar"></span>
-      <span class="kui-bar"></span>
-      <span class="kui-bar"></span>
-    </button>
+    ></button>
   </header>
 
   <main id="top">
@@ -205,17 +201,18 @@
               aria-expanded="false"
               aria-label="Toggle menu"
               data-demo-toggle="hero-menu"
-            >
-              <span class="kui-bar"></span><span class="kui-bar"></span><span class="kui-bar"></span>
-            </button>
+            ></button>
             <span class="hero-icon-label">hamburger-to-x — click</span>
           </div>
           <div class="hero-icon-cell">
             <svg viewBox="0 0 64 64" fill="none">
+              <defs>
+                <path id="hero-morph-round" d="M32,4 C46,4 60,18 60,32 C60,46 46,60 32,60 C18,60 4,46 4,32 C4,18 18,4 32,4 Z" />
+              </defs>
               <path
                 class="hero-morph-shape"
                 d="M20,4 L44,4 C54,4 60,10 60,20 L60,44 C60,54 54,60 44,60 L20,60 C10,60 4,54 4,44 L4,20 C4,10 10,4 20,4 Z"
-                data-kui="icon-morph 600ms to:'M32,4 C46,4 60,18 60,32 C60,46 46,60 32,60 C18,60 4,46 4,32 C4,18 18,4 32,4 Z'"
+                data-kui="icon-morph 600ms to:#hero-morph-round"
                 tabindex="0"
                 role="img"
                 aria-label="Decorative shape, morphs on hover or focus"
@@ -313,29 +310,26 @@
             <div class="demo-card" data-show-code>
               <div class="fill-stage">
                 <svg viewBox="0 0 64 60" aria-hidden="true">
-                  <path class="fill-outline" d="M32,54 C12,40 4,28 4,17 C4,7 12,2 20,6 C26,9 30,13 32,18 C34,13 38,9 44,6 C52,2 60,7 60,17 C60,28 52,40 32,54 Z" />
-                  <path class="fill-solid" d="M32,54 C12,40 4,28 4,17 C4,7 12,2 20,6 C26,9 30,13 32,18 C34,13 38,9 44,6 C52,2 60,7 60,17 C60,28 52,40 32,54 Z" data-kui="heart-fill 1000ms on:enter" />
+                  <path class="fill-solid" d="M32,54 C12,40 4,28 4,17 C4,7 12,2 20,6 C26,9 30,13 32,18 C34,13 38,9 44,6 C52,2 60,7 60,17 C60,28 52,40 32,54 Z" data-kui="heart-fill 1000ms outline:true on:enter" />
                 </svg>
               </div>
-              <p class="demo-card-caption">data-kui="heart-fill 1000ms"</p>
+              <p class="demo-card-caption">data-kui="heart-fill 1000ms outline:true on:enter"</p>
             </div>
             <div class="demo-card" data-show-code>
               <div class="fill-stage">
                 <svg viewBox="0 0 48 60" aria-hidden="true">
-                  <path class="fill-outline" d="M8,4 L40,4 L40,56 L24,44 L8,56 Z" />
-                  <path class="fill-solid" d="M8,4 L40,4 L40,56 L24,44 L8,56 Z" data-kui="bookmark-fill 1200ms on:enter" />
+                  <path class="fill-solid" d="M8,4 L40,4 L40,56 L24,44 L8,56 Z" data-kui="bookmark-fill 1200ms outline:true on:enter" />
                 </svg>
               </div>
-              <p class="demo-card-caption">data-kui="bookmark-fill 1200ms"</p>
+              <p class="demo-card-caption">data-kui="bookmark-fill 1200ms outline:true on:enter"</p>
             </div>
             <div class="demo-card" data-show-code>
               <div class="fill-stage">
                 <svg viewBox="0 0 100 50" aria-hidden="true">
-                  <path class="fill-outline" d="M0,40 L20,22 L40,30 L60,10 L80,18 L100,4 L100,50 L0,50 Z" />
-                  <path class="fill-solid" d="M0,40 L20,22 L40,30 L60,10 L80,18 L100,4 L100,50 L0,50 Z" data-kui="chart-area-fill 1400ms on:enter" />
+                  <path class="fill-solid" d="M0,40 L20,22 L40,30 L60,10 L80,18 L100,4 L100,50 L0,50 Z" data-kui="chart-area-fill 1400ms outline:true on:enter" />
                 </svg>
               </div>
-              <p class="demo-card-caption">data-kui="chart-area-fill 1400ms"</p>
+              <p class="demo-card-caption">data-kui="chart-area-fill 1400ms outline:true on:enter"</p>
             </div>
             <div class="demo-card" data-show-code>
               <div class="fill-stage">
@@ -374,9 +368,7 @@
                   aria-label="Toggle menu"
                   aria-controls="icons-demo-menu"
                   data-demo-toggle="menu"
-                >
-                  <span class="kui-bar"></span><span class="kui-bar"></span><span class="kui-bar"></span>
-                </button>
+                ></button>
                 <nav class="mini-menu" id="icons-demo-menu" hidden aria-label="Example menu">
                   <a href="#matrix">Overview</a>
                   <a href="./docs.html?doc=catalog">Catalog</a>
@@ -394,9 +386,7 @@
                   aria-pressed="false"
                   aria-label="Play"
                   data-demo-toggle="play"
-                >
-                  <span class="kui-bar"></span><span class="kui-bar"></span>
-                </button>
+                ></button>
               </div>
               <p class="demo-card-caption">data-kui="play-to-pause"</p>
             </div>
@@ -410,9 +400,7 @@
                   aria-controls="icons-demo-answer"
                   aria-label="Expand"
                   data-demo-toggle="accordion"
-                >
-                  <span class="kui-bar"></span><span class="kui-bar"></span>
-                </button>
+                ></button>
                 <p class="mini-answer" id="icons-demo-answer" hidden>Expanded.</p>
               </div>
               <p class="demo-card-caption">data-kui="plus-to-minus"</p>
@@ -426,32 +414,38 @@
             <div class="demo-card" data-show-code>
               <div class="morph-stage">
                 <svg viewBox="0 0 64 64">
+                  <defs>
+                    <path id="icon-morph-round" d="M32,4 C46,4 60,18 60,32 C60,46 46,60 32,60 C18,60 4,46 4,32 C4,18 18,4 32,4 Z" />
+                  </defs>
                   <path
                     class="morph-shape"
                     d="M20,4 L44,4 C54,4 60,10 60,20 L60,44 C60,54 54,60 44,60 L20,60 C10,60 4,54 4,44 L4,20 C4,10 10,4 20,4 Z"
-                    data-kui="icon-morph 600ms to:'M32,4 C46,4 60,18 60,32 C60,46 46,60 32,60 C18,60 4,46 4,32 C4,18 18,4 32,4 Z'"
+                    data-kui="icon-morph 600ms to:#icon-morph-round"
                     tabindex="0"
                     role="img"
                     aria-label="Decorative shape, morphs on hover or focus"
                   />
                 </svg>
               </div>
-              <p class="demo-card-caption">data-kui="icon-morph 600ms"</p>
+              <p class="demo-card-caption">data-kui="icon-morph 600ms to:#icon-morph-round"</p>
             </div>
             <div class="demo-card" data-show-code>
               <div class="morph-stage">
                 <svg viewBox="0 0 64 64">
+                  <defs>
+                    <path id="blob-morph-tilt" d="M32,6 C52,10 58,30 52,46 C46,60 26,62 14,52 C4,44 4,24 12,12 C18,4 20,2 32,6 Z" />
+                  </defs>
                   <path
                     class="morph-shape"
                     d="M30,2 C50,0 62,20 60,38 C58,54 40,62 24,58 C8,54 2,36 6,20 C10,4 14,4 30,2 Z"
-                    data-kui="blob-morph 1200ms to:'M32,6 C52,10 58,30 52,46 C46,60 26,62 14,52 C4,44 4,24 12,12 C18,4 20,2 32,6 Z'"
+                    data-kui="blob-morph 1200ms to:#blob-morph-tilt"
                     tabindex="0"
                     role="img"
                     aria-label="Decorative shape, morphs on hover or focus"
                   />
                 </svg>
               </div>
-              <p class="demo-card-caption">data-kui="blob-morph 1200ms"</p>
+              <p class="demo-card-caption">data-kui="blob-morph 1200ms to:#blob-morph-tilt"</p>
             </div>
           </div>
         </div>

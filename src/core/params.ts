@@ -177,7 +177,7 @@ const EASING_FUNCTION = /^(?:cubic-bezier|steps|linear|spring)\([^()]*\)$/i
 /**
  * The grammars each union type is tried against, in order.
  *
- * `'angle|keyword'` expands to the angle half only: its keyword half is the parameter's own
+ * A keyword union expands to its value grammar only: its keyword half is the parameter's own
  * `keywords` list, which {@link validate} checks before it ever reaches a grammar, so repeating
  * `'keyword'` here would be a second, unreachable path to the same answer.
  *
@@ -189,6 +189,7 @@ const UNION_GRAMMARS: Record<UnionParamType, readonly ScalarParamType[]> = {
   'number|percentage': ['number', 'percentage'],
   'length|percentage': ['length', 'percentage'],
   'angle|keyword': ['angle'],
+  'number|keyword': ['number'],
 }
 
 /**
@@ -201,7 +202,7 @@ function grammarsFor(type: ParamType): readonly ScalarParamType[] {
   return UNION_GRAMMARS[type as UnionParamType] ?? [type as ScalarParamType]
 }
 
-const CALC_TYPES = new Set<ScalarParamType>(['length', 'percentage', 'number'])
+const CALC_TYPES = new Set<ScalarParamType>(['length', 'percentage', 'number', 'angle'])
 
 /**
  * Types that can be held to `finite`/`integer`/`minimum`/`maximum` after normalisation.
@@ -211,7 +212,7 @@ const CALC_TYPES = new Set<ScalarParamType>(['length', 'percentage', 'number'])
  * percentage into its number: `opacity:150%` is bounded by `maximum: 1` exactly as `opacity:1.5`
  * is, which would not be true if both spellings had been allowed through.
  */
-const BOUNDED_TYPES = new Set<ParamType>(['number', 'number|percentage'])
+const BOUNDED_TYPES = new Set<ParamType>(['number', 'number|percentage', 'number|keyword'])
 const CALC_CHARACTER = /^[\d.\s+\-*/%a-z,]$/i
 const CUSTOM_PROPERTY_NAME = /^--[\w-]+$/
 
@@ -270,7 +271,7 @@ export function validate(raw: string, spec: ParamSpec): ValidationResult {
  * @overallScore 100
  */
 function checkKeywordHalf(value: string, spec: ParamSpec): ValidationResult | null {
-  if (spec.type !== 'keyword' && spec.type !== 'angle|keyword') return null
+  if (spec.type !== 'keyword' && spec.type !== 'angle|keyword' && spec.type !== 'number|keyword') return null
   if (spec.keywords?.includes(value)) return { value, ok: true }
   if (spec.type !== 'keyword') return null
   // `keywords` is required by {@link KeywordParamSpec}, so the fallback is not for TypeScript's
@@ -382,8 +383,7 @@ function fractionalPart(digits: string, start: number): string {
  * The escape screen on its own, for a value that has no type to be validated against.
  *
  * Every authored value normally reaches `style.setProperty` through {@link validate}, which runs
- * this screen and then a type match. One value cannot take the second half: `data-kui-stagger`'s
- * step (and its `cascade:` spelling inside `data-kui`) has always been passed through verbatim so
+ * this screen and then a type match. The group time in `cascade:` or `spread:` skips the type match so
  * that `var(--speed)` and `calc(90ms * 2)` work, and narrowing it to a `<time>` literal now would
  * break every group written against that promise. That left it as the one authored string in the
  * library with no screen at all — and `data-kui` is explicitly not assumed to be site-owner text
@@ -479,8 +479,8 @@ function isAcceptable(value: string, type: ParamType): boolean {
  * @overallScore 100
  */
 function describeType(spec: ParamSpec): string {
-  if (spec.type === 'angle|keyword') {
-    return `angle or one of ${spec.keywords?.join(', ') || '(none declared)'}`
+  if (spec.type === 'angle|keyword' || spec.type === 'number|keyword') {
+    return `${spec.type.split('|')[0]} or one of ${spec.keywords?.join(', ') || '(none declared)'}`
   }
   return spec.type.replace('|', ' or ')
 }

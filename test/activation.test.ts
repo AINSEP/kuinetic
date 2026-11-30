@@ -1267,3 +1267,45 @@ describe('activation diagnostics', () => {
     expect(reporter.messages).toEqual([])
   })
 })
+
+it('routes custom button Enter and Space through local click activation', () => {
+  document.body.innerHTML = '<div role="button" tabindex="0"><span>Play</span><button>Other</button></div>'
+  const host = document.querySelector<HTMLElement>('[role="button"]')!
+  const child = host.querySelector('button')!
+  const activate = vi.fn()
+  const binder = createActivationBinder()
+  const key = (target: Element, type: string, value: string, repeat = false) => {
+    const event = new KeyboardEvent(type, { key: value, repeat, bubbles: true, cancelable: true })
+    target.dispatchEvent(event)
+    return event
+  }
+  try {
+    binder.bind(host, 'click', { threshold: '0', activate })
+    host.focus()
+    key(host.querySelector('span')!, 'keydown', 'Enter')
+    key(host, 'keydown', 'Enter', true)
+    expect(activate).toHaveBeenCalledTimes(1)
+
+    expect(key(host, 'keydown', ' ').defaultPrevented).toBe(true)
+    expect(key(host, 'keydown', ' ', true).defaultPrevented).toBe(true)
+    expect(activate).toHaveBeenCalledTimes(1)
+    child.focus()
+    key(host, 'keyup', ' ')
+    key(child, 'keydown', 'Enter')
+    expect(activate).toHaveBeenCalledTimes(1)
+    host.focus()
+    key(host, 'keyup', ' ')
+    expect(activate).toHaveBeenCalledTimes(1)
+
+    key(host, 'keydown', ' ')
+    key(host, 'keyup', ' ')
+    expect(activate).toHaveBeenCalledTimes(2)
+    host.setAttribute('aria-disabled', 'true')
+    expect(key(host, 'keydown', ' ').defaultPrevented).toBe(false)
+    key(host, 'keydown', 'Enter')
+    expect(activate).toHaveBeenCalledTimes(2)
+  } finally {
+    binder.destroy()
+    document.body.innerHTML = ''
+  }
+})

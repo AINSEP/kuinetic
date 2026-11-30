@@ -9,7 +9,6 @@ import type { Activation, ParsedValue, SegmentHoists, Timeline } from './types.j
 export interface ElementAttributes {
   source: string
   on: string | null
-  timeline: string | null
   threshold: string | null
 }
 
@@ -17,7 +16,7 @@ export interface ElementConfig {
   activation: Activation
   /** Whether the author named an activation, so a primitive default may fill in when not. */
   activationAuthored: boolean
-  /** Optional selector for the event source named by `data-kui-on`'s `from:` refinement. */
+  /** Optional event source selector from inline `via:` or longhand `from:`. */
   activationSource?: string
   /**
    * What to do at each of the observer's four crossings, when the author wrote `actions:`.
@@ -30,7 +29,7 @@ export interface ElementConfig {
   timeline: Timeline
   timelineAxis?: string
   timelineName?: string
-  /** Trailing tokens of `data-kui-timeline`, e.g. `entry 0% cover 60%`. */
+  /** Explicit `range:` or trailing tokens of a quoted `timeline:`. */
   range: string
   threshold: string
 }
@@ -52,7 +51,6 @@ export function readAttributes(el: Element): ElementAttributes {
   return {
     source: el.getAttribute(ATTR.source) ?? '',
     on: el.getAttribute(ATTR.on),
-    timeline: el.getAttribute(ATTR.timeline),
     threshold: el.getAttribute(ATTR.threshold),
   }
 }
@@ -67,11 +65,11 @@ export function readAttributes(el: Element): ElementAttributes {
  * @param attributes - Snapshot from `readAttributes`.
  * @param parsed - Result of parsing the `data-kui` value, whose hoisted keys win.
  * @returns Fully defaulted configuration; unknown values fall back rather than throwing.
- * @complexity O(k) time in the length of the timeline attribute; O(1) extra space.
+ * @complexity O(k) time in the length of the timeline value; O(1) extra space.
  * @overallScore 100
  */
 export function resolveConfig(attributes: ElementAttributes, parsed: ParsedValue): ElementConfig {
-  const rawTimeline = parsed.timeline ?? attributes.timeline ?? 'time'
+  const rawTimeline = parsed.timeline ?? 'time'
   const [head = 'time', ...rest] = rawTimeline.trim().split(/\s+/)
 
   const longhand = parseActivationAttribute(attributes.on)
@@ -86,16 +84,16 @@ export function resolveConfig(attributes: ElementAttributes, parsed: ParsedValue
     // `actions:` refines `on:` and has only the inline spelling.
     ...(parsed.actions === undefined ? {} : { actions: parseToggleActions(parsed.actions) }),
     timeline: TIMELINES.has(head as Timeline) ? (head as Timeline) : 'time',
-    ...timelineOptions(rest),
+    ...timelineOptions(rest, parsed.range),
     threshold: parsed.threshold ?? attributes.threshold ?? '0%',
   }
 }
 
-function timelineOptions(tokens: string[]): Pick<ElementConfig, 'range' | 'timelineAxis' | 'timelineName'> {
+function timelineOptions(tokens: string[], range?: string): Pick<ElementConfig, 'range' | 'timelineAxis' | 'timelineName'> {
   const timelineAxis = /^(block|inline|x|y)$/.test(tokens[0] ?? '') ? tokens.shift() : undefined
   const timelineName = /^--[\w-]+$/.test(tokens[0] ?? '') ? tokens.shift() : undefined
   return {
-    range: tokens.join(' '),
+    range: range ?? tokens.join(' '),
     ...(timelineAxis ? { timelineAxis } : {}),
     ...(timelineName ? { timelineName } : {}),
   }
@@ -155,14 +153,16 @@ export function resolveGroupConfig(
     activation: authored ?? base.activation,
     activationAuthored: authored !== undefined || base.activationAuthored,
   }
+  if (hoists.via !== undefined) config.activationSource = hoists.via
   if (hoists.actions !== undefined) config.actions = parseToggleActions(hoists.actions)
   if (hoists.timeline !== undefined) {
-    const [head = 'time', ...rest] = hoists.timeline.trim().split(/\s+/)
+    const [head, ...rest] = hoists.timeline.trim().split(/\s+/)
     config.timeline = TIMELINES.has(head as Timeline) ? (head as Timeline) : base.timeline
     delete config.timelineAxis
     delete config.timelineName
     Object.assign(config, timelineOptions(rest))
   }
+  config.range = hoists.range ?? config.range
   if (hoists.threshold !== undefined) config.threshold = hoists.threshold
   return config
 }
@@ -174,6 +174,7 @@ function sourceFromLonghand({
   parsed: ParsedValue
   longhand: ParsedActivationAttribute
 }): Pick<ElementConfig, 'activationSource'> {
+  if (parsed.via !== undefined) return { activationSource: parsed.via }
   if (parsed.activation !== undefined || longhand.from === undefined) return {}
   return { activationSource: longhand.from }
 }

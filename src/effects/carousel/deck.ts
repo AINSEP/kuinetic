@@ -7,9 +7,9 @@ import { effectDurationMs } from '../../core/js-params.js'
 import { waapiEasingValue } from '../../core/easing.js'
 import { createAttributeLedger, createStyleLedger } from '../../core/owned-styles.js'
 import type { StyleLedger } from '../../core/owned-styles.js'
-import { queryControls, queryScoped, resolveTarget, SCOPE_PARAM, scopeParam } from '../../core/target.js'
+import { queryScoped, resolveTarget, SCOPE_PARAM, scopeParam } from '../../core/target.js'
 import { createStepMarker } from '../step-marking.js'
-import { bindControl, countSteps, delegateControls } from '../step-index.js'
+import { bindControl, clampStep, countSteps, createDeckControls, DECK_CONTROLS_ATTR, DECK_CONTROLS_PARAM, delegateControls, queryDeckControls, suppressSlideImageDrag } from '../step-index.js'
 import type { ControlGroup } from '../step-index.js'
 import { ALL_TIMING_TOKENS, effectEasing, mirrorTimingToCss, TRIGGER_DELAY_PARAM } from '../shared.js'
 import { createRingDrag, nearestPlace, wrapPlace } from './drag.js'
@@ -17,7 +17,7 @@ import { AUTOPLAY_PARAM, createDeckMotion, HOVER_PARAM, PAUSE_PARAM } from '../a
 import { createDeckSpeed, deckMotionParams, trackDeckScroll } from './sources.js'
 import { distanceParam } from '../scroll-mechanics/params.js'
 import { claimDeckArrival, GLIDE_ATTR, recordDeckPoses } from './glide.js'
-import { ROW_COPY_ATTR } from './row-copies.js'
+import { RING_COPY_ATTR, ROW_COPY_ATTR } from './row-copies.js'
 
 /**
  * The spatial deck: the index, the continuous position, the controls, the grab and the auto-motion
@@ -204,6 +204,7 @@ export const DECK_PARAMETERS: ParameterSchema = {
   /** Which elements are the slides. Unset means this element's own children. */
   target: { type: 'text', default: '', cssProperty: '--kui-target' },
   /** Optional controls, resolved exactly as `step-progress` resolves its own. */
+  controls: DECK_CONTROLS_PARAM,
   next: { type: 'text', default: '', cssProperty: '--kui-next' },
   prev: { type: 'text', default: '', cssProperty: '--kui-prev' },
   jump: { type: 'text', default: '', cssProperty: '--kui-jump' },
@@ -243,6 +244,8 @@ export interface DeckLayout {
   coastSpeed?(spinMs: number): number
   unwrapped?: boolean
   advanceBoth?: boolean
+  /** Optional shape-specific pointer travel in pixels per card. */
+  travelPx?: number
   /** The primitive's id: names the mirrored timing properties (`--kui-<id>-duration`). */
   id: string
   /** Prefix for warnings, the word an author would recognise. */
@@ -277,6 +280,7 @@ export interface DeckLayout {
   placeOf?(offset: number, count: number): number
   /** Whether to publish the first slot's measured size for a stylesheet that derives from it. */
   measure: boolean
+  repeat?(originals: readonly Element[]): Element[]
   /** Attributes the shape publishes on the host, so its selectors can branch on parameters. */
   hostAttributes?: Record<string, string>
   /**
@@ -362,9 +366,9 @@ function measureItem(styles: StyleLedger, slots: readonly Element[]): void {
  * @complexity O(n) per flip and per drag frame in the slot count; O(n) per spin frame for the face
  *   marks only; O(n) space in slots ever touched.
  */
-// Factory closing over one deck's index state: several small named closures plus wiring, in the
-// same shape (and for the same reason) as `core/gesture.ts`'s `recognise`.
-// eslint-disable-next-line max-lines-per-function
+// One lifecycle for the index, the generated controls, and the original/copy slot sets keeps
+// rendering and teardown on the same state.
+// eslint-disable-next-line max-lines-per-function, complexity
 export function prepareSpatialDeck(
   el: Element,
   params: EffectParams,
@@ -372,6 +376,7 @@ export function prepareSpatialDeck(
   layout: DeckLayout,
 ): Cleanup {
   const { label } = layout
+  const travelPx = layout.travelPx ?? params.num('travel', 220)
   // First, before this deck writes anything: see `glide.ts`. The attribute is read here so that
   // teardown can tell a switch of effect (it changed) from the deck going away or replaying.
   const arrival = claimDeckArrival(el as HTMLElement)
@@ -385,11 +390,16 @@ export function prepareSpatialDeck(
 
   const selector = resolveTarget(params.text('target'), ctx, label)
   const scope = scopeParam(params, 'self')
-  const resolveSlots = (): Iterable<Element> => {
+  const resolveOriginals = (): Element[] => {
     const nodes = selector ? queryScoped(el, ctx, selector, scope) : el.children
     // Any deck, not only a row: copies leaving after a switch are still in the host (`glide.ts`).
-    return [...nodes].filter(node => !node.hasAttribute(ROW_COPY_ATTR))
+    return [...nodes].filter(node => !node.hasAttribute(ROW_COPY_ATTR) && !node.hasAttribute(RING_COPY_ATTR)
+      && !node.closest(`[${DECK_CONTROLS_ATTR}]`))
   }
+  const originals = resolveOriginals()
+  const restoreDrag = suppressSlideImageDrag(originals)
+  const copies = layout.repeat?.(originals) ?? []
+  const resolveSlots = (): Element[] => copies.length ? [...resolveOriginals(), ...copies] : resolveOriginals()
   const marker = createStepMarker(resolveSlots, (message) => ctx.warn(`${label} ${message}`))
   const total = (): number => countSteps(params, resolveSlots)
 
@@ -467,7 +477,7 @@ export function prepareSpatialDeck(
 
   const physicalPosition = (): number => {
     const delta = position - sampledPlace
-    sampledPixel -= (delta - Math.round(delta / rendered.count) * rendered.count) * params.num('travel', 220)
+    sampledPixel -= (delta - Math.round(delta / rendered.count) * rendered.count) * travelPx
     sampledPlace = position
     return sampledPixel
   }
@@ -493,6 +503,7 @@ export function prepareSpatialDeck(
     marker.mark(step)
     if (frameView) publishPosition(step, drift)
     jumpMarker?.mark(step, drift)
+    generated?.mark(step, drift)
     const nodes = [...resolveSlots()]
     if (layout.measure) measureItem(hostStyles, nodes)
     markFaces(nodes, count, drift)
@@ -505,6 +516,8 @@ export function prepareSpatialDeck(
    * Between step changes, update position, faces and cached control distances only. A step change
    * defers to the full render, which resolves controls and re-marks every slot's offset.
    */
+  /** Controls that cache a live distance; filled once the jump marker and generated controls exist. */
+  let distanceMarkers: ReadonlyArray<{ updateDistance(drift: number): void }> = []
   const renderFrame = (): void => {
     const { step, drift } = snapPosition(position, rendered.count)
     if (step !== rendered.step) {
@@ -512,7 +525,7 @@ export function prepareSpatialDeck(
       return
     }
     publishPosition(step, drift)
-    jumpMarker?.updateDistance(drift)
+    for (const distanceMarker of distanceMarkers) distanceMarker.updateDistance(drift)
     markFaces(rendered.nodes, rendered.count, drift)
   }
 
@@ -520,11 +533,17 @@ export function prepareSpatialDeck(
     layout.view?.bound?.(next) ?? (layout.unwrapped ? next : wrapPlace(next, count))
 
   const motionParams = deckMotionParams(params, ctx, label)
+  const generated = createDeckControls({
+    el, params: motionParams, slides: originals, spatial: true,
+    step: direction => stepTo(direction),
+    jump: at => goTo(copies.length ? nearestPlace(at, position, originals.length) : atPlace(at)),
+  })
   const { motion, pause, release: releaseMotion } = createDeckMotion({
     el,
     ctx,
     params: motionParams,
     label,
+    generatedPause: generated?.pause,
     settleMs: effectDurationMs(params, 620),
     onAutoplayProgress: params.is('timer')
       ? (progress) => hostStyles.set('--kui-autoplay-progress', progress.toFixed(4)) : undefined,
@@ -564,7 +583,8 @@ export function prepareSpatialDeck(
     goTo(placed(Math.round(position) + direction, total()))
   }
   const jump = bindControl(request, 'jump', (_node, at) => { if (at >= 0) goTo(atPlace(at)) })
-  const jumpMarker = jump ? createStepMarker(() => queryControls(el, ctx, jump.selector), undefined, total) : null
+  const jumpMarker = jump ? createStepMarker(() => queryDeckControls(el, ctx, jump.selector), undefined, total) : null
+  distanceMarkers = [jumpMarker, generated].filter((distanceMarker) => distanceMarker != null)
   const groups = [
     bindControl(request, 'next', () => stepTo(1)),
     bindControl(request, 'prev', () => stepTo(-1)),
@@ -604,7 +624,7 @@ export function prepareSpatialDeck(
     el,
     ctx,
     enabled: params.is('grab'),
-    travelPx: params.num('travel', 220),
+    travelPx,
     total,
     positionOf: () => position,
     travelSign: screenTravel,
@@ -620,7 +640,11 @@ export function prepareSpatialDeck(
 
   const releaseViewer = deckLightbox(
     params.is('lightbox'),
-    { host: el, cards: resolveSlots, doc: ctx.doc, reducedMotion: ctx.reducedMotion },
+    { host: el, cards: resolveOriginals, doc: ctx.doc, reducedMotion: ctx.reducedMotion,
+      activeCard: copies.length ? () => {
+        const cards = resolveOriginals()
+        return cards[clampStep(rendered.step, cards.length)]
+      } : undefined },
     (message) => ctx.warn(`${label} ${message}`),
   )
 
@@ -649,7 +673,8 @@ export function prepareSpatialDeck(
       renderFrame()
     },
   })
-  const releaseGlide = arrival?.(rendered.nodes, {
+  const glideNodes = (): Element[] => copies.length ? rendered.nodes.filter(node => !node.hasAttribute(RING_COPY_ATTR)) : rendered.nodes
+  const releaseGlide = arrival?.(glideNodes(), {
     durationMs: effectDurationMs(params, 620),
     easing: waapiEasingValue(effectEasing(params, DEFAULT_DECK_EASE), el, ctx.warn)!,
     reducedMotion: ctx.reducedMotion,
@@ -657,7 +682,7 @@ export function prepareSpatialDeck(
 
   return () => {
     // While every card still stands where the viewer sees it, and before the glide lets go of it.
-    if (el.getAttribute(ATTR.source) !== authored) recordDeckPoses(el as HTMLElement, rendered.nodes, ctx.win)
+    if (el.getAttribute(ATTR.source) !== authored) recordDeckPoses(el as HTMLElement, glideNodes(), ctx.win)
     releaseGlide?.()
     releaseScroll()
     speed?.release()
@@ -666,10 +691,13 @@ export function prepareSpatialDeck(
     releaseDrag()
     releaseMotion()
     releaseControls()
+    generated?.release()
     jumpMarker?.restore()
     marker.restore()
     for (const ledger of slots.attributes.values()) ledger.restore()
     slots.attributes.clear()
+    restoreDrag()
+    copies.forEach(node => node.remove())
     attachment?.release()
     hostAttributes.restore()
     hostStyles.restore()

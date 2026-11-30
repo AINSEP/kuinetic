@@ -399,3 +399,40 @@ describe('every: lifecycle', () => {
     expect(probe.activates).toBe(0)
   })
 })
+
+it('drops an existing clock when an edit adds a DOM-event exit', async () => {
+  const probe = newProbe()
+  const { animator, host, reporter } = mount('probe-effect on:manual every:2s', probeRegistry(probe))
+  try {
+    await elapse(2000)
+    expect(probe.activates).toBe(1)
+    host.setAttribute('data-kui', 'probe-effect every:2s')
+    host.setAttribute('data-kui-on', 'manual/click')
+    animator.process(host)
+    await elapse(6000)
+    expect(probe.activates).toBe(1)
+    expect(reporter.messages.join(' ')).toContain('every: cannot replay a DOM-event trigger')
+  } finally {
+    animator.destroy()
+  }
+})
+
+it('respects a primitive’s default click activation without arming cadence', async () => {
+  const probe = newProbe()
+  const registry = probeRegistry(probe)
+  registry.resolve('probe-effect')!.primitive.defaultActivation = 'click'
+  const { animator, host, reporter } = mount('probe-effect every:2s', registry)
+  try {
+    expect(watchers.all).toHaveLength(0)
+    await elapse(6000)
+    expect(probe.activates).toBe(0)
+    host.click()
+    expect(probe.activates).toBe(1)
+    probe.finish()
+    await elapse(6000)
+    expect(probe.activates).toBe(1)
+    expect(reporter.messages.join(' ')).toContain('every: cannot replay a DOM-event trigger')
+  } finally {
+    animator.destroy()
+  }
+})

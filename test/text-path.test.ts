@@ -9,6 +9,10 @@ import type { PrepareContext } from '../src/core/effect-context.js'
 
 let animator: Animator | undefined
 let begin: ReturnType<typeof vi.fn>
+const bbox = vi.fn(() => ({ x: -20, y: 30, width: 420, height: 90 }))
+const length = vi.fn(() => 450)
+const advance = vi.fn(() => 100)
+const curve = "text-path curve:'M0 120 Q200 -30 400 120'"
 const nativeCreate = document.createElementNS.bind(document)
 function mount(effect: string): SVGTextPathElement {
   animator = build(`<svg viewBox="0 0 600 200"><path id="curve" d="M0 100 Q300 0 600 100"/><text><textPath href="#curve" startOffset="7%" data-kui="${effect}">Café along a curve</textPath></text></svg>`)
@@ -18,9 +22,14 @@ function mount(effect: string): SVGTextPathElement {
 }
 beforeEach(() => {
   begin = vi.fn()
+  bbox.mockClear()
+  length.mockClear()
+  advance.mockClear()
   vi.spyOn(document, 'createElementNS').mockImplementation((namespace, name) => {
     const node = nativeCreate(namespace, name)
     if (name === 'animate') Object.assign(node, { beginElementAt: begin })
+    if (name === 'path') Object.assign(node, { getBBox: bbox, getTotalLength: length })
+    if (name === 'text') Object.assign(node, { getComputedTextLength: advance })
     return node
   })
 })
@@ -105,6 +114,21 @@ it('reports a wrong host without changing its content', () => {
   expect(el().textContent).toBe('Keep me')
 })
 
+it.each([
+  ['SVG text', `<svg><text data-kui="${curve}">Keep me</text></svg>`],
+  ['nested markup', `<p data-kui="${curve}">Keep <em>me</em></p>`],
+  ['blank text', `<p data-kui="${curve}">   </p>`],
+])('rejects %s as a generated curve host and preserves its children', (_name, html) => {
+  animator = build(html)
+  const host = el()
+  const original = host.innerHTML
+  animator.start()
+  expect(reporter.messages.join()).toContain('needs a plain HTML text leaf')
+  expect(host.innerHTML).toBe(original)
+  animator.reset(host)
+  expect(host.innerHTML).toBe(original)
+})
+
 it('finishes zero-duration travel without adding a native animation', () => {
   const node = mount('text-path 0ms')
   expect(node.getAttribute('startOffset')).toBe('100%')
@@ -125,4 +149,88 @@ it('rolls back a native start failure before the animator reports it once', () =
   expect(node.querySelector('animate')).toBeNull()
   expect(node.getAttribute('startOffset')).toBe('7%')
   expect(reporter.messages.filter(message => message.includes('native start failed'))).toHaveLength(1)
+})
+
+it('generates independent SVG paths and exposes each label once', () => {
+  animator = build(`<p data-kui="${curve}">First label</p><p data-kui="${curve}">Second label</p>`)
+  animator.start()
+  const ids = new Set<string>()
+  for (const [index, host] of Array.from(document.querySelectorAll('p')).entries()) {
+    const svg = host.querySelector('svg')!
+    const path = svg.querySelector('defs > path')!
+    expect(path.getAttribute('d')).toBe('M0 120 Q200 -30 400 120')
+    expect(svg.querySelector('textPath')!.getAttribute('href')).toBe(`#${path.id}`)
+    expect(document.getElementById(path.id)).toBe(path)
+    expect(svg.getAttribute('aria-hidden')).toBe('true')
+    expect(host.firstElementChild!.className).toBe('kui-sr-only')
+    expect(host.firstElementChild!.textContent).toBe(['First label', 'Second label'][index])
+    expect(host.childNodes).toHaveLength(2)
+    ids.add(path.id)
+  }
+  expect(ids.size).toBe(2)
+  expect(reporter.messages).toEqual([])
+})
+
+it('uses stubbed metrics to cover the curve and travel one label per loop', () => {
+  animator = build(`<p data-kui="${curve} 10s loop:true">A label</p>`)
+  animator.start()
+  const svg = el().querySelector('svg')!
+  const textPath = svg.querySelector('textPath')!
+  const animation = textPath.querySelector('animate')!
+  expect(svg.getAttribute('viewBox')).toBe('-20 0 420 120')
+  expect(svg.getAttribute('preserveAspectRatio')).toBe('xMinYMin meet')
+  expect(textPath.textContent).toBe('A label · '.repeat(6))
+  expect(textPath.getAttribute('startOffset')).toBe('-100px')
+  const values = animation.getAttribute('values')!.split(';')
+  expect(values.at(0)).toBe('-100px')
+  expect(values.at(-1)).toBe('0px')
+  expect(animation.getAttribute('dur')).toBe('10000ms')
+  expect(animation.getAttribute('repeatCount')).toBe('indefinite')
+  expect(bbox).toHaveBeenCalledTimes(1)
+  expect(length).toHaveBeenCalledTimes(1)
+  expect(advance).toHaveBeenCalledTimes(1)
+})
+
+it('leaves a curved label intact when one repeat unit exceeds the text limit', () => {
+  // The appended " · " makes this unit one code unit larger than the limit.
+  const label = 'x'.repeat(16_382)
+  animator = build(`<p data-kui="${curve}">${label}</p>`)
+  const host = el()
+  const original = host.firstChild
+  animator.start()
+  expect(host.childNodes).toHaveLength(1)
+  expect(host.firstChild).toBe(original)
+  expect(host.textContent).toBe(label)
+  expect(bbox).not.toHaveBeenCalled()
+  expect(begin).not.toHaveBeenCalled()
+})
+
+it('restores original text on reset or failed measurement', () => {
+  animator = build(`<p data-kui="${curve}">Keep<!-- authored --> me</p>`)
+  const host = el()
+  const children = Array.from(host.childNodes)
+  animator.start()
+  expect(host.querySelector('svg')).not.toBeNull()
+  animator.reset(host)
+  children.forEach((node, index) => expect(host.childNodes[index]).toBe(node))
+  length.mockReturnValueOnce(10_000_000)
+  animator.process(host)
+  expect(host.querySelector('svg')).toBeNull()
+  expect(host.textContent).toBe('Keep me')
+  children.forEach((node, index) => expect(host.childNodes[index]).toBe(node))
+  expect(reporter.messages.join()).toContain('could not measure')
+})
+
+it('uses a static endpoint under reduced motion', () => {
+  const host = document.body.appendChild(document.createElement('p'))
+  host.textContent = 'A label'
+  const ctx = { reducedMotion: true, doc: document, win: window, warn: vi.fn(), style: createStyleLedger(host) } as unknown as PrepareContext
+  const instance = TEXT_PATH_PRIMITIVE.prepare!(host, createParams({ curve: 'M0 120 Q200 -30 400 120', loop: 'true' }), ctx)
+  instance.activate()
+  const textPath = host.querySelector('textPath')!
+  expect(textPath.getAttribute('startOffset')).toBe('0px')
+  expect(textPath.querySelector('animate')).toBeNull()
+  expect(begin).not.toHaveBeenCalled()
+  instance.destroy()
+  expect(host.textContent).toBe('A label')
 })

@@ -3,6 +3,20 @@ import { frameScheduler } from '../../core/element-size.js'
 
 /** Marks a row's extra image. It is never a slide, whatever selector the deck was given. */
 export const ROW_COPY_ATTR = 'data-kui-row-copy'
+export const RING_COPY_ATTR = 'data-kui-ring-copy'
+
+/** Copy only an image's visuals, never its IDs, effects or semantics. */
+export function copySlideImage(image: HTMLImageElement): HTMLImageElement {
+  const copy = image.ownerDocument.createElement('img')
+  copy.src = image.currentSrc || image.src
+  copy.className = image.className
+  copy.style.cssText = image.style.cssText
+  for (const name of Array.from(copy.style)) if (name.startsWith('--kui-')) copy.style.removeProperty(name)
+  copy.alt = ''
+  copy.inert = true
+  copy.setAttribute('aria-hidden', 'true')
+  return copy
+}
 
 /** Image sources can change without changing a fixed-size image's observed box. */
 export function watchCopySources(host: Element, ctx: PrepareContext, refresh: () => void) {
@@ -45,18 +59,10 @@ export function createRowCopies(host: Element, ctx: PrepareContext) {
       const heights = slides.map(slide => slide.offsetHeight)
       for (let turn = 0; turn < turns; turn++) {
         slides.forEach((slide, index) => {
-          const image = slide as HTMLImageElement
-          const copy = ctx.doc.createElement('img')
-          copy.src = image.currentSrc || image.src
-          copy.className = image.className
-          copy.style.cssText = image.style.cssText
-          for (const name of Array.from(copy.style)) if (name.startsWith('--kui-')) copy.style.removeProperty(name)
+          const copy = copySlideImage(slide as HTMLImageElement)
           copy.style.boxSizing = 'border-box'
           copy.style.width = `${widths[index]}px`
           copy.style.height = `${heights[index]}px`
-          copy.alt = ''
-          copy.inert = true
-          copy.setAttribute('aria-hidden', 'true')
           copy.setAttribute(ROW_COPY_ATTR, '')
           host.append(copy)
           copies.push(copy)

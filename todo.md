@@ -23,6 +23,8 @@ Library work: Codex plans, Claude does the anti-overbuild check, Codex builds; t
 - [ ] **Relative values** (GSAP `x:"+=100"`). Not found in `src/`.
 - [ ] **Animate any property.** Tween allows 18 properties (`properties.ts`); GSAP/Motion animate width/height, CSS variables, SVG attributes. Biggest gap.
 - [ ] **Page-change animations** (Motion `animateView` / View Transitions). `capabilities.ts` detects support but nothing reads it.
+- [ ] **`rotate` (and other angles) refuse `var()`.** Lengths take `x:var(--x)`, so one parent tag with `target:` can send each child to its own spot (GSAP's function-based values). Angles don't: `rotate:'var(--r0),var(--r1)'` warns "not a valid angle" and falls back to 0deg. Found on tween.html's Burst (2026-11-29); the page tilts cards with static CSS instead. Fix: let the angle validator pass `var()`/`calc()` like `params.ts` does for lengths.
+- [ ] **Stagger counts siblings only.** `target:.ch cascade:` ranks each match among its own siblings, so letters wrapped per word restart the cascade in every word. tween.html works around it by keeping all letters siblings. Decide: rank across all matches in document order, or document the sibling rule.
 - [ ] **Wild choreographed motion paths, GSAP-showcase style.** Owner: "I feel like we don't have motion paths where we can do wildly complex animations… on GSAP I see it's probably a cascade of animations." Many elements on paths, staggered and layered. Mechanism, not the look.
 
 ## GSAP showcase study — owner's ask, 2026-11-05
@@ -869,3 +871,7 @@ up cold, so nobody has to re-derive the diagnosis.
 - [ ] **Owner asked to hide `icons-transitions.html` and `three-d.html` from the CSS-animations
       nav** (2026-08-23), then softened it — not done, needs confirmation. The nav is generated; see
       commit `e6c132b`. Note that hiding the pages does not fix the two entries above.
+- [ ] **Per-step cascade on one group.** Two steps targeting the same pieces (e.g. `tween-from … split:chars cascade:110ms, tween … split:chars cascade:180ms`) warn "conflicting stagger steps — the first wins". Each step should keep its own gap. Found on tween.html's hero, 2026-11-29.
+- [ ] **Sequenced steps on the same property.** `tween-from rotate:-160deg …, tween repeat:infinite rotate:10deg …` warns "cannot compose … both animate rotate. Dropped tween". When the second step runs after the first, they don't overlap in time, so both should be allowed (GSAP timelines do this). Found on tween.html's stickers, 2026-11-29.
+- [ ] **`icon-morph to:#id` silently does nothing** when start and end paths use different commands (start `M1 1H19V19H1Z`, end uses `C` curves): state goes ready→finished in ~100ms, `d` never changes, no warning. Either normalise the paths or warn. Found by demo/stress-lab.html c36, 2026-11-29.
+- [ ] **`every:` never fires next to an infinite step.** `tween-from … on:load every:6s, tween … repeat:infinite` never replays: the cadence skips "busy" ticks and the infinite step keeps the element busy forever. Either ignore infinite steps when deciding busy, or warn. Found on tween.html's title, 2026-11-29.

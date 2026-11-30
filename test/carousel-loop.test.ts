@@ -439,6 +439,18 @@ describe('round 6 review regressions', () => {
 })
 
 describe('ticker image copies and free release', () => {
+  it('builds thumbnails from originals only and keeps the active state and distance', () => {
+    mount('carousel-loop target:img copies:auto controls:thumbs', [100, 180, 140, 200], 1000)
+    expect(host.querySelectorAll('[data-kui-row-copy]').length).toBeGreaterThan(0)
+    const thumbs = [...host.nextElementSibling!.querySelectorAll<HTMLButtonElement>('[data-kui-part="thumb"]')]
+    const previews = thumbs.map(node => node.querySelector('img')!)
+    expect(previews.map(image => image.src)).toEqual(slides.map(node => (node as HTMLImageElement).src))
+    expect(previews.every(image => image.alt === '')).toBe(true)
+    key('ArrowRight')
+    expect(thumbs.map(node => node.getAttribute('aria-current'))).toEqual([null, 'true', null, null])
+    expect(thumbs[1]!.getAttribute('data-kui-step-state')).toBe('active')
+    expect(thumbs.map(node => number(node, '--kui-step-distance'))).toEqual([-1, 0, 1, 2])
+  })
   it.each([[120], [100, 180]])('covers short cycles without adding semantic steps: %j', (...sizes) => {
     expect(mount('carousel-loop copies:auto', sizes, 1000).messages).toEqual([])
     const copies = [...host.querySelectorAll<HTMLImageElement>('[data-kui-row-copy]')]

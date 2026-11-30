@@ -2,6 +2,34 @@ import { describe, expect, it } from 'vitest'
 import { parse, parseActivationAttribute, splitTopLevel } from '../src/core/parse.js'
 import { resolveStaggerConfig } from '../src/core/stagger.js'
 
+describe('split: and via:', () => {
+  it.each(['chars', 'words'])('lifts split:%s out of effect params and scopes its group hoists', (unit) => {
+    const parsed = parse(`fade-up split:${unit} on:hover via:#trigger cascade:25ms, blur-in`)
+    expect(parsed).toEqual({
+      specs: [
+        { name: 'fade-up', params: {}, split: unit, hoists: { activation: 'hover', via: '#trigger', cascade: '25ms' } },
+        { name: 'blur-in', params: {} },
+      ],
+      warnings: [],
+    })
+  })
+
+  it('hoists a quoted via selector without consuming count-up from', () => {
+    const parsed = parse(`count-up from:0 to:237 on:click via:'#signup button, #replay'`)
+    expect(parsed.activation).toBe('click')
+    expect(parsed.via).toBe('#signup button, #replay')
+    expect(parsed.specs[0]?.params).toEqual({ from: '0', to: '237' })
+    expect(parsed.warnings).toEqual([])
+  })
+
+  it('scopes via with on for targeted segments', () => {
+    const parsed = parse('fade-up on:enter, blur-in target:p on:click via:#play')
+    expect(parsed.activation).toBe('enter')
+    expect(parsed.via).toBeUndefined()
+    expect(parsed.specs[1]?.hoists).toEqual({ activation: 'click', via: '#play' })
+  })
+})
+
 describe('splitTopLevel', () => {
   it('splits on top-level commas', () => {
     expect(splitTopLevel('a, b, c', ',')).toEqual(['a', 'b', 'c'])
@@ -139,7 +167,7 @@ describe('parse', () => {
       expect(parse('fade-up on:hover').specs[0]?.params).toEqual({})
     })
 
-    it('hoists cascade: and order:, the two stagger keys data-kui-stagger owns', () => {
+    it('hoists cascade: and order:, the group step and order', () => {
       const result = parse('fade-up cascade:90ms order:center')
       expect(result.cascade).toBe('90ms')
       expect(result.order).toBe('center')
@@ -429,7 +457,7 @@ describe('parse', () => {
     })
 
     it('makes the group resolvable, which is the whole point', () => {
-      expect(resolveStaggerConfig(null, 'cascade:90ms')).toEqual({ from: 'start', step: '90ms' })
+      expect(resolveStaggerConfig('cascade:90ms')).toEqual({ from: 'start', step: '90ms' })
     })
 
     // The narrow escape hatch stays narrow: anything else in the segment means the author most

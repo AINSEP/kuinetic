@@ -14,9 +14,8 @@ import type { InstanceState } from '../types.js'
  */
 
 /**
- * The gate owner for one derived group: the host itself, when the group's effective stagger keys
- * are grouped (`isGroupedKeys`); `undefined` otherwise, meaning each member binds its own gate as
- * an ordinary derived install would.
+ * Split groups and groups with effective stagger keys bind on the authored host. Other selector
+ * groups let each member bind its own gate as an ordinary derived install would.
  *
  * The effective keys follow the same "each key decided on its own" rule the rest of `target:`
  * uses: the group's own scoped hoists (`target.hoists`) override the host's element-wide keys
@@ -34,7 +33,7 @@ import type { InstanceState } from '../types.js'
  */
 export function groupGateOwner(port: AnimatorPort, context: DerivedInstallContext, target: CompiledTarget): Element | undefined {
   const keys = staggerKeysFor(target.hoists, elementStaggerKeys(context.parsed))
-  return isGroupedKeys(keys) ? context.host : undefined
+  return target.split || isGroupedKeys(keys) ? context.host : undefined
 }
 
 /**
@@ -124,7 +123,7 @@ function registerCleanup(port: AnimatorPort, host: Element, cleanup: () => void)
  * @complexity O(1) time and space — the fan-out lives in the closures this installs, not here.
  * @overallScore 100
  */
-function bindOneGroup(port: AnimatorPort, host: Element, group: LiveTargetGroup): void {
+export function bindOneGroup(port: AnimatorPort, host: Element, group: LiveTargetGroup): void {
   const stylePlan = planStyles({
     plan: group.target.plan,
     config: group.config,

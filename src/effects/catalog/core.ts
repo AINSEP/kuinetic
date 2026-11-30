@@ -1,7 +1,9 @@
 import { CHANNEL } from '../../core/types.js'
-import type { ParameterSchema, Preset, Primitive, Timeline } from '../../core/types.js'
+import type { EffectSpec, EffectVariant, ParameterSchema, Preset, Primitive, Timeline } from '../../core/types.js'
 import type { Registry } from '../../core/registry.js'
 import { cssPrimitive as css } from '../shared.js'
+import { installTileStage } from './media-shared.js'
+import { installTextStage } from './text-shared.js'
 
 /**
  * The v1 catalog: entrance/exit, scroll reveal, and parallax. All CSS-rendered.
@@ -52,6 +54,20 @@ const distance = {
  * rejecting it.
  */
 const ENTRANCE_TIMELINES: Timeline[] = ['time', 'view', 'scroll', 'pin']
+
+function parallaxEndpoint(
+  alias: 'scale' | 'angle',
+  spec: EffectSpec,
+  warn: (message: string) => void,
+): EffectVariant {
+  const legacy = spec.params[alias]
+  if (legacy === undefined) return {}
+  const params = { ...spec.params }
+  delete params[alias]
+  if (params.to === undefined) params.to = legacy
+  else if (params.to !== legacy) warn(`"${alias}:${legacy}" conflicts with "to:${params.to}" — to: wins`)
+  return { params }
+}
 
 export const PRIMITIVES: Primitive[] = [
   // --- entrance / exit -------------------------------------------------------------------
@@ -135,25 +151,25 @@ export const PRIMITIVES: Primitive[] = [
   // these to "grow slightly" and "tilt slightly" — a scroll-driven element that should sweep in
   // from a quarter-size or from half a turn away had no way to say so. Same `--kui-from-*`
   // properties the entrance primitives already use, so the two stay spellable the same way.
-  css('parallax-scale', [CHANNEL.scale], {
+  { ...css('parallax-scale', [CHANNEL.scale], {
     parameters: {
-      scale: { type: 'number', default: '1.2', cssProperty: '--kui-to-scale' },
+      to: { type: 'number', default: '1.2', cssProperty: '--kui-to-scale' },
       from: { type: 'number', default: '1', cssProperty: '--kui-from-scale' },
     },
     timelines: ['view', 'scroll', 'pin'],
     activations: ['manual'],
     reducedMotion: 'disable',
-  }),
+  }), variantFor: (spec, warn) => parallaxEndpoint('scale', spec, warn) },
 
-  css('parallax-rotate', [CHANNEL.rotate], {
+  { ...css('parallax-rotate', [CHANNEL.rotate], {
     parameters: {
-      angle: { type: 'angle', default: '12deg', cssProperty: '--kui-to-angle' },
+      to: { type: 'angle', default: '12deg', cssProperty: '--kui-to-angle' },
       from: { type: 'angle', default: '0deg', cssProperty: '--kui-from-angle' },
     },
     timelines: ['view', 'scroll', 'pin'],
     activations: ['manual'],
     reducedMotion: 'disable',
-  }),
+  }), variantFor: (spec, warn) => parallaxEndpoint('angle', spec, warn) },
 
   css('scroll-fade', [CHANNEL.opacity], {
     // `'number|percentage'` for the reason `distance.opacity` above gives.
@@ -429,5 +445,9 @@ export const COMBOS: Array<[string[], string]> = [
 export function registerCore(registry: Registry): Registry {
   registry.registerPrimitives(PRIMITIVES).registerPresets(PRESETS)
   for (const [names, preset] of COMBOS) registry.registerCombo(names, preset)
+  // These are shared target generators, even for effects registered by another tier.
+  registry.registerSplitProvider('chars', (host, _group, reporter) => installTextStage(host, 'chars', reporter))
+  registry.registerSplitProvider('words', (host, _group, reporter) => installTextStage(host, 'words', reporter))
+  registry.registerSplitProvider('tiles', installTileStage)
   return registry
 }

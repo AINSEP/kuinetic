@@ -87,7 +87,7 @@ describe('actions: as a hoisted key', () => {
   })
 
   it('reaches the element config as a resolved table', () => {
-    const attributes = { source: '', on: null, timeline: null, threshold: null }
+    const attributes = { source: '', on: null, threshold: null }
     const config = resolveConfig(attributes, parse('fade-up actions:play/pause'))
     expect(config.actions?.['leave']).toBe('pause')
   })
@@ -95,7 +95,7 @@ describe('actions: as a hoisted key', () => {
   it('is absent, not defaulted, when the author wrote none', () => {
     // Absent and "the default table" are different bindings: without it the observer keeps its
     // two-way delivery and its one-shot release.
-    const attributes = { source: '', on: null, timeline: null, threshold: null }
+    const attributes = { source: '', on: null, threshold: null }
     expect(resolveConfig(attributes, parse('fade-up')).actions).toBeUndefined()
   })
 })

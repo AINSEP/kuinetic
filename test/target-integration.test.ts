@@ -4,6 +4,7 @@ import { Animator } from '../src/core/animator.js'
 import { ATTR } from '../src/core/attrs.js'
 import { createActivationBinder } from '../src/core/activation.js'
 import { Registry } from '../src/core/registry.js'
+import { collectingReporter } from '../src/core/reporter.js'
 import type { ScrollRoot, ScrollScheduler } from '../src/core/scroll-scheduler.js'
 import type { Primitive } from '../src/core/types.js'
 import { CAPS, fakeBinder } from './support/animator-harness.js'
@@ -52,6 +53,271 @@ function build(html: string): { animator: Animator; binder: FakeBinder } {
   animator.start()
   return { animator, binder }
 }
+
+it('every replays the tile tween without leaving a second grid', async () => {
+  document.body.innerHTML = '<img id="host" src="photo.jpg" alt="A dancer" data-kui="tween 100ms scale:0.5 split:tiles cols:2 rows:2 cascade:32ms on:enter every:2s">'
+  const host = document.getElementById('host') as HTMLImageElement
+  Object.defineProperties(host, { complete: { value: true }, naturalWidth: { value: 800 } })
+  const notify: Array<() => void> = []
+  vi.stubGlobal('IntersectionObserver', class {
+    constructor(callback: IntersectionObserverCallback) {
+      notify.push(() => callback([{
+        target: host, isIntersecting: true, intersectionRatio: 1, time: 0,
+        boundingClientRect: new DOMRect(), intersectionRect: new DOMRect(), rootBounds: null,
+      }], this as unknown as IntersectionObserver))
+    }
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  })
+  const visible = vi.spyOn(document, 'hidden', 'get').mockReturnValue(false)
+  vi.useFakeTimers()
+  const animator = new Animator({ root: document.body, registry: catalogRegistry(), capabilities: CAPS })
+  try {
+    animator.start()
+    const before = host.nextElementSibling
+    expect(animator.derivedOf(host)).toHaveLength(4)
+    notify.forEach((enter) => enter())
+    expect(animator.stateOf(host)?.status).toBe('running')
+    await vi.advanceTimersByTimeAsync(0)
+    expect(animator.stateOf(host)?.status).toBe('finished')
+
+    await vi.advanceTimersByTimeAsync(2000)
+    const after = host.nextElementSibling as HTMLElement
+    expect(before?.isConnected).toBe(false)
+    expect(after.style.visibility).toBe('visible')
+    expect(document.querySelectorAll(`[${ATTR.part}="split"]`)).toHaveLength(1)
+    const cells = animator.derivedOf(host) as HTMLElement[]
+    expect(cells).toHaveLength(4)
+    expect(cells.every((cell) => cell.style.animationPlayState === 'running')).toBe(true)
+  } finally {
+    animator.destroy()
+    vi.useRealTimers()
+    visible.mockRestore()
+  }
+})
+
+describe('split: text targets', () => {
+  it('skips a group without a provider, warns once, and still installs the host group', () => {
+    document.body.innerHTML = '<h2 data-kui="fade-up split:words, fade-up on:manual">One two</h2>'
+    const host = document.querySelector('h2')!
+    const reporter = collectingReporter()
+    const { primitive, preset } = catalogRegistry().resolve('fade-up')!
+    const registry = new Registry().registerPrimitive(primitive).registerPreset(preset)
+    const animator = new Animator({ root: document.body, registry, capabilities: CAPS, reporter })
+    running.push(animator)
+    animator.start()
+    animator.scan()
+
+    expect(reporter.messages.filter((message) => message.includes('no split provider'))).toEqual([
+      expect.stringContaining('split:words'),
+    ])
+    expect(animator.derivedOf(host)).toHaveLength(0)
+    expect(host.textContent).toBe('One two')
+    expect(host.children).toHaveLength(0)
+    expect(host.getAttribute(ATTR.normalized)).toBe('fade-up')
+  })
+
+  it('uses the registered provider’s pieces and restores them on reset', () => {
+    document.body.innerHTML = '<h2 data-kui="fade-up split:words on:manual">One two</h2>'
+    const host = document.querySelector('h2')!
+    const piece = document.createElement('span')
+    const restore = vi.fn(() => piece.remove())
+    const { primitive, preset } = catalogRegistry().resolve('fade-up')!
+    const registry = new Registry().registerPrimitive(primitive).registerPreset(preset)
+    registry.registerSplitProvider('words', (el) => {
+      el.appendChild(piece)
+      return { cells: [piece], restore }
+    })
+    const animator = new Animator({ root: document.body, registry, capabilities: CAPS })
+    running.push(animator)
+    animator.start()
+
+    expectOrder(animator.derivedOf(host), piece)
+    animator.reset(host)
+    expect(restore).toHaveBeenCalledTimes(1)
+    expect(piece.isConnected).toBe(false)
+  })
+
+  it.each(['reset', 'move'])('ignores delayed pieces after a host %s', (change) => {
+    document.body.innerHTML = '<h2 data-kui="fade-up split:words on:manual">One two</h2>'
+    const host = document.querySelector('h2')!
+    const piece = document.createElement('span')
+    const restore = vi.fn(() => piece.remove())
+    let deliver!: (cells: Element[]) => void
+    const { primitive, preset } = catalogRegistry().resolve('fade-up')!
+    const registry = new Registry().registerPrimitive(primitive).registerPreset(preset)
+    registry.registerSplitProvider('words', (el) => {
+      el.append(piece)
+      return { cells: [], restore, onReady: (ready) => { deliver = ready } }
+    })
+    const animator = new Animator({ root: document.body, registry, capabilities: CAPS })
+    running.push(animator)
+    animator.start()
+    expect(animator.stateOf(host)?.status).toBe('pending')
+
+    if (change === 'reset') {
+      animator.reset(host)
+      expect(restore).toHaveBeenCalledOnce()
+    } else {
+      const fragment = document.createDocumentFragment()
+      fragment.append(host)
+      expect(animator.stateOf(host)?.status).toBe('pending')
+    }
+    deliver([piece])
+    expect(animator.derivedOf(host)).toHaveLength(0)
+    expect(animator.stateOf(piece)).toBeUndefined()
+    expect(piece.hasAttribute(ATTR.normalized)).toBe(false)
+  })
+
+  it('preserves graphemes, inline markup, and one accessible copy', () => {
+    const { animator } = build(
+      '<h2 id="host" data-kui="fade-up split:chars on:manual"><em data-kui="fade-up">é</em> 👩‍👩‍👦</h2>',
+    )
+    const host = document.getElementById('host')!
+    const visual = host.querySelector<HTMLElement>('.kui-split-decorative')!
+    const em = visual.querySelector('em')!
+    animator.scan()
+
+    expect(animator.derivedOf(host).map((piece) => piece.textContent)).toEqual(['é', '👩‍👩‍👦'])
+    expect(em.querySelector('.kui-split-item')?.textContent).toBe('é')
+    expect(animator.stateOf(em)).toBeUndefined()
+    expect(visual.getAttribute('aria-hidden')).toBe('true')
+    expect(host.querySelector('.kui-sr-only')?.textContent).toBe('é 👩‍👩‍👦')
+    expect(host.children).toHaveLength(2)
+    expect(visual.style.getPropertyValue('--kui-stagger')).toBe('0ms')
+    expect(host.style.getPropertyValue('--kui-stagger')).toBe('')
+  })
+
+  it('skips interactive descendants and empty content', () => {
+    document.body.innerHTML = '<h2 data-kui="fade-up split:words"><a href="#">Link</a></h2>' +
+      '<h2 data-kui="fade-up split:chars"><em>  </em></h2>'
+    const hosts = [...document.querySelectorAll('h2')]
+    const originals = hosts.map((host) => host.firstChild)
+    const contents = hosts.map((host) => host.innerHTML)
+    const reporter = collectingReporter()
+    const animator = new Animator({ root: document.body, registry: catalogRegistry(), capabilities: CAPS, reporter })
+    running.push(animator)
+    animator.start()
+
+    expect(reporter.messages.join()).toContain('interactive descendants')
+    for (const [index, host] of hosts.entries()) {
+      expect(host.firstChild).toBe(originals[index])
+      expect(host.innerHTML).toBe(contents[index])
+      expect(animator.derivedOf(host)).toHaveLength(0)
+    }
+  })
+
+  it('keeps pieces through finish, repeat, and hover replay', async () => {
+    const { animator, binder } = build('<h2 id="host" data-kui="fade-up split:words repeat:2 on:hover">One two</h2>')
+    const host = document.getElementById('host')!
+    const pieces = animator.derivedOf(host) as HTMLElement[]
+    const reverse = vi.fn()
+    expect(binder.bindings).toHaveLength(1)
+    expect(binder.bindings[0]?.el).toBe(host)
+    expect(pieces.map((piece) => piece.textContent)).toEqual(['One', 'two'])
+    const writes = pieces.map((piece) => {
+      expect(piece.style.getPropertyValue('animation-iteration-count')).toBe('2')
+      Object.defineProperty(piece, 'getAnimations', { value: () => [{
+        animationName: 'kui-in-up', playState: 'finished', finished: Promise.resolve(), reverse, cancel: vi.fn(),
+      }] })
+      return vi.spyOn(piece.style, 'setProperty')
+    })
+
+    binder.fire(host)
+    await new Promise<void>((resolve) => setTimeout(resolve, 0))
+    expect(animator.stateOf(host)?.status).toBe('finished')
+    expectOrder(animator.derivedOf(host), ...pieces)
+    writes.forEach((write) => write.mockClear())
+    binder.fire(host)
+    expectOrder(animator.derivedOf(host), ...pieces)
+    expect(animator.stateOf(host)?.status).toBe('running')
+    for (const write of writes) expect(write).toHaveBeenCalledWith('animation-name', 'none')
+    expect(reverse).not.toHaveBeenCalled()
+
+    host.setAttribute(ATTR.source, 'fade-up split:words on:hover/unhover')
+    animator.process(host)
+    binder.fire(host)
+    binder.fireOut(host)
+    for (const piece of animator.derivedOf(host)) expect(animator.stateOf(piece)?.direction).toBe('reverse')
+  })
+
+  it('cadence remounts and replays with the authored stagger', async () => {
+    document.body.innerHTML = '<h2 id="host" data-kui="fade-up split:chars cascade:32ms on:enter every:6s, blur-in on:enter">ab cd</h2>'
+    const host = document.getElementById('host')!
+    const notify: Array<() => void> = []
+    vi.stubGlobal('IntersectionObserver', class {
+      // eslint-disable-next-line sonarjs/no-identical-functions -- same observer stub as the test above
+      constructor(callback: IntersectionObserverCallback) {
+        notify.push(() => callback([{
+          target: host, isIntersecting: true, intersectionRatio: 1, time: 0,
+          boundingClientRect: new DOMRect(), intersectionRect: new DOMRect(), rootBounds: null,
+        }], this as unknown as IntersectionObserver))
+      }
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    })
+    const visible = vi.spyOn(document, 'hidden', 'get').mockReturnValue(false)
+    vi.useFakeTimers()
+    const animator = new Animator({ root: document.body, registry: catalogRegistry(), capabilities: CAPS })
+    running.push(animator)
+    try {
+      animator.start()
+      const before = animator.derivedOf(host)
+      expect(before).toHaveLength(4)
+      expect(animator.stateOf(host)?.status).toBe('ready')
+      notify.forEach((enter) => enter())
+      // The split group and the unmarked host effect both observe the same element.
+      expect(animator.stateOf(host)?.status).toBe('running')
+      for (const piece of before) expect(animator.stateOf(piece)?.status).toBe('running')
+      await vi.advanceTimersByTimeAsync(0)
+      expect(animator.stateOf(host)?.status).toBe('finished')
+
+      await vi.advanceTimersByTimeAsync(6000)
+      const after = animator.derivedOf(host) as HTMLElement[]
+      expect(after).toHaveLength(4)
+      expect(after[0]).not.toBe(before[0])
+      expect(after.map((piece) => piece.style.getPropertyValue('--kui-i'))).toEqual(['0', '1', '2', '3'])
+      expect(host.querySelector<HTMLElement>('.kui-split-decorative')!.style.getPropertyValue('--kui-stagger')).toBe('32ms')
+      expect(after.every((piece) => piece.style.animationPlayState === 'running')).toBe(true)
+    } finally {
+      animator.destroy()
+      vi.useRealTimers()
+      visible.mockRestore()
+    }
+  })
+
+  it('reset, recompile, and destroy restore the same authored nodes', () => {
+    document.body.innerHTML = '<h2 id="host" data-kui="fade-up split:chars on:hover"> Hi <em>there</em> </h2>'
+    const host = document.getElementById('host')!
+    const original = [...host.childNodes]
+    const binder = fakeBinder()
+    const animator = new Animator({ root: document.body, registry: catalogRegistry(), capabilities: CAPS, binder })
+    running.push(animator)
+    animator.start()
+
+    const assertRestored = () => {
+      expect(host.childNodes).toHaveLength(original.length)
+      original.forEach((node, index) => expect(host.childNodes[index]).toBe(node))
+    }
+    expect(animator.derivedOf(host).length).toBeGreaterThan(0)
+    animator.reset(host)
+    assertRestored()
+    expect(binder.unbound).toBe(1)
+
+    animator.process(host)
+    host.setAttribute(ATTR.source, 'fade-up on:manual')
+    animator.process(host)
+    assertRestored()
+
+    host.setAttribute(ATTR.source, 'fade-up split:words on:hover')
+    animator.process(host)
+    expect(animator.derivedOf(host)).toHaveLength(2)
+    animator.destroy()
+    assertRestored()
+  })
+})
 
 describe('cascade + target: publishes the host\'s --kui-stagger-count', () => {
   it('is 5 after start(), for a 5-member cascade group', () => {
@@ -450,4 +716,118 @@ describe('a class-free trigger:click flip card gets its faces and an injected co
     expect(control!.getAttribute(ATTR.part)).toBe('control injected')
     expect(control!.textContent).toBe('Flip card')
   })
+})
+
+it('keeps c01 idle until hover and never replays it on cadence', async () => {
+  document.body.innerHTML = '<p id="c01" data-kui="tween-from y:-1em opacity:0 600ms split:chars cascade:30ms on:hover every:3s">Hi</p>'
+  const host = document.getElementById('c01')!
+  const reporter = collectingReporter()
+  const starts = vi.fn()
+  host.addEventListener('kui:start', starts)
+  const visible = vi.spyOn(document, 'hidden', 'get').mockReturnValue(false)
+  vi.useFakeTimers()
+  const animator = new Animator({ root: document.body, registry: catalogRegistry(), capabilities: CAPS, reporter })
+  try {
+    animator.start()
+    const before = animator.derivedOf(host)
+    await vi.advanceTimersByTimeAsync(9000)
+    expect(starts).not.toHaveBeenCalled()
+    expect(before.every((piece) => animator.stateOf(piece)?.status === 'ready')).toBe(true)
+    host.dispatchEvent(new Event('pointerenter'))
+    expect(starts).toHaveBeenCalled()
+    await vi.advanceTimersByTimeAsync(0)
+    expect(animator.stateOf(host)?.status).toBe('finished')
+    const count = starts.mock.calls.length
+    await vi.advanceTimersByTimeAsync(9000)
+    expect(starts).toHaveBeenCalledTimes(count)
+    expectOrder(animator.derivedOf(host), ...before)
+    expect(reporter.messages.join(' ')).toContain('every: cannot replay a DOM-event trigger')
+  } finally {
+    animator.destroy()
+    vi.useRealTimers()
+    visible.mockRestore()
+  }
+})
+
+it('does not start late tiles even on a cadence tick, and arms enter only after offscreen load', async () => {
+  document.body.innerHTML = '<img id="late" alt="Late dancer" data-kui="tween 100ms scale:0.5 split:tiles cols:2 rows:2 on:enter every:2s">'
+  const host = document.querySelector<HTMLImageElement>('#late')!
+  const notify: Array<(isIntersecting: boolean) => void> = []
+  vi.stubGlobal('IntersectionObserver', class {
+    constructor(callback: IntersectionObserverCallback) {
+      notify.push((isIntersecting) => callback([{
+        target: host, isIntersecting, intersectionRatio: Number(isIntersecting), time: 0,
+        boundingClientRect: new DOMRect(), intersectionRect: new DOMRect(), rootBounds: null,
+      }], this as unknown as IntersectionObserver))
+    }
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  })
+  const starts: EventTarget[] = []
+  const onStart = (event: Event) => { if (event.target) starts.push(event.target) }
+  document.body.addEventListener('kui:start', onStart)
+  const visible = vi.spyOn(document, 'hidden', 'get').mockReturnValue(false)
+  vi.useFakeTimers()
+  const animator = new Animator({ root: document.body, registry: catalogRegistry(), capabilities: CAPS })
+  try {
+    animator.start()
+    expect(notify).toHaveLength(1) // Cadence only. There is no activation observer yet.
+    notify[0]!(true)
+    await vi.advanceTimersByTimeAsync(6000)
+    expect(starts).toEqual([])
+    expect(animator.derivedOf(host)).toHaveLength(0)
+    notify[0]!(false)
+    host.src = 'photo.jpg'
+    host.dispatchEvent(new Event('load'))
+    expect(notify).toHaveLength(2)
+    notify[1]!(false)
+    expect(animator.derivedOf(host)).toHaveLength(4)
+    expect(starts).toEqual([])
+    notify[1]!(true)
+    expect(starts.filter((target) => target !== host)).toHaveLength(4)
+  } finally {
+    animator.destroy()
+    vi.useRealTimers()
+    visible.mockRestore()
+    document.body.removeEventListener('kui:start', onStart)
+  }
+})
+
+it('starts a late tile on:load immediately without delaying an unrelated host track', () => {
+  const { animator } = build('<img id="late" alt="Late dancer" data-kui="blur-in on:load, tween scale:0.5 split:tiles cols:2 rows:2 on:load">')
+  const host = document.querySelector<HTMLImageElement>('#late')!
+  expect(animator.stateOf(host)?.status).toBe('running')
+  expect(animator.derivedOf(host)).toHaveLength(0)
+  const starts = vi.fn((event: Event) => {
+    expect((event.target as Element).parentElement?.style.visibility).toBe('visible')
+  })
+  const stage = host.nextElementSibling!
+  stage.addEventListener('kui:start', starts)
+  host.src = 'photo.jpg'
+  host.dispatchEvent(new Event('load'))
+  expect(starts).toHaveBeenCalledTimes(4)
+  expect(animator.derivedOf(host)).toHaveLength(4)
+})
+
+it.each([
+  ['tween rotate:20deg', 'tween opacity:0.5', 'both, both'],
+  ['tween-from rotate:-160deg', 'tween rotate:10deg at:after', 'both, forwards'],
+])('uses one split layer and one gate with per-step gaps (%s)', (first, second, fill) => {
+  const { animator, binder } = build(`<h2 id="pieces" data-kui="${first} split:chars cascade:110ms on:manual, ${second} split:chars cascade:180ms">ABC</h2>`)
+  const host = document.getElementById('pieces')!
+  const pieces = animator.derivedOf(host) as HTMLElement[]
+  expect(host.querySelectorAll('.kui-split-decorative')).toHaveLength(1)
+  expect(binder.bindings).toHaveLength(1)
+  expect(binder.bindings[0]!.el).toBe(host)
+  expect(pieces).toHaveLength(3)
+  const delays = pieces.map((piece) => {
+    const steps = [...piece.style.animationDelay.matchAll(/var\(--kui-i, 0\) \* \((\d+)ms\)/g)]
+    const rank = Number(piece.style.getPropertyValue('--kui-i'))
+    expect(piece.style.animationFillMode).toBe(fill)
+    return steps.map(([, step]) => rank * Number(step))
+  })
+  expect(delays).toEqual([[0, 0], [110, 180], [220, 360]])
+  binder.fire(host)
+  expect(pieces.every((piece) => animator.stateOf(piece)?.status === 'running')).toBe(true)
 })

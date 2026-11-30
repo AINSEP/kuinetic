@@ -1,11 +1,15 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { Animator } from '../src/core/animator.js'
 import { Registry } from '../src/core/registry.js'
+import { collectingReporter } from '../src/core/reporter.js'
 import { createParams } from '../src/core/js-params.js'
 import { createStyleLedger } from '../src/core/owned-styles.js'
 import type { PrepareContext } from '../src/core/effect-context.js'
 import { SVG_PRESETS, SVG_PRIMITIVES, registerSvg } from '../src/effects/svg/index.js'
 import { createMorph } from '../src/core/path-morph.js'
+import { CAPS, fakeBinder } from './support/animator-harness.js'
+import { build, fakeRoot, idleScheduler } from './support/js-effect-harness.js'
 
 const SQUARE = 'M0,0 L10,0 L10,10 L0,10 Z'
 const DIAMOND = 'M5,0 L10,5 L5,10 L0,5 Z'
@@ -142,6 +146,188 @@ describe('svg catalog registration', () => {
   })
 })
 
+describe('chart values', () => {
+  const values = "values:'42,48,45,61,58,72,69,84,79,96,91,108'"
+
+  it('installs valid chart groups without adopting authored shapes for a rejected plot', () => {
+    const reporter = collectingReporter()
+    const animator = build(`<svg viewBox="0 0 120 60" data-kui="chart-bar-grow values:'42,-1' on:manual, chart-line-draw ${values} on:manual"><rect width="7" height="21" /></svg>`, reporter).start()
+    try {
+      const host = document.querySelector('svg')!
+      const authored = host.querySelector('rect')!
+      const line = host.querySelector('path')!
+      expect(host.querySelectorAll('rect')).toHaveLength(1)
+      expect(authored.hasAttribute('data-kui-fx')).toBe(false)
+      expect(line.getAttribute('data-kui-fx')).toBe('chart-line-draw')
+      expect(animator.derivedOf(host)).toHaveLength(1)
+      expect(animator.derivedOf(host)[0]).toBe(line)
+      expect(reporter.messages.filter((message) => message.includes('chart-bar values:'))).toHaveLength(1)
+    } finally {
+      animator.destroy()
+    }
+  })
+
+  it('generates all three plots at the demo coordinates', () => {
+    const animator = build(['bar-grow', 'line-draw', 'area-fill'].map((preset) =>
+      `<svg viewBox="0 0 120 60" data-kui="chart-${preset} ${values} on:manual"><line /></svg>`,
+    ).join('')).start()
+    try {
+      const [bars, line, area] = [...document.querySelectorAll('svg')]
+      const heights = [21, 24, 22.5, 30.5, 29, 36, 34.5, 42, 39.5, 48, 45.5, 54]
+      expect([...bars!.querySelectorAll('rect')].map((bar) =>
+        ['x', 'y', 'width', 'height', 'rx'].map((attr) => bar.getAttribute(attr)),
+      )).toEqual(heights.map((height, i) => [String(1.5 + i * 10), String(60 - height), '7', String(height), '1']))
+      const d = 'M5,39 L15,36 L25,37.5 L35,29.5 L45,31 L55,24 L65,25.5 L75,18 L85,20.5 L95,12 L105,14.5 L115,6'
+      expect(line!.querySelector('path')!.getAttribute('d')).toBe(d)
+      expect(line!.querySelector('path')!.getAttribute('pathLength')).toBe('100')
+      expect(area!.querySelector('path')!.getAttribute('d')).toBe(`${d} L115,60 L5,60 Z`)
+      expect(document.querySelectorAll('svg > line')).toHaveLength(3)
+    } finally {
+      animator.destroy()
+    }
+  })
+
+  it('reuses the existing per-shape gates and bar stagger', () => {
+    document.body.innerHTML = `<svg viewBox="0 0 120 60" data-kui="chart-bar-grow ${values} stagger:50ms on:enter"><line /></svg>`
+    const binder = fakeBinder()
+    const animator = new Animator({ root: document.body, registry: registry(), capabilities: CAPS, binder }).start()
+    try {
+      const bars = [...document.querySelectorAll('rect')]
+      expect(bars).toHaveLength(12)
+      expect(binder.bindings.map(({ el, activation }) => [el, activation])).toEqual(bars.map((bar) => [bar, 'enter']))
+      for (const [i, bar] of bars.entries()) {
+        expect(bar.getAttribute('data-kui-fx')).toBe('chart-bar-grow')
+        expect(bar.getAttribute('data-kui-state')).toBe('ready')
+        expect(bar.style.getPropertyValue('--kui-i')).toBe(String(i))
+        expect(bar.style.getPropertyValue('--kui-stagger')).toBe('50ms')
+        expect(bar.style.animationDelay).toContain('var(--kui-i, 0) * var(--kui-stagger, 0ms)')
+      }
+      binder.fire(bars[0]!)
+      expect(bars[0]!.getAttribute('data-kui-state')).not.toBe('ready')
+      expect(bars[1]!.getAttribute('data-kui-state')).toBe('ready')
+    } finally {
+      animator.destroy()
+    }
+  })
+
+  it('leaves authored shapes and invalid inputs untouched', () => {
+    const reporter = collectingReporter()
+    const invalid = ["values:''", "values:'42,,108'", "values:'42,-1'", "values:'42,1e999'", values]
+    const fixtures = invalid.map((input, i) =>
+      `<svg ${i === invalid.length - 1 ? '' : 'viewBox="0 0 120 60"'} data-kui="chart-bar-grow ${input}"><rect width="7" height="21" /></svg>`,
+    ).join('')
+    const animator = build(`<svg id="legacy" data-kui="chart-line-draw target:path on:manual"><path d="${SQUARE}" /></svg>${fixtures}`, reporter)
+    const svgs = [...document.querySelectorAll('svg:not(#legacy)')]
+    const before = svgs.map((svg) => svg.outerHTML)
+    try {
+      animator.start()
+      const authored = document.querySelector('#legacy path')!
+      expect(authored.getAttribute('d')).toBe(SQUARE)
+      expect(authored.getAttribute('data-kui-fx')).toBe('chart-line-draw')
+      expect(svgs.map((svg) => svg.outerHTML)).toEqual(before)
+      expect(document.querySelectorAll('[data-kui-part]')).toHaveLength(0)
+      expect(reporter.messages.filter((message) => message.includes('values:'))).toHaveLength(invalid.length)
+    } finally {
+      animator.destroy()
+    }
+  })
+
+  it('reset and replay recreate one set of marks, and reduced motion leaves the plot visible', () => {
+    document.body.innerHTML = `<svg viewBox="10 20 120 60" data-kui="chart-area-fill values:'0,108' on:enter"><line /></svg>`
+    const binder = fakeBinder()
+    const animator = new Animator({
+      root: document.body,
+      registry: registry(),
+      capabilities: { ...CAPS, reducedMotion: true },
+      binder,
+      scheduler: idleScheduler,
+      rootResolver: () => fakeRoot,
+    }).start()
+    const svg = document.querySelector('svg')!
+    const baseline = svg.firstElementChild
+    const first = svg.querySelector('path')!
+    try {
+      expect(first.getAttribute('d')).toBe('M40,80 L100,26 L100,80 L40,80 Z')
+      expect(first.getAttribute('data-kui-rm')).toBe('shorten')
+      expect(first.getAttribute('data-kui-state')).not.toBe('ready')
+      expect(first.style.animationPlayState).not.toBe('paused')
+      expect(binder.bindings).toHaveLength(0)
+      animator.reset(svg)
+      expect(svg.querySelector('path')).toBeNull()
+      expect(first.isConnected).toBe(false)
+      animator.replay(svg)
+      const second = svg.querySelector('path')!
+      animator.replay(svg)
+      expect(second.isConnected).toBe(false)
+      expect(svg.querySelectorAll('path')).toHaveLength(1)
+      expect(svg.firstElementChild).toBe(baseline)
+    } finally {
+      animator.destroy()
+    }
+  })
+})
+
+describe('shape-fill outlines', () => {
+  it('installs one outline before activation without adding a playhead', () => {
+    const animator = build(`<svg><path id="solid" d="${SQUARE}" transform="translate(2 3)" fill="red" data-kui="heart-fill outline:true on:manual"/></svg>`).start()
+    try {
+      const solid = document.getElementById('solid')!
+      const outline = solid.previousElementSibling!
+      expect(solid.parentElement!.querySelectorAll('[data-kui-part="outline"]')).toHaveLength(1)
+      expect(outline.getAttribute('data-kui-part')).toBe('outline')
+      expect(outline.namespaceURI).toBe(solid.namespaceURI)
+      expect(outline.getAttribute('d')).toBe(SQUARE)
+      expect(outline.getAttribute('transform')).toBe('translate(2 3)')
+      expect(outline.getAttribute('aria-hidden')).toBe('true')
+      expect(outline.getAttributeNames().sort((a, b) => a.localeCompare(b))).toEqual(['aria-hidden', 'd', 'data-kui-part', 'transform'])
+      expect(solid.getAttribute('data-kui-state')).toBe('ready')
+      const instances = animator.stateOf(solid)!.instances
+      expect(instances.filter(instance => instance.setupOnly)).toHaveLength(1)
+      expect(instances.filter(instance => !instance.setupOnly)).toHaveLength(1)
+      animator.activate(solid)
+      animator.control(solid).reverse()
+      expect(animator.stateOf(solid)!.direction).toBe('reverse')
+      expect(solid.previousElementSibling).toBe(outline)
+    } finally {
+      animator.destroy()
+    }
+  })
+
+  it('removes and recreates only the owned outline on replay', () => {
+    const animator = build(`<svg><path id="authored" d="${DIAMOND}"/><path id="solid" d="${SQUARE}" data-kui="bookmark-fill outline:true on:manual"/></svg>`).start()
+    const solid = document.getElementById('solid')!
+    const authored = document.getElementById('authored')!
+    const first = solid.previousElementSibling!
+    try {
+      animator.replay(solid)
+      const second = solid.previousElementSibling!
+      expect(second).not.toBe(first)
+      expect(first.isConnected).toBe(false)
+      expect(second.previousElementSibling).toBe(authored)
+      expect(solid.parentElement!.querySelectorAll('[data-kui-part="outline"]')).toHaveLength(1)
+      animator.reset(solid)
+      expect(second.isConnected).toBe(false)
+      expect(solid.previousElementSibling).toBe(authored)
+    } finally {
+      animator.destroy()
+    }
+  })
+
+  it('leaves legacy pairs and non-path hosts unchanged', () => {
+    const animator = build(`<svg><path id="legacy" d="${SQUARE}"/><path id="solid" d="${SQUARE}" data-kui="heart-fill"/><rect data-kui="chart-area-fill outline:true"/></svg><div data-kui="heart-fill outline:true"></div>`)
+    const legacy = document.getElementById('legacy')!
+    const before = legacy.outerHTML
+    try {
+      animator.start()
+      expect(document.querySelectorAll('[data-kui-part="outline"]')).toHaveLength(0)
+      expect(document.getElementById('solid')!.previousElementSibling).toBe(legacy)
+      expect(legacy.outerHTML).toBe(before)
+    } finally {
+      animator.destroy()
+    }
+  })
+})
+
 describe('path-morph prepare', () => {
   afterEach(() => {
     vi.unstubAllGlobals()
@@ -184,6 +370,61 @@ describe('path-morph prepare', () => {
     expect(el.getAttribute('d')).not.toBe(SQUARE)
     instance.destroy()
   })
+
+  it('takes a snapshot of d from an exact ID in the animated path’s own shadow root', () => {
+    const frames = stubFrames()
+    const root = document.createElement('div').attachShadow({ mode: 'open' })
+    const el = svgPath(SQUARE)
+    const shape = svgPath(DIAMOND)
+    shape.id = 'target:shape'
+    root.append(el, shape)
+    const warn = vi.fn()
+    const instance = registry().resolve('icon-morph')!.primitive.prepare!(
+      el, createParams({ to: '#target:shape', duration: '0ms' }), fakeCtx(el, { warn }),
+    )
+    instance.activate()
+    shape.setAttribute('d', SQUARE)
+    el.dispatchEvent(new Event('focusin'))
+    frames.tick(1)
+    expect(el.getAttribute('d')).toBe(createMorph(SQUARE, DIAMOND).morph!.at(1))
+    expect(warn).not.toHaveBeenCalled()
+    instance.destroy()
+  })
+
+  it.each(['missing', 'wrong', 'self', 'no-d', 'invalid', 'outside'])(
+    'warns and leaves an interactive morph inert for a %s destination',
+    (id) => {
+      const frames = stubFrames()
+      const root = document.createElement('div').attachShadow({ mode: 'open' })
+      const el = svgPath(SQUARE)
+      el.id = 'self'
+      const wrong = document.createElement('path')
+      wrong.id = 'wrong'
+      const noData = svgPath('')
+      noData.id = 'no-d'
+      noData.removeAttribute('d')
+      const invalid = svgPath(UNSUPPORTED)
+      invalid.id = 'invalid'
+      root.append(el, wrong, noData, invalid)
+      const outside = svgPath(DIAMOND)
+      outside.id = 'outside'
+      document.body.append(outside)
+      const warn = vi.fn()
+      const instance = registry().resolve('icon-morph')!.primitive.prepare!(
+        el, createParams({ to: `#${id}`, duration: '0ms' }), fakeCtx(el, { warn }),
+      )
+      try {
+        instance.activate()
+        el.dispatchEvent(new Event('pointerenter'))
+        frames.tick(1)
+        expect(warn).toHaveBeenCalledOnce()
+        expect(el.getAttribute('d')).toBe(SQUARE)
+      } finally {
+        instance.destroy()
+        outside.remove()
+      }
+    },
+  )
 
   it('drives d from the start shape toward the end shape on pointerenter/focusin, over multiple frames', () => {
     const reg = registry()

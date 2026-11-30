@@ -45,7 +45,7 @@ function ranksOf(group: HTMLElement): string[] {
 describe('indexStaggerGroup — what an index can be undone back to', () => {
   it('gives an author their own --kui-i back', () => {
     const root = tree(
-      `<ul data-kui-stagger="90ms"><li data-kui="fade-up" style="--kui-i: 7"></li></ul>`,
+      `<ul data-kui="cascade:90ms"><li data-kui="fade-up" style="--kui-i: 7"></li></ul>`,
     )
     const child = root.querySelector('li') as HTMLElement
 
@@ -57,7 +57,7 @@ describe('indexStaggerGroup — what an index can be undone back to', () => {
   })
 
   it('leaves a child that had no inline style with no inline style', () => {
-    const root = list('data-kui-stagger="90ms"')
+    const root = list('data-kui="cascade:90ms"')
     applyStagger(root)
     releaseStagger(root)
     for (const child of root.querySelectorAll('li')) {
@@ -70,7 +70,7 @@ describe('indexStaggerGroup — what an index can be undone back to', () => {
     // list rather than to the document is the ordinary way that happens — so the teardown has to
     // look in the same two places. Matching only descendants leaves every `--kui-i` on such a list
     // behind after `destroy()`, along with the author's own overwritten value.
-    const group = ul(list('data-kui-stagger="90ms"'))
+    const group = ul(list('data-kui="cascade:90ms"'))
 
     applyStagger(group)
     expect(ranksOf(group)).toEqual(['0', '1', '2', '3', '4'])
@@ -83,7 +83,7 @@ describe('indexStaggerGroup — what an index can be undone back to', () => {
   })
 
   it('takes the group’s published properties off the host again', () => {
-    const root = list('data-kui-stagger="90ms"')
+    const root = list('data-kui="cascade:90ms"')
     applyStagger(root)
     expect(ul(root).style.getPropertyValue('--kui-stagger-count')).toBe('5')
 
@@ -96,34 +96,34 @@ describe('indexStaggerGroup — what an index can be undone back to', () => {
   // pass the first two: what has to hold is that a property the *new* config does not write is
   // gone, not that the ones it does write are current.
   const rewrites: Array<{ label: string; before: string; after: string; step: string }> = [
-    { label: 'a step replaced by an ordering', before: '100ms from:start', after: 'from:center', step: '' },
-    { label: 'a spread replaced by an ordering', before: 'spread:600ms', after: 'from:end', step: '' },
+    { label: 'a step replaced by an ordering', before: 'cascade:100ms order:start', after: 'order:center', step: '' },
+    { label: 'a spread replaced by an ordering', before: 'spread:600ms', after: 'order:end', step: '' },
     {
       label: 'a fixed step replaced by a spread',
-      before: '100ms from:start',
-      after: 'spread:600ms from:center',
+      before: 'cascade:100ms order:start',
+      after: 'spread:600ms order:center',
       step: 'calc((600ms) / 2)',
     },
   ]
 
   for (const { label, before, after, step } of rewrites) {
     it(`re-indexes on ${label}, rather than overlaying the old one`, () => {
-      const root = list(`data-kui-stagger="${before}"`)
+      const root = list(`data-kui="${before}"`)
       applyStagger(root)
       expect(ul(root).style.getPropertyValue('--kui-stagger')).not.toBe('')
 
-      ul(root).setAttribute(ATTR.stagger, after)
+      ul(root).setAttribute(ATTR.source, after)
       restageAround(ul(root))
       expect(ul(root).style.getPropertyValue('--kui-stagger')).toBe(step)
     })
   }
 
   it('re-ranks every child, not only the host’s published step', () => {
-    const root = list('data-kui-stagger="100ms from:start"')
+    const root = list('data-kui="cascade:100ms order:start"')
     applyStagger(root)
     expect(ranksOf(ul(root))).toEqual(['0', '1', '2', '3', '4'])
 
-    ul(root).setAttribute(ATTR.stagger, 'spread:600ms from:center')
+    ul(root).setAttribute(ATTR.source, 'spread:600ms order:center')
     restageAround(ul(root))
     expect(ranksOf(ul(root))).toEqual(['2', '1', '0', '1', '2'])
     expect(ul(root).style.getPropertyValue('--kui-stagger-count')).toBe('3')
@@ -141,14 +141,13 @@ describe('indexStaggerGroup — what an index can be undone back to', () => {
     expect(ranksOf(ul(root))).toEqual(['', '', '', '', ''])
   })
 
-  it('unwinds a group whose longhand attribute is removed outright', () => {
+  it('unwinds a group whose data-kui attribute is removed outright', () => {
     // This one no longer matches `applyStagger`'s selector at all, so only the attribute-change
-    // path can reach it — which is exactly the path `data-kui-stagger` was missing from the
-    // mutation filter for.
-    const root = list('data-kui-stagger="90ms"')
+    // path can reach it.
+    const root = list('data-kui="cascade:90ms"')
     applyStagger(root)
 
-    ul(root).removeAttribute(ATTR.stagger)
+    ul(root).removeAttribute(ATTR.source)
     restageAround(ul(root))
     expect(ul(root).getAttribute('style')).toBeNull()
     expect(ranksOf(ul(root))).toEqual(['', '', '', '', ''])
@@ -156,7 +155,7 @@ describe('indexStaggerGroup — what an index can be undone back to', () => {
 
   it('re-ranks the parent group when a child gains or loses its effect', () => {
     // A child is a *member* of its parent's group, and membership is exactly "carries data-kui".
-    const root = list('data-kui-stagger="90ms"', 3)
+    const root = list('data-kui="cascade:90ms"', 3)
     applyStagger(root)
     expect(ul(root).style.getPropertyValue('--kui-stagger-count')).toBe('3')
 
@@ -179,7 +178,7 @@ describe('indexStaggerGroup — what an index can be undone back to', () => {
  */
 describe('restageAfterRemoval — re-ranking after a childList removal', () => {
   it('re-ranks the survivors contiguously when a middle child is removed', () => {
-    const root = list('data-kui-stagger="100ms from:start"')
+    const root = list('data-kui="cascade:100ms order:start"')
     applyStagger(root)
     expect(ranksOf(ul(root))).toEqual(['0', '1', '2', '3', '4'])
 
@@ -191,11 +190,11 @@ describe('restageAfterRemoval — re-ranking after a childList removal', () => {
     expect(ul(root).style.getPropertyValue('--kui-stagger-count')).toBe('4')
   })
 
-  // Varies the knob: `from:center` re-derives every rank from the surviving count rather than
+  // `order:center` re-derives every rank from the surviving count rather than
   // simply shifting the ones above the gap down by one, so a fix that only decremented later
   // siblings — the shape the bug report described — would still fail this one.
-  it('re-runs the whole layout, not just a decrement, for a from:center group', () => {
-    const root = list('data-kui-stagger="from:center"')
+  it('re-runs the whole layout, not just a decrement, for an order:center group', () => {
+    const root = list('data-kui="order:center"')
     applyStagger(root)
     expect(ranksOf(ul(root))).toEqual(['2', '1', '0', '1', '2'])
 
@@ -209,7 +208,7 @@ describe('restageAfterRemoval — re-ranking after a childList removal', () => {
   })
 
   it('re-ranks once for a batch that removes several siblings from the same group', () => {
-    const root = list('data-kui-stagger="100ms from:start"', 6)
+    const root = list('data-kui="cascade:100ms order:start"', 6)
     applyStagger(root)
 
     const removedEls = [...ul(root).children].slice(1, 4)
@@ -223,7 +222,7 @@ describe('restageAfterRemoval — re-ranking after a childList removal', () => {
   })
 
   it('is a no-op for an element that was never a ranked member of anything', () => {
-    const root = list('data-kui-stagger="100ms from:start"')
+    const root = list('data-kui="cascade:100ms order:start"')
     applyStagger(root)
     const before = ranksOf(ul(root))
 
@@ -231,4 +230,29 @@ describe('restageAfterRemoval — re-ranking after a childList removal', () => {
     expect(() => restageAfterRemoval([stray])).not.toThrow()
     expect(ranksOf(ul(root))).toEqual(before)
   })
+})
+
+it('restages nested offsets after an outer removal and clears them when the group is dropped', () => {
+  const root = tree('<ul data-kui="cascade:300ms"><li data-kui="fade-up"></li><li data-kui="fade-up cascade:60ms"><i data-kui="fade-up"></i><i data-kui="fade-up"></i></li></ul>')
+  const outer = ul(root)
+  const first = outer.firstElementChild!
+  const inner = outer.lastElementChild as HTMLElement
+  const child = inner.lastElementChild as HTMLElement
+  const offset = () => child.style.getPropertyValue('--kui-stagger-offset')
+  applyStagger(root)
+  expect(offset()).toContain('1 * var(--kui-stagger-step-0)')
+  first.remove()
+  restageAfterRemoval([first])
+  expect(offset()).toContain('0 * var(--kui-stagger-step-0)')
+  expect(first.getAttribute('style')).toBeNull()
+
+  outer.removeAttribute(ATTR.source)
+  restageAround(outer)
+  expect(offset()).toBe('')
+  expect(inner.style.getPropertyValue('--kui-stagger-offset')).toBe('')
+  expect(child.style.getPropertyValue('--kui-i')).toBe('1')
+
+  releaseStagger(root)
+  expect(child.getAttribute('style')).toBeNull()
+  expect(inner.getAttribute('style')).toBeNull()
 })

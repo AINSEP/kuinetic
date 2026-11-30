@@ -112,13 +112,13 @@ describe('Animator — activation', () => {
   })
 
   it('does not bind when a native timeline drives progress', () => {
-    build('<div data-kui="parallax-y" data-kui-timeline="view"></div>')
+    build('<div data-kui="parallax-y timeline:view"></div>')
     expect(binder.bindings).toHaveLength(0)
     expect(el().style.getPropertyValue('animation-timeline')).toBe('view()')
   })
 
   it('binds an observer when the browser lacks native timelines', () => {
-    build('<div data-kui="parallax-y" data-kui-timeline="view"></div>', { viewTimeline: false })
+    build('<div data-kui="parallax-y timeline:view"></div>', { viewTimeline: false })
     expect(binder.bindings[0]?.activation).toBe('enter')
   })
 
@@ -157,6 +157,97 @@ describe('Animator — activation', () => {
   })
 })
 
+describe('Animator — remote activation replay', () => {
+  function mount(inline: string, longhand?: string) {
+    document.body.innerHTML = '<button id="play">Play</button><div id="target"></div>'
+    const target = el('#target')
+    const remote = el('#play')
+    target.setAttribute(ATTR.source, `fade-up 400ms 75ms ${inline}`)
+    if (longhand) target.setAttribute(ATTR.on, longhand)
+    const reporter = collectingReporter()
+    const animator = new Animator({ root: target, registry: catalogRegistry(), capabilities: CAPS, reporter })
+    const reverse = vi.fn()
+    const play = vi.fn()
+    let finish!: () => void
+    const animation = {
+      animationName: 'kui-in-up',
+      playState: 'finished',
+      playbackRate: 1,
+      finished: new Promise<void>((resolve) => { finish = resolve }),
+      reverse,
+      play,
+      cancel: vi.fn(),
+    }
+    Object.defineProperty(target, 'getAnimations', { value: () => [animation] })
+    animator.start()
+    return { animator, target, remote, animation, finish, reporter }
+  }
+
+  const tick = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0))
+
+  it.each([
+    ['on:click via:#play', undefined],
+    ['', 'click from:#play'],
+  ])('remote via and legacy from both restart after finish (%s %s)', async (inline, longhand) => {
+    const { animator, target, remote, animation, finish } = mount(inline, longhand)
+    const writes = vi.spyOn(target.style, 'setProperty')
+    const delay = target.style.getPropertyValue('animation-delay')
+    expect(delay).toContain('75ms')
+    remote.click()
+    remote.click()
+    expect(writes.mock.calls.filter(([key, value]) => key === 'animation-name' && value === 'none')).toHaveLength(1)
+    finish()
+    await tick()
+    expect(animator.stateOf(target)?.status).toBe('finished')
+
+    writes.mockClear()
+    remote.click()
+    expect(writes).toHaveBeenCalledWith('animation-name', 'none')
+    expect(writes).toHaveBeenCalledWith('animation-name', 'kui-in-up')
+    expect(target.style.getPropertyValue('animation-delay')).toBe(delay)
+    expect(animation.reverse).not.toHaveBeenCalled()
+    animator.destroy()
+  })
+
+  it('plain click still reverses', async () => {
+    const { animator, target, animation, finish } = mount('on:click')
+    target.click()
+    finish()
+    await tick()
+    target.click()
+    expect(animation.reverse).toHaveBeenCalledOnce()
+    animator.destroy()
+  })
+
+  it('paired via events retain their exit', async () => {
+    const { animator, target, remote, animation, finish } = mount('on:hover/unhover via:#play')
+    remote.dispatchEvent(new Event('pointerenter'))
+    finish()
+    await tick()
+    expect(animator.stateOf(target)?.status).toBe('finished')
+    remote.dispatchEvent(new Event('pointerleave'))
+    expect(animator.stateOf(target)?.direction).toBe('reverse')
+    expect(animation.playbackRate).toBe(-1)
+    expect(animation.play).toHaveBeenCalledOnce()
+    animator.destroy()
+  })
+
+  it('unmatched via warns without binding locally and teardown removes the remote listener', () => {
+    const { animator, target, remote, reporter } = mount('on:click via:#absent')
+    expect(reporter.messages.join()).toContain('activation source "#absent" matched nothing')
+    target.click()
+    expect(animator.stateOf(target)?.status).toBe('ready')
+
+    const removed = vi.spyOn(remote, 'removeEventListener')
+    target.setAttribute(ATTR.source, 'fade-up on:click via:#play')
+    animator.process(target)
+    remote.click()
+    expect(animator.stateOf(target)?.status).toBe('running')
+    animator.destroy()
+    expect(removed).toHaveBeenCalledWith('click', expect.any(Function))
+  })
+})
+
 describe('Animator — recompilation and teardown', () => {
   it('recompiles when the source attribute changes', () => {
     const animator = build('<div data-kui="fade-up"></div>')
@@ -181,7 +272,7 @@ describe('Animator — recompilation and teardown', () => {
 describe('Animator — stagger', () => {
   it('indexes only the animated children', () => {
     build(`
-      <ul data-kui-stagger="60ms">
+      <ul data-kui="cascade:60ms">
         <li data-kui="fade-up"></li>
         <li>not animated</li>
         <li data-kui="fade-up"></li>
@@ -194,8 +285,27 @@ describe('Animator — stagger', () => {
   })
 
   it('writes the step onto the group', () => {
-    build('<ul data-kui-stagger="60ms"><li data-kui="fade-up"></li></ul>')
+    build('<ul data-kui="cascade:60ms"><li data-kui="fade-up"></li></ul>')
     expect(el('ul').style.getPropertyValue('--kui-stagger')).toBe('60ms')
+    expect(el('ul').hasAttribute(ATTR.state)).toBe(false)
+  })
+
+  it('skips group-only wrappers in the outer ranks but counts animated wrappers', () => {
+    build(`
+      <div id="outer" data-kui="cascade:60ms order:end">
+        <div id="first" data-kui="fade-up"></div>
+        <div id="inner" data-kui="cascade:90ms">
+          <div data-kui="fade-up"></div><div data-kui="fade-up"></div>
+        </div>
+        <div id="animated" data-kui="fade-up cascade:30ms"><div data-kui="fade-up"></div></div>
+      </div>
+    `)
+    expect(el('#outer').style.getPropertyValue('--kui-stagger-count')).toBe('2')
+    expect(el('#first').style.getPropertyValue('--kui-i')).toBe('1')
+    expect(el('#inner').style.getPropertyValue('--kui-i')).toBe('')
+    expect(el('#inner').hasAttribute(ATTR.state)).toBe(false)
+    expect(el('#inner > :last-child').style.getPropertyValue('--kui-i')).toBe('1')
+    expect(el('#animated').style.getPropertyValue('--kui-i')).toBe('0')
   })
 })
 
@@ -292,7 +402,7 @@ describe('Animator — teardown isolates a throwing instance', () => {
 
 describe('Animator — stagger group indexed at the scan root itself', () => {
   it('indexes the root element when it is itself the stagger group, not only its descendants', () => {
-    document.body.innerHTML = '<ul data-kui-stagger="60ms"><li data-kui="fade-up"></li></ul>'
+    document.body.innerHTML = '<ul data-kui="cascade:60ms"><li data-kui="fade-up"></li></ul>'
     const ul = document.body.firstElementChild as HTMLElement
     const animator = new Animator({
       root: ul,
@@ -362,6 +472,17 @@ describe('Animator — target: retargeting', () => {
     const items = [...document.querySelectorAll('li')] as HTMLElement[]
     expect(items.map((li) => li.style.getPropertyValue('--kui-i'))).toEqual(['0', '1', '2'])
     expect(el().style.getPropertyValue('--kui-stagger-count')).toBe('3')
+  })
+
+  it('binds a shared host gate only for the target group with scoped cascade:', () => {
+    build('<div data-kui="fade-up target:h2 cascade:90ms order:end on:enter, fade-up target:p on:enter">' +
+      '<h2>One</h2><h2>Two</h2><p>Independent</p></div>')
+    const headings = [...document.querySelectorAll('h2')]
+    expect(binder.bindings.map(({ el: node }) => node)).toEqual([el('p'), el()])
+    expect(headings.map((node) => node.style.getPropertyValue('--kui-i'))).toEqual(['1', '0'])
+    binder.fire(el())
+    expect(headings.map((node) => node.getAttribute(ATTR.state))).toEqual(['running', 'running'])
+    expect(el('p').getAttribute(ATTR.state)).toBe('ready')
   })
 
   it('warns and marks the host failed when the selector matches the whole document', () => {

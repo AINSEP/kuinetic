@@ -63,16 +63,18 @@ import type { EffectSpec, ParsedValue } from './types.js'
  * Element-scoped keys a bundle carries to its usage site. The stagger-group keys are excluded — see
  * `readBundle`.
  */
-type BundleHoists = Pick<ParsedValue, 'activation' | 'timeline' | 'threshold' | 'rm' | 'func' | 'every'>
+type BundleHoists = Pick<ParsedValue, 'activation' | 'via' | 'timeline' | 'range' | 'threshold' | 'rm' | 'func' | 'every'>
 
-const HOIST_KEYS = ['activation', 'timeline', 'threshold', 'rm', 'func', 'every'] as const
+const HOIST_KEYS = ['activation', 'via', 'timeline', 'range', 'threshold', 'rm', 'func', 'every'] as const
 
 type HoistKey = (typeof HOIST_KEYS)[number]
 
 /** `activation` is the internal name for the key an author spells `on:`; diagnostics use theirs. */
 const HOIST_LABELS: Record<HoistKey, string> = {
   activation: 'on',
+  via: 'via',
   timeline: 'timeline',
+  range: 'range',
   threshold: 'threshold',
   rm: 'rm',
   func: 'func',
@@ -375,6 +377,8 @@ function absorbHoist<K extends HoistKey>(
  * @complexity O(p) time and space in the merged parameter count.
  * @overallScore 100
  */
+// Eleven independent field overlays keep each precedence rule explicit.
+// eslint-disable-next-line complexity
 function overlay(member: EffectSpec, ref: EffectSpec): EffectSpec {
   return {
     ...member,
@@ -382,8 +386,11 @@ function overlay(member: EffectSpec, ref: EffectSpec): EffectSpec {
     delay: ref.delay ?? member.delay,
     easing: ref.easing ?? member.easing,
     at: ref.at ?? member.at,
+    split: ref.split ?? member.split,
+    rows: ref.rows ?? member.rows,
     gate: ref.gate ?? member.gate,
     repeat: ref.repeat ?? member.repeat,
+    repeatDelay: ref.repeatDelay ?? member.repeatDelay,
     yoyo: ref.yoyo ?? member.yoyo,
     params: { ...member.params, ...ref.params },
     hoists: overlayHoists(member.hoists, ref.hoists),

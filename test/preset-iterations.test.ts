@@ -34,7 +34,7 @@ import { catalogRegistry } from './support/registry.js'
  * `media.css`:
  *
  * - `text-marquee` (backing both `marquee` and `marquee-scroll-linked`) supports `['time',
- *   'scroll']`. `marquee-scroll-linked` — authored with `data-kui-timeline="scroll"` — is driven
+ *   'scroll']`. `marquee-scroll-linked` — authored with `timeline:scroll` — is driven
  *   by scroll offset, not a clock, so it has no iteration count to declare. Only one preset
  *   sharing that primitive is guaranteed to actually iterate on a clock, so these are checked as a
  *   group: at least one of them must declare the property.

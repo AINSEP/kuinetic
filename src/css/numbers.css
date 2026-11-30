@@ -68,7 +68,7 @@
   }
 
   /*
-   * A segment "lights up" from dim to lit. Applied per segment child with `data-kui-stagger` on
+   * A segment "lights up" from dim to lit. Applied per segment child with `cascade:` on
    * the row, reusing the library's existing stagger mechanism rather than inventing a second one.
    */
   @keyframes kui-progress-segments {

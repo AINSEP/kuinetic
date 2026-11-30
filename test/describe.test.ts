@@ -118,6 +118,15 @@ describe('positional order', () => {
 })
 
 describe('spellings', () => {
+  it.each([
+    ['auto', ['1', 'auto']],
+    ['4', ['4', 'auto']],
+    ['invalid', ['1', 'auto']],
+  ])('offers a numeric example and the keyword for number|keyword default %s', (fallback, expected) => {
+    const spec = { type: 'number|keyword', default: fallback, keywords: ['auto'], cssProperty: '--cols' } as const
+    expect(spellingsFor(spec)).toEqual(expected)
+  })
+
   it('every example of every registered parameter passes the validator', () => {
     const rejected = catalog.names().flatMap((name) => {
       const { primitive } = catalog.resolve(name)!
@@ -225,6 +234,14 @@ describe('reserved keys', () => {
   const keys = describeKeys()
   const byName = new Map(keys.map((key) => [key.name, key]))
 
+  it('describes tiles and reports the authored rows:', () => {
+    expect(byName.get('split')?.spellings).toContain('tiles')
+    expect(byName.get('rows')).toMatchObject({ scope: 'step', type: 'number' })
+    const [step] = describeAttribute(catalog, 'tween rows:05 cols:8 split:tiles scale:0.5')
+    expect(step!.writtenKeys).toMatchObject({ split: 'tiles', cols: '8', rows: '05' })
+    expect(step!.written).not.toHaveProperty('rows')
+  })
+
   it('describes every element key once per attribute, with what this value set', () => {
     const element = describeElementAttribute(catalog, 'fade-up on:click timeline:view, lift rm:shorten')
     expect(element.written).toEqual({ on: 'click', timeline: 'view', rm: 'shorten' })
@@ -235,17 +252,18 @@ describe('reserved keys', () => {
   it('scopes each key the way the parser does: element-wide or per step', () => {
     const scopes = Object.fromEntries(keys.map((key) => [key.name, key.scope]))
     expect(scopes).toEqual({
-      on: 'element', actions: 'element', timeline: 'element', threshold: 'element', cascade: 'element',
+      on: 'element', via: 'element', actions: 'element', timeline: 'element', range: 'element', threshold: 'element', cascade: 'element',
       spread: 'element', order: 'element', cols: 'element', along: 'element', rm: 'element', func: 'element',
       every: 'element',
-      at: 'step', above: 'step', below: 'step', wide: 'step', narrow: 'step', repeat: 'step', yoyo: 'step',
+      at: 'step', split: 'step', rows: 'step', above: 'step', below: 'step', wide: 'step', narrow: 'step', repeat: 'step', 'repeat-delay': 'step', yoyo: 'step',
     })
     // Proved against the parser, not restated: an element key lands on the ParsedValue whichever
     // step carries it; a step key lands on that step's own spec only.
     for (const key of keys) {
       const value = `${key.name}:${key.spellings[0]}`
-      const parsed = parse(`fade-up, lift ${value}`)
-      const own = describeAttribute(catalog, `fade-up, lift ${value}`)
+      const source = `fade-up, lift ${key.name === 'rows' ? 'split:tiles cols:8 ' : ''}${value}`
+      const parsed = parse(source)
+      const own = describeAttribute(catalog, source)
       if (key.scope === 'element') {
         expect(describeElementAttribute(catalog, `fade-up, lift ${value}`).written, value).toHaveProperty(key.name)
         expect(own[1]!.writtenKeys, value).toEqual({})
@@ -261,7 +279,8 @@ describe('reserved keys', () => {
   it('offers only spellings the parser accepts without a warning', () => {
     const warned = keys.flatMap((key) =>
       key.spellings.flatMap((spelling) => {
-        const { warnings } = parse(`fade-up ${key.name}:${spelling}`)
+        const context = key.name === 'rows' ? 'split:tiles cols:8 ' : ''
+        const { warnings } = parse(`fade-up ${context}${key.name}:${spelling}`)
         return warnings.map((w) => `${key.name}:${spelling} — ${w}`)
       }),
     )

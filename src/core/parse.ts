@@ -23,15 +23,15 @@ import type {
  * rather than failing silently.
  *
  * Some `key:value` keys are reserved and never reach a primitive's parameters:
- * `on`/`actions`/`timeline`/`threshold`/`cascade`/`spread`/`order`/`cols`/`along`/`rm`/`func` are
- * hoisted element-wide (see `HOISTS`) — except that a segment carrying a `target:` token routes
+ * `on`/`via`/`actions`/`timeline`/`range`/`threshold`/`cascade`/`spread`/`order`/`cols`/`along`/`rm`/`func` are
+ * hoisted element-wide (see `HOISTS`) — except that a segment carrying `target:` or valid `split:` routes
  * all but `rm`/`func` into that segment's own `spec.hoists` instead, since `parse.ts` cannot yet
  * know whether the segment's primitive declares its own `target` parameter; `compile.ts`'s
  * `scopeHoists` folds a declaring/unknown name's hoists back to element-wide (see `types.ts`'s
  * `SegmentHoists`);
  * `at:` is lifted onto the spec as a relative position, which `core/sequence.ts` owns;
  * `above:`/`below:`/`wide:`/`narrow:` are lifted onto the spec as a gate — viewport for the first
- * pair, container for the second — which `core/breakpoints.ts` owns; and `repeat:`/`yoyo:` are
+ * pair, container for the second — which `core/breakpoints.ts` owns; and `repeat:`/`repeat-delay:`/`yoyo:` are
  * lifted onto the spec as playback settings, which `core/repeat.ts` owns.
  *
  * The tokenizer is paren- and quote-aware because legitimate values contain both commas and
@@ -173,7 +173,7 @@ function splitPair(token: string): [string, string] | null {
     else if (char === ':' && depth === 0) {
       const key = token.slice(0, i).trim()
       const value = unquote(token.slice(i + 1).trim())
-      return key && value ? [key, value] : null
+      return key && (value || key === 'split' || key === 'values') ? [key, value] : null
     }
   }
   return null
@@ -307,7 +307,7 @@ function parseSegment(segment: string, result: ParsedValue): EffectSpec | null {
   // token provisionally routes its hoists into a scratch sink instead of straight onto the
   // element-wide `result`. `compile.ts`'s `scopeHoists` folds them back to element-wide for a
   // declaring primitive or an unknown name, where there is no group to scope them to (D-B).
-  const sink: ParsedValue | null = hasTargetToken(tokens) ? { specs: [], warnings: [] } : null
+  const sink: ParsedValue | null = hasGroupTarget(tokens) ? { specs: [], warnings: [] } : null
 
   for (const raw of tokens) {
     const token = classify(raw)
@@ -315,6 +315,10 @@ function parseSegment(segment: string, result: ParsedValue): EffectSpec | null {
     else applyToken(token, spec, { segment, result, sink })
   }
 
+  if (spec.split === 'tiles' && spec.params.rows !== undefined) {
+    spec.rows = spec.params.rows
+    delete spec.params.rows
+  }
   attachSegmentHoists(spec, sink, result)
   return spec
 }
@@ -341,9 +345,12 @@ function attachSegmentHoists(spec: EffectSpec, sink: ParsedValue | null, result:
   if (hoists) spec.hoists = hoists
 }
 
-/** Whether any of a segment's tokens (after the effect name has been shifted off) is `target:…`. */
-function hasTargetToken(tokens: string[]): boolean {
-  return tokens.some((t) => splitPair(t)?.[0] === 'target')
+/** Whether a segment provisionally targets a selector or generated pieces. */
+function hasGroupTarget(tokens: string[]): boolean {
+  return tokens.some((token) => {
+    const pair = splitPair(token)
+    return pair?.[0] === 'target' || (pair?.[0] === 'split' && ['chars', 'words', 'tiles'].includes(pair[1]))
+  })
 }
 
 /**
@@ -376,8 +383,10 @@ function collectHoists(sink: ParsedValue): SegmentHoists | undefined {
  */
 const SEGMENT_SCOPABLE_HOISTS: ReadonlySet<string> = new Set([
   'on',
+  'via',
   'actions',
   'timeline',
+  'range',
   'threshold',
   'cascade',
   'spread',
@@ -387,16 +396,9 @@ const SEGMENT_SCOPABLE_HOISTS: ReadonlySet<string> = new Set([
 ])
 
 /**
- * The two hoists that are legitimately the *whole* attribute.
+ * The hoists that are legitimately the *whole* attribute.
  *
- * A stagger group is not the thing animating — its children are — so the element carrying
- * `cascade:`/`order:` names no effect, and `parseSegment`'s "the first token is the effect name"
- * rule reads that as a malformed segment. It warned and returned `null`, taking the hoists with
- * it: `parse("cascade:90ms")` yielded `specs: []` and *no* `cascade`, so
- * `resolveStaggerConfig(null, …)` returned `undefined`, `declaresGroup` said no, and
- * `applyStagger` never indexed the group. No `--kui-stagger`, no `--kui-i`, every child on one
- * identical delay. 69 groups across 16 demo pages were inert this way, each one warning to the
- * silent default reporter.
+ * A group-only wrapper does not animate. Its children are the ones that carry effects.
  *
  * Only the group keys qualify — `cascade`, `spread`, `order`, `cols`, `along`. The other hoists
  * (`on:`, `timeline:`, `threshold:`, `rm:`) do nothing on an element with no effect to apply them
@@ -432,6 +434,13 @@ const GROUP_ONLY_HOISTS: ReadonlySet<string> = new Set([
   'cols',
   'along',
 ])
+
+/** A wrapper that declares group timing without declaring an effect of its own. */
+export function isGroupOnly(parsed: ParsedValue): boolean {
+  if (parsed.specs.length > 0) return false
+  for (const key of GROUP_ONLY_HOISTS) if (Object.hasOwn(parsed, key)) return true
+  return false
+}
 
 /**
  * Assign a positional time value. The first is the duration, the second the delay — the same
@@ -546,6 +555,11 @@ function applyLifted(
   context: GateContext,
 ): boolean {
   const { segment, result } = context
+  if (key === 'split') {
+    if (value === 'chars' || value === 'words' || value === 'tiles') spec.split = value
+    else result.warnings.push(`invalid value "${value}" for "split:" — expected "chars", "words", or "tiles"`)
+    return true
+  }
   if (key === 'at') {
     if (spec.at !== undefined) result.warnings.push(`duplicate parameter "at" in "${segment}"`)
     spec.at = value
@@ -667,18 +681,12 @@ const RM_POLICIES: ReadonlySet<string> = new Set(['shorten', 'crossfade', 'disab
  *
  * ## Why the stagger keys are spelled `cascade:` and `order:`
  *
- * The goal is that everything an author writes lives in one attribute, so the group step and the
- * group ordering both need a home here. Neither could keep the name it has on `data-kui-stagger`,
- * and the two reasons are different:
- *
- * **`from:` → `order:`.** `from` is a parameter name on eighteen primitives — `count-up from:0`,
+ * **`order:` rather than `from:`.** `from` is a parameter name on eighteen primitives — `count-up from:0`,
  * `scale-in from:1`, `gradient-shift from:#f00`, `path-morph from:...`. Hoisting it would make
  * every one of those unwritable, because a hoisted key never reaches `spec.params` at all. `order`
  * is declared by no primitive in the catalog (checked against all 131 by building the registry
  * from `createRegistry()` and unioning every `primitive.parameters` key), and it reads as what it
  * is beside `on:` and `timeline:` — what starts it, what drives it, what order it goes in.
- * `data-kui-stagger` keeps `from:` working and accepts `order:` as a synonym, so one word works in
- * both attributes.
  *
  * **`stagger:` → `cascade:`.** This one is subtler and was nearly missed. `stagger` is *also* an
  * existing parameter — on seventy-seven primitives, from `shared.ts`'s `COMMON` block — and it
@@ -718,8 +726,14 @@ const HOISTS: Record<string, (result: ParsedValue, value: string) => void> = {
     }
     assignOnce(result, 'activation', value, 'activations')
   },
+  via(result, value) {
+    assignOnce(result, 'via', value, 'activation sources')
+  },
   timeline(result, value) {
     assignOnce(result, 'timeline', value, 'timelines')
+  },
+  range(result, value) {
+    assignOnce(result, 'range', value, 'ranges')
   },
   /**
    * What to do at each of a scroll trigger's four crossings —
@@ -744,10 +758,8 @@ const HOISTS: Record<string, (result: ParsedValue, value: string) => void> = {
     assignOnce(result, 'threshold', value, 'thresholds')
   },
   /**
-   * Deliberately unvalidated here. `data-kui-stagger` has always written its step straight into
-   * `--kui-stagger`, which is what makes `var(--speed)` and `calc(90ms * 2)` work today, and the
-   * two spellings have to accept the same values or "move it into `data-kui`" would silently be a
-   * narrowing. `stagger.ts` owns the one screen both spellings get.
+   * Deliberately unvalidated here so `var(--speed)` and `calc(90ms * 2)` work.
+   * `stagger-config.ts` screens the step before it reaches `--kui-stagger`.
    */
   cascade(result, value) {
     warnStepMode(result, 'spread', 'cascade', value)
@@ -790,7 +802,7 @@ const HOISTS: Record<string, (result: ParsedValue, value: string) => void> = {
    * Spelled `along:` rather than GSAP's `axis:` for the same reason `order:` is not `from:`: `axis`
    * is a parameter on four primitives (`parallax`, `slat-assemble`, and both draggables) and a
    * hoisted key never reaches `spec.params`, so lifting the word element-wide would make
-   * `data-kui="parallax-y axis:x"` unwritable. `data-kui-stagger` accepts both spellings.
+   * `data-kui="parallax-y axis:x"` unwritable.
    */
   along(result, value) {
     assignOnce(result, 'along', value, 'stagger axes')
@@ -913,7 +925,9 @@ function warnStepMode(
 export function assignOnce<
   K extends
     | 'activation'
+    | 'via'
     | 'timeline'
+    | 'range'
     | 'threshold'
     | 'actions'
     | 'cascade'

@@ -987,7 +987,7 @@
           </p>
 
           <!--
-            The delays are written out per line instead of hoisted into `data-kui-stagger`. The
+            The delays are written out per line instead of grouped with `cascade:`. The
             group attribute indexes only *direct* children that carry `data-kui`, and here the two
             sliding spans are grandchildren inside their masks — so the group found exactly one
             member (the third line), handed it `--kui-i: 0`, and the 110ms cascade this headline
@@ -1141,21 +1141,21 @@
         Not fired.<br />Scrubbed.
       </h2>
 
-      <!-- No `data-kui-stagger` here, and its absence is the point of the section. These four run
+      <!-- No `cascade:` here, and its absence is the point of the section. These four run
            on a `view()` timeline, and a non-time timeline has no `animation-delay` to offset — the
            delay slot becomes `animation-range`. A stagger written here would have compiled, read
            correctly, and moved nothing. Their cascade comes from where they sit on the page. -->
       <ul class="proof-lines">
-        <li data-kui="fade-up distance:36px" data-kui-timeline="view entry 0% cover 38%">
+        <li data-kui="fade-up distance:36px timeline:view range:'entry 0% cover 38%'">
           <span>on:enter</span>Plays once, <em>stays finished</em>.
         </li>
-        <li data-kui="fade-up distance:36px" data-kui-timeline="view entry 0% cover 38%">
+        <li data-kui="fade-up distance:36px timeline:view range:'entry 0% cover 38%'">
           <span>timeline:view</span>Tied to the element's trip <em>through the viewport</em>.
         </li>
-        <li data-kui="fade-up distance:36px" data-kui-timeline="view entry 0% cover 38%">
+        <li data-kui="fade-up distance:36px timeline:view range:'entry 0% cover 38%'">
           <span>timeline:scroll</span>Tied to the page's own <em>scroll offset</em>.
         </li>
-        <li data-kui="fade-up distance:36px" data-kui-timeline="view entry 0% cover 38%">
+        <li data-kui="fade-up distance:36px timeline:view range:'entry 0% cover 38%'">
           <span>separate axes</span>Activation and timeline are <em>not two tiers of one thing</em>.
         </li>
       </ul>
@@ -1166,11 +1166,11 @@
             <img
               src="./assets/modeling/modeling_08.jpg"
               alt="Close profile portrait lit entirely in orange, round tinted glasses and a glossy jacket"
-              data-kui="parallax-scale from:1 scale:1.22 timeline:view"
+              data-kui="parallax-scale from:1 to:1.22 timeline:view"
               loading="lazy"
             />
           </div>
-          <figcaption class="proof-cap">data-kui="parallax-scale from:1 scale:1.22 timeline:view"</figcaption>
+          <figcaption class="proof-cap">data-kui="parallax-scale from:1 to:1.22 timeline:view"</figcaption>
         </figure>
         <figure>
           <div class="proof-fig">

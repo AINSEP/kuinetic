@@ -13,7 +13,7 @@ import { effectDurationMs } from '../../core/js-params.js'
 import { AUTOPLAY_PARAM, createDeckMotion, HOVER_PARAM, PAUSE_PARAM } from '../auto-motion.js'
 import { cssPrimitive, TRIGGER_DELAY_PARAM, withTimingContract } from '../shared.js'
 import { queryScoped, resolveTarget, SCOPE_PARAM, scopeParam } from '../../core/target.js'
-import { createStepIndex } from '../step-index.js'
+import { createDeckControls, createStepIndex, DECK_CONTROLS_ATTR, DECK_CONTROLS_PARAM, suppressSlideImageDrag } from '../step-index.js'
 import { stepOnSwipe } from '../swipe-event.js'
 
 /**
@@ -242,8 +242,20 @@ function prepareStepProgress(el: Element, params: EffectParams, ctx: PrepareCont
   const label = 'step-progress'
   const selector = resolveTarget(params.text('target'), ctx, label)
   const scope = scopeParam(params, 'page')
-  const resolveSteps = (): Iterable<Element> =>
-    selector ? queryScoped(el, ctx, selector, scope) : el.children
+  const resolveSteps = (): Element[] => [...(selector ? queryScoped(el, ctx, selector, scope) : el.children)]
+    .filter(node => !node.closest(`[${DECK_CONTROLS_ATTR}]`))
+  const slides = resolveSteps()
+  const restoreDrag = suppressSlideImageDrag(slides)
+  const stepByInput = (direction: 1 | -1): void => {
+    motion.interrupt()
+    if (direction > 0) index.next()
+    else index.prev()
+  }
+  const generated = createDeckControls({
+    el, params, slides,
+    step: stepByInput,
+    jump: at => { motion.interrupt(); index.goTo(at) },
+  })
   const lightbox = params.is('lightbox')
   /*
    * `autoplay:` and `pause:` are the spatial decks' own (`auto-motion.ts`), not a second timer: the
@@ -257,6 +269,7 @@ function prepareStepProgress(el: Element, params: EffectParams, ctx: PrepareCont
     ctx,
     params,
     label,
+    generatedPause: generated?.pause,
     settleMs: effectDurationMs(params, 400),
     step: (direction) => (direction > 0 ? index.next() : index.prev()),
   })
@@ -266,13 +279,14 @@ function prepareStepProgress(el: Element, params: EffectParams, ctx: PrepareCont
     ctx,
     resolveSteps,
     controls: pause ? [pause] : [],
+    onRender: (at) => generated?.mark(at),
     onInput: () => motion.interrupt(),
     /*
      * With `lightbox:true` a click on a slide opens the viewer, so the container click cannot also
      * advance the deck: one press would both open the gallery and move the slide behind it. The
      * deck still moves on its arrows, dots, swipe and autoplay.
      */
-    clickFallback: !lightbox,
+    clickFallback: !lightbox && !generated,
   })
   const releaseViewer = deckLightbox(
     lightbox,
@@ -285,16 +299,14 @@ function prepareStepProgress(el: Element, params: EffectParams, ctx: PrepareCont
    * its own. Here rather than in `createStepIndex`, because `slideshow` shares that index
    * and owns its touch handling through its own `swipe:` parameter. See `effects/swipe-event.ts`.
    */
-  const releaseSwipe = stepOnSwipe(ctx.doc, el, (direction) => {
-    motion.interrupt()
-    if (direction > 0) index.next()
-    else index.prev()
-  })
+  const releaseSwipe = stepOnSwipe(ctx.doc, el, stepByInput)
   return () => {
     releaseViewer()
     releaseSwipe()
     releaseMotion()
     index.release()
+    generated?.release()
+    restoreDrag()
   }
 }
 
@@ -316,6 +328,7 @@ const STEP_PROGRESS_BASE = jsInputPrimitive(
     next: { type: 'text', default: '', cssProperty: '--kui-next' },
     prev: { type: 'text', default: '', cssProperty: '--kui-prev' },
     jump: { type: 'text', default: '', cssProperty: '--kui-jump' },
+    controls: DECK_CONTROLS_PARAM,
     /*
      * Spacing, as three numbers the stylesheet reads back off `--kui-peek` / `--kui-rest` /
      * `--kui-main`.

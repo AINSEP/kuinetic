@@ -76,7 +76,7 @@ describe('carousel.css reaches every deck preset the registry has', () => {
 
 describe('the stack’s stylesheet fallbacks are its parameter defaults', () => {
   const declared = Object.values(SPATIAL_STACK_PRIMITIVE.parameters).filter((spec) =>
-    spec.cssProperty?.startsWith('--kui-stack-') && !spec.cssProperty.includes('leave'),
+    spec.cssProperty?.startsWith('--kui-stack-') && !spec.cssProperty.includes('leave') && spec.cssProperty !== '--kui-stack-pile',
   )
 
   it('has the six existing geometry parameters and optional resting rotation to check', () => {
@@ -98,6 +98,17 @@ describe('the stack’s stylesheet fallbacks are its parameter defaults', () => 
     expect(css).toContain('var(--kui-stack-leave-fade, 2)')
     expect(css).toContain('var(--kui-stack-leave-rotate, 0deg)')
     expect(SPATIAL_STACK_PRIMITIVE.parameters.leave!.default).toBe('depth')
+  })
+
+  it('sets only the five recession defaults on marked flat stacks', () => {
+    const flat = /\[data-kui-fx~='carousel-stack'\]\[data-kui-stack-pile='flat'\]\s*\{([^}]+)\}/.exec(css)![1]!
+    expect(flat.trim().split('\n').map((line) => line.trim())).toEqual([
+      '--kui-stack-shift: 0px;',
+      '--kui-stack-rise: 0px;',
+      '--kui-stack-shrink: 0;',
+      '--kui-stack-blur: 0px;',
+      '--kui-stack-fade: 0;',
+    ])
   })
 })
 
@@ -144,6 +155,19 @@ describe('a depth ring’s radius is capped by its fit to the page', () => {
     expect(slot).toMatch(/--kui-ring-wanted: var\(\s*--kui-radius,/)
     expect(slot).toContain('--kui-ring-radius: min(var(--kui-ring-wanted), var(--kui-ring-fit, var(--kui-ring-wanted)));')
   })
+})
+
+it('counter-rotates bare depth-camera images without changing wrapped or screen cards', () => {
+  const rules = [...stripComments(css).matchAll(/(?<=[{}])([^{}]*)\{([^{}]*)\}/g)]
+  const rule = (selector: string): string => rules.find(match => match[1]!.includes(selector))?.[2] ?? ''
+  const inverse = 'rotateY(calc(-1 * var(--kui-ring-angle))) rotateX(calc(-1 * var(--kui-ring-tilt)))'
+  const camera = "[data-kui-ring-facing='camera']:not([data-kui-ring-plane='screen'])"
+  expect(rule(`${camera} img[data-kui-step-offset]`)).toContain(`--kui-ring-billboard: ${inverse}`)
+  expect(rule("[data-kui-fx~='carousel-3d'] [data-kui-step-offset],")).toContain('translateZ(var(--kui-ring-radius)) var(--kui-ring-billboard,)')
+  expect(rule(`${camera}\n    [data-kui-step-offset] > *`)).toContain(`transform: ${inverse}`)
+  const screen = rule("[data-kui-ring-plane='screen'][data-kui-ring-facing='camera'] [data-kui-step-offset]")
+  expect(screen).toContain('rotate(calc(-1 * var(--kui-ring-angle)))')
+  expect(screen).not.toContain('--kui-ring-billboard')
 })
 
 describe('helix paint safety', () => {

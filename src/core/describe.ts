@@ -68,7 +68,7 @@ export interface ParamDescription {
    * which has no grammar — any value that passes the escape screen, quoted if it has spaces.
    */
   spellings: string[]
-  /** The closed word list, for `keyword` and `angle|keyword`. */
+  /** The closed word list for a keyword or keyword union. */
   keywords?: readonly string[]
   minimum?: number
   maximum?: number
@@ -306,9 +306,12 @@ function writtenArgs(spec: EffectSpec): Record<string, string> {
 function writtenStepKeys(spec: EffectSpec): Record<string, string> {
   const written: Record<string, string> = {}
   if (spec.at !== undefined) written.at = spec.at
+  if (spec.split !== undefined) written.split = spec.split
+  if (spec.rows !== undefined) written.rows = spec.rows
   // `parse.ts`'s `applyGate` writes a direction only with a valid breakpoint, never `undefined`.
   Object.assign(written, spec.gate)
   if (spec.repeat !== undefined) written.repeat = spec.repeat
+  if (spec.repeatDelay !== undefined) written['repeat-delay'] = `${spec.repeatDelay}ms`
   if (spec.yoyo !== undefined) written.yoyo = String(spec.yoyo)
   for (const [field, value] of Object.entries(spec.hoists ?? {})) {
     written[ELEMENT_KEYS[field as ElementField].key] = value
@@ -365,8 +368,10 @@ const RM_POLICIES = Object.keys({ shorten: 0, crossfade: 0, disable: 0 } satisfi
  */
 const ELEMENT_KEYS: Record<ElementField, KeySpec> = {
   activation: { key: 'on', type: 'text', default: '', spellings: ['enter', 'load', 'hover', 'click', 'hover/unhover'] },
+  via: { key: 'via', type: 'text', default: '', spellings: ['#play'] },
   actions: { key: 'actions', type: 'text', default: '', spellings: ['play/pause/resume/reset', 'play/none/none/reset'] },
   timeline: { key: 'timeline', type: 'keyword', default: '', spellings: TIMELINES, keywords: TIMELINES },
+  range: { key: 'range', type: 'text', default: '', spellings: ["'entry 0% cover 60%'", "'0% 100%'"] },
   threshold: { key: 'threshold', type: 'percentage', default: '', spellings: ['0%', '25%'] },
   cascade: { key: 'cascade', type: 'time', default: '', spellings: ['90ms', '0.09s'] },
   spread: { key: 'spread', type: 'time', default: '', spellings: ['600ms', '0.6s'] },
@@ -392,8 +397,11 @@ const gateKey = (key: GateDirection): KeySpec => ({
 /** The step-scoped keys, keyed by the `EffectSpec` field — compile-checked like {@link ELEMENT_KEYS}. */
 const STEP_KEYS: Record<StepField, KeySpec | Record<GateDirection, KeySpec>> = {
   at: { key: 'at', type: 'text', default: '', spellings: ['after', 'with', '-200ms', 'with+100ms'] },
+  split: { key: 'split', type: 'keyword', default: '', spellings: ['chars', 'words', 'tiles'], keywords: ['chars', 'words', 'tiles'] },
+  rows: { key: 'rows', type: 'number', default: '', spellings: ['5'] },
   gate: { above: gateKey('above'), below: gateKey('below'), wide: gateKey('wide'), narrow: gateKey('narrow') },
   repeat: { key: 'repeat', type: 'text', default: '', spellings: ['infinite', '3'] },
+  repeatDelay: { key: 'repeat-delay', type: 'time', default: '', spellings: ['300ms', '0.3s'] },
   yoyo: { key: 'yoyo', type: 'keyword', default: '', spellings: ['true', 'false'], keywords: ['true', 'false'] },
 }
 
@@ -444,6 +452,7 @@ export function spellingsFor(spec: ParamSpec, fallback: string = spec.default): 
 const EXAMPLES: Record<ParamType, (value: string, keywords: readonly string[]) => string[]> = {
   angle: (value) => angleForms(value),
   'angle|keyword': (value, keywords) => [...angleForms(keywords.includes(value) ? '' : value), ...keywords],
+  'number|keyword': (value, keywords) => [keywords.includes(value) ? '1' : value || '1', ...keywords],
   keyword: (_, keywords) => [...keywords],
   time: timeForms,
   number: (value) => [value || '1'],

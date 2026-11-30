@@ -3,7 +3,6 @@ import { describe, expect, it } from 'vitest'
 import {
   applyStagger,
   indexStaggerGroup,
-  parseStaggerAttribute,
   resolveStaggerConfig,
   staggerRanks,
 } from '../src/core/stagger.js'
@@ -11,30 +10,12 @@ import { resolveStaggerConfigFrom } from '../src/core/stagger-config.js'
 import { collectingReporter } from '../src/core/reporter.js'
 import { ATTR } from '../src/core/attrs.js'
 
-function group(childCount: number, animatedCount = childCount, stagger = '90ms'): HTMLElement {
+function group(childCount: number, animatedCount = childCount, stagger = 'cascade:90ms'): HTMLElement {
   const ul = document.createElement('ul')
-  ul.setAttribute(ATTR.stagger, stagger)
+  ul.setAttribute(ATTR.source, stagger)
   for (let i = 0; i < childCount; i++) {
     const li = document.createElement('li')
     if (i < animatedCount) li.setAttribute(ATTR.source, 'fade-up timeline:pin')
-    ul.append(li)
-  }
-  return ul
-}
-
-/**
- * A group whose declaration lives in `data-kui` rather than `data-kui-stagger`.
- *
- * The wrapper carries a `data-kui` of its own, which is the case the hoist exists for: an author
- * who is already animating the container should not have to reach for a second attribute to say
- * how its children follow on.
- */
-function hoistedGroup(childCount: number, source: string): HTMLElement {
-  const ul = document.createElement('ul')
-  ul.setAttribute(ATTR.source, source)
-  for (let i = 0; i < childCount; i++) {
-    const li = document.createElement('li')
-    li.setAttribute(ATTR.source, 'fade-up')
     ul.append(li)
   }
   return ul
@@ -84,33 +65,33 @@ describe('indexStaggerGroup — --kui-stagger-count', () => {
    * the last child has landed.
    */
   it('publishes the largest rank + 1, not the child count, under a non-linear ordering', () => {
-    const ul = group(6, 6, '90ms from:center')
+    const ul = group(6, 6, 'cascade:90ms order:center')
     indexStaggerGroup(ul)
     // Ranks 2,1,0,0,1,2 — three beats, not six.
     expect(ul.style.getPropertyValue('--kui-stagger-count')).toBe('3')
   })
 
   it('is unchanged for edges, which tops out at the same beat as center', () => {
-    const ul = group(6, 6, '90ms from:edges')
+    const ul = group(6, 6, 'cascade:90ms order:edges')
     indexStaggerGroup(ul)
     expect(ul.style.getPropertyValue('--kui-stagger-count')).toBe('3')
   })
 
   it('stays the child count for random, which is a permutation', () => {
-    const ul = group(6, 6, '90ms from:random')
+    const ul = group(6, 6, 'cascade:90ms order:random')
     indexStaggerGroup(ul)
     expect(ul.style.getPropertyValue('--kui-stagger-count')).toBe('6')
   })
 
   it('follows a numeric origin, whose span is the longer of the two sides', () => {
-    // `from:1` on five children ranks them 1,0,1,2,3 — four beats.
-    const ul = group(5, 5, '90ms from:1')
+    // `order:1` on five children ranks them 1,0,1,2,3 — four beats.
+    const ul = group(5, 5, 'cascade:90ms order:1')
     indexStaggerGroup(ul)
     expect(ul.style.getPropertyValue('--kui-stagger-count')).toBe('4')
   })
 })
 
-describe('indexStaggerGroup — from: ordering', () => {
+describe('indexStaggerGroup — order:', () => {
   it('leaves a bare time step behaving exactly as before', () => {
     const ul = group(4)
     indexStaggerGroup(ul)
@@ -119,14 +100,14 @@ describe('indexStaggerGroup — from: ordering', () => {
   })
 
   it('reads the step and the ordering off the one attribute', () => {
-    const ul = group(4, 4, '90ms from:end')
+    const ul = group(4, 4, 'cascade:90ms order:end')
     indexStaggerGroup(ul)
     expect(ul.style.getPropertyValue('--kui-stagger')).toBe('90ms')
     expect(ranksOf(ul)).toEqual(['3', '2', '1', '0'])
   })
 
   it('accepts an ordering with no step at all, leaving --kui-stagger to CSS', () => {
-    const ul = group(3, 3, 'from:end')
+    const ul = group(3, 3, 'order:end')
     indexStaggerGroup(ul)
     expect(ul.style.getPropertyValue('--kui-stagger')).toBe('')
     expect(ranksOf(ul)).toEqual(['2', '1', '0'])
@@ -138,20 +119,20 @@ describe('indexStaggerGroup — from: ordering', () => {
    * — the attribute has always been passed through verbatim.
    */
   it('keeps a parenthesised step whole', () => {
-    const ul = group(2, 2, 'calc(90ms * 2) from:end')
+    const ul = group(2, 2, 'cascade:calc(90ms * 2) order:end')
     indexStaggerGroup(ul)
     expect(ul.style.getPropertyValue('--kui-stagger')).toBe('calc(90ms * 2)')
     expect(ranksOf(ul)).toEqual(['1', '0'])
   })
 
   it('ranks a numeric origin by distance from that child', () => {
-    const ul = group(5, 5, '90ms from:2')
+    const ul = group(5, 5, 'cascade:90ms order:2')
     indexStaggerGroup(ul)
     expect(ranksOf(ul)).toEqual(['2', '1', '0', '1', '2'])
   })
 
   it('ranks only the animated children, ignoring plain siblings between them', () => {
-    const ul = group(5, 3, '90ms from:end')
+    const ul = group(5, 3, 'cascade:90ms order:end')
     indexStaggerGroup(ul)
     // Three animated children out of five: their ranks run over the group of three, not of five.
     expect(ranksOf(ul)).toEqual(['2', '1', '0'])
@@ -159,7 +140,7 @@ describe('indexStaggerGroup — from: ordering', () => {
 
   it('never stamps a negative index, which would seek an entrance instead of delaying it', () => {
     for (const from of ['start', 'end', 'center', 'edges', 'random', '0', '4', '-9', '99']) {
-      const ul = group(5, 5, `90ms from:${from}`)
+      const ul = group(5, 5, `cascade:90ms order:${from}`)
       indexStaggerGroup(ul)
       for (const rank of ranksOf(ul)) expect(Number(rank)).toBeGreaterThanOrEqual(0)
     }
@@ -167,26 +148,26 @@ describe('indexStaggerGroup — from: ordering', () => {
 
   it('reports a malformed attribute through the reporter the animator threads in', () => {
     const reporter = collectingReporter()
-    const ul = group(3, 3, '90ms from:sideways')
+    const ul = group(3, 3, 'cascade:90ms order:sideways')
     indexStaggerGroup(ul, reporter)
     expect(reporter.messages).toHaveLength(1)
-    expect(reporter.messages[0]).toContain('from:sideways')
+    expect(reporter.messages[0]).toContain('order:sideways')
     // Falls back to the default ordering rather than dropping the stagger.
     expect(ranksOf(ul)).toEqual(['0', '1', '2'])
   })
 
   it('warns and clamps an index past the end of the group', () => {
     const reporter = collectingReporter()
-    const ul = group(3, 3, '90ms from:99')
+    const ul = group(3, 3, 'cascade:90ms order:99')
     indexStaggerGroup(ul, reporter)
     expect(reporter.messages[0]).toContain('outside the group')
-    // Clamped to the last child, i.e. `from:end` — not 99, 98, 97, which is 8.5s of nothing first.
+    // Clamped to the last child, i.e. `order:end` — not 99, 98, 97, which is 8.5s of nothing first.
     expect(ranksOf(ul)).toEqual(['2', '1', '0'])
   })
 
   it('clamps a negative index to the first child rather than counting back from the end', () => {
     const reporter = collectingReporter()
-    const ul = group(3, 3, '90ms from:-2')
+    const ul = group(3, 3, 'cascade:90ms order:-2')
     indexStaggerGroup(ul, reporter)
     expect(reporter.messages[0]).toContain('outside the group')
     expect(ranksOf(ul)).toEqual(['0', '1', '2'])
@@ -226,7 +207,7 @@ describe('staggerRanks', () => {
     expect(staggerRanks(5, 3)).toEqual([3, 2, 1, 0, 1])
   })
 
-  it('treats from:0 as start and from:<last> as end, so clamping lands on a real keyword', () => {
+  it('treats order:0 as start and order:<last> as end, so clamping lands on a real keyword', () => {
     expect(staggerRanks(4, 0)).toEqual(staggerRanks(4, 'start'))
     expect(staggerRanks(4, 3)).toEqual(staggerRanks(4, 'end'))
   })
@@ -265,7 +246,7 @@ describe('staggerRanks', () => {
     const first = staggerRanks(9, 'random')
     expect(staggerRanks(9, 'random')).toEqual(first)
 
-    const ul = group(9, 9, '90ms from:random')
+    const ul = group(9, 9, 'cascade:90ms order:random')
     indexStaggerGroup(ul)
     const stamped = ranksOf(ul)
     indexStaggerGroup(ul)
@@ -279,31 +260,31 @@ describe('staggerRanks', () => {
   })
 })
 
-describe('parseStaggerAttribute', () => {
-  it('reads a bare step, the shape every group in the repo uses today', () => {
-    expect(parseStaggerAttribute('90ms')).toEqual({ step: '90ms', from: 'start' })
+describe('resolveStaggerConfig', () => {
+  it('reads a group step without an effect', () => {
+    expect(resolveStaggerConfig('cascade:90ms')).toEqual({ step: '90ms', from: 'start' })
   })
 
-  it('reads an empty attribute as no step and the default ordering', () => {
-    expect(parseStaggerAttribute('')).toEqual({ from: 'start' })
+  it('reads order:start without a step', () => {
+    expect(resolveStaggerConfig('order:start')).toEqual({ from: 'start' })
   })
 
   it('reads step and ordering together, in that order', () => {
-    expect(parseStaggerAttribute('120ms from:edges')).toEqual({ step: '120ms', from: 'edges' })
+    expect(resolveStaggerConfig('cascade:120ms order:edges')).toEqual({ step: '120ms', from: 'edges' })
   })
 
-  it('accepts the ordering before the step, since only the step is positional', () => {
-    expect(parseStaggerAttribute('from:edges 120ms')).toEqual({ step: '120ms', from: 'edges' })
+  it('accepts the ordering before the step', () => {
+    expect(resolveStaggerConfig('order:edges cascade:120ms')).toEqual({ step: '120ms', from: 'edges' })
   })
 
   it('reads a numeric origin as a number, not a string', () => {
-    expect(parseStaggerAttribute('90ms from:2').from).toBe(2)
+    expect(resolveStaggerConfig('cascade:90ms order:2')?.from).toBe(2)
   })
 
   it('refuses a fractional index rather than silently rounding it', () => {
     const warnings: string[] = []
-    expect(parseStaggerAttribute('90ms from:2.5', warnings).from).toBe('start')
-    expect(warnings[0]).toContain('from:2.5')
+    expect(resolveStaggerConfig('cascade:90ms order:2.5', warnings)?.from).toBe('start')
+    expect(warnings[0]).toContain('order:2.5')
   })
 
   /*
@@ -313,39 +294,24 @@ describe('parseStaggerAttribute', () => {
    */
   it('refuses an index too long to be a real one', () => {
     const warnings: string[] = []
-    expect(parseStaggerAttribute(`from:${'9'.repeat(400)}`, warnings).from).toBe('start')
+    expect(resolveStaggerConfig(`order:${'9'.repeat(400)}`, warnings)?.from).toBe('start')
     expect(warnings).toHaveLength(1)
   })
 
-  it('warns on a key it does not know instead of writing it into --kui-stagger', () => {
-    const warnings: string[] = []
-    const config = parseStaggerAttribute('90ms form:center', warnings)
-    expect(config.step).toBe('90ms')
-    expect(warnings[0]).toContain('form')
-  })
-
-  it('warns on a second bare token, which used to poison the whole declaration', () => {
-    const warnings: string[] = []
-    expect(parseStaggerAttribute('90ms 40ms', warnings).step).toBe('90ms')
-    expect(warnings[0]).toContain('extra token')
-  })
-
   it('keeps the first of two orderings, so which mistake you get does not depend on token order', () => {
-    const warnings: string[] = []
-    expect(parseStaggerAttribute('from:end from:center', warnings).from).toBe('end')
-    expect(warnings[0]).toContain('duplicate')
+    expect(resolveStaggerConfig('order:end order:center')?.from).toBe('end')
   })
 
   it('accepts every ordering keyword', () => {
     for (const from of ['start', 'end', 'center', 'edges', 'random']) {
-      expect(parseStaggerAttribute(`from:${from}`).from).toBe(from)
+      expect(resolveStaggerConfig(`order:${from}`)?.from).toBe(from)
     }
   })
 })
 
 describe('the data-kui spelling of a stagger group', () => {
   it('indexes a group declared entirely with cascade: and order:', () => {
-    const ul = hoistedGroup(5, 'fade-up cascade:90ms order:center')
+    const ul = group(5, 5, 'fade-up cascade:90ms order:center')
     indexStaggerGroup(ul)
     expect(ul.style.getPropertyValue('--kui-stagger')).toBe('90ms')
     expect(ranksOf(ul)).toEqual(['2', '1', '0', '1', '2'])
@@ -353,75 +319,9 @@ describe('the data-kui spelling of a stagger group', () => {
     expect(ul.style.getPropertyValue('--kui-stagger-count')).toBe('3')
   })
 
-  /*
-   * The migration shape: the step already lives on the longhand attribute and only the ordering is
-   * new. Blanking the step because the *other* attribute mentioned ordering would be a silent
-   * regression, so the two are merged per key rather than per attribute.
-   */
-  it('merges the two attributes per key, so each may carry half the declaration', () => {
-    const ul = group(5, 5, '90ms')
-    ul.setAttribute(ATTR.source, 'fade-up order:end')
-    const reporter = collectingReporter()
-    indexStaggerGroup(ul, reporter)
-    expect(ul.style.getPropertyValue('--kui-stagger')).toBe('90ms')
-    expect(ranksOf(ul)).toEqual(['4', '3', '2', '1', '0'])
-    expect(reporter.messages).toEqual([])
-  })
-
-  it('does not call an unwritten ordering a conflict', () => {
-    // `StaggerConfig.from` is `'start'` both when the author wrote it and when they wrote nothing,
-    // so a value comparison alone would report a clash with markup nobody typed.
-    const warnings: string[] = []
-    resolveStaggerConfig('90ms', 'fade-up order:center', warnings)
-    expect(warnings).toEqual([])
-  })
-
-  it('lets data-kui win a real conflict and names the value it displaced', () => {
-    const warnings: string[] = []
-    const config = resolveStaggerConfig('90ms from:end', 'fade-up cascade:200ms order:center', warnings)
-    expect(config).toEqual({ step: '200ms', from: 'center' })
-    expect(warnings.join()).toContain('90ms')
-    expect(warnings.join()).toContain('data-kui wins')
-  })
-
-  it('says nothing when both attributes name the same ordering', () => {
-    const warnings: string[] = []
-    expect(resolveStaggerConfig('90ms from:2', 'fade-up order:2', warnings)?.from).toBe(2)
-    expect(resolveStaggerConfig('90ms from:edges', 'fade-up order:edges', warnings)?.from).toBe(
-      'edges',
-    )
-    expect(warnings).toEqual([])
-  })
-
-  /*
-   * `from:0` and `order:start` *are* the same wave (see `originOf`), and this still reports a
-   * conflict. Deliberate: the other boundary identity — `from:<last>` is `end` — needs a group size
-   * `resolveStaggerConfig` does not have, so normalising only the half that happens to be knowable
-   * would be a rule an author could not predict. The resolved ordering is right either way; the
-   * warning only names which spelling won.
-   */
-  it('does not normalise the boundary spellings, and resolves them identically anyway', () => {
-    const warnings: string[] = []
-    expect(resolveStaggerConfig('90ms from:0', 'fade-up order:start', warnings)?.from).toBe('start')
-    expect(staggerRanks(3, 0)).toEqual(staggerRanks(3, 'start'))
-    expect(warnings.join()).toContain('data-kui wins')
-  })
-
-  it('reports no group when neither attribute declares one', () => {
-    expect(resolveStaggerConfig(null, 'fade-up 600ms on:enter')).toBeUndefined()
-  })
-
-  /*
-   * `resolveStaggerConfig`'s own pre-guard (identical condition) always short-circuits before this
-   * one is ever reached through it, and `indexTargetGroup`'s other call site only reaches this
-   * function with an already-resolved `keys` object (never `undefined` together with a null
-   * attribute) — so `resolveStaggerConfigFrom`'s own copy of the guard is dead through every
-   * current caller. It is exported in its own right, same as `resolveStaggerConfig`, so this calls
-   * it directly rather than deleting a guard a future caller — one that skips `resolveStaggerConfig`
-   * entirely — would still need.
-   */
-  it('reports no group when called directly with neither an attribute nor inline keys', () => {
-    expect(resolveStaggerConfigFrom(null, undefined)).toBeUndefined()
+  it('reports no group when no group key is authored', () => {
+    expect(resolveStaggerConfig('fade-up 600ms on:enter')).toBeUndefined()
+    expect(resolveStaggerConfigFrom(undefined)).toBeUndefined()
   })
 
   /*
@@ -431,30 +331,30 @@ describe('the data-kui spelling of a stagger group', () => {
    * it did not the failure would be a group that silently does not stagger.
    */
   it('is not fooled by a parameter that merely ends in "order:"', () => {
-    expect(resolveStaggerConfig(null, 'tween border:1px')).toBeUndefined()
+    expect(resolveStaggerConfig('tween border:1px')).toBeUndefined()
   })
 
   it('refuses a step that could escape the declaration, while keeping the expression forms', () => {
     const warnings: string[] = []
-    expect(resolveStaggerConfig(null, 'fade-up cascade:var(--speed)')?.step).toBe('var(--speed)')
-    expect(resolveStaggerConfig('calc(90ms * 2)', '')?.step).toBe('calc(90ms * 2)')
-    expect(resolveStaggerConfig('90ms;color:red', '', warnings)?.step).toBeUndefined()
+    expect(resolveStaggerConfig('fade-up cascade:var(--speed)')?.step).toBe('var(--speed)')
+    expect(resolveStaggerConfig('cascade:calc(90ms * 2)')?.step).toBe('calc(90ms * 2)')
+    expect(resolveStaggerConfig('cascade:90ms;color:red', warnings)?.step).toBeUndefined()
     expect(warnings.join()).toContain('disallowed CSS syntax')
   })
 })
 
-describe('applyStagger over both spellings', () => {
+describe('applyStagger', () => {
   function tree(html: string): HTMLElement {
     const root = document.createElement('div')
     root.innerHTML = html
     return root
   }
 
-  it('finds a group declared in data-kui as well as one declared in data-kui-stagger', () => {
+  it('finds animated groups and group-only wrappers', () => {
     const root = tree(
       `<ul data-kui="fade-up cascade:90ms order:end"><li data-kui="fade-up"></li>` +
         `<li data-kui="fade-up"></li></ul>` +
-        `<ol data-kui-stagger="40ms"><li data-kui="fade-up"></li></ol>`,
+        `<ol data-kui="cascade:40ms"><li data-kui="fade-up"></li></ol>`,
     )
     applyStagger(root)
     expect(ranksOf(root.querySelector('ul')!)).toEqual(['1', '0'])
@@ -472,7 +372,7 @@ describe('applyStagger over both spellings', () => {
    */
   it('leaves --kui-stagger-count untouched on an animated element that is not a group', () => {
     const root = tree(
-      `<ul data-kui-stagger="90ms"><li data-kui="fade-up timeline:pin"></li></ul>`,
+      `<ul data-kui="cascade:90ms"><li data-kui="fade-up timeline:pin"></li></ul>`,
     )
     applyStagger(root)
     const child = root.querySelector('li')!
@@ -488,14 +388,35 @@ describe('applyStagger over both spellings', () => {
   })
 })
 
-describe('order: as a synonym for from: on data-kui-stagger', () => {
-  it('accepts either spelling', () => {
-    expect(parseStaggerAttribute('90ms order:edges')).toEqual({ step: '90ms', from: 'edges' })
-  })
+it('uses the owning group step for each level of a nested cascade', () => {
+  const root = document.createElement('div')
+  root.setAttribute(ATTR.source, 'cascade:300ms')
+  for (let i = 0; i < 3; i++) root.append(group(3, 3, 'fade-up cascade:60ms'))
+  applyStagger(root)
+  const groups = [...root.children] as HTMLElement[]
+  const offset = (member: HTMLElement) => member.style.getPropertyValue('--kui-stagger-offset')
+  expect(groups.map(offset)).toEqual([0, 1, 2].map((rank) => `calc(0ms + ${rank} * var(--kui-stagger-step-0))`))
+  expect(root.style.getPropertyValue('--kui-stagger')).toBe('300ms')
+  expect(root.style.getPropertyValue('--kui-stagger-step-0')).toBe('var(--kui-stagger, 0ms)')
+  const second = groups[1]!
+  expect(second.style.getPropertyValue('--kui-stagger')).toBe('60ms')
+  expect(second.style.getPropertyValue('--kui-stagger-step-1')).toBe('var(--kui-stagger, 0ms)')
+  expect((Array.from(second.children) as HTMLElement[]).map(offset)).toEqual([0, 1, 2].map((rank) =>
+    `calc(calc(0ms + 1 * var(--kui-stagger-step-0)) + ${rank} * var(--kui-stagger-step-1))`,
+  ))
+  expect((second.firstElementChild as HTMLElement).style.getPropertyValue('--kui-stagger-span'))
+    .toBe('calc(calc(0ms + 2 * var(--kui-stagger-step-0)) + 2 * var(--kui-stagger-step-1))')
+  const steps = [root, second].map((owner) => parseFloat(owner.style.getPropertyValue('--kui-stagger')))
+  const milliseconds = (member: HTMLElement) => [...offset(member).matchAll(/(\d{1,6}) \* var\(--kui-stagger-step-(\d{1,3})\)/g)]
+    .reduce((total, [, rank, depth]) => total + Number(rank) * steps[Number(depth)]!, 0)
+  expect(groups.map(milliseconds)).toEqual([0, 300, 600])
+  expect((Array.from(second.children) as HTMLElement[]).map(milliseconds)).toEqual([300, 360, 420])
 
-  it('treats the two spellings as one key, so writing both is a duplicate', () => {
-    const warnings: string[] = []
-    expect(parseStaggerAttribute('from:end order:center', warnings).from).toBe('end')
-    expect(warnings[0]).toContain('duplicate')
-  })
+  root.setAttribute(ATTR.source, 'cascade:var(--step)')
+  root.style.setProperty('--step', '300ms')
+  second.style.setProperty('--step', '60ms')
+  applyStagger(root)
+  expect(root.style.getPropertyValue('--kui-stagger')).toBe('var(--step)')
+  expect(root.style.getPropertyValue('--kui-stagger-step-0')).toBe('var(--kui-stagger, 0ms)')
+  expect(offset(second)).toBe('calc(0ms + 1 * var(--kui-stagger-step-0))')
 })

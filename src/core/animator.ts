@@ -42,6 +42,7 @@ import { compileTargets, scopeHoists } from './compile.js'
 import type { CompiledDocument, CompiledPlan, CompiledTarget } from './compile.js'
 import { control, emitLifecycle, KUI_EVENT } from './control.js'
 import type { ControlHandle, LifecycleEventType, LifecycleReason } from './control.js'
+import { withNestedStagger } from './declarations.js'
 import { syncAggregate } from './derived/aggregate.js'
 import { createDerivedBook, derivedOf as bookDerivedOf, hostOf as bookHostOf } from './derived/book.js'
 import { skipsOwnBinding } from './derived/group-gate.js'
@@ -50,12 +51,12 @@ import { adoptLateMatches } from './derived/late-matches.js'
 import type { AnimatorPort, DerivedBook, InstallRequest, ResolvedGroup } from './derived/types.js'
 import { createDomWatcher } from './dom-watcher.js'
 import type { DomWatcher } from './dom-watcher.js'
-import { readAttributes, resolveConfig } from './element-config.js'
+import { readAttributes, resolveConfig, resolveGroupConfig } from './element-config.js'
 import { customEasing } from './easing.js'
 import type { ElementAttributes, ElementConfig } from './element-config.js'
 import { createJsEffectPreparer } from './js-effect-preparer.js'
 import type { JsEffectPreparer, JsEffectPreparerOptions } from './js-effect-preparer.js'
-import { EASING_KEYWORDS, parse } from './parse.js'
+import { EASING_KEYWORDS, isGroupOnly, parse } from './parse.js'
 import { isInfiniteRepeat } from './repeat.js'
 import { createRootResolver, createScrollScheduler } from './scroll-scheduler.js'
 import type { ScrollRoot, ScrollScheduler } from './scroll-scheduler.js'
@@ -67,7 +68,7 @@ import type { Reporter } from './reporter.js'
 import { createCssInstance } from './instances.js'
 import { createLedgerSet } from './owned-styles.js'
 import type { LedgerSet } from './owned-styles.js'
-import { applyStagger, releaseStagger, restageAfterRemoval, restageAround } from './stagger.js'
+import { applyStagger, releaseStagger, releaseStaggerGroup, restageAfterRemoval, restageAround } from './stagger.js'
 import { planStyles } from './style-plan.js'
 import type { StylePlan } from './style-plan.js'
 import { queryScoped, selectorBreadth } from './target.js'
@@ -88,7 +89,7 @@ const CLOAK_WATCHDOG_MS = 3000
 
 /** Configuration identity: every attribute that changes what gets compiled. */
 function fingerprintOf(attributes: ElementAttributes): string {
-  return [attributes.source, attributes.on, attributes.timeline, attributes.threshold].join('\u0000')
+  return [attributes.source, attributes.on, attributes.threshold].join('\u0000')
 }
 
 /**
@@ -284,6 +285,7 @@ export class Animator {
   private readonly book: DerivedBook = createDerivedBook()
   /** The narrow window the `derived/*` modules get onto this animator — see `AnimatorPort`. */
   private readonly port: AnimatorPort
+  private readonly repeatDelaySupport: boolean | 'reduced'
 
   constructor(options: AnimatorOptions = {}) {
     const resolved = resolveCollaborators(options)
@@ -299,6 +301,12 @@ export class Animator {
     this.domWatcher = resolved.domWatcher
     this.respectReducedMotion = resolved.respectReducedMotion
     this.shouldObserve = resolved.shouldObserve
+    const canHold = typeof globalThis.Element?.prototype.getAnimations === 'function' &&
+      typeof globalThis.KeyframeEffect?.prototype.updateTiming === 'function' &&
+      globalThis.CSS?.supports('animation-timing-function', 'linear(0, 1 80% 100%)') === true
+    this.repeatDelaySupport = canHold && (this.respectReducedMotion && this.capabilities.reducedMotion
+      ? 'reduced'
+      : true)
     this.port = {
       registry: this.registry,
       reporter: this.reporter,
@@ -362,7 +370,9 @@ export class Animator {
     const defined = this.bundles.collect(root, this.reporter)
     const selector = `[${ATTR.source}]`
     if (isElementNode(root) && root.matches(selector)) this.process(root)
-    for (const el of root.querySelectorAll(selector)) this.process(el)
+    for (const el of root.querySelectorAll(selector)) {
+      if (root.contains(el)) this.process(el)
+    }
     applyStagger(root, this.reporter)
     // The reverse of a forward reference: a definition *inserted* after the page was scanned. The
     // elements that named it are already stamped `pending`, and nothing else would ever retry
@@ -402,7 +412,7 @@ export class Animator {
     if (el.hasAttribute(ATTR.define)) return
     const attributes = readAttributes(el)
     // The whole configuration, not just `data-kui`. Keying on the source alone meant a change to
-    // `data-kui-on`, `data-kui-timeline`, or `data-kui-threshold` was ignored permanently — even
+    // `data-kui-on` or `data-kui-threshold` was ignored permanently — even
     // when `process()` was called again by hand.
     const fingerprint = fingerprintOf(attributes)
     const existing = this.states.get(el)
@@ -413,6 +423,12 @@ export class Animator {
     // `target:` grouping, `data-kui-fx` — sees the segments the author would have written by hand.
     // A bundle can therefore never behave differently from its own expansion.
     const parsed = scopeHoists(this.bundles.expand(parse(attributes.source)), this.registry)
+    if (isGroupOnly(parsed) || !el.hasAttribute(ATTR.source)) {
+      parsed.warnings.forEach((warning) => this.reporter.warn(warning, el))
+      el.removeAttribute(ATTR.state)
+      this.dropCadence(el)
+      return
+    }
     // `baseConfig` is `resolveConfig`'s output before `resolveActivation` mutates `activation` below
     // — what each derived `target:` group's own config is built from
     // (`resolveGroupConfig(baseConfig, target.hoists)`, phase 2a), since a group's activation is
@@ -420,7 +436,7 @@ export class Animator {
     // still the identical values at this point, so this split changes nothing this element sees.
     const baseConfig = resolveConfig(attributes, parsed)
     const config: ElementConfig = { ...baseConfig }
-    const document = compileTargets(parsed, this.registry, baseConfig.timeline)
+    const document = compileTargets(parsed, this.registry, baseConfig.timeline, this.repeatDelaySupport)
     // `targets[0]` — the host group — for every element-scoped fact below. `reducedMotion` there is
     // still the one merged answer `compileTargets`' `mergeHostFacts` folds across every `target:`
     // group (`rm:` is one author decision regardless of group count). `supportedActivations`/
@@ -448,7 +464,7 @@ export class Animator {
     }
 
     this.install({ el, fingerprint, parsed, config, baseConfig, document })
-    this.syncCadence(el, parsed, config, document)
+    this.syncCadence(el, parsed, baseConfig, document)
   }
 
   /**
@@ -470,18 +486,13 @@ export class Animator {
       return
     }
     const warn = (message: string): void => this.reporter.warn(message, el)
-    const specs = document.targets.flatMap((target) => target.specs)
-    if (config.timeline !== 'time') {
+    const refusal = cadenceRefusal(config, document)
+    if (refusal) {
       this.dropCadence(el)
-      warn('every: needs a clock timeline; a scroll-driven element is already driven by scroll, so no cadence started')
+      warn(refusal)
       return
     }
-    if (specs.length > 0 && specs.every((spec) => isInfiniteRepeat(spec.repeat))) {
-      this.dropCadence(el)
-      warn('every: has nothing to replay; every effect is repeat:infinite and never finishes, so no cadence started')
-      return
-    }
-    const thunks = cycleThunks(el, document, warn)
+    const thunks = document.targets.some((target) => target.split) ? [] : cycleThunks(el, document, warn)
     const existing = this.cadences.get(el)
     if (existing && existing.every === every) {
       existing.thunks = thunks
@@ -545,9 +556,8 @@ export class Animator {
   /**
    * Run an element's effects again from their from-state: reset, recompile, activate.
    *
-   * The one replay route. A second `activate()` of a finished CSS element *reverses* it (toggle
-   * semantics), and `process()` short-circuits on an unchanged fingerprint, so neither alone starts
-   * the effect over; tearing down first is what makes both honest. `play()` and the `every:` cadence
+   * The remounting replay route. A local toggle can reverse on a second `activate()`, and
+   * `process()` short-circuits on an unchanged fingerprint. `play()` and the `every:` cadence
    * share it so "replay" cannot mean two things. The cadence survives the round trip because it
    * lives outside the state `reset()` releases (see `cadences`).
    *
@@ -695,10 +705,9 @@ export class Animator {
     this.process(el)
   }
 
-  /** Route a document with any non-empty-selector group through the derived-host path; `true`
-   *  when it did (a derived install's own `document` never carries one, so this cannot recurse). */
+  /** Route selector and split groups through the derived-host path, once per authored host. */
   private installedAsHost(request: InstallRequest): boolean {
-    if (!request.document.targets.some((t) => t.selector !== '')) return false
+    if (request.host || !request.document.targets.some((t) => t.selector !== '' || t.split)) return false
     installWithTargets(this.port, request)
     return true
   }
@@ -863,6 +872,8 @@ export class Animator {
     const hasCssAnimation = Object.keys(stylePlan.properties).some((property) =>
       property.startsWith('animation-'),
     )
+    const delay = stylePlan.properties['animation-delay']
+    if (delay && !context.state.host) stylePlan.properties['animation-delay'] = withNestedStagger(delay)
 
     const writes: GroupWrites = { target, stylePlan, hasCssAnimation }
     for (const match of matches) this.installMatch(match, writes, context)
@@ -901,8 +912,12 @@ export class Animator {
       // commas yields two fragments, neither of which is a keyframe name. See
       // `CompiledPlan.keyframeNames`.
       const scrubbed = stylePlan.gate === 'scrubbed'
+      const trigger = stylePlan.activation && resolveActivationSpec(stylePlan.activation)
+      const restart = trigger && trigger.end === undefined && trigger.start.kind === 'events' &&
+        (context.config.activationSource !== undefined || (target.split && trigger.source === 'hover'))
       state.instances.push(
-        createCssInstance(match, matchLedger, target.plan.keyframeNames, scrubbed),
+        createCssInstance(match, matchLedger, target.plan.keyframeNames,
+          restart ? 'restart' : scrubbed, target.plan.repeatDelays),
       )
     }
     state.instances.push(
@@ -1734,10 +1749,11 @@ export class Animator {
       },
       onElementRemoved: (el) => this.releaseTree(el),
       onAttributeChanged: (el) => {
+        // Restore group styles before replacing any effect styles on the same element.
+        releaseStaggerGroup(el)
         this.process(el)
         // The stagger half of the same edit. `process` recompiles one element and never looks at
-        // ranks, so without this a group retargeted from `100ms from:start` to
-        // `spread:600ms from:center` kept every index the old config had written.
+        // ranks, so the group and its parent need to be re-indexed after the edit.
         restageAround(el, this.reporter)
       },
     })
@@ -1835,6 +1851,23 @@ function defaultRootResolver(root: ParentNode | undefined): (el: Element) => Scr
  * @complexity O(1) time, O(1) space.
  * @overallScore 100
  */
+function cadenceRefusal(config: ElementConfig, document: CompiledDocument): string | undefined {
+  if (config.timeline !== 'time') {
+    return 'every: needs a clock timeline; a scroll-driven element is already driven by scroll, so no cadence started'
+  }
+  const eventDriven = document.targets.some(({ plan, hoists }) => {
+    // process() rejects the empty plan, and every partition of resolved entries has an effect.
+    const group = resolveGroupConfig(config, hoists)
+    const activation = group.activationAuthored ? group.activation : plan.defaultActivation ?? group.activation
+    const { start, end } = resolveActivationSpec(activation)
+    return start.kind === 'events' || end?.kind === 'events'
+  })
+  if (eventDriven) return 'every: cannot replay a DOM-event trigger; no cadence started and the authored trigger still works'
+  if (document.targets.every(({ specs }) => specs.every(({ repeat }) => isInfiniteRepeat(repeat)))) {
+    return 'every: has nothing to replay; every effect is repeat:infinite and never finishes, so no cadence started'
+  }
+}
+
 function isDirectional(instance: EffectInstance): boolean {
   return !instance.setupOnly && instance.play !== undefined && instance.reverse !== undefined
 }

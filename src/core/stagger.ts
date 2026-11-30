@@ -3,10 +3,11 @@ import { createLedgerSet } from './owned-styles.js'
 import type { LedgerSet, StyleLedger } from './owned-styles.js'
 import type { Reporter } from './reporter.js'
 import { isTargetGroupHost } from './stagger-keys.js'
-import { resolveStaggerConfig, resolveStaggerConfigFrom } from './stagger-config.js'
+import { isGroupOnly, parse } from './parse.js'
+import { hasGroupKey, resolveStaggerConfig, resolveStaggerConfigFrom } from './stagger-config.js'
 import type { GridOrigin, StaggerConfig, StaggerFrom, StaggerGroupKeys, StaggerLayout } from './stagger-config.js'
 
-export { parseStaggerAttribute, resolveStaggerConfig } from './stagger-config.js'
+export { resolveStaggerConfig } from './stagger-config.js'
 export type {
   StaggerFrom,
   StaggerGroupKeys,
@@ -16,7 +17,7 @@ export type {
 /**
  * Ranking a stagger group, and writing the result onto its children.
  *
- * The grammar half — what the two attributes mean — lives in `stagger-config.ts`; this file starts
+ * The grammar lives in `stagger-config.ts`; this file starts
  * from a resolved {@link StaggerConfig} and answers the two questions that need a group: what rank
  * does each child take, and what step does the group publish.
  */
@@ -349,7 +350,7 @@ function scatterKey(index: number, count: number): number {
  * Index the animated children of one stagger group.
  *
  * Only the index is written; the offset arithmetic stays in the CSS `calc()` so the browser
- * applies it, rather than JS recomputing a delay per element. `from:` changes which index a child
+ * applies it, rather than JS recomputing a delay per element. `order:` changes which index a child
  * gets and nothing else — the delay formula in `compile.ts` is untouched by ordering.
  *
  * No new custom property is introduced, deliberately. `--kui-i` inherits and does not stop at the
@@ -359,8 +360,7 @@ function scatterKey(index: number, count: number): number {
  * `--kui-order` or `--kui-from` would have needed its own reset and would have been one more thing
  * to remember.
  *
- * @param group - Element carrying `data-kui-stagger`, or a `data-kui` with `cascade:`/`spread:`/
- *   `order:`.
+ * @param group - Element carrying group keys in `data-kui`.
  * @param reporter - Diagnostic sink for a malformed attribute. Optional, so the two-argument
  *   contract every existing caller uses keeps working.
  * @complexity O(n) time in the number of children; O(n) space for the ranks.
@@ -369,14 +369,7 @@ function scatterKey(index: number, count: number): number {
 export function indexStaggerGroup(group: Element, reporter?: Reporter): void {
   const warnings: string[] = []
   const ledgers = reopenLedger(group)
-  // Both spellings, merged. Falls back to the empty longhand parse when neither attribute declares
-  // a group, so a direct call on any element still publishes the same defaults it always did —
-  // `applyStagger` is what decides which elements are groups, and it never routes a non-group here.
-  const config = resolveStaggerConfig(
-    group.getAttribute(ATTR.stagger),
-    group.getAttribute(ATTR.source) ?? '',
-    warnings,
-  ) ?? { from: 'start' }
+  const config = resolveStaggerConfig(group.getAttribute(ATTR.source) ?? '', warnings) ?? { from: 'start' }
 
   const children = animatedChildren(group)
   const ranks = staggerRanks(children.length, config.from, warnings, resolveLayout(config, children, warnings))
@@ -398,7 +391,7 @@ export function indexStaggerGroup(group: Element, reporter?: Reporter): void {
   // step a `spread:` resolves to is the budget divided by the largest rank, and the largest rank is
   // not known until every child has one. A fixed `cascade:` step does not care either way.
   const step = resolveStep(config, maxRank)
-  // Conditional, because an ordering-only group (`data-kui-stagger="from:center"` with no step)
+  // Conditional, because an ordering-only group (`data-kui="order:center"` with no step)
   // must inherit whatever `--kui-stagger` the cascade gives it rather than pin one. The previous
   // indexing's value is already gone — `reopenLedger` put the author's own back before this ran —
   // so dropping a `cascade:` no longer leaves the step it used to declare sitting on the host.
@@ -435,6 +428,7 @@ export function indexStaggerGroup(group: Element, reporter?: Reporter): void {
   // point is `2.1180000000000003`. Both are valid CSS, but only one of them is stable across a
   // re-index and readable in devtools.
   ledgers.style(group).set('--kui-stagger-count', String(round(maxRank + 1)))
+  indexNestedStagger(group, { children, ranks, maxRank, ledgers }, reporter)
 
   for (const warning of warnings) reporter?.warn(warning, group)
 }
@@ -448,7 +442,7 @@ export function indexStaggerGroup(group: Element, reporter?: Reporter): void {
  * page, and an author's own `--kui-i` was overwritten with no record that it had existed.
  *
  * Keyed by the group rather than held by the animator because a group need not be an animated
- * element at all — a bare `data-kui-stagger` wrapper has no `ElementState` and no `LedgerSet` of
+ * element at all — a group-only wrapper has no `ElementState` and no `LedgerSet` of
  * its own to write through — and because the writes span the group *and* its children, which is a
  * unit no single element's ledger owns. A `WeakMap` so a group removed from the page takes its
  * record with it.
@@ -459,6 +453,36 @@ export function indexStaggerGroup(group: Element, reporter?: Reporter): void {
  * first, so the effect ledger — which snapshotted before either wrote — has the last word.
  */
 const GROUP_LEDGERS = new WeakMap<Element, LedgerSet>()
+
+const NESTED_STAGGER = new WeakMap<Element, {
+  owner: LedgerSet; depth: number; offset: string; span: string
+}>()
+
+function indexNestedStagger(
+  group: Element,
+  { children, ranks, maxRank, ledgers }: { children: Element[]; ranks: number[]; maxRank: number; ledgers: LedgerSet },
+  reporter?: Reporter,
+): void {
+  const inherited = NESTED_STAGGER.get(group)
+  const outer = GROUP_LEDGERS.get(group.parentElement!) === inherited?.owner ? inherited : undefined
+  const [base, outerSpan, depth] = outer ? [outer.offset, outer.span, outer.depth + 1] as const : ['0ms', '0ms', 0] as const
+  // Capture the step on its declaring group, before a nested group can shadow either the
+  // step or a custom property it references. The private slot differs at each active depth.
+  const step = `--kui-stagger-step-${depth}`
+  const span = `calc(${outerSpan} + ${maxRank} * var(${step}))`
+  const nestedGroups = new Set([...group.children].filter(declaresGroup))
+  if (!outer && !nestedGroups.size) return
+  ledgers.style(group).set(step, 'var(--kui-stagger, 0ms)')
+  for (const [index, child] of children.entries()) {
+    const nested = nestedGroups.has(child)
+    if (!outer && !nested) continue
+    const offset = `calc(${base} + ${ranks[index]!} * var(${step}))`
+    ledgers.style(child).set('--kui-stagger-offset', offset)
+    ledgers.style(child).set('--kui-stagger-span', span)
+    NESTED_STAGGER.set(child, { owner: ledgers, depth, offset, span })
+  }
+  for (const nested of nestedGroups) indexStaggerGroup(nested, reporter)
+}
 
 /**
  * Which group last ranked a child, so a `childList` removal can re-rank the survivors without ever
@@ -509,7 +533,7 @@ export function restageAfterRemoval(removed: Iterable<Element>, reporter?: Repor
     const group = GROUP_OF_CHILD.get(el)
     if (group) groups.add(group)
   }
-  for (const group of groups) indexStaggerGroup(group, reporter)
+  for (const group of groups) restageOne(group, reporter)
 }
 
 /**
@@ -556,7 +580,7 @@ export function releaseStaggerGroup(group: Element): void {
  * @overallScore 100
  */
 export function releaseStagger(root: ParentNode): void {
-  const selector = `[${ATTR.stagger}], [${ATTR.source}]`
+  const selector = `[${ATTR.source}]`
   if (root instanceof Element && root.matches(selector)) releaseStaggerGroup(root)
   for (const el of root.querySelectorAll(selector)) releaseStaggerGroup(el)
 }
@@ -564,15 +588,11 @@ export function releaseStagger(root: ParentNode): void {
 /**
  * Re-index the groups one element's attribute change can have altered.
  *
- * Two of them, because both spellings of "this is a stagger group" now reach here. The element
- * itself may declare one — `data-kui-stagger`, or `cascade:`/`spread:`/`order:` inside `data-kui`
- * — and it may equally be a *member* of its parent's, since `animatedChildren` counts exactly the
- * children carrying `data-kui`, so gaining or losing that attribute changes every sibling's rank
- * and the group's published `--kui-stagger-count`.
+ * The element itself may declare a group, and an edit may also change whether it counts
+ * as an animated member of its parent's group.
  *
- * Two named elements rather than a subtree walk: an attribute change is delivered per element, and
- * re-scanning each changed element's whole subtree would cost O(subtree) per change against a
- * frame budget of a hundred of them.
+ * Re-index only the affected groups and their nested cascades, so descendants pick up changed
+ * ancestor offsets without scanning unrelated subtrees.
  *
  * @param el - The element whose watched attribute changed.
  * @param reporter - Diagnostic sink, threaded through to each group.
@@ -580,17 +600,22 @@ export function releaseStagger(root: ParentNode): void {
  * @overallScore 100
  */
 export function restageAround(el: Element, reporter?: Reporter): void {
-  restageOne(el, reporter)
   const parent = el.parentElement
+  const parentIsGroup = parent !== null && declaresGroup(parent)
   if (parent) restageOne(parent, reporter)
+  if (declaresGroup(el)) {
+    if (!parentIsGroup) indexStaggerGroup(el, reporter)
+    return
+  }
+  releaseStaggerGroup(el)
+  const nested = [...el.children].filter((child) => NESTED_STAGGER.has(child) && declaresGroup(child))
+  for (const child of nested) indexStaggerGroup(child, reporter)
 }
 
 /**
  * Index one candidate if it declares a group, and unwind it if it no longer does.
  *
- * The `else` is the edit half: an element that *was* a group and has had its `cascade:` or its
- * `data-kui-stagger` value taken away has to give back the properties it published, and nothing
- * else would ever ask it to.
+ * When an edit removes the group keys, restore the group's published properties.
  *
  * @complexity O(c) time in the candidate's child count; O(c) space.
  * @overallScore 100
@@ -610,13 +635,8 @@ function restageOne(el: Element, reporter?: Reporter): void {
  * the way an ordinary stagger group is — `--kui-i` has to be assigned right where the matches are
  * resolved.
  *
- * **Per-parent, not flat document order** — settled as D7 in `docs/plan-scope-page.md`, matching
- * `createStepMarker`'s own numbering (`effects/step-marking.ts`) for the same reason that function
- * gives: a target naming two parallel groups — copy lines and the dots that track them — should
- * read 0..n-1 in each, not 0..2n-1 across both. Unlike that function, this one has to know each
- * parent-group's full size before it can rank anything (`center`/`edges`/`random` all measure from
- * a size-dependent origin — see {@link staggerRanks}), so matches are bucketed by parent first and
- * ranked bucket by bucket, rather than counted in one streaming pass.
+ * Selector matches form one list in document order unless `cols:` declares a grid. Grids rank
+ * within each parent so separate layouts keep their own column counts and origins.
  *
  * **Writes through `ledgers`, never `element.style` directly** — the one place this deliberately
  * does *not* follow {@link indexStaggerGroup}, whose direct `style.setProperty` calls are a
@@ -631,34 +651,36 @@ function restageOne(el: Element, reporter?: Reporter): void {
  */
 export interface TargetGroupIndexRequest {
   host: Element
+  /** Generated text is ranked as one list and inherits timing from this layer, not the host. */
+  splitLayer?: Element
   /** Document order. */
   matches: Element[]
   /** The style ledger to write through for `el` — the host (`--kui-stagger`, `--kui-stagger-count`)
    *  or a match (`--kui-i`). HEAD passed one LedgerSet for all; derived hosts pass each match's own. */
   styleOf: (el: Element) => StyleLedger
-  /** The group's effective stagger keys. Absent → HEAD behaviour: re-read the host's
-   *  `data-kui-stagger` + raw `data-kui`. */
+  /** The group's effective stagger keys. If absent, read the host's inline group keys. */
   keys?: StaggerGroupKeys
   reporter?: Reporter
 }
 
 export function indexTargetGroup(request: TargetGroupIndexRequest): void {
-  const { host, matches, styleOf, keys, reporter } = request
+  const { host, splitLayer, matches, styleOf, keys, reporter } = request
   const warnings: string[] = []
-  const attribute = host.getAttribute(ATTR.stagger)
   const config = (keys
-    ? resolveStaggerConfigFrom(attribute, keys, warnings)
-    : resolveStaggerConfig(attribute, host.getAttribute(ATTR.source) ?? '', warnings)) ?? { from: 'start' }
+    ? resolveStaggerConfigFrom(keys, warnings)
+    : resolveStaggerConfig(host.getAttribute(ATTR.source) ?? '', warnings)) ?? { from: 'start' }
 
-  const maxRank = rankBuckets(bucketByParent(matches), config, styleOf, warnings)
+  const buckets = splitLayer || config.cols === undefined ? [matches] : bucketByParent(matches).values()
+  const maxRank = rankBuckets(buckets, config, styleOf, warnings)
+  const timing = styleOf(splitLayer ?? host)
   // Written after the ranks for the same reason `indexStaggerGroup` writes it there — see
   // `resolveStep`. The budget is divided across the *largest bucket*'s span, since that is the one
   // the last-starting match belongs to.
   const step = resolveStep(config, maxRank)
-  if (step) styleOf(host).set('--kui-stagger', step)
+  if (step) timing.set('--kui-stagger', step)
   // Same `maxRank + 1` reasoning as `indexStaggerGroup`'s own — see that function's comment: the
   // largest offset in the group, not the member count, and the two only coincide for `start`.
-  styleOf(host).set('--kui-stagger-count', String(round(maxRank + 1)))
+  timing.set('--kui-stagger-count', String(round(maxRank + 1)))
 
   for (const warning of warnings) reporter?.warn(warning, host)
 }
@@ -666,9 +688,6 @@ export function indexTargetGroup(request: TargetGroupIndexRequest): void {
 /**
  * Bucket a matched set by parent element, in the document order `matches` already carries, so each
  * bucket's own order is preserved for {@link staggerRanks} to rank.
- *
- * See {@link indexTargetGroup}'s own comment for why a single streaming pass — the shape
- * `createStepMarker` uses — cannot do this job.
  *
  * @complexity O(n) time and space in the match count.
  * @overallScore 100
@@ -684,7 +703,7 @@ function bucketByParent(matches: Element[]): Map<Element | null, Element[]> {
 }
 
 /**
- * Write `--kui-i` for every match, ranked within its own parent bucket.
+ * Write `--kui-i` for every match, ranked within the list or its own grid bucket.
  *
  * @returns The largest rank written across every bucket — what `--kui-stagger-count` is derived
  *   from, and deliberately not the match count: `center`/`edges` reuse offsets, so the two differ.
@@ -692,15 +711,14 @@ function bucketByParent(matches: Element[]): Map<Element | null, Element[]> {
  * @overallScore 100
  */
 function rankBuckets(
-  byParent: Map<Element | null, Element[]>,
+  buckets: Iterable<Element[]>,
   config: StaggerConfig,
   styleOf: (el: Element) => StyleLedger,
   warnings: string[],
 ): number {
   let maxRank = 0
-  for (const siblings of byParent.values()) {
-    // Per bucket, because a bucket is a grid: two parallel matched sets can have different column
-    // counts under `cols:auto`, and measuring the union of them would place both wrongly.
+  for (const siblings of buckets) {
+    // Under `cols:auto` separate grids can have different column counts, so measure each alone.
     const layout = resolveLayout(config, siblings, warnings)
     const ranks = staggerRanks(siblings.length, config.from, warnings, layout)
     for (const [index, match] of siblings.entries()) {
@@ -815,7 +833,9 @@ function measureColumns(members: readonly Element[], warnings: string[]): number
 function animatedChildren(group: Element): HTMLElement[] {
   const children: HTMLElement[] = []
   for (const child of group.children) {
-    if (child.hasAttribute(ATTR.source)) children.push(child as HTMLElement)
+    const source = child.getAttribute(ATTR.source)
+    if (source === null || (hasGroupKey(source) && isGroupOnly(parse(source)))) continue
+    children.push(child as HTMLElement)
   }
   return children
 }
@@ -840,17 +860,19 @@ function animatedChildren(group: Element): HTMLElement[] {
  * @overallScore 100
  */
 export function applyStagger(root: ParentNode, reporter?: Reporter): void {
-  const selector = `[${ATTR.stagger}], [${ATTR.source}]`
+  const selector = `[${ATTR.source}]`
   if (root instanceof Element && root.matches(selector)) restageOne(root, reporter)
-  for (const group of root.querySelectorAll(selector)) restageOne(group, reporter)
+  for (const group of root.querySelectorAll(selector)) {
+    const parent = group.parentElement
+    if (parent && root.contains(parent) && declaresGroup(parent) && declaresGroup(group)) continue
+    restageOne(group, reporter)
+  }
 }
 
 /**
- * Whether this element declares a stagger group in either attribute.
+ * Whether this element declares an ordinary stagger group.
  *
- * The `data-kui-stagger` half is presence alone, exactly as it always was — a bare
- * `data-kui-stagger` with no value is a legitimate ordering-only group. The `data-kui` half asks
- * `resolveStaggerConfig`, whose substring screen makes the common case (an animated element that
+ * `resolveStaggerConfig` has a substring screen that makes the common case (an animated element that
  * is not a group) a single scan with no parse.
  *
  * Warnings are discarded here and re-collected inside `indexStaggerGroup`, so a group's
@@ -866,9 +888,7 @@ function declaresGroup(el: Element): boolean {
   if (el.hasAttribute(ATTR.define)) return false
   // A host installed via `target:` (2a) publishes its group's own `--kui-stagger`/`-count` through
   // `indexTargetGroup`; without this an ordinary group scan (`applyStagger`/`restageAround`) would
-  // also index the host's *DOM* children as an unrelated stagger group (bug 3). STUB always false,
-  // so this is currently a no-op — see `stagger-keys.ts`.
+  // also index the host's *DOM* children as an unrelated stagger group.
   if (isTargetGroupHost(el)) return false
-  if (el.hasAttribute(ATTR.stagger)) return true
-  return resolveStaggerConfig(null, el.getAttribute(ATTR.source) ?? '') !== undefined
+  return resolveStaggerConfig(el.getAttribute(ATTR.source) ?? '') !== undefined
 }

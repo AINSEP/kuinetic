@@ -77,6 +77,30 @@ afterEach(() => {
 })
 
 describe('lightbox:true on a spatial deck', () => {
+  it('lists each original once and opens its item from either ring position with the keyboard', () => {
+    const slides = Array.from({ length: 21 }, (_, i) => `<img src="/scene-${i}.jpg" alt="Scene ${i + 1}">`).join('')
+    start(`<div id="ring" data-kui="carousel-3d plane:screen copies:2 lightbox:true">${slides}</div>`)
+    const ring = byId('ring')
+    key(ring, 'ArrowRight')
+    expect(key(ring, 'Enter').defaultPrevented).toBe(true)
+    expect(counter()).toBe('2 of 21')
+    expect(shownAlt()).toBe('Scene 2')
+    dialog()!.close()
+    for (let i = 0; i < 21; i++) key(ring, 'ArrowRight')
+    expect(ring.querySelector('[data-kui-ring-copy][data-kui-step-offset="0"]')).not.toBeNull()
+    expect(key(ring, ' ').defaultPrevented).toBe(true)
+    expect(counter()).toBe('2 of 21')
+    expect(shownAlt()).toBe('Scene 2')
+  })
+
+  it('does not open from a decorative copy click', () => {
+    start('<div id="ring" data-kui="carousel-3d plane:screen copies:2 lightbox:true"><img src="/a.jpg" alt="Alpha"><img src="/b.jpg" alt="Bravo"></div>')
+    const copy = byId('ring').querySelector('[data-kui-ring-copy]')!
+    expect(click(copy, { detail: 1 }).defaultPrevented).toBe(false)
+    expect(isOpen()).toBe(false)
+    expect(click(byId('ring').querySelector('img')!).defaultPrevented).toBe(true)
+  })
+
   it('opens the gallery at the card clicked, with every card of the deck in it', () => {
     start(`<div id="ring" data-kui="carousel-3d lightbox:true">${CARDS}</div>`)
     const event = click(byId('c1').querySelector('img')!)

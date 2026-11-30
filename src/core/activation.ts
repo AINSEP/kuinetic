@@ -633,41 +633,45 @@ function sideOf(entry: IntersectionObserverEntry): RootSide | undefined {
 // the returned binder, not one long procedure.
 // eslint-disable-next-line max-lines-per-function
 export function createActivationBinder(options: ActivationBinderOptions = {}): ActivationBinder {
-  const observers = new Map<string, { observer: IntersectionObserver; count: number }>()
-  const callbacks = new WeakMap<Element, ObservedBinding>()
+  const observers = new Map<string, {
+    observer: IntersectionObserver
+    callbacks: WeakMap<Element, Set<ObservedBinding>>
+    count: number
+  }>()
   const eventBindings = createEventSourceBindings()
   const createObserver = options.createObserver ?? defaultObserverFactory()
   const travel = createTravelTracker()
   const reporter = options.reporter
 
-  function observerFor(
-    threshold: string,
-  ): { key: string; shared: { observer: IntersectionObserver; count: number } } | undefined {
+  function observerFor(threshold: string) {
     if (!createObserver) return undefined
     const ratio = toThresholdRatio(threshold)
     const key = String(ratio)
     const existing = observers.get(key)
     if (existing) return { key, shared: existing }
 
+    const callbacks = new WeakMap<Element, Set<ObservedBinding>>()
     const observer = createObserver(
       (entries) => {
         for (const entry of entries) {
-          const binding = callbacks.get(entry.target)
-          if (binding) deliverEntry(binding, entry, ratio, travel.arrivedFrom(entry.time))
+          const bindings = callbacks.get(entry.target)
+          if (!bindings) continue
+          const from = travel.arrivedFrom(entry.time)
+          for (const binding of [...bindings]) {
+            if (bindings.has(binding)) deliverEntry(binding, entry, ratio, from)
+          }
         }
       },
       { threshold: ratio },
     )
-    const shared = { observer, count: 0 }
+    const shared = { observer, callbacks, count: 0 }
     observers.set(key, shared)
     return { key, shared }
   }
 
   /**
-   * Both observed halves of one spec go through here together, in one `ObservedBinding`. They
-   * cannot be bound separately: `callbacks` is keyed by element, so a second observed binding on
-   * the same element would evict the first — and `enter/leave` is precisely two observed halves on
-   * one element.
+   * Both observed halves of one spec share one binding and its crossing state. Separate groups
+   * can observe the same host without sharing their crossing state or replacing each other.
    */
   function bindObserved(el: Element, spec: ObservedRequest, request: ActivationRequest): Cleanup {
     const binding = observerFor(request.threshold)
@@ -686,19 +690,23 @@ export function createActivationBinder(options: ActivationBinderOptions = {}): A
     // page never installs the listener.
     const tracksTravel = Boolean(spec.onCross)
     if (tracksTravel) travel.retain()
+    const bindings = shared.callbacks.get(el) ?? new Set<ObservedBinding>()
     let active = true
     const release = (): void => {
       if (!active) return
       active = false
       if (tracksTravel) travel.release()
-      callbacks.delete(el)
-      shared.observer.unobserve(el)
+      bindings.delete(observed)
+      if (bindings.size === 0) {
+        shared.callbacks.delete(el)
+        shared.observer.unobserve(el)
+      }
       shared.count--
       if (shared.count > 0) return
       shared.observer.disconnect()
       observers.delete(key)
     }
-    callbacks.set(el, {
+    const observed: ObservedBinding = {
       onEnter: spec.onEnter,
       onLeave: spec.onLeave,
       ...(spec.onCross ? { onCross: spec.onCross } : {}),
@@ -708,9 +716,13 @@ export function createActivationBinder(options: ActivationBinderOptions = {}): A
       reporter,
       sawIntersecting: false,
       thresholdWarned: false,
-    })
+    }
+    bindings.add(observed)
     shared.count++
-    shared.observer.observe(el)
+    if (bindings.size === 1) {
+      shared.callbacks.set(el, bindings)
+      shared.observer.observe(el)
+    }
     return release
   }
 

@@ -225,7 +225,7 @@
      * them in place.
      */
     transform: rotateX(var(--kui-ring-tilt)) rotateY(var(--kui-ring-angle))
-      translateZ(var(--kui-ring-radius));
+      translateZ(var(--kui-ring-radius)) var(--kui-ring-billboard,);
 
     /*
      * The travel between two places, as a transition rather than a keyframe.
@@ -337,6 +337,11 @@
     transform-style: preserve-3d;
   }
 
+  /* A bare image turns in place after the ring has placed it. */
+  [data-kui-ring-facing='camera']:not([data-kui-ring-plane='screen']) img[data-kui-step-offset] {
+    --kui-ring-billboard: rotateY(calc(-1 * var(--kui-ring-angle))) rotateX(calc(-1 * var(--kui-ring-tilt)));
+  }
+
   /*
    * --- inside the ring (channel: skew) ---
    *
@@ -353,7 +358,7 @@
    */
   [data-kui-fx~='carousel-3d-inside'] [data-kui-step-offset] {
     transform: rotateX(var(--kui-ring-tilt)) rotateY(var(--kui-ring-angle))
-      translateZ(calc(-1 * var(--kui-ring-radius)));
+      translateZ(calc(-1 * var(--kui-ring-radius))) var(--kui-ring-billboard,);
   }
 
   /*
@@ -445,6 +450,14 @@
     padding-bottom: max(0px, -1 * var(--kui-stack-reach-y));
     padding-right: max(0px, var(--kui-stack-reach-x));
     padding-left: max(0px, -1 * var(--kui-stack-reach-x));
+  }
+
+  [data-kui-fx~='carousel-stack'][data-kui-stack-pile='flat'] {
+    --kui-stack-shift: 0px;
+    --kui-stack-rise: 0px;
+    --kui-stack-shrink: 0;
+    --kui-stack-blur: 0px;
+    --kui-stack-fade: 0;
   }
 
   [data-kui-stack-leave='swipe'] {
@@ -614,11 +627,14 @@
     );
     --kui-ring-radius: var(--kui-ring-wanted);
     transform: translateZ(calc(-1 * var(--kui-ring-radius))) rotateY(var(--kui-ring-tilt))
-      rotateX(var(--kui-ring-angle)) translateZ(var(--kui-ring-radius));
+      rotateX(var(--kui-ring-angle)) translateZ(var(--kui-ring-radius)) var(--kui-ring-billboard,);
   }
   [data-kui-ring-axis='x'][data-kui-ring-facing='camera']:not([data-kui-ring-plane='screen'])
     [data-kui-step-offset] > * {
     transform: rotateX(calc(-1 * var(--kui-ring-angle))) rotateY(calc(-1 * var(--kui-ring-tilt)));
+  }
+  [data-kui-ring-axis='x'][data-kui-ring-facing='camera']:not([data-kui-ring-plane='screen']) img[data-kui-step-offset] {
+    --kui-ring-billboard: rotateX(calc(-1 * var(--kui-ring-angle))) rotateY(calc(-1 * var(--kui-ring-tilt)));
   }
 
   [data-kui-ring-shape='helix'] {
@@ -631,7 +647,7 @@
     backface-visibility: visible;
     opacity: var(--kui-helix-fade);
     transform: rotateX(var(--kui-ring-tilt)) translateY(calc(var(--kui-helix-place) * var(--kui-helix-rise, 32px)))
-      rotateY(var(--kui-ring-angle)) translateZ(var(--kui-ring-radius));
+      rotateY(var(--kui-ring-angle)) translateZ(var(--kui-ring-radius)) var(--kui-ring-billboard,);
     transition-property: transform, opacity;
   }
   [data-kui-ring-shape='helix'][data-kui-ring-facing='camera'] [data-kui-step-offset]:has(> *) {
@@ -653,10 +669,14 @@
     --kui-ring-radius: var(--kui-sphere-radius, 200px);
     backface-visibility: visible;
     transform: rotateX(calc(var(--kui-ring-tilt) + var(--kui-sphere-pitch, 0deg))) rotateY(var(--kui-ring-angle))
-      rotateX(var(--kui-sphere-lat, 0deg)) translateZ(var(--kui-ring-radius));
+      rotateX(var(--kui-sphere-lat, 0deg)) translateZ(var(--kui-ring-radius)) var(--kui-ring-billboard,);
   }
   [data-kui-ring-shape='sphere'][data-kui-ring-facing='camera']:not([data-kui-ring-plane='screen']) [data-kui-step-offset] > * {
     transform: rotateX(calc(-1 * var(--kui-sphere-lat, 0deg))) rotateY(calc(-1 * var(--kui-ring-angle)))
+      rotateX(calc(-1 * (var(--kui-ring-tilt) + var(--kui-sphere-pitch, 0deg))));
+  }
+  [data-kui-ring-shape='sphere'][data-kui-ring-facing='camera']:not([data-kui-ring-plane='screen']) img[data-kui-step-offset] {
+    --kui-ring-billboard: rotateX(calc(-1 * var(--kui-sphere-lat, 0deg))) rotateY(calc(-1 * var(--kui-ring-angle)))
       rotateX(calc(-1 * (var(--kui-ring-tilt) + var(--kui-sphere-pitch, 0deg))));
   }
   [data-kui-row-shape='line'] {

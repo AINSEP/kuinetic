@@ -1,5 +1,8 @@
+import { ATTR } from '../../core/attrs.js'
 import { cssEasingValue } from '../../core/easing.js'
 import { watchElementSize } from '../../core/element-size.js'
+import type { SplitStage } from '../../core/registry.js'
+import type { Reporter } from '../../core/reporter.js'
 import type { Cleanup, EffectParams } from '../../core/types.js'
 import { createStyleLedger } from '../../core/owned-styles.js'
 
@@ -329,14 +332,111 @@ function watchImageBox(
  * @complexity O(1) time and space.
  * @overallScore 100
  */
-function imagePaintStyle(img: Element, win: Window): { size: string; position: string } {
-  const computed = win.getComputedStyle(img)
+function imagePaintStyle(computed: CSSStyleDeclaration): { size: string; position: string } {
   const position = computed.objectPosition || '50% 50%'
   const fit = computed.objectFit
   if (fit === 'cover') return { size: 'cover', position }
   if (fit === 'contain' || fit === 'scale-down') return { size: 'contain', position }
   if (fit === 'none') return { size: 'auto', position }
   return { size: '100% 100%', position }
+}
+
+function syncTileStage(stage: HTMLElement, img: HTMLImageElement, win: Window, paints: CSSStyleDeclaration[]): void {
+  const css = win.getComputedStyle(img)
+  const sharedOffsetParent = img.offsetParent === stage.offsetParent
+  const imageBox = sharedOffsetParent ? { x: img.offsetLeft, y: img.offsetTop } : img.getBoundingClientRect()
+  const stageBox = sharedOffsetParent ? { x: stage.offsetLeft, y: stage.offsetTop } : stage.getBoundingClientRect()
+  Object.assign(stage.style, {
+    left: `${parseFloat(stage.style.left) + imageBox.x - stageBox.x}px`,
+    top: `${parseFloat(stage.style.top) + imageBox.y - stageBox.y}px`,
+    width: `${img.offsetWidth}px`, height: `${img.offsetHeight}px`,
+    border: css.border, padding: css.padding, borderRadius: css.borderRadius, clipPath: css.clipPath,
+    background: css.background || css.backgroundColor,
+  })
+  for (const paint of paints) paint.backgroundPosition = css.objectPosition || '50% 50%'
+}
+
+/** Each moving cell clips its own offset copy of the same full-size paint surface. */
+export function installTileStage(
+  host: Element, grid: { hoists?: { cols?: string }; rows?: string; tileFit?: 'stretch' },
+  reporter: Reporter,
+): SplitStage | undefined {
+  if (host.localName !== 'img') {
+    reporter.warn('split:tiles requires an <img> host', host)
+    return
+  }
+  const [cols, rows] = [grid.hoists?.cols, grid.rows].map((value) => /^\d{1,9}$/.test(value?.trim() ?? '') ? Number(value) : 0) as [number, number]
+  if (!(cols > 0 && rows > 0 && cols * rows <= 256)) {
+    reporter.warn('split:tiles requires explicit positive integer cols: and rows: with at most 256 tiles', host)
+    return
+  }
+  const img = host as HTMLImageElement
+  const doc = img.ownerDocument
+  const win = doc.defaultView
+  if (!win || !img.parentNode) return
+  const stage = doc.createElement('div')
+  stage.setAttribute(ATTR.part, 'split')
+  stage.setAttribute('aria-hidden', 'true')
+  stage.style.cssText = `position:absolute;left:0;top:0;display:grid;direction:ltr;writing-mode:horizontal-tb;box-sizing:border-box;
+    overflow:hidden;pointer-events:none;visibility:hidden;grid-template-columns:repeat(${cols}, minmax(0, 1fr));grid-template-rows:repeat(${rows}, minmax(0, 1fr));`
+  const cells = Array.from({ length: cols * rows }, (_, i) => {
+    const cell = doc.createElement('div')
+    const paint = cell.appendChild(doc.createElement('div'))
+    cell.style.cssText = 'position:relative;overflow:hidden'
+    paint.style.cssText = `position:absolute;width:${cols * 100}%;height:${rows * 100}%;background-repeat:no-repeat;
+      background-size:${grid.tileFit === 'stretch' ? '100% 100%' : 'cover'};left:${-(i % cols) * 100}%;top:${-Math.floor(i / cols) * 100}%;`
+    return cell
+  })
+  const paints = cells.map((cell) => (cell.firstElementChild as HTMLElement).style)
+  stage.append(...cells)
+  img.after(stage)
+  const { ready, onReady, restore } = watchTileImage(img, { stage, win, paints })
+  return ready ? { cells, restore } : { cells: [], restore, onReady: (install) => onReady(() => install(cells)) }
+}
+
+function watchTileImage(
+  img: HTMLImageElement,
+  { stage, win, paints }: { stage: HTMLElement; win: Window; paints: CSSStyleDeclaration[] },
+): { ready: boolean; onReady(install: Cleanup): void; restore: Cleanup } {
+  const imageStyles = createStyleLedger(img)
+  const root = img.getRootNode()
+  let ready = false
+  let install: Cleanup | undefined
+  const load = (): void => {
+    if (img.parentNode !== stage.parentNode || img.getRootNode() !== root) return
+    const url = img.currentSrc || img.src
+    if (!url) return
+    syncTileStage(stage, img, win, paints)
+    for (const paint of paints) paint.backgroundImage = `url("${url}")`
+    imageStyles.set('opacity', '0')
+    stage.style.visibility = 'visible'
+    if (ready) return
+    ready = true
+    const pending = install
+    install = undefined
+    pending?.()
+  }
+  const error = (): void => {
+    stage.style.visibility = 'hidden'
+    imageStyles.restore()
+  }
+  img.addEventListener('load', load)
+  img.addEventListener('error', error)
+  const watch = watchElementSize(win, () => syncTileStage(stage, img, win, paints))
+  watch.observe(img)
+  if (img.complete && img.naturalWidth > 0) load()
+  else syncTileStage(stage, img, win, paints)
+  return { ready, onReady: (callback) => {
+    if (ready) callback()
+    else install = callback
+  }, restore: () => {
+    install = undefined
+    watch.disconnect()
+    img.removeEventListener('load', load)
+    img.removeEventListener('error', error)
+    imageStyles.restore()
+    stage.remove()
+  } }
 }
 
 export function installSlatStage(
@@ -366,7 +466,7 @@ export function installSlatStage(
   stage.style.setProperty('--kui-slat-dx', travel.x.toFixed(4))
   stage.style.setProperty('--kui-slat-dy', travel.y.toFixed(4))
 
-  const paint = imagePaintStyle(img, win)
+  const paint = imagePaintStyle(win.getComputedStyle(img))
   const slats: HTMLElement[] = []
   for (let index = 0; index < count; index++) {
     const slat = doc.createElement('div')

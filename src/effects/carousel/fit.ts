@@ -275,9 +275,8 @@ export function createRingFit(options: RingFitOptions): { render(nodes: readonly
       // The stylesheet's own selector for the concave placement, read rather than threaded through
       // as a parameter: the name is what `carousel.css` branches on, so it is what this must too.
       inside: el.matches("[data-kui-fx~='carousel-3d-inside']"),
-      // `facing:camera` counter-rotates the slot's element *children* (`carousel.css`); a slot with
-      // none — bare text — is drawn at its radial angle, and is fitted as the radial card it is.
-      facing: card.firstElementChild ? options.facing : 'radial',
+      // Bare images and slots with element children billboard. Bare text stays radial.
+      facing: card.localName === 'img' || card.firstElementChild ? options.facing : 'radial',
       ...reachableAngles(options.arcDeg, count),
       originOffset: host.left + host.width / 2 - originX,
       minX: bounds.left - originX,

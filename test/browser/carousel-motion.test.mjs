@@ -20,7 +20,6 @@ import { createChecker, createFrameRecorder } from '../../scripts/browser-harnes
 export const name = 'carousel-motion'
 
 const FIXTURE_URL = `file://${fileURLToPath(new URL('./fixtures/carousel-motion.html', import.meta.url))}`
-
 const settle = (page, ms) => page.waitForTimeout(ms)
 
 /** Centre of each element's rendered box, and its transform, for every node matching `selector`. */
@@ -489,6 +488,7 @@ export async function run({ browser, ARTIFACT_DIR }) {
   await checkDriftSweep(mobile, check, 'phone', bound)
   await checkBandsUnfitted(mobile, check, 'phone')
   await checkPhoneMotion(mobile, check, 'phone')
+
   await phone.close()
 
   return results

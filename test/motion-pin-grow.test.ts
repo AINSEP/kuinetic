@@ -13,7 +13,7 @@ const image = 'curtain-reveal start-size:60vmin timeline:pin ease:linear, parall
 
 function compiled(source: string) {
   const parsed = parse(source)
-  const config = resolveConfig({ source, on: null, timeline: null, threshold: null }, parsed)
+  const config = resolveConfig({ source, on: null, threshold: null }, parsed)
   const plan = compile(parsed, registry, config.timeline)
   return { plan, config }
 }

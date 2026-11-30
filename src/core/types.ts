@@ -220,8 +220,7 @@ export type ScalarParamType =
  * **This list is deliberately closed and deliberately short.** The alternative — a per-property
  * table of CSS grammars, so any parameter can declare any combination — is a second CSS parser to
  * own and keep correct, and every entry in it is a new way for an authored value to be accepted
- * into a declaration nobody checked. Three unions cover the properties the catalog actually has.
- * Adding a fourth should be a considered decision with a parameter that needs it, not a default.
+ * into a declaration nobody checked. Add a union only when a catalog parameter needs it.
  *
  * The member order is the order the grammars are tried, which matters only for
  * {@link ScalarParamType} overlaps; today there are none.
@@ -251,6 +250,8 @@ export type UnionParamType =
    * {@link KeywordParamSpec.keywords}, which is closed exactly as it is for `'keyword'` itself.
    */
   | 'angle|keyword'
+  /** A number or a closed set of words, as in the stack's `travel:auto`. */
+  | 'number|keyword'
 
 export type ParamType = ScalarParamType | UnionParamType
 
@@ -321,7 +322,7 @@ export interface ParamNoteDetail {
 
 /**
  * A parameter with a keyword half: either nothing but words (`'keyword'`), or words beside a
- * value grammar (`'angle|keyword'`).
+ * value grammar (`'angle|keyword'` or `'number|keyword'`).
  *
  * `keywords` is **required**, not optional. A keyword parameter with no list accepts nothing at
  * all and can only ever fall back to its default, which is a declaration bug that used to compile
@@ -329,11 +330,10 @@ export interface ParamNoteDetail {
  * the type checker.
  */
 export interface KeywordParamSpec extends ParamSpecBase {
-  type: 'keyword' | 'angle|keyword'
+  type: 'keyword' | 'angle|keyword' | 'number|keyword'
   /**
    * The complete set of words this parameter accepts. **Closed** — a value that is not in this
-   * list is rejected, and for `'angle|keyword'` is then tried against the angle grammar and
-   * nothing else.
+   * list is tried only against the other half of the grammar, if any.
    *
    * This field replaced `values`, which meant a closed set on `'keyword'` and *additive* extra
    * literals on every other type. One key with two meanings validated nothing on the second
@@ -352,7 +352,7 @@ export interface KeywordParamSpec extends ParamSpecBase {
  * to a numeric parameter a compile error rather than a silent no-op.
  */
 export interface ValueParamSpec extends ParamSpecBase {
-  type: Exclude<ParamType, 'keyword' | 'angle|keyword'>
+  type: Exclude<ParamType, KeywordParamSpec['type']>
   keywords?: never
 }
 
@@ -836,6 +836,11 @@ export type DeliveryMechanism = 'stylesheet-animation'
 export interface Preset {
   name: string
   primitive: string
+  /** Internal: turn `values:` into a local group of generated targets. */
+  generatedTargets?: {
+    selector: string
+    mount(host: Element, values: string, warn: (message: string) => void): Element[]
+  }
   /** Parameter overrides that differentiate this name from its primitive's defaults. */
   params?: Record<string, string>
   /** CSS `@keyframes` name this preset animates, when renderer is `css-keyframes`. */
@@ -943,6 +948,8 @@ export interface EffectSpec {
   duration?: string
   delay?: string
   easing?: string
+  split?: 'chars' | 'words' | 'tiles'
+  rows?: string
   /**
    * Authored `at:` position — where this segment starts relative to the one before it in the comma
    * list. Untrusted and unparsed; `core/sequence.ts` owns the grammar and every diagnostic.
@@ -990,6 +997,8 @@ export interface EffectSpec {
    * a repeat the compiled output cannot honour, with a warning, before the plan is built.
    */
   repeat?: string
+  /** Authored gap in milliseconds, validated against the track before sequencing. */
+  repeatDelay?: number
   /**
    * Authored `yoyo:` — whether this segment alternates direction between iterations, compiling to
    * `animation-direction: alternate`. Spelled `yoyo` and not `direction` because `direction` is
@@ -999,7 +1008,7 @@ export interface EffectSpec {
   params: Record<string, string>
   /**
    * Segment-scoped hoists — see {@link SegmentHoists}. Present only when this segment carries a
-   * `target:` token and wrote at least one of these keys; `compile.ts`'s `scopeHoists` consumes
+   * `target:` or valid `split:` token and wrote at least one of these keys; `compile.ts`'s `scopeHoists` consumes
    * and clears it (for a declaring/unknown name) before anything else reads `EffectSpec`.
    */
   hoists?: SegmentHoists
@@ -1018,7 +1027,7 @@ export interface EffectSpec {
  */
 export type SegmentHoists = Pick<
   ParsedValue,
-  'activation' | 'actions' | 'timeline' | 'threshold' | 'cascade' | 'spread' | 'order' | 'cols' | 'along'
+  'activation' | 'via' | 'actions' | 'timeline' | 'range' | 'threshold' | 'cascade' | 'spread' | 'order' | 'cols' | 'along'
 >
 
 /**
@@ -1031,8 +1040,10 @@ export type SegmentHoists = Pick<
  */
 export const SEGMENT_HOIST_KEYS = [
   'activation',
+  'via',
   'actions',
   'timeline',
+  'range',
   'threshold',
   'cascade',
   'spread',
@@ -1047,13 +1058,14 @@ export type SegmentHoistKey = (typeof SEGMENT_HOIST_KEYS)[number]
 export interface ParsedValue {
   specs: EffectSpec[]
   /**
-   * Hoisted from the reserved `on:` / `actions:` / `timeline:` / `threshold:` / `cascade:` /
+   * Hoisted from the reserved `on:` / `actions:` / `timeline:` / `range:` / `threshold:` / `cascade:` /
    * `spread:` / `order:` / `cols:` / `along:` / `rm:` / `func:` keys. Element-scoped: one element
    * has one activation, one timeline, one stagger group, one reduced-motion policy and one
    * completion — so none of these can sensibly differ between the comma-separated segments of a
    * single attribute, and all of them are lifted out of the per-effect `params`.
    */
   activation?: Activation
+  via?: string
   /**
    * What to do at each of the scroll trigger's four crossings, verbatim —
    * `play/pause/resume/reset`, in the order enter, leave, enter-back, leave-back.
@@ -1064,12 +1076,11 @@ export interface ParsedValue {
    */
   actions?: string
   timeline?: string
+  range?: string
   threshold?: string
   /**
-   * Stagger step for this element's animated children — the `data-kui` spelling of
-   * `data-kui-stagger`'s positional step. Raw text, deliberately unvalidated here: `stagger.ts`
-   * owns the grammar for both spellings and has always passed the step through verbatim so
-   * `var(--speed)` and `calc(90ms * 2)` keep working.
+   * Step between group members. Raw text so expressions such as `var(--speed)`
+   * and `calc(90ms * 2)` work.
    */
   cascade?: string
   /**
@@ -1081,7 +1092,7 @@ export interface ParsedValue {
    * to `--kui-stagger`, and `var(--speed)` divides exactly as well as `600ms` does.
    */
   spread?: string
-  /** Where the stagger wave starts — `data-kui-stagger`'s `from:`, under a name `data-kui` can hold. */
+  /** Where the stagger wave starts. */
   order?: string
   /**
    * The stagger group's column count, or `auto` to measure it — what turns `order:` from a rank
@@ -1094,7 +1105,7 @@ export interface ParsedValue {
   /**
    * Restrict a grid stagger to one axis — `x` or `y`. Spelled `along:` rather than GSAP's `axis:`
    * because `axis` is already a parameter on four primitives and a hoisted key never reaches
-   * `spec.params`; `data-kui-stagger` accepts both words.
+   * `spec.params`.
    */
   along?: string
   /**

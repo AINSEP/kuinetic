@@ -35,7 +35,8 @@ const ANCESTOR_WALK_BOUND = 64
 function newMatchesFor(node: Element, host: Element, target: CompiledTarget): Element[] {
   const candidates: Element[] = [...node.querySelectorAll(target.selector)]
   if (node.matches(target.selector)) candidates.unshift(node)
-  return candidates.filter((el) => host.contains(el) && el !== host && !el.hasAttribute(ATTR.part))
+  return candidates.filter((el) => host.contains(el) && el !== host &&
+    !el.hasAttribute(ATTR.part) && !el.closest(`[${ATTR.part}="split"]`))
 }
 
 /**
@@ -59,7 +60,7 @@ function resolveNewGroups(
   const before = new Map<LiveTargetGroup, number>()
   for (const group of groups) {
     before.set(group, group.members.length)
-    if (group.target.scope !== 'self') continue
+    if (group.target.scope !== 'self' || group.target.split) continue
     const matches = newMatchesFor(node, host, group.target)
     if (matches.length > 0) resolved.push({ target: group.target, matches })
   }
@@ -154,7 +155,7 @@ function adoptIntoHost(port: AnimatorPort, node: Element, host: Element): void {
  * @overallScore 100
  */
 export function adoptLateMatches(port: AnimatorPort, node: Element): void {
-  if (node.hasAttribute(ATTR.part)) return
+  if (node.hasAttribute(ATTR.part) || node.closest(`[${ATTR.part}="split"]`)) return
   let ancestor = node.parentElement
   let depth = 0
   while (ancestor && depth < ANCESTOR_WALK_BOUND) {

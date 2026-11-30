@@ -1,0 +1,81 @@
+import { continuousSetup, deferPrepare } from '../core/instances.js'
+import type { SetupResult } from '../core/instances.js'
+import { SUBTREE_CHANNEL } from '../core/types.js'
+import type { EffectParams, PrepareContext, Preset } from '../core/types.js'
+import { withTimingContract } from '../effects/shared.js'
+import { isYouTubeId } from './media-source.js'
+import { widgetPrimitive } from './shared.js'
+
+const DEFAULT_TITLE = 'YouTube video'
+
+function prepareYouTube(el: Element, params: EffectParams, { doc, warn }: PrepareContext): SetupResult {
+  const id = params.text('id')
+  if (!isYouTubeId(id)) {
+    warn('youtube requires a valid YouTube id:')
+    return () => {}
+  }
+  const title = params.text('title', DEFAULT_TITLE)
+  const frame = el as Element & { __restore?: () => void }
+  const poster = doc.createElement('img')
+  poster.className = 'kui-youtube-poster'
+  poster.alt = title
+  poster.loading = 'lazy'
+  poster.src = `https://img.youtube.com/vi/${id}/maxresdefault.jpg`
+
+  const play = doc.createElement('button')
+  play.className = 'kui-youtube-play'
+  play.type = 'button'
+  play.setAttribute('aria-label', `Play: ${title}`)
+  play.innerHTML = '<svg viewBox="0 0 68 48" aria-hidden="true">' +
+    '<rect width="68" height="48" rx="14"/><path d="M27 15 L45 24 L27 33 Z"/></svg>'
+
+  let player: HTMLIFrameElement | undefined
+  const activate = (): void => {
+    if (player) return
+    player = doc.createElement('iframe')
+    player.className = 'kui-youtube-player'
+    player.title = title
+    player.allow = 'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture'
+    player.allowFullscreen = true
+    player.src = `https://www.youtube.com/embed/${id}?autoplay=1`
+    poster.replaceWith(player)
+    play.remove()
+  }
+  const restore = (): void => {
+    if (!player) return
+    player.remove()
+    player = undefined
+    frame.append(poster, play)
+  }
+  const previousRestore = frame.__restore
+  frame.__restore = restore
+  play.addEventListener('click', activate)
+  frame.append(poster, play)
+  return continuousSetup(() => {
+    play.removeEventListener('click', activate)
+    player?.remove()
+    player = undefined
+    poster.remove()
+    play.remove()
+    if (frame.__restore !== restore) return
+    if (previousRestore) frame.__restore = previousRestore
+    else delete frame.__restore
+  })
+}
+
+export const YOUTUBE_PRIMITIVE = widgetPrimitive('youtube', {
+  channels: [SUBTREE_CHANNEL],
+  parameters: {
+    id: { type: 'text', default: '', cssProperty: '' },
+    title: { type: 'text', default: DEFAULT_TITLE, cssProperty: '' },
+  },
+  perfClass: 'layout',
+}, withTimingContract(
+  'youtube',
+  { because: 'the play button loads the video on click and the player owns its playback' },
+  deferPrepare(prepareYouTube),
+))
+
+export const YOUTUBE_PRESETS: Preset[] = [
+  { name: 'youtube', primitive: 'youtube', requiresOwnSubtree: true },
+]

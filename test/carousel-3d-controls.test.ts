@@ -68,6 +68,81 @@ const DECK_WITH_CONTROLS = `
 `
 
 describe('the ring’s controls', () => {
+  it('uses nested slide images as labelled thumbnails and falls back to a numbered dot', () => {
+    const { host, instance } = mount('<div><figure><img src="a.jpg" alt="Alpine lake"></figure><figure>Text only</figure></div>', {
+      controls: 'thumbs',
+    })
+    try {
+      const [thumb, dot] = host.nextElementSibling!.querySelectorAll('button')
+      expect(thumb!.getAttribute('aria-label')).toBe('Go to slide 1: Alpine lake')
+      expect(thumb!.querySelector('img')!.src).toContain('a.jpg')
+      expect(dot!.getAttribute('data-kui-part')).toBe('dot')
+      expect(dot!.textContent).toBe('2')
+      press(dot!)
+      expect(dot!.getAttribute('aria-current')).toBe('true')
+    } finally {
+      instance.destroy()
+    }
+  })
+
+  it('restores the original draggable attribute when overlapping targets share an image', () => {
+    const { host, instance } = mount('<div><figure><img draggable="true"></figure></div>', { target: 'figure, img' })
+    const image = host.querySelector('img')!
+    try {
+      expect(image.getAttribute('draggable')).toBe('false')
+    } finally {
+      instance.destroy()
+    }
+    expect(image.getAttribute('draggable')).toBe('true')
+  })
+
+  it('leaves authored arrows as the only controls when both generated arrows are overridden', () => {
+    const { host, instance } = mount(DECK_WITH_CONTROLS, {
+      target: '.slide', controls: 'arrows', next: '.next', prev: '.prev',
+    })
+    try {
+      expect(document.querySelector('[data-kui-deck-controls]')).toBeNull()
+      press(host.querySelector('.next')!)
+      expect(host.getAttribute('data-kui-step')).toBe('1')
+    } finally {
+      instance.destroy()
+    }
+  })
+
+  it('moves the spatial deck in both directions with generated arrows', () => {
+    const { host, instance } = mount('<div><img><img><img></div>', { controls: 'arrows' })
+    try {
+      const controls = host.nextElementSibling!
+      press(controls.querySelector('[data-kui-part="prev"]')!)
+      expect(host.getAttribute('data-kui-step')).toBe('2')
+      press(controls.querySelector('[data-kui-part="next"]')!)
+      expect(host.getAttribute('data-kui-step')).toBe('0')
+    } finally {
+      instance.destroy()
+    }
+  })
+
+  it('generates only requested controls without counting them as slides', () => {
+    const { host, instance } = mount('<div><img src="a.jpg"><img src="b.jpg"><img src="c.jpg"></div>', {
+      target: 'img', scope: 'page', controls: 'thumbs',
+    })
+    const controls = host.nextElementSibling!
+    const thumbs = [...controls.querySelectorAll('button')]
+    expect(controls.getAttribute('data-kui-deck-controls')).toBe('thumbs')
+    expect(thumbs.map(node => node.getAttribute('data-kui-part'))).toEqual(['thumb', 'thumb', 'thumb'])
+    expect(thumbs[0]!.getAttribute('aria-current')).toBe('true')
+    press(thumbs[2]!.querySelector('img')!)
+    expect(host.getAttribute('data-kui-step')).toBe('2')
+    expect(host.style.getPropertyValue('--kui-item-count')).toBe('3')
+    expect(thumbs[2]!.getAttribute('aria-current')).toBe('true')
+    expect(thumbs[0]!.hasAttribute('aria-current')).toBe(false)
+    expect(controls.querySelector('[data-kui-step-offset]')).toBeNull()
+    instance.destroy()
+    expect(controls.isConnected).toBe(false)
+    press(thumbs[0]!)
+    expect(host.hasAttribute('data-kui-step')).toBe(false)
+  })
+
   it('advances, wraps, and goes back, publishing the step on the host both ways', () => {
     const { host, instance } = mount(DECK_WITH_CONTROLS, {
       target: '.slide',
@@ -168,6 +243,16 @@ describe('the ring’s controls', () => {
 })
 
 describe('the ring’s slots when no target: was authored', () => {
+  it('uses bare images as cards and restores draggable on teardown', () => {
+    const { host, instance } = mount('<div><img><img draggable="true"><figure><img draggable="false"></figure></div>')
+    const images = [...host.querySelectorAll('img')]
+    expect(images.map(node => node.getAttribute('draggable'))).toEqual(['false', 'false', 'false'])
+    expect(Array.from(host.children, node => node.getAttribute('data-kui-step-offset'))).toEqual(['0', '1', '-1'])
+    expect(images[0]!.parentElement).toBe(host)
+    instance.destroy()
+    expect(images.map(node => node.getAttribute('draggable'))).toEqual([null, 'true', 'false'])
+  })
+
   /**
    * The documented default — "Unset means this element's own children" — and the shape every demo
    * page uses. Every other suite on this primitive passes `target:`, so the fallback branch had

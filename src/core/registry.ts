@@ -1,9 +1,23 @@
-import type { Preset, Primitive } from './types.js'
+import type { CompiledTarget } from './compile.js'
+import type { Reporter } from './reporter.js'
+import type { Cleanup, EffectSpec, Preset, Primitive } from './types.js'
 
 export interface ResolvedEffect {
   preset: Preset
   primitive: Primitive
 }
+
+type SplitUnit = NonNullable<EffectSpec['split']>
+
+export interface SplitStage {
+  /** Pieces available to claim immediately. */
+  cells: Element[]
+  restore?: Cleanup
+  /** For a delayed stage, leave `cells` empty and deliver them here once ready. */
+  onReady?(install: (cells: Element[]) => void): void
+}
+
+type SplitProvider = (host: Element, group: CompiledTarget, reporter: Reporter) => SplitStage | undefined
 
 /**
  * Name → primitive alias table.
@@ -22,6 +36,7 @@ export interface ResolvedEffect {
 export class Registry {
   private primitives = new Map<string, Primitive>()
   private presets = new Map<string, Preset>()
+  private splitProviders = new Map<SplitUnit, SplitProvider>()
   /** Sorted-name key → preset that renders that combination as one tested keyframe. */
   private combos = new Map<string, string>()
 
@@ -68,6 +83,15 @@ export class Registry {
   registerPrimitives(primitives: Primitive[]): this {
     for (const primitive of primitives) this.registerPrimitive(primitive)
     return this
+  }
+
+  registerSplitProvider(unit: SplitUnit, install: SplitProvider): this {
+    this.splitProviders.set(unit, install)
+    return this
+  }
+
+  getSplitProvider(unit: SplitUnit): SplitProvider | undefined {
+    return this.splitProviders.get(unit)
   }
 
   /**

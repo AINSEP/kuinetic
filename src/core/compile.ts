@@ -2,10 +2,12 @@ import type { EffectGate } from './breakpoints.js'
 import {
   additiveChannels,
   additiveResolution,
+  claimsOverlap,
   deliveryClobbers,
   describeConflicts,
   findConflicts,
 } from './channels.js'
+import type { ChannelClaim } from './channels.js'
 import { declarationsFor, emptyTracks, pushTrack, pushTransitions } from './declarations.js'
 import type { AnimationTracks } from './declarations.js'
 import { resolveTimelineHead } from './element-config.js'
@@ -18,11 +20,11 @@ import {
 } from './host-facts.js'
 import type { ActivationSupportClaim } from './activation.js'
 import { assignOnce } from './parse.js'
-import { resolveParams } from './params.js'
+import { isSafeCssValue, resolveParams } from './params.js'
 import type { Registry, ResolvedEffect } from './registry.js'
 import { suggest } from './registry.js'
 import { resolvePlayback } from './repeat.js'
-import { isReadableTime, resolveSequence } from './sequence.js'
+import { isReadableTime, resolveSequence, startsAfter } from './sequence.js'
 import type { SequenceMember, SequenceStep } from './sequence.js'
 import type { TargetScope } from './target.js'
 import { findUnquotedSelectors, unquotedSelectorWarning } from './unquoted-selectors.js'
@@ -46,6 +48,7 @@ import type {
 export interface Entry {
   spec: EffectSpec
   resolved: ResolvedEffect
+  tileFit?: 'stretch'
   /**
    * Per-spec refinement from `primitive.variantFor`, computed once in `resolveEntries` and carried
    * on the entry so nothing downstream has to call it a second time. Absent for every primitive
@@ -84,6 +87,7 @@ export interface Entry {
   target?: string
   /** Which tree {@link target} is searched in. Only meaningful when `target` is set. */
   scope?: TargetScope
+  mountTargets?: CompiledTarget['mountTargets']
   /**
    * `animation-composition` for every track this entry compiles, when the composition resolver had
    * to make it additive to let a same-channel neighbour survive — see {@link resolveComposition}.
@@ -94,6 +98,9 @@ export interface Entry {
    * omits an all-`normal` `animation-direction`.
    */
   composite?: 'add'
+  stagger?: string
+  handoff?: ReadonlySet<Channel>
+  handoffEnd?: boolean
 }
 
 /**
@@ -160,6 +167,7 @@ export interface CompiledPlan {
    * `finished` while the animation was still visibly running.
    */
   keyframeNames: string[]
+  repeatDelays?: AnimationTracks['repeatDelays']
   /** Effects whose renderer needs JS setup. */
   jsEffects: Entry[]
   /** Names that are not registered. Must NOT be stamped, or the element is never rescanned. */
@@ -246,9 +254,13 @@ export function compile(
  * itself — see `Entry.target`'s own comment for which primitives those are.
  */
 export interface CompiledTarget {
-  /** `''` for the host group. */
+  /** `''` for the host and split groups. */
   selector: string
   scope: TargetScope
+  split?: EffectSpec['split']
+  rows?: EffectSpec['rows']
+  tileFit?: Entry['tileFit']
+  mountTargets?(host: Element, warn: (message: string) => void): Element[]
   /**
    * Segment-scoped hoists merged across this group's own member entries, or absent when none of
    * them carried one — see `SegmentHoists` and `scopeHoists`. Not yet consumed at runtime (that is
@@ -308,6 +320,7 @@ export interface CompiledDocument {
  * @param parsed - Output of `parse`.
  * @param registry - Effect catalog to resolve names against.
  * @param timeline - Element-scoped timeline, used to warn on unsupported combinations.
+ * @param repeatDelaySupport - Runtime timing support, or 'reduced' to omit holds for reduced motion.
  * @complexity O(e * p) time in composed effects and their parameters; O(e) space.
  * @overallScore 100
  */
@@ -315,7 +328,9 @@ export function compileTargets(
   parsed: ParsedValue,
   registry: Registry,
   timeline: Timeline,
+  repeatDelaySupport: boolean | 'reduced' = true,
 ): CompiledDocument {
+  if (parsed.specs.some((spec) => spec.split !== undefined)) parsed = scopeHoists(parsed, registry)
   const warnings = [...parsed.warnings]
   // 9b: an unquoted, comma-containing `target:` selector splits into stray segments that look like
   // effect names and are not — caught here, against the raw parsed specs, before any of them are
@@ -339,9 +354,13 @@ export function compileTargets(
   // Both sanitizers run before the sequencer, and `refusePlayback` has to: `at:after` measures the
   // previous segment's whole playback, so it must see the repeat that survived rather than the one
   // that was authored.
-  const sanitized = entries.map((entry) =>
-    refusePlayback(refuseContainerGate(entry, warnings), timeline, warnings),
-  )
+  // Last write to the map wins, so use reverse author order to match mergeGroupHoists.
+  const scopedTimelines = new Map(entries.flatMap((entry) =>
+    entry.spec.hoists?.timeline === undefined ? [] : [[groupKeyOf(entry), entry.spec.hoists.timeline] as const],
+  ).reverse())
+  const sanitized = entries.map((entry) => refusePlayback(refuseContainerGate(entry, warnings),
+    entry.spec.repeatDelay ? resolveTimelineHead(scopedTimelines.get(groupKeyOf(entry)), timeline) : timeline,
+    repeatDelaySupport, warnings))
   // Sequenced once, over the full list, before the group split below — see this function's own
   // comment. `resolveSequence` always returns one step per member, in the same order, so zipping
   // by index is safe.
@@ -353,19 +372,26 @@ export function compileTargets(
   // its own right, so its `supportedActivations`/`supportedTimelines`/`channels`/
   // `defaultActivation` are its own rather than the intersection/union of every group's. Only
   // `reducedMotion` still folds element-wide, below, via the narrowed `mergeHostFacts`.
-  const targets = partitionByTarget(sequenced).map(({ selector, scope, entries: group }) => {
+  const targets = partitionByTarget(sequenced).map(({ entries: group, ...identity }) => {
     // A sink of its own per group, never the document's. `buildPlan` stores the array it is handed
     // *by reference* as `plan.warnings`, so passing `warnings` here would make every plan and the
     // document share one object: `animator.ts` walks the document's list and then each group's,
     // and printed every warning 1 + (group count) times off a single authored attribute.
     const groupWarnings: string[] = []
-    const composed = resolveComposition(group, registry, groupWarnings)
+    if (identity.split || identity.selector) applyTrackStagger(group, parsed.spread)
     const groupHoists = mergeGroupHoists(group, groupWarnings)
+    const [rows, ...conflicts] = new Set(group.flatMap(({ spec }) =>
+      spec.split === 'tiles' && spec.rows !== undefined ? [spec.rows] : [],
+    ))
+    for (const conflict of conflicts) {
+      groupWarnings.push(`conflicting tile row counts "${rows}" and "${conflict}" in one split:tiles group — the first wins`)
+    }
     // A group's own timeline, not the element-wide one: `parallax-scale target:video
     // timeline:view` must warn against `view`, not against `flip-card`'s (or any other host
     // segment's) `time` — see `scopeHoists`'s and `types.ts`'s `SegmentHoists` comments for why
     // this hoist is scoped to the group at all.
     const groupTimeline = resolveTimelineHead(groupHoists?.timeline, timeline)
+    const composed = resolveComposition(group, registry, groupWarnings, groupTimeline)
     const plan = buildPlan(composed, groupTimeline, unknown, groupWarnings)
     // Decided per group rather than once over the whole document (D-B.4): a derived host's
     // preferred activation depends only on which of *its own* effects is an entrance, not on a
@@ -376,7 +402,8 @@ export function compileTargets(
         defaultActivation: entry.resolved.primitive.defaultActivation,
       })),
     )
-    return { selector, scope, hoists: groupHoists, specs: group.map((entry) => entry.spec), plan }
+    const tileFit = group.find((entry) => entry.tileFit)?.tileFit
+    return { ...identity, ...(rows === undefined ? {} : { rows }), ...(tileFit && { tileFit }), hoists: groupHoists, specs: group.map((entry) => entry.spec), plan }
   })
   // Only `reducedMotion` remains a true single-element fact after D-B.4 — one author decision
   // (`rm:`) folded against the strictest declared policy across every group, however many there
@@ -416,22 +443,26 @@ export function compileTargets(
  * @overallScore 100
  */
 export function scopeHoists(parsed: ParsedValue, registry: Registry): ParsedValue {
-  if (!parsed.specs.some((spec) => spec.hoists)) return parsed
+  const ignoreSplit = parsed.specs.some((spec) => spec.split !== undefined) &&
+    parsed.specs.some((spec) => Object.hasOwn(spec.params, 'target'))
+  if (!ignoreSplit && !parsed.specs.some((spec) => spec.hoists)) return parsed
   const warnings = [...parsed.warnings]
+  if (ignoreSplit) warnings.push('cannot combine "split:" with "target:" on one element — ignoring "split:"')
   const folded: ParsedValue = { ...parsed, warnings }
   const specs = parsed.specs.map((spec) => {
-    if (!spec.hoists || !staysOnHost(spec, registry)) return spec
-    for (const key of SEGMENT_HOIST_KEYS) {
-      const value = spec.hoists[key]
-      if (value === undefined) continue
-      assignOnce(folded, key, value as never, HOIST_LABELS[key])
-    }
-    // Copy-and-delete rather than a rest destructure (`const { hoists: _hoists, ...rest } = spec`):
-    // that form needs a named binding for a key whose only purpose is to be thrown away, which is
-    // exactly what the unused-variable lint rule exists to catch — see `liftTarget`'s own comment
-    // for the same trade.
+    if (!ignoreSplit && !spec.hoists) return spec
     const rest = { ...spec }
-    delete rest.hoists
+    if (ignoreSplit) {
+      delete rest.split
+      delete rest.rows
+    }
+    if (rest.hoists && staysOnHost(rest, registry)) {
+      for (const key of SEGMENT_HOIST_KEYS) {
+        const value = rest.hoists[key]
+        if (value !== undefined) assignOnce(folded, key, value as never, HOIST_LABELS[key])
+      }
+      delete rest.hoists
+    }
     return rest
   })
   return { ...folded, specs }
@@ -447,6 +478,8 @@ export function scopeHoists(parsed: ParsedValue, registry: Registry): ParsedValu
  * @overallScore 100
  */
 function staysOnHost(spec: EffectSpec, registry: Registry): boolean {
+  if (spec.split !== undefined) return false
+  if (!spec.params.target) return true
   const resolved = registry.resolve(spec.name)
   if (!resolved) return true
   return Object.hasOwn(resolved.primitive.parameters, 'target')
@@ -459,8 +492,10 @@ function staysOnHost(spec: EffectSpec, registry: Registry): boolean {
  */
 const HOIST_LABELS: Record<SegmentHoistKey, string> = {
   activation: 'activations',
+  via: 'activation sources',
   actions: 'crossing actions',
   timeline: 'timelines',
+  range: 'ranges',
   threshold: 'thresholds',
   cascade: 'stagger steps',
   spread: 'stagger budgets',
@@ -479,11 +514,23 @@ const HOIST_LABELS: Record<SegmentHoistKey, string> = {
  * @complexity O(e * k) time in the group's entry count and the nine hoist keys; O(k) space.
  * @overallScore 100
  */
+function applyTrackStagger(entries: Entry[], fallbackSpread?: string): void {
+  if (entries.length < 2) return
+  const spread = entries.map(({ spec }) => spec.hoists?.spread).find((value) => value !== undefined) ?? fallbackSpread
+  if (spread !== undefined && isSafeCssValue(spread)) return
+  for (const entry of entries) {
+    const cascade = entry.spec.hoists?.cascade
+    if (cascade !== undefined && isSafeCssValue(cascade) && entry.resolved.primitive.renderer === 'css-keyframes') {
+      entry.stagger = cascade
+    }
+  }
+}
+
 function mergeGroupHoists(entries: Entry[], warnings: string[]): SegmentHoists | undefined {
   let merged: Partial<Record<SegmentHoistKey, string>> | undefined
   for (const entry of entries) {
     if (!entry.spec.hoists) continue
-    merged = absorbGroupHoists(merged ?? {}, entry.spec.hoists, warnings)
+    merged = absorbGroupHoists(merged ?? {}, entry.spec.hoists, warnings, entry.stagger !== undefined)
   }
   return merged as SegmentHoists | undefined
 }
@@ -500,13 +547,14 @@ function absorbGroupHoists(
   merged: Partial<Record<SegmentHoistKey, string>>,
   hoists: SegmentHoists,
   warnings: string[],
+  rendersCascade: boolean,
 ): Partial<Record<SegmentHoistKey, string>> {
   for (const key of SEGMENT_HOIST_KEYS) {
     const value = hoists[key]
     if (value === undefined) continue
     const current = merged[key]
     if (current === undefined) merged[key] = value
-    else if (current !== value) {
+    else if (current !== value && (key !== 'cascade' || !rendersCascade)) {
       warnings.push(
         `conflicting ${HOIST_LABELS[key]} "${current}" and "${value}" in one target: group — the ` +
           `first wins`,
@@ -563,6 +611,7 @@ function warnCrossGroupSequencing(
 
 /** Same grouping key `partitionByTarget` uses, so two entries in one group are never flagged. */
 function groupKeyOf(entry: Entry): string {
+  if (entry.spec.split !== undefined) return `split ${entry.spec.split}`
   return `${entry.scope ?? 'self'} ${entry.target ?? ''}`
 }
 
@@ -583,12 +632,12 @@ function groupKeyOf(entry: Entry): string {
  * @complexity O(e) time and space in the entry count.
  * @overallScore 100
  */
-function partitionByTarget(
-  entries: (Entry & { step: SequenceStep })[],
-): { selector: string; scope: TargetScope; entries: (Entry & { step: SequenceStep })[] }[] {
+function partitionByTarget(entries: (Entry & { step: SequenceStep })[]) {
   interface Group {
     selector: string
     scope: TargetScope
+    split?: EffectSpec['split']
+    mountTargets?: CompiledTarget['mountTargets']
     entries: (Entry & { step: SequenceStep })[]
   }
   const byKey = new Map<string, Group>()
@@ -597,17 +646,19 @@ function partitionByTarget(
   for (const entry of entries) {
     const selector = entry.target ?? ''
     const scope = entry.scope ?? 'self'
-    const key = `${scope} ${selector}`
+    const key = groupKeyOf(entry)
     let group = byKey.get(key)
     if (!group) {
       group = { selector, scope, entries: [] }
+      if (entry.spec.split !== undefined) group.split = entry.spec.split
       byKey.set(key, group)
       order.push(group)
     }
+    if (entry.mountTargets) group.mountTargets ??= entry.mountTargets
     group.entries.push(entry)
   }
 
-  const hostIndex = order.findIndex((group) => group.selector === '')
+  const hostIndex = order.findIndex((group) => group.selector === '' && group.split === undefined)
   if (hostIndex > 0) {
     const [host] = order.splice(hostIndex, 1)
     order.unshift(host!)
@@ -647,6 +698,7 @@ function resolveEntries(
 ): { entries: Entry[]; unknown: string[] } {
   const entries: Entry[] = []
   const unknown: string[] = []
+  let split: EffectSpec['split']
 
   for (const spec of specs) {
     const resolved = registry.resolve(spec.name)
@@ -654,6 +706,13 @@ function resolveEntries(
       unknown.push(spec.name)
       warnUnknownEffect(spec.name, registry, warnings)
       continue
+    }
+    if (spec.split !== undefined) {
+      split ??= spec.split
+      if (spec.split !== split) {
+        warnings.push(`cannot combine "split:${split}" with "split:${spec.split}" — skipping "${spec.name}"`)
+        continue
+      }
     }
     entries.push(entryFor(spec, resolved, warnings))
   }
@@ -669,6 +728,11 @@ function resolveEntries(
  * @overallScore 100
  */
 function entryFor(spec: EffectSpec, resolved: ResolvedEffect, warnings: string[]): Entry {
+  const tileFit = spec.split === 'tiles' && spec.params.fit === 'stretch' ? 'stretch' : undefined
+  if (tileFit) {
+    spec = { ...spec, params: { ...spec.params } }
+    delete spec.params.fit
+  }
   const lifted = liftTarget(spec, resolved, warnings)
   // Variant is computed from the *lifted* spec, not the original: the generic tween's
   // `buildVariant` passes any parameter key it doesn't recognise straight through
@@ -679,6 +743,8 @@ function entryFor(spec: EffectSpec, resolved: ResolvedEffect, warnings: string[]
   const entry: Entry = variant
     ? { spec: lifted.spec, resolved, variant }
     : { spec: lifted.spec, resolved }
+  if (tileFit) entry.tileFit = tileFit
+  if (lifted.mountTargets) entry.mountTargets = lifted.mountTargets
   if (lifted.target !== undefined) {
     entry.target = lifted.target
     entry.scope = lifted.scope
@@ -743,7 +809,21 @@ function liftTarget(
   spec: EffectSpec,
   resolved: ResolvedEffect,
   warnings: string[],
-): { spec: EffectSpec; target?: string; scope?: TargetScope } {
+): { spec: EffectSpec; target?: string; scope?: TargetScope; mountTargets?: CompiledTarget['mountTargets'] } {
+  const generator = resolved.preset.generatedTargets
+  const values = spec.params.values
+  if (generator && values !== undefined) {
+    const params = { ...spec.params }
+    delete params.values
+    delete params.target
+    delete params.scope
+    return {
+      spec: { ...spec, params, split: undefined },
+      target: generator.selector,
+      scope: 'self',
+      mountTargets: (host, warn) => generator.mount(host, values, warn),
+    }
+  }
   if (Object.hasOwn(resolved.primitive.parameters, 'target')) return { spec }
   const target = spec.params.target
   if (!target) return { spec }
@@ -831,9 +911,16 @@ function entryPolicy(entry: Entry): ReducedMotionPolicy {
  * @complexity O(1) time and space.
  * @overallScore 100
  */
-function refusePlayback(entry: Entry, timeline: Timeline, warnings: string[]): Entry {
+// The count and gap have independent eligibility checks, but must be sanitized together.
+// eslint-disable-next-line complexity
+function refusePlayback(
+  entry: Entry,
+  timeline: Timeline,
+  repeatDelaySupport: boolean | 'reduced',
+  warnings: string[],
+): Entry {
   const { spec, resolved } = entry
-  if (spec.repeat === undefined && spec.yoyo === undefined) return entry
+  if (spec.repeat === undefined && spec.yoyo === undefined && spec.repeatDelay === undefined) return entry
 
   const { repeat, yoyo, warnings: raised } = resolvePlayback({
     name: resolved.preset.name,
@@ -845,7 +932,19 @@ function refusePlayback(entry: Entry, timeline: Timeline, warnings: string[]): E
     repeatable: resolved.primitive.repeatable === true,
   })
   warnings.push(...raised)
-  return { ...entry, spec: { ...spec, repeat, yoyo } }
+  if (!spec.repeatDelay) return { ...entry, spec: { ...spec, repeat, yoyo } }
+  const count = Number(repeat)
+  const wholeRepeat = repeat === 'infinite' || (Number.isInteger(count) && count > 1)
+  const keyframeTrack = resolved.primitive.renderer === 'css-keyframes' && entry.variant?.keyframes?.length !== 0
+  const eligible = timeline === 'time' && wholeRepeat && keyframeTrack
+  const reason = eligible
+    ? 'this browser lacks the required animation timing support'
+    : 'it needs a time-driven CSS keyframe track with an explicit whole repeat count above one or repeat:infinite'
+  if (!eligible || repeatDelaySupport === false) {
+    warnings.push(`"${spec.name}" ignores repeat-delay: ${reason}`)
+  }
+  const repeatDelay = eligible && repeatDelaySupport === true ? spec.repeatDelay : undefined
+  return { ...entry, spec: { ...spec, repeat, yoyo, repeatDelay } }
 }
 
 /**
@@ -952,10 +1051,12 @@ function additivelyComposable(entry: Entry): boolean {
  * @complexity O(e * c) time in effects and their channels; O(c) space.
  * @overallScore 100
  */
-function resolveComposition(entries: Entry[], registry: Registry, warnings: string[]): Entry[] {
+function resolveComposition(
+  entries: Entry[], registry: Registry, warnings: string[], timeline: Timeline,
+): Entry[] {
   if (entries.length <= 1) return entries
 
-  const claims = entries.map((e) => ({
+  const claims: ChannelClaim[] = entries.map((e) => ({
     name: e.spec.name,
     channels: channelsFor(e),
     gate: e.spec.gate,
@@ -967,13 +1068,14 @@ function resolveComposition(entries: Entry[], registry: Registry, warnings: stri
     // the tracks. Only the losing side of a delivery clobber has to say what it is.
     inlineAnimation: e.resolved.primitive.renderer === 'css-keyframes',
   }))
+  const shared = timeline === 'time' ? resolveHandoffs(entries, claims) : []
   const conflicts = findConflicts(claims)
-  const clobbers = deliveryClobbers(claims)
-  if (conflicts.length === 0 && clobbers.length === 0) return entries
+  const clobbers = [...deliveryClobbers(claims), ...shared]
+  if (conflicts.length === 0 && clobbers.length === 0) return orderHandoffs(entries, claims)
 
   if (clobbers.length === 0) {
     const additive = additiveResolution(claims, conflicts)
-    if (additive) return entries.map((e, i) => (additive.has(i) ? { ...e, composite: 'add' } : e))
+    if (additive) return orderHandoffs(entries.map((e, i) => (additive.has(i) ? { ...e, composite: 'add' } : e)), claims)
   }
 
   const combo = registry.findCombo(entries.map((e) => e.spec.name))
@@ -1001,9 +1103,79 @@ function resolveComposition(entries: Entry[], registry: Registry, warnings: stri
   // Both diagnoses in one sentence when a list manages both, rather than two warnings for one
   // refusal: the list is cut down once, so an author owed two reasons is owed them together.
   // `describeConflicts` already joins its own with `; `, so this is the same separator one level up.
-  const diagnosis = [...(conflicts.length > 0 ? [describeConflicts(conflicts)] : []), ...clobbers]
+  const diagnosis = [describeConflicts(conflicts), ...clobbers].filter(Boolean)
   warnings.push(`cannot compose: ${diagnosis.join('; ')}. ${loss} ${remedy}`)
   return [entries[0]!]
+}
+
+function resolveHandoffs(entries: Entry[], claims: ChannelClaim[]): string[] {
+  const windows = entries.map((entry) => ({ step: entry.step!, member: memberFor(entry), stagger: entry.stagger }))
+  const shared: string[] = []
+  claims.forEach((claim, i) => {
+    if (!claim.inlineAnimation) return
+    claims.slice(0, i).forEach((other, j) => {
+      if (!other.inlineAnimation || !claimsOverlap(other, claim)) return
+      if (!other.channels.some((channel) => claim.channels.includes(channel))) return
+      const first = { entry: entries[j]!, claim: other, window: windows[j]! }
+      const second = { entry: entries[i]!, claim, window: windows[i]! }
+      const diagnosis = recordHandoff(first, second)
+      if (diagnosis) shared.push(diagnosis)
+    })
+  })
+  return shared
+}
+
+interface HandoffClaim {
+  entry: Entry
+  claim: ChannelClaim
+  window: { step: SequenceStep; member: SequenceMember; stagger?: string }
+}
+
+function recordHandoff(first: HandoffClaim, second: HandoffClaim): string | undefined {
+  const forward = startsAfter(first.window, second.window)
+  if (!forward && !startsAfter(second.window, first.window)) return
+  const before = forward ? first : second
+  const after = forward ? second : first
+  after.claim.follows ??= new Set()
+  after.claim.follows.add(before.claim)
+  const earlier = keyframeInputs(before.entry)
+  const later = keyframeInputs(after.entry)
+  const clobbered = [...earlier].find(([key, value]) => later.has(key) && later.get(key) !== value)
+  if (clobbered) return `"${first.claim.name}" and "${second.claim.name}" have disjoint playback but share the keyframe input ${clobbered[0]}`
+}
+
+function keyframeInputs(entry: Entry): Map<string, string> {
+  const authored = authoredParams(entry)
+  const isTween = entry.spec.name === 'tween' || entry.spec.name === 'tween-from'
+  const schema = schemaFor(entry)
+  const keys = isTween ? [...new Set([...Object.keys(entry.variant?.schema ?? {}), ...Object.keys(authored)])] : Object.keys(schema)
+  return new Map(keys.flatMap((key) => {
+    const param = Object.hasOwn(schema, key) ? schema[key] : undefined
+    if (!param?.cssProperty) return []
+    const fallback = isTween ? '' : param.default
+    return [[param.cssProperty, authored[key] ?? entry.resolved.preset.params?.[key] ?? fallback]]
+  }))
+}
+
+function orderHandoffs(entries: Entry[], claims: ChannelClaim[]): Entry[] {
+  const remaining = new Map(claims.map((claim, i) => [claim, entries[i]!] as const))
+  const earlier = new Set(claims.flatMap((claim) => [...(claim.follows ?? [])]))
+  if (earlier.size === 0) return entries
+  const ordered: Entry[] = []
+  for (const claim of claims) append(claim)
+  return ordered
+
+  function append(claim: ChannelClaim): void {
+    const entry = remaining.get(claim)
+    if (!entry) return
+    remaining.delete(claim)
+    const handoff = new Set<Channel>()
+    for (const previous of claim.follows ?? []) {
+      append(previous)
+      for (const channel of previous.channels) if (claim.channels.includes(channel)) handoff.add(channel)
+    }
+    ordered.push({ ...entry, handoff, handoffEnd: earlier.has(claim) })
+  }
 }
 
 /**
@@ -1071,6 +1243,7 @@ function buildPlan(
 
   Object.assign(plan.declarations, declarationsFor(tracks, timeline))
   plan.keyframeNames = tracks.keyframes
+  if (tracks.repeatDelays) plan.repeatDelays = tracks.repeatDelays
   if (transitionSegments.length > 0) plan.transition = transitionSegments.join(', ')
   // `activations`/`timelines` start `undefined` only until the loop's first iteration; `compile`
   // already returns `emptyPlan` before `buildPlan` is ever called with zero entries, so the loop
@@ -1103,7 +1276,8 @@ function memberFor(entry: Entry): SequenceMember {
     duration: spec.duration,
     cascadeDelay: cascadeValue(authored, preset, primitive.parameters, 'delay'),
     cascadeDuration: cascadeValue(authored, preset, primitive.parameters, 'duration'),
-    repeat: spec.repeat,
+    repeat: spec.repeat ?? (primitive.renderer === 'css-keyframes' && preset.phase === 'idle' ? 'infinite' : undefined),
+    repeatDelay: spec.repeatDelay,
     // A `css-keyframes` segment is always positionable — it compiles to an `animation-delay` and
     // the browser honours it. A JavaScript-rendered one is positionable only if it declares the
     // parameter, which is the single compile-time signal that it reads a delay at all.

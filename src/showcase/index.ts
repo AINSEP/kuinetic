@@ -10,6 +10,7 @@ import { HOTSPOTS_PRESETS, HOTSPOTS_PRIMITIVE } from './hotspots.js'
 import { SLIDESHOW_PRESETS, SLIDESHOW_PRIMITIVE } from './slideshow.js'
 import { SCROLL_STORY_PRESETS, SCROLL_STORY_PRIMITIVE } from './scroll-story.js'
 import { SLOW_MO_PRESETS, SLOW_MO_PRIMITIVE } from './slow-mo.js'
+import { YOUTUBE_PRESETS, YOUTUBE_PRIMITIVE } from './youtube.js'
 
 /**
  * The showcase module: pre-built presentation widgets — a dialog, an ARIA carousel, image
@@ -32,6 +33,7 @@ export const SHOWCASE_PRIMITIVES: Primitive[] = [
   SLIDESHOW_PRIMITIVE,
   SCROLL_STORY_PRIMITIVE,
   SLOW_MO_PRIMITIVE,
+  YOUTUBE_PRIMITIVE,
 ]
 export const SHOWCASE_PRESETS: Preset[] = [
   ...DEVICE_FRAME_PRESETS,
@@ -41,6 +43,7 @@ export const SHOWCASE_PRESETS: Preset[] = [
   ...SLIDESHOW_PRESETS,
   ...SCROLL_STORY_PRESETS,
   ...SLOW_MO_PRESETS,
+  ...YOUTUBE_PRESETS,
 ]
 
 /**

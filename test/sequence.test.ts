@@ -1,13 +1,13 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it } from 'vitest'
-import { compile } from '../src/core/compile.js'
+import { compile, compileTargets } from '../src/core/compile.js'
 import { createJsEffectPreparer } from '../src/core/js-effect-preparer.js'
 import { createStyleLedger } from '../src/core/owned-styles.js'
 import { parse, splitTopLevel } from '../src/core/parse.js'
 import { collectingReporter } from '../src/core/reporter.js'
 import { Registry } from '../src/core/registry.js'
 import { createScrollScheduler, createRootResolver } from '../src/core/scroll-scheduler.js'
-import { parsePosition, resolveSequence } from '../src/core/sequence.js'
+import { parsePosition, resolveSequence, startsAfter } from '../src/core/sequence.js'
 import type { SequenceMember } from '../src/core/sequence.js'
 import { detect } from '../src/core/capabilities.js'
 import { inertInstance } from '../src/core/types.js'
@@ -280,6 +280,12 @@ describe('resolveSequence — refusals leave the effect where it would have been
 })
 
 describe('resolveSequence — scroll-driven timelines', () => {
+  it('suggests percentage ranges for a scroll progress timeline', () => {
+    const warnings: string[] = []
+    resolveSequence([member({ duration: '300ms' }), member({ at: 'after' })], 'scroll', (warning) => warnings.push(warning))
+    expect(warnings).toEqual([expect.stringContaining("timeline:scroll range:'0% 100%'")])
+  })
+
   it('warns once that a progress timeline ignores the compiled delay', () => {
     const warnings: string[] = []
     const members = [
@@ -289,7 +295,7 @@ describe('resolveSequence — scroll-driven timelines', () => {
     ]
     const steps = resolveSequence(members, 'view', (m) => warnings.push(m))
     expect(warnings).toHaveLength(1)
-    expect(warnings[0]).toContain('data-kui-timeline')
+    expect(warnings[0]).toContain("range:'entry 0% cover 60%'")
     // Warned, not dropped: a browser without scroll-driven animations degrades the element to a
     // clock, where this delay is once again exactly right.
     expect(steps[1]!.sequenced).toBe(true)
@@ -404,6 +410,29 @@ describe('at: — anchors', () => {
     expect(delayOf(source, 2)).toContain(
       'var(--kui-reveal-delay, 0ms) + 600ms - 200ms + 400ms + 50ms',
     )
+  })
+})
+
+describe('at:after with repeat-delay', () => {
+  it('includes only the gaps between plays in both forms of the finish time', () => {
+    const { steps, warnings } = resolve([
+      member({ duration: '600ms', delay: '75ms', repeat: '3', repeatDelay: 400 }),
+      member({ at: 'after' }),
+    ])
+    expect(warnings).toEqual([])
+    expect(steps[1]!.delayMs).toBe(2675)
+    expect(steps[1]!.delayExpr).toContain('75ms + 600ms * 3 + 800ms')
+    const source = 'tween x:100 600ms 75ms repeat:3 repeat-delay:400ms yoyo:true, blur-in at:after'
+    expect(delayOf(source, 1)).toContain('75ms + 600ms * 3 + 800ms')
+  })
+
+  it.each([false, 'reduced'] as const)('drops the gap before sequencing when support is %s', (support) => {
+    const source = 'tween x:100 600ms repeat:3 repeat-delay:400ms, blur-in at:after'
+    const { targets, warnings } = compileTargets(parse(source), registry, 'time', support)
+    expect(targets[0]!.plan.repeatDelays).toBeUndefined()
+    expect(targets[0]!.plan.declarations).toEqual(run(source.replace(' repeat-delay:400ms', '')).declarations)
+    if (support === false) expect(warnings.join()).toContain('required animation timing support')
+    else expect(warnings).toEqual([])
   })
 })
 
@@ -721,5 +750,38 @@ describe('at: — refusals name the effect and leave it where it was', () => {
     expect(run('not-an-effect, fade-up at:-200ms').warnings.join()).toContain(
       'first effect in the list',
     )
+  })
+})
+
+describe('proving disjoint clock windows', () => {
+  it.each([
+    [undefined, '50ms'],
+    ['50ms', undefined],
+  ])('cannot prove a handoff between inherited and explicit stagger (%s, %s)', (firstStagger, secondStagger) => {
+    const first = member({ duration: '300ms' })
+    const { steps } = resolve([first, member({ at: 'after' })])
+    expect(startsAfter({ member: first, step: steps[0]!, stagger: firstStagger },
+      { step: steps[1]!, stagger: secondStagger })).toBe(false)
+  })
+
+  it.each([
+    ['after', true],
+    ['+150ms', true],
+    ['-1ms', false],
+    ['with+750ms', false],
+  ])('uses symbolic duration rather than the 600ms fallback at:%s', (at, expected) => {
+    const earlier = member({ cascadeDuration: '600ms', repeat: '3', repeatDelay: 80 })
+    const { steps } = resolve([earlier, member({ at })])
+    expect(startsAfter({ member: earlier, step: steps[0]! }, { step: steps[1]! })).toBe(expected)
+  })
+
+  it('proves touching after repeat holds, only when stagger cannot shorten the boundary', () => {
+    const first = member({ duration: '300ms', repeat: '2', repeatDelay: 50 })
+    const { steps } = resolve([first, member({ at: 'after', repeat: 'infinite' })])
+    expect(steps[1]!.delayExpr).toContain('300ms * 2 + 50ms')
+    const earlier = { member: first, step: steps[0]!, stagger: '110ms' }
+    expect(startsAfter(earlier, { step: steps[1]!, stagger: '180ms' })).toBe(true)
+    expect(startsAfter(earlier, { step: steps[1]!, stagger: '60ms' })).toBe(false)
+    expect(startsAfter(earlier, { step: steps[1]!, stagger: 'var(--gap)' })).toBe(false)
   })
 })

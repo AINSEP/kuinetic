@@ -52,9 +52,7 @@ export function elementStaggerKeys(parsed: ParsedValue): StaggerGroupKeys | unde
 
 /**
  * One `target:` group's effective stagger keys: its own scoped hoists (from `CompiledTarget.hoists`)
- * override the host's element-wide keys per key, not per attribute (D-B.3) — the same "each key
- * decided on its own" rule `resolveStaggerConfigFrom` already applies to the two *attributes*,
- * extended to the two *scopes* a `target:` group adds.
+ * override the host's element-wide keys per key, not per group (D-B.3).
  *
  * @param scoped - The group's own hoisted keys (`CompiledTarget.hoists`), or `undefined` when the
  *   targeted segment hoisted none of its own.
@@ -75,7 +73,7 @@ export function staggerKeysFor(
  * host fans out to every member, rather than each member binding its own gate. `cascade:`,
  * `spread:` and `order:` all imply it — any key that only makes sense read across the whole group
  * at once. `cols:`/`along:` alone do not: a column count or an axis is meaningless without an
- * ordering to apply it to (see `stagger-config.ts`'s own `along:`-without-`cols:` warning for the
+ * ordering to apply it to (see `stagger.ts`'s own `along:`-without-`cols:` warning for the
  * same asymmetry the other way), so neither one by itself is a request for a shared binding.
  *
  * @param keys - A group's effective keys, from {@link staggerKeysFor}.

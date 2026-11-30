@@ -108,6 +108,31 @@ describe('compile — parallax-scale/parallax-rotate "from"', () => {
     expect(plan.vars['--kui-from-angle']).toBe('45deg')
     expect(plan.vars['--kui-to-angle']).toBe('-30deg')
   })
+
+  it.each([
+    ['parallax-scale', 'scale', '1.06', '1.2', '2'],
+    ['parallax-rotate', 'angle', '0deg', '12deg', '6deg'],
+  // eslint-disable-next-line max-params -- one test.each row, five columns
+  ])('uses to: as the canonical endpoint for %s', (name, alias, value, fallback, other) => {
+    const property = `--kui-to-${alias}`
+    expect(registry.resolve(name)!.primitive.parameters.to!.default).toBe(fallback)
+    expect(run(name, 'view').vars).toEqual({})
+    expect(run(`${name} to:${value}`, 'view').vars[property]).toBe(value)
+    expect(run(`${name} ${alias}:${value}`, 'view').vars[property]).toBe(value)
+    expect(run(`${name} ${alias}:${value} to:${value}`, 'view').warnings).toEqual([])
+
+    for (const params of [`${alias}:${other} to:${value}`, `to:${value} ${alias}:${other}`]) {
+      const plan = run(`${name} ${params}`, 'view')
+      expect(plan.vars[property]).toBe(value)
+      expect(plan.warnings.join()).toContain('to: wins')
+    }
+
+    for (const params of [`${alias}:invalid`, `to:invalid ${alias}:${value}`]) {
+      const plan = run(`${name} ${params}`, 'view')
+      expect(plan.vars).not.toHaveProperty(property)
+      expect(plan.warnings.join()).toContain('parameter "to"')
+    }
+  })
 })
 
 describe('compile — unknown effects', () => {
@@ -458,5 +483,75 @@ describe('compile — viewport gates', () => {
     // a rescan. The consequence worth knowing is that a preset's static, non-keyframe rules still
     // apply to a gated-off segment — a gate turns off the animation, not the effect's styling.
     expect(run('fade-up above:md').fxNames).toEqual(['fade-up'])
+  })
+})
+
+describe('clock-driven composition on one channel', () => {
+  it('checks authored inputs on a registered tween with no variant', () => {
+    const custom = new Registry().registerPrimitive({
+      id: 'static-fade',
+      renderer: 'css-keyframes',
+      channels: ['opacity'],
+      parameters: { alpha: { type: 'number', default: '1', cssProperty: '--custom-alpha' } },
+      supportedTimelines: ['time'],
+      supportedActivations: ['load'],
+      perfClass: 'compositor',
+      reducedMotion: 'shorten',
+    }).registerPresets([
+      { name: 'tween', primitive: 'static-fade' },
+      { name: 'custom-fade', primitive: 'static-fade' },
+    ])
+
+    const plan = compile(parse('tween 200ms alpha:0.25, custom-fade 200ms at:after alpha:0.75'), custom, 'time')
+    expect(plan.fxNames).toEqual(['tween'])
+    expect(plan.vars['--custom-alpha']).toBe('0.25')
+    expect(plan.warnings).toEqual([expect.stringContaining('have disjoint playback but share the keyframe input --custom-alpha')])
+  })
+
+  it('keeps a handoff when an input is JS-only or an unknown tween key', () => {
+    const plan = run('wobble 200ms, tween 200ms at:after rotate:10deg typo:true')
+    expect(plan.keyframeNames).toEqual(['kui-wobble', 'kui-tween-to-rotate'])
+    expect(plan.declarations['animation-fill-mode']).toBe('both, forwards')
+    expect(plan.warnings).toEqual([expect.stringContaining('unknown parameter "typo"')])
+  })
+
+  it('hands off from two earlier tracks when all three share the same inputs', () => {
+    const plan = run('fade-up 100ms, fade-up 100ms at:after, fade-up 100ms at:after')
+    expect(plan.warnings).toEqual([])
+    expect(plan.keyframeNames).toEqual(Array(3).fill('kui-in-up'))
+    expect(plan.declarations['animation-fill-mode']).toBe('both, forwards, forwards')
+  })
+
+  it('rejects disjoint presets when their defaults would still overwrite a shared keyframe input', () => {
+    const plan = run('fade-up 200ms, slide-up 200ms at:after')
+    expect(plan.fxNames).toEqual(['fade-up'])
+    expect(plan.warnings).toEqual([expect.stringContaining('have disjoint playback but share the keyframe input')])
+  })
+
+  it('hands off a property between independently authored keyframe inputs', () => {
+    const plan = run('fade-up 200ms, tween 300ms at:after opacity:0.5')
+    expect(plan.warnings).toEqual([])
+    expect(plan.fxNames).toEqual(['fade-up', 'tween'])
+    expect(plan.declarations['animation-fill-mode']).toBe('both, forwards')
+    expect(plan.declarations['animation-delay']).toContain('var(--kui-reveal-delay, 0ms) + 200ms')
+  })
+
+  it('orders a handoff by its proven timing even when the later effect is listed first', () => {
+    const plan = run('tween 200ms 400ms rotate:10deg, tween-from 200ms 0ms rotate:-160deg')
+    expect(plan.keyframeNames).toEqual(['kui-tween-from-rotate', 'kui-tween-to-rotate'])
+    expect(plan.declarations['animation-fill-mode']).toBe('both, forwards')
+  })
+
+  it('names shared static inputs instead of reporting a false time overlap', () => {
+    const plan = run('fade-up 200ms distance:20px, fade-up 300ms at:after distance:45px')
+    expect(plan.fxNames).toEqual(['fade-up'])
+    expect(plan.warnings.join(' ')).toContain('have disjoint playback but share the keyframe input')
+    expect(plan.warnings.join(' ')).not.toContain('both animate')
+  })
+
+  it('does not grant a time-window exemption to a scroll-driven pin', () => {
+    const plan = compile(parse('tween-from 600ms rotate:-160deg, tween 1s at:after rotate:10deg'), registry, 'pin')
+    expect(plan.fxNames).toEqual(['tween-from'])
+    expect(plan.warnings.join(' ')).toContain('both animate rotate')
   })
 })

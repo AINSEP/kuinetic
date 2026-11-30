@@ -28,7 +28,7 @@ const { groupGateOwner, skipsOwnBinding, bindGroups } = await import('../src/cor
 const registry = catalogRegistry()
 
 function attributes(overrides: Partial<ElementAttributes> = {}): ElementAttributes {
-  return { source: '', on: null, timeline: null, threshold: null, ...overrides }
+  return { source: '', on: null, threshold: null, ...overrides }
 }
 
 /** A live group compiled from a real `data-kui` source, the same recipe `style-plan.test.ts` uses,

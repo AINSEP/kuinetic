@@ -419,6 +419,44 @@ describe('carousel: the whole pipeline', () => {
   const stateOf = (root: ParentNode): (string | null)[] =>
     [...root.querySelectorAll('.slide')].map((s) => s.getAttribute('data-kui-step-state'))
 
+  it('generated arrows and dots use the existing step index', () => {
+    running = startAnimator('<div class="deck" data-kui="carousel target:img controls:auto"><img draggable="true"><img><img></div>')
+    const host = document.querySelector('.deck')!
+    const images = [...host.querySelectorAll('img')]
+    const controls = host.querySelector(':scope > [data-kui-deck-controls]')!
+    const dots = [...controls.querySelectorAll('[data-kui-part="dot"]')]
+    expect(dots).toHaveLength(3)
+    expect(images.map(node => node.getAttribute('draggable'))).toEqual(['false', 'false', 'false'])
+    press(controls.querySelector('[data-kui-part="prev"] svg')!)
+    expect(host.getAttribute('data-kui-step')).toBe('2')
+    expect(dots[2]!.getAttribute('aria-current')).toBe('true')
+    press(dots[1]!)
+    expect(host.getAttribute('data-kui-step')).toBe('1')
+    expect(images[1]!.getAttribute('data-kui-step-state')).toBe('active')
+    running.destroy()
+    running = undefined
+    expect(controls.isConnected).toBe(false)
+    expect(images.map(node => node.getAttribute('draggable'))).toEqual(['true', null, null])
+  })
+
+  it('authored controls and the no-controls fallback remain unchanged', () => {
+    running = startAnimator(`
+      <div id="custom" data-kui="carousel target:img controls:auto next:button jump:#authored-jump"><img><img></div>
+      <button id="authored-next">Next</button><span id="authored-jump">First</span>
+      <div id="fallback" data-kui="carousel"><img><img></div>`)
+    const custom = document.getElementById('custom')!
+    const fallback = document.getElementById('fallback')!
+    const generated = custom.querySelector('[data-kui-deck-controls]')!
+    expect([...generated.querySelectorAll('button')].map(node => node.getAttribute('data-kui-part'))).toEqual(['prev'])
+    press(document.getElementById('authored-next')!)
+    expect(custom.getAttribute('data-kui-step')).toBe('1')
+    press(document.getElementById('authored-jump')!)
+    expect(custom.getAttribute('data-kui-step')).toBe('0')
+    expect(fallback.querySelector('[data-kui-deck-controls]')).toBeNull()
+    press(fallback.firstElementChild!)
+    expect(fallback.getAttribute('data-kui-step')).toBe('1')
+  })
+
   it('keeps working under reduced motion, because the setup is the widget', () => {
     // `jsInputPrimitive` declared `reducedMotion: 'disable'` for the whole family, and `disable` is
     // enforced by the animator refusing to activate at all — so the deferred setup never ran: no

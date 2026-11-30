@@ -124,6 +124,27 @@ describe('Animator — observe: true real DOM-watcher wiring', () => {
     expect(target.getAttribute(ATTR.normalized)).toBe('zoom-in')
   })
 
+  it('recompiles the range when only the inline range changes', async () => {
+    stubSyncFrame()
+    document.body.innerHTML = `<div data-kui="parallax-y timeline:view range:'cover 45% cover 80%'"></div>`
+    const target = document.body.firstElementChild as HTMLElement
+    const animator = new Animator({
+      root: document.body,
+      registry: catalogRegistry(),
+      capabilities: CAPS,
+      binder: fakeBinder(),
+      observe: true,
+    }).start()
+    running.push(animator)
+    expect(target.style.getPropertyValue('animation-range')).toBe('cover 45% cover 80%')
+
+    target.setAttribute(ATTR.source, "parallax-y timeline:view range:'entry 10% cover 90%'")
+    await flushMutations()
+
+    expect(target.style.getPropertyValue('animation-range')).toBe('entry 10% cover 90%')
+    expect(target.style.getPropertyValue('animation-timeline')).toBe('view()')
+  })
+
   it('disconnects the real dom watcher on destroy, so later mutations are ignored', async () => {
     stubSyncFrame()
     document.body.innerHTML = ''
@@ -149,9 +170,7 @@ describe('Animator — observe: true real DOM-watcher wiring', () => {
   })
 
   /**
-   * The stagger half of an attribute edit. `data-kui-stagger` was not in the watcher's
-   * `attributeFilter`, so retargeting a group produced no mutation record at all — and the
-   * `data-kui` half only ever recompiled the one element, which never touches a rank.
+   * Changing `data-kui` must update the group as well as recompile the animated element.
    */
   describe('a retargeted stagger group', () => {
     // Torn down here rather than at the end of each body: an animator left observing `document.body`
@@ -181,18 +200,41 @@ describe('Animator — observe: true real DOM-watcher wiring', () => {
     const ranks = (ul: HTMLElement): string[] =>
       [...ul.children].map((li) => (li as HTMLElement).style.getPropertyValue('--kui-i'))
 
-    it('re-ranks when the longhand attribute is edited', async () => {
-      const { ul } = list('data-kui-stagger="100ms from:start"')
+    it('re-ranks when a group-only declaration is edited', async () => {
+      const { ul } = list('data-kui="cascade:100ms order:start"')
       expect(ranks(ul)).toEqual(['0', '1', '2', '3', '4'])
 
-      ul.setAttribute(ATTR.stagger, 'spread:600ms from:center')
+      ul.setAttribute(ATTR.source, 'spread:600ms order:center')
       await flushMutations()
 
       expect(ranks(ul)).toEqual(['2', '1', '0', '1', '2'])
       expect(ul.style.getPropertyValue('--kui-stagger')).toBe('calc((600ms) / 2)')
+      expect(ul.hasAttribute(ATTR.state)).toBe(false)
     })
 
-    it('re-ranks when the group is declared inside data-kui instead', async () => {
+    it('re-ranks the parent when a nested wrapper gains or loses its own effect', async () => {
+      const { ul } = list('data-kui="cascade:100ms"')
+      const wrapper = ul.children[1]!
+      wrapper.innerHTML = '<span data-kui="fade-up"></span>'
+      wrapper.setAttribute(ATTR.source, 'cascade:90ms')
+      await flushMutations()
+
+      expect(ranks(ul)).toEqual(['0', '', '1', '2', '3'])
+      expect(wrapper.hasAttribute(ATTR.state)).toBe(false)
+
+      wrapper.setAttribute(ATTR.source, 'fade-up cascade:90ms')
+      await flushMutations()
+      expect(ranks(ul)).toEqual(['0', '1', '2', '3', '4'])
+      expect(wrapper.getAttribute(ATTR.state)).toBe('ready')
+
+      wrapper.removeAttribute(ATTR.source)
+      await flushMutations()
+      expect(ranks(ul)).toEqual(['0', '', '1', '2', '3'])
+      expect(wrapper.hasAttribute(ATTR.state)).toBe(false)
+      expect((wrapper as HTMLElement).style.getPropertyValue('--kui-stagger')).toBe('')
+    })
+
+    it('re-ranks when the wrapper is also animated', async () => {
       const { ul } = list('data-kui="fade-up cascade:100ms"')
       expect(ranks(ul)).toEqual(['0', '1', '2', '3', '4'])
 
@@ -203,7 +245,7 @@ describe('Animator — observe: true real DOM-watcher wiring', () => {
     })
 
     it('leaves nothing behind on destroy', async () => {
-      const { animator, ul } = list('data-kui-stagger="100ms from:start"')
+      const { animator, ul } = list('data-kui="cascade:100ms order:start"')
       expect(ul.style.getPropertyValue('--kui-stagger-count')).toBe('5')
 
       animator.destroy()
@@ -247,7 +289,7 @@ describe('Animator — observe: true real DOM-watcher wiring', () => {
       [...ul.children].map((li) => (li as HTMLElement).style.getPropertyValue('--kui-i'))
 
     it('re-ranks the surviving siblings, not just tears the removed one down', async () => {
-      const { ul } = list('data-kui-stagger="100ms from:start"')
+      const { ul } = list('data-kui="cascade:100ms order:start"')
       expect(ranks(ul)).toEqual(['0', '1', '2', '3', '4'])
 
       ul.children[2]!.remove()
@@ -261,7 +303,7 @@ describe('Animator — observe: true real DOM-watcher wiring', () => {
       // Real `MutationObserver` records batch every synchronous removal before the deferred flush
       // runs, so all three of these have already happened by the time `releaseTree` sees any of
       // them — the same batch shape `restageAfterRemoval`'s dedup exists for.
-      const { ul } = list('data-kui-stagger="100ms from:start"', 6)
+      const { ul } = list('data-kui="cascade:100ms order:start"', 6)
       expect(ranks(ul)).toEqual(['0', '1', '2', '3', '4', '5'])
 
       ul.children[1]!.remove()

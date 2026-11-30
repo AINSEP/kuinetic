@@ -1,6 +1,8 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it } from 'vitest'
 import { Animator } from '../src/core/animator.js'
+import { BundleTable } from '../src/core/bundles.js'
+import { parse } from '../src/core/parse.js'
 import { ATTR } from '../src/core/attrs.js'
 import { collectingReporter } from '../src/core/reporter.js'
 import type { CollectingReporter } from '../src/core/reporter.js'
@@ -48,6 +50,26 @@ beforeEach(() => {
 })
 
 describe('data-kui-define — expansion', () => {
+  it('inherits the bundle range and lets a usage override just that range', () => {
+    build(`
+      <template data-kui-define="track" data-kui="parallax-y timeline:'scroll inline --row' range:'96% 100%'"></template>
+      <div id="use" data-kui="track"></div>
+      <div id="override" data-kui="track range:'90% 100%'"></div>
+    `)
+    expect(el().style.getPropertyValue('animation-timeline')).toBe('--row')
+    expect(el().style.getPropertyValue('animation-range')).toBe('96% 100%')
+    expect(el('#override').style.getPropertyValue('animation-timeline')).toBe('--row')
+    expect(el('#override').style.getPropertyValue('animation-range')).toBe('90% 100%')
+  })
+
+  it('overlays repeat-delay per segment, including an explicit zero', () => {
+    document.body.innerHTML = '<template data-kui-define="pulse" data-kui="glow-pulse repeat:3 repeat-delay:150ms"></template>'
+    const bundles = new BundleTable(catalogRegistry())
+    bundles.collect(document.body, collectingReporter())
+    expect(bundles.expand(parse('pulse')).specs[0]!.repeatDelay).toBe(150)
+    expect(bundles.expand(parse('pulse repeat-delay:0ms')).specs[0]!.repeatDelay).toBe(0)
+  })
+
   it('expands a reference into the segments the bundle names', () => {
     build(`
       <template data-kui-define="hero" data-kui="fade-up 2000ms, blur-in 600ms"></template>
@@ -443,7 +465,7 @@ describe('data-kui-define — failure modes', () => {
   it('warns when a local at: flattens the offsets the bundle sets on its own segments', () => {
     build(`
       <template data-kui-define="hero" data-kui="fade-up 800ms, blur-in 600ms at:-200ms"></template>
-      <div id="use" data-kui="hero at:+100ms" data-kui-timeline="time"></div>
+      <div id="use" data-kui="hero at:+100ms timeline:time"></div>
     `)
     expect(warnings()).toContain(
       '"at:+100ms" on "hero" overrides the offsets the bundle sets on its own segments',

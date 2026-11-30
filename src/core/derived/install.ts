@@ -3,11 +3,12 @@ import type { CompiledTarget } from '../compile.js'
 import { resolveGroupConfig } from '../element-config.js'
 import type { ElementConfig } from '../element-config.js'
 import type { StyleLedger } from '../owned-styles.js'
+import type { SplitStage } from '../registry.js'
 import { claimTargetGroupHost, elementStaggerKeys, staggerKeysFor } from '../stagger-keys.js'
 import { indexTargetGroup } from '../stagger.js'
 import { compileUnion, syncAggregate } from './aggregate.js'
 import { markUnmatched, warnNested3d, warnPageScopeCloak } from './diagnostics.js'
-import { bindGroups, groupGateOwner } from './group-gate.js'
+import { bindGroups, bindOneGroup, groupGateOwner } from './group-gate.js'
 import type {
   AnimatorPort,
   DerivedBook,
@@ -61,6 +62,7 @@ function formerHostOf(book: DerivedBook, match: Element): Element | undefined {
 /** One group's identity for a derived fingerprint or a union cache key — see `DerivedInstallContext`
  *  and `LiveTargetGroup`'s own doc comments for the exact format this mirrors. */
 function targetKey(target: CompiledTarget): string {
+  if (target.split) return `split ${target.split}`
   return `${target.scope} ${target.selector}`
 }
 
@@ -98,13 +100,13 @@ function groupConfigFor(
   return config
 }
 
-/** {@link resolveGroups}'s three answers, kept together because every caller needs all three. */
 interface GroupResolution {
   live: LiveTargetGroup[]
   resolved: ResolvedGroup[]
   /** Selectors that matched nothing, in authored order — `resolveGroupMatches` has already warned
    *  each by name; this is only what `markUnmatched` still needs to stamp the host. */
   unmatched: string[]
+  generated: Element[]
 }
 
 /**
@@ -123,15 +125,21 @@ interface GroupResolution {
 function resolveGroups(
   port: AnimatorPort,
   context: DerivedInstallContext,
-  targets: CompiledTarget[],
+  { targets, pieces }: { targets: CompiledTarget[]; pieces: Element[] },
   cache: Map<CompiledTarget, ElementConfig>,
-): GroupResolution {
+): GroupResolution | undefined {
   const live: LiveTargetGroup[] = []
   const resolved: ResolvedGroup[] = []
   const unmatched: string[] = []
-  for (const target of targets) {
-    if (target.selector === '') continue
-    const matches = port.resolveGroupMatches(context.host, target)
+  const mounted = new Map(targets.flatMap((target) => target.mountTargets
+    ? [[target, target.mountTargets(context.host, (message) => port.reporter.warn(message, context.host))] as const]
+    : []))
+  // Invalid values have already been reported. An SVG with only rejected plots needs no install.
+  if (targets.every((target) => mounted.get(target)?.length === 0)) return undefined
+  for (const target of targets.filter((group) => group.split ? pieces.length > 0 : group.selector !== '')) {
+    const marks = mounted.get(target)
+    if (marks?.length === 0) continue
+    const matches = marks ?? (target.split ? pieces : port.resolveGroupMatches(context.host, target))
     if (matches.length === 0) unmatched.push(target.selector)
     resolved.push({ target, matches })
     live.push({
@@ -141,7 +149,7 @@ function resolveGroups(
       members: [],
     })
   }
-  return { live, resolved, unmatched }
+  return { live, resolved, unmatched, generated: [...mounted.values()].flat() }
 }
 
 /** `InstallRequest` → `DerivedInstallContext` — the host's own install identity, kept for every
@@ -201,6 +209,8 @@ interface FinalizeInput {
   resolved: ResolvedGroup[]
   unmatched: string[]
   suspects: string[] | undefined
+  restoreSplit: (() => void) | undefined
+  generated: Element[]
 }
 
 /**
@@ -222,6 +232,9 @@ function finalizeInstall(port: AnimatorPort, context: DerivedInstallContext, inp
   registerCleanup(port, host, claimTargetGroupHost(host))
   restageTargets(port, host)
   bindGroups(port, host)
+  // Restore the authored nodes only after the pieces and the group's host binding are released.
+  if (input.restoreSplit) registerCleanup(port, host, input.restoreSplit)
+  if (input.generated.length) registerCleanup(port, host, () => input.generated.forEach((el) => el.remove()))
   for (const [match, targets] of input.claims) {
     warnNested3d(port, host, match, installedTargetFor(port, context, targets))
   }
@@ -249,14 +262,21 @@ function finalizeInstall(port: AnimatorPort, context: DerivedInstallContext, inp
  */
 export function installWithTargets(port: AnimatorPort, request: InstallRequest): void {
   const context = buildContext(request)
+  const { host } = context
+  const { targets } = request.document
+  const group = targets.find((target) => target.split)
+  const stage = makeSplitStage(port, host, group)
+
   const cache = new Map<CompiledTarget, ElementConfig>()
-  const { live, resolved, unmatched } = resolveGroups(port, context, request.document.targets, cache)
+  const groups = resolveGroups(port, context, { targets, pieces: stage.cells }, cache)
+  if (!groups) return
+  const { live, resolved, unmatched, generated } = groups
   port.book.contexts.set(context.host, context)
   port.book.groups.set(context.host, live)
 
   const claims = claimMatches(port, context.host, resolved)
-  const own = request.document.targets.find((target) => target.selector === '')
-  if (!own && claims.size === 0) {
+  const own = targets.find((target) => target.selector === '' && !target.split)
+  if (!own && claims.size === 0 && !stage.onReady) {
     context.host.setAttribute(ATTR.state, 'failed')
     markUnmatched(context.host, [...unmatched, ...(request.document.suspectSelectors ?? [])])
     return
@@ -264,7 +284,47 @@ export function installWithTargets(port: AnimatorPort, request: InstallRequest):
 
   installDerivedMatches(port, context, claims, cache)
   installHostGroup(port, request, own)
-  finalizeInstall(port, context, { claims, resolved, unmatched, suspects: request.document.suspectSelectors })
+  finalizeInstall(port, context, { claims, resolved, unmatched, suspects: request.document.suspectSelectors, restoreSplit: stage.restore, generated })
+  if (stage.onReady) {
+    const state = port.stateOf(host)!
+    if (!own && claims.size === 0) port.writeStatus(host, state, 'pending')
+    armSplitGroup(port, context, { stage, target: group!, cache })
+  }
+}
+
+function makeSplitStage(port: AnimatorPort, host: Element, group: CompiledTarget | undefined): SplitStage {
+  if (!group?.split) return { cells: [] }
+  const install = port.registry.getSplitProvider(group.split)
+  if (!install) {
+    port.reporter.warn(`split:${group.split} is unavailable — no split provider is registered`, host)
+    return { cells: [] }
+  }
+  return install(host, group, port.reporter) ?? { cells: [] }
+}
+
+function armSplitGroup(
+  port: AnimatorPort,
+  context: DerivedInstallContext,
+  { stage, target, cache }: { stage: SplitStage; target: CompiledTarget; cache: Map<CompiledTarget, ElementConfig> },
+): void {
+  const { host } = context
+  const root = host.getRootNode()
+  const state = port.stateOf(host)
+  stage.onReady?.((cells) => {
+    if (port.stateOf(host) !== state || host.getRootNode() !== root) return
+    const group: LiveTargetGroup = {
+      target,
+      config: groupConfigFor(port, context, target, cache),
+      gateOwner: groupGateOwner(port, context, target),
+      members: [],
+    }
+    port.book.groups.get(host)!.push(group)
+    const claims = claimMatches(port, host, [{ target, matches: cells }])
+    installDerivedMatches(port, context, claims, cache)
+    restageTargets(port, host)
+    if (group.gateOwner === host) bindOneGroup(port, host, group)
+    syncAggregate(port, host)
+  })
 }
 
 /** Unlink a derived match from its host's bookkeeping, recording the host it came from first (see
@@ -314,7 +374,7 @@ export function releaseDerived(port: AnimatorPort, el: Element): void {
     releaseMatch(port, host, el)
     return
   }
-  if (port.book.derived.has(el)) releaseHost(port, el)
+  if (port.book.derived.has(el) || port.book.cleanups.has(el)) releaseHost(port, el)
 }
 
 /**
@@ -541,14 +601,20 @@ export function restageTargets(port: AnimatorPort, host: Element): void {
   const hostState = port.stateOf(host)
   if (!context || !live || !hostState) return
   const elementWide = elementStaggerKeys(context.parsed)
-  const styleOf = (el: Element): StyleLedger =>
-    el === host ? hostState.ledgers.style(host) : port.stateOf(el)!.ledgers.style(el)
   for (const group of live) {
     if (group.members.length === 0) continue
+    // Text layers and sibling tile stages both carry the timing for their own generated pieces.
+    const splitLayer = group.target.split
+      ? group.members[0]!.closest(`[${ATTR.part}="split"]`) ?? undefined
+      : undefined
+    const styleOf = (el: Element): StyleLedger =>
+      el === host || el === splitLayer ? hostState.ledgers.style(el) : port.stateOf(el)!.ledgers.style(el)
+    if (splitLayer) styleOf(splitLayer).set('--kui-stagger', '0ms')
     indexTargetGroup({
       host,
       matches: group.members,
       styleOf,
+      splitLayer,
       keys: staggerKeysFor(group.target.hoists, elementWide),
       reporter: port.reporter,
     })

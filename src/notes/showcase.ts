@@ -1,17 +1,22 @@
 import type { ParamNotes } from '../core/describe.js'
 
+const DECK_CONTROLS_NOTE = 'Which buttons to add: dots, arrows, both (auto), thumbnails, pause only, or none.'
+
 /**
  * `showcase/*` (compare, device-frame, hotspots, lightbox, scroll-story, slideshow, slow-mo) and
  * the step decks in `effects/carousel/*` and `effects/step-index.ts` (spatial-ring, spatial-stack,
  * step-progress).
  */
 export const SHOWCASE_NOTES: ParamNotes = {
+  'spatial-ring.controls': DECK_CONTROLS_NOTE,
+  'spatial-ring.copies': 'How many sets of the direct images to lay out around a full ring in the screen plane.',
   'spatial-ring.shape': 'Places cards on the usual ring, an outward vertical helix or a sphere.',
   'spatial-ring.drag-axis': 'Lets a drag also tumble a sphere vertically when set to both.',
   'spatial-ring.rise': 'The vertical distance between neighboring cards when shape is helix.',
   'spatial-ring.distance': 'How much scrolling moves the deck through one full cycle on a scroll timeline.',
   'spatial-ring.speed': 'Publishes signed movement speed in pixels per second when true.',
   'spatial-stack.distance': 'How much scrolling moves the deck through one full cycle on a scroll timeline.',
+  'spatial-stack.controls': DECK_CONTROLS_NOTE,
   'spatial-stack.speed': 'Publishes signed movement speed in pixels per second when true.',
   'spatial-row.copies': 'Adds inert image copies to fill a short row when set to auto.',
   'spatial-row.release': 'Lets a dragged row coast freely instead of snapping when set to free.',
@@ -51,6 +56,9 @@ export const SHOWCASE_NOTES: ParamNotes = {
     why: 'How rounded the corners of the screen inside the device are.',
     whenOmitted: 'The screen follows the outer corners, less the bezel, and is always at least a little rounded.',
   },
+
+  'youtube.id': { why: 'The 11-character YouTube video ID, not the whole link.', required: true },
+  'youtube.title': 'The video name read by screen readers on the poster, play button and player.',
 
   'hotspots.target': {
     why: 'Which elements are the notes, one marker each.',
@@ -196,7 +204,10 @@ export const SHOWCASE_NOTES: ParamNotes = {
   'spatial-ring.axis': 'Whether the ring turns like a carousel (y), or like a drum with the next card waiting at the top (x).',
 
   'spatial-stack.grab': 'Whether people can drag the stack with a finger or mouse.',
-  'spatial-stack.travel': 'How many pixels of dragging move the stack by one card.',
+  'spatial-stack.travel': {
+    why: 'Pointer pixels per card. With leave:swipe, auto uses the magnitude of a pixel leave-x of at least 1px.',
+    whenOmitted: '220 pixels per card, also used if auto cannot resolve.',
+  },
   'spatial-stack.target': {
     why: 'Which elements are the cards.',
     whenOmitted: 'Uses its direct children.',
@@ -242,6 +253,7 @@ export const SHOWCASE_NOTES: ParamNotes = {
   'spatial-stack.shrink': 'How much smaller each card behind gets, per place back.',
   'spatial-stack.blur': 'How much blurrier each card behind gets, per place back.',
   'spatial-stack.fade': 'How much fainter each card behind gets, per place back.',
+  'spatial-stack.pile': 'Use flat to zero out shift, rise, shrink, blur and fade unless you set them explicitly.',
   'spatial-stack.depth': 'How many cards show behind the front one; the rest wait hidden.',
   'spatial-stack.leave': 'Use swipe for a sideways exit that advances one card when dragged either way.',
   'spatial-stack.leave-x': 'How far the leaving card moves sideways, multiplied by the swipe direction.',
@@ -253,6 +265,7 @@ export const SHOWCASE_NOTES: ParamNotes = {
   'spatial-stack.rest-rotate': 'Alternate resting card angles by stable card index using this angle.',
 
   'step-progress.duration': 'Passed to your slide styles; autoplay also waits this long after someone moves it.',
+  'step-progress.controls': DECK_CONTROLS_NOTE,
   'step-progress.delay': 'Passed to your slide styles to use as a start wait; the library adds no pause itself.',
   'step-progress.ease': 'Passed to your slide styles to use as their speed curve.',
   'step-progress.steps': {
@@ -301,7 +314,7 @@ export const SHOWCASE_NOTES: ParamNotes = {
 }
 
 const STACK_ONLY_PARAMS = new Set([
-  'travel', 'shift', 'rise', 'shrink', 'blur', 'fade', 'depth',
+  'travel', 'pile', 'shift', 'rise', 'shrink', 'blur', 'fade', 'depth',
   'leave', 'leave-x', 'leave-rotate', 'leave-fade', 'rest-rotate',
 ])
 

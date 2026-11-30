@@ -1,7 +1,7 @@
 import type { EffectSpec, Renderer, Timeline } from './types.js'
 
 /**
- * `repeat:` and `yoyo:` — how many times one segment plays, and whether it alternates.
+ * Per-segment playback count, direction, and delay between plays.
  *
  * ## Why these two words
  *
@@ -52,6 +52,7 @@ const INFINITE = 'infinite'
  * `sequence.ts`'s `AT_OFFSET` — `\d+\.?\d*` lets `1.2.3.4.5` backtrack super-linearly.
  */
 const COUNT_RE = /^(?:\d+(?:\.\d+)?|\.\d+)$/
+const GAP_RE = /^(\d+(?:\.\d+)?|\.\d+)(ms|s)$/
 
 /**
  * Timelines whose progress comes from scroll position, where "how many times" is not a question a
@@ -60,9 +61,9 @@ const COUNT_RE = /^(?:\d+(?:\.\d+)?|\.\d+)$/
  */
 const PROGRESS_DRIVEN: ReadonlySet<Timeline> = new Set<Timeline>(['view', 'scroll', 'pin'])
 
-export type PlaybackKey = 'repeat' | 'yoyo'
+export type PlaybackKey = 'repeat' | 'repeat-delay' | 'yoyo'
 
-const PLAYBACK_KEYS: ReadonlySet<string> = new Set<PlaybackKey>(['repeat', 'yoyo'])
+const PLAYBACK_KEYS: ReadonlySet<string> = new Set<PlaybackKey>(['repeat', 'repeat-delay', 'yoyo'])
 
 /**
  * Whether a `key:value` key is one this module owns, so `parse.ts` can dispatch with one lookup
@@ -82,9 +83,9 @@ export interface PlaybackContext {
 }
 
 /**
- * Validate and lift one `repeat:`/`yoyo:` token onto the spec being built.
+ * Validate and lift one playback token onto the spec being built.
  *
- * Validated here, at parse time, for the reason `rm:` is: both are closed value sets with no
+ * Validated here, at parse time, for the reason `rm:` is: they are closed value sets with no
  * expression forms, so there is nothing a later stage could know that this one does not, and the
  * author is owed the diagnostic next to every other grammar diagnostic. The *timeline*-dependent
  * refusals are the opposite case and live in {@link resolvePlayback}, which runs where the
@@ -103,10 +104,16 @@ export function applyPlayback(
   value: string,
   context: PlaybackContext,
 ): void {
-  if (spec[key] !== undefined) {
+  const field = key === 'repeat-delay' ? 'repeatDelay' : key
+  if (spec[field] !== undefined) {
     context.warn(`duplicate parameter "${key}" in "${context.segment}"`)
   }
-  if (key === 'yoyo') applyYoyo(spec, value, context)
+  if (key === 'repeat-delay') {
+    const match = GAP_RE.exec(value)
+    const ms = Number(match?.[1]) * (match?.[2] === 's' ? 1000 : 1)
+    if (Number.isFinite(ms)) spec.repeatDelay = ms
+    else context.warn(`"repeat-delay:${value}" in "${context.segment}" needs a nonnegative literal time in ms or s`)
+  } else if (key === 'yoyo') applyYoyo(spec, value, context)
   else applyRepeat(spec, value, context)
 }
 
@@ -373,8 +380,9 @@ export function directionValue(yoyo: boolean | undefined): string {
  * @complexity O(n) time in the expression's length; O(1) space.
  * @overallScore 100
  */
-export function playbackExpression(duration: string, repeat: string | undefined): string {
+export function playbackExpression(duration: string, repeat: string | undefined, gap?: number): string {
   const count = repeatCount(repeat)
   if (count === undefined || count === 1) return duration
-  return `${duration} * ${count}`
+  const holds = gap ? ` + ${gap * (count - 1)}ms` : ''
+  return `${duration} * ${count}${holds}`
 }

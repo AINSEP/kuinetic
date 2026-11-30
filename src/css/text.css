@@ -433,7 +433,7 @@
   /* --- marquee / marquee-scroll-linked ---
    * The seamless loop needs two copies of the track content side by side; that duplication is
    * the author's, in HTML, same as any other marquee implementation — this is the keyframe only.
-   * `marquee-scroll-linked` is the same primitive with `data-kui-timeline="scroll"` authored,
+   * `marquee-scroll-linked` is the same primitive with `timeline:scroll` authored,
    * which the compiler swaps to `animation-timeline: scroll()` automatically. The base layout is
    * shared by both preset names — `[data-kui-fx~=X]` only matches the exact token `X`, so a
    * selector naming just `marquee` never matched an element authored `marquee-scroll-linked`,

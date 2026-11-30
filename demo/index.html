@@ -16,7 +16,7 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>kUInetic CSS3 Animations</title>
-<meta name="description" content="Declarative web animation compiled from HTML attributes into real CSS keyframes and native scroll-driven timelines. 315 named effects from 48 primitive families. CSS where CSS can do it, JavaScript where it can't." />
+<meta name="description" content="Declarative web animation compiled from HTML attributes into real CSS keyframes and native scroll-driven timelines. 316 named effects from 49 primitive families. CSS where CSS can do it, JavaScript where it can't." />
 <script>
   ;(function () {
     var KEY = 'kuinetic-showcase-theme'
@@ -317,7 +317,7 @@
     --kui-bar-gap: 5px;
   }
   .kui-nav-toggle:hover, .kui-nav-toggle[aria-expanded='true'] { opacity: 0.7; }
-  .kui-nav-toggle .kui-bar {
+  .kui-nav-toggle :is(.kui-bar, [data-kui-part='bar']) {
     width: 15px; height: 2px; border-radius: 1px;
     background: currentColor; flex: none;
   }
@@ -2135,11 +2135,7 @@
       aria-label="Toggle navigation menu"
       aria-expanded="false"
       data-nav-hamburger
-    >
-      <span class="kui-bar"></span>
-      <span class="kui-bar"></span>
-      <span class="kui-bar"></span>
-    </button>
+    ></button>
   </header>
 
   <main id="top">
@@ -3011,7 +3007,7 @@
                   <circle class="meter-value" cx="50" cy="50" r="43" stroke-width="7" transform="rotate(-90 50 50)" style="--kui-path-length: 270" data-kui="donut-sweep 2400ms repeat:infinite yoyo:true" />
                 </svg>
                 <span class="slice-stack">
-                  <span class="slice-num" data-kui="count-up 1600ms to:315, tween-from y:30px scale:0.9 900ms spring on:enter">0</span>
+                  <span class="slice-num" data-kui="count-up 1600ms to:316, tween-from y:30px scale:0.9 900ms spring on:enter">0</span>
                   <span class="slice-num-note">effects</span>
                 </span>
               </span>
@@ -3141,7 +3137,7 @@
           <!-- Scroll reveal & parallax. Alive while the page scrolls. -->
           <a class="slice slice--tall" href="./scroll.html">
             <span class="slice-media">
-              <img src="./assets/retro-future/retro-03.jpg" alt="A model in a white helmet with a coral visor and a white coat against a red geometric wall" loading="lazy" data-kui="parallax-scale from:1 scale:1.22 timeline:view" />
+              <img src="./assets/retro-future/retro-03.jpg" alt="A model in a white helmet with a coral visor and a white coat against a red geometric wall" loading="lazy" data-kui="parallax-scale from:1 to:1.22 timeline:view" />
             </span>
             <span class="slice-body">
               <span class="slice-cat">Scroll reveal &amp; parallax <b>12</b></span>

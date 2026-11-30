@@ -9,6 +9,50 @@
  * `src/css/*.css` would (see D2 in the showcase plan).
  */
 @layer kui.effects {
+  [data-kui-fx~='youtube'] {
+    position: relative;
+    aspect-ratio: 16 / 9;
+    overflow: clip;
+    cursor: pointer;
+    background: #000;
+    flex: none;
+  }
+  [data-kui-fx~='youtube'] > :is(.kui-youtube-poster, .kui-youtube-player) {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+  [data-kui-fx~='youtube'] > .kui-youtube-poster { object-fit: cover; }
+  [data-kui-fx~='youtube'] > .kui-youtube-player { border: 0; }
+  [data-kui-fx~='youtube'] > .kui-youtube-play {
+    position: absolute;
+    inset: 0;
+    margin: auto;
+    width: 68px;
+    height: 48px;
+    border: 0;
+    background: none;
+    padding: 0;
+    cursor: pointer;
+    transition: scale 220ms ease-out;
+  }
+  [data-kui-fx~='youtube'] > .kui-youtube-play rect { fill: #f00; transition: fill 180ms ease; }
+  [data-kui-fx~='youtube']:hover > .kui-youtube-play rect,
+  [data-kui-fx~='youtube'] > .kui-youtube-play:focus-visible rect { fill: #ff1a1a; }
+  [data-kui-fx~='youtube'] > .kui-youtube-play path { fill: #fff; }
+  [data-kui-fx~='youtube'] > .kui-youtube-play:focus-visible {
+    outline: 2px solid var(--accent, Highlight);
+    outline-offset: 3px;
+    border-radius: 8px;
+    scale: 1.08;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    [data-kui-fx~='youtube'] > .kui-youtube-play:hover { scale: 1.08; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    [data-kui-fx~='youtube'] > .kui-youtube-play { transition: none; }
+  }
+
   .kui-slowmo-toggle {
     display: inline-block;
     margin-block-end: 0.75rem;

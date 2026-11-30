@@ -194,7 +194,6 @@
     position: relative; width: 100%; height: 64px; border-radius: 8px; border: 1px solid var(--border);
     overflow: hidden; cursor: pointer; display: grid; place-items: center; color: var(--muted); font-size: 0.8rem;
   }
-  .ripple-dot { position: absolute; width: 12px; height: 12px; }
 
   /* --- badge / count / heart / confetti --- */
   .badge {
@@ -207,25 +206,12 @@
      + `tabindex` + the keydown handler in the demo-glue script keep it keyboard operable without that. */
   .heart-btn { display: inline-block; font-size: 1.9rem; cursor: pointer; line-height: 1; }
   .heart-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
-  /* `confetti-burst`'s own keyframe (`kui-confetti-burst`, feedback.css) opens at `scale: 0.6;
-     opacity: 0` — a "burst into existence" effect, the same "hidden until played" shape as
-     `kui-ripple` and `kui-toast-slide-in` just above in that file. An `on:click`-activated effect
-     sits paused at that from-frame until fired (see `style-plan.ts`'s `deferred` gate), so putting
-     `on:click` directly on the dot (as this markup used to) left the *entire clickable target* at
-     `opacity: 0` until someone found and clicked an invisible 30px circle — indistinguishable from
-     the effect never firing at all. `heart-burst`'s keyframe never touches opacity, which is why
-     the identical `on:click`-on-the-target pattern works fine one card over. Same fix this page
-     already uses for `ripple`: a real, always-visible trigger button plays the effect on a
-     separate `on:manual` target via `kui.play()` in the script below, instead of the effect gating
-     its own click. `.confetti-trigger` is that always-visible surface; `.confetti-dot` is the
-     effect target nested inside it, sized/positioned to fill it. */
   .confetti-trigger {
     position: relative; display: inline-flex; align-items: center; justify-content: center;
     width: 34px; height: 34px; padding: 0; border-radius: 50%;
     border: 1px solid var(--border); background: var(--surface); cursor: pointer;
   }
   .confetti-trigger:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-  .confetti-dot { position: absolute; inset: 3px; border-radius: 50%; }
 
   /* --- copy confirm --- */
   .copy-row { position: relative; display: flex; align-items: center; gap: 0.6rem; }
@@ -254,7 +240,7 @@
   .ambient-stage svg { width: 84px; height: 84px; overflow: visible; }
   .ambient-stage svg.is-wide { width: 70%; height: auto; }
   .draw-path { fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
-  .fill-outline { fill: none; stroke: currentColor; stroke-width: 2.5; stroke-linejoin: round; }
+  .fill-toggle [data-kui-part='outline'] { stroke: currentColor; stroke-width: 2.5; stroke-linejoin: round; }
   .fill-solid { fill: currentColor; }
   .morph-shape { fill: currentColor; }
   .logo-parts { display: flex; gap: 0.6rem; }
@@ -268,10 +254,10 @@
     display: grid; place-items: center;
   }
   /* plus-to-minus crosses its two bars, so they share one grid cell. */
-  .mini-toggle .kui-bar { grid-area: 1 / 1; width: 22px; height: 3px; border-radius: 2px; background: currentColor; }
+  .mini-toggle :is(.kui-bar, [data-kui-part='bar']) { grid-area: 1 / 1; width: 22px; height: 3px; border-radius: 2px; background: currentColor; }
   /* play-to-pause rests as two upright bars side by side; each moves half the 4px gap to close it. */
   .mini-toggle.is-play { display: flex; align-items: center; justify-content: center; gap: 4px; --kui-bar-gap: 2px; }
-  .mini-toggle.is-play .kui-bar { width: 9px; height: 22px; border-radius: 1px; }
+  .mini-toggle.is-play :is(.kui-bar, [data-kui-part='bar']) { width: 9px; height: 22px; border-radius: 1px; }
   .mini-toggle:focus-visible { outline: 2px solid var(--fg); outline-offset: 3px; }
 
   /* Same pause control text.html and reveals.html use. */
@@ -307,11 +293,7 @@
       aria-label="Toggle navigation menu"
       aria-expanded="false"
       data-nav-hamburger
-    >
-      <span class="kui-bar"></span>
-      <span class="kui-bar"></span>
-      <span class="kui-bar"></span>
-    </button>
+    ></button>
   </header>
 
   <main id="top">
@@ -603,13 +585,12 @@
             <figure class="demo-card tone-b" data-show-code>
               <div class="feedback-body">
                 <div class="feedback-stage">
-                  <div class="ripple-surface">
+                  <div class="ripple-surface" data-kui="ripple origin:pointer">
                     click for ripple
-                    <div class="ripple-dot" data-kui="ripple on:manual" id="ripple-dot"></div>
                   </div>
                 </div>
               </div>
-              <figcaption>data-kui="ripple"</figcaption>
+              <figcaption>data-kui="ripple origin:pointer"</figcaption>
             </figure>
 
             <figure class="demo-card tone-a" data-show-code>
@@ -644,12 +625,10 @@
             <figure class="demo-card tone-b" data-show-code>
               <div class="feedback-body">
                 <div class="feedback-stage">
-                  <button type="button" class="confetti-trigger" id="btn-confetti" aria-label="Celebrate">
-                    <span class="confetti-dot" id="confetti-dot" data-kui="confetti-burst on:manual" aria-hidden="true"></span>
-                  </button>
+                  <button type="button" class="confetti-trigger" data-kui="confetti-burst origin:center" aria-label="Celebrate"></button>
                 </div>
               </div>
-              <figcaption>data-kui="confetti-burst"</figcaption>
+              <figcaption>data-kui="confetti-burst origin:center"</figcaption>
             </figure>
 
             <figure class="demo-card tone-a" data-show-code>
@@ -750,20 +729,18 @@
             <figure class="demo-card tone-b" data-show-code>
               <button type="button" class="ambient-stage icon-stage fill-toggle" aria-pressed="false" aria-label="Like">
                 <svg viewBox="0 0 64 60" aria-hidden="true">
-                  <path class="fill-outline" d="M32,54 C12,40 4,28 4,17 C4,7 12,2 20,6 C26,9 30,13 32,18 C34,13 38,9 44,6 C52,2 60,7 60,17 C60,28 52,40 32,54 Z" />
-                  <path class="fill-solid" d="M32,54 C12,40 4,28 4,17 C4,7 12,2 20,6 C26,9 30,13 32,18 C34,13 38,9 44,6 C52,2 60,7 60,17 C60,28 52,40 32,54 Z" data-kui="heart-fill on:manual" />
+                  <path class="fill-solid" d="M32,54 C12,40 4,28 4,17 C4,7 12,2 20,6 C26,9 30,13 32,18 C34,13 38,9 44,6 C52,2 60,7 60,17 C60,28 52,40 32,54 Z" data-kui="heart-fill outline:true on:manual" />
                 </svg>
               </button>
-              <figcaption>data-kui="heart-fill"</figcaption>
+              <figcaption>data-kui="heart-fill outline:true on:manual"</figcaption>
             </figure>
             <figure class="demo-card tone-a" data-show-code>
               <button type="button" class="ambient-stage icon-stage fill-toggle" aria-pressed="false" aria-label="Bookmark">
                 <svg viewBox="0 0 48 60" aria-hidden="true">
-                  <path class="fill-outline" d="M8,4 L40,4 L40,56 L24,44 L8,56 Z" />
-                  <path class="fill-solid" d="M8,4 L40,4 L40,56 L24,44 L8,56 Z" data-kui="bookmark-fill on:manual" />
+                  <path class="fill-solid" d="M8,4 L40,4 L40,56 L24,44 L8,56 Z" data-kui="bookmark-fill outline:true on:manual" />
                 </svg>
               </button>
-              <figcaption>data-kui="bookmark-fill"</figcaption>
+              <figcaption>data-kui="bookmark-fill outline:true on:manual"</figcaption>
             </figure>
           </div>
         </div>
@@ -773,17 +750,13 @@
           <div class="demo-grid" data-kui="cascade:90ms">
             <figure class="demo-card tone-a" data-show-code>
               <div class="ambient-stage">
-                <button type="button" class="mini-toggle is-play" data-kui="play-to-pause" aria-pressed="false" aria-label="Play" data-demo-toggle="play">
-                  <span class="kui-bar"></span><span class="kui-bar"></span>
-                </button>
+                <button type="button" class="mini-toggle is-play" data-kui="play-to-pause" aria-pressed="false" aria-label="Play" data-demo-toggle="play"></button>
               </div>
               <figcaption>data-kui="play-to-pause"</figcaption>
             </figure>
             <figure class="demo-card tone-b" data-show-code>
               <div class="ambient-stage">
-                <button type="button" class="mini-toggle" data-kui="plus-to-minus" aria-expanded="false" aria-label="Expand" data-demo-toggle="expand">
-                  <span class="kui-bar"></span><span class="kui-bar"></span>
-                </button>
+                <button type="button" class="mini-toggle" data-kui="plus-to-minus" aria-expanded="false" aria-label="Expand" data-demo-toggle="expand"></button>
               </div>
               <figcaption>data-kui="plus-to-minus"</figcaption>
             </figure>
@@ -820,18 +793,26 @@
             <figure class="demo-card tone-a" data-show-code>
               <div class="ambient-stage">
                 <svg viewBox="0 0 64 64" aria-hidden="true">
-                  <path class="morph-shape loop-morph" d="M32,4 C56,4 60,8 60,32 C60,56 56,60 32,60 C8,60 4,56 4,32 C4,8 8,4 32,4 Z" data-kui="icon-morph loop:true 900ms ease:ease-in-out to:'M32,4 C47,4 60,17 60,32 C60,47 47,60 32,60 C17,60 4,47 4,32 C4,17 17,4 32,4 Z|M32,18 C38,2 60,2 60,22 C60,38 44,48 32,58 C20,48 4,38 4,22 C4,2 26,2 32,18 Z'" />
+                  <defs>
+                    <path id="loop-icon-round" d="M32,4 C47,4 60,17 60,32 C60,47 47,60 32,60 C17,60 4,47 4,32 C4,17 17,4 32,4 Z" />
+                    <path id="loop-icon-heart" d="M32,18 C38,2 60,2 60,22 C60,38 44,48 32,58 C20,48 4,38 4,22 C4,2 26,2 32,18 Z" />
+                  </defs>
+                  <path class="morph-shape loop-morph" d="M32,4 C56,4 60,8 60,32 C60,56 56,60 32,60 C8,60 4,56 4,32 C4,8 8,4 32,4 Z" data-kui="icon-morph loop:true 900ms ease:ease-in-out to:'#loop-icon-round|#loop-icon-heart'" />
                 </svg>
               </div>
-              <figcaption>data-kui="icon-morph loop:true"</figcaption>
+              <figcaption>data-kui="icon-morph loop:true to:'#loop-icon-round|#loop-icon-heart'"</figcaption>
             </figure>
             <figure class="demo-card tone-b" data-show-code>
               <div class="ambient-stage">
                 <svg viewBox="0 0 64 64" aria-hidden="true">
-                  <path class="morph-shape loop-morph" d="M30,2 C50,0 62,20 60,38 C58,54 40,62 24,58 C8,54 2,36 6,20 C10,4 14,4 30,2 Z" data-kui="blob-morph loop:true 1400ms ease:ease-in-out to:'M32,6 C52,10 58,30 52,46 C46,60 26,62 14,52 C4,44 4,24 12,12 C18,4 20,2 32,6 Z|M26,4 C44,-2 64,12 60,30 C56,48 58,58 38,60 C18,62 2,50 4,32 C6,16 10,10 26,4 Z'" />
+                  <defs>
+                    <path id="loop-blob-tilt" d="M32,6 C52,10 58,30 52,46 C46,60 26,62 14,52 C4,44 4,24 12,12 C18,4 20,2 32,6 Z" />
+                    <path id="loop-blob-round" d="M26,4 C44,-2 64,12 60,30 C56,48 58,58 38,60 C18,62 2,50 4,32 C6,16 10,10 26,4 Z" />
+                  </defs>
+                  <path class="morph-shape loop-morph" d="M30,2 C50,0 62,20 60,38 C58,54 40,62 24,58 C8,54 2,36 6,20 C10,4 14,4 30,2 Z" data-kui="blob-morph loop:true 1400ms ease:ease-in-out to:'#loop-blob-tilt|#loop-blob-round'" />
                 </svg>
               </div>
-              <figcaption>data-kui="blob-morph loop:true"</figcaption>
+              <figcaption>data-kui="blob-morph loop:true to:'#loop-blob-tilt|#loop-blob-round'"</figcaption>
             </figure>
           </div>
           <button type="button" class="motion-pause" id="loops-pause" aria-pressed="false"><svg viewBox="0 0 12 12" aria-hidden="true"><rect x="2" y="1" width="3" height="10" rx="1" /><rect x="7" y="1" width="3" height="10" rx="1" /></svg><span>Pause</span></button>
@@ -957,17 +938,6 @@
           kui.play('#shake-field', 'shake-error')
         })
 
-        var rippleSurface = document.querySelector('.ripple-surface')
-        if (rippleSurface) {
-          rippleSurface.addEventListener('click', function (evt) {
-            var rect = rippleSurface.getBoundingClientRect()
-            var dot = document.getElementById('ripple-dot')
-            dot.style.left = evt.clientX - rect.left - 6 + 'px'
-            dot.style.top = evt.clientY - rect.top - 6 + 'px'
-            kui.play(dot, 'ripple')
-          })
-        }
-
         on('btn-badge-pop', 'click', function () {
           kui.play('#badge-pop-demo', 'badge-pop')
         })
@@ -982,22 +952,12 @@
           kui.play('#copy-confirm-label', 'copy-confirm')
         })
 
-        // confetti-burst's own keyframe opens at `opacity: 0` (see the `.confetti-trigger` comment
-        // in <style> above), so the dot is `on:manual` rather than self-triggering `on:click` — the
-        // always-visible `.confetti-trigger` button is the thing a visitor actually clicks, same
-        // split as the ripple-surface/ripple-dot pair above.
-        on('btn-confetti', 'click', function () {
-          kui.play('#confetti-dot', 'confetti-burst')
-        })
-
         on('btn-pull', 'click', function () {
           kui.play('#pull-surface', 'pull-to-refresh')
         })
 
         // .heart-btn is a div (role="button"), not a real <button>, so Enter/Space do not dispatch
-        // a native click the way they would on one — this restores that. .confetti-trigger no
-        // longer needs the same shim: it's a real <button> now (see the markup fix above), which
-        // gets Enter/Space activation for free.
+        // a native click the way they would on one — this restores that.
         document.querySelectorAll('.heart-btn').forEach(function (el) {
           el.addEventListener('keydown', function (evt) {
             if (evt.key === 'Enter' || evt.key === ' ') {

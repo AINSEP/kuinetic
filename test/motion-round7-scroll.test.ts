@@ -15,7 +15,7 @@ const markup = [
   "mask-reveal edges:24px timeline:'scroll inline --lab-row' ease:linear",
   "curtain-reveal start-inset:48% timeline:'view block entry 0% entry 100%' ease:linear",
 ]
-const attrs = { source: '', on: null, timeline: null, threshold: null }
+const attrs = { source: '', on: null, threshold: null }
 
 function styles(source: string, caps: Partial<Capabilities> = {}) {
   const parsed = parse(source)
@@ -38,8 +38,8 @@ it('compiles the exact lab markup and keeps both bare timeline declarations byte
   expect(styles("curtain-reveal timeline:'scroll x'").properties['animation-timeline']).toBe('scroll(x)')
 })
 
-it('keeps timeline axis, source and range together through longhand and scoped overrides', () => {
-  const base = resolveConfig({ ...attrs, timeline: 'scroll inline --row 10% 90%' }, parse(''))
+it('keeps timeline axis, source and range together through quoted and scoped overrides', () => {
+  const base = resolveConfig(attrs, parse("fade-up timeline:'scroll inline --row 10% 90%'"))
   expect(base).toMatchObject({ timeline: 'scroll', timelineAxis: 'inline', timelineName: '--row', range: '10% 90%' })
   const scoped = resolveGroupConfig(base, { timeline: 'view y entry 0% entry 100%' })
   expect(scoped).toMatchObject({ timeline: 'view', timelineAxis: 'y', range: 'entry 0% entry 100%' })
@@ -48,7 +48,7 @@ it('keeps timeline axis, source and range together through longhand and scoped o
   expect(reset.timelineAxis).toBeUndefined()
   expect(reset.timelineName).toBeUndefined()
   expect(styles("curtain-reveal timeline:'view --picture'").properties['animation-timeline']).toBe('--picture')
-  const rejectedName = resolveConfig({ ...attrs, timeline: 'scroll --bad;name' }, parse(''))
+  const rejectedName = resolveConfig(attrs, parse("fade-up timeline:'scroll --bad;name'"))
   expect(rejectedName.timelineName).toBeUndefined()
 })
 

@@ -2,6 +2,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { CompiledTarget } from '../src/core/compile.js'
 import type { AnimatorPort, DerivedBook, DerivedInstallContext, LiveTargetGroup, ResolvedGroup } from '../src/core/derived/types.js'
+import { createLedgerSet } from '../src/core/owned-styles.js'
 import type { InstanceState } from '../src/core/types.js'
 
 /**
@@ -133,6 +134,47 @@ describe('adoptLateMatches', () => {
     expect(claimMatchesMock).toHaveBeenCalledWith(harness.port, host, [{ target, matches: [child] }])
     expectOrder(group.members, child)
     expect(restageTargetsMock).toHaveBeenCalledWith(harness.port, host)
+  })
+
+  it('re-ranks across parents on insertion and removal without reinstalling existing matches', async () => {
+    const actual = await vi.importActual<typeof import('../src/core/derived/install.js')>('../src/core/derived/install.js')
+    const left = document.createElement('section')
+    const right = document.createElement('section')
+    host.append(left, right)
+    const first = item()
+    const last = item()
+    left.append(first)
+    right.append(last)
+    const target = { ...makeTarget('.item'), hoists: { spread: '600ms' } }
+    const group = makeGroup(target, undefined, [first, last])
+    harness.book.groups.set(host, [group])
+    harness.book.contexts.set(host, makeContext(host))
+
+    const added = item()
+    for (const el of [host, first, added, last]) {
+      harness.states.set(el, { ledgers: createLedgerSet(el), instances: [] } as unknown as InstanceState)
+    }
+    const existing = harness.states.get(last)
+    const rank = (el: Element) => (el as HTMLElement).style.getPropertyValue('--kui-i')
+    actual.restageTargets(harness.port, host)
+    expect([first, last].map(rank)).toEqual(['0', '1'])
+
+    restageTargetsMock.mockImplementationOnce(actual.restageTargets)
+    left.append(added)
+    adoptLateMatches(harness.port, added)
+    expectOrder(group.members, first, added, last)
+    expect([first, added, last].map(rank)).toEqual(['0', '1', '2'])
+    expect(installDerivedMatchesMock).toHaveBeenCalledOnce()
+    expect([...installDerivedMatchesMock.mock.calls[0]![2].keys()]).toEqual([added])
+
+    added.remove()
+    harness.book.hosts.set(added, host)
+    actual.releaseDerived(harness.port, added)
+    actual.restageAfterTreeRelease(harness.port, [added])
+    expectOrder(group.members, first, last)
+    expect([first, last].map(rank)).toEqual(['0', '1'])
+    expect(harness.states.get(last)).toBe(existing)
+    expect(installDerivedMatchesMock).toHaveBeenCalledOnce()
   })
 
   it('ignores a scope:page group entirely (not even offered to claimMatches)', () => {

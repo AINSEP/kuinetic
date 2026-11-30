@@ -45,8 +45,12 @@ export interface AnimationTracks {
    * concatenation and knowing the timeline here would buy nothing else.
    */
   ends: string[]
+  staggerSpans: string[]
   easings: string[]
   iterationCounts: string[]
+  fillModes: string[]
+  /** Gap in milliseconds, indexed by the corresponding position in animation-name. */
+  repeatDelays?: Map<number, number>
   /**
    * One `animation-direction` per track. Almost always every entry is `normal`, which is the CSS
    * initial value — see {@link declarationsFor} for why that case emits no declaration at all.
@@ -78,8 +82,10 @@ export function emptyTracks(): AnimationTracks {
     durations: [],
     delays: [],
     ends: [],
+    staggerSpans: [],
     easings: [],
     iterationCounts: [],
+    fillModes: [],
     directions: [],
     compositions: [],
   }
@@ -108,8 +114,9 @@ function keyframesFor(entry: Entry): string[] {
  * preset's own keyframes, not something an author configures, and presets sharing one primitive
  * are not guaranteed to agree on it.
  */
-function iterationCountProperty(presetName: string): string {
-  return `--kui-fx-${presetName}-iterations`
+function iterationsFor(entry: Entry): string {
+  // A defaulted predecessor uses the same single play that the sequencer measured.
+  return entry.spec.repeat ?? (entry.handoffEnd ? '1' : `var(--kui-fx-${entry.resolved.preset.name}-iterations, 1)`)
 }
 
 /**
@@ -134,12 +141,13 @@ export function pushTrack(tracks: AnimationTracks, entry: Entry, step: SequenceS
   // Each track reads its *own* primitive's timing property. Sharing one `--kui-duration` across
   // tracks meant a composed effect inherited its neighbour's timing.
   const duration = durationExpression(spec.duration, id)
-  const delay = staggerDelay(step.delayExpr)
+  const delay = staggerDelay(step.delayExpr, entry.stagger)
+  const staggerSpan = entry.stagger === undefined ? FLAT_SPAN : `(var(--kui-stagger-count, 1) - 1) * (${entry.stagger})`
   // The segment's *whole* playback, so a `repeat:3` track is not read as ending after one play.
-  const end = `${step.delayExpr} + ${playbackExpression(duration, spec.repeat)}`
+  const end = `${step.delayExpr} + ${playbackExpression(duration, spec.repeat, spec.repeatDelay)}`
   const easing = easingValue(spec.easing, id)
   // Defaults to 1 (one-shot). A looping preset's own CSS sets its property to `infinite` — see
-  // `iterationCountProperty`. Reading it per track, rather than a bare `animation-iteration-count:
+  // `iterationsFor`. Reading it per track, rather than a bare `animation-iteration-count:
   // infinite` in that CSS, is what stops a composed one-shot effect from inheriting the loop: CSS
   // repeats a shorter value list to match the longest one across every longhand in the group.
   //
@@ -150,27 +158,39 @@ export function pushTrack(tracks: AnimationTracks, entry: Entry, step: SequenceS
   //
   // It is a sanitized value by the time it arrives — `compile.ts`'s `refusePlayback` has already
   // dropped anything the renderer or the timeline cannot honour.
-  const iterations = spec.repeat ?? `var(${iterationCountProperty(resolved.preset.name)}, 1)`
+  const iterations = iterationsFor(entry)
   const direction = directionValue(spec.yoyo)
   // `replace` is the CSS initial value; `add` only ever arrives from `compile.ts`'s
   // `composeAdditively`, which has already checked that every channel this entry's single keyframe
   // block writes is one whose values genuinely sum.
   const composition = entry.composite ?? 'replace'
 
-  for (const name of keyframesFor(entry)) {
+  for (const [index, name] of keyframesFor(entry).entries()) {
     // Every track this segment compiles carries the same gate, including the several a `tween`
     // variant produces: the author wrote one effect with one condition, and splitting it across
     // properties is an implementation detail of CSS keyframes that the gate must not leak through.
+    if (spec.repeatDelay) {
+      tracks.repeatDelays ??= new Map()
+      tracks.repeatDelays.set(tracks.names.length, spec.repeatDelay)
+    }
     tracks.names.push(gatedAnimationName(name, spec.gate))
     tracks.keyframes.push(name)
     tracks.durations.push(duration)
     tracks.delays.push(delay)
     tracks.ends.push(end)
+    tracks.staggerSpans.push(staggerSpan)
     tracks.easings.push(easing)
     tracks.iterationCounts.push(iterations)
+    tracks.fillModes.push(fillFor(entry, index))
     tracks.directions.push(direction)
     tracks.compositions.push(composition)
   }
+}
+
+function fillFor(entry: Entry, index: number): string {
+  const channel = entry.variant?.channels?.[index]
+  const follows = channel === undefined ? entry.handoff?.size : entry.handoff?.has(channel)
+  return follows ? 'forwards' : 'both'
 }
 
 /**
@@ -254,7 +274,7 @@ export function declarationsFor(
     'animation-delay': delays.join(', '),
     'animation-timing-function': tracks.easings.join(', '),
     'animation-iteration-count': tracks.iterationCounts.join(', '),
-    'animation-fill-mode': tracks.names.map(() => 'both').join(', '),
+    'animation-fill-mode': tracks.fillModes.join(', '),
   }
   if (tracks.directions.some((value) => value !== 'normal')) {
     declarations['animation-direction'] = tracks.directions.join(', ')
@@ -272,16 +292,25 @@ export function declarationsFor(
  * A sequenced `at:` position arrives here already folded into `base`, and the two compose without
  * double-counting because they answer different questions: `at:` positions a segment against its
  * *neighbouring segments on this element*, while stagger shifts *this whole element* against its
- * siblings. Every track on the element takes the same stagger term, so the relative spacing `at:`
- * established inside the list survives the shift intact.
+ * siblings. Tracks share that shift unless they specify their own step in a derived group.
  *
  * @param base - The segment's start, from `core/sequence.ts`. An unwrapped sum, so it nests here
  *   without a second `calc()`.
  * @complexity O(1) time, O(1) space.
  * @overallScore 100
  */
-function staggerDelay(base: string): string {
-  return `${base} + var(--kui-i, 0) * var(--kui-stagger, 0ms)`
+const FLAT_STAGGER = 'var(--kui-i, 0) * var(--kui-stagger, 0ms)'
+const FLAT_SPAN = '(var(--kui-stagger-count, 1) - 1) * var(--kui-stagger, 0ms)'
+
+function staggerDelay(base: string, step?: string): string {
+  const offset = step === undefined ? FLAT_STAGGER : `var(--kui-i, 0) * (${step})`
+  return `${base} + ${offset}`
+}
+
+/** Ordinary DOM members can pick up a nested offset even if their group is staged later. */
+export function withNestedStagger(delay: string): string {
+  return delay.replaceAll(FLAT_STAGGER, `var(--kui-stagger-offset, ${FLAT_STAGGER})`)
+    .replaceAll(FLAT_SPAN, `var(--kui-stagger-span, ${FLAT_SPAN})`)
 }
 
 /** Close an unwrapped sum into the `calc()` a declaration can actually carry. */
@@ -335,9 +364,10 @@ function wrapped(sum: string): string {
 function pinnedDelays(tracks: AnimationTracks): string[] {
   // Deduplicated because a variant compiling several keyframe blocks pushes the same end once per
   // block, and `max(a, a)` is noise in a value an author reads in devtools.
-  const ends = [...new Set(tracks.ends)]
+  const sharedSpan = tracks.staggerSpans.every((span) => span === tracks.staggerSpans[0])
+  const ends = [...new Set(sharedSpan ? tracks.ends : tracks.ends.map((end, i) => `${end} + ${tracks.staggerSpans[i]}`))]
   const span = ends.length === 1 ? ends[0]! : `max(${ends.join(', ')})`
-  const head = `${span} + (var(--kui-stagger-count, 1) - 1) * var(--kui-stagger, 0ms)`
+  const head = sharedSpan ? `${span} + ${tracks.staggerSpans[0]}` : span
   return tracks.delays.map((delay) => wrapped(`${delay} - var(--kui-progress, 0) * (${head})`))
 }
 

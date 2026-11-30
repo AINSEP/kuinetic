@@ -6,6 +6,7 @@
 // returns `targets[0]`, and `targets[0]` is always the host group.
 import { beforeEach, describe, expect, it } from 'vitest'
 import { compile, compileTargets, scopeHoists } from '../src/core/compile.js'
+import { resolveConfig, resolveGroupConfig } from '../src/core/element-config.js'
 import { parse } from '../src/core/parse.js'
 import { Registry } from '../src/core/registry.js'
 import { SUBTREE_CHANNEL } from '../src/core/types.js'
@@ -24,6 +25,87 @@ function run(source: string) {
 function runTargets(source: string) {
   return compileTargets(parse(source), registry, 'time')
 }
+
+describe('compileTargets — split:', () => {
+  it('scopes tile columns and rows to the split group', () => {
+    const parsed = parse('glow-pulse cols:3, tween rows:5 on:enter cols:8 scale:0.5 order:center split:tiles cascade:120ms')
+    expect(parsed.cols).toBe('3')
+    expect(parsed.activation).toBeUndefined()
+    expect(parsed.specs[1]).toMatchObject({ rows: '5', params: { scale: '0.5' } })
+    expect(parsed.specs[1]!.params).not.toHaveProperty('rows')
+    const { targets, warnings } = compileTargets(parsed, registry, 'time')
+    expect(warnings).toEqual([])
+    expect(targets[0]).not.toHaveProperty('rows')
+    expect(targets[1]).toMatchObject({
+      split: 'tiles', rows: '5', hoists: { cols: '8', cascade: '120ms', order: 'center', activation: 'enter' },
+    })
+    expect(targets[1]!.plan.warnings).toEqual([])
+    expect(parse('fade-up rows:5 split:chars').specs[0]!.params.rows).toBe('5')
+  })
+
+  it('keeps the first grid dimensions across tile segments', () => {
+    const { targets } = runTargets('tween scale:0.5 split:tiles cols:8, tween rotate:90deg split:tiles rows:5 cols:4, blur-in split:tiles rows:3')
+    expect(targets).toHaveLength(1)
+    expect(targets[0]).toMatchObject({ split: 'tiles', rows: '5', hoists: { cols: '8' } })
+    expect(targets[0]!.plan.warnings).toEqual(expect.arrayContaining([
+      expect.stringContaining('conflicting stagger column counts "8" and "4"'),
+      expect.stringContaining('conflicting tile row counts "5" and "3"'),
+    ]))
+  })
+
+  it('drops tile rows when target wins and rejects mixed split units', () => {
+    const targeted = runTargets('tween scale:0.5 split:tiles rows:5 cols:8 target:img')
+    expect(targeted.warnings).toEqual([expect.stringContaining('cannot combine "split:" with "target:"')])
+    expect(targeted.targets[0]!.selector).toBe('img')
+    expect(targeted.targets[0]!.specs[0]).not.toHaveProperty('rows')
+    expect(targeted.targets[0]!.plan.warnings).toEqual([])
+
+    const mixed = runTargets('tween scale:0.5 split:tiles rows:5 cols:8, fade-up split:words')
+    expect(mixed.warnings).toEqual([expect.stringContaining('cannot combine "split:tiles" with "split:words"')])
+    expect(mixed.targets).toHaveLength(1)
+    expect(mixed.targets[0]!.plan.fxNames).toEqual(['tween'])
+  })
+
+  it('groups same-unit segments without retargeting unmarked segments', () => {
+    const { targets, warnings } = runTargets('fade-up split:chars, glow-pulse, tween-from rotate:-20deg split:chars')
+    expect(warnings).toEqual([])
+    expect(targets).toHaveLength(2)
+    expect(targets[0]!.split).toBeUndefined()
+    expect(targets[0]!.plan.fxNames).toEqual(['glow-pulse'])
+    expect(targets[1]!.split).toBe('chars')
+    expect(targets[1]!.selector).toBe('')
+    expect(targets[1]!.plan.fxNames).toEqual(['fade-up', 'tween-from'])
+  })
+
+  it('warns on invalid units and leaves the segment on the host', () => {
+    const parsed = parse('fade-up split:bogus on:hover')
+    const { targets, warnings } = compileTargets(parsed, registry, 'time')
+    expect(warnings).toEqual([expect.stringContaining('invalid value "bogus" for "split:"')])
+    expect(targets[0]!.split).toBeUndefined()
+    expect(targets[0]!.specs[0]!.params).toEqual({})
+    expect(parsed.activation).toBe('hover')
+  })
+
+  it('warns on mixed units and skips only the later conflicting segments', () => {
+    const { targets, warnings } = runTargets('fade-up split:words, fade-left split:chars, blur-in split:words')
+    expect(warnings).toEqual([expect.stringContaining('cannot combine "split:words" with "split:chars"')])
+    expect(targets).toHaveLength(1)
+    expect(targets[0]!.split).toBe('words')
+    expect(targets[0]!.specs.map((spec) => spec.name)).toEqual(['fade-up', 'blur-in'])
+  })
+
+  it.each(['blur-in target:em', 'scroll-progress target:em'])('warns once on split with %s and preserves target:', (targeted) => {
+    const source = `${targeted}, fade-up split:chars on:hover via:#play cascade:25ms, pop split:words`
+    const folded = scopeHoists(parse(source), registry)
+    expect(folded).toMatchObject({ activation: 'hover', via: '#play', cascade: '25ms' })
+    expect(folded.specs[0]!.params.target).toBe('em')
+    const { targets, warnings } = runTargets(source)
+    expect(warnings).toEqual([expect.stringContaining('cannot combine "split:" with "target:"')])
+    expect(targets.every((target) => !target.split)).toBe(true)
+    if (targeted.startsWith('blur-in')) expect(targets[1]!.selector).toBe('em')
+    else expect(targets[0]!.specs[0]!.params.target).toBe('em')
+  })
+})
 
 /**
  * `compileTargets` — the `scope:page` feature, docs/plan-scope-page.md step 5.
@@ -217,6 +299,24 @@ describe('compileTargets — segment-scoped hoists (the flip-card regression)', 
   })
 })
 
+it('inherits a host range, scopes an override, and drops the inherited range for a new timeline', () => {
+  const source = "parallax-y timeline:view range:'cover 45% cover 80%', parallax-y target:h2, " +
+    "parallax-y target:p range:'entry 0% cover 35%'"
+  const parsed = parse(source)
+  const base = resolveConfig({ source, on: null, threshold: null }, parsed)
+  const compiled = compileTargets(parsed, registry, base.timeline)
+  const [host, inherited, override] = compiled.targets
+  expect(host!.hoists).toBeUndefined()
+  expect(resolveGroupConfig(base, inherited!.hoists)).toMatchObject({ timeline: 'view', range: 'cover 45% cover 80%' })
+  expect(resolveGroupConfig(base, override!.hoists)).toMatchObject({ timeline: 'view', range: 'entry 0% cover 35%' })
+  const splitOverride = runTargets("parallax-y split:words range:'entry 10% cover 50%'").targets[0]!
+  expect(resolveGroupConfig(base, splitOverride.hoists)).toMatchObject({ timeline: 'view', range: 'entry 10% cover 50%' })
+  const split = runTargets("parallax-y split:words timeline:'scroll inline --row'").targets[0]!
+  expect(resolveGroupConfig(base, split.hoists)).toMatchObject({
+    timeline: 'scroll', timelineAxis: 'inline', timelineName: '--row', range: '',
+  })
+})
+
 describe('scopeHoists — folding a declaring/unknown segment’s hoists back element-wide', () => {
   it('folds an unknown name’s scoped hoist onto the element instead of leaving it group-scoped', () => {
     // `bogus-effect` never resolves, so `staysOnHost` takes its `!resolved` branch — same as a
@@ -272,5 +372,49 @@ describe('compile() — legacy single-plan contract', () => {
   it('returns the sole group’s plan when everything was retargeted', () => {
     const plan = run('fade-up target:h1')
     expect(plan.fxNames).toEqual(['fade-up'])
+  })
+})
+
+describe('shared groups with CSS step gaps', () => {
+  it('keeps a safe track gap when a scoped spread or another track’s gap is invalid', () => {
+    const group = runTargets("tween x:10 split:chars cascade:110ms spread:'20ms; nope', " +
+      "tween rotate:20deg split:chars cascade:'30ms; nope'").targets[0]!
+    const delay = group.plan.declarations['animation-delay']!
+    expect(delay).toContain('var(--kui-i, 0) * (110ms)')
+    expect(delay).toContain('var(--kui-i, 0) * var(--kui-stagger, 0ms)')
+    expect(delay).not.toContain('nope')
+  })
+
+  it('does not treat a JavaScript step as having its own CSS track gap', () => {
+    const { targets } = runTargets('tween x:10 target:li, count-up target:li cascade:90ms')
+    const group = targets[0]!
+    expect(group.hoists?.cascade).toBe('90ms')
+    expect(group.plan.jsEffects.map(({ stagger }) => stagger)).toEqual([undefined])
+    expect(group.plan.declarations['animation-delay']).toContain('var(--kui-i, 0) * var(--kui-stagger, 0ms)')
+  })
+
+  it.each(['split:chars', 'target:li'])('keeps track gaps and a fallback in one %s group', (selector) => {
+    const source = `tween x:10 ${selector} cascade:110ms, tween rotate:20deg ${selector} cascade:180ms, tween opacity:0.5 ${selector}`
+    const { targets } = runTargets(source)
+    expect(targets).toHaveLength(1)
+    const group = targets[0]!
+    expect(group.hoists?.cascade).toBe('110ms')
+    expect(group.plan.warnings).toEqual([])
+    expect(group.plan.keyframeNames).toEqual(['kui-tween-to-translate', 'kui-tween-to-rotate', 'kui-tween-to-opacity'])
+    expect(group.plan.declarations['animation-delay']).toContain('var(--kui-i, 0) * (110ms)')
+    expect(group.plan.declarations['animation-delay']).toContain('var(--kui-i, 0) * (180ms)')
+    expect(group.plan.declarations['animation-delay']).toContain('var(--kui-i, 0) * var(--kui-stagger, 0ms)')
+    const pin = compileTargets(parse(source), registry, 'pin').targets[0]!.plan.declarations['animation-delay']
+    expect(pin).toContain('max(')
+    expect(pin).toContain('(var(--kui-stagger-count, 1) - 1) * (110ms)')
+    expect(pin).toContain('(var(--kui-stagger-count, 1) - 1) * (180ms)')
+  })
+
+  it('leaves the shared spread budget in charge of every track', () => {
+    const group = runTargets('tween x:10 split:chars cascade:110ms spread:360ms, tween rotate:20deg split:chars cascade:180ms').targets[0]!
+    const delay = group.plan.declarations['animation-delay']!
+    expect(delay).not.toContain('110ms')
+    expect(delay).not.toContain('180ms')
+    expect(delay.match(/--kui-stagger,/g)).toHaveLength(2)
   })
 })

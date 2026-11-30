@@ -16,8 +16,7 @@ import { catalogRegistry } from './support/registry.js'
  * own timer is not a "person", a press on its controls is, and a pause button inside it does not
  * also advance it.
  *
- * Fake timers only for `setTimeout`: autoplay is a timer pressing "next", and the stylesheet's
- * transition does the travel, so there is no frame to fake.
+ * Fake timers for autoplay and the frame on which the DOM watcher processes a deck switch.
  */
 
 let animator: Animator | undefined
@@ -46,8 +45,13 @@ const click = (target: Element): void => {
   target.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, button: 0 }))
 }
 
+async function flushDeckChange(): Promise<void> {
+  await Promise.resolve() // Let the MutationObserver queue the watcher frame.
+  vi.advanceTimersToNextFrame()
+}
+
 beforeEach(() => {
-  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'requestAnimationFrame', 'cancelAnimationFrame'] })
 })
 
 afterEach(() => {
@@ -157,6 +161,63 @@ describe('carousel autoplay:', () => {
 })
 
 describe('carousel pause:', () => {
+  it('one generated pause icon controls a shared band', async () => {
+    start(`
+      <div id="deck" data-kui="carousel autoplay:3s controls:dots pause:#band">${SLIDES}</div>
+      <div id="other" data-kui="carousel autoplay:3s pause:#band">${SLIDES}</div>
+      <button id="band" type="button" aria-label="Pause the band"> </button>`, false, true)
+    const band = document.getElementById('band')!
+    const other = document.getElementById('other')!
+    const icon = band.querySelector('[data-kui-part="icon"]')!
+    expect(band.children).toHaveLength(1)
+    expect(band.getAttribute('aria-pressed')).toBe('false')
+    expect(deck().querySelector('[data-kui-part="pause"]')).toBeNull()
+    const pausePath = icon.firstElementChild!.getAttribute('d')
+    click(icon)
+    expect(band.getAttribute('aria-pressed')).toBe('true')
+    expect(icon.firstElementChild!.getAttribute('d')).not.toBe(pausePath)
+    vi.advanceTimersByTime(3000)
+    expect([step(), other.getAttribute('data-kui-step')]).toEqual(['0', '0'])
+    click(band)
+    vi.advanceTimersByTime(3000)
+    expect([step(), other.getAttribute('data-kui-step')]).toEqual(['1', '1'])
+    deck().setAttribute('data-kui', 'carousel')
+    await flushDeckChange()
+    expect(band.firstElementChild).toBe(icon)
+    animator!.destroy()
+    animator = undefined
+    expect(band.children).toHaveLength(0)
+    expect(band.hasAttribute('aria-pressed')).toBe(false)
+  })
+
+  it('reflects reduced motion and preserves pause through a deck switch', async () => {
+    const markup = `<div id="deck" data-kui="carousel autoplay:3s controls:pause">${SLIDES}</div>
+      <button id="ring-pause" type="button" aria-label="Pause the ring"></button>`
+    start(markup, true)
+    expect(deck().querySelector('[data-kui-part="pause"]')!.getAttribute('aria-pressed')).toBe('true')
+    vi.advanceTimersByTime(10_000)
+    expect(step()).toBe('0')
+    animator!.destroy()
+
+    start(markup, false, true)
+    const original = deck().querySelector('[data-kui-part="pause"]')!
+    click(original)
+    deck().setAttribute('data-kui', 'carousel-3d plane:screen autoplay:4s pause:#ring-pause')
+    await flushDeckChange()
+    const replacement = document.getElementById('ring-pause')!
+    expect(original.isConnected).toBe(false)
+    expect(replacement.getAttribute('aria-pressed')).toBe('true')
+    vi.advanceTimersByTime(10_000)
+    expect(step()).toBe('0')
+    const icon = replacement.querySelector('[data-kui-part="icon"]')!
+    expect(icon).not.toBeNull()
+    click(icon)
+    vi.advanceTimersByTime(3999)
+    expect(step()).toBe('0')
+    vi.advanceTimersByTime(1)
+    expect(step()).toBe('1')
+  })
+
   it('toggles the motion, mirrors it on aria-pressed, and never advances the deck itself', () => {
     start(`<div id="deck" data-kui="carousel autoplay:3s pause:.pp">${SLIDES}<button class="pp"><span>Pause</span></button></div>`)
     const control = document.querySelector('.pp')!
@@ -187,14 +248,15 @@ describe('carousel pause:', () => {
     const control = document.querySelector('.pp')!
     click(control)
     deck().setAttribute('data-kui', 'carousel autoplay:4s pause:.pp')
-    // The watcher's mutation record arrives as a microtask, and only setTimeout is faked here.
-    for (let turn = 0; turn < 5; turn++) await Promise.resolve()
+    await flushDeckChange()
     expect(control.getAttribute('aria-pressed')).toBe('true')
     vi.advanceTimersByTime(10_000)
     expect(step()).toBe('0')
     click(control)
     expect(control.getAttribute('aria-pressed')).toBe('false')
-    vi.advanceTimersByTime(4000)
+    vi.advanceTimersByTime(3999)
+    expect(step()).toBe('0')
+    vi.advanceTimersByTime(1)
     expect(step()).toBe('1')
   })
 

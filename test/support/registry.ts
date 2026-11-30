@@ -11,7 +11,7 @@ import { createRegistry } from '../../src/effects/index.js'
  * files that build one in `beforeEach`. Nothing in those files ever *changes* the registry, so
  * they were paying for isolation none of them used.
  *
- * `Registry` is three `Map`s with no lazy caches and no per-resolve state, so one instance
+ * `Registry` has no lazy caches or per-resolve state, so one instance
  * answering every read in a file is indistinguishable from thirty — right up until something
  * registers onto it, which is what `extendableRegistry` and the seal below are for.
  *
@@ -34,6 +34,7 @@ const MUTATORS = [
   'registerPreset',
   'registerPresets',
   'registerCombo',
+  'registerSplitProvider',
 ] as const
 
 let shared: Registry | undefined
