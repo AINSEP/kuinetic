@@ -209,12 +209,14 @@ const KNOWN_PLANNED = ['depth-layers-pointer', 'perspective-grid', 'reveal-direc
 
 const documented = documentedNames()
 const registered = new Set(catalogRegistry().names())
+// Families are the catalog's curated grouping, not the registry's individual primitive IDs.
+const families = [...catalog.matchAll(/^\| \d{1,3} \| `/gm)].length
 
 describe('docs/catalog.md against the live registry', () => {
-  it('extracts a plausible number of names from the document', () => {
+  it('extracts the registered and planned names from the document', () => {
     // Backstop against the extractor silently matching nothing after a reformat, which would make
-    // every assertion below pass vacuously — the same guard css-invariants.test.ts uses.
-    expect(documented.size).toBeGreaterThanOrEqual(240)
+    // the documented-name resolution check pass vacuously.
+    expect(documented.size).toBe(registered.size + KNOWN_PLANNED.length)
   })
 
   it('every documented name either resolves or is a known planned name', () => {
@@ -262,8 +264,6 @@ describe('docs/catalog.md against the live registry', () => {
 
   it('keeps the landing meta description and counter destination aligned with the registry', () => {
     const index = read('demo/index.html')
-    // Families are the catalog's curated grouping, not the registry's individual primitive IDs.
-    const families = [...catalog.matchAll(/^\| \d{1,3} \| `/gm)].length
     expect(index).toContain(`${registered.size} named effects from ${families} primitive families`)
     expect(index).toContain(`data-kui="count-up 1600ms to:${registered.size},`)
   })
@@ -285,9 +285,11 @@ describe('docs/catalog.md against the live registry', () => {
     expect([...listed].filter((name) => !declared.has(name)), 'in design.md but not in CHANNEL').toEqual([])
   })
 
-  it('the totals table agrees with the registry', () => {
+  it('the catalog counts agree with the registry and the family table', () => {
     const shipped = /\|\s*\*\*Total shipped\*\*\s*\|\s*\*\*(\d+)\*\*\s*\|/.exec(catalog)
     const planned = /\|\s*Documented but not yet shipped\s*\|\s*(\d+)\s*\|/.exec(catalog)
+    expect(catalog).toContain(`**${registered.size}** named effects, **${families} primitive families**`)
+    expect(catalog).toContain(`## The ${families} primitive families`)
     expect(Number(shipped?.[1])).toBe(registered.size)
     expect(Number(planned?.[1])).toBe(KNOWN_PLANNED.length)
   })

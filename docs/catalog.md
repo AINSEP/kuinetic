@@ -8,7 +8,7 @@ A composition of several of these names can itself be given a name, with no buil
 `data-kui-define` — see [Architecture §3.3](?doc=design#33-named-bundles-data-kui-define). Those
 names are yours and are not listed here.
 
-**Counts:** **317** named effects, **49 primitive families** — the table below enumerates all 49,
+**Counts:** **318** named effects, **51 primitive families** — the table below enumerates all 51,
 so this is a count rather than a floor. Note that 48 names come from a
 single family (the entrance/exit matrix), so name count is not work count. The families below are
 the architectural grouping, not registry ids — the registry holds more entries than that, because a
@@ -20,8 +20,8 @@ adapter that drives a user-supplied canvas, never as a built-in renderer.
 
 Gestures and physics (drag, swipe, long-press, magnetic pull) are a separate fourteen-name group,
 outside the lettered A–T sections below — see [Gestures & physics](#gestures-physics) at the end
-of this document. The [generic tween](#generic-tween) sits outside them too, and is the one entry
-here that is not a named effect at all: it is how you animate something the catalog does not name.
+of this document. The two [generic tween](#generic-tween) names sit outside them too. Use them
+to name the properties you want to animate instead of choosing a preset motion.
 
 ## Reading an effect's parameters at runtime
 
@@ -59,7 +59,7 @@ A bare timing slot an effect cannot use is marked `honoured: false`, with the re
 
 ---
 
-## The 49 primitive families
+## The 51 primitive families
 
 | # | Primitive | Renderer | Channels | Powers |
 |---|---|---|---|---|
@@ -112,6 +112,8 @@ A bare timing slot an effect cannot use is marked `honoured: false`, with the re
 | 47 | `curtain` | js | x | solid colour cover, one state commit, independent reveal shape |
 | 48 | `spatial-row` | js | x | measured mixed-width flex slides with seamless horizontal looping |
 | 49 | `youtube` | js | x | inline YouTube poster and click-to-play player |
+| 50 | `video` | js | x | visibility- and activity-aware playback for muted video |
+| 51 | `switcher` | js | x | authored buttons that switch a stage's effect or attribute |
 
 ---
 
@@ -520,7 +522,7 @@ Primitive 20, plus 15 and 26.
 
 ## G. Media & images — 25 names
 
-Primitives 5, 6, 7, 4, 30, 31.
+Primitives 5, 6, 7, 4, 30, 31, 50.
 
 `wipe-up` · `wipe-down` · `wipe-left` · `wipe-right` · `wipe-circle` · `wipe-diagonal` ·
 `mask-reveal` · `curtain-reveal` · `ken-burns` · `ken-burns-out` · `blur-up` ·
@@ -1809,7 +1811,7 @@ Primitives 1, 10, 15.
 
 ## P. Motion paths — 5 names
 
-Primitive 32. All `css`.
+Primitive 33. All `css`, with optional JavaScript setup for fitting and drawing the guide.
 
 `motion-path` · `path-arc` · `path-wave` · `path-loop` · `path-swoop`
 
@@ -1818,13 +1820,14 @@ the traveller's size and subtracting its layout offset. It observes parent/trave
 CSS still drives progress. Omit `viewbox:` to keep the original fixed-pixel path.
 Put a shrinking scale tween on a child of the traveller, since scaling the traveller also scales
 its offset-path displacement. `anchor:center` places the frame's centre on the path;
-`rotate:auto` separately turns it along the tangent.
+`rotate:auto` separately turns it along the tangent. Add `guide:true` to draw a dashed SVG
+guide along the route, including any `viewbox:` fit. The guide is off by default.
 
 > **What this closes.** `orbit` and `float` are fixed shapes — a full turn, a bob. These follow an
 > arbitrary curve, which is the one thing the catalog previously could not express at all and the
 > reason GSAP's MotionPathPlugin had no counterpart here. It is native CSS end to end: `offset-path`
 > holds the curve and a keyframe animates `offset-distance` along it, so the motion composites off
-> the main thread like every other entry in this table and costs no runtime JavaScript.
+> the main thread. JavaScript is only needed for the optional fit and guide.
 >
 > **Bring your own curve.** Every name takes `path:`, as SVG path data. Quote it — it is full of
 > spaces and commas, and the same rule applies as to a selector in `target:`:
@@ -2011,18 +2014,15 @@ of, not something it does.
 
 ---
 
-## T. Showcase — 13 names
+## T. Showcase — 14 names
 
-The showcase module: pre-built presentation widgets in `src/showcase/`, the one place this library owns UI
-*behaviour* rather than only motion — dialogs, an ARIA carousel, popovers, the handful of
-components almost every marketing page reaches for. See [design.md §14](?doc=design#14-scope)'s
-amendment for the boundary this section operates under. It ships inside `kuinetic.js` today; the
-seam that lets it become its own `<script>` tag later is an internal detail this doc does not
-need to track.
+Presentation widgets from `src/showcase/` and companion controls. Unlike motion-only effects,
+these manage UI behaviour such as dialogs, an ARIA carousel, and popovers. They ship inside
+`kuinetic.js`. See [design.md §14](?doc=design#14-scope) for the scope boundary.
 
 `device-frame` · `lightbox` · `video-lightbox` · `youtube` · `compare` · `hotspots` ·
 `carousel-fade` · `carousel-slide` · `carousel-warp` · `video-hero-slideshow` · `scroll-story`
-· `slow-mo` · `pause-scope`
+· `slow-mo` · `pause-scope` · `switcher`
 
 > `youtube id:… title:'…'` generates an inline poster and play button, loads the player on click, and removes it on teardown.
 
@@ -2250,6 +2250,12 @@ need to track.
 > tracks the pause. Set `paused:true` to start paused. The scope covers CSS animations, JavaScript
 > animations with a Web Animations handle, and participating schedulers.
 
+> **Effect switcher (`switcher`).** Put `switcher stage:#preview` on a group of authored buttons.
+> Each button's `value` replaces and replays the stage's `data-kui`, and the selected button gets
+> `aria-pressed="true"`. Use `print:#caption` to display the applied attribute, or `attribute:data-layout`
+> to set another attribute instead of replaying. Use `reopen:true` to close and reopen a `data-open`
+> panel around an effect change.
+
 ---
 
 ## Totals
@@ -2275,12 +2281,16 @@ need to track.
 | Q Discrete open/close | 6 |
 | R Static transforms | 1 |
 | S Materials | 1 |
-| T Showcase | 13 |
+| T Showcase | 14 |
+| Gestures & physics | 14 |
 | Generic tween | 2 |
-| **Total shipped** | **317** |
+| **Total shipped** | **318** |
 | Documented but not yet shipped | 3 |
 
-Registry renderer split: **165 `css-keyframes`** · **151 `javascript`** (including setup-only widgets).
+The shipped total counts `magnetic` once, although it appears under both Hover & pointer and
+Gestures & physics.
+
+Registry renderer split: **165 `css-keyframes`** · **153 `javascript`** (including setup-only widgets).
 That ratio is the whole architecture — over half of the catalog is keyframes plus a
 metadata row, and ships with zero runtime JS on browsers with native timelines.
 

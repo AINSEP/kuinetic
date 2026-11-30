@@ -1,7 +1,7 @@
 # Getting Started
 
 This page is the fast path: install it, write one attribute, see it move. For the full list of
-317 named effects see the [Catalog](?doc=catalog); for why the library is built the way it is —
+318 named effects see the [Catalog](?doc=catalog); for why the library is built the way it is —
 the channel model, activation vs. timeline, the packaging strategy — see
 [Architecture](?doc=design).
 
@@ -306,6 +306,17 @@ stays visible. Tile triggers arm only after a successful image load, including a
 that's already loaded. At that point `on:load` plays immediately and `on:enter` waits for the image
 to be visible. Don't combine `split:` with `target:` on the same element.
 Tiles crop to cover the box by default. Add `fit:stretch` to fill the box without cropping.
+
+---
+
+## Motion paths
+
+Give `motion-path` quoted SVG path data. Add `guide:true` to draw a dashed guide along the route.
+If you use `viewbox:` to fit the path to its parent, the guide fits with it.
+
+```html
+<div data-kui="motion-path path:'M 0 0 C 60 -80 180 -80 240 0' guide:true 1400ms on:load">✦</div>
+```
 
 ---
 
@@ -809,7 +820,7 @@ Five things worth knowing:
   read it directly to know when they have finished. `cascade:` is the gap between group members.
   They land on the same CSS custom property, so writing both on one element is a
   conflict worth avoiding.
-- **`from:` inside `data-kui` is never a group ordering.** `count-up from:0` and `scale-in from:1`
+- **`from:` inside `data-kui` is never a group ordering.** `count-up from:0` and `motion-path from:20%`
   are effect parameters; the group ordering there is always `order:`.
 - **The order is DOM order, not visual order.** In RTL that is what you want — `start` is the child
   where its row begins. Under `flex-direction: row-reverse` you have separated the two yourself, and
@@ -1240,6 +1251,19 @@ Adds a button to slow all Web Animations, CSS animations, and transitions in its
 
 **Params:** `rate:` speed multiplier (default `0.25`, range `0.05`–`1`), `controls:` (`button` default, or `none` to start slowed without a button).
 
+### Effect switcher (`switcher`)
+
+Put `switcher` on a button group and point `stage:` at a separate element. Clicking a button
+applies and replays its `value` as the stage's `data-kui` and marks the choice with `aria-pressed`.
+
+```html
+<div data-kui="switcher stage:#preview">
+  <button type="button" value="fade-up 500ms">Fade up</button>
+  <button type="button" value="zoom-in 500ms">Zoom in</button>
+</div>
+<div id="preview" data-kui="fade-up 500ms">Preview</div>
+```
+
 ### Showcase no-JS behaviour
 
 Without JavaScript, these examples retain their authored HTML. Linked lightbox images open their full-size files, and video-lightbox links navigate to the provider or video file; a bare lightbox image remains an image. Compare shows its two media elements in document order without a slider. Carousels remain visible lists of slides, and scroll-story shows its media followed by the step list. Hotspot notes stay in their numbered list below the image. Device-frame shows its media without chrome, and slow-mo leaves its content as authored without a toggle. The showcase styles that hide or clip active widget content require attributes stamped by JavaScript, so they do not hide content when scripts are disabled.
@@ -1259,15 +1283,14 @@ Without JavaScript, these examples retain their authored HTML. Linked lightbox i
   Channels column in the [Catalog](?doc=catalog) before combining two names.
 - **Putting the cascade on each child.** Put `data-kui="cascade:60ms"` on the parent list
   to stagger its direct animated children.
-- **Reaching for `from:` inside `data-kui` to order a group.** It means something else there —
-  `count-up from:0`, `scale-in from:1` — and fourteen effects use it as their own parameter. Group
-  ordering is `order:` on the parent, beside the step.
+- **Reaching for `from:` inside `data-kui` to order a group.** It's an effect parameter, as in
+  `count-up from:0` or `motion-path from:20%`. Group ordering is `order:` on the parent, beside the step.
 
 ---
 
 ## Where next
 
-- **[Catalog](?doc=catalog)** — all 317 named effects, grouped by category, with renderer and
+- **[Catalog](?doc=catalog)** — all 318 named effects, grouped by category, with renderer and
   channel metadata for each.
 - **[Architecture](?doc=design)** — the attribute grammar, the composition model, and why the
   library is built the way it is.
