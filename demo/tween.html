@@ -74,9 +74,11 @@
   }
 
   /* Above the title: its huge letter boxes reach down over this row and would eat the clicks. */
-  .title-cap { position: relative; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem 0.6rem; margin: 1.25rem 0 0; }
+  .title-cap { position: relative; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem 0.6rem; margin: clamp(2.5rem, 5vw, 4rem) 0 0; }
   .title-cap .what { font-weight: 640; font-size: 1.05rem; letter-spacing: -0.02em; }
   .title-cap .kui-show-code-toggle { margin: 0; }
+  /* Tags stay out of sight under the demos; Show code opens them. */
+  .tile figcaption code, .title-cap code { display: none; }
   .title-cap code { flex-basis: 100%; font: 500 0.72rem/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--muted); overflow-wrap: anywhere; }
 
   /* Bounce in: the photo rests at the right end of its track and hops in from the left. */
