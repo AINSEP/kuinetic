@@ -131,6 +131,10 @@ Primitives 1–4. All `css`. The largest name group, the smallest amount of code
 | **combo presets** | `fade-blur-up` `fade-blur-in` (single tested keyframe — no channel conflict) |
 | **easing character** | `bounce-in` `bounce-in-up` `bounce-in-down` `back-in-up` `back-in-down` |
 
+On an SVG shape, `data-kui="swing-in origin:right-angle angle:-45deg 500ms"` pivots around
+the top-left of the shape's fill box, not the SVG viewBox or the outside of its stroke.
+Only presets backed by `rotate` accept `origin:right-angle`. Omit it to keep the existing pivot.
+
 > **`bounce-in` does not bounce.** It shares `pop-in`'s primitive, keyframes, and `back-out`
 > easing, differing only in starting scale (`0.3` vs `pop-in`'s `0.6`) — so it is a deeper `pop-in`,
 > not a different motion quality. An overshoot-and-settle bounce needs keyframes that pass scale

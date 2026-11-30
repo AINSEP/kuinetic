@@ -298,6 +298,33 @@ export async function run({ browser }) {
       : `installed but paused: ${paused.join(', ')}`,
   )
 
+  await page.evaluate(() => {
+    document.getElementById('stage').insertAdjacentHTML('afterend', `
+      <svg id="corner-viewbox" width="120" height="120" viewBox="0 0 120 120">
+        <rect id="corner-shape" x="38" y="52" width="32" height="20" stroke="white" stroke-width="8"
+          data-kui="swing-in origin:right-angle angle:-45deg 500ms on:load" />
+      </svg>`)
+  })
+  const shape = page.locator('#corner-shape[data-kui-fx="swing-in"]')
+  const pivot = await shape.evaluate(async (rect) => {
+    const animation = rect.getAnimations().find((item) => item.animationName === 'kui-swing-in')
+    if (!animation) return { installed: false }
+    animation.pause()
+    await animation.ready
+    animation.currentTime = 0
+    const { x, y, width } = rect.getBBox()
+    const viewport = rect.ownerSVGElement.getScreenCTM()
+    const rotated = rect.getScreenCTM()
+    const displacement = (point) => {
+      const before = point.matrixTransform(viewport)
+      const after = point.matrixTransform(rotated)
+      return Math.hypot(after.x - before.x, after.y - before.y)
+    }
+    return { installed: true, corner: displacement(new DOMPoint(x, y)), edge: displacement(new DOMPoint(x + width, y)) }
+  })
+  check('right-angle uses the SVG shape top-left rather than the viewBox',
+    pivot.installed && pivot.corner < 0.1 && pivot.edge > 1, JSON.stringify(pivot))
+
   await context.close()
   return results
 }

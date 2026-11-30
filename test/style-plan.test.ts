@@ -41,6 +41,21 @@ function plan(
   })
 }
 
+it('rotation without origin leaves the pivot untouched', () => {
+  const ordinary = 'swing-in angle:-45deg 500ms'
+  const corner = `${ordinary} origin:right-angle`
+  const pivot = { 'transform-box': 'fill-box', 'transform-origin': '0% 0%' }
+
+  const { properties } = plan(ordinary)
+  for (const property of Object.keys(pivot)) expect(properties).not.toHaveProperty(property)
+  expect(compile(parse(ordinary), registry, 'time').channels).toEqual(['rotate'])
+
+  expect(plan(corner).properties).toMatchObject(pivot)
+  const compiled = compile(parse(corner), registry, 'time')
+  expect(compiled.channels).toEqual(['rotate', 'transform-box', 'transform-origin'])
+  expect(compiled.warnings).toEqual([])
+})
+
 describe('planStyles — gates', () => {
   it('runs immediately for a plan with no CSS declarations and no JS effects', () => {
     // Reachable only by calling planStyles directly (not through Animator, which never installs an
