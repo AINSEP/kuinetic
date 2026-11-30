@@ -487,6 +487,27 @@ describe('compile — viewport gates', () => {
 })
 
 describe('clock-driven composition on one channel', () => {
+  it('checks authored inputs on a registered tween with no variant', () => {
+    const custom = new Registry().registerPrimitive({
+      id: 'static-fade',
+      renderer: 'css-keyframes',
+      channels: ['opacity'],
+      parameters: { alpha: { type: 'number', default: '1', cssProperty: '--custom-alpha' } },
+      supportedTimelines: ['time'],
+      supportedActivations: ['load'],
+      perfClass: 'compositor',
+      reducedMotion: 'shorten',
+    }).registerPresets([
+      { name: 'tween', primitive: 'static-fade' },
+      { name: 'custom-fade', primitive: 'static-fade' },
+    ])
+
+    const plan = compile(parse('tween 200ms alpha:0.25, custom-fade 200ms at:after alpha:0.75'), custom, 'time')
+    expect(plan.fxNames).toEqual(['tween'])
+    expect(plan.vars['--custom-alpha']).toBe('0.25')
+    expect(plan.warnings).toEqual([expect.stringContaining('have disjoint playback but share the keyframe input --custom-alpha')])
+  })
+
   it('keeps a handoff when an input is JS-only or an unknown tween key', () => {
     const plan = run('wobble 200ms, tween 200ms at:after rotate:10deg typo:true')
     expect(plan.keyframeNames).toEqual(['kui-wobble', 'kui-tween-to-rotate'])

@@ -191,6 +191,20 @@ it('uses stubbed metrics to cover the curve and travel one label per loop', () =
   expect(advance).toHaveBeenCalledTimes(1)
 })
 
+it('leaves a curved label intact when one repeat unit exceeds the text limit', () => {
+  // The appended " · " makes this unit one code unit larger than the limit.
+  const label = 'x'.repeat(16_382)
+  animator = build(`<p data-kui="${curve}">${label}</p>`)
+  const host = el()
+  const original = host.firstChild
+  animator.start()
+  expect(host.childNodes).toHaveLength(1)
+  expect(host.firstChild).toBe(original)
+  expect(host.textContent).toBe(label)
+  expect(bbox).not.toHaveBeenCalled()
+  expect(begin).not.toHaveBeenCalled()
+})
+
 it('restores original text on reset or failed measurement', () => {
   animator = build(`<p data-kui="${curve}">Keep<!-- authored --> me</p>`)
   const host = el()

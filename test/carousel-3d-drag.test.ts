@@ -146,6 +146,25 @@ describe('dragging', () => {
     }
   })
 
+  it('updates authored jump distance during a same-step drag without generated dots', () => {
+    const { host, instance } = mount(
+      { target: '.slide', travel: '200', controls: 'dots', jump: '.jump' },
+      `${DECK}<button class="jump">Go to the first slide</button>`,
+    )
+    try {
+      const jump = document.querySelector<HTMLElement>('.jump')!
+      expect(document.querySelector('[data-kui-deck-controls]')).toBeNull()
+      expect(jump.style.getPropertyValue('--kui-step-distance')).toBe('0')
+      host.dispatchEvent(pointer('pointerdown', 0))
+      host.dispatchEvent(pointer('pointermove', -40))
+      expect(host.getAttribute('data-kui-step')).toBe('0')
+      expect(Number(host.style.getPropertyValue('--kui-step-position'))).toBeCloseTo(0.2)
+      expect(Number(jump.style.getPropertyValue('--kui-step-distance'))).toBeCloseTo(-0.2)
+    } finally {
+      instance.destroy()
+    }
+  })
+
   it('advances a drum downwards and snaps to a card on release', () => {
     vi.useFakeTimers({ toFake: ['performance'] })
     const { host, instance } = mount({ axis: 'x', travel: '200' })

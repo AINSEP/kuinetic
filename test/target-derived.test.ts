@@ -216,6 +216,29 @@ describe('split:tiles — derived targets', () => {
     }
   })
 
+  it('recenters tile paints when the authored object position is removed', () => {
+    const image = document.body.appendChild(document.createElement('img'))
+    image.style.objectPosition = '25% 75%'
+    image.style.background = 'red'
+    const stage = installTileStage(image, grid, collectingReporter())!
+    const overlay = image.nextElementSibling as HTMLElement
+    const paints = [...overlay.querySelectorAll<HTMLElement>(':scope > div > div')]
+    const positions = () => paints.map(paint => paint.style.backgroundPosition)
+    try {
+      expect(positions()).toEqual(['25% 75%', '25% 75%'])
+      image.style.removeProperty('object-position')
+      image.style.removeProperty('background')
+      image.style.backgroundColor = 'blue'
+      // jsdom retains the var() in the longhand and cannot serialize the shorthand.
+      image.style.backgroundImage = 'var(--tile-backdrop, none)'
+      window.dispatchEvent(new Event('resize'))
+      expect(positions()).toEqual(['50% 50%', '50% 50%'])
+      expect(overlay.style.backgroundColor).toBe(window.getComputedStyle(image).backgroundColor)
+    } finally {
+      stage.restore!()
+    }
+  })
+
   it('crops tiles by default and stretches them only with fit:stretch', () => {
     const animator = build(photo + photo.replace('<img ', '<img style="object-fit:cover" ').replace('split:tiles', 'split:tiles fit:stretch'))
     try {
