@@ -260,6 +260,8 @@ export class Animator {
    * mints a fresh state object, which must start with no history.
    */
   private readonly settleArmed = new WeakMap<InstanceState, boolean>()
+  /** Cadenced states only. Each run gets its own record if it starts finite work. */
+  private readonly cadenceCompletion = new WeakMap<InstanceState, { done: boolean } | null>()
   /** Built lazily by `watch()` when not injected, so nothing observes until `start()` needs it. */
   private domWatcher: DomWatcher | undefined
   /**
@@ -529,13 +531,13 @@ export class Animator {
    *    cycles: a FLIP watcher needs its first snapshot before a reorder means anything.
    * 2. any composed primitive has a cycle hook → run them all. A DOM state change the primitive's
    *    own watcher animates; replaying would reset the very state being demonstrated.
-   * 3. still `running` → skip. A tick never interrupts a run in progress.
-   * 4. otherwise → `replay`, the route `play()` shares.
+   * 3. finite work is still busy, hasn't started, or doesn't exist → skip.
+   * 4. otherwise → `replay` the whole declaration, including any loops.
    *
    * A state that is none of those (`pending`/`failed`, or no state because the element was
    * recompiled away) skips: there is nothing installed to step.
    *
-   * @complexity O(c) time in cycle hooks; O(1) space.
+   * @complexity O(c + m) time in cycle hooks and derived matches; O(m) space.
    * @overallScore 100
    */
   private cadenceTick(el: Element, thunks: ReadonlyArray<() => void>): void {
@@ -549,8 +551,20 @@ export class Animator {
       for (const thunk of thunks) thunk()
       return
     }
-    if (status === 'running') return
-    this.replay(el)
+    if (this.cadenceReady(el)) this.replay(el)
+  }
+
+  private cadenceReady(el: Element): boolean {
+    let hasFiniteWork = false
+    for (const member of [el, ...this.derivedOf(el)]) {
+      const state = this.states.get(member)
+      if (!state || state.status === 'ready' || state.status === 'pending') return false
+      if (state.status === 'failed') continue
+      const completion = this.cadenceCompletion.get(state)
+      if (completion?.done === false) return false
+      hasFiniteWork ||= completion?.done === true
+    }
+    return hasFiniteWork
   }
 
   /**
@@ -783,6 +797,8 @@ export class Animator {
     // so this is a no-op today.
     if (request.host) state.host = request.host
     if (request.gateOwner) state.gateOwner = request.gateOwner
+    const every = request.host ? this.book.contexts.get(request.host)?.parsed.every : parsed.every
+    if (every !== undefined) this.cadenceCompletion.set(state, null)
     this.states.set(el, state)
     this.liveElements.add(el)
     // Written once, unconditionally, and before any group's own writes below — same position this
@@ -1399,6 +1415,16 @@ export class Animator {
     // an author styling `[data-kui-state='running']` needs. An element with no instances at all
     // (a pure CSS-keyframes effect) is untouched by this and still resolves immediately.
     const timed = instances.filter((instance) => !instance.continuous)
+    const finite = this.cadenceCompletion.has(state) ? timed.flatMap((instance) => {
+      if (instance.setupOnly || instance.finite === false) return []
+      const completion = instance.cadenceFinished
+      return completion === null ? [] : [completion ?? instance.finished]
+    }) : []
+    if (finite.length > 0) {
+      const completion = { done: false }
+      this.cadenceCompletion.set(state, completion)
+      void Promise.all(finite).then(() => { completion.done = true })
+    }
     if (timed.length === 0 && instances.length > 0) {
       // Recorded, not merely returned from: this is the one place that knows no completion will
       // ever arrive for this run, and `cancel()` is the one caller that has to know it. See
@@ -1453,6 +1479,7 @@ export class Animator {
   private beginRun(state: InstanceState): symbol {
     const run = Symbol('kui-run')
     this.currentRun.set(state, run)
+    if (this.cadenceCompletion.has(state)) this.cadenceCompletion.set(state, null)
     state.cancelled = false
     return run
   }

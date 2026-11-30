@@ -9,6 +9,7 @@ import { Registry } from '../src/core/registry.js'
 import { collectingReporter } from '../src/core/reporter.js'
 import type { ScrollRoot, ScrollScheduler } from '../src/core/scroll-scheduler.js'
 import type { EffectInstance, Primitive } from '../src/core/types.js'
+import { catalogRegistry } from './support/registry.js'
 
 /**
  * `every:` — one demonstration step per period, through the shared scheduler.
@@ -71,6 +72,7 @@ function probeRegistry(probe: Probe, options: { cycle?: () => void } = {}): Regi
       let finished = Promise.resolve()
       let resolve: () => void = () => {}
       return {
+        finite: true,
         activate: () => {
           probe.activates++
           finished = new Promise<void>((r) => {
@@ -185,6 +187,73 @@ describe('every: tick ordering', () => {
     await elapse(9000)
     expect(probe.activates).toBe(1)
     animator.destroy()
+  })
+
+  it('waits for the owned finite CSS track, then restarts both tracks without finishing the run', async () => {
+    const { animator, host } = mount('tween-from opacity:0 4s on:manual every:3s, bob repeat:infinite', catalogRegistry())
+    let finishFinite!: () => void
+    const finite = {
+      animationName: 'kui-tween-from-opacity',
+      effect: { getComputedTiming: () => ({ endTime: 4000 }) },
+      finished: new Promise<void>((resolve) => { finishFinite = resolve }),
+    }
+    const endless = {
+      animationName: 'kui-bob',
+      effect: { getComputedTiming: () => ({ endTime: Infinity }) },
+      finished: new Promise<void>(() => {}),
+    }
+    const getAnimations = vi.fn(() => [finite, endless])
+    Object.defineProperty(host, 'getAnimations', { value: getAnimations })
+    const writes = vi.spyOn(host.style, 'setProperty')
+    const starts = vi.fn()
+    const finishes = vi.fn()
+    host.addEventListener('kui:start', starts)
+    host.addEventListener('kui:finish', finishes)
+    try {
+      await elapse(3000)
+      expect(starts).toHaveBeenCalledTimes(1)
+      writes.mockClear()
+      await elapse(3000)
+      expect(starts).toHaveBeenCalledTimes(1)
+      expect(writes).not.toHaveBeenCalledWith('animation-name', 'none')
+
+      finishFinite()
+      await elapse(3000)
+      expect(starts).toHaveBeenCalledTimes(2)
+      expect(writes).toHaveBeenCalledWith('animation-name', 'none')
+      expect(host.style.animationName.split(',').map((name) => name.trim())).toEqual([finite.animationName, endless.animationName])
+      expect(getAnimations).toHaveBeenCalledTimes(2)
+      expect(animator.stateOf(host)?.status).toBe('running')
+      expect(finishes).not.toHaveBeenCalled()
+    } finally {
+      animator.destroy()
+    }
+  })
+
+  it('restarts an endless JS repeat once its finite sibling completes', async () => {
+    const finite = newProbe()
+    const loop = newProbe()
+    const registry = probeRegistry(finite)
+    const primitive = probeRegistry(loop).resolve('probe-effect')!.primitive
+    registry.registerPrimitive({ ...primitive, id: 'loop-probe', channels: ['loop'] })
+    registry.registerPreset({ name: 'loop-effect', primitive: 'loop-probe' })
+    const { animator, host } = mount('probe-effect on:manual every:3s, loop-effect repeat:infinite', registry)
+    const finishes = vi.fn()
+    host.addEventListener('kui:finish', finishes)
+    try {
+      await elapse(3000)
+      expect([finite.activates, loop.activates]).toEqual([1, 1])
+      loop.finish()
+      await elapse(3000)
+      expect([finite.activates, loop.activates, loop.prepares]).toEqual([1, 2, 1])
+
+      finite.finish()
+      await elapse(3000)
+      expect([finite.activates, loop.activates, loop.prepares]).toEqual([2, 3, 2])
+      expect(finishes).not.toHaveBeenCalled()
+    } finally {
+      animator.destroy()
+    }
   })
 
   it('calls a cycle hook instead of replaying, once the element has started', async () => {
