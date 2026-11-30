@@ -116,7 +116,7 @@ function keyframesFor(entry: Entry): string[] {
  */
 function iterationsFor(entry: Entry): string {
   // A defaulted predecessor uses the same single play that the sequencer measured.
-  return entry.spec.repeat ?? (entry.handoffEnd ? '1' : `var(--kui-fx-${entry.resolved.preset.name}-iterations, 1)`)
+  return entry.spec.repeat ?? (entry.handoffPredecessor ? '1' : `var(--kui-fx-${entry.resolved.preset.name}-iterations, 1)`)
 }
 
 /**
@@ -141,8 +141,8 @@ export function pushTrack(tracks: AnimationTracks, entry: Entry, step: SequenceS
   // Each track reads its *own* primitive's timing property. Sharing one `--kui-duration` across
   // tracks meant a composed effect inherited its neighbour's timing.
   const duration = durationExpression(spec.duration, id)
-  const delay = staggerDelay(step.delayExpr, entry.stagger)
-  const staggerSpan = entry.stagger === undefined ? FLAT_SPAN : `(var(--kui-stagger-count, 1) - 1) * (${entry.stagger})`
+  const delay = staggerDelay(step.delayExpr, entry.trackCascadeStep)
+  const staggerSpan = entry.trackCascadeStep === undefined ? FLAT_SPAN : `(var(--kui-stagger-count, 1) - 1) * (${entry.trackCascadeStep})`
   // The segment's *whole* playback, so a `repeat:3` track is not read as ending after one play.
   const end = `${step.delayExpr} + ${playbackExpression(duration, spec.repeat, spec.repeatDelay)}`
   const easing = easingValue(spec.easing, id)
@@ -189,7 +189,7 @@ export function pushTrack(tracks: AnimationTracks, entry: Entry, step: SequenceS
 
 function fillFor(entry: Entry, index: number): string {
   const channel = entry.variant?.channels?.[index]
-  const follows = channel === undefined ? entry.handoff?.size : entry.handoff?.has(channel)
+  const follows = channel === undefined ? entry.handoffChannels?.size : entry.handoffChannels?.has(channel)
   return follows ? 'forwards' : 'both'
 }
 

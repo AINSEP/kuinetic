@@ -197,6 +197,15 @@ describe('split: text targets', () => {
     expect(host.style.getPropertyValue('--kui-stagger')).toBe('')
   })
 
+  it('isolates split timing when only the parent declares a cascade', () => {
+    build('<section data-kui="cascade:90ms"><h2 data-kui="fade-up split:words on:manual">One two</h2></section>')
+    const parent = document.querySelector('section')!
+    const layer = parent.querySelector<HTMLElement>('.kui-split-decorative')!
+    expect(parent.style.getPropertyValue('--kui-stagger')).toBe('90ms')
+    expect(layer.style.getPropertyValue('--kui-stagger')).toBe('0ms')
+    expect(layer.style.getPropertyValue('--kui-stagger-count')).toBe('2')
+  })
+
   it('skips interactive descendants and empty content', () => {
     document.body.innerHTML = '<h2 data-kui="fade-up split:words"><a href="#">Link</a></h2>' +
       '<h2 data-kui="fade-up split:chars"><em>  </em></h2>'

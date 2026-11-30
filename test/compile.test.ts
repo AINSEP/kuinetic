@@ -522,6 +522,14 @@ describe('clock-driven composition on one channel', () => {
     expect(plan.declarations['animation-fill-mode']).toBe('both, forwards, forwards')
   })
 
+  it('exempts only the proven pair when a third track conflicts on the same channel', () => {
+    const plan = run('fade-up 100ms 0ms below:lg, tween 100ms 100ms opacity:0.5, tween-from 100ms 150ms opacity:0 above:lg')
+    expect(plan.fxNames).toEqual(['fade-up'])
+    expect(plan.warnings).toEqual([
+      expect.stringContaining('cannot compose: "tween" and "tween-from" both animate opacity.'),
+    ])
+  })
+
   it('rejects disjoint presets when their defaults would still overwrite a shared keyframe input', () => {
     const plan = run('fade-up 200ms, slide-up 200ms at:after')
     expect(plan.fxNames).toEqual(['fade-up'])

@@ -365,7 +365,9 @@ export function installTileStage(
     reporter.warn('split:tiles requires an <img> host', host)
     return
   }
-  const [cols, rows] = [grid.hoists?.cols, grid.rows].map((value) => /^\d{1,9}$/.test(value?.trim() ?? '') ? Number(value) : 0) as [number, number]
+  const readDimension = (value: string | undefined): number => /^\d{1,9}$/.test(value?.trim() ?? '') ? Number(value) : 0
+  const cols = readDimension(grid.hoists?.cols)
+  const rows = readDimension(grid.rows)
   if (!(cols > 0 && rows > 0 && cols * rows <= 256)) {
     reporter.warn('split:tiles requires explicit positive integer cols: and rows: with at most 256 tiles', host)
     return

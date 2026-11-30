@@ -387,16 +387,6 @@ export function indexStaggerGroup(group: Element, reporter?: Reporter): void {
     if (rank > maxRank) maxRank = rank
   }
 
-  // After the ranks, not before them, which is the one ordering change a total budget forces: the
-  // step a `spread:` resolves to is the budget divided by the largest rank, and the largest rank is
-  // not known until every child has one. A fixed `cascade:` step does not care either way.
-  const step = resolveStep(config, maxRank)
-  // Conditional, because an ordering-only group (`data-kui="order:center"` with no step)
-  // must inherit whatever `--kui-stagger` the cascade gives it rather than pin one. The previous
-  // indexing's value is already gone — `reopenLedger` put the author's own back before this ran —
-  // so dropping a `cascade:` no longer leaves the step it used to declare sitting on the host.
-  if (step) ledgers.style(group).set('--kui-stagger', step)
-
   // The group's stagger span, published for `timeline: pin`. A time-driven stagger does not need
   // it — the clock keeps running past the last item's delay, so everything finishes eventually. A
   // scrub has no such luxury: its head travels exactly one `duration` between progress 0 and 1, so
@@ -427,19 +417,27 @@ export function indexStaggerGroup(group: Element, reporter?: Reporter): void {
   // Rounded, not `maxRank + 1` raw: a 2D rank is a distance, and `1.118 + 1` in binary floating
   // point is `2.1180000000000003`. Both are valid CSS, but only one of them is stable across a
   // re-index and readable in devtools.
-  ledgers.style(group).set('--kui-stagger-count', String(round(maxRank + 1)))
+  publishStaggerTiming(ledgers.style(group), config, maxRank)
   indexNestedStagger(group, { children, ranks, maxRank, ledgers }, reporter)
 
   for (const warning of warnings) reporter?.warn(warning, group)
 }
 
+function publishStaggerTiming(timing: StyleLedger, config: StaggerConfig, maxRank: number, isolate = false): void {
+  // Ranking gives spread its divisor. Ordering-only groups inherit their step unless this is a
+  // split layer, which must not borrow the surrounding cascade.
+  const step = resolveStep(config, maxRank)
+  if (step || isolate) timing.set('--kui-stagger', step || '0ms')
+  timing.set('--kui-stagger-count', String(round(maxRank + 1)))
+}
+
 /**
  * What each stagger group's indexing wrote, and what the author had there before it.
  *
- * The one thing {@link indexTargetGroup}'s doc comment has been pointing at: an ordinary group used
- * to write `--kui-i`, `--kui-stagger` and `--kui-stagger-count` straight onto `element.style`, so
- * nothing could ever take them off again. Destroying the animator left every one of them on the
- * page, and an author's own `--kui-i` was overwritten with no record that it had existed.
+ * An ordinary group used to write `--kui-i`, `--kui-stagger` and `--kui-stagger-count` straight
+ * onto `element.style`, so nothing could ever take them off again. Destroying the animator left
+ * every one of them on the page, and an author's own `--kui-i` was overwritten with no record
+ * that it had existed.
  *
  * Keyed by the group rather than held by the animator because a group need not be an animated
  * element at all — a group-only wrapper has no `ElementState` and no `LedgerSet` of
@@ -638,12 +636,8 @@ function restageOne(el: Element, reporter?: Reporter): void {
  * Selector matches form one list in document order unless `cols:` declares a grid. Grids rank
  * within each parent so separate layouts keep their own column counts and origins.
  *
- * **Writes through `ledgers`, never `element.style` directly** — the one place this deliberately
- * does *not* follow {@link indexStaggerGroup}, whose direct `style.setProperty` calls are a
- * pre-existing, independent leak that function's own doc comment already flags for a separate fix.
- * Copying it here would be worse: under `scope:page` a match need not be a descendant of the host
- * at all, so there is no ambient ledger it would otherwise fall under, and every write this
- * function makes has to be unwound by `release()` the same way every other retargeted write is.
+ * Like {@link indexStaggerGroup}, writes go through ledgers. Here `styleOf` supplies the owner
+ * for each element, including `scope:page` matches outside the host.
  *
  * @param request - The host, its matches, and where to write — see {@link TargetGroupIndexRequest}.
  * @complexity O(n) time and space in the match count.
@@ -672,15 +666,7 @@ export function indexTargetGroup(request: TargetGroupIndexRequest): void {
 
   const buckets = splitLayer || config.cols === undefined ? [matches] : bucketByParent(matches).values()
   const maxRank = rankBuckets(buckets, config, styleOf, warnings)
-  const timing = styleOf(splitLayer ?? host)
-  // Written after the ranks for the same reason `indexStaggerGroup` writes it there — see
-  // `resolveStep`. The budget is divided across the *largest bucket*'s span, since that is the one
-  // the last-starting match belongs to.
-  const step = resolveStep(config, maxRank)
-  if (step) timing.set('--kui-stagger', step)
-  // Same `maxRank + 1` reasoning as `indexStaggerGroup`'s own — see that function's comment: the
-  // largest offset in the group, not the member count, and the two only coincide for `start`.
-  timing.set('--kui-stagger-count', String(round(maxRank + 1)))
+  publishStaggerTiming(styleOf(splitLayer ?? host), config, maxRank, splitLayer !== undefined)
 
   for (const warning of warnings) reporter?.warn(warning, host)
 }

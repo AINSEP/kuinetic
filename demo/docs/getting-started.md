@@ -351,6 +351,9 @@ Cadence runs while the element and tab are visible, and respects pause scopes an
 If any group starts or exits on a DOM event, such as `hover` or `click`, the library warns and
 ignores `every:` for the whole declaration. The event trigger still works. Cadence can still be
 used with `load`, visibility triggers, or `manual`.
+If finite work from the previous run is still busy, that tick is skipped. An eligible tick
+replays the whole declaration, so any infinite loops restart too. Put a loop on a separate
+element if it needs to keep its phase between replays.
 
 ---
 
@@ -475,7 +478,7 @@ nonnegative literal `ms` or `s` value, with an explicit whole `repeat:` count ab
 `tween y:-28px 2s repeat:infinite repeat-delay:450ms yoyo:true` pauses for 450ms at either end.
 If the browser lacks the required animation timing support, it plays without the gap. Reduced
 motion also omits the gap. Use `every:` instead to replay the entire element on a cadence,
-including any other effects composed on it.
+including restarting any infinite loops composed on it, once the finite effects have finished.
 
 Five things worth knowing:
 

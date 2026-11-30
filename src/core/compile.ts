@@ -98,9 +98,9 @@ export interface Entry {
    * omits an all-`normal` `animation-direction`.
    */
   composite?: 'add'
-  stagger?: string
-  handoff?: ReadonlySet<Channel>
-  handoffEnd?: boolean
+  trackCascadeStep?: string
+  handoffChannels?: ReadonlySet<Channel>
+  handoffPredecessor?: boolean
 }
 
 /**
@@ -228,11 +228,8 @@ export function compile(
   registry: Registry,
   timeline: Timeline,
 ): CompiledPlan {
-  // The host's plan is always `targets[0]` — see `compileTargets` — so this keeps its exact
-  // original signature and behaviour for every caller that has never heard of `target:`: with no
-  // targeted segment there is exactly one group, and `mergeHostFacts` folding a single plan's own
-  // facts into itself is the identity, so the returned plan is byte-identical to before this
-  // feature existed.
+  // `compileTargets` puts the host first when present. A target-only or split-only declaration
+  // has no host plan, so this single-plan API returns the first derived group's plan instead.
   //
   // The one field that has to be rebuilt is `warnings`. A group's plan carries only the warnings
   // raised *inside that group*; the ones raised before partitioning live on the document (see
@@ -249,9 +246,8 @@ export function compile(
  * One `target:`-partitioned group of a compiled `data-kui` attribute — the plan for the segments
  * that share one `(scope, selector)` pair, plus which pair that is.
  *
- * `selector: ''` is the host: the element the attribute is authored on, always present, always
- * `CompiledDocument.targets[0]`. Every other entry names a `target:` a primitive did not claim for
- * itself — see `Entry.target`'s own comment for which primitives those are.
+ * A group with an empty selector and no `split` is the host, the element the attribute is authored
+ * on. Other groups use generated pieces or a `target:` that the primitive did not claim for itself.
  */
 export interface CompiledTarget {
   /** `''` for the host and split groups. */
@@ -263,9 +259,7 @@ export interface CompiledTarget {
   mountTargets?(host: Element, warn: (message: string) => void): Element[]
   /**
    * Segment-scoped hoists merged across this group's own member entries, or absent when none of
-   * them carried one — see `SegmentHoists` and `scopeHoists`. Not yet consumed at runtime (that is
-   * Phase 2's job, via `element-config.ts`'s `resolveGroupConfig`); documented here as the shape a
-   * derived host's own `ElementConfig` will be built from.
+   * them carried one. `resolveGroupConfig` applies them over the host's config at runtime.
    */
   hoists?: SegmentHoists
   /** This group's lifted specs (target/scope stripped, hoists kept), authored order — what a
@@ -298,9 +292,8 @@ export interface CompiledDocument {
 /**
  * Compile a parsed `data-kui` value into one plan per `target:`/`scope:` group.
  *
- * The host group (selector `''`) is always present and always first, whether or not the author
- * targeted anything — `install` in `animator.ts` loops every group the same way, and a page that
- * never uses `target:` compiles to exactly the one group it always has.
+ * The host group is first when present. If every entry targets another element or generated piece,
+ * there is no host group.
  *
  * A fixed order, not to be reshuffled:
  *
@@ -521,7 +514,7 @@ function applyTrackStagger(entries: Entry[], fallbackSpread?: string): void {
   for (const entry of entries) {
     const cascade = entry.spec.hoists?.cascade
     if (cascade !== undefined && isSafeCssValue(cascade) && entry.resolved.primitive.renderer === 'css-keyframes') {
-      entry.stagger = cascade
+      entry.trackCascadeStep = cascade
     }
   }
 }
@@ -530,7 +523,7 @@ function mergeGroupHoists(entries: Entry[], warnings: string[]): SegmentHoists |
   let merged: Partial<Record<SegmentHoistKey, string>> | undefined
   for (const entry of entries) {
     if (!entry.spec.hoists) continue
-    merged = absorbGroupHoists(merged ?? {}, entry.spec.hoists, warnings, entry.stagger !== undefined)
+    merged = absorbGroupHoists(merged ?? {}, entry.spec.hoists, warnings, entry.trackCascadeStep !== undefined)
   }
   return merged as SegmentHoists | undefined
 }
@@ -1109,18 +1102,23 @@ function resolveComposition(
 }
 
 function resolveHandoffs(entries: Entry[], claims: ChannelClaim[]): string[] {
-  const windows = entries.map((entry) => ({ step: entry.step!, member: memberFor(entry), stagger: entry.stagger }))
+  const candidates: HandoffClaim[] = entries.map((entry, i) => ({
+    entry,
+    claim: claims[i]!,
+    window: { step: entry.step!, member: memberFor(entry), stagger: entry.trackCascadeStep },
+  }))
   const shared: string[] = []
-  claims.forEach((claim, i) => {
+  candidates.forEach((second, i) => {
+    const { claim } = second
     if (!claim.inlineAnimation) return
-    claims.slice(0, i).forEach((other, j) => {
-      if (!other.inlineAnimation || !claimsOverlap(other, claim)) return
-      if (!other.channels.some((channel) => claim.channels.includes(channel))) return
-      const first = { entry: entries[j]!, claim: other, window: windows[j]! }
-      const second = { entry: entries[i]!, claim, window: windows[i]! }
+    for (let j = 0; j < i; j++) {
+      const first = candidates[j]!
+      const other = first.claim
+      if (!other.inlineAnimation || !claimsOverlap(other, claim)) continue
+      if (!other.channels.some((channel) => claim.channels.includes(channel))) continue
       const diagnosis = recordHandoff(first, second)
       if (diagnosis) shared.push(diagnosis)
-    })
+    }
   })
   return shared
 }
@@ -1169,12 +1167,12 @@ function orderHandoffs(entries: Entry[], claims: ChannelClaim[]): Entry[] {
     const entry = remaining.get(claim)
     if (!entry) return
     remaining.delete(claim)
-    const handoff = new Set<Channel>()
+    const handoffChannels = new Set<Channel>()
     for (const previous of claim.follows ?? []) {
       append(previous)
-      for (const channel of previous.channels) if (claim.channels.includes(channel)) handoff.add(channel)
+      for (const channel of previous.channels) if (claim.channels.includes(channel)) handoffChannels.add(channel)
     }
-    ordered.push({ ...entry, handoff, handoffEnd: earlier.has(claim) })
+    ordered.push({ ...entry, handoffChannels, handoffPredecessor: earlier.has(claim) })
   }
 }
 

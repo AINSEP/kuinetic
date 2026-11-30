@@ -389,7 +389,7 @@ describe('shared groups with CSS step gaps', () => {
     const { targets } = runTargets('tween x:10 target:li, count-up target:li cascade:90ms')
     const group = targets[0]!
     expect(group.hoists?.cascade).toBe('90ms')
-    expect(group.plan.jsEffects.map(({ stagger }) => stagger)).toEqual([undefined])
+    expect(group.plan.jsEffects.map(({ trackCascadeStep }) => trackCascadeStep)).toEqual([undefined])
     expect(group.plan.declarations['animation-delay']).toContain('var(--kui-i, 0) * var(--kui-stagger, 0ms)')
   })
 
