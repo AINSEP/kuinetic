@@ -62,7 +62,7 @@ afterEach(() => {
 })
 
 describe('carousel autoplay:', () => {
-  it.each(['carousel-3d', 'carousel-3d shape:coverflow', 'carousel-stack shape:fan'])('carousel shapes share controls autoplay and pause (%s)', effect => {
+  it.each(['carousel-3d', 'carousel-3d shape:coverflow', 'carousel-stack shape:fan', 'carousel-loop shape:panels'])('carousel shapes share controls autoplay and pause (%s)', effect => {
     start(`<div id="deck" data-kui="${effect} autoplay:3s controls:auto pause:#pause">${SLIDES}</div>
       <button id="pause" type="button">Pause</button>`)
     const pause = document.getElementById('pause')!

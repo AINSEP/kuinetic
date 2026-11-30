@@ -755,6 +755,57 @@
     --kui-ring-billboard: rotateX(calc(-1 * var(--kui-sphere-lat, 0deg))) rotateY(calc(-1 * var(--kui-ring-angle)))
       rotateX(calc(-1 * (var(--kui-ring-tilt) + var(--kui-sphere-pitch, 0deg))));
   }
+  /* Panels grow in place; changing the three-card window never translates the strip. */
+  [data-kui-row-shape='panels'] {
+    box-sizing: border-box;
+    inline-size: 100%;
+    max-inline-size: 100%;
+    gap: clamp(4px, 1.5vw, 16px);
+  }
+
+  [data-kui-fx~='carousel-loop'][data-kui-row-shape='panels'] > :is([data-kui-step-offset], [data-kui-ring-copy]) {
+    flex: 1 1 0px;
+    min-inline-size: 0;
+    block-size: clamp(10rem, 32vw, 24rem);
+    overflow: clip;
+    object-fit: cover;
+    transform: none;
+    transition: none;
+  }
+
+  [data-kui-row-shape='panels'] > [data-kui-step-offset] {
+    --kui-panel-place: calc(var(--kui-offset, 0) - var(--kui-ring-drift));
+    --kui-panel-distance: max(var(--kui-panel-place), -1 * var(--kui-panel-place));
+  }
+
+  [data-kui-row-shape='panels'][data-kui-fx~='carousel-loop'] > [data-kui-step-offset] {
+    flex-grow: calc(1 + 4 * max(0, 1 - var(--kui-panel-distance)));
+  }
+
+  [data-kui-row-shape='panels']:not([data-kui-ring-dragging='true'], [data-kui-ring-spinning='true']) > [data-kui-step-offset]:not([data-kui-ring-wrap='true']) {
+    transition: flex-grow var(--kui-spatial-row-duration, 620ms) var(--kui-spatial-row-ease, ease) var(--kui-spatial-row-delay, 0ms);
+  }
+
+  [data-kui-row-shape='panels'] > [data-kui-ring-face='back'] {
+    display: none;
+  }
+
+  [data-kui-row-shape='panels'] > [data-kui-step-offset] img {
+    display: block;
+    inline-size: 100%;
+    block-size: 100%;
+    object-fit: cover;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    [data-kui-row-shape='panels']:not([data-kui-ring-dragging='true']):has(> [data-kui-step-offset]:not([inert]):hover) > [data-kui-step-offset] {
+      flex-grow: 1;
+    }
+    [data-kui-row-shape='panels']:not([data-kui-ring-dragging='true']):has(> [data-kui-step-offset]:not([inert]):hover) > [data-kui-step-offset]:hover {
+      flex-grow: 5;
+    }
+  }
+
   [data-kui-row-shape='line'] {
     overflow: visible;
     perspective: var(--kui-perspective, 1600px);

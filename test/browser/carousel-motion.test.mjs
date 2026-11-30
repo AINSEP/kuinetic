@@ -213,6 +213,49 @@ async function checkFan(page, check) {
     JSON.stringify({ host, front, left, right, angles, hidden, wrapped, drift, step, open }))
 }
 
+async function checkPanels(page, touch, check) {
+  const selector = '#panels > img'
+  const stage = page.locator('#panels')
+  const phoneStage = touch.locator('#panels')
+  await page.mouse.move(0, 0)
+  await stage.scrollIntoViewIfNeeded()
+  await stage.locator('[data-kui-step-offset="0"]').waitFor()
+  const [active, preview, hidden] = await boxes(page, selector)
+  await stage.locator('img[alt="Cherries"]').hover()
+  await settle(page, 220)
+  const [shrunk, grown] = await boxes(page, selector)
+  const hoverStep = await stage.getAttribute('data-kui-step')
+  await page.mouse.move(0, 0)
+  await settle(page, 220)
+  const [restored] = await boxes(page, selector)
+
+  await phoneStage.scrollIntoViewIfNeeded()
+  await phoneStage.locator('[data-kui-step-offset="0"]').waitFor()
+  const tapCherries = async () => {
+    const [, card] = await boxes(touch, selector)
+    await touch.touchscreen.tap(card.x, card.y)
+  }
+  const lightbox = touch.locator('dialog.kui-lightbox[open]')
+  await tapCherries()
+  await settle(touch, 220)
+  const [first, second] = await boxes(touch, selector)
+  const selected = await phoneStage.getAttribute('data-kui-step') === '1' && await lightbox.count() === 0
+  await tapCherries()
+  const opened = await lightbox.locator('figure img').getAttribute('alt', { timeout: 1000 }) === 'Cherries'
+  const phone = await hostBox(touch, 'panels')
+  check('panels preview on hover and select on touch before opening',
+    active.width > preview.width && hidden.width === 0 && grown.width > shrunk.width && hoverStep === '0' &&
+    Math.abs(restored.width - active.width) < 1 && selected && second.width > first.width && opened &&
+    phone.width <= touch.viewportSize().width,
+    JSON.stringify({ active, preview, hidden, shrunk, grown, restored, hoverStep, selected, second, opened, phone }))
+
+  await lightbox.locator('.kui-lightbox-close').click()
+  await lightbox.waitFor({ state: 'hidden' })
+  const dragged = await touchDrag(touch, phone, () => position(touch, 'panels'), () => position(touch, 'panels'))
+  check('panels grab moves the selection without opening the lightbox', dragged.mid !== dragged.before && await lightbox.count() === 0,
+    JSON.stringify(dragged))
+}
+
 const INSIDE_ROWS = ['inside-spin', 'band-a', 'band-b', 'band-c']
 /** Pixels dragged left, and the default `travel:` — the ring should follow by their ratio. */
 const DRAG_PX = 150
@@ -528,13 +571,13 @@ export async function run({ browser, ARTIFACT_DIR }) {
   await checkResumeAfterDrag(page, check)
   await checkNoSelection(page, check, 'band-a')
   await checkNoSelection(page, check, 'stack')
-  await desktop.close()
-
   const touch = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })
   const touchPage = await touch.newPage()
   await touchPage.goto(FIXTURE_URL)
   await touchPage.waitForFunction(() => window.__kui !== undefined && document.getElementById('band-a').hasAttribute('data-kui-step'))
   await checkInsideDrag(touchPage, check, 'touch', touchDrag)
+  await checkPanels(page, touchPage, check)
+  await desktop.close()
   await touch.close()
 
   for (const width of [1440, 820]) await checkRingFitAt(browser, check, width)

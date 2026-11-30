@@ -5,10 +5,11 @@ import { createAttributeLedger, createStyleLedger } from '../../core/owned-style
 import type { PrepareContext } from '../../core/effect-context.js'
 import { attributeChannel, CHANNEL } from '../../core/types.js'
 import type { EffectParams, Primitive, Preset } from '../../core/types.js'
+import { STEP_OFFSET_ATTR } from '../step-marking.js'
 import { commitWithoutTransition, DECK_PARAMETERS, DRAGGING_ATTR, prepareSpatialDeck, SPATIAL_DECK_CHANNELS, SPINNING_ATTR, WRAP_ATTR } from './deck.js'
 import type { DeckLayout } from './deck.js'
 import { wrapPlace } from './drag.js'
-import { createRowCopies, ROW_COPY_ATTR, watchCopySources } from './row-copies.js'
+import { createRowCopies, repeatDirectImages, ROW_COPY_ATTR, watchCopySources } from './row-copies.js'
 import { deckSourceVariant } from './sources.js'
 import { clampPeriod } from '../../core/auto-motion.js'
 import { createLine } from './line.js'
@@ -26,10 +27,60 @@ function replacesSlides(next: readonly Element[], current: readonly Element[]): 
   return next.some((slide, index) => slide !== current[index])
 }
 
+function preparePanels(host: HTMLElement, params: EffectParams, ctx: PrepareContext) {
+  const readDirection = (): 1 | -1 => ctx.win.getComputedStyle(host).direction === 'rtl' ? -1 : 1
+  const travelPx = 220
+  let direction: 1 | -1 = 1
+  return prepareSpatialDeck(host, params, ctx, {
+    id: 'spatial-row', label: 'carousel-loop', measure: false, travelPx,
+    hostAttributes: { 'data-kui-row-shape': 'panels' },
+    faceOf: (_place, offset) => Math.abs(offset) <= 1 ? 'front' : 'back',
+    coastSpeed: spinMs => travelPx * 1000 * Number(host.style.getPropertyValue('--kui-item-count')) / (Math.abs(clampPeriod(spinMs)) || Infinity),
+    view: {
+      measure() { direction = readDirection() },
+      travelSign: () => direction, keyboardSign: readDirection, faceOf: () => undefined,
+      positionAt: (from, dx) => from - direction * dx / travelPx,
+      watch(_refresh, goTo) {
+        let pressed: Element | null = null
+        const press = ({ target, pointerType, isPrimary }: PointerEvent): void => {
+          const node = target as Element
+          pressed = pointerType === 'touch' && isPrimary && !node.closest('button, input, select, textarea, label, summary, [contenteditable]')
+            ? node.closest(`[${STEP_OFFSET_ATTR}]:not([inert])`) : null
+        }
+        const tap = (event: MouseEvent): void => {
+          const card = pressed
+          pressed = null
+          if (!event.detail || event.defaultPrevented || card?.parentElement !== host) return
+          const offset = Number(card.getAttribute(STEP_OFFSET_ATTR))
+          if (!offset) return
+          event.preventDefault()
+          goTo(Number(host.getAttribute('data-kui-step')) + offset)
+        }
+        host.addEventListener('pointerdown', press)
+        // After the drag's capture guard, before the lightbox's bubble listener.
+        host.addEventListener('click', tap, true)
+        return () => { host.removeEventListener('pointerdown', press); host.removeEventListener('click', tap, true) }
+      },
+    },
+    attach: params.is('copies', 'auto') ? () => {
+      let sources: readonly Element[] = [], copies: Element[] = []
+      const release = (): void => copies.forEach(copy => copy.remove())
+      return { release, render(nodes) {
+        const next = nodes.length < 3 ? nodes : []
+        if (next.length === sources.length && next.every((node, i) => node === sources[i])) return
+        release()
+        sources = next
+        copies = next.length ? repeatDirectImages(host, next, Math.ceil(3 / next.length), ctx.warn) : []
+        copies.splice(3 - next.length).forEach(copy => copy.remove())
+      } }
+    } : undefined,
+  })
+}
 // One layout closes over its measured geometry and per-slot ownership, like the ring view.
 // eslint-disable-next-line max-lines-per-function
 function prepareRow(el: Element, params: EffectParams, ctx: PrepareContext) {
   const host = el as HTMLElement
+  if (params.is('shape', 'panels')) return preparePanels(host, params, ctx)
   const line = params.is('shape', 'line') ? createLine(host, params, ctx) : undefined
   const originalScrollLeft = host.scrollLeft
   const attributes = createAttributeLedger(el)
@@ -327,7 +378,7 @@ export const SPATIAL_ROW_PRIMITIVE: Primitive = {
     ...Object.fromEntries(Object.entries(DECK_PARAMETERS).filter(([name]) => name !== 'travel')),
     copies: { type: 'keyword', default: 'none', keywords: ['none', 'auto'], cssProperty: '--kui-copies' },
     release: { type: 'keyword', default: 'snap', keywords: ['snap', 'free'], cssProperty: '--kui-release' },
-    shape: { type: 'keyword', default: 'row', keywords: ['row', 'line'], cssProperty: '--kui-row-shape' },
+    shape: { type: 'keyword', default: 'row', keywords: ['row', 'line', 'panels'], cssProperty: '--kui-row-shape' },
     rise: { type: 'length', default: '-36px', cssProperty: '--kui-line-rise' },
     depth: { type: 'length', default: '70px', cssProperty: '--kui-line-depth' },
     yaw: { type: 'angle', default: '-25deg', cssProperty: '--kui-line-yaw' },
@@ -345,7 +396,8 @@ export const SPATIAL_ROW_PRIMITIVE: Primitive = {
     if (!line && LINE_ONLY.some(name => spec.params[name])) warn(`carousel-loop ${LINE_ONLY.join(', ')} require shape:line; ignored.`)
     if (spec.params.attribute && spec.params.copies === 'auto') warn('carousel-loop attribute: ignores copies:auto; a column has real ends.')
     return { channels: [...(deckSourceVariant(spec).channels ?? []),
-      ...(line ? [CHANNEL.opacity, attributeChannel('data-kui-row-shape')] : []),
+      ...(line ? [CHANNEL.opacity] : []),
+      ...(['line', 'panels'].includes(String(spec.params.shape)) ? [attributeChannel('data-kui-row-shape')] : []),
       ...(line && spec.params.attribute ? [attributeChannel('data-kui-row-arrangement'), attributeChannel('data-kui-row-flight')] : [])] }
   },
 }
