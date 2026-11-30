@@ -531,6 +531,39 @@
     visibility: hidden;
   }
 
+  /* The fan reuses the stack's grid, timing and visibility but splays around a low pivot. */
+  [data-kui-stack-shape='fan'] {
+    grid-template-columns: minmax(0, 1fr);
+    box-sizing: border-box;
+    min-inline-size: 0;
+    max-inline-size: 100%;
+    padding: 0.75rem 0 1.5rem;
+    overflow: clip;
+    isolation: isolate;
+  }
+
+  [data-kui-stack-shape='fan'] [data-kui-step-offset] {
+    --kui-fan-place: calc(var(--kui-offset, 0) - var(--kui-ring-drift));
+    --kui-fan-distance: max(var(--kui-fan-place), -1 * var(--kui-fan-place));
+    --kui-fan-splay: clamp(-2.5, var(--kui-fan-place), 2.5);
+    /* Match the deck's inert boundary and fade away before the circular seam. */
+    --kui-fan-edge: clamp(1.5, var(--kui-item-count, 1) - 2.5, 2.5);
+    min-inline-size: 0;
+    max-inline-size: min(52%, 26rem);
+    transform-origin: 50% 90%;
+    transform: translate(calc(var(--kui-fan-splay) * 16%), calc(min(2.5, var(--kui-fan-distance)) * 3%))
+      rotate(calc(var(--kui-fan-splay) * 13deg))
+      scale(max(0.8, 1 - var(--kui-fan-distance) * 0.07));
+    z-index: calc(100 - var(--kui-fan-distance) * 10);
+    opacity: clamp(0, (var(--kui-fan-edge) - var(--kui-fan-distance)) * 2, 1);
+    filter: none;
+  }
+
+  [data-kui-stack-shape='fan'] img[data-kui-step-offset] {
+    inline-size: 100%;
+    block-size: auto;
+  }
+
   /*
    * --- before the runtime has touched anything ---
    *

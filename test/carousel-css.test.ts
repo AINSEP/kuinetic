@@ -76,7 +76,7 @@ describe('carousel.css reaches every deck preset the registry has', () => {
 
 describe('the stack’s stylesheet fallbacks are its parameter defaults', () => {
   const declared = Object.values(SPATIAL_STACK_PRIMITIVE.parameters).filter((spec) =>
-    spec.cssProperty?.startsWith('--kui-stack-') && !spec.cssProperty.includes('leave') && spec.cssProperty !== '--kui-stack-pile',
+    spec.cssProperty?.startsWith('--kui-stack-') && !spec.cssProperty.includes('leave') && spec.type !== 'keyword',
   )
 
   it('has the six existing geometry parameters and optional resting rotation to check', () => {

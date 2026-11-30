@@ -1540,6 +1540,11 @@ provide the ring recipe; these are flat strokes with no tube shading.
 > With `leave:swipe travel:auto`, it uses the magnitude of `leave-x:` (default `300px`).
 > Other modes, non-pixel values, and magnitudes below `1px` warn and fall back to `220`.
 
+> `carousel-stack shape:fan target:img controls:auto` keeps the active card upright and splays
+> overlapping neighbours around a low pivot. Direct images need no layout CSS. Add `copies:2`
+> for two visual sets of direct images. Copies are inert, and dots and keyboard lightbox opening
+> refer to the originals. The diagonal and swipe settings apply only to the default stack.
+
 > **`carousel-loop` is a horizontal flex row with mixed-width slides.** Author slide widths and
 > the host's `gap` in CSS; direct children are the slides unless `target:` selects direct children.
 > The host clips horizontal overflow, keeps vertical touch scrolling, and centres the live slide.

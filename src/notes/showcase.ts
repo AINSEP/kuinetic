@@ -204,6 +204,8 @@ export const SHOWCASE_NOTES: ParamNotes = {
   'spatial-ring.plane': 'Whether the ring turns toward you in depth, or lies flat like a clock face.',
   'spatial-ring.axis': 'Whether the ring turns like a carousel (y), or like a drum with the next card waiting at the top (x).',
 
+  'spatial-stack.shape': 'Use fan to splay the cards sideways instead of stacking them in depth.',
+  'spatial-stack.copies': 'How many visual sets of direct images to show in a fan, counting the originals.',
   'spatial-stack.grab': 'Whether people can drag the stack with a finger or mouse.',
   'spatial-stack.travel': {
     why: 'Pointer pixels per card. With leave:swipe, auto uses the magnitude of a pixel leave-x of at least 1px.',
@@ -315,7 +317,7 @@ export const SHOWCASE_NOTES: ParamNotes = {
 }
 
 const STACK_ONLY_PARAMS = new Set([
-  'travel', 'pile', 'shift', 'rise', 'shrink', 'blur', 'fade', 'depth',
+  'shape', 'copies', 'travel', 'pile', 'shift', 'rise', 'shrink', 'blur', 'fade', 'depth',
   'leave', 'leave-x', 'leave-rotate', 'leave-fade', 'rest-rotate',
 ])
 

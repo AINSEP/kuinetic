@@ -178,6 +178,41 @@ async function checkCoverflow(page, check) {
     `position ${drift}, released step ${step}, open dialogs ${open}`)
 }
 
+async function checkFan(page, check) {
+  const stage = page.locator('#fan')
+  await stage.scrollIntoViewIfNeeded()
+  await stage.locator('[data-kui-step-offset="0"]').waitFor()
+  await settle(page, 700)
+  const host = await hostBox(page, 'fan')
+  const [front, right, , , , left] = await boxes(page, '#fan > img')
+  const { angles, hidden, wrapped } = await stage.evaluate(node => {
+    const at = offset => node.querySelector(`[data-kui-step-offset="${offset}"]`)
+    const angles = [-1, 0, 1].map(offset => new DOMMatrix(getComputedStyle(at(offset)).transform).m12)
+    const slot = at(3)
+    const hidden = slot.hasAttribute('inert') && getComputedStyle(slot).visibility === 'hidden'
+    node.nextElementSibling.querySelector('[data-kui-part="prev"]').click()
+    const wrapped = new DOMMatrix(getComputedStyle(slot).transform).m12 < 0 && slot.getAnimations().length === 0
+    node.nextElementSibling.querySelector('[data-kui-part="next"]').click()
+    return { angles, hidden, wrapped }
+  })
+  await settle(page, 700)
+  await page.mouse.move(front.x, front.y)
+  await page.mouse.down()
+  await page.mouse.move(front.x - 70, front.y, { steps: 5 })
+  const drift = await position(page, 'fan')
+  const [dragged] = await boxes(page, '#fan > img')
+  await page.mouse.move(front.x - 150, front.y, { steps: 5 })
+  await settle(page, 120)
+  await page.mouse.up()
+  const step = await stage.getAttribute('data-kui-step')
+  const open = await page.locator('dialog.kui-lightbox[open]').count()
+  check('fan splays and drags bare images',
+    Math.abs(front.x - host.x) < 1 && left.x < front.x && front.x < right.x &&
+    angles[0] < 0 && angles[1] === 0 && angles[2] > 0 && hidden && wrapped &&
+    host.width <= page.viewportSize().width && drift > 0 && drift < 0.5 && dragged.x < front.x && step === '1' && open === 0,
+    JSON.stringify({ host, front, left, right, angles, hidden, wrapped, drift, step, open }))
+}
+
 const INSIDE_ROWS = ['inside-spin', 'band-a', 'band-b', 'band-c']
 /** Pixels dragged left, and the default `travel:` — the ring should follow by their ratio. */
 const DRAG_PX = 150
@@ -527,6 +562,7 @@ export async function run({ browser, ARTIFACT_DIR }) {
   await checkBandsUnfitted(mobile, check, 'phone')
   await checkPhoneMotion(mobile, check, 'phone')
   await checkCoverflow(mobile, check)
+  await checkFan(mobile, check)
 
   await phone.close()
 

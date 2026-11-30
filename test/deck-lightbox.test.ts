@@ -77,8 +77,8 @@ afterEach(() => {
 })
 
 describe('lightbox:true on a spatial deck', () => {
-  it('copies do not duplicate controls or gallery items', () => {
-    const animator = start(`<div id="flow" data-kui="carousel-3d shape:coverflow target:img copies:2 controls:auto lightbox:true">
+  it.each(['carousel-3d shape:coverflow', 'carousel-stack shape:fan'])('copies do not duplicate controls or gallery items (%s)', effect => {
+    const animator = start(`<div id="flow" data-kui="${effect} target:img copies:2 controls:auto lightbox:true">
       <img src="/a.jpg" alt="Alpha"><img src="/b.jpg" alt="Bravo"><img src="/c.jpg" alt="Charlie">
     </div>`)
     const flow = byId('flow')
