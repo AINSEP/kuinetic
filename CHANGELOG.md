@@ -5,6 +5,21 @@ version numbers are assigned at release.
 
 ## [Unreleased]
 
+## [0.4.1] — 2026-11-30
+
+### Fixed
+
+- **`travel:auto` on managed horizontal tracks** measures the row's full width against the host's
+  clip width, so the reel travels its full distance on phones (it moved only a few pixels).
+- **`icon-morph`** starts on the first hover or focus even when the pointer is already over the
+  shape when it arms; re-entering during the return resumes from the current shape.
+- **`every:` beside an endless step** — a tick waits while finite work is busy, then replays the
+  whole declaration (loops included) instead of never firing.
+
+### Changed
+
+- Internal cleanup of the 0.4.0 core code; no behaviour change.
+
 ## [0.4.0] — 2026-11-29
 
 ### Removed
