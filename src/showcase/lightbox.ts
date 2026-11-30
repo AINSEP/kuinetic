@@ -638,7 +638,7 @@ export function attachDeckLightbox(request: DeckViewerRequest): Cleanup {
     const key = (event as KeyboardEvent).key
     if (event.target !== host || (key !== 'Enter' && key !== ' ')) return
     const active = activeCard?.()
-    if (openAt(activeCard ? card => card === active : card => card.getAttribute(STEP_STATE_ATTR) === 'active')) event.preventDefault()
+    if (openAt(activeCard ? card => card === active : card => card.getAttribute(STEP_STATE_ATTR) === 'active', active !== undefined)) event.preventDefault()
   }
   host.addEventListener('pointerdown', onPress)
   host.addEventListener('click', onClick)

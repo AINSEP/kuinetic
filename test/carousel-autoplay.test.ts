@@ -62,6 +62,25 @@ afterEach(() => {
 })
 
 describe('carousel autoplay:', () => {
+  it.each(['carousel-3d', 'carousel-3d shape:coverflow'])('carousel shapes share controls autoplay and pause (%s)', effect => {
+    start(`<div id="deck" data-kui="${effect} autoplay:3s controls:auto pause:#pause">${SLIDES}</div>
+      <button id="pause" type="button">Pause</button>`)
+    const pause = document.getElementById('pause')!
+    const controls = deck().nextElementSibling!
+    vi.advanceTimersByTime(3000)
+    expect(step()).toBe('1')
+    click(pause)
+    expect(pause.getAttribute('aria-pressed')).toBe('true')
+    vi.advanceTimersByTime(6000)
+    expect(step()).toBe('1')
+    click(controls.querySelector('[data-kui-part="next"]')!)
+    expect(step()).toBe('2')
+    click(pause)
+    expect(pause.getAttribute('aria-pressed')).toBe('false')
+    vi.advanceTimersByTime(4000)
+    expect(step()).toBe('0')
+  })
+
   it('steps the deck on its own, every period, and wraps', () => {
     start(`<div id="deck" data-kui="carousel autoplay:3s">${SLIDES}</div>`)
     expect(step()).toBe('0')

@@ -19,7 +19,7 @@ import { createRingFit } from './fit.js'
 import type { DeckLayout, Face } from './deck.js'
 import { SPATIAL_STACK_PRIMITIVE, STACK_PRESETS } from './stack.js'
 import { SPATIAL_ROW_PRIMITIVE, ROW_PRESETS } from './row.js'
-import { copySlideImage, RING_COPY_ATTR } from './row-copies.js'
+import { repeatDirectImages } from './row-copies.js'
 
 export { snapPosition } from './deck.js'
 
@@ -270,7 +270,7 @@ function createRingView(el: Element, ctx: PrepareContext, { arcDeg, tiltDeg, sph
 const RING_PARAMETERS: ParameterSchema = {
   ...DECK_PARAMETERS,
   copies: { type: 'number', default: '1', cssProperty: '--kui-copies', integer: true, finite: true, minimum: 1 },
-  shape: { type: 'keyword', default: 'ring', keywords: ['ring', 'helix', 'sphere'], cssProperty: '--kui-ring-shape' },
+  shape: { type: 'keyword', default: 'ring', keywords: ['ring', 'helix', 'sphere', 'coverflow'], cssProperty: '--kui-ring-shape' },
   'drag-axis': { type: 'keyword', default: 'x', keywords: ['x', 'both'], cssProperty: '--kui-drag-axis' },
   // `y` is a carousel turning about a vertical pole; `x` is a drum turning about a horizontal one,
   // the next card waiting at the top — the shape for a tall, narrow screen.
@@ -416,6 +416,15 @@ function ringFitAttachment(el: Element, params: EffectParams, ctx: PrepareContex
  * @complexity O(n) per flip and per drag frame in the slot count; O(n) space in slots ever touched.
  */
 function prepareSpatialRing(el: Element, params: EffectParams, ctx: PrepareContext): Cleanup {
+  if (params.is('shape', 'coverflow')) return prepareSpatialDeck(el, params, ctx, {
+    id: 'spatial-ring', label: 'carousel', measure: false, hostAttributes: { 'data-kui-ring-shape': 'coverflow' },
+    faceOf: place => Math.abs(place) < 1.5 ? 'front' : 'back',
+    repeat: originals => repeatDirectImages(el, originals, params.num('copies', 1), ctx.warn),
+  })
+  return prepareRingLayout(el, params, ctx)
+}
+
+function prepareRingLayout(el: Element, params: EffectParams, ctx: PrepareContext): Cleanup {
   const plane = params.text('plane', 'depth')
   // The flattening trap only exists for the 3D plane; a flat ring has no `preserve-3d` to defeat.
   if (plane === 'depth') warnFlattenedHost(el, ctx)
@@ -435,25 +444,11 @@ function prepareSpatialRing(el: Element, params: EffectParams, ctx: PrepareConte
     faceOf,
     repeat(originals) {
       if (sets <= 1) return []
-      if (plane !== 'screen' || arcDeg !== 360 || !params.is('shape', 'ring') ||
-        originals.some(node => node.localName !== 'img' || !el.isSameNode(node.parentElement))) {
+      if (plane !== 'screen' || arcDeg !== 360 || !params.is('shape', 'ring')) {
         ctx.warn('carousel copies: supports direct images on a full screen-plane ring only; keeping the original set.')
         return []
       }
-      if (!originals.length) return []
-      const copies = Array.from({ length: sets - 1 }, () => originals.map(original => {
-        const copy = copySlideImage(original as HTMLImageElement)
-        for (const name of ['src', 'srcset', 'sizes', 'width', 'height', 'loading', 'decoding', 'dir']) {
-          const value = original.getAttribute(name)
-          if (value !== null) copy.setAttribute(name, value)
-        }
-        copy.draggable = false
-        copy.setAttribute('inert', '')
-        copy.setAttribute(RING_COPY_ATTR, '')
-        return copy
-      })).flat()
-      el.append(...copies)
-      return copies
+      return repeatDirectImages(el, originals, sets, ctx.warn)
     },
     view: depthView(el, ctx, { plane, axis }, { arcDeg, tiltDeg, spherePitch }),
     pitch,
@@ -580,6 +575,7 @@ export const SPATIAL_RING_PRIMITIVE: Primitive = {
     return { channels: [...(deckSourceVariant(spec).channels ?? []),
       ...(spec.params.shape === 'helix' ? [CHANNEL.opacity, CHANNEL.scale, attributeChannel('data-kui-ring-shape')] : []),
       ...(spec.params.shape === 'sphere' ? [CHANNEL.scale, attributeChannel('data-kui-ring-shape')] : []),
+      ...(spec.params.shape === 'coverflow' ? [CHANNEL.opacity, attributeChannel('data-kui-ring-shape')] : []),
       // The drum's host `scale:` is written by CSS (`--kui-shape-fit`), as the helix's is.
       ...(spec.params.axis === 'x' ? [CHANNEL.scale] : [])] }
   },

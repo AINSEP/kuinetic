@@ -572,6 +572,49 @@
   }
 
   /*
+   * --- coverflow (channels: skew, opacity) ---
+   *
+   * The grid centres the cards without measuring them. Each card projects its own depth, so
+   * the stage can clip at the viewport without depending on a shared preserve-3d context.
+   */
+  [data-kui-ring-shape='coverflow'] {
+    grid-template-columns: minmax(0, 1fr);
+    min-inline-size: 0;
+    max-inline-size: 100%;
+    overflow: clip;
+    perspective: none;
+    transform-style: flat;
+    isolation: isolate;
+  }
+
+  [data-kui-ring-shape='coverflow'] [data-kui-step-offset] {
+    --kui-coverflow-place: calc(var(--kui-offset, 0) - var(--kui-ring-drift));
+    --kui-coverflow-distance: max(var(--kui-coverflow-place), -1 * var(--kui-coverflow-place));
+    --kui-coverflow-angle: calc(clamp(-1, var(--kui-coverflow-place), 1) * -52deg);
+    max-inline-size: min(58%, 28rem);
+    transform: perspective(var(--kui-perspective, 1600px))
+      translate3d(
+        calc(var(--kui-coverflow-place) * 62%),
+        0px,
+        calc(var(--kui-coverflow-distance) * -72px)
+      )
+      rotateY(var(--kui-coverflow-angle));
+    z-index: calc(100 - var(--kui-coverflow-distance) * 10);
+    /* Match the deck's inert boundary. Only the active card and its neighbours show at rest. */
+    opacity: clamp(0, 3 - var(--kui-coverflow-distance) * 2, 1);
+    transition-property: transform, opacity, visibility, z-index;
+  }
+
+  [data-kui-ring-shape='coverflow'] img[data-kui-step-offset] {
+    inline-size: 100%;
+    block-size: auto;
+  }
+
+  [data-kui-ring-shape='coverflow'] [data-kui-ring-face='back'] {
+    visibility: hidden;
+  }
+
+  /*
    * --- when the transition must not run (channel: skew) ---
    *
    * Last in the layer, at the slot rules' own specificity, so they win by order over every shape.
