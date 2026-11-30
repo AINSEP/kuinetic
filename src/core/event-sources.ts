@@ -4,9 +4,8 @@ import type { Cleanup } from './types.js'
 
 /** One shared DOM listener and the animation callbacks currently retained through it. */
 interface EventBinding {
-  listener: EventListener
-  runs: Set<() => void>
-  releaseKeys?: Cleanup
+  runs: Map<() => void, Cleanup | undefined>
+  release: Cleanup
 }
 
 const NATIVE_CONTROLS = 'button, input, select, textarea, a[href], summary, audio[controls], video[controls]'
@@ -46,11 +45,52 @@ function bindButtonKeys(source: Element): Cleanup | undefined {
   }
 }
 
+function bindValidity(source: Element, show: () => void, clear: () => void): Cleanup | undefined {
+  if (!('validity' in source) || !source.matches('input, select, textarea, button')) return
+  const control = source as HTMLInputElement
+  const form = control.form
+  let shown = false
+  const update = (): void => {
+    const valid = control.willValidate && control.validity.valid
+    if (shown === valid) return
+    shown = valid
+    if (valid) show()
+    else clear()
+  }
+  const reset = (event: Event): void => {
+    // Reset is cancelable and fires before the control's value is restored.
+    queueMicrotask(() => {
+      if (event.defaultPrevented || !shown) return
+      shown = false
+      clear()
+    })
+  }
+  control.addEventListener('input', update, { passive: true })
+  control.addEventListener('change', update, { passive: true })
+  form?.addEventListener('reset', reset, { passive: true })
+  return () => {
+    shown = false
+    control.removeEventListener('input', update)
+    control.removeEventListener('change', update)
+    form?.removeEventListener('reset', reset)
+  }
+}
+
+function bindDomEvent(source: Element, type: string, listener: EventListener): Cleanup {
+  const releaseKeys = type === 'click' ? bindButtonKeys(source) : undefined
+  source.addEventListener(type, listener, { passive: true })
+  return () => {
+    source.removeEventListener(type, listener)
+    releaseKeys?.()
+  }
+}
+
 /** Everything needed to retain callbacks for a group of source elements and event types. */
 export interface EventSourceBindingRequest {
   sources: readonly Element[]
   types: readonly string[]
   run(): void
+  invalidate?(): void
 }
 
 /** Owns shared foreign-event listeners and releases all of them on destruction. */
@@ -75,7 +115,7 @@ export function createEventSourceBindings(): EventSourceBindings {
    *
    * @complexity O(1) to retain or release; O(r) to deliver to r current callbacks.
    */
-  function retain(source: Element, type: string, run: () => void): Cleanup {
+  function retain(source: Element, type: string, run: () => void, invalidate?: Cleanup): Cleanup {
     let types = bindings.get(source)
     if (!types) {
       types = new Map()
@@ -83,17 +123,19 @@ export function createEventSourceBindings(): EventSourceBindings {
     }
     let binding = types.get(type)
     if (!binding) {
-      const runs = new Set<() => void>()
-      const listener: EventListener = () => {
+      const runs = new Map<() => void, Cleanup | undefined>()
+      const listener = (): void => {
         // Snapshotting preserves the browser's event-dispatch shape if a callback tears itself
         // down while this shared listener is delivering the event.
-        for (const callback of [...runs]) callback()
+        for (const callback of [...runs.keys()]) callback()
       }
-      binding = { listener, runs, releaseKeys: type === 'click' ? bindButtonKeys(source) : undefined }
+      const clear = (): void => { for (const callback of [...runs.values()]) callback?.() }
+      const release = (type === 'valid' ? bindValidity(source, listener, clear) : undefined)
+        ?? bindDomEvent(source, type, listener)
+      binding = { runs, release }
       types.set(type, binding)
-      source.addEventListener(type, listener, { passive: true })
     }
-    binding.runs.add(run)
+    binding.runs.set(run, invalidate)
 
     let retained = true
     return () => {
@@ -101,18 +143,17 @@ export function createEventSourceBindings(): EventSourceBindings {
       retained = false
       binding.runs.delete(run)
       if (binding.runs.size > 0) return
-      source.removeEventListener(type, binding.listener)
-      binding.releaseKeys?.()
+      binding.release()
       types?.delete(type)
       if (types?.size === 0) bindings.delete(source)
     }
   }
 
   return {
-    bind({ sources, types, run }) {
+    bind({ sources, types, run, invalidate }) {
       const cleanups: Cleanup[] = []
       for (const source of sources) {
-        for (const type of types) cleanups.push(retain(source, type, run))
+        for (const type of types) cleanups.push(retain(source, type, run, invalidate))
       }
       return () => {
         for (const cleanup of cleanups) cleanup()
@@ -120,11 +161,8 @@ export function createEventSourceBindings(): EventSourceBindings {
     },
 
     destroy() {
-      for (const [source, types] of bindings) {
-        for (const [type, binding] of types) {
-          source.removeEventListener(type, binding.listener)
-          binding.releaseKeys?.()
-        }
+      for (const types of bindings.values()) {
+        for (const binding of types.values()) binding.release()
       }
       bindings.clear()
     },

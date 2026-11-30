@@ -1004,6 +1004,25 @@ function harness(reversible: boolean): {
 }
 
 describe('paired activations at the animator', () => {
+  it.each([false, true])('custom valid event remains supported (validity property: %s)', (hasValidity) => {
+    const binder = createActivationBinder()
+    const source = document.createElement('div')
+    if (hasValidity) Object.assign(source, { validity: { valid: true } })
+    const activate = vi.fn()
+    const deactivate = vi.fn()
+    const release = binder.bind(source, 'valid', { threshold: '0%', activate, deactivate })
+
+    source.dispatchEvent(new Event('input'))
+    expect(activate).not.toHaveBeenCalled()
+    source.dispatchEvent(new CustomEvent('valid'))
+    expect(activate).toHaveBeenCalledTimes(1)
+    expect(deactivate).not.toHaveBeenCalled()
+
+    release()
+    source.dispatchEvent(new CustomEvent('valid'))
+    expect(activate).toHaveBeenCalledTimes(1)
+  })
+
   it('binds a longhand from: selector and releases its foreign listener on destroy', () => {
     const recorder: Recorder = { activated: 0, played: 0, reversed: 0, settles: [] }
     const root = document.createElement('div')

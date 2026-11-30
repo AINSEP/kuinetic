@@ -18,6 +18,70 @@ import { createEventSourceBindings, resolveEventSources } from '../src/core/even
 import { collectingReporter } from '../src/core/reporter.js'
 
 describe('createEventSourceBindings', () => {
+  it('shares native validity edges and clears only on an invalid edit or uncanceled reset', async () => {
+    const form = document.createElement('form')
+    const source = document.createElement('input')
+    source.type = 'email'
+    source.required = true
+    form.append(source)
+    const bindings = createEventSourceBindings()
+    const run = vi.fn()
+    const invalidate = vi.fn()
+    bindings.bind({ sources: [source], types: ['valid'], run, invalidate })
+    const startOnly = vi.fn()
+    bindings.bind({ sources: [source], types: ['valid'], run: startOnly })
+    const edit = (value: string): void => {
+      source.value = value
+      source.dispatchEvent(new Event('input'))
+      source.dispatchEvent(new Event('change'))
+    }
+
+    form.reset()
+    await Promise.resolve()
+    expect(invalidate).not.toHaveBeenCalled()
+    edit('invalid')
+    expect(run).not.toHaveBeenCalled()
+    edit('first@example.com')
+    edit('second@example.com')
+    expect(run).toHaveBeenCalledTimes(1)
+    expect(startOnly).toHaveBeenCalledTimes(1)
+    form.addEventListener('reset', (event) => event.preventDefault(), { once: true })
+    form.reset()
+    await Promise.resolve()
+    expect(invalidate).not.toHaveBeenCalled()
+
+    edit('invalid')
+    expect(invalidate).toHaveBeenCalledTimes(1)
+    edit('third@example.com')
+    expect(run).toHaveBeenCalledTimes(2)
+    form.reset()
+    await Promise.resolve()
+    expect(invalidate).toHaveBeenCalledTimes(2)
+    expect(run).toHaveBeenCalledTimes(2)
+
+    edit('fourth@example.com')
+    form.reset()
+    bindings.destroy()
+    await Promise.resolve()
+    edit('fifth@example.com')
+    expect(invalidate).toHaveBeenCalledTimes(2)
+    expect(run).toHaveBeenCalledTimes(3)
+  })
+
+  it('does not report a valid edge for a standalone control barred from validation', () => {
+    const source = document.createElement('input')
+    const run = vi.fn()
+    const bindings = createEventSourceBindings()
+    bindings.bind({ sources: [source], types: ['valid'], run })
+    source.disabled = true
+    source.dispatchEvent(new Event('input'))
+    expect(run).not.toHaveBeenCalled()
+    source.disabled = false
+    source.dispatchEvent(new Event('input'))
+    expect(run).toHaveBeenCalledTimes(1)
+    bindings.destroy()
+  })
+
   it('shares one native listener per source/event pair, and removes it when the last holder lets go', () => {
     const source = document.createElement('div')
     const add = vi.spyOn(source, 'addEventListener')

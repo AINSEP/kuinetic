@@ -49,7 +49,10 @@ export async function run({ browser }) {
             await checkIndexHoists(page, collected, subjects, `${file} @ ${viewportName}`, check)
             await checkHeroTaps(page, `${file} @ ${viewportName}`, check)
           }
-          if (file === 'interactive.html') await checkPausedPathSwap(page, `${file} @ ${viewportName}`, check)
+          if (file === 'interactive.html') {
+            await checkPausedPathSwap(page, `${file} @ ${viewportName}`, check)
+            await checkFormAnimations(page, `${file} @ ${viewportName}`, check)
+          }
           const doubled = collected.kuiWarnings.filter((message) => /animator was created by hand/.test(message))
           check(
             `${file} @ ${viewportName}: exactly one animator (no "created by hand" warning)`,
@@ -88,6 +91,47 @@ async function checkPausedPathSwap(page, label, check) {
     rider.getAnimations().some((item) => item.animationName === 'kui-motion-travel' && item.playState === 'running'))
   check(`${label}: paused path stays paused after swap`, held && pressed === 'true' && text === 'Play' && running,
     `held=${held}, pressed=${pressed}, button=${text}, resumed=${running}`)
+}
+
+async function checkFormAnimations(page, label, check) {
+  const form = page.locator('#join-form')
+  await form.evaluate((el) => {
+    el.addEventListener('kui:start', ({ target }) => {
+      if (target.matches('[data-kui-fx~="validate-shake"], [data-kui-fx~="validate-check"]')) {
+        target.dataset.starts = String(Number(target.dataset.starts ?? 0) + 1)
+      }
+    })
+  })
+  await page.locator('#join-email').press('Enter')
+  const rejected = await form.evaluate((el) => ({
+    focused: document.activeElement.id,
+    shakes: [...el.querySelectorAll('[data-kui-fx~="validate-shake"]')].map((field) => field.dataset.starts),
+    stage: el.querySelector('.join-submit').getAttribute('data-kui-stage'),
+  }))
+  check(`${label}: native invalid shakes wrappers and focuses first field`,
+    rejected.focused === 'join-name' && rejected.shakes.join(',') === '1,1,1,1', JSON.stringify(rejected))
+  check(`${label}: Enter does not spin an invalid submit`, rejected.stage === 'idle', JSON.stringify(rejected))
+
+  const email = page.locator('#join-email')
+  const tick = page.locator('#join-email-tick')
+  const waitForTick = (offset) => page.waitForFunction(
+    (value) => Number.parseFloat(getComputedStyle(document.querySelector('#join-email-tick')).strokeDashoffset) === value,
+    offset,
+  )
+  await email.fill('first@example.com')
+  await waitForTick(0)
+  await email.fill('second@example.com')
+  await email.blur()
+  const first = await tick.getAttribute('data-starts')
+  await email.fill('invalid')
+  await waitForTick(24)
+  await email.fill('third@example.com')
+  await waitForTick(0)
+  const afterEdit = await tick.getAttribute('data-starts')
+  await form.evaluate((el) => el.reset())
+  await waitForTick(24)
+  check(`${label}: valid check plays once and clears on edit or reset`,
+    first === '1' && afterEdit === '2', `starts before invalid edit=${first}, after correction=${afterEdit}`)
 }
 
 /** Check 2. Runs in the page; returns plain data so the assertions stay out here. */

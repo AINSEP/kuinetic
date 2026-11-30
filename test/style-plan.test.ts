@@ -280,11 +280,17 @@ describe('planStyles — individual transform support', () => {
 })
 
 describe('planStyles — reduced motion', () => {
-  it('never defers when the user prefers reduced motion', () => {
+  it('does not defer an entrance when the user prefers reduced motion', () => {
     // A paused animation with fill-mode:both sits at its from-state, i.e. invisible.
     const result = plan('fade-up', {}, { reducedMotion: true })
     expect(result.gate).toBe('immediate')
     expect(result.properties['animation-play-state']).toBeUndefined()
+  })
+
+  it('still waits for validity when reduced motion shortens the check', () => {
+    const result = plan('validate-check on:valid via:#email', {}, { reducedMotion: true })
+    expect(result.gate).toBe('deferred')
+    expect(result.activation).toBe('valid')
   })
 
   it('still defers when the preference is explicitly ignored', () => {

@@ -425,8 +425,8 @@
   }
   .kui-meter { display: flex; gap: 0.35rem; margin-top: 0.55rem; color: var(--muted); }
   .kui-meter > span { flex: 1; height: 4px; border-radius: 2px; }
-  [data-join-invalid] .join-input { border-color: #d6452b; }
-  [data-join-invalid] .join-box { border-color: #d6452b; }
+  .join-input:user-invalid { border-color: #d6452b; }
+  .join-line > input:user-invalid ~ .join-box { border-color: #d6452b; }
   .join-set { margin: 0; padding: 0; border: 0; min-width: 0; }
   .join-set legend, .join-range-head { padding: 0; margin-bottom: 0.65rem; font-size: 0.95rem; color: var(--muted); }
   .join-range-head { display: flex; justify-content: space-between; gap: 1rem; }
@@ -1183,21 +1183,21 @@
           </div>
           <div class="join-card">
             <div class="join-pic"><img src="./assets/futurism/albino-rings.jpg" alt="Close-up portrait of a model with pale features and metallic wire choker rings, wearing reflective black visor sunglasses" loading="lazy" /></div>
-            <form class="join-form" id="join-form" novalidate>
+            <form class="join-form" id="join-form">
               <div class="join-row">
-                <div class="join-field" data-kui="validate-shake on:manual">
+                <div class="join-field" data-kui="validate-shake on:invalid via:#join-name">
                   <input class="join-input" id="join-name" type="text" autocomplete="name" placeholder=" " required data-kui="label-float" />
                   <label for="join-name">Name</label>
                 </div>
-                <div class="join-field" data-kui="validate-shake on:manual">
-                  <div class="join-ring" id="join-ring" data-kui="focus-ring-grow">
+                <div class="join-field" data-kui="validate-shake on:invalid via:#join-email">
+                  <div class="join-ring" id="join-ring" data-kui="focus-ring-grow on:focus/blur via:#join-email">
                     <input class="join-input" id="join-email" type="email" autocomplete="email" placeholder="Email" aria-label="Email" required data-kui="input-underline-grow" />
                     <span class="kui-underline"></span>
-                    <svg class="join-tick" viewBox="0 0 24 24" aria-hidden="true"><path id="join-email-tick" d="M5 13 L10 18 L19 7" data-kui="validate-check on:manual" /></svg>
+                    <svg class="join-tick" viewBox="0 0 24 24" aria-hidden="true"><path id="join-email-tick" d="M5 13 L10 18 L19 7" data-kui="validate-check on:valid via:#join-email" /></svg>
                   </div>
                 </div>
               </div>
-              <div class="join-field" data-kui="validate-shake on:manual">
+              <div class="join-field" data-kui="validate-shake on:invalid via:#join-password">
                 <input class="join-input" id="join-password" type="password" autocomplete="new-password" placeholder=" " required minlength="8" data-kui="label-float, strength-meter" />
                 <label for="join-password">Password</label>
                 <div class="kui-meter" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
@@ -1217,10 +1217,10 @@
                 </div>
               </div>
               <label class="join-line"><input type="checkbox" data-kui="toggle-morph" /><span class="kui-track"><span class="kui-thumb"></span></span>Send me new collections</label>
-              <div class="join-terms" data-kui="validate-shake on:manual">
+              <div class="join-terms" data-kui="validate-shake on:invalid via:#join-terms">
                 <label class="join-line"><input id="join-terms" type="checkbox" required data-kui="checkbox-draw" /><svg class="join-box" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12 L10 17 L19 7" /></svg>I accept the terms</label>
               </div>
-              <button type="submit" class="btn btn-primary join-submit" data-kui="submit-to-spinner-to-check">
+              <button type="submit" class="btn btn-primary join-submit" data-kui="submit-to-spinner-to-check start:submit">
                 <span class="kui-stage-idle">Create account</span>
                 <span class="kui-stage-loading"><span class="kui-spinner"></span>Sending</span>
                 <span class="kui-stage-done"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 13 L10 19 L20 7" /></svg>Done</span>
@@ -1611,50 +1611,11 @@
         document.querySelectorAll('.media-replay').forEach(replay)
       })
 
-      // Forms. The library plays the effects; which field is wrong is the app's to say.
       var joinForm = document.querySelector('#join-form')
       var joinSubmit = joinForm.querySelector('.join-submit')
-      var joinEmail = document.querySelector('#join-email')
-      var joinTick = document.querySelector('#join-email-tick')
       var joinFittings = document.querySelector('#join-fittings')
       var joinFittingsOut = document.querySelector('#join-fittings-out')
-      var tickShown = false
-      function syncEmailTick() {
-        var valid = joinEmail.value !== '' && joinEmail.validity.valid
-        if (valid === tickShown) return
-        tickShown = valid
-        replay(joinTick)
-        if (valid) window.__kui.play(joinTick, 'validate-check')
-      }
-      function wrongMark(input) {
-        return input.closest('.join-field, .join-terms')
-      }
-      joinEmail.addEventListener('input', syncEmailTick)
-      // focus-ring-grow holds its ring after blur, so the page takes it down.
-      var joinRing = document.querySelector('#join-ring')
-      joinEmail.addEventListener('blur', function () { replay(joinRing) })
       joinFittings.addEventListener('input', function () { joinFittingsOut.textContent = joinFittings.value })
-      joinForm.addEventListener('input', function (event) {
-        var mark = wrongMark(event.target)
-        if (mark && event.target.validity.valid) mark.removeAttribute('data-join-invalid')
-      })
-      joinForm.addEventListener('change', function (event) {
-        var mark = wrongMark(event.target)
-        if (mark && event.target.validity.valid) mark.removeAttribute('data-join-invalid')
-      })
-      // Capture, so a form with a wrong field never reaches the button's own spinner listener.
-      joinForm.addEventListener('click', function (event) {
-        if (!event.target.closest('.join-submit') || joinForm.checkValidity()) return
-        event.preventDefault()
-        event.stopPropagation()
-        var wrong = joinForm.querySelectorAll('input:invalid')
-        wrong.forEach(function (input) {
-          var mark = wrongMark(input)
-          mark.setAttribute('data-join-invalid', '')
-          window.__kui.play(mark, 'validate-shake')
-        })
-        wrong[0].focus({ preventScroll: true })
-      }, true)
       joinForm.addEventListener('submit', function (event) {
         // It never leaves the page. The form empties once the button has shown its tick.
         event.preventDefault()
