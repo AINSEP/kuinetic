@@ -277,3 +277,21 @@ it('leaves native button keyboard defaults and click delivery alone', () => {
     source.remove()
   }
 })
+
+it('leaves unrelated keys alone on a focused custom button', () => {
+  const source = document.body.appendChild(document.createElement('div'))
+  source.setAttribute('role', 'button')
+  source.tabIndex = 0
+  source.focus()
+  const run = vi.fn()
+  const bindings = createEventSourceBindings()
+  try {
+    bindings.bind({ sources: [source], types: ['click'], run })
+    const down = new KeyboardEvent('keydown', { key: 'ArrowDown', cancelable: true })
+    expect(source.dispatchEvent(down)).toBe(true)
+    expect(run).not.toHaveBeenCalled()
+  } finally {
+    bindings.destroy()
+    source.remove()
+  }
+})

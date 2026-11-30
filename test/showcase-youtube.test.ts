@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { expect, it } from 'vitest'
+import { expect, it, vi } from 'vitest'
 import { build, el } from './support/js-effect-harness.js'
 
 const fixture = `<div data-kui="youtube id:IwCxNOOB_qE title:'Scroll demo'"><span>Authored</span></div>`
@@ -17,6 +17,41 @@ it('builds a lazy labelled facade without an iframe', () => {
   host.click()
   expect(host.querySelector('iframe')).toBeNull()
   animator.destroy()
+})
+
+it('labels an untitled facade and player with the default video name', () => {
+  const animator = build(fixture.replace(" title:'Scroll demo'", '')).start()
+  try {
+    const host = el()
+    expect(host.querySelector('img')!.alt).toBe('YouTube video')
+    const play = host.querySelector('button')!
+    expect(play.getAttribute('aria-label')).toBe('Play: YouTube video')
+    play.click()
+    expect(host.querySelector('iframe')!.title).toBe('YouTube video')
+  } finally {
+    animator.destroy()
+  }
+})
+
+it.each([false, true])('restores the previous hook unless another owner replaced it (%s)', (replaced) => {
+  const animator = build(fixture)
+  const host = el() as HTMLElement & { __restore?: () => void }
+  const original = vi.fn()
+  const replacement = vi.fn()
+  host.__restore = original
+  try {
+    animator.start()
+    expect(host.__restore).not.toBe(original)
+    host.querySelector('button')!.click()
+    if (replaced) host.__restore = replacement
+    animator.reset(host)
+    expect(host.querySelector('img, button, iframe')).toBeNull()
+    expect(host.__restore).toBe(replaced ? replacement : original)
+    expect(original).not.toHaveBeenCalled()
+    expect(replacement).not.toHaveBeenCalled()
+  } finally {
+    animator.destroy()
+  }
 })
 
 it('loads one titled autoplay iframe and restores a replayable facade', () => {

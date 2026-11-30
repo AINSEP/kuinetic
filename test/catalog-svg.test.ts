@@ -149,6 +149,24 @@ describe('svg catalog registration', () => {
 describe('chart values', () => {
   const values = "values:'42,48,45,61,58,72,69,84,79,96,91,108'"
 
+  it('installs valid chart groups without adopting authored shapes for a rejected plot', () => {
+    const reporter = collectingReporter()
+    const animator = build(`<svg viewBox="0 0 120 60" data-kui="chart-bar-grow values:'42,-1' on:manual, chart-line-draw ${values} on:manual"><rect width="7" height="21" /></svg>`, reporter).start()
+    try {
+      const host = document.querySelector('svg')!
+      const authored = host.querySelector('rect')!
+      const line = host.querySelector('path')!
+      expect(host.querySelectorAll('rect')).toHaveLength(1)
+      expect(authored.hasAttribute('data-kui-fx')).toBe(false)
+      expect(line.getAttribute('data-kui-fx')).toBe('chart-line-draw')
+      expect(animator.derivedOf(host)).toHaveLength(1)
+      expect(animator.derivedOf(host)[0]).toBe(line)
+      expect(reporter.messages.filter((message) => message.includes('chart-bar values:'))).toHaveLength(1)
+    } finally {
+      animator.destroy()
+    }
+  })
+
   it('generates all three plots at the demo coordinates', () => {
     const animator = build(['bar-grow', 'line-draw', 'area-fill'].map((preset) =>
       `<svg viewBox="0 0 120 60" data-kui="chart-${preset} ${values} on:manual"><line /></svg>`,

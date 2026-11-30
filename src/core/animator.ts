@@ -1856,7 +1856,7 @@ function cadenceRefusal(config: ElementConfig, document: CompiledDocument): stri
     return 'every: needs a clock timeline; a scroll-driven element is already driven by scroll, so no cadence started'
   }
   const eventDriven = document.targets.some(({ plan, hoists }) => {
-    if (!plan.fxNames.length) return false
+    // process() rejects the empty plan, and every partition of resolved entries has an effect.
     const group = resolveGroupConfig(config, hoists)
     const activation = group.activationAuthored ? group.activation : plan.defaultActivation ?? group.activation
     const { start, end } = resolveActivationSpec(activation)

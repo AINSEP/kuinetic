@@ -487,6 +487,26 @@ describe('compile — viewport gates', () => {
 })
 
 describe('clock-driven composition on one channel', () => {
+  it('keeps a handoff when an input is JS-only or an unknown tween key', () => {
+    const plan = run('wobble 200ms, tween 200ms at:after rotate:10deg typo:true')
+    expect(plan.keyframeNames).toEqual(['kui-wobble', 'kui-tween-to-rotate'])
+    expect(plan.declarations['animation-fill-mode']).toBe('both, forwards')
+    expect(plan.warnings).toEqual([expect.stringContaining('unknown parameter "typo"')])
+  })
+
+  it('hands off from two earlier tracks when all three share the same inputs', () => {
+    const plan = run('fade-up 100ms, fade-up 100ms at:after, fade-up 100ms at:after')
+    expect(plan.warnings).toEqual([])
+    expect(plan.keyframeNames).toEqual(Array(3).fill('kui-in-up'))
+    expect(plan.declarations['animation-fill-mode']).toBe('both, forwards, forwards')
+  })
+
+  it('rejects disjoint presets when their defaults would still overwrite a shared keyframe input', () => {
+    const plan = run('fade-up 200ms, slide-up 200ms at:after')
+    expect(plan.fxNames).toEqual(['fade-up'])
+    expect(plan.warnings).toEqual([expect.stringContaining('have disjoint playback but share the keyframe input')])
+  })
+
   it('hands off a property between independently authored keyframe inputs', () => {
     const plan = run('fade-up 200ms, tween 300ms at:after opacity:0.5')
     expect(plan.warnings).toEqual([])

@@ -80,8 +80,7 @@ export function createDeckControls(request: {
     }
     const count = mode === 'thumbs' ? largest.length : Math.round(params.num('steps', 0)) || largest.length
     for (let index = 0; index < count; index++) {
-      const slide = largest[index]
-      const image = mode === 'thumbs' && (slide?.localName === 'img' ? slide as HTMLImageElement : slide?.querySelector('img'))
+      const image = mode === 'thumbs' && slidePreview(largest[index]!)
       const label = `Go to slide ${index + 1}`
       const node = button(image ? 'thumb' : 'dot', image && image.alt ? `${label}: ${image.alt}` : label)
       if (image) {
@@ -132,6 +131,11 @@ export function createDeckControls(request: {
       root.remove()
     },
   }
+}
+
+/** Only used in thumbnail mode, where the control count is the number of slides. */
+function slidePreview(slide: Element): HTMLImageElement | null {
+  return slide.localName === 'img' ? slide as HTMLImageElement : slide.querySelector('img')
 }
 
 export interface StepIndexOptions {

@@ -45,6 +45,15 @@ const published = (el: HTMLElement): { step: string; count: string } => ({
 })
 
 describe('indexTargetGroup', () => {
+  it('numbers targets in document order when the host has no source attribute', () => {
+    const el = host()
+    const found = matches(2)
+    const ledgers = createLedgerSet(el)
+    indexTargetGroup({ host: el, matches: found, styleOf: (x) => ledgers.style(x) })
+    expect(ranksOf(found)).toEqual(['0', '1'])
+    expect(published(el)).toEqual({ step: '', count: '2' })
+  })
+
   it('numbers a matched set that declared no stagger at all', () => {
     // The ordinary `target:` element has no group key to resolve. `--kui-i` is still what the
     // stylesheet keys on, so the matches have to be numbered anyway — falling through to no ranks

@@ -348,6 +348,56 @@ describe('teardown', () => {
 })
 
 describe('fixed screen-ring copies', () => {
+  it('jumps to the nearest repeated position from a generated dot', () => {
+    const { host, instance } = mount('<div><img><img><img></div>', {
+      plane: 'screen', copies: '2', controls: 'auto',
+    })
+    try {
+      const controls = host.nextElementSibling!
+      controls.querySelector<HTMLButtonElement>('[data-kui-part="prev"]')!.click()
+      expect(host.getAttribute('data-kui-step')).toBe('5')
+      const dots = [...controls.querySelectorAll<HTMLButtonElement>('[data-kui-part="dot"]')]
+      dots[1]!.click()
+      expect(host.getAttribute('data-kui-step')).toBe('4')
+      expect(dots[1]!.getAttribute('aria-current')).toBe('true')
+    } finally {
+      instance.destroy()
+    }
+  })
+
+  it('records originals and not generated copies when switching from a repeated ring', () => {
+    const { host, instance } = mount('<div data-kui="carousel-3d"><img src="a.jpg"><img src="b.jpg"></div>', {
+      plane: 'screen', copies: '2',
+    })
+    const originals = [...host.querySelectorAll('img:not([data-kui-ring-copy])')]
+    const copies = [...host.querySelectorAll('img[data-kui-ring-copy]')]
+    Object.defineProperty(host, 'animate', { value: vi.fn() })
+    const styles = vi.spyOn(window, 'getComputedStyle')
+    try {
+      host.setAttribute('data-kui', 'carousel-stack')
+      instance.destroy()
+      expect(copies).toHaveLength(2)
+      for (const node of originals) expect(styles).toHaveBeenCalledWith(node)
+      for (const node of copies) {
+        expect(styles).not.toHaveBeenCalledWith(node)
+        expect(node.isConnected).toBe(false)
+      }
+    } finally {
+      styles.mockRestore()
+    }
+  })
+
+  it('does not create copies or controls for an empty screen-plane ring', () => {
+    const { host, instance } = mount('<div></div>', { plane: 'screen', copies: '2', controls: 'thumbs' })
+    try {
+      expect(host.children).toHaveLength(0)
+      expect(host.style.getPropertyValue('--kui-item-count')).toBe('1')
+      expect(host.nextElementSibling).toBeNull()
+    } finally {
+      instance.destroy()
+    }
+  })
+
   it('places 21 originals and 21 inert copies in the same order', () => {
     const sources = Array.from({ length: 21 }, (_, i) => `/scene-${i}.jpg`)
     const images0 = sources.map(src => `<img src="${src}" alt="Scene">`).join('')

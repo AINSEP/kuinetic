@@ -593,6 +593,30 @@ describe('deferredInstance teardown', () => {
 })
 
 describe('createCssInstance repeat-delay', () => {
+  it('skips detached, auto-duration and single-play animation effects', () => {
+    const el = document.createElement('div')
+    el.style.animationName = 'detached, automatic, once, repeated'
+    const handles = ['detached', 'automatic', 'once', 'repeated'].map((name) => fakeAnimation(name))
+    const updateAuto = vi.fn()
+    const updateOnce = vi.fn()
+    const updateRepeated = vi.fn()
+    Object.assign(handles[0]!, { effect: null })
+    Object.assign(handles[1]!, { effect: { getTiming: () => ({ duration: 'auto', iterations: 3 }), updateTiming: updateAuto } })
+    Object.assign(handles[2]!, { effect: { getTiming: () => ({ duration: 600, iterations: 1 }), updateTiming: updateOnce } })
+    Object.assign(handles[3]!, { effect: { getTiming: () => ({ duration: 600, iterations: 3 }), updateTiming: updateRepeated } })
+    withAnimations(el, handles)
+
+    const instance = createCssInstance(el, createStyleLedger(el), handles.map(({ animationName }) => animationName),
+      false, new Map(handles.map((_, index) => [index, 400])))
+    try {
+      expect(updateAuto).not.toHaveBeenCalled()
+      expect(updateOnce).not.toHaveBeenCalled()
+      expect(updateRepeated).toHaveBeenCalledOnce()
+    } finally {
+      instance.destroy()
+    }
+  })
+
   it.each([
     ['normal', 3, 0, 'linear(0 0% 0%, 1 60% 100%)'],
     ['alternate', 3, 0.2, 'linear(0 0% 20%, 1 80% 100%)'],

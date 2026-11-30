@@ -5,6 +5,7 @@ import { ATTR } from '../src/core/attrs.js'
 import type { Capabilities } from '../src/core/capabilities.js'
 import { collectingReporter } from '../src/core/reporter.js'
 import type { CollectingReporter } from '../src/core/reporter.js'
+import { installTileStage } from '../src/effects/catalog/media-shared.js'
 import { CAPS, fakeBinder } from './support/animator-harness.js'
 import type { FakeBinder } from './support/animator-harness.js'
 import { catalogRegistry } from './support/registry.js'
@@ -54,6 +55,93 @@ beforeEach(() => {
 
 describe('split:tiles — derived targets', () => {
   const photo = '<img src="photo.jpg" alt="A dancer" data-kui="tween 1400ms scale:0.5 split:tiles cols:8 rows:5 cascade:120ms order:center on:enter">'
+  const grid = { hoists: { cols: '2' }, rows: '1' }
+
+  it('does not mount tiles without a parent or a document view', () => {
+    const reporter = collectingReporter()
+    const detached = document.createElement('img')
+    const inert = document.implementation.createHTMLDocument()
+    const attached = inert.body.appendChild(inert.createElement('img'))
+    expect(installTileStage(detached, grid, reporter)).toBeUndefined()
+    expect(installTileStage(attached, grid, reporter)).toBeUndefined()
+    expect(detached.nextSibling).toBeNull()
+    expect(inert.body.childNodes).toHaveLength(1)
+  })
+
+  it('uses viewport rects across offset parents and paints the selected image source', () => {
+    const image = document.body.appendChild(document.createElement('img'))
+    image.style.background = 'red'
+    image.src = 'fallback.jpg'
+    Object.defineProperties(image, {
+      complete: { value: false },
+      offsetParent: { value: document.body },
+      offsetWidth: { value: 240 },
+      offsetHeight: { value: 100 },
+      currentSrc: { value: 'https://example.test/selected.jpg' },
+    })
+    const stage = installTileStage(image, grid, collectingReporter())!
+    const overlay = image.nextElementSibling as HTMLElement
+    image.getBoundingClientRect = () => new DOMRect(40, 30, 240, 100)
+    overlay.getBoundingClientRect = () => new DOMRect(10, 5, 0, 0)
+    try {
+      const ready = vi.fn()
+      stage.onReady!(ready)
+      image.dispatchEvent(new Event('load'))
+      expect(overlay.style).toMatchObject({ left: '30px', top: '25px', width: '240px', height: '100px' })
+      expect(window.getComputedStyle(overlay).backgroundColor).toBe(window.getComputedStyle(image).backgroundColor)
+      expect(ready).toHaveBeenCalledOnce()
+      const paint = overlay.firstElementChild!.firstElementChild as HTMLElement
+      expect(paint.style.backgroundImage).toContain('selected.jpg')
+      expect(paint.style.backgroundPosition).toBe('50% 50%')
+    } finally {
+      stage.restore!()
+    }
+  })
+
+  it('waits for a usable URL and delivers cells to a late ready subscriber', () => {
+    const image = document.body.appendChild(document.createElement('img'))
+    Object.defineProperty(image, 'complete', { value: false })
+    const stage = installTileStage(image, grid, collectingReporter())!
+    const overlay = image.nextElementSibling as HTMLElement
+    try {
+      image.dispatchEvent(new Event('load'))
+      expect(overlay.style.visibility).toBe('hidden')
+      expect(image.style.opacity).toBe('')
+
+      image.src = 'ready.jpg'
+      image.dispatchEvent(new Event('load'))
+      const ready = vi.fn()
+      stage.onReady!(ready)
+      expect(overlay.style.visibility).toBe('visible')
+      expect(ready).toHaveBeenCalledOnce()
+      expect(ready.mock.calls[0]![0]).toHaveLength(2)
+      expect(ready.mock.calls[0]![0][0]).toBe(overlay.firstElementChild)
+      expect(ready.mock.calls[0]![0][1]).toBe(overlay.lastElementChild)
+    } finally {
+      stage.restore!()
+    }
+  })
+
+  it.each(['image', 'pair'])('ignores loads after the %s moves away from its mounted location', (moved) => {
+    const image = document.body.appendChild(document.createElement('img'))
+    image.src = 'photo.jpg'
+    Object.defineProperty(image, 'complete', { value: false })
+    const stage = installTileStage(image, grid, collectingReporter())!
+    const overlay = image.nextElementSibling as HTMLElement
+    const ready = vi.fn()
+    stage.onReady!(ready)
+    const elsewhere = document.createDocumentFragment()
+    elsewhere.append(image)
+    if (moved === 'pair') elsewhere.append(overlay)
+    try {
+      image.dispatchEvent(new Event('load'))
+      expect(ready).not.toHaveBeenCalled()
+      expect(image.style.opacity).toBe('')
+      expect(overlay.style.visibility).toBe('hidden')
+    } finally {
+      stage.restore!()
+    }
+  })
 
   it('installs 40 cached tile targets synchronously and binds once on the original image', () => {
     const complete = vi.spyOn(HTMLImageElement.prototype, 'complete', 'get').mockReturnValue(true)

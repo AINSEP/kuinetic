@@ -35,6 +35,21 @@ function warnings(source: string, timeline: Timeline = 'time'): string {
 }
 
 describe('repeat-delay:', () => {
+  it('rejects holds on a CSS primitive whose variant emits no keyframe tracks', () => {
+    const plan = run('confetti-burst origin:center repeat:3 repeat-delay:100ms')
+    expect(plan.keyframeNames).toEqual([])
+    expect(plan.repeatDelays).toBeUndefined()
+    expect(plan.warnings.join()).toContain('needs a time-driven CSS keyframe track')
+  })
+
+  it('keeps the repeat count but explains a browser without timing support', () => {
+    const source = parse('tween x:100 repeat:3 repeat-delay:100ms')
+    const { targets, warnings } = compileTargets(source, registry, 'time', false)
+    expect(targets[0]!.plan.declarations['animation-iteration-count']).toBe('3')
+    expect(targets[0]!.plan.repeatDelays).toBeUndefined()
+    expect(warnings).toEqual([expect.stringContaining('lacks the required animation timing support')])
+  })
+
   it('adds metadata only to opted-in keyframe tracks, leaving CSS declarations unchanged', () => {
     const source = 'tween x:100 rotate:25deg 600ms repeat:3'
     const plain = run(`${source}, blur-in 300ms`)

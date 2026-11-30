@@ -114,6 +114,21 @@ it('reports a wrong host without changing its content', () => {
   expect(el().textContent).toBe('Keep me')
 })
 
+it.each([
+  ['SVG text', `<svg><text data-kui="${curve}">Keep me</text></svg>`],
+  ['nested markup', `<p data-kui="${curve}">Keep <em>me</em></p>`],
+  ['blank text', `<p data-kui="${curve}">   </p>`],
+])('rejects %s as a generated curve host and preserves its children', (_name, html) => {
+  animator = build(html)
+  const host = el()
+  const original = host.innerHTML
+  animator.start()
+  expect(reporter.messages.join()).toContain('needs a plain HTML text leaf')
+  expect(host.innerHTML).toBe(original)
+  animator.reset(host)
+  expect(host.innerHTML).toBe(original)
+})
+
 it('finishes zero-duration travel without adding a native animation', () => {
   const node = mount('text-path 0ms')
   expect(node.getAttribute('startOffset')).toBe('100%')

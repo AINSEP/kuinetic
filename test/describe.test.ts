@@ -118,6 +118,15 @@ describe('positional order', () => {
 })
 
 describe('spellings', () => {
+  it.each([
+    ['auto', ['1', 'auto']],
+    ['4', ['4', 'auto']],
+    ['invalid', ['1', 'auto']],
+  ])('offers a numeric example and the keyword for number|keyword default %s', (fallback, expected) => {
+    const spec = { type: 'number|keyword', default: fallback, keywords: ['auto'], cssProperty: '--cols' } as const
+    expect(spellingsFor(spec)).toEqual(expected)
+  })
+
   it('every example of every registered parameter passes the validator', () => {
     const rejected = catalog.names().flatMap((name) => {
       const { primitive } = catalog.resolve(name)!

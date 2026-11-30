@@ -64,6 +64,58 @@ it('restarts one layer on repeated clicks without animating the host', () => {
   animator.destroy()
 })
 
+it('centers a plain synthetic click that has no pointer coordinates', () => {
+  const animator = build('<button data-kui="ripple origin:pointer">Ripple</button>').start()
+  try {
+    const host = el()
+    click(host, 20, 30)
+    const measure = vi.spyOn(host, 'getBoundingClientRect')
+    host.dispatchEvent(new Event('click', { bubbles: true }))
+    expect(measure).not.toHaveBeenCalled()
+    expect(position(layer())).toEqual(['50%', '50%'])
+  } finally {
+    animator.destroy()
+  }
+})
+
+it.each([0, 2])('finishes and cancels the burst with %s generated particles', async (pieces) => {
+  const animator = build(`<button data-kui="confetti-burst origin:center pieces:${pieces} on:manual"></button>`).start()
+  try {
+    const host = el()
+    const decoration = layer()
+    const nodes = [...decoration.querySelectorAll<HTMLElement>('[data-kui-confetti-piece]')]
+    expect(nodes).toHaveLength(pieces)
+    const handles = [decoration, ...nodes].map((node, index) => {
+      const handle = {
+        animationName: index === 0 ? 'kui-confetti-burst' : 'kui-confetti-piece',
+        finished: new Promise<void>(() => {}),
+        cancel: vi.fn(),
+        finish: vi.fn(),
+      }
+      Object.defineProperty(node, 'getAnimations', { value: () => [handle] })
+      return handle
+    })
+    const instance = animator.stateOf(host)!.instances[0]!
+
+    instance.activate()
+    expect(nodes.map((node) => node.style.display)).toEqual(Array(pieces).fill('block'))
+    instance.finish()
+    await expect(instance.finished).resolves.toBeUndefined()
+    for (const { finish } of handles) expect(finish).toHaveBeenCalledOnce()
+    expect(nodes.map((node) => node.style.display)).toEqual(Array(pieces).fill('none'))
+
+    instance.activate()
+    const completion = instance.finished
+    for (const { cancel } of handles) cancel.mockClear()
+    instance.cancel()
+    await expect(completion).resolves.toBeUndefined()
+    for (const { cancel } of handles) expect(cancel).toHaveBeenCalledOnce()
+    expect(nodes.map((node) => node.style.display)).toEqual(Array(pieces).fill('none'))
+  } finally {
+    animator.destroy()
+  }
+})
+
 it('keeps plain ripple, plain confetti, and existing pieces behavior unchanged', () => {
   const animator = build(`
     <button data-kui="ripple"></button>

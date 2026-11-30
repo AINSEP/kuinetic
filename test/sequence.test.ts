@@ -280,6 +280,12 @@ describe('resolveSequence — refusals leave the effect where it would have been
 })
 
 describe('resolveSequence — scroll-driven timelines', () => {
+  it('suggests percentage ranges for a scroll progress timeline', () => {
+    const warnings: string[] = []
+    resolveSequence([member({ duration: '300ms' }), member({ at: 'after' })], 'scroll', (warning) => warnings.push(warning))
+    expect(warnings).toEqual([expect.stringContaining("timeline:scroll range:'0% 100%'")])
+  })
+
   it('warns once that a progress timeline ignores the compiled delay', () => {
     const warnings: string[] = []
     const members = [
@@ -748,6 +754,16 @@ describe('at: — refusals name the effect and leave it where it was', () => {
 })
 
 describe('proving disjoint clock windows', () => {
+  it.each([
+    [undefined, '50ms'],
+    ['50ms', undefined],
+  ])('cannot prove a handoff between inherited and explicit stagger (%s, %s)', (firstStagger, secondStagger) => {
+    const first = member({ duration: '300ms' })
+    const { steps } = resolve([first, member({ at: 'after' })])
+    expect(startsAfter({ member: first, step: steps[0]!, stagger: firstStagger },
+      { step: steps[1]!, stagger: secondStagger })).toBe(false)
+  })
+
   it.each([
     ['after', true],
     ['+150ms', true],

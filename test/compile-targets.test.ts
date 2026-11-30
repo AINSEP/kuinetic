@@ -376,6 +376,23 @@ describe('compile() — legacy single-plan contract', () => {
 })
 
 describe('shared groups with CSS step gaps', () => {
+  it('keeps a safe track gap when a scoped spread or another track’s gap is invalid', () => {
+    const group = runTargets("tween x:10 split:chars cascade:110ms spread:'20ms; nope', " +
+      "tween rotate:20deg split:chars cascade:'30ms; nope'").targets[0]!
+    const delay = group.plan.declarations['animation-delay']!
+    expect(delay).toContain('var(--kui-i, 0) * (110ms)')
+    expect(delay).toContain('var(--kui-i, 0) * var(--kui-stagger, 0ms)')
+    expect(delay).not.toContain('nope')
+  })
+
+  it('does not treat a JavaScript step as having its own CSS track gap', () => {
+    const { targets } = runTargets('tween x:10 target:li, count-up target:li cascade:90ms')
+    const group = targets[0]!
+    expect(group.hoists?.cascade).toBe('90ms')
+    expect(group.plan.jsEffects.map(({ stagger }) => stagger)).toEqual([undefined])
+    expect(group.plan.declarations['animation-delay']).toContain('var(--kui-i, 0) * var(--kui-stagger, 0ms)')
+  })
+
   it.each(['split:chars', 'target:li'])('keeps track gaps and a fallback in one %s group', (selector) => {
     const source = `tween x:10 ${selector} cascade:110ms, tween rotate:20deg ${selector} cascade:180ms, tween opacity:0.5 ${selector}`
     const { targets } = runTargets(source)

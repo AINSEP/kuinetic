@@ -139,6 +139,37 @@ describe('split: text targets', () => {
     expect(piece.isConnected).toBe(false)
   })
 
+  it.each(['reset', 'move'])('ignores delayed pieces after a host %s', (change) => {
+    document.body.innerHTML = '<h2 data-kui="fade-up split:words on:manual">One two</h2>'
+    const host = document.querySelector('h2')!
+    const piece = document.createElement('span')
+    const restore = vi.fn(() => piece.remove())
+    let deliver!: (cells: Element[]) => void
+    const { primitive, preset } = catalogRegistry().resolve('fade-up')!
+    const registry = new Registry().registerPrimitive(primitive).registerPreset(preset)
+    registry.registerSplitProvider('words', (el) => {
+      el.append(piece)
+      return { cells: [], restore, onReady: (ready) => { deliver = ready } }
+    })
+    const animator = new Animator({ root: document.body, registry, capabilities: CAPS })
+    running.push(animator)
+    animator.start()
+    expect(animator.stateOf(host)?.status).toBe('pending')
+
+    if (change === 'reset') {
+      animator.reset(host)
+      expect(restore).toHaveBeenCalledOnce()
+    } else {
+      const fragment = document.createDocumentFragment()
+      fragment.append(host)
+      expect(animator.stateOf(host)?.status).toBe('pending')
+    }
+    deliver([piece])
+    expect(animator.derivedOf(host)).toHaveLength(0)
+    expect(animator.stateOf(piece)).toBeUndefined()
+    expect(piece.hasAttribute(ATTR.normalized)).toBe(false)
+  })
+
   it('preserves graphemes, inline markup, and one accessible copy', () => {
     const { animator } = build(
       '<h2 id="host" data-kui="fade-up split:chars on:manual"><em data-kui="fade-up">é</em> 👩‍👩‍👦</h2>',

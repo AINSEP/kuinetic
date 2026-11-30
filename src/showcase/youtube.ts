@@ -6,13 +6,15 @@ import { withTimingContract } from '../effects/shared.js'
 import { isYouTubeId } from './media-source.js'
 import { widgetPrimitive } from './shared.js'
 
+const DEFAULT_TITLE = 'YouTube video'
+
 function prepareYouTube(el: Element, params: EffectParams, { doc, warn }: PrepareContext): SetupResult {
   const id = params.text('id')
   if (!isYouTubeId(id)) {
     warn('youtube requires a valid YouTube id:')
     return () => {}
   }
-  const title = params.text('title') || 'YouTube video'
+  const title = params.text('title', DEFAULT_TITLE)
   const frame = el as Element & { __restore?: () => void }
   const poster = doc.createElement('img')
   poster.className = 'kui-youtube-poster'
@@ -65,7 +67,7 @@ export const YOUTUBE_PRIMITIVE = widgetPrimitive('youtube', {
   channels: [SUBTREE_CHANNEL],
   parameters: {
     id: { type: 'text', default: '', cssProperty: '' },
-    title: { type: 'text', default: 'YouTube video', cssProperty: '' },
+    title: { type: 'text', default: DEFAULT_TITLE, cssProperty: '' },
   },
   perfClass: 'layout',
 }, withTimingContract(
