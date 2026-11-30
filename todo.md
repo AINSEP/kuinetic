@@ -26,6 +26,32 @@ Library work: Codex plans, Claude does the anti-overbuild check, Codex builds; t
 - [x] **Selector stagger ranks across parents.** `e9c8a8a` ranks a flat selector match list across parents. Explicit grids still group by parent.
 - [ ] **Wild choreographed motion paths, GSAP-showcase style.** Owner: "I feel like we don't have motion paths where we can do wildly complex animations… on GSAP I see it's probably a cascade of animations." Many elements on paths, staggered and layered. Mechanism, not the look.
 
+## Page scripts the library should own — owner's ask, 2026-11-30 ("we're going to do that")
+
+From the 2026-11-29 tag audit (`harness-tmp/.../8e804518-…/scratchpad/tag-audit/report.md`), never built in 0.4.0/0.4.1.
+Each one deletes hand-written page script. Library work: Codex plans, Claude does the anti-overbuild check, Codex builds; tests written, never run locally.
+
+- [ ] **Switcher button: swap a stage's `data-kui` and replay it.** Hand-rolled on 4 pages (reveals R2, scroll S4, interactive N3, carousels C7): about 45 buttons and about 250 page-script lines, each also rewriting a printed tag and toggling `is-active`.
+- [ ] **Library-owned pause button.** 5 pages hand-roll `wirePause()` (reveals R3, text X4, ambient A8, interactive N6, carousels). `pause-scope` exists but does not reach JS loops (typewriter, SVG SMIL) and does not own the button's label or `aria-pressed`.
+- [ ] **FLIP layout effects miss class changes.** `interactive.html` re-appends every child (`touchMutation`) after a class toggle so `grid-to-list` / `expand-to-modal` notice.
+- [ ] **`scroll()` timelines get trapped by a scrolling parent.** `text.html` forces `animation-timeline: scroll(root) !important` on `marquee-scroll-linked`.
+- [ ] **Videos that play only while on screen.** `scroll.html`: 12 `<video data-autoplay-in-view>` plus a 22-line observer. Related: carousels play only the active slide's video (C8, ~22 lines).
+- [ ] **`flip-card` owns its control.** `scroll.html` ~50 lines: the `.kui-flip-control` button, `aria-pressed`, the "other side" label, and tearing down a YouTube iframe on the hidden face.
+- [ ] **Form-check animations (`on:invalid` / `on:valid`).** `interactive.html` ~70 lines: on submit, shake invalid fields, mark them, focus the first; clear marks on input.
+- [ ] **Auto Show-code captions.** All 9 audited pages hand-copy each tag's `data-kui` text into a caption with a matching id and `data-show-code-target` (~300 copies). `show-code.js` already holds the clean source, so it could print the caption itself.
+- [ ] **Icon click-toggles.** The same ~20-line `aria-pressed` / `aria-expanded` / label-swap script is copied in `icons-transitions.html`, `ambient-feedback.html` and `nav.js`.
+
+Also from the 2026-11-29 audits, found missing by kuinetic-22's request audit (2026-11-30). Reports copied to `ADS-memory/.local-artifacts/2026-11-29-audits/` (`tag-audit.md`, `readability.md`, `request-audit.md`, `stress-lab.md`):
+
+- [ ] **One spelling per page for delay and easing.** Promised 2026-11-29, never done. `tween.html:265-266` writes bare `1800ms linear`; `reveals.html` mixes `delay:` and bare; data-hover 4 sites, ambient/icons/interactive/scroll/text 1-2 each.
+- [ ] **Docs for thin keys.** `dot-class:`, `images:`, `spacing:`, `grow:`, `fold:`, `timer:`, `yaw:`, `drag-axis:`, `smooth:`, `erase:`, `snap:` each have one passing mention in `docs/catalog.md` + `docs/getting-started.md`.
+- [ ] **`tween.html` burst tilt back into the tag.** `.burst .card { rotate: var(--tilt) }` (~L133-141) can move into `data-kui` now that angles take `var()` (`e9c8a8a`).
+- [ ] **Structure CSS the library should own** (tag-audit #11). Tween `origin:`, perspective for `z`, `.pic-frame` clip and parallax slack, backstage-ring rotate fix, book-page-turn spine, pin full-bleed, cube faces from images, path guide overlay, icon-morph `tabindex`/`role`/label.
+- [ ] **Smaller audit leftovers** (tag-audit #12). Skeleton swap, pixel-curtain scene visibility CSS, flip-filter/sort/shuffle owning their reorder, tap-to-hold touch fallback.
+- [ ] **Replay workaround on 3 pages.** `reset` + `getComputedStyle` + `process` to replay a finished one-shot; ambient-feedback's 11 click handlers and interactive `#replay` can use `via:` now that it replays.
+- [ ] **Quick-fix leftovers.** `scroll.html` showcase-beat ×4 + `li` ×6 → one `target:` tag each (first try changed the scrub, reverted); data-hover hero stats → parent `cascade:`.
+- [ ] **Tag readability proposals** (readability B7, B9, B11-B14). Drop `transition:` when the effect name implies it; `target:` skip marker instead of long `:not()` selectors; quote `words:` lists consistently; `duration:` vs positional time; name the magic `cubic-bezier` in tween; `data-kui-step="0"` should be implicit. (`define:` was declined by the owner.)
+
 ## GSAP showcase study — owner's ask, 2026-11-05
 
 - [ ] **Be able to do what the sites on https://gsap.com/showcase/ do.** Owner: "The animations, the
