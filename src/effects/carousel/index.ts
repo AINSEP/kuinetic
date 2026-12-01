@@ -324,7 +324,7 @@ const RING_PARAMETERS: ParameterSchema = {
   /** Camera distance. Shorter is a wider lens: more foreshortening, more drama, more distortion. */
   perspective: { type: 'length', default: '1600px', cssProperty: '--kui-perspective' },
   /*
-   * Whether a slot keeps its own outward orientation, or turns to keep facing the viewer.
+   * How each slot is oriented on the ring.
    *
    * `radial` is the ring's natural state and needs nothing: a slot placed by
    * `rotateY(θ) translateZ(R)` already faces outward along its own radius, which is why the live
@@ -333,12 +333,13 @@ const RING_PARAMETERS: ParameterSchema = {
    *
    * `camera` counter-rotates each slot's child, or a bare image after its placement, so its content
    * remains square to the viewer at every position.
+   * On a screen-plane ring, `inward` turns each slot's top edge toward the center.
    */
   facing: {
     type: 'keyword',
     default: 'radial',
     cssProperty: '--kui-facing',
-    keywords: ['radial', 'camera'],
+    keywords: ['radial', 'camera', 'inward'],
   },
   /*
    * Which plane the ring lies in: `depth` (the default — a carousel you look *at*, turning about a
@@ -389,6 +390,13 @@ function ringAxis(el: Element, params: EffectParams, ctx: PrepareContext, outwar
   if (outwardDepth && !el.matches("[data-kui-fx~='carousel-3d-inside']")) return 'x'
   ctx.warn('carousel axis:x needs an outward depth ring (carousel-3d, -high, -low) with no shape:, plane:screen or -inside; ignored.')
   return 'y'
+}
+
+function ringFacing(params: EffectParams, plane: string, ctx: PrepareContext): string {
+  const facing = params.text('facing', 'radial')
+  if (facing !== 'inward' || plane === 'screen') return facing
+  ctx.warn('carousel facing:inward needs plane:screen. Using radial.')
+  return 'radial'
 }
 
 /** createRingView's maths is about the vertical pole only, so a flat ring and a drum have no view. */
@@ -469,7 +477,7 @@ function prepareRingLayout(el: Element, params: EffectParams, ctx: PrepareContex
        * can read. Same pairing, for the same reason, as the number/attribute pair `step-marking.ts`
        * publishes for the ring place.
        */
-      'data-kui-ring-facing': params.text('facing', 'radial'),
+      'data-kui-ring-facing': ringFacing(params, plane, ctx),
       'data-kui-ring-plane': plane,
       'data-kui-ring-axis': axis,
     },

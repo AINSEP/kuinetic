@@ -160,10 +160,6 @@
   /* The ring is far wider than the window and sits mostly above it: only its bottom arc shows. Pinned to the window's bottom, so a shorter window keeps the arc. */
   .backstage { position: relative; overflow: clip; block-size: clamp(320px, 40vw, 480px); }
   .backstage-ring { position: absolute; inline-size: 2000px; max-inline-size: none; block-size: 2000px; left: 50%; bottom: -20px; translate: -50% 0; --card-w: 90px; --card-ratio: 9 / 13; }
-  /* The card turns with the ring, so a picture at the bottom of the circle would hang upside down. */
-  .backstage-ring:not(.backstage-top) img[data-kui-step-offset] {
-    transform: rotate(var(--kui-ring-angle)) translateY(calc(-1 * var(--kui-ring-radius))) rotate(180deg);
-  }
   /* The twin: pinned to the window's top edge, so the visible arc is the ring's top one, curving the other way. At the top of the circle the cards are already upright. */
   .backstage-ring.backstage-top { top: -20px; bottom: auto; }
 
@@ -575,10 +571,10 @@
       <article class="demo" id="gallery-backstage">
         <div class="demo-head">
           <h3>Windowed ring</h3>
-          <p class="kui-contract"><code>data-kui="carousel-3d plane:screen radius:900px spin:40s hover:none target:img pause:#backstage-pause lightbox:true"</code><button type="button" class="kui-show-code-toggle" data-show-code-target="backstage-demo">Show code</button></p>
+          <p class="kui-contract"><code>data-kui="carousel-3d plane:screen facing:inward radius:900px spin:40s hover:none target:img pause:#backstage-pause lightbox:true"</code><button type="button" class="kui-show-code-toggle" data-show-code-target="backstage-demo">Show code</button></p>
         </div>
         <div class="stage backstage" id="backstage-demo">
-          <div class="backstage-ring" aria-label="Forty-eight pastel dreamscapes on a large clipped ring" data-kui="carousel-3d plane:screen radius:900px spin:40s hover:none target:img pause:#backstage-pause lightbox:true">
+          <div class="backstage-ring" aria-label="Forty-eight pastel dreamscapes on a large clipped ring" data-kui="carousel-3d plane:screen facing:inward radius:900px spin:40s hover:none target:img pause:#backstage-pause lightbox:true">
             <img class="card" src="./assets/pastel-surreal/pastel-16.jpg" alt="A pink room with a window onto clouds, cushions on the sill" loading="lazy" />
             <img class="card" src="./assets/pastel-surreal/pastel-17.jpg" alt="A pale sphere on a blue striped block, a lone figure on the white dune" loading="lazy" />
             <img class="card" src="./assets/pastel-surreal/pastel-18.jpg" alt="A red-pink desert with a giant pearl sphere" loading="lazy" />

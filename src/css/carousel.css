@@ -413,6 +413,11 @@
     transform: rotate(var(--kui-ring-angle)) translateY(calc(-1 * var(--kui-ring-radius)));
   }
 
+  /* Turn the slot in place so its top edge points toward the center. */
+  [data-kui-ring-plane='screen'][data-kui-ring-facing='inward'] [data-kui-step-offset] {
+    transform: rotate(var(--kui-ring-angle)) translateY(calc(-1 * var(--kui-ring-radius))) rotate(180deg);
+  }
+
   /*
    * `facing:camera` — upright at every position. Rotate out, push along the radius, rotate back:
    * the three-function form rather than a `translate(sin·r, -cos·r)` that lands in the same place,

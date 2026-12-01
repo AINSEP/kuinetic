@@ -170,6 +170,13 @@ it('counter-rotates bare depth-camera images without changing wrapped or screen 
   expect(screen).not.toContain('--kui-ring-billboard')
 })
 
+it('screen ring faces inward', () => {
+  const inward = /\[data-kui-ring-plane='screen'\]\[data-kui-ring-facing='inward'\] \[data-kui-step-offset\]\s*\{([^}]+)\}/
+  expect(inward.exec(css)?.[1]).toContain(
+    'transform: rotate(var(--kui-ring-angle)) translateY(calc(-1 * var(--kui-ring-radius))) rotate(180deg);',
+  )
+})
+
 describe('helix paint safety', () => {
   const bare = stripComments(css)
   it('keeps radial far backs visible and fades the parity-adjusted open ends', () => {

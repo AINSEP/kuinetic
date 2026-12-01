@@ -111,6 +111,16 @@ describe('carousel-orbit: the ring in the screen plane', () => {
     instance.destroy()
   })
 
+  it.each([
+    { plane: 'screen', expected: 'inward' },
+    { plane: 'depth', expected: 'radial' },
+  ])('publishes $expected facing for an inward request in the $plane plane', ({ plane, expected }) => {
+    const { host, instance } = mount(SPATIAL_RING_PRIMITIVE, ORBIT, { plane, facing: 'inward', target: '.card' })
+    expect(host.getAttribute('data-kui-ring-facing')).toBe(expected)
+    instance.destroy()
+    expect(host.hasAttribute('data-kui-ring-facing')).toBe(false)
+  })
+
   it('a 3D ring of the same size does call the far card turned away (the contrast)', () => {
     const { host, instance } = mount(SPATIAL_RING_PRIMITIVE, ORBIT, { target: '.card' })
     const faces = [...host.querySelectorAll('.card')].map((card) => card.getAttribute(FACE_ATTR))
