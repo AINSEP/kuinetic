@@ -73,7 +73,7 @@ function prepareSwitcher(el: Element, params: EffectParams, ctx: PrepareContext)
   if (!attribute) return () => {}
   const print = params.text('print')
   const caption = print ? find(el, print, ctx) : null
-  const originalCaption = caption?.textContent
+  const originalCaption = caption && caption.textContent
   const reopen = !attributeOnly && params.is('reopen')
   const choices: Choices = new Map()
   const sharesRoot = (): boolean => stage.getRootNode() === el.getRootNode()
@@ -118,7 +118,7 @@ function prepareSwitcher(el: Element, params: EffectParams, ctx: PrepareContext)
     revision++
     el.removeEventListener('click', choose)
     for (const attrs of choices.values()) attrs.restore()
-    if (caption) caption.textContent = originalCaption ?? ''
+    if (caption) caption.textContent = originalCaption
   }
 }
 

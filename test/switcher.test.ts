@@ -118,6 +118,25 @@ it('warns on a replay click with an invalid stage selector', () => {
   expect(stage.getAttribute(ATTR.source)).toBe('fade-up on:manual')
 })
 
+it('ignores a dispatched click on a disabled replay button', () => {
+  const source = 'fade-up on:manual'
+  const { stage, group } = mount(source)
+  const button = document.createElement('button')
+  button.setAttribute(ATTR.source, 'switcher stage:#stage')
+  group.replaceWith(button)
+  animator.start()
+  const replay = vi.spyOn(animator, 'replay')
+  const click = () => button.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }))
+
+  button.disabled = true
+  click()
+  expect(replay).not.toHaveBeenCalled()
+
+  button.disabled = false
+  click()
+  expect(replay.mock.calls).toEqual([[stage, source]])
+})
+
 it('quoted multi-step choice round-trips', async () => {
   const { stage, caption, add, reporter } = mount('fade-out 1s target:.item on:manual', '', true)
   const source = "fade-out-left 1s target:.item, tween x:'0,0' opacity:'0,1' 500ms at:+400ms target:.item"

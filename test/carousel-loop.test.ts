@@ -438,7 +438,7 @@ describe('round 6 review regressions', () => {
   })
 })
 
-describe('panel carousel touch activation', () => {
+describe('panel carousel', () => {
   function touchClick(target: Element, { pointerType = 'touch', isPrimary = true, detail = 1, canceled = false } = {}): MouseEvent {
     target.dispatchEvent(Object.assign(new Event('pointerdown', { bubbles: true }), { pointerType, isPrimary }))
     const click = new MouseEvent('click', { bubbles: true, cancelable: true, detail })
@@ -484,6 +484,49 @@ describe('panel carousel touch activation', () => {
     expect(touchClick(button.firstElementChild!).defaultPrevented).toBe(false)
     expect(onClick).toHaveBeenCalledOnce()
     expect(host.getAttribute('data-kui-step')).toBe('0')
+  })
+
+  it.each(['spin:0ms', 'spin:20s'])('reverses horizontal keys and coasts after an RTL drag (%s)', spin => {
+    mount(`carousel-loop shape:panels release:free ${spin}`, [100, 200, 140, 180], 300, () => {
+      host.style.direction = 'rtl'
+    })
+    key('ArrowLeft')
+    expect(host.getAttribute('data-kui-step')).toBe('1')
+    key('ArrowRight')
+    expect(host.getAttribute('data-kui-step')).toBe('0')
+
+    let now = 0
+    vi.spyOn(performance, 'now').mockImplementation(() => now)
+    pointer('pointerdown', 0)
+    now = 20
+    pointer('pointermove', 44)
+    now = 40
+    pointer('pointermove', 88)
+    expect(number(host, '--kui-step-position')).toBeCloseTo(0.4)
+    now = 50
+    pointer('pointerup', 110)
+    const released = number(host, '--kui-step-position')
+    expect(host.getAttribute('data-kui-ring-dragging')).toBe('true')
+    vi.advanceTimersByTime(80)
+    expect(number(host, '--kui-step-position')).toBeGreaterThan(released)
+  })
+
+  it('removes decorative copies at three originals and rebuilds them when a slide leaves', () => {
+    mount('carousel-loop shape:panels target:img copies:auto', [100, 180])
+    const copies = () => host.querySelectorAll('[data-kui-ring-copy]')
+    expect(copies()).toHaveLength(1)
+
+    const added = document.createElement('img')
+    added.src = '/art-2.jpg'
+    host.append(added)
+    key('ArrowRight')
+    expect(host.style.getPropertyValue('--kui-item-count')).toBe('3')
+    expect(copies()).toHaveLength(0)
+
+    added.remove()
+    key('ArrowLeft')
+    expect(host.style.getPropertyValue('--kui-item-count')).toBe('2')
+    expect(copies()).toHaveLength(1)
   })
 })
 
