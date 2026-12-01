@@ -11,6 +11,7 @@ import {
   ALL_TIMING_TOKENS,
   cssPrimitive,
   stylesheetTimingPrepare,
+  strokeGeometry,
   TRIGGER_DELAY_PARAM,
 } from '../shared.js'
 import { withIconParts } from './icon-parts.js'
@@ -106,17 +107,16 @@ function prepareMorph(el: Element, params: EffectParams, ctx: PrepareContext): C
 /**
  * A stroke draw: `stroke-dashoffset` from the shape's own length down to zero.
  *
- * `length` exists so the geometry can be written where the effect is —
- * `data-kui="checkmark-draw length:48"` — instead of forcing every author to hand-set
- * `--kui-path-length` in a separate stylesheet for an effect that is otherwise one attribute. The
- * library still never *measures* the path: `getTotalLength()` is a layout read on every element on
- * every mount, to recover a number the author already has sitting in their SVG.
+ * `length:` and `--kui-path-length` let authors keep their own dash units.
  */
-const PATH_DRAW_PRIMITIVE: Primitive = cssPrimitive('path-draw', [CHANNEL.stroke], {
-  parameters: {
-    length: { type: 'number', default: '100', cssProperty: '--kui-path-length', finite: true },
-  },
-})
+const PATH_DRAW_PRIMITIVE: Primitive = {
+  ...cssPrimitive('path-draw', [CHANNEL.stroke], {
+    parameters: {
+      length: { type: 'number', default: '100', cssProperty: '--kui-path-length', finite: true },
+    },
+  }),
+  variantFor: (spec) => spec.name === 'gradient-stroke' ? {} : strokeGeometry,
+}
 
 /**
  * A clip-path wipe over a shape that is already painted. An optional stationary outline sits

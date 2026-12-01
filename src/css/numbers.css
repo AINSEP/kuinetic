@@ -2,26 +2,23 @@
 @layer kui.effects {
   /*
    * `progress-ring`, `gauge-sweep`, `donut-sweep`, and `sparkline-draw` all draw an SVG stroke by
-   * animating `stroke-dashoffset` from the shape's own circumference to zero — the same technique
-   * `scroll-progress-ring` already uses. The author sets `--kui-path-length` (and, for a
-   * semicircle gauge or an open-ended sparkline, `stroke-dasharray` itself if it differs from the
-   * full length) to the real geometry of their own `<circle>` or `<path>`; the library never
-   * measures SVG geometry itself.
+   * animating `stroke-dashoffset` to zero. Setup supplies the SVG's normalized length when the
+   * author has not set `--kui-path-length` or custom dash geometry.
    */
   @keyframes kui-progress-ring {
-    from { stroke-dashoffset: var(--kui-path-length, 100); }
+    from { stroke-dashoffset: var(--kui-path-length, var(--kui-svg-path-length, 100)); }
     to { stroke-dashoffset: 0; }
   }
   @keyframes kui-gauge-sweep {
-    from { stroke-dashoffset: var(--kui-path-length, 100); }
+    from { stroke-dashoffset: var(--kui-path-length, var(--kui-svg-path-length, 100)); }
     to { stroke-dashoffset: 0; }
   }
   @keyframes kui-donut-sweep {
-    from { stroke-dashoffset: var(--kui-path-length, 100); }
+    from { stroke-dashoffset: var(--kui-path-length, var(--kui-svg-path-length, 100)); }
     to { stroke-dashoffset: 0; }
   }
   @keyframes kui-sparkline-draw {
-    from { stroke-dashoffset: var(--kui-path-length, 1000); }
+    from { stroke-dashoffset: var(--kui-path-length, var(--kui-svg-path-length, 1000)); }
     to { stroke-dashoffset: 0; }
   }
 
@@ -29,7 +26,7 @@
   [data-kui-fx~='gauge-sweep'],
   [data-kui-fx~='donut-sweep'],
   [data-kui-fx~='sparkline-draw'] {
-    stroke-dasharray: var(--kui-path-length, 100);
+    stroke-dasharray: var(--kui-path-length, var(--kui-svg-path-length, var(--kui-svg-dash-fallback, none)));
     fill: none;
   }
 

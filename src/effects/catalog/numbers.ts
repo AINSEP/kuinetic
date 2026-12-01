@@ -8,7 +8,7 @@ import { timeScaleOf } from '../../core/time-scale.js'
 import { waapiEasingValue } from '../../core/easing.js'
 import { effectDurationMs } from '../../core/js-params.js'
 import { cssPrimitive, TRIGGER_DELAY_PARAM } from './shared.js'
-import { effectDelayMs, effectEasing } from '../shared.js'
+import { effectDelayMs, effectEasing, strokeGeometry } from '../shared.js'
 import { hasInteractiveDescendant } from './text-shared.js'
 import {
   formatCount,
@@ -567,7 +567,7 @@ export const COUNT_PRESETS: Preset[] = [
 // --- CSS-tier: stroke draws, bar scale, segment stagger, star clip ---
 
 export const METER_PRIMITIVES: Primitive[] = [
-  cssPrimitive('stroke-sweep', [CHANNEL.stroke]),
+  { ...cssPrimitive('stroke-sweep', [CHANNEL.stroke]), variantFor: () => strokeGeometry },
   // `from` gives `progress-bar` a real knob on its start scale — it had none before. `--kui-bar-from`
   // is also what the `[data-kui-fx~='progress-bar'][data-kui-state='ready']` gate in numbers.css
   // neutralizes; see that rule's comment for the on:enter fix this parameter doubles as.

@@ -79,7 +79,7 @@ function sequencedTiming(entry: Entry, warn: (message: string) => void): EffectT
  * @overallScore 100
  */
 function withRepeat(instance: EffectInstance, repeat: string | undefined, ctx: PrepareContext): EffectInstance {
-  if (repeat === undefined || repeat === '1' || ctx.reducedMotion) return instance
+  if (instance.setupOnly || repeat === undefined || repeat === '1' || ctx.reducedMotion) return instance
   return repeatedInstance(instance, repeat, ctx.win)
 }
 
