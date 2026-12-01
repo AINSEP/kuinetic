@@ -270,6 +270,8 @@ const SILENT: Record<string, string> = {
   'search-expand': 'its stylesheet widens it on focus; prepare writes only --kui-transition',
   'flip-container': 'animates a layout change the page makes (FLIP); none happens here',
   'pause-scope': 'starts unpaused and has no pause button in this fixture',
+  switcher: 'acts on a separate stage and its choice buttons',
+  video: 'binds playback on a video element, and the fixture supplies a div',
 }
 
 /** Inline properties a family channel covers beyond its own name. */

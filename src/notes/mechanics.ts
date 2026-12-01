@@ -20,6 +20,10 @@ export const MECHANICS_NOTES: ParamNotes = {
   'auto-height.axis': 'Animate height or width from its displayed size when interrupted.',
   'tween.toggle': 'Click to transition between the resting style and a scalar destination.',
   'tween-from.toggle': 'Use toggle on tween to transition between two positions.',
+  'tween.origin': 'Choose the edge or centre to pivot around.',
+  'tween-from.origin': 'Choose the edge or centre to pivot around.',
+  'tween.perspective': 'Set the parent’s viewing distance for 3D motion, with smaller lengths giving stronger depth.',
+  'tween-from.perspective': 'Set the parent’s viewing distance for 3D motion, with smaller lengths giving stronger depth.',
   'tween.border-radius': 'How round the corners become, with optional waypoint values.',
   'tween-from.border-radius': 'How round the corners start before returning to rest.',
   'tween.border-radius-ease': 'The curve used only for the corner rounding.',
@@ -96,6 +100,7 @@ export const MECHANICS_NOTES: ParamNotes = {
 
   'icon-toggle.delay': 'Wait this long before opening; closing is never delayed.',
   'icon-toggle.parts': 'Use dots on hamburger-to-x to stretch four decorative dots into two crossing strokes.',
+  'icon-toggle.toggle': 'Use click to let the button switch its own pressed or expanded state.',
 
   'magnetic.stiffness': 'How firmly it springs toward the pointer; higher follows tighter.',
   'magnetic.damping': 'How quickly the spring wobble dies out; lower wobbles longer.',
@@ -117,6 +122,7 @@ export const MECHANICS_NOTES: ParamNotes = {
   },
   'motion-path.from': 'Where along the path it starts, as a percentage of the length.',
   'motion-path.viewbox': 'Source coordinate bounds for fitting the path into its parent.',
+  'motion-path.guide': 'Set to true to draw a dashed guide along the path.',
   'motion-path.to': 'Where along the path it stops, as a percentage of the length.',
 
   'page-reveal.distance': 'How far the page slides as it fades in. Only the slide version moves.',
@@ -145,6 +151,7 @@ export const MECHANICS_NOTES: ParamNotes = {
   'pressable.held': 'Mark the host while a pointer is held and clear it on cancellation.',
 
   'rotate.angle': 'How far it is turned at the start, before straightening up.',
+  'rotate.origin': 'Use right-angle to pivot around the top-left corner of the shape’s bounds.',
 
   'scale.scale': 'How small it starts before growing to full size; 1 means no size change.',
 

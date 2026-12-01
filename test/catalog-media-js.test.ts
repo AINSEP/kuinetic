@@ -28,8 +28,10 @@ describe('framed parallax setup', () => {
   const primitive = registry.resolve('image-parallax-frame')!.primitive
   const prepare = primitive.variantFor!(parse('image-parallax-frame').specs[0]!, vi.fn()).prepare!
 
-  it('derives slack from the live image height and disconnects its resize watcher', () => {
-    const frame = document.createElement('div')
+  it('derives slack from the live image height and disconnects its resize watcher', ({ onTestFinished }) => {
+    // jsdom invalidates computed styles only for attached elements.
+    const frame = document.body.appendChild(document.createElement('div'))
+    onTestFinished(() => frame.remove())
     frame.style.overflowY = 'clip'
     const img = frame.appendChild(document.createElement('img'))
     const ctx = fakeCtx(img)
@@ -38,6 +40,7 @@ describe('framed parallax setup', () => {
     Object.defineProperty(img, 'offsetHeight', { get: () => height })
 
     const instance = prepare(img, createParams({ distance: '24px' }), ctx)
+    onTestFinished(() => instance.destroy())
     expect(set).not.toHaveBeenCalled()
     height = 200
     window.dispatchEvent(new Event('resize'))

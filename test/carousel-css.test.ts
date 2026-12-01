@@ -39,8 +39,12 @@ describe('row structure and runtime ownership', () => {
     const runtime = rules.filter(rule => rule.selectors.includes("[data-kui-fx~='carousel-loop']"))
     expect(runtime.some(rule => rule.body.includes('overflow: clip'))).toBe(true)
     const motion = runtime.filter(rule => /transform\s*:/.test(rule.body))
-    expect(motion.length).toBeGreaterThan(0)
-    for (const rule of motion) expect(rule.selectors).toContain("[data-kui-fx~='carousel-loop'] > :is([data-kui-step-offset], [data-kui-row-copy])")
+    expect(motion.map(rule => rule.selectors.trim())).toEqual([
+      "[data-kui-fx~='carousel-loop'] > :is([data-kui-step-offset], [data-kui-row-copy])",
+      "[data-kui-fx~='carousel-loop'][data-kui-row-shape='panels'] > :is([data-kui-step-offset], [data-kui-ring-copy])",
+    ])
+    expect(motion[0]!.body).toContain('transform: translateX(')
+    expect(motion[1]!.body).toContain('transform: none')
     expect(runtime.some(rule => rule.selectors.includes("[data-kui-ring-wrap='true']") && rule.body.includes('transition: none'))).toBe(true)
     const base = readFileSync(fileURLToPath(new URL('../src/css/base.css', import.meta.url)), 'utf8')
     expect(base).toContain("[data-kui-rm][data-kui-fx~='carousel-loop'] [data-kui-step-offset]")

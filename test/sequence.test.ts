@@ -386,7 +386,8 @@ describe('at: — the worked example from the parity brief', () => {
 
 describe('at: — anchors', () => {
   it('toast returns 700ms after exit', () => {
-    const source = 'toast-slide-out on:click via:#btn-toast-out, toast-slide-in 0ms at:+700ms'
+    // Match the exit's ease-in on the reset so both tracks can share the toast's easing property.
+    const source = 'toast-slide-out on:click via:#btn-toast-out, toast-slide-in 0ms at:+700ms ease:ease-in'
     const plan = run(source)
     expect(plan.warnings).toEqual([])
     expect(plan.declarations['animation-name']).toBe('kui-toast-slide-out, kui-toast-slide-in')
