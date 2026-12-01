@@ -455,6 +455,29 @@ export async function run({ browser, ARTIFACT_DIR }) {
     )
 
     await snap(page, 'desktop-1280-top')
+
+    const beatSelector = '.showcase-copy > .showcase-beat'
+    const offsets = await page.$$eval(beatSelector, (beats) =>
+      beats.map((beat) => beat.getBoundingClientRect().top + window.scrollY - window.innerHeight * 0.75),
+    )
+    const samples = []
+    for (const offset of offsets) {
+      await scrollTo(page, offset)
+      samples.push(await page.$$eval(beatSelector, (beats) => beats.map((beat) => {
+        const fade = beat.getAnimations().find((animation) => animation.animationName === 'kui-in-up')
+        return fade?.timeline?.subject === beat ? fade.effect.getComputedTiming().progress : null
+      })))
+    }
+    check(
+      'view targets keep independent scrub progress',
+      samples.length === 4 && samples.every((row, index) => {
+        const progress = row[index]
+        return progress > 0 && progress < 1 &&
+          (index === 0 || row[index - 1] > progress) &&
+          (index === samples.length - 1 || progress > row[index + 1])
+      }),
+      `fade-up progress by beat at each scroll offset: ${JSON.stringify(samples)}`,
+    )
     await context.close()
   }
 
