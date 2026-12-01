@@ -385,6 +385,16 @@ describe('at: — the worked example from the parity brief', () => {
 })
 
 describe('at: — anchors', () => {
+  it('toast returns 700ms after exit', () => {
+    const source = 'toast-slide-out on:click via:#btn-toast-out, toast-slide-in 0ms at:+700ms ease:ease-in'
+    const plan = run(source)
+    expect(plan.warnings).toEqual([])
+    expect(plan.declarations['animation-name']).toBe('kui-toast-slide-out, kui-toast-slide-in')
+    expect(plan.declarations['animation-fill-mode']).toBe('both, forwards')
+    expect(splitTopLevel(plan.declarations['animation-duration']!, ',')[1]?.trim()).toBe('0ms')
+    expect(delayOf(source, 1)).toContain('var(--kui-feedback-toast-duration, 600ms) + 700ms')
+  })
+
   it('carries an unwritten duration through symbolically', () => {
     // Not resolved to `600ms` here: restyling `--kui-reveal-duration` in a consumer stylesheet has
     // to move the effect positioned after it, with no recompile.

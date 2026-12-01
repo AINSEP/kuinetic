@@ -528,23 +528,23 @@
               <div class="feedback-body">
                 <div class="feedback-stage" style="align-items: stretch">
                   <div class="toast-demo">
-                    <div class="toast" id="toast-demo" data-kui="toast-slide-in on:manual">Saved successfully.</div>
+                    <div class="toast" data-kui="toast-slide-in on:click via:#btn-toast-in">Saved successfully.</div>
                   </div>
                 </div>
                 <button type="button" class="btn btn-ghost" id="btn-toast-in" style="align-self:flex-start; padding:0.5rem 0.9rem; font-size:0.8rem;">Show toast</button>
               </div>
-              <figcaption>data-kui="toast-slide-in"</figcaption>
+              <figcaption>data-kui="toast-slide-in on:click via:#btn-toast-in"</figcaption>
             </figure>
             <figure class="demo-card tone-b" data-show-code>
               <div class="feedback-body">
                 <div class="feedback-stage" style="align-items: stretch">
                   <div class="toast-demo">
-                    <div class="toast" id="toast-exit" data-kui="toast-slide-out on:manual">Saved successfully.</div>
+                    <div class="toast" data-kui="toast-slide-out on:click via:#btn-toast-out, toast-slide-in 0ms at:+700ms ease:ease-in">Saved successfully.</div>
                   </div>
                 </div>
                 <button type="button" class="btn btn-ghost" id="btn-toast-out" style="align-self:flex-start; padding:0.5rem 0.9rem; font-size:0.8rem;">Dismiss toast</button>
               </div>
-              <figcaption>data-kui="toast-slide-out"</figcaption>
+              <figcaption>data-kui="toast-slide-out on:click via:#btn-toast-out, toast-slide-in 0ms at:+700ms ease:ease-in"</figcaption>
             </figure>
           </div>
         </div>
@@ -555,11 +555,11 @@
             <figure class="demo-card tone-b" data-show-code>
               <div class="feedback-body">
                 <div class="feedback-stage" style="align-items: stretch; flex-direction: column; gap: 0.6rem">
-                  <input class="field" id="shake-field" data-kui="shake-error on:manual" placeholder="email@example.com" />
+                  <input class="field" data-kui="shake-error on:click via:#btn-shake" placeholder="email@example.com" />
                   <button type="button" class="btn btn-ghost" id="btn-shake" style="align-self:flex-start; padding:0.5rem 0.9rem; font-size:0.8rem;">Trigger validation error</button>
                 </div>
               </div>
-              <figcaption>data-kui="shake-error"</figcaption>
+              <figcaption>data-kui="shake-error on:click via:#btn-shake"</figcaption>
             </figure>
 
             <figure class="demo-card tone-a" data-show-code>
@@ -593,21 +593,21 @@
             <figure class="demo-card tone-a" data-show-code>
               <div class="feedback-body">
                 <div class="feedback-stage" style="gap: 0.8rem">
-                  <span class="badge" id="badge-pop-demo" data-kui="badge-pop on:manual">3</span>
+                  <span class="badge" data-kui="badge-pop on:click via:#btn-badge-pop">3</span>
                   <button type="button" class="btn btn-ghost" id="btn-badge-pop" style="padding:0.5rem 0.9rem; font-size:0.8rem;">Notify</button>
                 </div>
               </div>
-              <figcaption>data-kui="badge-pop"</figcaption>
+              <figcaption>data-kui="badge-pop on:click via:#btn-badge-pop"</figcaption>
             </figure>
 
             <figure class="demo-card tone-b" data-show-code>
               <div class="feedback-body">
                 <div class="feedback-stage" style="gap: 0.8rem">
-                  <span class="count" id="count-bump-demo" data-kui="count-bump on:manual">128</span>
+                  <span class="count" id="count-bump-demo" data-kui="count-bump on:click via:#btn-count-bump">128</span>
                   <button type="button" class="btn btn-ghost" id="btn-count-bump" style="padding:0.5rem 0.9rem; font-size:0.8rem;">+1</button>
                 </div>
               </div>
-              <figcaption>data-kui="count-bump"</figcaption>
+              <figcaption>data-kui="count-bump on:click via:#btn-count-bump"</figcaption>
             </figure>
 
             <figure class="demo-card tone-a" data-show-code>
@@ -633,11 +633,11 @@
                 <div class="feedback-stage">
                   <div class="copy-row">
                     <button type="button" class="btn btn-ghost" id="btn-copy" style="padding:0.5rem 0.9rem; font-size:0.8rem;">Copy link</button>
-                    <span class="copy-confirm-label" id="copy-confirm-label" data-kui="copy-confirm on:manual">Copied!</span>
+                    <span class="copy-confirm-label" data-kui="copy-confirm on:click via:#btn-copy">Copied!</span>
                   </div>
                 </div>
               </div>
-              <figcaption>data-kui="copy-confirm"</figcaption>
+              <figcaption>data-kui="copy-confirm on:click via:#btn-copy"</figcaption>
             </figure>
           </div>
         </div>
@@ -648,11 +648,11 @@
             <figure class="demo-card tone-b" data-show-code>
               <div class="feedback-body">
                 <div class="feedback-stage" style="align-items: stretch; flex-direction: column; gap: 0.6rem">
-                  <div class="pull-surface" id="pull-surface" data-kui="pull-to-refresh on:manual">pull down</div>
+                  <div class="pull-surface" data-kui="pull-to-refresh on:click via:#btn-pull">pull down</div>
                   <button type="button" class="btn btn-ghost" id="btn-pull" style="align-self:flex-start; padding:0.5rem 0.9rem; font-size:0.8rem;">Simulate pull-to-refresh</button>
                 </div>
               </div>
-              <figcaption>data-kui="pull-to-refresh"</figcaption>
+              <figcaption>data-kui="pull-to-refresh on:click via:#btn-pull"</figcaption>
             </figure>
           </div>
         </div>
@@ -693,29 +693,29 @@
         <div class="matrix-group">
           <p class="matrix-group-label">Draws</p>
           <div class="demo-grid" data-kui="cascade:90ms">
-            <figure class="demo-card tone-a" data-show-code>
-              <button type="button" class="ambient-stage icon-stage" aria-label="Replay the checkmark">
+            <figure class="demo-card tone-a">
+              <button type="button" class="ambient-stage icon-stage" aria-label="Replay the checkmark" data-kui="switcher stage:#ambient-checkmark">
                 <svg viewBox="0 0 48 48" aria-hidden="true">
-                  <path class="draw-path" d="M8 26 L20 38 L40 10" data-kui="checkmark-draw on:enter" />
+                  <path class="draw-path" id="ambient-checkmark" d="M8 26 L20 38 L40 10" data-kui="checkmark-draw on:enter" />
                 </svg>
               </button>
-              <figcaption>data-kui="checkmark-draw"</figcaption>
+              <figcaption class="kui-has-toggle">data-kui="checkmark-draw" <button type="button" class="kui-show-code-toggle" data-show-code-target="ambient-checkmark">Show code</button></figcaption>
             </figure>
-            <figure class="demo-card tone-b" data-show-code>
-              <button type="button" class="ambient-stage icon-stage" aria-label="Replay the cross">
+            <figure class="demo-card tone-b">
+              <button type="button" class="ambient-stage icon-stage" aria-label="Replay the cross" data-kui="switcher stage:#ambient-cross">
                 <svg viewBox="0 0 48 48" aria-hidden="true">
-                  <path class="draw-path" d="M10 10 L38 38 M38 10 L10 38" data-kui="cross-draw on:enter" />
+                  <path class="draw-path" id="ambient-cross" d="M10 10 L38 38 M38 10 L10 38" data-kui="cross-draw on:enter" />
                 </svg>
               </button>
-              <figcaption>data-kui="cross-draw"</figcaption>
+              <figcaption class="kui-has-toggle">data-kui="cross-draw" <button type="button" class="kui-show-code-toggle" data-show-code-target="ambient-cross">Show code</button></figcaption>
             </figure>
-            <figure class="demo-card tone-a" data-show-code>
-              <button type="button" class="ambient-stage icon-stage" aria-label="Replay the signature">
+            <figure class="demo-card tone-a">
+              <button type="button" class="ambient-stage icon-stage" aria-label="Replay the signature" data-kui="switcher stage:#ambient-signature">
                 <svg class="is-wide" viewBox="0 0 100 40" aria-hidden="true">
-                  <path class="draw-path" d="M4 30 C 10 10, 18 10, 22 24 C 26 38, 30 12, 40 20 C 48 26, 46 40, 56 32 C 64 26, 70 14, 80 20 C 88 24, 84 36, 96 30" data-kui="draw-signature on:enter" />
+                  <path class="draw-path" id="ambient-signature" d="M4 30 C 10 10, 18 10, 22 24 C 26 38, 30 12, 40 20 C 48 26, 46 40, 56 32 C 64 26, 70 14, 80 20 C 88 24, 84 36, 96 30" data-kui="draw-signature on:enter" />
                 </svg>
               </button>
-              <figcaption>data-kui="draw-signature"</figcaption>
+              <figcaption class="kui-has-toggle">data-kui="draw-signature" <button type="button" class="kui-show-code-toggle" data-show-code-target="ambient-signature">Show code</button></figcaption>
             </figure>
           </div>
         </div>
@@ -763,15 +763,15 @@
         <div class="matrix-group">
           <p class="matrix-group-label">Logo build</p>
           <div class="demo-grid">
-            <figure class="demo-card tone-b" data-show-code>
-              <button type="button" class="ambient-stage icon-stage" aria-label="Replay the logo build">
-                <span class="logo-parts" data-kui="logo-build target:.logo-part cascade:110ms on:enter" aria-hidden="true">
+            <figure class="demo-card tone-b">
+              <button type="button" class="ambient-stage icon-stage" aria-label="Replay the logo build" data-kui="switcher stage:#ambient-logo">
+                <span class="logo-parts" id="ambient-logo" data-kui="logo-build target:.logo-part cascade:110ms on:enter" aria-hidden="true">
                   <span class="logo-part logo-part-a"></span>
                   <span class="logo-part logo-part-b"></span>
                   <span class="logo-part logo-part-c"></span>
                 </span>
               </button>
-              <figcaption>data-kui="logo-build"</figcaption>
+              <figcaption class="kui-has-toggle">data-kui="logo-build" <button type="button" class="kui-show-code-toggle" data-show-code-target="ambient-logo">Show code</button></figcaption>
             </figure>
           </div>
         </div>
@@ -827,10 +827,7 @@
     window.__kui = kuinetic.kuinetic({ observe: true, reporter: kuinetic.consoleReporter() }).start()
   </script>
   <script>
-    /*
-     * Demo-only glue: none of this is part of the library. `manual`-activation elements are
-     * held at their from-state until one of these handlers calls `__kui.play()` on them.
-     */
+    // Demo state for fill toggles, the counter value, and keyboard input for the heart.
     ;(function () {
       function on(id, event, handler) {
         var el = document.getElementById(id)
@@ -847,34 +844,6 @@
       whenReady(function () {
         var kui = window.__kui
 
-        on('btn-toast-in', 'click', function () {
-          kui.play('#toast-demo', 'toast-slide-in')
-        })
-        // The exit plays on the press, then the toast comes back so the button works again.
-        on('btn-toast-out', 'click', function () {
-          var toast = document.getElementById('toast-exit')
-          kui.play(toast, 'toast-slide-out').finished.then(function () {
-            setTimeout(function () { replay(toast) }, 700)
-          })
-        })
-
-        // Reset and process reinstall the effect, leaving the toast ready for its next click.
-        // The style read between them ends the finished animation. Without it the browser keeps
-        // that animation, and the effect rearms on its last frame instead of its first.
-        function replay(el) {
-          kui.reset(el)
-          void getComputedStyle(el).animationName
-          kui.process(el)
-        }
-
-        document.querySelectorAll('.icon-stage:not(.fill-toggle)').forEach(function (stage) {
-          stage.addEventListener('click', function () {
-            var icon = stage.querySelector('[data-kui]')
-            replay(icon)
-            kui.activate(icon)
-          })
-        })
-
         // heart-fill and bookmark-fill: the click fills, the next click un-fills.
         document.querySelectorAll('.fill-toggle').forEach(function (button) {
           var solid = button.querySelector('[data-kui]')
@@ -887,26 +856,9 @@
           })
         })
 
-        on('btn-shake', 'click', function () {
-          kui.play('#shake-field', 'shake-error')
-        })
-
-        on('btn-badge-pop', 'click', function () {
-          kui.play('#badge-pop-demo', 'badge-pop')
-        })
-
         on('btn-count-bump', 'click', function () {
           var el = document.getElementById('count-bump-demo')
           el.textContent = String(Number(el.textContent) + 1)
-          kui.play(el, 'count-bump')
-        })
-
-        on('btn-copy', 'click', function () {
-          kui.play('#copy-confirm-label', 'copy-confirm')
-        })
-
-        on('btn-pull', 'click', function () {
-          kui.play('#pull-surface', 'pull-to-refresh')
         })
 
         // .heart-btn is a div (role="button"), not a real <button>, so Enter/Space do not dispatch

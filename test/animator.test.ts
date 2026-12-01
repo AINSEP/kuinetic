@@ -209,7 +209,39 @@ describe('Animator — remote activation replay', () => {
     animator.destroy()
   })
 
-  it('plain click still reverses', async () => {
+  it('remote group replays forward on the second click', async () => {
+    document.body.innerHTML = `
+      <button id="replay">Replay</button>
+      <div data-kui="flip-shuffle, pop-in 500ms target:.demo-card cascade:60ms on:click via:#replay">
+        <div class="demo-card"></div><div class="demo-card"></div>
+      </div>
+    `
+    const cards = [...document.querySelectorAll<HTMLElement>('.demo-card')]
+    const reverse = vi.fn()
+    const writes = cards.map((card) => {
+      Object.defineProperty(card, 'getAnimations', {
+        value: () => [{ animationName: 'kui-zoom-in', playState: 'finished', finished: Promise.resolve(), reverse, cancel: vi.fn() }],
+      })
+      return vi.spyOn(card.style, 'setProperty')
+    })
+    const animator = new Animator({ root: document.body, registry: catalogRegistry(), capabilities: CAPS })
+    animator.start()
+    const remote = el('#replay')
+    remote.click()
+    await tick()
+    expect(cards.map((card) => animator.stateOf(card)?.status)).toEqual(['finished', 'finished'])
+
+    for (const write of writes) write.mockClear()
+    remote.click()
+    for (const write of writes) {
+      expect(write).toHaveBeenCalledWith('animation-name', 'none')
+      expect(write).toHaveBeenCalledWith('animation-name', 'kui-zoom-in')
+    }
+    expect(reverse).not.toHaveBeenCalled()
+    animator.destroy()
+  })
+
+  it('local click still reverses', async () => {
     const { animator, target, animation, finish } = mount('on:click')
     target.click()
     finish()

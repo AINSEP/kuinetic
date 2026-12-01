@@ -40,7 +40,29 @@ function reopenPanel(stage: Element, open: () => void): void {
   else open()
 }
 
+function bindReplayButton(button: HTMLButtonElement, selector: string, ctx: PrepareContext): Cleanup {
+  const replay = (): void => {
+    if (button.disabled) return
+    let stages: NodeListOf<Element>
+    try {
+      stages = (button.getRootNode() as ParentNode).querySelectorAll(selector)
+    } catch {
+      ctx.warn(`switcher cannot use selector "${selector}"`)
+      return
+    }
+    for (const stage of stages) {
+      const declaration = stage.getAttribute(ATTR.source)
+      if (stage !== button && declaration?.trim()) ctx.replay?.(stage, declaration)
+    }
+  }
+  button.addEventListener('click', replay)
+  return () => button.removeEventListener('click', replay)
+}
+
 function prepareSwitcher(el: Element, params: EffectParams, ctx: PrepareContext): Cleanup {
+  if (el.matches('button:not([value])')) {
+    return bindReplayButton(el as HTMLButtonElement, params.text('stage'), ctx)
+  }
   const stage = find(el, params.text('stage'), ctx)
   if (!stage || stage === el) {
     ctx.warn('switcher needs a separate stage: selector')

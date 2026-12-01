@@ -71,6 +71,38 @@ it('same choice replays forward', async () => {
   expect(reverse).not.toHaveBeenCalled()
 })
 
+it('switcher replays current declarations after an entrance', async () => {
+  vi.stubGlobal('IntersectionObserver', undefined)
+  const { stage, group } = mount('fade-up 400ms on:enter')
+  const button = document.createElement('button')
+  button.setAttribute(ATTR.source, 'switcher stage:.replay-stage')
+  button.className = 'replay-stage'
+  group.replaceWith(button)
+  stage.className = 'replay-stage'
+  const second = document.createElement('div')
+  second.className = 'replay-stage'
+  second.setAttribute(ATTR.source, 'zoom-in on:enter')
+  stage.after(second)
+  animator.start()
+  await new Promise((resolve) => setTimeout(resolve, 0))
+  expect(stage.getAttribute(ATTR.state)).toBe('finished')
+  expect(second.getAttribute(ATTR.state)).toBe('finished')
+
+  stage.setAttribute(ATTR.source, 'fade-up 900ms on:enter')
+  const replay = vi.spyOn(animator, 'replay')
+  button.click()
+
+  expect(replay.mock.calls).toEqual([
+    [stage, 'fade-up 900ms on:enter'],
+    [second, 'zoom-in on:enter'],
+  ])
+  expect(stage.style.animationDuration).toBe('900ms')
+  expect(button.hasAttribute('aria-pressed')).toBe(false)
+  animator.reset(button)
+  button.click()
+  expect(replay).toHaveBeenCalledTimes(2)
+})
+
 it('quoted multi-step choice round-trips', async () => {
   const { stage, caption, add, reporter } = mount('fade-out 1s target:.item on:manual', '', true)
   const source = "fade-out-left 1s target:.item, tween x:'0,0' opacity:'0,1' 500ms at:+400ms target:.item"
