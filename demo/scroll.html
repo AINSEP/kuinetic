@@ -1041,7 +1041,9 @@
      what "the child at the current index" costs in CSS with no help. Every one of them was wrong
      the moment a fifth stop was added or anything was inserted above the list. `target:` on the
      attribute is what buys this: see `data-kui` on `.story` below. */
+  .story:not([data-kui-step]) .story-lines > li:first-child,
   .story-lines li[data-kui-step-state='active'] { color: #fff; }
+  .story:not([data-kui-step]) .story-lines > li:first-child::before,
   .story-lines li[data-kui-step-state='active']::before { background: var(--accent); }
 
   /* The third independent consumer of `data-kui-step`, and the reason this demo proves anything.
@@ -1833,7 +1835,7 @@
                so the words and the picture are never describing different things. The image is a
                single strip cut to exactly four equal panels — see `.story-frame` in the stylesheet
                for why that matters. -->
-          <div class="story" id="story-demo" data-kui="scrollytelling-step distance:200vh steps:4 target:'.story-lines > li, .story-dots > span'" data-kui-step="0">
+          <div class="story" id="story-demo" data-kui="scrollytelling-step distance:200vh steps:4 target:'.story-lines > li, .story-dots > span'">
             <div class="story-pin">
               <div class="story-copy">
                 <p class="kicker">One page, four stops</p>

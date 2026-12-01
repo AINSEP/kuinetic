@@ -240,14 +240,11 @@ function prepareProgress(el: Element, params: EffectParams, ctx: PrepareContext)
     () => queryScoped(el, ctx, selector, scope),
     (message) => ctx.warn(`scroll-progress ${message}`),
   )
-  // The step attribute is authored on the demo element in real markup (`data-kui-step="0"`, to
-  // avoid a flash of unstyled steps before hydration), so removing it on teardown destroyed the
-  // consumer's own value. Same defect the scroll-spy ledgers were introduced to close.
   const self = createAttributeLedger(el)
   // Frames are continuous; the step index is not. Re-stamping an unchanged index — and, worse,
   // re-querying the target set for it — was per-frame work with no per-frame result.
   let lastIndex: number | undefined
-  const output = params.is('smooth') ? smoothProgress(ctx, value => writeProgress(ctx, value)) : undefined
+  let output: ReturnType<typeof smoothProgress> | undefined
 
   const update = (progress: number): void => {
     if (output) output.write(progress)
@@ -268,6 +265,8 @@ function prepareProgress(el: Element, params: EffectParams, ctx: PrepareContext)
     ctx.style.set('--kui-step', String(index))
     if (selector) marker.mark(index)
   }
+  if (steps > 0) update(0)
+  if (params.is('smooth')) output = smoothProgress(ctx, value => writeProgress(ctx, value))
   const untrack = params.is('page') ? trackPageProgress(ctx, update)
     : trackProgress(el, ctx, { distance: params.text('distance') }, update)
 
@@ -562,8 +561,7 @@ function prepareTargetScrub(
   })
 
   // Stamp the first frame at setup rather than waiting for the first scroll callback, so the set
-  // is never briefly all-unstyled — the same flash `scrollytelling-step` authors avoid
-  // by hand-authoring `data-kui-step` in their markup.
+  // has an active frame before the first measurement, just like `scrollytelling-step`.
   marker.mark(0)
 
   return () => {
