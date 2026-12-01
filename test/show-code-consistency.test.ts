@@ -190,11 +190,17 @@ function tick(): Promise<void> {
 /**
  * Run the real `demo/show-code.js` against the live document and its fetched source.
  */
-async function mountShowCode(bodyHtml: string, sourceHtml = bodyHtml): Promise<void> {
+async function mountShowCode(
+  bodyHtml: string,
+  sourceHtml: string | null = bodyHtml,
+  onFetch?: () => void,
+): Promise<void> {
   document.body.innerHTML = bodyHtml
   const page = `<!doctype html><html><body>${sourceHtml}</body></html>`
-  globalThis.fetch = (() =>
-    Promise.resolve({ ok: true, text: () => Promise.resolve(page) })) as unknown as typeof fetch
+  globalThis.fetch = (() => {
+    onFetch?.()
+    return Promise.resolve({ ok: sourceHtml !== null, status: 404, text: () => Promise.resolve(page) })
+  }) as unknown as typeof fetch
   // `demo/show-code.js` is a classic script with no exports — an IIFE that wires itself to the
   // document it finds. Evaluating the real file is the point: a re-implementation here would
   // assert that the copy in this test matches itself.
@@ -496,7 +502,11 @@ describe('show-code captions', () => {
       </figure>
       <div data-show-code="auto"><span data-kui="lift"></span></div>
     `
-    await mountShowCode(source.replace('fade-up 1800ms', 'fade-down 500ms'), source)
+    let beforeFetch: string | null | undefined
+    await mountShowCode(source.replace('fade-up 1800ms', 'fade-down 500ms'), source, () => {
+      beforeFetch = document.querySelector('figure > figcaption > code')?.textContent
+    })
+    expect(beforeFetch).toBe('data-kui="fade-down 500ms"')
     const caption = document.querySelector('figure > figcaption')!
     expect(caption.querySelector('.what')?.textContent).toBe('Bounce in')
     expect([...caption.querySelectorAll('code')].map((el) => el.textContent)).toEqual([
@@ -507,6 +517,21 @@ describe('show-code captions', () => {
     const codeOnly = document.querySelector('.demo-card-caption')!
     expect(codeOnly.querySelector('.what')).toBeNull()
     expect(codeOnly.querySelector('code')?.textContent).toBe('data-kui="lift"')
+  })
+
+  it('keeps live caption text when the source fetch fails', async () => {
+    await mountShowCode(`
+      <figure data-show-code="auto"><div id="stage" data-kui="fade-up"></div></figure>
+      <p class="kui-contract">
+        <code data-show-code-caption></code>
+        <button data-show-code-target="stage">Show code</button>
+      </p>
+    `, null)
+
+    expect(document.querySelector('figcaption > code')?.textContent).toBe('data-kui="fade-up"')
+    expect(document.querySelector('.kui-contract > code')?.textContent).toBe('data-kui="fade-up"')
+    document.querySelector<HTMLElement>('figcaption > button')!.click()
+    expect(printedText()).toContain('id="stage" data-kui="fade-up"')
   })
 
   it('preserves explicit targets and live captions', async () => {

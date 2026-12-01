@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url'
 import { compile } from '../src/core/compile.js'
 import { parse } from '../src/core/parse.js'
 import { createParams } from '../src/core/js-params.js'
+import { collectingReporter } from '../src/core/reporter.js'
 import { createStyleLedger } from '../src/core/owned-styles.js'
 import type { PrepareContext } from '../src/core/effect-context.js'
 import { prepareToggle } from '../src/effects/tween/toggle.js'
@@ -23,6 +24,21 @@ const markup = [
 ]
 
 describe('round 4 tween', () => {
+  it('lets a tween with perspective reverse its CSS animation', () => {
+    document.body.innerHTML = '<div><div data-kui="tween z:140px perspective:700px on:hover/unhover"></div></div>'
+    const reporter = collectingReporter()
+    const animator = animatorOverBody(reporter).start()
+    const target = document.querySelector('[data-kui]')!
+    try {
+      expect(animator.stateOf(target)?.instances.map((instance) => instance.setupOnly)).toEqual([undefined, true])
+      animator.activate(target)
+      animator.deactivate(target)
+      expect(reporter.messages.join()).not.toContain('effect cannot play backwards')
+    } finally {
+      animator.destroy()
+    }
+  })
+
   it('tween owns pivot and shared perspective', () => {
     const source = 'tween z:140px origin:top perspective:700px, tween rotate:15deg'
     const compiled = plan(source)

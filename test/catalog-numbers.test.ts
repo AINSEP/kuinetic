@@ -69,12 +69,15 @@ describe('count cascade timing', () => {
     vi.useRealTimers()
   })
 
-  it('hero counts start 140ms apart', () => {
+  it('starts hero counts 140ms apart without ranking the hover cards', () => {
     const demo = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '../demo/data-hover.html'), 'utf8')
     const page = new DOMParser().parseFromString(demo, 'text/html')
     root.append(document.importNode(page.querySelector('.hero-media-stats')!, true))
     animator.start()
 
+    for (const card of root.querySelectorAll<HTMLElement>('.hero-stat')) {
+      expect(card.style.getPropertyValue('--kui-i')).toBe('')
+    }
     const counters = [...root.querySelectorAll('.kui-count-decorative')]
     expect(counters).toHaveLength(4)
     const initial = counters.map((counter) => counter.textContent)
@@ -95,6 +98,7 @@ describe('count cascade timing', () => {
           <strong id="unranked" data-kui="count-up 16ms on:load to:3">3</strong>
         </div>
         <b id="direct" data-kui="count-up 16ms 50ms on:load to:2">2</b>
+        <span data-kui="fade-up on:manual"></span>
       </div>`
     animator.start()
 
@@ -103,12 +107,24 @@ describe('count cascade timing', () => {
     expect(count('unranked')).toBe('3')
     expect(count('direct')).toBe('0')
     expect(count('targeted')).toBe('0')
-    vi.advanceTimersByTime(50)
+    vi.advanceTimersByTime(149)
+    expect(count('direct')).toBe('0')
+    vi.advanceTimersByTime(1)
     expect(count('direct')).toBe('2')
     vi.advanceTimersByTime(99)
     expect(count('targeted')).toBe('0')
     vi.advanceTimersByTime(1)
     expect(count('targeted')).toBe('1')
+  })
+
+  it('uses a single delay timer for an unstaggered count', () => {
+    root.innerHTML = '<b data-kui="count-up 16ms 50ms on:load to:1">1</b>'
+    animator.start()
+    const counter = root.querySelector('.kui-count-decorative')!
+    vi.advanceTimersByTime(65)
+    expect(counter.textContent).toBe('0')
+    vi.advanceTimersByTime(1)
+    expect(counter.textContent).toBe('1')
   })
 })
 

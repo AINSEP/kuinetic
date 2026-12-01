@@ -1,4 +1,5 @@
 import type { PrepareContext } from '../../core/effect-context.js'
+import { resolveActivationSpec } from '../../core/activation.js'
 import { ATTR } from '../../core/attrs.js'
 import { createJsInstance, deferredInstance } from '../../core/instances.js'
 import { effectDurationMs } from '../../core/js-params.js'
@@ -262,8 +263,11 @@ export const SVG_PRIMITIVES: Primitive[] = [
     prepare(el, params, ctx) {
       if (params.is('loop')) return deferredInstance(() => prepareMorphLoop(el, params, ctx))
       const attrs = createAttributeLedger(el)
+      const { start, end } = resolveActivationSpec(ctx.activation ?? 'load')
+      const focusable = [start, end].some((trigger) => trigger?.kind === 'events' &&
+        trigger.types.some((type) => /^(?:focus(?:in|out)?|blur|(?:mouse|pointer)(?:enter|leave|over|out))$/.test(type)))
       const makeFocusable = (): void => {
-        if (ctx.reducedMotion || el.localName !== 'path' || el.hasAttribute('tabindex')) return
+        if (!focusable || ctx.reducedMotion || el.localName !== 'path' || el.hasAttribute('tabindex')) return
         attrs.set('tabindex', '0')
       }
       // The path must be focusable before an explicit focus gate can open.

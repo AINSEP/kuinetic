@@ -1033,22 +1033,21 @@
     return { open }
   }
 
-  function mountCaption(liveEl, sourceEl, label) {
+  function captionCode(sourceEl) {
+    return dataKuiElements(sourceEl).map(el => node('code', null, captionText(el)))
+  }
+
+  function mountCaption(liveEl, label) {
     const caption = liveEl.matches('figure') ? node('figcaption') : node('p', 'demo-card-caption')
     caption.setAttribute('data-show-code-caption', '')
     if (label !== 'auto') caption.append(node('span', 'what', label))
-    if (sourceEl !== liveEl) {
-      for (const el of dataKuiElements(sourceEl)) {
-        const code = node('code')
-        code.textContent = captionText(el)
-        caption.append(code)
-      }
-    }
+    caption.append(...captionCode(liveEl))
     liveEl.append(caption)
     return caption
   }
 
-  function mountToggle(liveEl, sourceEl, modal) {
+  function mountToggle(liveEl, modal) {
+    let sourceEl = liveEl
     const button = node('button', 'kui-show-code-toggle', 'Show code')
     button.type = 'button'
     button.addEventListener('click', (event) => {
@@ -1059,7 +1058,7 @@
     // A value opts in to a caption beside the stage. Bare markers keep the authored placement.
     const label = liveEl.getAttribute('data-show-code').trim()
     const caption = label
-      ? liveEl.querySelector(':scope > figcaption, :scope > .demo-card-caption') ?? mountCaption(liveEl, sourceEl, label)
+      ? liveEl.querySelector(':scope > figcaption, :scope > .demo-card-caption') ?? mountCaption(liveEl, label)
       : liveEl.querySelector('figcaption, .demo-card-caption')
     if (caption) {
       caption.classList.add('kui-has-toggle')
@@ -1067,6 +1066,12 @@
     } else {
       const card = liveEl.closest('figure, .text-demo, .pillar, .g-card, [data-show-code]') ?? liveEl.parentElement
       card.appendChild(button)
+    }
+    return (source) => {
+      sourceEl = source
+      if (!caption?.hasAttribute('data-show-code-caption')) return
+      for (const code of caption.querySelectorAll(':scope > code')) code.remove()
+      button.before(...captionCode(source))
     }
   }
 
@@ -1079,18 +1084,23 @@
    * "Show code" also reorders or expands the card underneath it. One button outside every card
    * sidesteps that entirely, and shows the whole block's markup at once instead of just one card.
    */
-  function mountTargetButton(button, doc) {
+  function mountTargetButton(button, modal) {
     const targetId = button.getAttribute('data-show-code-target')
     const liveTarget = document.getElementById(targetId)
-    if (!liveTarget) return null
-    const sourceTarget = doc.getElementById(targetId) || liveTarget
+    if (!liveTarget) return
+    let sourceTarget = liveTarget
     // An explicit opener can fill the code label beside it from its own target.
     const caption = button.previousElementSibling
-    if (caption?.hasAttribute('data-show-code-caption') && sourceTarget !== liveTarget) {
-      const el = editableElement(sourceTarget)
-      if (el.hasAttribute('data-kui')) caption.textContent = captionText(el)
+    const update = (source) => {
+      sourceTarget = source
+      if (caption?.hasAttribute('data-show-code-caption')) {
+        const el = editableElement(source)
+        if (el.hasAttribute('data-kui')) caption.textContent = captionText(el)
+      }
     }
-    return { button, liveTarget, sourceTarget }
+    update(liveTarget)
+    button.addEventListener('click', () => modal.open(liveTarget, sourceTarget))
+    return doc => update(doc.getElementById(targetId) || liveTarget)
   }
 
   async function init() {
@@ -1098,29 +1108,22 @@
     const targetButtons = [...document.querySelectorAll('[data-show-code-target]')]
     if (liveEls.length === 0 && targetButtons.length === 0) return
 
-    let doc
+    const modal = buildModal()
+    const updateCaptions = liveEls.map(el => mountToggle(el, modal))
+    const updateTargets = targetButtons.map(button => mountTargetButton(button, modal))
     try {
       const res = await fetch(location.pathname)
       if (!res.ok) throw new Error('HTTP ' + res.status)
       const html = await res.text()
-      doc = new DOMParser().parseFromString(html, 'text/html')
+      const doc = new DOMParser().parseFromString(html, 'text/html')
+      const sourceEls = [...doc.querySelectorAll('[data-show-code]')]
+      updateCaptions.forEach((update, i) => {
+        if (sourceEls[i]) update(sourceEls[i])
+      })
+      updateTargets.forEach(update => update?.(doc))
     } catch (e) {
       console.warn('show-code.js: Failed to fetch pristine source, falling back to live DOM.', e)
-      doc = document // fallback: getElementById/querySelectorAll both still work against it
     }
-    const sourceEls = doc === document ? [] : [...doc.querySelectorAll('[data-show-code]')]
-
-    const modal = buildModal()
-    liveEls.forEach((liveEl, i) => {
-      const source = sourceEls[i] || liveEl
-      if (source) mountToggle(liveEl, source, modal)
-    })
-
-    targetButtons.forEach((button) => {
-      const mounted = mountTargetButton(button, doc)
-      if (!mounted) return
-      mounted.button.addEventListener('click', () => modal.open(mounted.liveTarget, mounted.sourceTarget))
-    })
   }
 
   if (document.readyState === 'loading') {

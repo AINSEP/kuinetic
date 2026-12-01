@@ -146,6 +146,13 @@ interface GroupWrites {
   hasCssAnimation: boolean
 }
 
+function cssRestartMode(activation: Activation | null, config: ElementConfig, target: CompiledTarget) {
+  const trigger = activation && resolveActivationSpec(activation)
+  if (!trigger || trigger.end || trigger.start.kind !== 'events') return
+  if (config.activationSource !== undefined) return trigger.source === 'click' ? 'remote-click' : 'restart'
+  if (target.split && trigger.source === 'hover') return 'restart'
+}
+
 export interface AnimatorOptions {
   root?: ParentNode
   /** Effect catalog. Injected so a consumer can ship only the effects they use. */
@@ -929,17 +936,12 @@ export class Animator {
       // viewport-gated track compiles to `var(--kui-above-md, kui-in-up)` and splitting that on
       // commas yields two fragments, neither of which is a keyframe name. See
       // `CompiledPlan.keyframeNames`.
-      const scrubbed = stylePlan.gate === 'scrubbed'
-      const trigger = stylePlan.activation && resolveActivationSpec(stylePlan.activation)
-      const restart = trigger && trigger.end === undefined && trigger.start.kind === 'events' &&
-        (context.config.activationSource !== undefined || (target.split && trigger.source === 'hover'))
-      state.instances.push(
-        createCssInstance(match, matchLedger, target.plan.keyframeNames,
-          restart ? 'restart' : scrubbed, target.plan.repeatDelays),
-      )
+      const mode = cssRestartMode(stylePlan.activation, context.config, target) ?? (stylePlan.gate === 'scrubbed')
+      state.instances.push(createCssInstance(match, matchLedger, target.plan.keyframeNames, mode, target.plan.repeatDelays))
     }
     const jsInstances = this.jsEffectPreparer.prepare({
       timeline: context.config.timeline,
+      activation: context.config.activation,
       targetHost: state.host,
       el: match,
       plan: target.plan,
@@ -948,9 +950,8 @@ export class Animator {
       cancel: () => this.cancel(match),
       replay: (stage, declaration) => this.replay(stage, declaration),
     })
-    // Setup can make the element renderable before CSS looks up its animation handles.
-    state.instances.splice(firstInstance, 0, ...jsInstances.filter((instance) => instance.setupOnly))
-    state.instances.push(...jsInstances.filter((instance) => !instance.setupOnly))
+    state.instances.splice(firstInstance, 0, ...jsInstances.filter((instance) => instance.activateBeforeCss))
+    state.instances.push(...jsInstances.filter((instance) => !instance.activateBeforeCss))
   }
 
   /**

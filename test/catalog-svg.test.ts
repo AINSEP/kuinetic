@@ -543,7 +543,7 @@ describe('path-morph prepare', () => {
 
   it('morph works on focus and tap', () => {
     const { requestFrame, tick } = stubFrames()
-    const animator = build(`<svg><path data-kui="icon-morph 0ms to:'${DIAMOND}'" d="${SQUARE}"
+    const animator = build(`<svg><path data-kui="icon-morph 0ms on:hover to:'${DIAMOND}'" d="${SQUARE}"
       role="img" aria-label="Diamond preview"></path></svg>`)
     const path = document.querySelector('path')!
     const morph = createMorph(SQUARE, DIAMOND).morph!
@@ -597,6 +597,19 @@ describe('path-morph prepare', () => {
       path.focus()
       tick(1)
       expect(path.getAttribute('d')).toBe(createMorph(SQUARE, DIAMOND).morph!.at(1))
+    } finally {
+      animator.destroy()
+    }
+  })
+
+  it.each(['click', 'manual', 'load'])('does not add a tab stop for an %s gate', (gate) => {
+    const animator = build(`<svg><path data-kui="icon-morph 0ms on:${gate} to:'${DIAMOND}'" d="${SQUARE}"></path></svg>`)
+    const path = document.querySelector('path')!
+    try {
+      animator.start()
+      expect(path.hasAttribute('tabindex')).toBe(false)
+      animator.activate(path)
+      expect(path.hasAttribute('tabindex')).toBe(false)
     } finally {
       animator.destroy()
     }

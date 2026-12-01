@@ -1,7 +1,7 @@
 import type { Capabilities } from './capabilities.js'
 import type { StyleLedger } from './owned-styles.js'
 import type { ScrollRoot, ScrollScheduler } from './scroll-scheduler.js'
-import type { Timeline } from './types.js'
+import type { Activation, Timeline } from './types.js'
 
 /**
  * What a JS-rendered primitive receives.
@@ -18,6 +18,8 @@ import type { Timeline } from './types.js'
 export interface PrepareContext {
   /** Resolved element-wide timeline; omitted by older embedding contexts means time. */
   timeline?: Timeline
+  /** Resolved activation gate for this effect. */
+  activation?: Activation
   /** The authored host when this effect was installed through `target:`. */
   targetHost?: Element
   doc: Document

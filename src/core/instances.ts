@@ -150,7 +150,7 @@ function startCssAnimations(
  * @param el - Element carrying the compiled animation.
  * @param ledger - Ledger owning the play-state write.
  * @param animationNames - Exact keyframe names emitted by the compiled plan.
- * @param mode - `true` for a scrubbed instance, or `restart` for forward replay.
+ * @param mode - `true` for scrub, `restart` for forward replay, or `remote-click` to defer the animation until first use.
  * @param repeatDelays - Gaps in milliseconds at opted-in animation-name positions.
  * @returns A lifecycle handle over the element's owned CSS animations.
  * @complexity O(a) per call in the number of running animations; O(1) space.
@@ -165,10 +165,13 @@ export function createCssInstance(
   el: Element,
   ledger: StyleLedger,
   animationNames: readonly string[],
-  mode: boolean | 'restart' = false,
+  mode: boolean | 'restart' | 'remote-click' = false,
   repeatDelays?: ReadonlyMap<number, number>,
 ): EffectInstance {
   const scrubbed = mode === true
+  // An idle remote replay keeps the element at its ordinary resting style.
+  const waitingName = mode === 'remote-click' ? (el as HTMLElement).style.animationName : undefined
+  if (waitingName !== undefined) ledger.set('animation-name', 'none')
   const ownedNames = new Set(animationNames)
   let settle: (() => void) | undefined
   let finished = new Promise<void>((resolve) => {
@@ -297,7 +300,8 @@ export function createCssInstance(
       // reapplies it once. The restart only re-triggers the animation itself — the compiled
       // declaration still starts `animation-play-state: paused` (the gate), so this still needs
       // its own explicit running write, same as the plain no-stale case below.
-      const animations = startCssAnimations(el, ledger, ownedNames, !activatedBefore || mode === 'restart')
+      if (!activatedBefore && waitingName !== undefined) ledger.set('animation-name', waitingName)
+      const animations = startCssAnimations(el, ledger, ownedNames, !activatedBefore || typeof mode === 'string')
       applyRepeatDelays(animations)
       activatedBefore = true
       watch(animations)

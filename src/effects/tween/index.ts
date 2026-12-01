@@ -7,6 +7,7 @@ import type {
   Primitive,
   Timeline,
 } from '../../core/types.js'
+import { inertInstance } from '../../core/types.js'
 import { cssPrimitive } from '../shared.js'
 import { createJsInstance } from '../../core/instances.js'
 import { claimStyleValue } from '../../core/owned-styles.js'
@@ -197,9 +198,10 @@ function prepareTween(touched: TweenGroup[], toggle: boolean, perspective: strin
     const parent = el.parentElement
     const distance = params.text('perspective')
     const release = parent && distance ? claimStyleValue(parent, 'perspective', distance) : undefined
-    const stopToggle = toggle ? prepareToggle(el, touched, ctx) : undefined
+    if (!toggle) return { ...inertInstance(release), setupOnly: true }
+    const stopToggle = prepareToggle(el, touched, ctx)
     return createJsInstance({ activate() {}, destroy() {
-      stopToggle?.()
+      stopToggle()
       release?.()
     } })
   }

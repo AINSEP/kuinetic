@@ -219,9 +219,15 @@ const prepareFeedbackOrigin = (kind: 'ripple' | 'confetti-burst'): NonNullable<P
 const prepareSkeletonSwap: NonNullable<Primitive['prepare']> = (el, params, ctx) => {
   const selector = params.text('placeholder')
   if (!selector) return inertInstance()
-  const placeholders = Array.from(el.parentNode?.children ?? [])
-    .filter((sibling) => sibling !== el && sibling.matches(selector))
-    .map(createAttributeLedger)
+  let placeholders: ReturnType<typeof createAttributeLedger>[]
+  try {
+    placeholders = Array.from(el.parentNode?.children ?? [])
+      .filter((sibling) => sibling.matches(selector) && sibling !== el)
+      .map(createAttributeLedger)
+  } catch {
+    ctx.warn(`skeleton-to-content placeholder:"${selector}" is not a valid selector`)
+    return inertInstance()
+  }
   if (!placeholders.length) return inertInstance()
 
   const hidden = 'hidden'
@@ -239,6 +245,7 @@ const prepareSkeletonSwap: NonNullable<Primitive['prepare']> = (el, params, ctx)
       content.restore()
     }),
     setupOnly: true,
+    activateBeforeCss: true,
     activate: show,
   }
 }

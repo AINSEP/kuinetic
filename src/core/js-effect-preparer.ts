@@ -12,6 +12,7 @@ import type { EffectInstance, EffectTiming, Timeline } from './types.js'
 /** Everything `JsEffectPreparer.prepare` needs, grouped so the call site reads as one request. */
 export interface PrepareJsEffectsRequest {
   timeline?: Timeline
+  activation?: PrepareContext['activation']
   targetHost?: Element
   el: Element
   plan: CompiledPlan
@@ -99,11 +100,12 @@ export function createJsEffectPreparer(options: JsEffectPreparerOptions): JsEffe
    * @complexity O(1) time, O(1) space.
    * @overallScore 100
    */
-  function contextFor(el: Element, { signal, ledger, timeline, cancel, replay, targetHost }: Omit<PrepareJsEffectsRequest, 'el' | 'plan'> & { timeline: Timeline }): PrepareContext {
+  function contextFor(el: Element, { signal, ledger, timeline, activation, cancel, replay, targetHost }: Omit<PrepareJsEffectsRequest, 'el' | 'plan'> & { timeline: Timeline }): PrepareContext {
     const doc = el.ownerDocument
     return {
       doc,
       timeline,
+      activation,
       targetHost,
       win: doc.defaultView ?? (globalThis as unknown as Window),
       scheduler,
@@ -120,11 +122,11 @@ export function createJsEffectPreparer(options: JsEffectPreparerOptions): JsEffe
   }
 
   return {
-    prepare({ el, plan, signal, ledger, timeline = 'time', cancel, replay, targetHost }: PrepareJsEffectsRequest): EffectInstance[] {
+    prepare({ el, plan, signal, ledger, timeline = 'time', activation, cancel, replay, targetHost }: PrepareJsEffectsRequest): EffectInstance[] {
       const instances: EffectInstance[] = []
       if (plan.jsEffects.length === 0) return instances
 
-      const ctx = contextFor(el, { signal, ledger, timeline, cancel, replay, targetHost })
+      const ctx = contextFor(el, { signal, ledger, timeline, activation, cancel, replay, targetHost })
 
       for (const entry of plan.jsEffects) {
         const { spec, resolved } = entry

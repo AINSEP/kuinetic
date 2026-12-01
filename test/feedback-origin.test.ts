@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, expect, it, vi } from 'vitest'
 import { Animator } from '../src/core/animator.js'
+import { collectingReporter } from '../src/core/reporter.js'
 import { build, CAPS, el, idleScheduler } from './support/js-effect-harness.js'
 import { catalogRegistry } from './support/registry.js'
 
@@ -229,4 +230,17 @@ it('completes the skeleton swap under reduced motion and restores the markup on 
   }
   expect(content.hidden).toBe(true)
   expect(placeholder.hidden).toBe(false)
+})
+
+it('warns about an invalid skeleton placeholder selector without changing visibility', () => {
+  const reporter = collectingReporter()
+  const animator = build(skeleton.replace('placeholder:.skeleton', 'placeholder:['), reporter).start()
+  try {
+    expect(reporter.messages).toContain('skeleton-to-content placeholder:"[" is not a valid selector')
+    document.querySelector<HTMLButtonElement>('#load')!.click()
+    expect(el().hidden).toBe(true)
+    expect(document.querySelector('#placeholder')!.hasAttribute('hidden')).toBe(false)
+  } finally {
+    animator.destroy()
+  }
 })

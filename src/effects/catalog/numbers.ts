@@ -209,13 +209,16 @@ function tweenNumber(ctx: PrepareContext, tween: NumberTween): TimedSetup {
       settle()
     }
   }
-  // Load activation can run before the scan stages the group's ranks.
-  let start = ctx.win.setTimeout(() => {
-    const delay = Math.max(0, delayMs + (tween.staggerDelayMs?.() ?? 0))
-    const begin = (): void => { handle = ctx.win.setInterval(tick, COUNT_STEP_MS) }
+  const begin = (): void => { handle = ctx.win.setInterval(tick, COUNT_STEP_MS) }
+  const startAfterStagger = (baseDelay: number): void => {
+    const delay = baseDelay + (tween.staggerDelayMs?.() ?? 0)
     if (delay > 0) start = ctx.win.setTimeout(begin, delay)
     else begin()
-  }, 0)
+  }
+  // Load can run before ranks are staged. Direct counts can read the rank in their delay timer.
+  let start = ctx.targetHost
+    ? ctx.win.setTimeout(() => startAfterStagger(delayMs), 0)
+    : ctx.win.setTimeout(() => startAfterStagger(0), delayMs)
 
   return {
     cleanup: stop,
