@@ -1,5 +1,5 @@
 import { createChecker, startStaticServer } from '../../scripts/browser-harness.mjs'
-import { VIEWPORTS, listDemoPages, openDemoPage } from './lib/demo-pages.mjs'
+import { VIEWPORTS, listDemoPages, nextFrames, openDemoPage } from './lib/demo-pages.mjs'
 
 /**
  * Regressions specific to shipped `demo/*.html` pages — one named check per bug, each written to
@@ -53,6 +53,16 @@ export async function run({ browser }) {
             await checkPausedPathSwap(page, `${file} @ ${viewportName}`, check)
             await checkFormAnimations(page, `${file} @ ${viewportName}`, check)
           }
+          if (file === 'icons-transitions.html' && viewportName === 'phone') {
+            await checkMobileMenu(page, check)
+          }
+          if (file === 'icons-transitions.html' && viewportName === 'desktop') {
+            await checkIconInput(page, 'keyboard', check)
+            await checkIconDisclosures(page, check)
+          }
+          if (file === 'ambient-feedback.html' && viewportName === 'phone') {
+            await checkIconInput(page, 'touch', check)
+          }
           const doubled = collected.kuiWarnings.filter((message) => /animator was created by hand/.test(message))
           check(
             `${file} @ ${viewportName}: exactly one animator (no "created by hand" warning)`,
@@ -68,6 +78,75 @@ export async function run({ browser }) {
     await close()
   }
   return results
+}
+
+async function checkIconInput(page, input, check) {
+  const play = page.locator('button[data-kui="play-to-pause toggle:click"]')
+  if (input === 'touch') await play.tap()
+  else await play.press('Enter')
+  const playing = [await play.getAttribute('aria-pressed'), await play.getAttribute('aria-label')]
+  if (input === 'touch') await play.tap()
+  else await play.press('Space')
+  const paused = [await play.getAttribute('aria-pressed'), await play.getAttribute('aria-label')]
+  check(
+    `icon toggle handles ${input} clicks`,
+    playing[0] === 'true' && playing[1] === 'Pause' && paused[0] === 'false' && paused[1] === 'Play',
+    JSON.stringify({ playing, paused }),
+  )
+}
+
+async function checkIconDisclosures(page, check) {
+  for (const [id, openLabel, closedLabel] of [
+    ['icons-demo-menu', 'Toggle menu', 'Toggle menu'],
+    ['icons-demo-answer', 'Collapse', 'Expand'],
+  ]) {
+    const button = page.locator(`button[aria-controls="${id}"]`)
+    const panel = page.locator(`#${id}`)
+    const read = async () => [
+      await button.getAttribute('aria-expanded'), await button.getAttribute('aria-label'), await panel.isVisible(),
+    ]
+    const initial = await read()
+    await button.click()
+    const opened = await read()
+    await button.click()
+    const closed = await read()
+    check(
+      `disclosure synchronizes its controlled panel (${id})`,
+      JSON.stringify([initial, opened, closed]) === JSON.stringify([
+        ['false', closedLabel, false], ['true', openLabel, true], ['false', closedLabel, false],
+      ]),
+      JSON.stringify({ initial, opened, closed }),
+    )
+  }
+}
+
+async function checkMobileMenu(page, check) {
+  const hamburger = page.locator('[data-nav-hamburger]')
+  const read = () => hamburger.evaluate((button) => [
+    button.getAttribute('aria-expanded'),
+    document.querySelector('[data-nav-panel]').hidden,
+    document.querySelector('[data-nav-backdrop]').hidden,
+  ])
+  await hamburger.tap()
+  const opened = await read()
+  await page.keyboard.press('Escape')
+  const escaped = await read()
+  await hamburger.tap()
+  const reopened = await read()
+  await page.setViewportSize(VIEWPORTS.desktop.viewport)
+  await nextFrames(page)
+  const desktop = await read()
+  await page.setViewportSize(VIEWPORTS.phone.viewport)
+  await nextFrames(page)
+  const phone = await read()
+  const states = { opened, escaped, reopened, desktop, phone }
+  check(
+    'mobile menu closes on Escape and breakpoint change',
+    JSON.stringify(Object.values(states)) === JSON.stringify([
+      ['true', false, false], ['false', true, true], ['true', false, false], ['false', false, true], ['false', true, true],
+    ]),
+    JSON.stringify(states),
+  )
 }
 
 async function checkPausedPathSwap(page, label, check) {

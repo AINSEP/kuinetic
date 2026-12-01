@@ -113,9 +113,7 @@
   .logo-part-b { background: var(--fg); border-radius: 7px; }
   .logo-part-c { background: var(--muted); clip-path: polygon(50% 4%, 96% 96%, 4% 96%); }
 
-  /* ---------- icon toggles (section E) — real controls, not bare boxes: a menu disclosure, a
-     play/pause control, and an FAQ-style accordion trigger, each wired with the same
-     aria-expanded/aria-pressed attribute the effect itself keys its CSS transition off of. ---------- */
+  /* ---------- icon toggles (section E): menu disclosure, play/pause, and accordion ---------- */
   .toggle-stage { flex: 1 0 auto; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.85rem; padding: 1.5rem 1.25rem; min-height: 84px; text-align: center; }
   .mini-toggle {
     width: 2.5rem; height: 2.5rem; padding: 0; background: none; border: 1px solid var(--border);
@@ -196,11 +194,10 @@
             <button
               type="button"
               class="hero-mini-toggle"
-              data-kui="hamburger-to-x"
+              data-kui="hamburger-to-x toggle:click"
               aria-haspopup="true"
               aria-expanded="false"
               aria-label="Toggle menu"
-              data-demo-toggle="hero-menu"
             ></button>
             <span class="hero-icon-label">hamburger-to-x — click</span>
           </div>
@@ -360,12 +357,11 @@
                 <button
                   type="button"
                   class="mini-toggle"
-                  data-kui="hamburger-to-x"
+                  data-kui="hamburger-to-x toggle:click"
                   aria-haspopup="true"
                   aria-expanded="false"
                   aria-label="Toggle menu"
                   aria-controls="icons-demo-menu"
-                  data-demo-toggle="menu"
                 ></button>
                 <nav class="mini-menu" id="icons-demo-menu" hidden aria-label="Example menu">
                   <a href="#matrix">Overview</a>
@@ -373,35 +369,33 @@
                   <a href="./docs.html">Docs</a>
                 </nav>
               </div>
-              <p class="demo-card-caption">data-kui="hamburger-to-x"</p>
+              <p class="demo-card-caption">data-kui="hamburger-to-x toggle:click"</p>
             </div>
             <div class="demo-card" data-show-code>
               <div class="toggle-stage">
                 <button
                   type="button"
                   class="mini-toggle"
-                  data-kui="play-to-pause"
+                  data-kui="play-to-pause toggle:click"
                   aria-pressed="false"
                   aria-label="Play"
-                  data-demo-toggle="play"
                 ></button>
               </div>
-              <p class="demo-card-caption">data-kui="play-to-pause"</p>
+              <p class="demo-card-caption">data-kui="play-to-pause toggle:click"</p>
             </div>
             <div class="demo-card" data-show-code>
               <div class="toggle-stage">
                 <button
                   type="button"
                   class="mini-toggle"
-                  data-kui="plus-to-minus"
+                  data-kui="plus-to-minus toggle:click"
                   aria-expanded="false"
                   aria-controls="icons-demo-answer"
                   aria-label="Expand"
-                  data-demo-toggle="accordion"
                 ></button>
                 <p class="mini-answer" id="icons-demo-answer" hidden>Expanded.</p>
               </div>
-              <p class="demo-card-caption">data-kui="plus-to-minus"</p>
+              <p class="demo-card-caption">data-kui="plus-to-minus toggle:click"</p>
             </div>
           </div>
         </div>
@@ -520,38 +514,6 @@
   <script src="./kuinetic.js" data-kui-manual></script>
   <script>
     window.__kui = kuinetic.kuinetic({ observe: true, reporter: kuinetic.consoleReporter() }).start()
-  </script>
-  <script>
-    // Icon-toggle demo wiring: hamburger-to-x, play-to-pause, and plus-to-minus are CSS state,
-    // not an animation the library drives — the whole contract is "the page sets
-    // aria-expanded/aria-pressed the way it already has to for accessibility, and the shipped
-    // CSS transitions off that". This is that page-side half, for the demo controls on this page
-    // only (the real header hamburger is wired by nav.js the same way).
-    ;(function () {
-      var toggles = document.querySelectorAll('[data-demo-toggle]')
-      Array.prototype.forEach.call(toggles, function (btn) {
-        btn.addEventListener('click', function () {
-          var kind = btn.dataset.demoToggle
-          if (kind === 'play') {
-            var playing = btn.getAttribute('aria-pressed') === 'true'
-            btn.setAttribute('aria-pressed', String(!playing))
-            btn.setAttribute('aria-label', playing ? 'Play' : 'Pause')
-            return
-          }
-          var expanded = btn.getAttribute('aria-expanded') === 'true'
-          btn.setAttribute('aria-expanded', String(!expanded))
-          if (kind === 'menu' || kind === 'hero-menu') {
-            var menuId = btn.getAttribute('aria-controls')
-            var menu = menuId ? document.getElementById(menuId) : null
-            if (menu) menu.hidden = expanded
-          } else if (kind === 'accordion') {
-            var answer = document.getElementById('icons-demo-answer')
-            if (answer) answer.hidden = expanded
-            btn.setAttribute('aria-label', expanded ? 'Expand' : 'Collapse')
-          }
-        })
-      })
-    })()
   </script>
   <script src="./replay.js"></script>
   <script src="./show-code.js"></script>

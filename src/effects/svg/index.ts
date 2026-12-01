@@ -181,12 +181,10 @@ const LOGO_BUILD_PRIMITIVE: Primitive = cssPrimitive('logo-assemble', [
  *
  * These are state, not a one-shot animation, and a keyframe cannot express state that has to
  * travel back again. Like the native-state group in `forms.css`, the whole effect is a CSS
- * transition in `svg.css` keyed off an attribute the browser and the author already maintain —
- * `aria-expanded` / `aria-pressed` — so `prepare` has almost nothing to do at runtime. The only
- * reason it is registered at all is to get `data-kui-fx` stamped on the element and the timing
- * parameters resolved onto it, which the parts then inherit.
+ * transition in `svg.css` keyed off `aria-expanded` / `aria-pressed`. Authors can drive that
+ * state themselves or opt a native button into click handling with `toggle:click`.
  *
- * "Almost" because the positional spelling of those timing parameters has no route to CSS of its
+ * The positional spelling of the timing parameters has no route to CSS of its
  * own: `declarations.ts`'s `pushTrack` turns `spec.duration`/`.delay`/`.easing` into declarations for
  * `css-keyframes` primitives only, so `hamburger-to-x 400ms` reached nothing while
  * `hamburger-to-x duration:400ms` worked. `stylesheetTimingPrepare` mirrors the one onto the
@@ -212,6 +210,7 @@ const ICON_TOGGLE_PRIMITIVE: Primitive = {
   ],
   parameters: {
     parts: { type: 'keyword', default: 'bars', keywords: ['bars', 'dots'], cssProperty: '--kui-icon-parts' },
+    toggle: { type: 'keyword', default: 'none', keywords: ['none', 'click'], cssProperty: '' },
     duration: { type: 'time', default: '260ms', cssProperty: '--kui-duration' },
     // The state flip is the start moment: `aria-expanded` goes true and the bars begin to move.
     // svg.css spends this as a `transition-delay` on the *expanded* rules only, so it delays

@@ -108,6 +108,38 @@ describe('withIconParts', () => {
     expect(host.children).toHaveLength(0)
   })
 
+  it('restores click-owned disclosure attributes and removes the listener on reset under reduced motion', () => {
+    document.body.innerHTML = `
+      <button data-kui="plus-to-minus toggle:click" aria-controls="answer" aria-expanded="true" aria-label="Details"></button>
+      <p id="answer" hidden="until-found">Details</p>`
+    const host = document.querySelector('button')!
+    const panel = document.getElementById('answer')!
+    const reporter = collectingReporter()
+    const animator = new Animator({
+      root: document.body, registry: catalogRegistry(), capabilities: { ...CAPS, reducedMotion: true },
+      binder: createActivationBinder({ createObserver: undefined }), scheduler: idleScheduler,
+      rootResolver: () => fakeRoot, reporter,
+    })
+    try {
+      animator.start()
+      expect(panel.hasAttribute('hidden')).toBe(false)
+      expect(host.getAttribute('aria-label')).toBe('Collapse')
+      host.click()
+      expect(host.getAttribute('aria-expanded')).toBe('false')
+      expect(host.getAttribute('aria-label')).toBe('Expand')
+      expect(panel.getAttribute('hidden')).toBe('')
+
+      animator.reset(host)
+      host.click()
+      expect(host.getAttribute('aria-expanded')).toBe('true')
+      expect(host.getAttribute('aria-label')).toBe('Details')
+      expect(panel.getAttribute('hidden')).toBe('until-found')
+      expect(reporter.messages).toEqual([])
+    } finally {
+      animator.destroy()
+    }
+  })
+
   it('leaves nonempty buttons, authored bars, and dots on their existing paths', () => {
     const prepare = withIconParts(spyInner().inner)
     const button = document.createElement('button')
