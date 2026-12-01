@@ -1,6 +1,24 @@
 // @vitest-environment jsdom
 import { describe, expect, it, vi } from 'vitest'
-import { createAttributeClaim, createAttributeLedger, createLedgerSet, createStyleClaim, createStyleLedger } from '../src/core/owned-styles.js'
+import { claimStyleValue, createAttributeClaim, createAttributeLedger, createLedgerSet, createStyleClaim, createStyleLedger } from '../src/core/owned-styles.js'
+
+it('releases a style claim only once while another claim is still live', () => {
+  const el = document.createElement('div')
+  el.style.setProperty('perspective', '300px', 'important')
+  const releaseOlder = claimStyleValue(el, 'perspective', '600px')
+  const releaseNewer = claimStyleValue(el, 'perspective', '900px')
+  expect(el.style.perspective).toBe('900px')
+
+  releaseNewer()
+  expect(el.style.perspective).toBe('600px')
+  el.style.perspective = '450px'
+  releaseNewer()
+  expect(el.style.perspective).toBe('450px')
+
+  releaseOlder()
+  expect(el.style.perspective).toBe('300px')
+  expect(el.style.getPropertyPriority('perspective')).toBe('important')
+})
 
 /*
  * Teardown's contract is the authored markup, byte for byte.

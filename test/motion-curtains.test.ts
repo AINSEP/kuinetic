@@ -186,6 +186,23 @@ describe('colour curtain lifecycle', () => {
     expect(panel()).toBeNull()
   })
 
+  it.each([null, 'unmapped'])('preserves authored scene visibility until a selection is known (%s)', initial => {
+    const scene = target()
+    if (initial === null) scene.removeAttribute('data-scene')
+    else scene.setAttribute('data-scene', initial)
+    scene.innerHTML = '<article class="scene" hidden>One</article><article class="scene">Two</article>'
+    const visibility = () => [...scene.children].map(child => !child.hasAttribute('hidden'))
+    const { button, instance, warn } = mount({ scenes: '.scene', values: 'one two', value: 'next', duration: '0ms' })
+    expect(warn).not.toHaveBeenCalled()
+    expect(visibility()).toEqual([false, true])
+
+    button.click()
+    expect(scene.dataset.scene).toBe('one')
+    expect(visibility()).toEqual([true, false])
+    instance.destroy()
+    expect(visibility()).toEqual([false, true])
+  })
+
   it.each(['.scene', '['])('warns and preserves authored visibility for unusable scenes:%s', selector => {
     target().innerHTML = '<article class="scene">One</article><article class="scene" hidden>Two</article>'
     const { button, warn } = mount({ scenes: selector })

@@ -244,3 +244,40 @@ it('warns about an invalid skeleton placeholder selector without changing visibi
     animator.destroy()
   }
 })
+
+it('leaves the skeleton swap inactive when validation empties the placeholder selector', () => {
+  const reporter = collectingReporter()
+  const animator = build(skeleton, reporter)
+  const content = el()
+  content.setAttribute('data-kui', 'skeleton-to-content placeholder:" " on:click via:#load')
+  content.setAttribute('hidden', 'until-found')
+  try {
+    animator.start()
+    document.querySelector<HTMLButtonElement>('#load')!.click()
+    expect(content.getAttribute('hidden')).toBe('until-found')
+    expect(document.querySelector('#placeholder')!.hasAttribute('hidden')).toBe(false)
+    expect(reporter.messages).toEqual([expect.stringContaining('parameter "placeholder": empty value')])
+  } finally {
+    animator.destroy()
+  }
+})
+
+it.each([false, true])('preserves content visibility without matching siblings (detached: %s)', detached => {
+  const reporter = collectingReporter()
+  const animator = build('<div><span class="skeleton"></span></div>', reporter).start()
+  const content = document.createElement('p')
+  content.className = 'skeleton'
+  content.hidden = true
+  content.setAttribute('data-kui', 'skeleton-to-content placeholder:.skeleton on:manual')
+  if (!detached) document.body.append(content)
+  try {
+    animator.scan(content)
+    expect(animator.stateOf(content)).toBeDefined()
+    animator.activate(content)
+    expect(content.hidden).toBe(true)
+    expect(document.querySelector('span.skeleton')!.hasAttribute('hidden')).toBe(false)
+    expect(reporter.messages).toEqual([])
+  } finally {
+    animator.destroy()
+  }
+})

@@ -140,6 +140,56 @@ describe('withIconParts', () => {
     }
   })
 
+  it('updates the play label and pressed state while leaving aria-controls app-owned', () => {
+    document.body.innerHTML = `
+      <button data-kui-fx="play-to-pause" aria-controls="player" aria-label="Start media"></button>
+      <div id="player" hidden="until-found"></div>`
+    const button = document.querySelector('button')!
+    const player = document.getElementById('player')!
+    const { ctx, abort } = fakeCtx(button)
+    withIconParts(spyInner().inner)(button, createParams({ toggle: 'click' }), ctx)
+    expect(button.getAttribute('aria-pressed')).toBe('false')
+    expect(button.getAttribute('aria-label')).toBe('Play')
+
+    button.click()
+    expect(button.getAttribute('aria-pressed')).toBe('true')
+    expect(button.getAttribute('aria-label')).toBe('Pause')
+    expect(player.getAttribute('hidden')).toBe('until-found')
+
+    abort()
+    expect(button.hasAttribute('aria-pressed')).toBe(false)
+    expect(button.getAttribute('aria-label')).toBe('Start media')
+  })
+
+  it.each([false, true])('toggles the menu button without a panel and preserves its label (detached: %s)', detached => {
+    const button = document.createElement('button')
+    button.setAttribute('data-kui-fx', 'hamburger-to-x')
+    button.setAttribute('aria-label', 'Menu')
+    if (detached) button.setAttribute('aria-controls', 'menu')
+    else document.body.append(button)
+    const { ctx, abort } = fakeCtx(button)
+    withIconParts(spyInner().inner)(button, createParams({ toggle: 'click' }), ctx)
+    expect(button.getAttribute('aria-expanded')).toBe('false')
+
+    button.click()
+    expect(button.getAttribute('aria-expanded')).toBe('true')
+    expect(button.getAttribute('aria-label')).toBe('Menu')
+
+    abort()
+    expect(button.hasAttribute('aria-expanded')).toBe(false)
+  })
+
+  it('leaves click state app-owned on an SVG icon', () => {
+    document.body.innerHTML = '<svg data-kui-fx="play-to-pause" aria-pressed="false" aria-label="Custom"><path/></svg>'
+    const icon = document.querySelector('svg')!
+    const { ctx, abort } = fakeCtx(icon)
+    withIconParts(spyInner().inner)(icon, createParams({ toggle: 'click' }), ctx)
+    icon.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    expect(icon.getAttribute('aria-pressed')).toBe('false')
+    expect(icon.getAttribute('aria-label')).toBe('Custom')
+    abort()
+  })
+
   it('leaves nonempty buttons, authored bars, and dots on their existing paths', () => {
     const prepare = withIconParts(spyInner().inner)
     const button = document.createElement('button')

@@ -223,6 +223,16 @@ describe('carousel-stack: the depth stack', () => {
     expect(host.querySelectorAll(`[${FACE_ATTR}]`)).toHaveLength(0)
   })
 
+  it('warns about travel:auto and still mounts the fan deck', () => {
+    const warn = vi.fn()
+    const { host, instance } = mount(SPATIAL_STACK_PRIMITIVE, STACK, { shape: 'fan', travel: 'auto' }, { warn })
+    expect(warn).toHaveBeenCalledOnce()
+    expect(warn).toHaveBeenCalledWith('carousel-stack travel:auto is not available on shape:fan — using 220')
+    expect(host.getAttribute('data-kui-stack-shape')).toBe('fan')
+    expect(host.firstElementChild!.getAttribute(FACE_ATTR)).toBe('front')
+    instance.destroy()
+  })
+
   it('recycles the card that left to the back without a transition — and only that card', () => {
     const flushedWithFlag: Element[] = []
     const { host, instance } = mount(SPATIAL_STACK_PRIMITIVE, `${STACK.replace('</div>', '<button class="fwd">n</button></div>')}`, { next: '.fwd', target: 'figure' }, {

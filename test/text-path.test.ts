@@ -119,6 +119,32 @@ it.each([false, true])('nested scopes hold shared SVG clock (initially paused: %
   expect(unpauseAnimations).toHaveBeenCalledTimes(externallyPaused ? 0 : 2)
 })
 
+it('starts on a running SVG clock and follows subsequent pause-scope changes', () => {
+  animator = build(`
+    <button id="pause"></button>
+    <svg data-kui="pause-scope pause:#pause">
+      <text><textPath data-kui="text-path loop:true">Running</textPath></text>
+    </svg>
+  `)
+  const pauseAnimations = vi.fn()
+  const unpauseAnimations = vi.fn()
+  Object.assign(document.querySelector('svg')!, { pauseAnimations, unpauseAnimations, animationsPaused: () => false })
+  animator.start()
+  const node = document.querySelector('textPath')!
+  const timer = node.querySelector('animate')
+  const toggle = document.querySelector<HTMLButtonElement>('#pause')!
+  expect(timer).not.toBeNull()
+  expect(begin).toHaveBeenCalledOnce()
+  expect(pauseAnimations).not.toHaveBeenCalled()
+
+  toggle.click()
+  expect(pauseAnimations).toHaveBeenCalledOnce()
+  toggle.click()
+  expect(unpauseAnimations).toHaveBeenCalledOnce()
+  expect(node.querySelector('animate')).toBe(timer)
+  expect(begin).toHaveBeenCalledOnce()
+})
+
 it.each(['text-path from:0% to:100% timeline:scroll', 'text-path from:0% to:100% 8s loop:true'])('compiles the exact lab declaration without warnings: %s', source => {
   mount(source)
   expect(reporter.messages).toEqual([])

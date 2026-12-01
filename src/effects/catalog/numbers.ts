@@ -139,7 +139,7 @@ export interface NumberTween {
   durationMs: number
   /** Time before the ramp starts. Author `delay`, same as every other timed JS primitive. */
   delayMs: number
-  staggerDelayMs?: () => number
+  staggerDelayMs: () => number
   /** Author `easing`, already resolved to a JS evaluator — `resolveEasing`'s fallback if none. */
   easing: (t: number) => number
   onTick: (value: number, done: boolean) => void
@@ -185,7 +185,7 @@ function tweenTimingFor(
  * @overallScore 100
  */
 function tweenNumber(ctx: PrepareContext, tween: NumberTween): TimedSetup {
-  const { from, to, durationMs, delayMs, easing, onTick } = tween
+  const { from, to, durationMs, delayMs, staggerDelayMs, easing, onTick } = tween
   let elapsed = 0
   let handle: number | undefined
   // A `Promise` executor runs synchronously, so `settle` is always assigned before `tick` or
@@ -211,7 +211,7 @@ function tweenNumber(ctx: PrepareContext, tween: NumberTween): TimedSetup {
   }
   const begin = (): void => { handle = ctx.win.setInterval(tick, COUNT_STEP_MS) }
   const startAfterStagger = (baseDelay: number): void => {
-    const delay = baseDelay + (tween.staggerDelayMs?.() ?? 0)
+    const delay = baseDelay + staggerDelayMs()
     if (delay > 0) start = ctx.win.setTimeout(begin, delay)
     else begin()
   }

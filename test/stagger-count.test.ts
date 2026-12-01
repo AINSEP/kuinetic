@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import {
   applyStagger,
   indexStaggerGroup,
+  parentStaggerDelayMs,
   resolveStaggerConfig,
   staggerRanks,
 } from '../src/core/stagger.js'
@@ -27,6 +28,18 @@ function ranksOf(ul: HTMLElement): string[] {
     .filter((c) => c.hasAttribute(ATTR.source))
     .map((c) => (c as HTMLElement).style.getPropertyValue('--kui-i'))
 }
+
+it('drops the JS cascade delay when a group restages with only an order', () => {
+  const ul = group(3, 3, 'cascade:90ms order:end')
+  const member = ul.children[0]!
+  indexStaggerGroup(ul)
+  expect(parentStaggerDelayMs(member, window)).toBe(180)
+
+  ul.setAttribute(ATTR.source, 'order:end')
+  indexStaggerGroup(ul)
+  expect(ranksOf(ul)).toEqual(['2', '1', '0'])
+  expect(parentStaggerDelayMs(member, window)).toBe(0)
+})
 
 describe('indexStaggerGroup — --kui-stagger-count', () => {
   it('publishes the number of animated children on the group', () => {

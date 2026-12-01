@@ -103,6 +103,21 @@ it('switcher replays current declarations after an entrance', async () => {
   expect(replay).toHaveBeenCalledTimes(2)
 })
 
+it('warns on a replay click with an invalid stage selector', () => {
+  const { stage, group, reporter } = mount('fade-up on:manual')
+  const button = document.createElement('button')
+  button.setAttribute(ATTR.source, 'switcher stage:"["')
+  group.replaceWith(button)
+  animator.start()
+  const replay = vi.spyOn(animator, 'replay')
+
+  expect(reporter.messages).toEqual([])
+  button.click()
+  expect(reporter.messages).toEqual(['switcher cannot use selector "["'])
+  expect(replay).not.toHaveBeenCalled()
+  expect(stage.getAttribute(ATTR.source)).toBe('fade-up on:manual')
+})
+
 it('quoted multi-step choice round-trips', async () => {
   const { stage, caption, add, reporter } = mount('fade-out 1s target:.item on:manual', '', true)
   const source = "fade-out-left 1s target:.item, tween x:'0,0' opacity:'0,1' 500ms at:+400ms target:.item"

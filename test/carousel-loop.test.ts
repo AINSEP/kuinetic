@@ -438,6 +438,55 @@ describe('round 6 review regressions', () => {
   })
 })
 
+describe('panel carousel touch activation', () => {
+  function touchClick(target: Element, { pointerType = 'touch', isPrimary = true, detail = 1, canceled = false } = {}): MouseEvent {
+    target.dispatchEvent(Object.assign(new Event('pointerdown', { bubbles: true }), { pointerType, isPrimary }))
+    const click = new MouseEvent('click', { bubbles: true, cancelable: true, detail })
+    if (canceled) click.preventDefault()
+    target.dispatchEvent(click)
+    return click
+  }
+
+  it('centers a tapped side panel and preserves clicks on the centered panel', () => {
+    mount('carousel-loop shape:panels grab:false')
+    const side = slides[1]!.firstElementChild!
+    expect(host.getAttribute('data-kui-step')).toBe('0')
+    expect(touchClick(side).defaultPrevented).toBe(true)
+    expect(host.getAttribute('data-kui-step')).toBe('1')
+    expect(slides[1]!.getAttribute('data-kui-step-state')).toBe('active')
+
+    expect(touchClick(side).defaultPrevented).toBe(false)
+    expect(host.getAttribute('data-kui-step')).toBe('1')
+  })
+
+  it.each([
+    ['mouse clicks', { pointerType: 'mouse' }],
+    ['secondary touches', { isPrimary: false }],
+    ['clicks with no pointer detail', { detail: 0 }],
+    ['already canceled clicks', { canceled: true }],
+  ] as const)('leaves the active panel unchanged for %s', (_input, options) => {
+    mount('carousel-loop shape:panels grab:false')
+    const click = touchClick(slides[1]!.firstElementChild!, options)
+    expect(click.defaultPrevented).toBe('canceled' in options)
+    expect(host.getAttribute('data-kui-step')).toBe('0')
+  })
+
+  it('lets a control inside a side panel receive the touch click', () => {
+    mount('carousel-loop shape:panels grab:false', [100, 200, 140, 180], 300, () => {
+      const panel = document.createElement('article')
+      panel.innerHTML = '<button type="button"><span>Action</span></button>'
+      slides[1]!.replaceWith(panel)
+      slides[1] = panel
+    })
+    const button = slides[1]!.querySelector('button')!
+    const onClick = vi.fn()
+    button.addEventListener('click', onClick)
+    expect(touchClick(button.firstElementChild!).defaultPrevented).toBe(false)
+    expect(onClick).toHaveBeenCalledOnce()
+    expect(host.getAttribute('data-kui-step')).toBe('0')
+  })
+})
+
 describe('ticker image copies and free release', () => {
   it('builds thumbnails from originals only and keeps the active state and distance', () => {
     mount('carousel-loop target:img copies:auto controls:thumbs', [100, 180, 140, 200], 1000)
