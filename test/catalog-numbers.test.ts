@@ -4,6 +4,7 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { vi } from 'vitest'
+import { Animator } from '../src/core/animator.js'
 import { Registry } from '../src/core/registry.js'
 import { createParams } from '../src/core/js-params.js'
 import type { PrepareContext } from '../src/core/effect-context.js'
@@ -21,6 +22,8 @@ import {
   resolveEasing,
   tweenValue,
 } from '../src/effects/catalog/numbers-shared.js'
+import { CAPS, fakeBinder } from './support/animator-harness.js'
+import { catalogRegistry } from './support/registry.js'
 
 // A relative `new URL(..., import.meta.url)` throws under the jsdom test environment (its `URL`
 // implementation rejects the resolved result), unlike the `node`-environment media test this file
@@ -46,6 +49,66 @@ describe('numbers catalog registration', () => {
   it('ships a keyframe for every CSS-tier preset', () => {
     const missing = METER_PRESETS.filter((preset) => !css.includes(`@keyframes ${preset.keyframes}`))
     expect(missing).toEqual([])
+  })
+})
+
+describe('count cascade timing', () => {
+  let root: HTMLElement
+  let animator: Animator
+
+  beforeEach(() => {
+    vi.useFakeTimers()
+    root = document.createElement('div')
+    document.body.append(root)
+    animator = new Animator({ root, registry: catalogRegistry(), capabilities: CAPS, binder: fakeBinder() })
+  })
+
+  afterEach(() => {
+    animator.destroy()
+    root.remove()
+    vi.useRealTimers()
+  })
+
+  it('hero counts start 140ms apart', () => {
+    const demo = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '../demo/data-hover.html'), 'utf8')
+    const page = new DOMParser().parseFromString(demo, 'text/html')
+    root.append(document.importNode(page.querySelector('.hero-media-stats')!, true))
+    animator.start()
+
+    const counters = [...root.querySelectorAll('.kui-count-decorative')]
+    expect(counters).toHaveLength(4)
+    const initial = counters.map((counter) => counter.textContent)
+    vi.advanceTimersByTime(15)
+    for (const [index, counter] of counters.entries()) {
+      expect(counter.textContent).toBe(initial[index])
+      vi.advanceTimersByTime(1)
+      expect(counter.textContent).not.toBe(initial[index])
+      if (index < counters.length - 1) vi.advanceTimersByTime(139)
+    }
+  })
+
+  it('count delay remains additive', () => {
+    root.innerHTML = `
+      <div data-kui="cascade:100ms order:end">
+        <div data-kui="count-up 16ms delay:50ms on:load to:1 target:b">
+          <b id="targeted">1</b>
+          <strong id="unranked" data-kui="count-up 16ms on:load to:3">3</strong>
+        </div>
+        <b id="direct" data-kui="count-up 16ms 50ms on:load to:2">2</b>
+      </div>`
+    animator.start()
+
+    const count = (id: string): string | null => root.querySelector(`#${id} .kui-count-decorative`)!.textContent
+    vi.advanceTimersByTime(16)
+    expect(count('unranked')).toBe('3')
+    expect(count('direct')).toBe('0')
+    expect(count('targeted')).toBe('0')
+    vi.advanceTimersByTime(50)
+    expect(count('direct')).toBe('2')
+    vi.advanceTimersByTime(99)
+    expect(count('targeted')).toBe('0')
+    vi.advanceTimersByTime(1)
+    expect(count('targeted')).toBe('1')
   })
 })
 

@@ -7,6 +7,7 @@ import type { ContinuousSetup, SetupResult, TimedSetup } from '../../core/instan
 import { timeScaleOf } from '../../core/time-scale.js'
 import { waapiEasingValue } from '../../core/easing.js'
 import { effectDurationMs } from '../../core/js-params.js'
+import { parentStaggerDelayMs } from '../../core/stagger.js'
 import { cssPrimitive, TRIGGER_DELAY_PARAM } from './shared.js'
 import { effectDelayMs, effectEasing, strokeGeometry } from '../shared.js'
 import { hasInteractiveDescendant } from './text-shared.js'
@@ -138,6 +139,7 @@ export interface NumberTween {
   durationMs: number
   /** Time before the ramp starts. Author `delay`, same as every other timed JS primitive. */
   delayMs: number
+  staggerDelayMs?: () => number
   /** Author `easing`, already resolved to a JS evaluator — `resolveEasing`'s fallback if none. */
   easing: (t: number) => number
   onTick: (value: number, done: boolean) => void
@@ -145,21 +147,20 @@ export interface NumberTween {
 
 /**
  * Resolve the timing `tweenNumber` needs from an effect's validated params: duration (already
- * reduced-motion aware), the authored delay in either spelling, and an easing evaluator for the
- * positional easing.
+ * reduced-motion aware), the authored delay, the staged cascade offset, and positional easing.
  *
  * @complexity O(1) time and space beyond `resolveEasing`'s own bounded solve.
  * @overallScore 100
  */
 function tweenTimingFor(
+  el: Element,
   params: EffectParams,
   ctx: PrepareContext,
-): Pick<NumberTween, 'durationMs' | 'delayMs' | 'easing'> {
+): Pick<NumberTween, 'durationMs' | 'delayMs' | 'staggerDelayMs' | 'easing'> {
   return {
     durationMs: tweenDurationMs(params, ctx),
-    // Positional first, then the same-named parameter — the two-spellings rule `effectDurationMs`
-    // applies to `duration` just above, now applied to `delay` as well.
-    delayMs: Math.max(0, params.timing.delayMs ?? params.ms('delay', 0)),
+    delayMs: Math.max(0, effectDelayMs(params)),
+    staggerDelayMs: () => parentStaggerDelayMs(ctx.targetHost ?? el, ctx.win),
     easing: resolveEasing(params.timing.easing, ctx.warn),
   }
 }
@@ -208,9 +209,13 @@ function tweenNumber(ctx: PrepareContext, tween: NumberTween): TimedSetup {
       settle()
     }
   }
-  const start = ctx.win.setTimeout(() => {
-    handle = ctx.win.setInterval(tick, COUNT_STEP_MS)
-  }, delayMs)
+  // Load activation can run before the scan stages the group's ranks.
+  let start = ctx.win.setTimeout(() => {
+    const delay = Math.max(0, delayMs + (tween.staggerDelayMs?.() ?? 0))
+    const begin = (): void => { handle = ctx.win.setInterval(tick, COUNT_STEP_MS) }
+    if (delay > 0) start = ctx.win.setTimeout(begin, delay)
+    else begin()
+  }, 0)
 
   return {
     cleanup: stop,
@@ -352,7 +357,7 @@ function prepareCount(el: Element, params: EffectParams, ctx: PrepareContext): S
     const tween = tweenNumber(ctx, {
       from,
       to,
-      ...tweenTimingFor(params, ctx),
+      ...tweenTimingFor(el, params, ctx),
       onTick: (value) => {
         layers.decorative.textContent = formatCount(value, options)
       },
@@ -518,7 +523,7 @@ function prepareOdometer(el: Element, params: EffectParams, ctx: PrepareContext)
     const tween = tweenNumber(ctx, {
       from,
       to,
-      ...tweenTimingFor(params, ctx),
+      ...tweenTimingFor(el, params, ctx),
       onTick: (value) => {
         updateOdometerColumns(strips, groupDigits(paddedDigits(value, width)))
       },

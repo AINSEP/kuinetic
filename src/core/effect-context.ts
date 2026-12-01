@@ -18,6 +18,8 @@ import type { Timeline } from './types.js'
 export interface PrepareContext {
   /** Resolved element-wide timeline; omitted by older embedding contexts means time. */
   timeline?: Timeline
+  /** The authored host when this effect was installed through `target:`. */
+  targetHost?: Element
   doc: Document
   win: Window
   /** Shared frame source. One listener per scroll root, one rAF per dirtied frame. */

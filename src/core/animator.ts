@@ -940,6 +940,7 @@ export class Animator {
     state.instances.push(
       ...this.jsEffectPreparer.prepare({
         timeline: context.config.timeline,
+        targetHost: state.host,
         el: match,
         plan: target.plan,
         signal: context.signal,
