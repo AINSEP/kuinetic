@@ -152,7 +152,7 @@ async function checkMobileMenu(page, check) {
 async function checkPausedPathSwap(page, label, check) {
   const pause = page.locator('#path-pause')
   await pause.click()
-  await page.locator('button[data-path^="path-wave "]').click()
+  await page.locator('#path-group button[value^="path-wave "]').click()
   await page.waitForFunction(() => document.querySelector('#path-rider').getAttribute('data-kui-fx')?.split(' ').includes('path-wave'))
   const held = await page.locator('#path-rider').evaluate(async (rider) => {
     const animation = rider.getAnimations().find((item) => item.animationName === 'kui-motion-travel')
