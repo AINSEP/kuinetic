@@ -2,9 +2,10 @@ import type { PrepareContext } from '../../core/effect-context.js'
 import { ATTR } from '../../core/attrs.js'
 import { createJsInstance, deferredInstance } from '../../core/instances.js'
 import { effectDurationMs } from '../../core/js-params.js'
+import { createAttributeLedger } from '../../core/owned-styles.js'
 import { createMorph } from '../../core/path-morph.js'
 import type { Registry } from '../../core/registry.js'
-import { CHANNEL, inertInstance, SUBTREE_CHANNEL } from '../../core/types.js'
+import { attributeChannel, CHANNEL, inertInstance, SUBTREE_CHANNEL } from '../../core/types.js'
 import type { Cleanup, EffectParams, Preset, Primitive } from '../../core/types.js'
 import { resolveEasing } from '../catalog/numbers-shared.js'
 import {
@@ -18,16 +19,35 @@ import { withIconParts } from './icon-parts.js'
 import { prepareMorphLoop, resolveMorphDestination } from './morph-loop.js'
 import { TEXT_PATH_PRIMITIVE } from './text-path.js'
 
-/**
- * SVG shape morphing.
- *
- * The `d` attribute is not interpolable by CSS or the Web Animations API, so this is one of the
- * few places the library must drive frames itself. Normalisation happens once during `prepare`;
- * each frame is then a lerp over a fixed number of control points.
- */
+function bindMorphInputs(el: Element, drive: (target: number) => void): Cleanup {
+  const controller = new AbortController()
+  const options = { passive: true, signal: controller.signal }
+  const isTouch = (event: Event): boolean => 'pointerType' in event && event.pointerType === 'touch'
+  let tapped = false
+  const setTapped = (value: boolean): void => {
+    tapped = value
+    drive(tapped ? 1 : 0)
+  }
+
+  el.addEventListener('pointerenter', (event) => {
+    if (!isTouch(event)) drive(1)
+  }, options)
+  el.addEventListener('pointerleave', (event) => {
+    if (!isTouch(event)) setTapped(false)
+  }, options)
+  el.addEventListener('focusin', () => drive(1), options)
+  el.addEventListener('focusout', () => setTapped(false), options)
+  el.addEventListener('click', (event) => {
+    if (isTouch(event)) setTapped(!tapped)
+  }, options)
+
+  // An explicit hover or focus gate opens on the event that installed these listeners.
+  if (el.matches(':hover, :focus-within')) drive(1)
+  return () => controller.abort()
+}
 
 /**
- * Morph a `<path>` between two shapes on hover, or on demand.
+ * Morph a `<path>` between two shapes on hover, focus, or touch tap.
  *
  * @complexity O(s) per frame in segment count; O(s) space. Parsing happens once in `prepare`.
  * @overallScore 100
@@ -82,24 +102,12 @@ function prepareMorph(el: Element, params: EffectParams, ctx: PrepareContext): C
   }
 
   let current = 0
-  const enter = (): void => drive(1)
-  const leave = (): void => drive(0)
-
-  el.addEventListener('pointerenter', enter, { passive: true })
-  el.addEventListener('focusin', enter, { passive: true })
-  el.addEventListener('pointerleave', leave, { passive: true })
-  el.addEventListener('focusout', leave, { passive: true })
-
-  // An explicit hover or focus gate opens on the event that installed these listeners.
-  if (el.matches(':hover, :focus-within')) drive(1)
+  const unbind = bindMorphInputs(el, drive)
 
   return () => {
     cancelled = true
     cancelAnimationFrame(frame)
-    el.removeEventListener('pointerenter', enter)
-    el.removeEventListener('focusin', enter)
-    el.removeEventListener('pointerleave', leave)
-    el.removeEventListener('focusout', leave)
+    unbind()
     path.setAttribute('d', startPath)
   }
 }
@@ -231,7 +239,7 @@ export const SVG_PRIMITIVES: Primitive[] = [
     renderer: 'javascript',
     // `d` is its own channel: nothing else in the catalog writes path geometry, so a morph can
     // safely compose with a fade or a rotation on the same element.
-    channels: ['path'],
+    channels: ['path', attributeChannel('tabindex')],
     parameters: {
       from: { type: 'text', default: '', cssProperty: '--kui-path-from' },
       to: { type: 'text', default: '', cssProperty: '--kui-path-to' },
@@ -247,7 +255,6 @@ export const SVG_PRIMITIVES: Primitive[] = [
     },
     supportedTimelines: ['time'],
     supportedActivations: ['hover', 'focus', 'manual', 'load'],
-    // Arm on load by default so the morph can handle hover and focus itself.
     defaultActivation: 'load',
     perfClass: 'paint',
     reducedMotion: 'disable',
@@ -255,6 +262,13 @@ export const SVG_PRIMITIVES: Primitive[] = [
     // nothing for one to warn about.
     prepare(el, params, ctx) {
       if (params.is('loop')) return deferredInstance(() => prepareMorphLoop(el, params, ctx))
+      const attrs = createAttributeLedger(el)
+      const makeFocusable = (): void => {
+        if (ctx.reducedMotion || el.localName !== 'path' || el.hasAttribute('tabindex')) return
+        attrs.set('tabindex', '0')
+      }
+      // The path must be focusable before an explicit focus gate can open.
+      makeFocusable()
       let cleanup: Cleanup | undefined
       const disarm = (): void => {
         cleanup?.()
@@ -262,9 +276,17 @@ export const SVG_PRIMITIVES: Primitive[] = [
       }
       return createJsInstance({
         // Subsequent gates leave the listeners and any in-flight interpolation in place.
-        activate() { cleanup ??= prepareMorph(el, params, ctx) },
+        activate() {
+          if (cleanup) return
+          makeFocusable()
+          cleanup = prepareMorph(el, params, ctx)
+          if (!cleanup) attrs.restore()
+        },
         cancel: disarm,
-        destroy: disarm,
+        destroy() {
+          disarm()
+          attrs.restore()
+        },
       })
     },
     variantFor: (spec) => spec.params.loop === 'true' && spec.params.colors

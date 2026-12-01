@@ -541,6 +541,67 @@ describe('path-morph prepare', () => {
     instance.destroy()
   })
 
+  it('morph works on focus and tap', () => {
+    const { requestFrame, tick } = stubFrames()
+    const animator = build(`<svg><path data-kui="icon-morph 0ms to:'${DIAMOND}'" d="${SQUARE}"
+      role="img" aria-label="Diamond preview"></path></svg>`)
+    const path = document.querySelector('path')!
+    const morph = createMorph(SQUARE, DIAMOND).morph!
+    const touch = (type: string): void => {
+      path.dispatchEvent(Object.assign(new Event(type), { pointerType: 'touch' }))
+    }
+
+    try {
+      animator.start()
+      expect(path.getAttribute('tabindex')).toBe('0')
+      path.focus()
+      expect(document.activeElement).toBe(path)
+      tick(1)
+      expect(path.getAttribute('d')).toBe(morph.at(1))
+      path.blur()
+      tick(1)
+      expect(path.getAttribute('d')).toBe(morph.at(0))
+
+      requestFrame.mockClear()
+      touch('pointerenter')
+      touch('pointerleave')
+      path.dispatchEvent(new MouseEvent('click'))
+      expect(requestFrame).not.toHaveBeenCalled()
+      touch('click')
+      tick(1)
+      expect(path.getAttribute('d')).toBe(morph.at(1))
+      touch('click')
+      tick(1)
+      expect(path.getAttribute('d')).toBe(morph.at(0))
+    } finally {
+      animator.destroy()
+    }
+
+    expect(path.getAttribute('tabindex')).toBeNull()
+    expect(path.getAttribute('role')).toBe('img')
+    expect(path.getAttribute('aria-label')).toBe('Diamond preview')
+    requestFrame.mockClear()
+    touch('click')
+    expect(requestFrame).not.toHaveBeenCalled()
+    expect(path.getAttribute('d')).toBe(SQUARE)
+  })
+
+  it('can open an explicit focus gate without an authored tabindex', () => {
+    const { tick } = stubFrames()
+    const animator = build(`<svg><path data-kui="icon-morph 0ms on:focus to:'${DIAMOND}'" d="${SQUARE}"></path></svg>`)
+    const path = document.querySelector('path')!
+    try {
+      animator.start()
+      expect(path.getAttribute('tabindex')).toBe('0')
+      expect(path.getAttribute('d')).toBe(SQUARE)
+      path.focus()
+      tick(1)
+      expect(path.getAttribute('d')).toBe(createMorph(SQUARE, DIAMOND).morph!.at(1))
+    } finally {
+      animator.destroy()
+    }
+  })
+
   it('arms an already hovered path and resumes from its current shape on rapid re-entry', async () => {
     const { requestFrame, tick } = stubFrames()
     const el = svgPath(SQUARE)
