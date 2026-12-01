@@ -38,6 +38,30 @@ async function scrollAndRead(page, y) {
   return translateY(page)
 }
 
+async function framedSample(page, position) {
+  return page.$eval('.framed-parallax', async (figure, at) => {
+    const frame = figure.querySelector('.kui-media-frame')
+    const img = frame.querySelector('img')
+    const caption = figure.querySelector('figcaption')
+    const start = window.scrollY + frame.getBoundingClientRect().top - window.innerHeight
+    const range = (window.innerHeight + frame.offsetHeight) * 0.6
+    window.scrollTo(0, Math.floor(start + range * at))
+    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+
+    const box = frame.getBoundingClientRect()
+    const painted = img.getBoundingClientRect()
+    return {
+      covered: painted.top <= box.top + 0.5 && painted.bottom >= box.bottom - 0.5,
+      clip: getComputedStyle(frame).overflowY,
+      captionOutside: caption.getBoundingClientRect().top >= box.bottom,
+      height: box.height,
+      travel: (painted.top + painted.bottom - box.top - box.bottom) / 2,
+      timeline: img.getAnimations()[0]?.timeline?.startOffset?.value,
+      start,
+    }
+  }, position)
+}
+
 export async function run({ browser, ARTIFACT_DIR }) {
   const { check, results } = createChecker()
   const snap = createFrameRecorder(`${ARTIFACT_DIR}/frames/${name}`)
@@ -80,6 +104,20 @@ export async function run({ browser, ARTIFACT_DIR }) {
     'once scrolled well past its entry range, translate correctly holds at the terminal value',
     Math.abs(wellPast - 100) < 1,
     `well-past=${wellPast}`,
+  )
+
+  const before = await framedSample(page, -0.1)
+  const middle = await framedSample(page, 0.5)
+  const after = await framedSample(page, 1.1)
+  await page.setViewportSize({ width: 500, height: 700 })
+  const resized = await framedSample(page, 1.1)
+  check(
+    'framed parallax covers its travel',
+    [before, middle, after, resized].every(({ covered, clip, captionOutside, timeline, start }) =>
+      covered && clip === 'clip' && captionOutside && Math.abs(timeline - start) < 1,
+    ) && Math.abs(before.travel + 70) < 1 && Math.abs(after.travel - 70) < 1 &&
+      before.travel < middle.travel && middle.travel < after.travel && resized.height < after.height,
+    JSON.stringify({ before, middle, after, resized }),
   )
 
   await context.close()

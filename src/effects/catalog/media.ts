@@ -1,6 +1,7 @@
-import { CHANNEL, SUBTREE_CHANNEL } from '../../core/types.js'
+import { CHANNEL, SUBTREE_CHANNEL, inertInstance } from '../../core/types.js'
 import type { EffectParams, EffectVariant, ParameterSchema, Preset, Primitive } from '../../core/types.js'
 import type { PrepareContext } from '../../core/effect-context.js'
+import { watchElementSize } from '../../core/element-size.js'
 import { continuousSetup, deferPrepare } from '../../core/instances.js'
 import type { SetupResult } from '../../core/instances.js'
 import type { Registry } from '../../core/registry.js'
@@ -26,8 +27,8 @@ import { LINE_BOIL_PRIMITIVE } from './line-boil.js'
 /**
  * Media and image effects (catalog section G).
  *
- * Seventeen names are pure CSS — wipes, masks, ken-burns, filters, parallax, lightbox. Two need
- * JS, and for the same reason: they own DOM the author did not write. `slat-assemble` builds a
+ * Wipes, masks, Ken Burns, filters, parallax, and lightbox animate through CSS. Framed parallax
+ * measures the image at setup and on resize. `slat-assemble` builds a
  * synthetic slat tree at activation, the same `text-shared.ts` decomposition `text.ts` uses for
  * `split-text`; `background-media` creates the `<img>`/`<video>` that *is* the effect. Both keep
  * their DOM surgery in a sibling module (`media-shared.ts`, `background-media.ts`) and leave this
@@ -38,6 +39,31 @@ const geometry = {
   distance: { type: 'length', default: '24px', cssProperty: '--kui-distance' },
   scale: { type: 'number', default: '1.12', cssProperty: '--kui-to-scale' },
 } as const
+
+function prepareParallaxOverscan(el: Element, params: EffectParams, ctx: PrepareContext) {
+  const instance = { ...inertInstance(), setupOnly: true as const }
+  const parent = el.parentElement
+  if (ctx.reducedMotion || el.tagName !== 'IMG' || !parent || parent.children.length !== 1) return instance
+  if (ctx.win.getComputedStyle(parent).overflowY !== 'clip') return instance
+  const img = el as HTMLImageElement
+  const position = ctx.win.getComputedStyle(img).position
+  if (position === 'absolute' || position === 'fixed') return instance
+
+  // Scale the paint box around its center, keeping the image's layout box as the view subject.
+  const sync = (): void => {
+    const height = img.offsetHeight
+    if (!height) return
+    const distance = ctx.win.getComputedStyle(img).getPropertyValue('--kui-distance').trim() || params.text('distance')
+    const length = distance.replace(/(^|[\s(,*/])([+-]?(?:\d+(?:\.\d+)?|\.\d+))%/g,
+      (_, prefix: string, percent: string) => `${prefix}${Number(percent) * height / 100}px`)
+    const slack = `max(${length}, calc(-1 * (${length})))`
+    ctx.style.set('scale', length === '0' ? 'none' : `calc(1 + 2 * tan(atan2(${slack}, ${height}px)))`)
+  }
+  sync()
+  const watch = watchElementSize(ctx.win, sync)
+  watch.observe(img)
+  return { ...instance, destroy: watch.disconnect }
+}
 
 // --- CSS-tier: wipes, masks, ken-burns, filters, parallax, lightbox ---
 
@@ -132,12 +158,15 @@ export const MEDIA_CSS_PRIMITIVES: Primitive[] = [
   // timeline resolves to the `'native-timeline'` gate before activation is even consulted.
   // `geometry.distance` only: `kui-image-parallax-frame` never reads `--kui-to-scale` and this
   // primitive doesn't declare `CHANNEL.scale` — same dead-parameter shape as `media-blur-up` above.
-  cssPrimitive('media-parallax-frame', [CHANNEL.translate], {
-    parameters: { distance: geometry.distance },
-    timelines: ['view', 'scroll'],
-    activations: ['manual'],
-    reducedMotion: 'disable',
-  }),
+  {
+    ...cssPrimitive('media-parallax-frame', [CHANNEL.translate], {
+      parameters: { distance: geometry.distance },
+      timelines: ['view', 'scroll'],
+      activations: ['manual'],
+      reducedMotion: 'disable',
+    }),
+    variantFor: () => ({ prepare: prepareParallaxOverscan }),
+  },
   // Its own `scale` parameter, not `geometry`: `kui-lightbox-open` opens from a fixed 0.92, never
   // reading `--kui-to-scale` (or any `distance`, since this primitive doesn't animate position at
   // all) — the whole shared object was dead weight here. Unlike `media-blur-up`/

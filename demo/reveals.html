@@ -102,12 +102,6 @@
   .switch-pics { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.5rem; padding: 0.5rem; }
   @media (min-width: 720px) { .switch-pics { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 
-  /* A zoomed picture would paint over the caption below it, so the moving ones get a frame of their own. */
-  .pic-frame { overflow: clip; }
-  /* `image-parallax-frame` travels +/-distance: 96px of slack covers `distance:70px` with room spare. */
-  .parallax-frame { position: relative; aspect-ratio: 3 / 4; flex: none; }
-  .parallax-frame img { position: absolute; left: 0; top: -96px; height: calc(100% + 192px); aspect-ratio: auto; }
-
   /* The panel carries no `display` of its own: an unlayered one here would beat the library's closed state. */
   .open-stage { display: grid; place-items: center; height: clamp(250px, 40vw, 380px); overflow: clip; padding: 0.5rem; }
   .open-panel { width: min(100%, 36rem); }
@@ -436,7 +430,7 @@
               <figcaption>data-kui="curtain-reveal 1400ms target:img"</figcaption>
             </figure>
             <figure class="demo-card" data-kui="blur-up 1600ms target:img" data-show-code>
-              <div class="pic-frame"><img src="./assets/modeling/gold-cube-earrings.jpg" alt="Profile portrait wearing stacked gold cube earrings against a warm neutral backdrop" loading="lazy" /></div>
+              <div class="kui-media-frame"><img src="./assets/modeling/gold-cube-earrings.jpg" alt="Profile portrait wearing stacked gold cube earrings against a warm neutral backdrop" loading="lazy" /></div>
               <figcaption>data-kui="blur-up 1600ms target:img"</figcaption>
             </figure>
           </div>
@@ -449,11 +443,11 @@
           </div>
           <div class="demo-grid">
             <figure class="demo-card" data-kui="ken-burns 8000ms repeat:infinite yoyo:true scale:1.3 target:img" data-show-code>
-              <div class="pic-frame"><img src="./assets/modeling/modeling_14.jpg" alt="Beauty portrait with a yellow bob wig, yellow eyeshadow, and freckles against a yellow backdrop" loading="lazy" /></div>
+              <div class="kui-media-frame"><img src="./assets/modeling/modeling_14.jpg" alt="Beauty portrait with a yellow bob wig, yellow eyeshadow, and freckles against a yellow backdrop" loading="lazy" /></div>
               <figcaption>data-kui="ken-burns 8000ms repeat:infinite yoyo:true scale:1.3 target:img"</figcaption>
             </figure>
             <figure class="demo-card" data-kui="ken-burns-out 8000ms repeat:infinite yoyo:true scale:1.3 target:img" data-show-code>
-              <div class="pic-frame"><img src="./assets/modeling/modeling_15.jpg" alt="Glossy red paint mask over the eyes, black lips, black gloves against red" loading="lazy" /></div>
+              <div class="kui-media-frame"><img src="./assets/modeling/modeling_15.jpg" alt="Glossy red paint mask over the eyes, black lips, black gloves against red" loading="lazy" /></div>
               <figcaption>data-kui="ken-burns-out 8000ms repeat:infinite yoyo:true scale:1.3 target:img"</figcaption>
             </figure>
           </div>
@@ -463,7 +457,7 @@
           <p class="matrix-group-label">Parallax frame — 1</p>
           <div class="demo-grid">
             <figure class="demo-card" data-kui="image-parallax-frame distance:70px timeline:view target:img" data-show-code>
-              <div class="pic-frame parallax-frame"><img src="./assets/modeling/modeling_13.jpg" alt="Side profile portrait in yellow duotone, checkered turtleneck sweater" loading="lazy" /></div>
+              <div class="kui-media-frame"><img src="./assets/modeling/modeling_13.jpg" alt="Side profile portrait in yellow duotone, checkered turtleneck sweater" loading="lazy" /></div>
               <figcaption>data-kui="image-parallax-frame distance:70px timeline:view target:img"</figcaption>
             </figure>
           </div>

@@ -2,6 +2,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { createParams, readEffectParams } from '../src/core/js-params.js'
 import { createStyleLedger } from '../src/core/owned-styles.js'
+import { parse } from '../src/core/parse.js'
 import type { PrepareContext } from '../src/core/effect-context.js'
 import {
   applySlatTimingVars,
@@ -22,6 +23,57 @@ function fakeCtx(el: Element, win: Window & typeof globalThis = window): Prepare
 }
 
 const registry = catalogRegistry()
+
+describe('framed parallax setup', () => {
+  const primitive = registry.resolve('image-parallax-frame')!.primitive
+  const prepare = primitive.variantFor!(parse('image-parallax-frame').specs[0]!, vi.fn()).prepare!
+
+  it('derives slack from the live image height and disconnects its resize watcher', () => {
+    const frame = document.createElement('div')
+    frame.style.overflowY = 'clip'
+    const img = frame.appendChild(document.createElement('img'))
+    const ctx = fakeCtx(img)
+    const set = vi.spyOn(ctx.style, 'set')
+    let height = 0
+    Object.defineProperty(img, 'offsetHeight', { get: () => height })
+
+    const instance = prepare(img, createParams({ distance: '24px' }), ctx)
+    expect(set).not.toHaveBeenCalled()
+    height = 200
+    window.dispatchEvent(new Event('resize'))
+    expect(set).toHaveBeenLastCalledWith('scale', expect.stringContaining('max(24px,'))
+
+    img.style.setProperty('--kui-distance', '-25%')
+    height = 300
+    window.dispatchEvent(new Event('resize'))
+    expect(set).toHaveBeenLastCalledWith('scale', expect.stringContaining('max(-75px,'))
+
+    img.style.setProperty('--kui-distance', '0')
+    window.dispatchEvent(new Event('resize'))
+    expect(set).toHaveBeenLastCalledWith('scale', 'none')
+    instance.destroy()
+    set.mockClear()
+    window.dispatchEvent(new Event('resize'))
+    expect(set).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    { tag: 'div' }, { detached: true }, { extraChild: true }, { overflow: 'hidden' },
+    { position: 'absolute' }, { position: 'fixed' }, { reducedMotion: true },
+  ])('keeps other media layouts intact (%j)', (options) => {
+    const frame = document.createElement('div')
+    frame.style.overflowY = options.overflow ?? 'clip'
+    const media = document.createElement(options.tag ?? 'img')
+    media.style.position = options.position ?? 'static'
+    if (!options.detached) frame.append(media)
+    if (options.extraChild) frame.append(document.createElement('span'))
+    const ctx = { ...fakeCtx(media), reducedMotion: options.reducedMotion ?? false }
+    const set = vi.spyOn(ctx.style, 'set')
+    Object.defineProperty(media, 'offsetHeight', { value: 200 })
+    prepare(media, createParams({ distance: '24px' }), ctx).destroy()
+    expect(set).not.toHaveBeenCalled()
+  })
+})
 
 describe('slatOrder', () => {
   it('is always 0 for a single slat', () => {
