@@ -27,6 +27,18 @@ it('marks only opted-in faces, suppresses double perspective and restores attrib
   expect(node.style.position).toBe('static')
 })
 
+it('cube accepts image faces', () => {
+  const images = '<img alt="">'.repeat(6)
+  const animator = build(`<div data-kui="cube-rotate parts:cube">${images}</div>`)
+  const node = el()
+  const faces = [...node.children]
+  animator.start()
+  expect([...node.children]).toEqual(faces)
+  expect(faces.map((face) => face.getAttribute('data-kui-cube-face'))).toEqual(['front', 'back', 'right', 'left', 'top', 'bottom'])
+  animator.destroy()
+  expect(faces.every((face) => !face.hasAttribute('data-kui-cube-face'))).toBe(true)
+})
+
 it('preserves plain cube rotation, target relocation and independent opacity composition', () => {
   const registry = catalogRegistry()
   for (const source of ['cube-rotate', 'cube-rotate target:.cube', 'cube-rotate, tween opacity:0.5']) {

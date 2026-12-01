@@ -69,6 +69,14 @@ describe('3D flip keyframes carry their own perspective', () => {
       expect(bodies[0]).toContain(`transform: ${transform};`)
     }
   })
+  it('fits direct image faces to the cube without stretching the image', () => {
+    const bodies = ruleBodies(CSS, '[data-kui-cube] > img[data-kui-cube-face]')
+    expect(bodies).toHaveLength(1)
+    expect(bodies[0]).toContain('box-sizing: border-box;')
+    expect(bodies[0]).toContain('width: 100%;')
+    expect(bodies[0]).toContain('height: 100%;')
+    expect(bodies[0]).toContain('object-fit: cover;')
+  })
   it('projects both ends of the opt-in tumble and limits reduced-motion cubes to one shortened turn', () => {
     const body = keyframeBody(CSS, 'kui-cube-tumble')
     expect(body.match(/perspective\(/g)).toHaveLength(2)

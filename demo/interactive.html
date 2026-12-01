@@ -388,7 +388,7 @@
   /* book-page-turn hinges on the left edge and lands to its left, so the spine sits mid-stage. */
   .three-pic[data-kui^="book-page-turn"] { width: min(280px, 52%); translate: 50% 0; }
   .three-cube { --kui-cube-size: clamp(150px, 16vw, 220px); width: var(--kui-cube-size); height: var(--kui-cube-size); }
-  .three-cube > div { background-size: cover; background-position: top; border: 1px solid var(--border); }
+  .three-cube > img { object-position: top; border: 1px solid var(--border); }
   .motion-pause { display: inline-flex; align-items: center; gap: 0.45rem; }
   .matrix-group-controls .motion-pause[aria-pressed='true'] { background: var(--fg); color: var(--bg); border-color: var(--fg); }
   .switch-line { overflow-wrap: anywhere; }
@@ -1124,12 +1124,12 @@
             <figure class="gesture-arena" data-show-code>
               <div class="gesture-stage three-stage" data-kui="pause-scope pause:#cube-pause">
                 <div class="three-cube" id="three-cube" data-kui="cube-rotate parts:cube tumble:true 8s ease:linear repeat:infinite" role="img" aria-label="A cube of six portraits, tumbling">
-                  <div style="background-image:url(./assets/silver-glitter.jpg)"></div>
-                  <div style="background-image:url(./assets/futurism/asian-red-visor.jpg)"></div>
-                  <div style="background-image:url(./assets/futurism/sunny-visor.jpg)"></div>
-                  <div style="background-image:url(./assets/pink-mc.jpg)"></div>
-                  <div style="background-image:url(./assets/white-shades.jpg)"></div>
-                  <div style="background-image:url(./assets/futurism/black-futurism.jpg)"></div>
+                  <img src="./assets/silver-glitter.jpg" alt="" />
+                  <img src="./assets/futurism/asian-red-visor.jpg" alt="" />
+                  <img src="./assets/futurism/sunny-visor.jpg" alt="" />
+                  <img src="./assets/pink-mc.jpg" alt="" />
+                  <img src="./assets/white-shades.jpg" alt="" />
+                  <img src="./assets/futurism/black-futurism.jpg" alt="" />
                 </div>
               </div>
               <figcaption class="switch-line">data-kui="cube-rotate parts:cube tumble:true"</figcaption>
