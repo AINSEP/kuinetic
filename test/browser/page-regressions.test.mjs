@@ -193,22 +193,28 @@ async function checkFormAnimations(page, label, check) {
 
   const email = page.locator('#join-email')
   const tick = page.locator('#join-email-tick')
-  const waitForTick = (offset) => page.waitForFunction(
-    (value) => Number.parseFloat(getComputedStyle(document.querySelector('#join-email-tick')).strokeDashoffset) === value,
-    offset,
+  // The stroke can reach its endpoint before the animator settles. Correcting while the tick
+  // is still reversing turns that run around without emitting another kui:start.
+  const waitForTick = (offset, state) => page.waitForFunction(
+    ({ offset, state }) => {
+      const path = document.querySelector('#join-email-tick')
+      return path.getAttribute('data-kui-state') === state &&
+        Number.parseFloat(getComputedStyle(path).strokeDashoffset) === offset
+    },
+    { offset, state },
   )
   await email.fill('first@example.com')
-  await waitForTick(0)
+  await waitForTick(0, 'finished')
   await email.fill('second@example.com')
   await email.blur()
   const first = await tick.getAttribute('data-starts')
   await email.fill('invalid')
-  await waitForTick(24)
+  await waitForTick(24, 'ready')
   await email.fill('third@example.com')
-  await waitForTick(0)
+  await waitForTick(0, 'finished')
   const afterEdit = await tick.getAttribute('data-starts')
   await form.evaluate((el) => el.reset())
-  await waitForTick(24)
+  await waitForTick(24, 'ready')
   check(`${label}: valid check plays once and clears on edit or reset`,
     first === '1' && afterEdit === '2', `starts before invalid edit=${first}, after correction=${afterEdit}`)
 }
