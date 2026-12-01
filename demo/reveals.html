@@ -107,10 +107,7 @@
   .open-panel { width: min(100%, 36rem); }
   .open-pics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.5rem; }
 
-  .scene-stage > .scene { display: none; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.5rem; padding: 0.5rem; }
-  .scene-stage[data-scene='one'] > .scene-one,
-  .scene-stage[data-scene='two'] > .scene-two,
-  .scene-stage[data-scene='three'] > .scene-three { display: grid; }
+  .scene-stage > .scene:not([hidden]) { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.5rem; padding: 0.5rem; }
 
   /* Offset 0: the image is meant to end up filling the screen, and the page header hides on scroll. */
   .grow-pin { --kui-pin-offset: 0px; height: 100svh; width: 100vw; margin-top: 1.5rem; margin-inline: calc(50% - 50vw); overflow: clip; background: var(--accent-ink); }
@@ -483,27 +480,27 @@
         </div>
         <div id="pixel-demo">
           <div class="pill-row">
-            <button type="button" aria-controls="pixel-stage" data-kui='curtain attribute:data-scene value:next values:"one two three" cover:pixels reveal:pixels scope:true'>Next scene</button>
+            <button type="button" aria-controls="pixel-stage" data-kui='curtain attribute:data-scene value:next values:"one two three" scenes:.scene cover:pixels reveal:pixels scope:true'>Next scene</button>
           </div>
           <figure class="demo-card switch-card">
             <div class="scene-stage" id="pixel-stage" data-scene="one">
-              <div class="scene scene-one">
+              <div class="scene">
                 <img src="./assets/modeling/modeling_09.jpg" alt="Side-profile portrait in red-toned light, red headphones and a swept-up updo" />
                 <img src="./assets/modeling/yellow-paint-blue-bob.jpg" alt="Beauty portrait against a yellow backdrop, a blue bob and a yellow paint patch across one eye" />
                 <img src="./assets/modeling/lilac-turban.jpg" alt="Profile portrait in a sculpted lilac wrapped turban and matching fringed knit" />
               </div>
-              <div class="scene scene-two">
+              <div class="scene" hidden>
                 <img src="./assets/modeling/modeling_16.jpg" alt="Portrait in an emerald blazer and afro, dramatic window-shadow lighting against green" />
                 <img src="./assets/modeling/cobalt-profile.jpg" alt="Sculptural profile lit in cobalt blue, wearing clear-framed glasses, on a lilac backdrop" />
                 <img src="./assets/modeling/modeling_12.jpg" alt="Bold black and yellow face paint with cat-eye glasses, red lips" />
               </div>
-              <div class="scene scene-three">
+              <div class="scene" hidden>
                 <img src="./assets/modeling/teal-sculpted-hat.jpg" alt="Monochrome teal portrait in a curved sculptural hat" />
                 <img src="./assets/modeling/modeling_20.jpg" alt="Close-up portrait rendered in glossy magenta, dramatic reflective lighting" />
                 <img src="./assets/modeling/modeling_21.jpg" alt="Side profile beauty portrait lit in magenta, glossy pink jacket and diamond earring" />
               </div>
             </div>
-            <figcaption>curtain cover:pixels reveal:pixels scope:true</figcaption>
+            <figcaption>curtain scenes:.scene cover:pixels reveal:pixels scope:true</figcaption>
           </figure>
         </div>
       </section>

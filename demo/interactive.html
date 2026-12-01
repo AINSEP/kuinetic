@@ -489,10 +489,7 @@
   /* ---------- page-specific: page transitions ---------- */
   .mini-stage { padding: clamp(1rem, 3vw, 2rem); }
   .mini-page { width: min(640px, 100%); overflow: clip; border-radius: 10px; border: 1px solid var(--border); background: var(--bg); box-shadow: var(--shadow-float); }
-  .mini-page > .mini-scene { display: none; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); align-items: end; }
-  .mini-page[data-scene='one'] > .scene-one,
-  .mini-page[data-scene='two'] > .scene-two,
-  .mini-page[data-scene='three'] > .scene-three { display: grid; }
+  .mini-page > .mini-scene:not([hidden]) { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); align-items: end; }
   .mini-scene img { display: block; width: 100%; aspect-ratio: 4 / 5; object-fit: cover; object-position: top; }
   .mini-scene h3 { margin: 0; padding: 1rem; font-size: clamp(1.15rem, 1rem + 1.5vw, 2.1rem); line-height: 1.05; letter-spacing: -0.03em; overflow-wrap: anywhere; }
   .morph-stage { width: min(640px, 100%); height: clamp(300px, 40vw, 460px); display: grid; align-items: center; }
@@ -1335,7 +1332,7 @@
         <div class="matrix-group" id="page-group">
           <p class="matrix-group-label">page-fade · page-slide · curtain-wipe</p>
           <div class="matrix-group-controls">
-            <div style="display: contents" data-kui="curtain 0ms controls:#mini-page attribute:data-scene value:next values:'one two three', switcher stage:#mini-page print:#page-line">
+            <div style="display: contents" data-kui="curtain 0ms controls:#mini-page attribute:data-scene value:next values:'one two three' scenes:.mini-scene, switcher stage:#mini-page print:#page-line">
               <button type="button" value="page-fade 800ms on:enter">page-fade</button>
               <button type="button" value="page-slide 800ms on:enter">page-slide</button>
               <button type="button" value="curtain-wipe 900ms on:enter">curtain-wipe</button>
@@ -1345,15 +1342,15 @@
           <figure class="gesture-arena is-flush">
             <div class="gesture-stage mini-stage">
               <div class="mini-page" id="mini-page" data-scene="one" data-kui="page-fade 800ms on:enter">
-                <article class="mini-scene scene-one">
+                <article class="mini-scene">
                   <img src="./assets/futurism/asian-white-visor.jpg" alt="Face under a white visor and helmet with a pink glow, white hair and a quilted high collar" loading="lazy" />
                   <h3>White visor</h3>
                 </article>
-                <article class="mini-scene scene-two">
+                <article class="mini-scene" hidden>
                   <img src="./assets/futurism/red-fashion.jpg" alt="Face under a glossy crimson visor helmet with ringed earrings and a lip spike" loading="lazy" />
                   <h3>Crimson visor</h3>
                 </article>
-                <article class="mini-scene scene-three">
+                <article class="mini-scene" hidden>
                   <img src="./assets/futurism/futuristic_visor_hud.jpg" alt="Astronaut helmet with a glowing cyan HUD visor against warm night lights" loading="lazy" />
                   <h3>Cyan HUD</h3>
                 </article>
