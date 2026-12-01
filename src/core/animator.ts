@@ -910,6 +910,7 @@ export class Animator {
   private installMatch(match: Element, writes: GroupWrites, context: GroupInstall): void {
     const { target, stylePlan, hasCssAnimation } = writes
     const { state, ledgers } = context
+    const firstInstance = state.instances.length
     const matchLedger = ledgers.style(match)
     const matchAttributes = ledgers.attributes(match)
     for (const [property, value] of Object.entries(stylePlan.properties)) {
@@ -937,18 +938,19 @@ export class Animator {
           restart ? 'restart' : scrubbed, target.plan.repeatDelays),
       )
     }
-    state.instances.push(
-      ...this.jsEffectPreparer.prepare({
-        timeline: context.config.timeline,
-        targetHost: state.host,
-        el: match,
-        plan: target.plan,
-        signal: context.signal,
-        ledger: matchLedger,
-        cancel: () => this.cancel(match),
-        replay: (stage, declaration) => this.replay(stage, declaration),
-      }),
-    )
+    const jsInstances = this.jsEffectPreparer.prepare({
+      timeline: context.config.timeline,
+      targetHost: state.host,
+      el: match,
+      plan: target.plan,
+      signal: context.signal,
+      ledger: matchLedger,
+      cancel: () => this.cancel(match),
+      replay: (stage, declaration) => this.replay(stage, declaration),
+    })
+    // Setup can make the element renderable before CSS looks up its animation handles.
+    state.instances.splice(firstInstance, 0, ...jsInstances.filter((instance) => instance.setupOnly))
+    state.instances.push(...jsInstances.filter((instance) => !instance.setupOnly))
   }
 
   /**

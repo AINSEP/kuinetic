@@ -1,4 +1,4 @@
-import { CHANNEL, SUBTREE_CHANNEL } from '../../core/types.js'
+import { CHANNEL, SUBTREE_CHANNEL, inertInstance } from '../../core/types.js'
 import type { Preset, Primitive } from '../../core/types.js'
 import { timingProperty, type Registry } from '../../core/registry.js'
 import { cssEasingValue } from '../../core/easing.js'
@@ -216,6 +216,33 @@ const prepareFeedbackOrigin = (kind: 'ripple' | 'confetti-burst'): NonNullable<P
   }
 }
 
+const prepareSkeletonSwap: NonNullable<Primitive['prepare']> = (el, params, ctx) => {
+  const selector = params.text('placeholder')
+  if (!selector) return inertInstance()
+  const placeholders = Array.from(el.parentNode?.children ?? [])
+    .filter((sibling) => sibling !== el && sibling.matches(selector))
+    .map(createAttributeLedger)
+  if (!placeholders.length) return inertInstance()
+
+  const hidden = 'hidden'
+  const content = createAttributeLedger(el)
+  content.set(hidden, '')
+  const show = (): void => {
+    for (const placeholder of placeholders) placeholder.set(hidden, '')
+    content.remove(hidden)
+    ctx.invalidate()
+  }
+  if (ctx.reducedMotion) show()
+  return {
+    ...inertInstance(() => {
+      for (const placeholder of placeholders) placeholder.restore()
+      content.restore()
+    }),
+    setupOnly: true,
+    activate: show,
+  }
+}
+
 /**
  * Feedback & status effects (catalog section K). Loading indicators default to `load` and
  * `reducedMotion: 'disable'` — an infinite loop shortened to 1ms strobes rather than stopping,
@@ -231,9 +258,13 @@ export const FEEDBACK_PRIMITIVES: Primitive[] = [
     reducedMotion: 'disable',
     perfClass: 'continuous',
   }),
-  cssPrimitive('feedback-fade', [CHANNEL.opacity], {
-    defaultActivation: 'manual',
-  }),
+  {
+    ...cssPrimitive('feedback-fade', [CHANNEL.opacity], {
+      parameters: { placeholder: { type: 'text', default: '', cssProperty: '' } },
+      defaultActivation: 'manual',
+    }),
+    variantFor: (spec) => spec.params.placeholder ? { prepare: prepareSkeletonSwap, channels: ['discrete'] } : {},
+  },
   // `'discrete'` alongside `rotate`: `spinner`/`spinner-ring`'s unconditional rule also pins
   // `display: inline-block` so the ring sizes to its own box instead of running full-width as a
   // bare `<div>` would. Unrelated to `catalog/discrete.ts`'s show/hide use of the same channel —

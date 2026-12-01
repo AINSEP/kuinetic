@@ -158,3 +158,75 @@ it('installs c34’s ripple layer up front and moves the same node for corner an
     animator.destroy()
   }
 })
+
+const skeleton = `
+  <div>
+    <div id="placeholder" class="skeleton"></div>
+    <div id="authored-hidden" class="skeleton" hidden="until-found"></div>
+    <div><span id="nested" class="skeleton"></span></div>
+    <p class="skeleton" hidden data-kui="skeleton-to-content placeholder:.skeleton on:click via:#load">Loaded</p>
+    <button id="load">Load</button>
+  </div>
+  <div id="unrelated" class="skeleton"></div>
+`
+
+it('skeleton swaps and restores its siblings', async () => {
+  const animator = build(skeleton).start()
+  try {
+    const content = el()
+    const trigger = document.querySelector<HTMLButtonElement>('#load')!
+    const placeholder = document.querySelector<HTMLElement>('#placeholder')!
+    const authoredHidden = document.querySelector<HTMLElement>('#authored-hidden')!
+    const hiddenAtFadeStart: boolean[] = []
+    Object.defineProperty(content, 'getAnimations', {
+      value: () => {
+        hiddenAtFadeStart.push(content.hidden)
+        return []
+      },
+    })
+
+    expect(content.hidden).toBe(true)
+    expect(placeholder.hidden).toBe(false)
+    const finished = new Promise<void>((resolve) => {
+      content.addEventListener('kui:finish', () => resolve(), { once: true })
+    })
+    trigger.click()
+    expect(hiddenAtFadeStart).toEqual([false])
+    expect(content.hidden).toBe(false)
+    expect(placeholder.hidden).toBe(true)
+    expect(document.querySelector('#nested')!.hasAttribute('hidden')).toBe(false)
+    expect(document.querySelector('#unrelated')!.hasAttribute('hidden')).toBe(false)
+    await finished
+
+    trigger.click()
+    expect(hiddenAtFadeStart).toEqual([false, false])
+    expect(content.hidden).toBe(false)
+    expect(placeholder.hidden).toBe(true)
+    animator.reset(content)
+    expect(content.hidden).toBe(true)
+    expect(placeholder.hidden).toBe(false)
+    expect(authoredHidden.getAttribute('hidden')).toBe('until-found')
+  } finally {
+    animator.destroy()
+  }
+})
+
+it('completes the skeleton swap under reduced motion and restores the markup on destroy', () => {
+  document.body.innerHTML = skeleton
+  const animator = new Animator({
+    root: document.body,
+    capabilities: { ...CAPS, reducedMotion: true },
+    registry: catalogRegistry(),
+    scheduler: idleScheduler,
+  }).start()
+  const content = el()
+  const placeholder = document.querySelector<HTMLElement>('#placeholder')!
+  try {
+    expect(content.hidden).toBe(false)
+    expect(placeholder.hidden).toBe(true)
+  } finally {
+    animator.destroy()
+  }
+  expect(content.hidden).toBe(true)
+  expect(placeholder.hidden).toBe(false)
+})

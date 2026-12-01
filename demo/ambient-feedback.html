@@ -169,9 +169,7 @@
   /* --- skeleton --- */
   .skeleton-block { width: 100%; height: 14px; border-radius: 6px; }
   .skeleton-block + .skeleton-block { margin-top: 0.5rem; }
-  .skeleton-content { width: 100%; display: none; color: var(--fg); font-size: 0.85rem; }
-  .skeleton-content.visible { display: block; }
-  .skeleton-content.visible ~ .skeleton-block { display: none; }
+  .skeleton-content { width: 100%; color: var(--fg); font-size: 0.85rem; }
 
   /* --- progress track --- */
   .progress-track { width: 100%; height: 6px; border-radius: 999px; background: var(--border); overflow: hidden; }
@@ -482,15 +480,15 @@
             <figure class="demo-card tone-b" data-show-code>
               <div class="feedback-body">
                 <div class="feedback-stage" style="flex-direction: column; align-items: stretch; gap: 0.5rem">
-                  <div class="skeleton-block" id="sk-placeholder-1" style="width: 100%; background: var(--border)"></div>
-                  <div class="skeleton-block" id="sk-placeholder-2" style="width: 70%; background: var(--border)"></div>
-                  <p class="skeleton-content" id="sk-content" data-kui="skeleton-to-content on:manual">
+                  <div class="skeleton-block" style="width: 100%; background: var(--border)"></div>
+                  <div class="skeleton-block" style="width: 70%; background: var(--border)"></div>
+                  <p class="skeleton-content" hidden data-kui="skeleton-to-content placeholder:.skeleton-block on:click via:#btn-skeleton-load">
                     Loaded.
                   </p>
                   <button type="button" class="btn btn-ghost" id="btn-skeleton-load" style="align-self:flex-start; padding:0.5rem 0.9rem; font-size:0.8rem;">Load content</button>
                 </div>
               </div>
-              <figcaption>data-kui="skeleton-to-content"</figcaption>
+              <figcaption>data-kui="skeleton-to-content placeholder:.skeleton-block on:click via:#btn-skeleton-load"</figcaption>
             </figure>
 
             <figure class="demo-card tone-a" data-show-code>
@@ -848,14 +846,6 @@
 
       whenReady(function () {
         var kui = window.__kui
-
-        on('btn-skeleton-load', 'click', function () {
-          document.getElementById('sk-placeholder-1').style.display = 'none'
-          document.getElementById('sk-placeholder-2').style.display = 'none'
-          var content = document.getElementById('sk-content')
-          content.classList.add('visible')
-          kui.play(content, 'skeleton-to-content')
-        })
 
         on('btn-toast-in', 'click', function () {
           kui.play('#toast-demo', 'toast-slide-in')
