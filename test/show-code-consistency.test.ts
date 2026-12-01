@@ -33,8 +33,8 @@ const SRC_DIR = `${process.cwd()}/src`
 const SHOW_CODE = readFileSync(`${DEMO_DIR}/show-code.js`, 'utf8')
 
 /**
- * Classes `prettyPrint` refuses to descend into, plus the attribute marking a hand-authored opener.
- * Mirrored from `demo/show-code.js`'s `isChrome`: all three are that tool's own wiring, so a class
+ * Classes and attributes `prettyPrint` refuses to descend into.
+ * Mirrored from `demo/show-code.js`'s `isChrome`: they are that tool's own wiring, so a class
  * token inside one of them is not part of the demo and can never be marked.
  */
 const SKIPPED_CLASSES = ['kui-show-code-toggle', 'kui-contract']
@@ -74,7 +74,7 @@ function printedElements(root: Element): Element[] {
   const out = [root]
   for (const child of root.children) {
     if (SKIPPED_CLASSES.some((name) => child.classList.contains(name))) continue
-    if (child.hasAttribute('data-show-code-target')) continue
+    if (child.hasAttribute('data-show-code-target') || child.hasAttribute('data-show-code-caption')) continue
     out.push(...printedElements(child))
   }
   return out
@@ -188,12 +188,11 @@ function tick(): Promise<void> {
 }
 
 /**
- * Load `bodyHtml` as the document, run the real `demo/show-code.js` against it, and hand the script
- * the same bytes as its "pristine" fetch — the invariant the real fetch relies on too.
+ * Run the real `demo/show-code.js` against the live document and its fetched source.
  */
-async function mountShowCode(bodyHtml: string): Promise<void> {
+async function mountShowCode(bodyHtml: string, sourceHtml = bodyHtml): Promise<void> {
   document.body.innerHTML = bodyHtml
-  const page = `<!doctype html><html><body>${bodyHtml}</body></html>`
+  const page = `<!doctype html><html><body>${sourceHtml}</body></html>`
   globalThis.fetch = (() =>
     Promise.resolve({ ok: true, text: () => Promise.resolve(page) })) as unknown as typeof fetch
   // `demo/show-code.js` is a classic script with no exports — an IIFE that wires itself to the
@@ -485,6 +484,68 @@ function uninstallRuntime(): void {
   delete win.kuineticNotes
   delete win.__kui
 }
+
+describe('show-code captions', () => {
+  beforeEach(() => installRuntime({ notes: true }))
+  afterEach(uninstallRuntime)
+
+  it('generates a labeled caption from pristine markup', async () => {
+    const source = `
+      <figure data-show-code="Bounce in">
+        <div data-kui="fade-up 1800ms"><img data-kui="tween color:'&lt;em&gt;'" alt="Example"></div>
+      </figure>
+      <div data-show-code="auto"><span data-kui="lift"></span></div>
+    `
+    await mountShowCode(source.replace('fade-up 1800ms', 'fade-down 500ms'), source)
+    const caption = document.querySelector('figure > figcaption')!
+    expect(caption.querySelector('.what')?.textContent).toBe('Bounce in')
+    expect([...caption.querySelectorAll('code')].map((el) => el.textContent)).toEqual([
+      'data-kui="fade-up 1800ms"',
+      `data-kui="tween color:'<em>'"`,
+    ])
+    expect(caption.querySelector('em')).toBeNull()
+    const codeOnly = document.querySelector('.demo-card-caption')!
+    expect(codeOnly.querySelector('.what')).toBeNull()
+    expect(codeOnly.querySelector('code')?.textContent).toBe('data-kui="lift"')
+  })
+
+  it('preserves explicit targets and live captions', async () => {
+    await mountShowCode(`
+      <div id="stage" data-kui="lift"></div>
+      <p class="kui-contract">
+        <code data-show-code-caption></code>
+        <button data-show-code-target="stage">Show code</button>
+      </p>
+      <figure data-show-code>
+        <div data-kui="fade-up"></div>
+        <figcaption><span id="live-caption">Choose a preset</span><button type="button">Next</button></figcaption>
+      </figure>
+    `)
+    expect(document.querySelector('.kui-contract code')?.textContent).toBe('data-kui="lift"')
+    expect(document.querySelector('#stage button')).toBeNull()
+    document.querySelector<HTMLElement>('[data-show-code-target="stage"]')!.click()
+    expect(printedText()).toContain('id="stage" data-kui="lift"')
+    const liveCaption = document.querySelector('#live-caption')!
+    liveCaption.textContent = 'Selected preset'
+    expect(liveCaption.parentElement?.textContent).toBe('Selected presetNextShow code')
+  })
+
+  it('keeps Apply on the intended element', async () => {
+    await mountShowCode(`
+      <figure data-show-code="Bounce in">
+        <div id="track" data-kui="fade-up"><img data-kui="lift" alt="Example"></div>
+      </figure>
+    `)
+    document.querySelector<HTMLElement>('figure > figcaption > .kui-show-code-toggle')!.click()
+    const input = document.querySelector<HTMLInputElement>('.kui-code-tryit-input')!
+    expect(input.value).toBe('fade-up')
+    input.value = 'fade-down'
+    document.querySelector<HTMLElement>('.kui-code-tryit-apply')!.click()
+    expect(document.querySelector('#track')?.getAttribute('data-kui')).toBe('fade-down')
+    expect(document.querySelector('#track img')?.getAttribute('data-kui')).toBe('lift')
+    expect(document.querySelector('figure')?.hasAttribute('data-kui')).toBe(false)
+  })
+})
 
 /** A step's own effect-arg rows — not the reserved-key rows nested in the same step block. */
 const ARG_ROWS = ':scope > .kui-args-list > .kui-args-param'

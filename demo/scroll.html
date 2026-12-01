@@ -1537,9 +1537,8 @@
         <div class="matrix-group">
           <p class="matrix-group-label">Same effects, different elements</p>
           <div class="demo-grid">
-            <figure class="demo-card" style="--ar: 808 / 632" data-kui="fade-up, blur-in timeline:view" data-show-code>
+            <figure class="demo-card" style="--ar: 808 / 632" data-kui="fade-up, blur-in timeline:view" data-show-code="auto">
               <img src="./assets/webdesign/neovision-digital-universe-hero.jpg" alt="The NeoVision homepage — a woman in profile wearing a white VR headset beside the headline New Digital Universe, with a 47.2% Reality stat and a client avatar row" loading="lazy" />
-              <figcaption>data-kui="fade-up, blur-in timeline:view"</figcaption>
             </figure>
             <!-- The one two-sided card in this grid. The front is still the parallax-scale
                  reference the group is making its point with; the back is the WoodNest capture
@@ -1580,17 +1579,14 @@
         <div class="matrix-group">
           <p class="matrix-group-label">Entrances on a view timeline</p>
           <div class="demo-grid">
-            <figure class="demo-card" style="--ar: 576 / 310" data-kui="fade-up timeline:view" data-show-code>
+            <figure class="demo-card" style="--ar: 576 / 310" data-kui="fade-up timeline:view" data-show-code="auto">
               <img src="./assets/webdesign/alien-2077-game-landing.jpg" alt="The Alien 2077 game landing page — a biomechanical creature crouched on rock behind an oversized 2077, with a vertical ALIEN wordmark and a pre-order QR code" loading="lazy" />
-              <figcaption>data-kui="fade-up timeline:view"</figcaption>
             </figure>
-            <figure class="demo-card" style="--ar: 1188 / 668" data-kui="fade-left timeline:view" data-show-code>
+            <figure class="demo-card" style="--ar: 1188 / 668" data-kui="fade-left timeline:view" data-show-code="auto">
               <img src="./assets/webdesign/black-panther-landing.jpg" alt="A Black Panther movie landing page — the masked character lit half gold and half violet, with a Buy Ticket button and a trailer thumbnail" loading="lazy" />
-              <figcaption>data-kui="fade-left timeline:view"</figcaption>
             </figure>
-            <figure class="demo-card" style="--ar: 692 / 400" data-kui="zoom-in timeline:view" data-show-code>
+            <figure class="demo-card" style="--ar: 692 / 400" data-kui="zoom-in timeline:view" data-show-code="auto">
               <img src="./assets/webdesign/hbo-got-hero.jpg" alt="The HBO Game of Thrones show page — Daenerys in close-up with a dragon on her shoulder beside the series title and a watch-trailer link" loading="lazy" />
-              <figcaption>data-kui="zoom-in timeline:view"</figcaption>
             </figure>
             <figure class="demo-card" style="--ar: 646 / 404" data-kui="bounce-in-up, rotate-in angle:180deg, blur-in timeline:view" data-show-code>
               <video data-kui="video" poster="./assets/webdesign/deadpool3-cinedaily-hero-poster.jpg" muted loop playsinline preload="none"
@@ -1614,13 +1610,11 @@
               </video>
               <figcaption>data-kui="reveal-once"</figcaption>
             </figure>
-            <figure class="demo-card" style="--ar: 736 / 505" data-kui="scroll-fade timeline:view" data-show-code>
+            <figure class="demo-card" style="--ar: 736 / 505" data-kui="scroll-fade timeline:view" data-show-code="auto">
               <img src="./assets/webdesign/modera-furniture-spatial-ui.jpg" alt="The MODERA furniture store as a spatial interface — a translucent glass shopping panel floating in a dark room above a low leather sofa, showing an armchair listing, a Great Value Deals card, and a team panel" loading="lazy" />
-              <figcaption>data-kui="scroll-fade timeline:view"</figcaption>
             </figure>
-            <figure class="demo-card" style="--ar: 650 / 412" data-kui="scroll-skew from:20deg to:0deg timeline:view" data-show-code>
+            <figure class="demo-card" style="--ar: 650 / 412" data-kui="scroll-skew from:20deg to:0deg timeline:view" data-show-code="auto">
               <img src="./assets/webdesign/costar-dune-house-dashboard.jpg" alt="The CoStar Group loan dashboard — frosted glass risk and LTV panels floating over a photo of the Dune Dweller House at desert dusk" loading="lazy" />
-              <figcaption>data-kui="scroll-skew from:20deg to:0deg timeline:view"</figcaption>
             </figure>
           </div>
         </div>
@@ -1751,7 +1745,7 @@
           <div class="pin-until-layout" id="pin-until-demo">
             <aside class="pin-until-aside" data-kui="pin-until offset-top:6rem above:lg">
               <p class="kicker">pin-until</p>
-              <p class="kui-contract"><code>data-kui="pin-until offset-top:6rem above:lg"</code><button type="button" class="kui-show-code-toggle" data-show-code-target="pin-until-demo">Show code</button></p>
+              <p class="kui-contract"><code data-show-code-caption></code><button type="button" class="kui-show-code-toggle" data-show-code-target="pin-until-demo">Show code</button></p>
             </aside>
             <div class="pin-until-content">
               <figure class="pin-until-block">
@@ -1778,7 +1772,7 @@
                `offset-top` now defaults to `var(--kui-pin-offset, 0px)`, and `demo/system.css`
                answers that token once for the whole showcase. So the contract below is still the
                one attribute, and it still clears the chrome. -->
-          <p class="kui-contract"><code>data-kui="pin-spacer distance:120vh"</code><button type="button" class="kui-show-code-toggle" data-show-code-target="pin-spacer-demo">Show code</button></p>
+          <p class="kui-contract"><code data-show-code-caption></code><button type="button" class="kui-show-code-toggle" data-show-code-target="pin-spacer-demo">Show code</button></p>
           <div class="pin-spacer-demo" id="pin-spacer-demo">
             <div class="pin-spacer-track">
               <div class="pin-spacer-card" data-kui="pin-spacer distance:120vh">
@@ -1830,7 +1824,7 @@
 
         <div class="matrix-group">
           <p class="matrix-group-label">Scrollytelling</p>
-          <p class="kui-contract"><code>data-kui="scrollytelling-step distance:200vh steps:4 target:'.story-lines &gt; li, .story-dots &gt; span'"</code><button type="button" class="kui-show-code-toggle" data-show-code-target="story-demo">Show code</button></p>
+          <p class="kui-contract"><code data-show-code-caption></code><button type="button" class="kui-show-code-toggle" data-show-code-target="story-demo">Show code</button></p>
           <!-- The copy is four stops through one real page and the frame shows the matching screen,
                so the words and the picture are never describing different things. The image is a
                single strip cut to exactly four equal panels — see `.story-frame` in the stylesheet
@@ -1856,7 +1850,7 @@
             </div>
           </div>
 
-          <p class="kui-contract" style="margin-top: 3rem"><code>data-kui="scroll-story"</code><button type="button" class="kui-show-code-toggle" data-show-code-target="scroll-story-demo">Show code</button></p>
+          <p class="kui-contract" style="margin-top: 3rem"><code data-show-code-caption></code><button type="button" class="kui-show-code-toggle" data-show-code-target="scroll-story-demo">Show code</button></p>
           <div class="story-pair" id="scroll-story-demo" data-kui="scroll-story" aria-label="Four site designs, one at a time">
             <div>
               <img src="./assets/webdesign/zrobim-bigtype-hero.jpg" alt="An agency site with a big-type hero" loading="lazy" />
@@ -1894,7 +1888,7 @@
             </div>
           </div>
 
-          <p class="kui-contract" style="margin-top: 3rem"><code>data-kui="step-progress steps:4 autoplay:2s hover:none pause:.step-pause"</code><button type="button" class="kui-show-code-toggle" data-show-code-target="step-demo">Show code</button></p>
+          <p class="kui-contract" style="margin-top: 3rem"><code data-show-code-caption></code><button type="button" class="kui-show-code-toggle" data-show-code-target="step-demo">Show code</button></p>
           <div class="step-tiles" id="step-demo" data-kui="step-progress steps:4 autoplay:2s hover:none pause:.step-pause">
             <img src="./assets/webdesign/abstract-dark-hero.jpg" alt="An abstract dark site hero" loading="lazy" />
             <img src="./assets/webdesign/hbo-got-hero.jpg" alt="A cinematic series site hero" loading="lazy" />
@@ -1918,7 +1912,7 @@
                and the library writes the pin, the clip, the row's layout and the scroll room
                itself. The modal marks the one class name that is left, because `target:` names it. -->
           <div class="track-stage" id="horizontal-track-demo" data-kui="horizontal-scroll distance:300vh target:.track">
-            <p class="kui-contract"><code>data-kui="horizontal-scroll distance:300vh target:.track"</code><button type="button" class="kui-show-code-toggle" data-show-code-target="horizontal-track-demo">Show code</button></p>
+            <p class="kui-contract"><code data-show-code-caption></code><button type="button" class="kui-show-code-toggle" data-show-code-target="horizontal-track-demo">Show code</button></p>
             <div class="track">
               <figure>
                 <img src="./assets/webdesign/eosai-dark-hero.jpg" alt="The EOSAI agency homepage — a dark cinematic hero reading &quot;Imagining beyond reality&quot; over a monolithic arch and ringed planet" loading="lazy" />
@@ -1980,7 +1974,7 @@
           <!-- Same `data-show-code-target` shape as the horizontal track, and for the same reason:
                the effect is on an image inside an `overflow: clip` sticky viewport, so an
                auto-mounted chip would be laid out inside the clip and never seen. -->
-          <p class="kui-contract"><code>data-kui="sequence-scrub target:'.scrub-viewport img' distance:220vh offset-top:var(--scrub-top)"</code><button type="button" class="kui-show-code-toggle" data-show-code-target="scrub-demo">Show code</button></p>
+          <p class="kui-contract"><code data-show-code-caption></code><button type="button" class="kui-show-code-toggle" data-show-code-target="scrub-demo">Show code</button></p>
           <!-- Five authored frames rather than one `<img>` whose `src` is rewritten from a
                `{i}` pattern. The pattern form fetched each frame at the moment scrolling
                reached it — measured on this page: zero frames present before the scrub, all
@@ -2009,7 +2003,7 @@
                it is not in the authored source this modal prints, so the note above says it in
                words instead, which is where a fact about an attribute that does not exist yet
                belongs. -->
-          <p class="kui-contract"><code>data-kui="scroll-spy sections:'.spy-section' target:'.spy-nav a'"</code><button type="button" class="kui-show-code-toggle" data-show-code-target="spy-demo">Show code</button></p>
+          <p class="kui-contract"><code data-show-code-caption></code><button type="button" class="kui-show-code-toggle" data-show-code-target="spy-demo">Show code</button></p>
           <div class="spy-layout" id="spy-demo" data-kui="scroll-spy sections:'.spy-section' target:'.spy-nav a'">
             <nav class="spy-nav" aria-label="Jump to product">
               <a id="spy-link-bottle" href="#spy-bottle">Botole</a>
@@ -2065,7 +2059,7 @@
                the media-scrub frames from further up the page, which is a deliberate second
                showing — the same picture under a JS scrub and under a pure-CSS snap is the
                cleanest way to see that the two mechanisms are unrelated. -->
-          <p class="kui-contract"><code>data-kui="scroll-snap-x target:figure"</code><button type="button" class="kui-show-code-toggle" data-show-code-target="snap-x-demo">Show code</button></p>
+          <p class="kui-contract"><code data-show-code-caption></code><button type="button" class="kui-show-code-toggle" data-show-code-target="snap-x-demo">Show code</button></p>
           <div class="snap-x-row" id="snap-x-demo" data-kui="scroll-snap-x target:figure">
             <figure>
               <video data-kui="video" poster="./assets/webdesign/deadpool3-cinedaily-hero-poster.jpg" muted loop playsinline preload="none"
@@ -2109,7 +2103,7 @@
             </figure>
           </div>
 
-          <p class="kui-contract"><code>data-kui="scroll-snap-y target:figure"</code><button type="button" class="kui-show-code-toggle" data-show-code-target="snap-y-demo">Show code</button></p>
+          <p class="kui-contract"><code data-show-code-caption></code><button type="button" class="kui-show-code-toggle" data-show-code-target="snap-y-demo">Show code</button></p>
           <div class="snap-y-panel" id="snap-y-demo" data-kui="scroll-snap-y target:figure">
             <figure>
               <img src="./assets/webdesign/scrub-daniel-lee.jpg" alt="The Daniel Lee mentorship site — a monochrome portrait beside the headline 9+ years of experience, with risk-management stats and 01/02/03 mentor tabs" loading="lazy" />
