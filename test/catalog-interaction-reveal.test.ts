@@ -85,6 +85,44 @@ describe('two-box registration', () => {
     }
   })
 
+  it('label swap taps on touch and keeps keyboard focus behavior', () => {
+    const el = document.createElement('button')
+    el.innerHTML = '<span data-kui-swap="from">Download</span><span data-kui-swap="to">Get the file</span>'
+    const tap = 'data-kui-label-swap-tap'
+    const click = (pointerType: string) =>
+      el.firstElementChild!.dispatchEvent(Object.assign(new MouseEvent('click', { bubbles: true }), { pointerType }))
+    const instance = registry().resolve('masked-label-swap')!.primitive.prepare!(el, createParams({}), fakeCtx(el))
+    document.body.append(el)
+    try {
+      instance.activate()
+      el.focus()
+      click('mouse')
+      expect(el.hasAttribute(tap)).toBe(false)
+
+      click('touch')
+      expect(el.getAttribute(tap)).toBe('shown')
+      click('touch')
+      expect(el.getAttribute(tap)).toBe('hidden')
+      expect(document.activeElement).toBe(el)
+
+      el.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }))
+      el.click()
+      expect(el.hasAttribute(tap)).toBe(false)
+      expect(document.activeElement).toBe(el)
+
+      click('touch')
+      el.dispatchEvent(Object.assign(new Event('pointermove'), { pointerType: 'mouse' }))
+      expect(el.hasAttribute(tap)).toBe(false)
+      click('touch')
+      instance.destroy()
+      click('touch')
+      expect(el.hasAttribute(tap)).toBe(false)
+    } finally {
+      instance.destroy()
+      el.remove()
+    }
+  })
+
   it('registers four names across two primitives', () => {
     expect(LABEL_SWAP_PRESETS.map((p) => p.name)).toEqual([
       'masked-label-swap',
@@ -186,6 +224,9 @@ describe('the delay is asymmetric, which is what makes an early leave cancel', (
   })
 
   it('spends the authored delay only in the state rules', () => {
+    expect(ruleBody("[data-kui-label-swap-tap='shown']")).toContain('--kui-label-swap-shown: 1')
+    expect(ruleBody("[data-kui-label-swap-tap='shown']")).toContain('var(--kui-label-swap-delay, 0ms)')
+    expect(ruleBody("[data-kui-label-swap-tap='hidden']")).toContain('--kui-label-swap-shown: 0')
     expect(ruleBody("[data-kui-fx~='hover-intent']:focus-visible")).toContain(
       'var(--kui-hover-intent-delay, 1000ms)',
     )

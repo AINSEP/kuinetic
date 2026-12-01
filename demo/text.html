@@ -172,8 +172,6 @@
     font-family: inherit; font-size: 1.85rem; font-weight: 800; line-height: 1.15; white-space: nowrap; max-width: none;
   }
   .swap-label:focus-visible { outline: 2px solid currentColor; outline-offset: 4px; }
-  /* A touch screen has no hover. The tap handler at the bottom of the page holds the swap instead. */
-  .swap-label[data-swapped] { --kui-label-swap-shown: 1; }
 
   .draw-line { display: block; width: 100%; margin-top: 0.15rem; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; }
   .curve-line { width: 100%; aspect-ratio: 400 / 130; overflow: hidden; font-size: 34px; font-weight: 600; }
@@ -525,13 +523,6 @@
   <script src="./kuinetic.js" fetchpriority="high" data-kui-manual></script>
   <script>
     window.__kui = kuinetic.kuinetic({ observe: true, reporter: kuinetic.consoleReporter() }).start()
-
-    ;(function () {
-      // A touch screen never hovers, so a tap holds the label swap until the next tap.
-      document.querySelectorAll('.swap-label').forEach(button => button.addEventListener('click', () => {
-        if (window.matchMedia('(hover: none)').matches) button.toggleAttribute('data-swapped')
-      }))
-    })()
   </script>
   <script src="./replay.js"></script>
   <script src="./show-code.js"></script>
