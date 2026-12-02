@@ -8,7 +8,7 @@ import type { Fx } from '../src/shared/fx.js'
 import { parse } from '../src/shared/parse.js'
 import { serializeSegment } from '../src/shared/attribute-value.js'
 import { readFileSync } from 'node:fs'
-import { fileURLToPath } from 'node:url'
+import { join } from 'node:path'
 import { catalogRegistry } from './support/registry.js'
 
 /** Each row: an object spelling and the string an author would write for it. */
@@ -60,7 +60,7 @@ describe('fx — string and object spellings mean the same thing', () => {
 
 describe('fx — generated parameter types', () => {
   it('commits the file the registry would generate', () => {
-    const committed = readFileSync(fileURLToPath(new URL('../src/shared/fx-params.generated.ts', import.meta.url)), 'utf8')
+    const committed = readFileSync(join(process.cwd(), 'src/shared/fx-params.generated.ts'), 'utf8')
     expect(renderEffectParamsMap(catalogRegistry())).toBe(committed)
   })
 })
