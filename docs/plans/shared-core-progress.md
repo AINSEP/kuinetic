@@ -32,4 +32,5 @@ PR #11's description carries the same log with CI run ids.
 | 17 | e984186 carousel loop/place/coast/stack -> shared/carousel | GitHub CI pending |
 
 Last finished: 17. In progress: 18. Next: 19 (then 20-57, skipping 53).
-Problems: none open. Token use so far: ~1.29M of the 5M cap (subagents).
+Problems: none open. Token use so far: ~1.29M of the 7M cap (subagents; owner raised it from 5M).
+Phase 2 (React Native) is cancelled for this session by the owner: no feat/native branch or PR. Stop after commit 57 with the final report.
