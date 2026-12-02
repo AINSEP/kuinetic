@@ -1,20 +1,35 @@
 # shared-core progress (coordinator log)
 
 Resume point for a restarted coordinator. Plan: `docs/plans/shared-core-0.5.0.md`.
+PR #11's description carries the same log with CI run ids.
 
 ## Method
-- Local test runs are blocked in the cloud session (CLAUDE.md hard rule, enforced by the permission
-  classifier). Builders run only build:dist, typecheck, lint, lint:deps, lint:dead and a parity
-  script (generate:css diff + compile fingerprint + stylesheet sha256 pins). GitHub CI on PR #11 is
-  the test runner. Each commit is pushed, then CI is checked; red runs get a fix commit.
+- One Sonnet subagent per commit, serially; the coordinator reviews the diff, runs the parity
+  script (generate:css diff, compile fingerprint, stylesheet sha256 pins), pushes, and checks
+  GitHub CI on PR #11.
+- Commits 7-17 were built without local test runs (the session's permission classifier enforced
+  CLAUDE.md's no-tests rule), so GitHub CI was the test runner and red runs got small fix commits.
+- From commit 18 on, the owner allowed tests in the cloud session: each subagent runs `npm run ci`
+  (full) before it commits; a red local CI gets a fresh fixer subagent before the push.
 
 ## Log
 | # | Hash | CI |
 |---|---|---|
-| fix | cbd8c1d fx.test reads generated file via cwd | red: coverage (shared/index.ts, motion/descriptors.ts) |
-| 7 | fee4c5e kuinetic/react | see ccdce8f |
-| fix | ccdce8f exclude type-only shared files from coverage | pending |
-| 8 | ef20788 shared/timing sequence + playback | pending |
+| fix | cbd8c1d fx.test reads generated file via cwd | red: coverage only, fixed by ccdce8f |
+| 7 | fee4c5e kuinetic/react | green (with ccdce8f) |
+| fix | ccdce8f exclude type-only shared files from coverage | green |
+| 8 | ef20788 shared/timing sequence + playback | red: one test expectation, fixed by b68258e |
+| 9 | dd4a710 fades, slides, reveal-once -> shared/motion/entrances | green (with b68258e) |
+| fix | b68258e shared-timing expects both warnings | green |
+| 10 | 2c4e036 zoom, rotate, character, flip -> shared/motion/{scale,rotation} | green |
+| 11 | 972d6bc loops, wipes, press -> shared/motion/{loops,reveals,press} | red: two test expectations, fixed by 656ab19 |
+| fix | 656ab19 loops test expectations | green |
+| 12 | 854ad2e tween model -> shared/tween | green |
+| 13 | 86deda9 path morph/fit/motion-path -> shared/path | green |
+| 14 | cut (plan) | - |
+| 15 | 5eee11e gesture + spring math -> shared/gesture, shared/spring | green |
+| 16 | 80001aa carousel indexing + slide/fade (limited, no native alias) | green |
+| 17 | e984186 carousel loop/place/coast/stack -> shared/carousel | GitHub CI pending |
 
-Last finished: 8. Next: 9.
-Problems: none open.
+Last finished: 17. In progress: 18. Next: 19 (then 20-57, skipping 53).
+Problems: none open. Token use so far: ~1.29M of the 5M cap (subagents).
