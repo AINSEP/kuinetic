@@ -1,6 +1,16 @@
 import { CHANNEL } from '../../core/types.js'
 import type { Preset, Primitive } from '../../core/types.js'
 import type { Registry } from '../../core/registry.js'
+import {
+  AMBIENT_FLOAT_DESCRIPTOR,
+  AMBIENT_ORBIT_DESCRIPTOR,
+  AMBIENT_TINT_DESCRIPTOR,
+  BOB,
+  FLOAT,
+  ORBIT,
+  WAVE_BLOB,
+} from '../../shared/motion/loops.js'
+import { presetFromDescriptor } from './descriptor-bindings.js'
 import { cssPrimitive } from './shared.js'
 
 // `--kui-ambient-c1`..`--kui-ambient-c4` are section J's shared palette, deliberately one namespace
@@ -22,33 +32,6 @@ const drift = {
   ease: { type: 'easing', default: 'ease-in-out', cssProperty: '--kui-ease' },
   from: { type: 'color', default: '', cssProperty: '--kui-ambient-c1' },
   to: { type: 'color', default: '', cssProperty: '--kui-ambient-c2' },
-} as const
-
-// Same drift, one colour slot. `scanline`, both grids, `starfield`, `spotlight-follow` and
-// `wave-blob` paint a single-colour pattern or wash — none of them reads a second stop.
-// (`noise-overlay` was a sixth until it was cut below; the reasoning is unchanged.) Sharing
-// `drift` meant `to:` validated cleanly and then did nothing at all on six of
-// the ten colour-taking names here; a separate schema turns that silence into an
-// unknown-parameter warning. Parameters are per-primitive, so a narrower schema means a second
-// primitive — hence `ambient-tint` rather than a per-preset schema override.
-const tint = {
-  duration: { type: 'time', default: '10s', cssProperty: '--kui-duration' },
-  ease: { type: 'easing', default: 'ease-in-out', cssProperty: '--kui-ease' },
-  from: { type: 'color', default: '', cssProperty: '--kui-ambient-c1' },
-} as const
-
-const float = {
-  duration: { type: 'time', default: '4s', cssProperty: '--kui-duration' },
-  ease: { type: 'easing', default: 'ease-in-out', cssProperty: '--kui-ease' },
-  distance: { type: 'length', default: '14px', cssProperty: '--kui-distance' },
-} as const
-
-const orbit = {
-  duration: { type: 'time', default: '3.5s', cssProperty: '--kui-duration' },
-  // `linear` by default, unlike every other ambient primitive: a continuous rotation that eases
-  // visibly stutters once per revolution, because the ease restarts at each iteration boundary.
-  ease: { type: 'easing', default: 'linear', cssProperty: '--kui-ease' },
-  angle: { type: 'angle', default: '360deg', cssProperty: '--kui-to-angle' },
 } as const
 
 const pulse = {
@@ -92,19 +75,19 @@ export const AMBIENT_PRIMITIVES: Primitive[] = [
     perfClass: 'continuous',
   }),
   cssPrimitive('ambient-tint', [CHANNEL.background], {
-    parameters: tint,
+    parameters: AMBIENT_TINT_DESCRIPTOR.parameters,
     defaultActivation: 'load',
     reducedMotion: 'disable',
     perfClass: 'continuous',
   }),
   cssPrimitive('ambient-float', [CHANNEL.translate], {
-    parameters: float,
+    parameters: AMBIENT_FLOAT_DESCRIPTOR.parameters,
     defaultActivation: 'load',
     reducedMotion: 'disable',
     perfClass: 'continuous',
   }),
   cssPrimitive('ambient-orbit', [CHANNEL.rotate], {
-    parameters: orbit,
+    parameters: AMBIENT_ORBIT_DESCRIPTOR.parameters,
     defaultActivation: 'load',
     reducedMotion: 'disable',
     perfClass: 'continuous',
@@ -174,26 +157,16 @@ export const AMBIENT_PRESETS: Preset[] = [
     keyframes: 'kui-spotlight-follow',
     params: { duration: '9s' },
   },
-  {
-    name: 'wave-blob',
-    phase: 'idle', primitive: 'ambient-tint',
-    keyframes: 'kui-wave-blob',
-    params: { duration: '12s' },
-  },
-  { name: 'float', phase: 'idle', primitive: 'ambient-float', keyframes: 'kui-float' },
-  {
-    name: 'bob',
-    phase: 'idle', primitive: 'ambient-float',
-    keyframes: 'kui-bob',
-    params: { duration: '2s', distance: '8px' },
-  },
+  presetFromDescriptor(WAVE_BLOB),
+  presetFromDescriptor(FLOAT),
+  presetFromDescriptor(BOB),
   {
     name: 'floating-shapes',
     phase: 'idle', primitive: 'ambient-float',
     keyframes: 'kui-floating-shapes',
     params: { duration: '6s', distance: '10px' },
   },
-  { name: 'orbit', phase: 'idle', primitive: 'ambient-orbit', keyframes: 'kui-orbit' },
+  presetFromDescriptor(ORBIT),
   { name: 'glow-pulse', phase: 'idle', primitive: 'ambient-pulse', keyframes: 'kui-glow-pulse' },
 ]
 

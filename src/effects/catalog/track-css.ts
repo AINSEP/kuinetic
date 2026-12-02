@@ -1,6 +1,8 @@
 import type { ParameterSchema } from '../../core/types.js'
 import type { TrackDescriptor, TrackSet, TrackStop, TrackValue } from '../../shared/motion/descriptors.js'
+import { LOOP_TRACK_SETS } from '../../shared/motion/loops.js'
 import { REVEAL_TRACKS, REVEAL_DESCRIPTOR } from '../../shared/motion/entrances.js'
+import { WIPE_TRACK_SETS } from '../../shared/motion/reveals.js'
 import { ROTATION_TRACK_SETS } from '../../shared/motion/rotation.js'
 import { SCALE_TRACK_SETS } from '../../shared/motion/scale.js'
 
@@ -38,8 +40,15 @@ function valueCss(value: TrackValue, parameters: ParameterSchema): string {
   return factors.length > 1 ? `calc(${factors.join(' * ')})` : gated
 }
 
+/** `from`/`to` verbatim; a percentage, or a list of them (one per line, as the stylesheets write it). */
+function selectorCss(at: TrackStop['at']): string {
+  if (typeof at === 'string') return at
+  if (typeof at === 'number') return `${at}%`
+  return at.map((percent) => `${percent}%`).join(',\n    ')
+}
+
 function stopCss(stop: TrackStop, parameters: ParameterSchema): string {
-  const selector = typeof stop.at === 'number' ? `${stop.at}%` : stop.at
+  const selector = selectorCss(stop.at)
   const lines = stop.declarations.map(
     ({ property, values }) => `      ${property}: ${values.map((value) => valueCss(value, parameters)).join(' ')};`,
   )
@@ -59,15 +68,49 @@ export function trackKeyframesCss(track: TrackDescriptor, parameters: ParameterS
 }
 
 /**
- * Every shared track whose CSS is generated, by keyframe ident, each rendered against the
- * parameters of the primitive that plays it. `scripts/generate-preset-css.mjs` splices these into
- * `entrance.css` at the position the hand-written block used to occupy.
+ * One track as the single-line `@keyframes` block `media.css` writes its wipes in:
+ * `@keyframes kui-wipe-up { from { clip-path: inset(100% 0 0); } to { clip-path: inset(0 0 0); } }`.
+ * Same stops and values as {@link trackKeyframesCss}; only the whitespace differs, and whitespace
+ * is part of the shipped bytes.
  */
-export function generatedKeyframeBlocks(): Record<string, string> {
-  const sets: readonly TrackSet[] = [{ primitive: REVEAL_DESCRIPTOR, tracks: REVEAL_TRACKS }, ...SCALE_TRACK_SETS, ...ROTATION_TRACK_SETS]
+export function trackKeyframesInlineCss(track: TrackDescriptor, parameters: ParameterSchema): string {
+  const stops = track.stops.map((stop) => {
+    const body = stop.declarations
+      .map(({ property, values }) => `${property}: ${values.map((value) => valueCss(value, parameters)).join(' ')};`)
+      .join(' ')
+    return `${selectorCss(stop.at)} { ${body} }`
+  })
+  return `  @keyframes ${track.id} { ${stops.join(' ')} }`
+}
+
+function blocksOf(sets: readonly TrackSet[], render: typeof trackKeyframesCss): Record<string, string> {
   return Object.fromEntries(
     sets.flatMap(({ primitive, tracks }) =>
-      tracks.map((track) => [track.id, trackKeyframesCss(track, primitive.parameters)] as const),
+      tracks.map((track) => [track.id, render(track, primitive.parameters)] as const),
     ),
   )
+}
+
+/**
+ * Every shared track whose CSS is generated into `entrance.css`, by keyframe ident, each rendered
+ * against the parameters of the primitive that plays it. `scripts/generate-preset-css.mjs`
+ * splices these into the stylesheet at the position the hand-written block used to occupy.
+ */
+export function generatedKeyframeBlocks(): Record<string, string> {
+  return blocksOf(
+    [{ primitive: REVEAL_DESCRIPTOR, tracks: REVEAL_TRACKS }, ...SCALE_TRACK_SETS, ...ROTATION_TRACK_SETS],
+    trackKeyframesCss,
+  )
+}
+
+/**
+ * Every stylesheet that holds generated keyframes, with the blocks to splice into it in place.
+ * Data, so a new target is one more row here and no change to the generator.
+ */
+export function generatedKeyframeTargets(): Array<{ file: string; blocks: Record<string, string> }> {
+  return [
+    { file: 'src/css/entrance.css', blocks: generatedKeyframeBlocks() },
+    { file: 'src/css/ambient.css', blocks: blocksOf(LOOP_TRACK_SETS, trackKeyframesCss) },
+    { file: 'src/css/media.css', blocks: blocksOf(WIPE_TRACK_SETS, trackKeyframesInlineCss) },
+  ]
 }

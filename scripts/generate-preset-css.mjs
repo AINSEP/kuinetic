@@ -32,12 +32,11 @@ const showcaseBundle = `${tmpDir}/showcase.mjs`
 const cloakBundle = `${tmpDir}/cloak-selectors.mjs`
 /**
  * Shared tracks rendered to CSS (`src/effects/catalog/track-css.ts`). Their blocks are spliced into
- * the hand-written stylesheet *in place* rather than emitted to a file of their own: a keyframe
- * block's position in `entrance.css` is part of the shipped bytes, and a generated block must
+ * the hand-written stylesheets *in place* rather than emitted to a file of their own: a keyframe
+ * block's position in `entrance.css`, `ambient.css` or `media.css` is part of the shipped bytes, and a generated block must
  * leave the stylesheet byte-identical to what was written by hand.
  */
 const trackBundle = `${tmpDir}/track-css.mjs`
-const entranceFile = `${root}src/css/entrance.css`
 const outFile = `${root}src/css/presets.generated.css`
 const showcaseOutFile = `${root}src/showcase/presets.generated.css`
 
@@ -316,9 +315,11 @@ ${cloakLayer(cloakable, breakpoints)}`
 function spliceKeyframeBlocks(file, blocks) {
   let text = readFileSync(file, 'utf8')
   for (const [id, block] of Object.entries(blocks)) {
-    const start = text.indexOf(`  @keyframes ${id} {\n`)
+    const start = text.indexOf(`  @keyframes ${id} {`)
     if (start === -1) throw new Error(`${file} has no @keyframes ${id} block to generate in place`)
-    const end = text.indexOf('\n  }\n', start) + '\n  }'.length
+    // A block either closes on its own line (`media.css`'s wipes) or on a later `\n  }` line.
+    const lineEnd = text.indexOf('\n', start)
+    const end = text.slice(start, lineEnd).endsWith('}') ? lineEnd : text.indexOf('\n  }\n', start) + '\n  }'.length
     text = text.slice(0, start) + block + text.slice(end)
   }
   writeFileSync(file, text)
@@ -331,13 +332,13 @@ async function main() {
   const { BREAKPOINTS } = await import(breakpointsBundle)
   easingValue = (await import(easingBundle)).cssEasingValue
   cloakSelectors = await import(cloakBundle)
-  const { generatedKeyframeBlocks } = await import(trackBundle)
+  const { generatedKeyframeTargets } = await import(trackBundle)
   const registry = createRegistry()
   const showcaseNames = new Set(SHOWCASE_PRESETS.map((preset) => preset.name))
 
   const { core, showcase } = partitionByShowcase(registry, showcaseNames)
 
-  spliceKeyframeBlocks(entranceFile, generatedKeyframeBlocks())
+  for (const { file, blocks } of generatedKeyframeTargets()) spliceKeyframeBlocks(`${root}${file}`, blocks)
   writeFileSync(outFile, sheetFor(core, BREAKPOINTS))
   writeFileSync(showcaseOutFile, sheetFor(showcase, BREAKPOINTS))
   rmSync(tmpDir, { recursive: true, force: true })

@@ -59,8 +59,12 @@ export interface TrackDeclaration {
 
 /** The declarations at one point of the track. */
 export interface TrackStop {
-  /** `'from'` and `'to'` name the endpoints; a number is a percentage between them. */
-  readonly at: 'from' | 'to' | number
+  /**
+   * `'from'` and `'to'` name the endpoints; a number is a percentage between them. A list shares
+   * one block between several percentages (`[0, 100]` is `0%, 100%`), the way a loop that returns
+   * to its start writes it.
+   */
+  readonly at: 'from' | 'to' | number | readonly number[]
   readonly declarations: readonly TrackDeclaration[]
 }
 
@@ -107,4 +111,10 @@ export interface PresetDescriptor {
   /** Starts from a state the visitor must not see before the runtime installs it. */
   readonly cloak?: boolean
   readonly phase?: EffectPhase
+  /**
+   * Repeats forever. A fact about the preset, not the track: the web writes it as the
+   * `--kui-fx-<name>-iterations` custom property the compiled declaration reads per name, so it
+   * reaches only this preset's own animation and never a track composed beside it.
+   */
+  readonly repeat?: 'infinite'
 }

@@ -1,5 +1,6 @@
 import type { ParameterSchema, Preset, Primitive, Renderer } from '../../core/types.js'
 import { SUBTREE_CHANNEL } from '../../core/types.js'
+import { PRESS_DESCRIPTOR, PRESS_PARAMETERS, PRESS_PRESET_NAME, PRESS_TIMING } from '../../shared/motion/press.js'
 import { ALL_TIMING_TOKENS, stylesheetTimingPrepare, TRIGGER_DELAY_PARAM } from '../shared.js'
 
 /**
@@ -49,14 +50,15 @@ import { ALL_TIMING_TOKENS, stylesheetTimingPrepare, TRIGGER_DELAY_PARAM } from 
  * why the asymmetry is the whole point.
  *
  * @param duration - Default transition duration for the family, as a CSS time.
+ * @param ease - Default easing; every family but `press` takes `ease-out`.
  * @returns A `duration`/`delay`/`ease` schema, ready to spread beside the family's own parameters.
  * @complexity O(1) time and space — three entries, fixed.
  */
-function stateTiming(duration: string): ParameterSchema {
+function stateTiming(duration: string, ease = 'ease-out'): ParameterSchema {
   return {
     duration: { type: 'time', default: duration, cssProperty: '--kui-duration' },
     ...TRIGGER_DELAY_PARAM,
-    ease: { type: 'easing', default: 'ease-out', cssProperty: '--kui-ease' },
+    ease: { type: 'easing', default: ease, cssProperty: '--kui-ease' },
   }
 }
 
@@ -76,21 +78,21 @@ function stateTiming(duration: string): ParameterSchema {
  * @param id - Primitive id; also the namespace of the `--kui-<id>-duration/-delay/-ease` slots
  *   `registry.ts`'s `namespaceTiming` writes and `interaction.css` reads.
  * @param channels - CSS property groups this primitive claims, for the composition model.
- * @param duration - Default transition duration for the family.
+ * @param timing - Default transition duration for the family, and its easing where that is not `ease-out`.
  * @param extraParams - The family's own non-timing parameters.
  * @complexity O(1) time and space.
  */
 function statePrimitive(
   id: string,
   channels: string[],
-  duration: string,
+  timing: { readonly duration: string; readonly ease?: string },
   extraParams: ParameterSchema,
 ): Primitive {
   return {
     id,
     renderer: 'javascript' as Renderer,
     channels,
-    parameters: { ...stateTiming(duration), ...extraParams },
+    parameters: { ...stateTiming(timing.duration, timing.ease), ...extraParams },
     supportedTimelines: ['time'],
     supportedActivations: ['load'],
     defaultActivation: 'load',
@@ -125,13 +127,7 @@ function statePrimitive(
  * properties that would read as a matched pair. They are not, and the longer name says so.
  */
 const pressParams: ParameterSchema = {
-  scale: {
-    type: 'number',
-    default: '0.96',
-    cssProperty: '--kui-press-scale',
-    finite: true,
-    minimum: 0,
-  },
+  scale: PRESS_PARAMETERS.scale,
   depth: { type: 'length', default: '2px', cssProperty: '--kui-press-shadow-depth' },
   color: { type: 'color', default: '', cssProperty: '--kui-press-shadow-color' },
 }
@@ -189,13 +185,13 @@ const groupParams: ParameterSchema = {
  * whole property.
  */
 export const PRESS_PRIMITIVES: Primitive[] = [
-  statePrimitive('press', ['scale', 'shadow'], '120ms', pressParams),
+  statePrimitive(PRESS_DESCRIPTOR.id, [...PRESS_DESCRIPTOR.channels], PRESS_TIMING, pressParams),
 ]
 
 export const PRESS_PRESETS: Preset[] = [
   {
-    name: 'press-depth',
-    primitive: 'press',
+    name: PRESS_PRESET_NAME,
+    primitive: PRESS_DESCRIPTOR.id,
     /*
      * Through `Preset.transitions`, never a bare `transition:` in the stylesheet. A `transition`
      * shorthand resets every longhand it covers, so two composed presets each carrying their own
@@ -240,9 +236,9 @@ export const PRESS_PRESETS: Preset[] = [
  * the shipped stylesheets rather than trusting the flag.
  */
 export const GROUP_PRIMITIVES: Primitive[] = [
-  statePrimitive('group-dim', ['group'], '260ms', groupParams),
+  statePrimitive('group-dim', ['group'], { duration: '260ms' }, groupParams),
   {
-    ...statePrimitive('group-expand', ['group', SUBTREE_CHANNEL, 'discrete'], '400ms', {
+    ...statePrimitive('group-expand', ['group', SUBTREE_CHANNEL, 'discrete'], { duration: '400ms' }, {
       grow: {
         type: 'number',
         default: '4',

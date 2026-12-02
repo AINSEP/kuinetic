@@ -5,6 +5,8 @@ import { watchElementSize } from '../../core/element-size.js'
 import { continuousSetup, deferPrepare } from '../../core/instances.js'
 import type { SetupResult } from '../../core/instances.js'
 import type { Registry } from '../../core/registry.js'
+import { WIPE_DESCRIPTOR, WIPE_PRESETS } from '../../shared/motion/reveals.js'
+import { presetFromDescriptor, primitiveFromDescriptor } from './descriptor-bindings.js'
 import { cssPrimitive, TIMELINE_AGNOSTIC, TRIGGER_DELAY_PARAM, withTimingContract } from './shared.js'
 import {
   FOCAL_POINT_NAMES,
@@ -69,13 +71,7 @@ function prepareParallaxOverscan(el: Element, params: EffectParams, ctx: Prepare
 
 export const MEDIA_CSS_PRIMITIVES: Primitive[] = [
   {
-    ...cssPrimitive('media-wipe', [CHANNEL.clip], {
-      timelines: ['time', 'view', 'scroll', 'pin'],
-      parameters: {
-        'start-inset': { type: 'percentage', default: '50%', cssProperty: '--kui-wipe-start-inset' },
-        'start-size': { type: 'length', default: '60vmin', cssProperty: '--kui-wipe-start-size' },
-      },
-    }),
+    ...primitiveFromDescriptor(WIPE_DESCRIPTOR),
     variantFor(spec, warn): EffectVariant {
       if (spec.params['start-size'] === undefined) return {}
       if (spec.name !== 'curtain-reveal') {
@@ -173,10 +169,7 @@ export const MEDIA_CSS_PRIMITIVES: Primitive[] = [
 ]
 
 export const MEDIA_CSS_PRESETS: Preset[] = [
-  { name: 'wipe-up', primitive: 'media-wipe', keyframes: 'kui-wipe-up', cloak: true },
-  { name: 'wipe-down', primitive: 'media-wipe', keyframes: 'kui-wipe-down', cloak: true },
-  { name: 'wipe-left', primitive: 'media-wipe', keyframes: 'kui-wipe-left', cloak: true },
-  { name: 'wipe-right', primitive: 'media-wipe', keyframes: 'kui-wipe-right', cloak: true },
+  ...WIPE_PRESETS.map(presetFromDescriptor),
   { name: 'wipe-circle', primitive: 'media-wipe', keyframes: 'kui-wipe-circle', cloak: true },
   { name: 'wipe-diagonal', primitive: 'media-wipe', keyframes: 'kui-wipe-diagonal', cloak: true },
   { name: 'mask-reveal', primitive: 'media-mask', keyframes: 'kui-mask-reveal', cloak: true },
