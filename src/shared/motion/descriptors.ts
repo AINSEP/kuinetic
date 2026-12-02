@@ -105,8 +105,8 @@ export interface PrimitiveDescriptor {
 export interface PresetDescriptor {
   readonly name: string
   readonly primitive: string
-  /** The `TrackDescriptor.id` this preset plays. */
-  readonly track: string
+  /** The `TrackDescriptor.id` this preset plays. Absent for a preset driven by input, not a track. */
+  readonly track?: string
   readonly params?: Readonly<Record<string, string>>
   /** Starts from a state the visitor must not see before the runtime installs it. */
   readonly cloak?: boolean

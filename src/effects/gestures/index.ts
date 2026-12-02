@@ -1,5 +1,7 @@
 import type { Preset } from '../../core/types.js'
 import type { Registry } from '../../core/registry.js'
+import { GESTURE_PRESETS as SHARED_GESTURE_PRESETS, MAGNETIC_PRESETS } from '../../shared/gesture/descriptors.js'
+import { presetFromDescriptor } from '../catalog/descriptor-bindings.js'
 import { GESTURE_PRIMITIVES } from './primitives.js'
 
 /**
@@ -60,50 +62,7 @@ import { GESTURE_PRIMITIVES } from './primitives.js'
  *   press, but still a condition the visitor's own movement drives and un-drives, the same
  *   `state` shape as a `:hover` rule with a transition.
  */
-export const GESTURE_PRESETS: Preset[] = [
-  { name: 'drag', primitive: 'draggable', phase: 'state' },
-  { name: 'drag-x', primitive: 'draggable', params: { axis: 'x' }, phase: 'state' },
-  { name: 'drag-y', primitive: 'draggable', params: { axis: 'y' }, phase: 'state' },
-  { name: 'drag-inertia', primitive: 'draggable', params: { inertia: 'true' }, phase: 'state' },
-  {
-    name: 'throwable',
-    primitive: 'draggable',
-    params: { inertia: 'true', damping: '18' },
-    phase: 'state',
-  },
-  {
-    name: 'elastic-pull',
-    primitive: 'draggable',
-    params: { return: 'true', bounds: '80' },
-    phase: 'state',
-  },
-  {
-    name: 'rubber-band',
-    primitive: 'draggable',
-    params: { return: 'true', bounds: '120' },
-    phase: 'state',
-  },
-  {
-    name: 'snap-back',
-    primitive: 'draggable',
-    params: { return: 'true', stiffness: '260' },
-    phase: 'state',
-  },
-
-  { name: 'swipe', primitive: 'swipeable', phase: 'state' },
-  { name: 'swipe-x', primitive: 'swipeable', params: { axis: 'x' }, phase: 'state' },
-  { name: 'swipe-y', primitive: 'swipeable', params: { axis: 'y' }, phase: 'state' },
-
-  { name: 'long-press', primitive: 'pressable', phase: 'state' },
-
-  { name: 'magnetic', primitive: 'magnetic', phase: 'state' },
-  {
-    name: 'magnetic-snap',
-    primitive: 'magnetic',
-    params: { strength: '0.6', radius: '160' },
-    phase: 'state',
-  },
-]
+export const GESTURE_PRESETS: Preset[] = [...SHARED_GESTURE_PRESETS, ...MAGNETIC_PRESETS].map(presetFromDescriptor)
 
 /**
  * Register the gesture catalog.

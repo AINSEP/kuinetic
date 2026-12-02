@@ -25,7 +25,7 @@ export function presetFromDescriptor(descriptor: PresetDescriptor): Preset {
   return {
     name,
     primitive,
-    keyframes: track,
+    ...(track ? { keyframes: track } : {}),
     ...(params ? { params: { ...params } } : {}),
     ...(cloak ? { cloak } : {}),
     ...(phase ? { phase } : {}),
