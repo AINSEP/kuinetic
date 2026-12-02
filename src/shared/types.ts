@@ -561,3 +561,84 @@ export interface ParsedValue {
   every?: string
   warnings: string[]
 }
+
+/**
+ * Playback state of an element's effects.
+ *
+ * Deliberately *not* `AnimationPlayState`: the native union has a `pending` member describing an
+ * animation waiting on a style flush, which is an implementation detail of one renderer rather
+ * than something an author can act on, and it has no member for "nothing has started yet", which
+ * is the state every deferred effect sits in between install and activation.
+ */
+export type PlaybackState = 'idle' | 'running' | 'paused' | 'finished'
+
+/**
+ * One instance's playhead, as `control.ts` drives it.
+ *
+ * Progress is normalized 0..1 across the instance's whole span — from the instant the activation
+ * fired to the moment its last composed animation ends, authored delays included. Milliseconds
+ * would force the author to know each effect's duration to seek anywhere meaningful, and composed
+ * effects on one element rarely share one.
+ */
+export interface InstanceControl {
+  /** Hold the playhead where it is. */
+  pause(): void
+  /** Resume from wherever the playhead sits. */
+  resume(): void
+  /** Flip direction and keep running. */
+  reverse(): void
+  /** Move the playhead to `progress` (0..1), leaving the running/paused state alone. */
+  seek(progress: number): void
+  /** Multiply playback speed. `1` is authored speed; a negative value runs backwards. */
+  rate(playbackRate: number): void
+  /** Current position, 0..1. */
+  readonly progress: number
+  readonly playState: PlaybackState
+}
+
+/**
+ * Author timing for one effect segment — the positional `2s 1s linear` of `data-kui`.
+ *
+ * Separate from `EffectParams` because it is not a parameter: it is not declared in any
+ * `ParameterSchema`, it means the same thing for every effect, and the CSS renderer already reads
+ * it straight off the `EffectSpec` in `declarations.ts`'s `pushTrack`. A JS-rendered primitive gets the same
+ * three values here rather than having to declare look-alike parameters of its own.
+ *
+ * Every field is optional and `undefined` means *the author named none* — a primitive must be able
+ * to tell that apart from an explicit `0ms` so its own default still applies.
+ */
+export interface EffectTiming {
+  /** Total time the whole effect should take, in milliseconds. */
+  durationMs?: number
+  /** Time before the effect starts, in milliseconds. */
+  delayMs?: number
+  /** Validated CSS easing keyword or function. */
+  easing?: string
+}
+
+/**
+ * Validated parameter reader handed to JS-rendered primitives.
+ *
+ * A reader rather than a plain record for three reasons: every declared parameter is guaranteed
+ * present (so no `| undefined` at every call site), unit conversion lives in one place instead of
+ * being re-derived per primitive, and it is structurally distinct from `ResolvedParams`.
+ *
+ * That last point is not cosmetic. `prepare` previously declared `ResolvedParams` while the
+ * animator passed raw author strings; both were `Record<string, string>`, so TypeScript accepted
+ * a call that bypassed all validation. Two different shapes make that class of mistake impossible.
+ */
+export interface EffectParams {
+  /** Validated string value. */
+  text(name: string, fallback?: string): string
+  /** Milliseconds, from a `time` parameter. */
+  ms(name: string, fallback?: number): number
+  /** Bare number, or a percentage as a 0–1 ratio. */
+  num(name: string, fallback?: number): number
+  /** Whether a keyword parameter equals `value` (default `'true'`). */
+  is(name: string, value?: string): boolean
+  /**
+   * Author timing for this effect segment. Time-driven primitives should honour it; the many that
+   * are driven by a pointer or the scroll position instead can ignore it entirely.
+   */
+  readonly timing: EffectTiming
+}
