@@ -35,6 +35,7 @@ import { breakpointsIn, createGateWatcher, gateMatches } from './breakpoints.js'
 import type { Breakpoint, EffectGate, GateWatcher } from './breakpoints.js'
 import { BundleTable } from './bundles.js'
 import { bindCallback } from './callback.js'
+import { cadenceAction } from '../shared/timing/cadence.js'
 import { createCadence, cycleThunks, everyToMs, hasGroupedCycle } from './cadence.js'
 import { detect, unsupportedChannelWarnings } from './capabilities.js'
 import type { Capabilities } from './capabilities.js'
@@ -573,30 +574,14 @@ export class Animator {
    * @overallScore 100
    */
   private cadenceTick(el: Element, thunks: ReadonlyArray<() => void>): void {
-    const status = this.states.get(el)?.status
-    if (status === 'ready') {
-      this.activate(el)
-      return
-    }
-    if (status === undefined || status === 'pending' || status === 'failed') return
-    if (thunks.length > 0) {
-      for (const thunk of thunks) thunk()
-      return
-    }
-    if (this.cadenceReady(el)) this.replay(el)
-  }
-
-  private cadenceReady(el: Element): boolean {
-    let hasFiniteWork = false
-    for (const member of [el, ...this.derivedOf(el)]) {
+    const members = [el, ...this.derivedOf(el)].map((member) => {
       const state = this.states.get(member)
-      if (!state || state.status === 'ready' || state.status === 'pending') return false
-      if (state.status === 'failed') continue
-      const completion = this.cadenceCompletion.get(state)
-      if (completion?.done === false) return false
-      hasFiniteWork ||= completion?.done === true
-    }
-    return hasFiniteWork
+      return { status: state?.status, done: state ? this.cadenceCompletion.get(state)?.done : undefined }
+    })
+    const action = cadenceAction(members[0]!.status, thunks.length > 0, members)
+    if (action === 'activate') this.activate(el)
+    else if (action === 'cycle') for (const thunk of thunks) thunk()
+    else if (action === 'replay') this.replay(el)
   }
 
   /**

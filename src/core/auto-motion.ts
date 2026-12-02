@@ -3,6 +3,7 @@ import type { ViewerDetail } from './deck-viewer.js'
 import type { PrepareContext } from './effect-context.js'
 import { isPausedByScope, watchPauseScope } from './pause-scope.js'
 import type { Cleanup } from './types.js'
+import { motionActive, spinAdvance } from '../shared/timing/cadence.js'
 
 /**
  * The library's one scheduler for motion that starts on its own: a deck's continuous `spin:` and
@@ -47,55 +48,7 @@ import type { Cleanup } from './types.js'
  * `showcase/slideshow.ts`'s `autoplay:`, whose pause rules this mirrors.
  */
 
-/**
- * The shortest period either kind of motion may be set to, in milliseconds.
- *
- * The same floor `slideshow`'s `autoplay:` has and for the same reason: below it, content moves
- * faster than it can be read, and a whole ring turning in under two seconds is a strobe rather than
- * a carousel. Clamped with a warning rather than refused, so a typo still produces a working deck.
- */
-export const MIN_PERIOD_MS = 2000
-
-/**
- * The longest frame a spin will integrate over, in milliseconds.
- *
- * A dropped frame or a debugger pause otherwise arrives as one enormous `dt` and the ring leaps.
- * Capping it turns a hitch into a brief slow-down, which is the less surprising failure. Resuming
- * from a pause never relies on this — the first frame after a resume only records its timestamp.
- */
-export const MAX_FRAME_MS = 100
-
-/**
- * An authored signed period, floored to {@link MIN_PERIOD_MS} in magnitude.
- *
- * Pure and exported so the clamp and the sign rule are assertable without a clock. `0` means off
- * and stays `0`; the sign is the direction and survives the clamp.
- *
- * @param ms - Authored period in milliseconds; negative runs backwards.
- * @returns The period to run at, or `0` for off.
- * @complexity O(1) time and space.
- * @overallScore 100
- */
-export function clampPeriod(ms: number): number {
-  if (!Number.isFinite(ms) || ms === 0) return 0
-  return Math.sign(ms) * Math.max(MIN_PERIOD_MS, Math.abs(ms))
-}
-
-/**
- * How far one frame advances the deck, in whole cycles of it.
- *
- * A cycle is every slide passing once — one revolution of a full ring. Expressed in cycles rather
- * than places so the rate an author writes (`spin:40s`) is independent of how many slides there
- * are: adding a card to a 40-second ring keeps it a 40-second ring rather than slowing each card.
- *
- * @param dtMs - Milliseconds since the previous frame, before capping.
- * @param periodMs - Signed milliseconds per cycle; non-zero.
- * @complexity O(1) time and space.
- * @overallScore 100
- */
-export function cyclesFor(dtMs: number, periodMs: number): number {
-  return Math.min(Math.max(dtMs, 0), MAX_FRAME_MS) / periodMs
-}
+export { clampPeriod, cyclesFor, MAX_FRAME_MS, MIN_PERIOD_MS } from '../shared/timing/cadence.js'
 
 export interface AutoMotionRequest {
   el: Element
@@ -241,15 +194,7 @@ export function createAutoMotion(request: AutoMotionRequest): AutoMotion {
   let spinning = false
 
   const active = (): boolean =>
-    !userPaused &&
-    !hovered &&
-    !focused &&
-    onscreen &&
-    !gesture &&
-    !held &&
-    !viewing &&
-    !scopePaused &&
-    !ctx.doc.hidden
+    motionActive({ userPaused, hovered, focused, onscreen, gesture, held, viewing, scopePaused, hidden: ctx.doc.hidden })
 
   const requestFrame = (callback: (now: number) => void): number =>
     typeof win.requestAnimationFrame === 'function'
@@ -275,7 +220,7 @@ export function createAutoMotion(request: AutoMotionRequest): AutoMotion {
     // The first frame after a start or a resume only records the clock. Integrating from the last
     // frame *before* the pause would move the deck by however long it was paused for — the very
     // snap this scheduler exists to avoid.
-    if (lastFrameAt !== null) advance!(cyclesFor(now - lastFrameAt, spinMs))
+    if (lastFrameAt !== null) advance!(spinAdvance(lastFrameAt, now, spinMs))
     lastFrameAt = now
     frame = requestFrame(tick)
   }
