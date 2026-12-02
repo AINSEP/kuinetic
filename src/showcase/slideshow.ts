@@ -7,6 +7,7 @@ import type { AttributeLedger } from '../core/owned-styles.js'
 import { queryScoped, resolveTarget, scopeParam, SCOPE_PARAM } from '../core/target.js'
 import { attributeChannel, SUBTREE_CHANNEL } from '../core/types.js'
 import type { Cleanup, EffectParams, ParameterSchema, Preset, Primitive } from '../core/types.js'
+import { cssMs, passageMarks, SLIDESHOW_DEFAULTS, slideshowTimingStyle, WARP_DEFAULTS } from '../shared/carousel/transition.js'
 import { createHostPlayhead, HOVER_PARAM } from '../effects/auto-motion.js'
 import { bindContentVideo } from '../effects/catalog/media-shared.js'
 import { createStepIndex } from '../effects/step-index.js'
@@ -33,9 +34,9 @@ const slideshowParams: ParameterSchema = {
   swipe: { type: 'keyword', default: 'true', cssProperty: '--kui-slideshow-swipe', keywords: ['true', 'false'] },
   mute: { type: 'text', default: '', cssProperty: '--kui-slideshow-mute' },
   media: { type: 'keyword', default: 'none', cssProperty: '--kui-slideshow-media', keywords: ['none', 'active'] },
-  duration: { type: 'time', default: '500ms', cssProperty: '--kui-slideshow-duration' },
-  'enter-delay': { type: 'time', default: '0ms', cssProperty: '--kui-slideshow-enter-delay' },
-  ease: { type: 'easing', default: 'ease', cssProperty: '--kui-slideshow-ease' },
+  duration: { type: 'time', default: cssMs(SLIDESHOW_DEFAULTS.durationMs), cssProperty: '--kui-slideshow-duration' },
+  'enter-delay': { type: 'time', default: cssMs(SLIDESHOW_DEFAULTS.enterDelayMs), cssProperty: '--kui-slideshow-enter-delay' },
+  ease: { type: 'easing', default: SLIDESHOW_DEFAULTS.easing, cssProperty: '--kui-slideshow-ease' },
 }
 
 interface Controls {
@@ -153,18 +154,14 @@ function renderSlides(
  * @overallScore 100
  */
 function markPassage(ledgers: ReturnType<typeof createAttributeLedger>[], from: number | null, to: number): void {
-  if (from === null || from === to) return
+  const marks = passageMarks(from, to, ledgers.length)
+  if (!marks) return
   ledgers.forEach((attrs, position) => {
-    if (position === to) {
-      attrs.set(ARRIVING_ATTR, '')
-      attrs.remove(LEAVING_ATTR)
-    } else if (position === from) {
-      attrs.set(LEAVING_ATTR, '')
-      attrs.remove(ARRIVING_ATTR)
-    } else {
-      attrs.remove(LEAVING_ATTR)
-      attrs.remove(ARRIVING_ATTR)
-    }
+    const mark = marks[position]
+    if (mark === 'arriving') attrs.set(ARRIVING_ATTR, '')
+    else attrs.remove(ARRIVING_ATTR)
+    if (mark === 'leaving') attrs.set(LEAVING_ATTR, '')
+    else attrs.remove(LEAVING_ATTR)
   })
 }
 
@@ -317,12 +314,7 @@ function autoplayInterval(params: EffectParams, ctx: PrepareContext, mode: strin
 }
 
 function applyTiming(params: EffectParams, ctx: PrepareContext): void {
-  if (params.timing.durationMs !== undefined) {
-    ctx.style.set('--kui-slideshow-duration', `${params.timing.durationMs}ms`)
-  }
-  if (params.timing.easing !== undefined) {
-    ctx.style.set('--kui-slideshow-ease', params.timing.easing)
-  }
+  for (const [property, value] of slideshowTimingStyle(params.timing)) ctx.style.set(property, value)
 }
 
 function bindSwipe(el: Element, params: EffectParams, index: StepIndex): Cleanup {
@@ -434,6 +426,6 @@ export const SLIDESHOW_PRIMITIVE: Primitive = widgetPrimitive(
 export const SLIDESHOW_PRESETS: Preset[] = [
   { name: 'carousel-fade', primitive: 'slideshow', params: { transition: 'fade' }, requiresOwnSubtree: true, cloak: true },
   { name: 'carousel-slide', primitive: 'slideshow', params: { transition: 'slide' }, requiresOwnSubtree: true, cloak: true },
-  { name: 'carousel-warp', primitive: 'slideshow', params: { transition: 'warp', duration: '1200ms', ease: 'cubic-bezier(0.7, 0, 0.2, 1)' }, requiresOwnSubtree: true, cloak: true },
+  { name: 'carousel-warp', primitive: 'slideshow', params: { transition: 'warp', duration: cssMs(WARP_DEFAULTS.durationMs), ease: WARP_DEFAULTS.easing }, requiresOwnSubtree: true, cloak: true },
   { name: 'video-hero-slideshow', primitive: 'slideshow', params: { transition: 'fade', autoplay: '7s', controls: 'dots' }, requiresOwnSubtree: true, cloak: true },
 ]
