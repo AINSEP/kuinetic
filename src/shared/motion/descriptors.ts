@@ -27,8 +27,20 @@ import type {
  */
 export type TrackValue =
   | { readonly literal: string }
+  /**
+   * A transform function applied to a value, written `name(value)`. Declarations list their
+   * values in order and CSS composes `transform` left to right, so the order of the list is the
+   * transform order (`perspective(...)` must come before the rotation it gives depth to).
+   */
+  | { readonly fn: string; readonly arg: TrackValue }
   | {
       readonly param: string
+      /**
+       * Read this instead of the parameter's declared default as the fallback. For a track whose
+       * own resting value differs from its primitive's default (`swing-in` tilts from -15deg on a
+       * primitive that defaults to -8deg); the preset's own override still wins at runtime.
+       */
+      readonly fallback?: string
       readonly negate?: boolean
       /**
        * Multiply by the host's inline direction (+1 left-to-right, -1 right-to-left), so the value
@@ -62,6 +74,12 @@ export interface TrackStop {
 export interface TrackDescriptor {
   readonly id: string
   readonly stops: readonly TrackStop[]
+}
+
+/** The tracks one primitive plays; each is rendered against that primitive's parameters. */
+export interface TrackSet {
+  readonly primitive: PrimitiveDescriptor
+  readonly tracks: readonly TrackDescriptor[]
 }
 
 /** Host-free facts about one primitive: what it claims, what it accepts, where it can run. */

@@ -7,13 +7,12 @@ import {
   ENTRANCE_TIMELINES,
   FADE_PRESETS,
   LOGICAL_PRESETS,
-  POP_IN,
   REVEAL_ONCE,
   REVEAL_DESCRIPTOR,
-  SCALE_DESCRIPTOR,
   SLIDE_PRESETS,
-  ZOOM_IN,
 } from '../../shared/motion/entrances.js'
+import { FLIP_DESCRIPTOR, FLIP_PRESETS, ROLL_DESCRIPTOR, ROTATE_DESCRIPTOR, ROTATE_PRESETS } from '../../shared/motion/rotation.js'
+import { CHARACTER_PRESETS, SCALE_DESCRIPTOR, SCALE_MOVE_DESCRIPTOR, ZOOM_PRESETS } from '../../shared/motion/scale.js'
 import { presetFromDescriptor, primitiveFromDescriptor } from './descriptor-bindings.js'
 import { installTileStage } from './media-shared.js'
 import { installTextStage } from './text-shared.js'
@@ -46,28 +45,12 @@ export const PRIMITIVES: Primitive[] = [
 
   primitiveFromDescriptor(SCALE_DESCRIPTOR),
 
-  // Separate from `scale` because it claims translate as well and so composes differently.
-  // `distance.distance` only, not `...distance`: `kui-zoom-in-up`/`-down` (entrance.css) read
-  // `--kui-distance` and `--kui-from-scale` but never `--kui-from-opacity` — this primitive
-  // doesn't declare `CHANNEL.opacity`. Spreading the whole shared `distance` object used to expose
-  // `opacity:` as an apparently-valid, silently-inert parameter (same dead-parameter shape as
-  // `flip-3d`'s old `perspective`, fixed above).
-  css('scale-move', [CHANNEL.scale, CHANNEL.translate], {
-    timelines: ENTRANCE_TIMELINES,
-    parameters: {
-      distance: distance.distance,
-      scale: { type: 'number', default: '0.92', cssProperty: '--kui-from-scale' },
-    },
-  }),
+  // Separate from `scale` because it claims translate as well and so composes differently; its
+  // parameters (`distance` only, no `opacity`) are described in `shared/motion/scale.ts`.
+  primitiveFromDescriptor(SCALE_MOVE_DESCRIPTOR),
 
   {
-    ...css('rotate', [CHANNEL.rotate], {
-      timelines: ENTRANCE_TIMELINES,
-      parameters: {
-        angle: { type: 'angle', default: '-8deg', cssProperty: '--kui-from-angle' },
-        origin: { type: 'keyword', default: '', keywords: ['right-angle'], cssProperty: '' },
-      },
-    }),
+    ...primitiveFromDescriptor(ROTATE_DESCRIPTOR),
     variantFor: (spec) => spec.params.origin === 'right-angle' ? {
       channels: ['transform-box', 'transform-origin'],
       params: { ...spec.params, 'transform-box': 'fill-box', 'transform-origin': '0% 0%' },
@@ -78,29 +61,11 @@ export const PRIMITIVES: Primitive[] = [
     } : {},
   },
 
-  // `distance.distance` only, not `...distance`: `kui-roll-in`/`-out` (entrance.css) write
-  // `rotate`/`translate`, never `opacity` — this primitive doesn't declare `CHANNEL.opacity`. Same
-  // dead-parameter shape as `scale-move` above.
-  css('roll', [CHANNEL.rotate, CHANNEL.translate], {
-    timelines: ENTRANCE_TIMELINES,
-    parameters: {
-      distance: distance.distance,
-      angle: { type: 'angle', default: '-120deg', cssProperty: '--kui-from-angle' },
-    },
-  }),
+  primitiveFromDescriptor(ROLL_DESCRIPTOR),
 
-  // `skew`, not `rotate`: entrance.css's keyframes write `transform: perspective(...)
-  // rotateX/Y(...)`, not the individual `rotate:` property — the `perspective` parameter below
-  // used to compile cleanly and do nothing, because nothing read it. See entrance.css's own
-  // comment on `kui-flip-in-x` for the fix; `CHANNEL.skew` is this catalog's name for "claims the
-  // whole `transform` shorthand" (`core/types.ts`), shared with `scroll-skew` and `flip-face`.
-  css('flip-3d', [CHANNEL.skew], {
-    timelines: ENTRANCE_TIMELINES,
-    parameters: {
-      angle: { type: 'angle', default: '90deg', cssProperty: '--kui-from-angle' },
-      perspective: { type: 'length', default: '1200px', cssProperty: '--kui-perspective' },
-    },
-  }),
+  // `skew`, not `rotate`: the flip tracks write `transform: perspective(...) rotateX/Y(...)`, not
+  // the individual `rotate:` property — see `shared/motion/rotation.ts` and `entrance.css`.
+  primitiveFromDescriptor(FLIP_DESCRIPTOR),
 
   css('blur', [CHANNEL.filter], {
     timelines: ENTRANCE_TIMELINES,
@@ -287,31 +252,9 @@ const FADE: Preset[] = FADE_PRESETS.map(presetFromDescriptor)
 const SLIDE: Preset[] = SLIDE_PRESETS.map(presetFromDescriptor)
 const LOGICAL: Preset[] = LOGICAL_PRESETS.map(presetFromDescriptor)
 
-const ZOOM: Preset[] = [
-  presetFromDescriptor(ZOOM_IN),
-  pOut('zoom-out', 'scale', 'kui-zoom-out'),
-  presetFromDescriptor(POP_IN),
-  pOut('pop-out', 'scale', 'kui-zoom-out', { scale: '0.6', ease: 'back-in' }),
-  pIn('zoom-in-up', 'scale-move', 'kui-zoom-in-up'),
-  pIn('zoom-in-down', 'scale-move', 'kui-zoom-in-down'),
-]
-
-const FLIP: Preset[] = [
-  pIn('flip-in-x', 'flip-3d', 'kui-flip-in-x'),
-  pIn('flip-in-y', 'flip-3d', 'kui-flip-in-y'),
-  pOut('flip-out-x', 'flip-3d', 'kui-flip-out-x'),
-  pOut('flip-out-y', 'flip-3d', 'kui-flip-out-y'),
-]
-
-const ROTATE: Preset[] = [
-  pIn('rotate-in', 'rotate', 'kui-rotate-in'),
-  pOut('rotate-out', 'rotate', 'kui-rotate-out'),
-  pIn('rotate-in-left', 'rotate', 'kui-rotate-in', { angle: '-45deg' }),
-  pIn('rotate-in-right', 'rotate', 'kui-rotate-in', { angle: '45deg' }),
-  pIn('roll-in', 'roll', 'kui-roll-in'),
-  pOut('roll-out', 'roll', 'kui-roll-out'),
-  pIn('swing-in', 'rotate', 'kui-swing-in', { angle: '-15deg', ease: 'back-out' }),
-]
+const ZOOM: Preset[] = ZOOM_PRESETS.map(presetFromDescriptor)
+const FLIP: Preset[] = FLIP_PRESETS.map(presetFromDescriptor)
+const ROTATE: Preset[] = ROTATE_PRESETS.map(presetFromDescriptor)
 
 const BLUR: Preset[] = [
   pIn('blur-in', 'blur', 'kui-blur-in'),
@@ -320,24 +263,8 @@ const BLUR: Preset[] = [
   pIn('fade-blur-in', 'reveal-blur', 'kui-fade-blur-in'),
 ]
 
-/**
- * Character variants: identical keyframes, different easing. Zero extra CSS.
- *
- * `bounce-in` used to differ from `pop-in` only in `scale` (0.3 vs 0.6) — both rode the same
- * `back-out` cubic-bezier, which overshoots once and settles, i.e. a pop, not a bounce. `bounce`
- * is `--kui-ease-bounce` in base.css: a `linear()` easing that crosses back over 1 twice with
- * shrinking amplitude — overshoot, undershoot, a smaller overshoot, a smaller undershoot, settle —
- * which is what a dropped ball actually looks like. `--kui-ease-spring` next to it in base.css was
- * the first thing tried here; it turned out to be one overshoot with an eased approach, not a
- * multi-peak bounce, so this got its own token instead of misusing that one.
- */
-const CHARACTER: Preset[] = [
-  pIn('bounce-in', 'scale', 'kui-zoom-in', { scale: '0.3', ease: 'bounce' }),
-  pIn('bounce-in-up', 'reveal', 'kui-in-up', { distance: '60px', ease: 'back-out' }),
-  pIn('bounce-in-down', 'reveal', 'kui-in-down', { distance: '60px', ease: 'back-out' }),
-  pIn('back-in-up', 'reveal', 'kui-in-up', { distance: '120px', ease: 'expo-out' }),
-  pIn('back-in-down', 'reveal', 'kui-in-down', { distance: '120px', ease: 'expo-out' }),
-]
+// Character variants (`shared/motion/scale.ts`): identical keyframes, different easing.
+const CHARACTER: Preset[] = CHARACTER_PRESETS.map(presetFromDescriptor)
 
 // --- B. Scroll reveal & parallax — 10 names -----------------------------------------------
 

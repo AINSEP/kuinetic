@@ -7,18 +7,16 @@ import type { PresetDescriptor, PrimitiveDescriptor, TrackDescriptor } from '../
 import {
   DISTANCE_PARAMETERS,
   ENTRANCE_PRESET_DESCRIPTORS,
-  ENTRANCE_TRACKS,
   FADE_PRESETS,
   FADE_UP,
   IN_UP_TRACK,
   LOGICAL_PRESETS,
-  POP_IN,
   REVEAL_DESCRIPTOR,
   REVEAL_ONCE,
+  REVEAL_TRACKS,
   SLIDE_PRESETS,
-  ZOOM_IN,
-  ZOOM_IN_TRACK,
 } from '../src/shared/motion/entrances.js'
+import { ZOOM_PRESETS } from '../src/shared/motion/scale.js'
 import { catalogRegistry } from './support/registry.js'
 
 const entranceCss = readFileSync(fileURLToPath(new URL('../src/css/entrance.css', import.meta.url)), 'utf8')
@@ -26,7 +24,7 @@ const entranceCss = readFileSync(fileURLToPath(new URL('../src/css/entrance.css'
 describe('shared tracks — generated CSS matches the hand-written stylesheet', () => {
   it('renders every pilot track to the exact block entrance.css already holds', () => {
     const blocks = generatedKeyframeBlocks()
-    expect(Object.keys(blocks)).toEqual(ENTRANCE_TRACKS.map((track) => track.id))
+    expect(Object.keys(blocks)).toEqual(expect.arrayContaining(REVEAL_TRACKS.map((track) => track.id)))
     for (const block of Object.values(blocks)) {
       expect(entranceCss).toContain(`${block}\n`)
     }
@@ -78,10 +76,12 @@ describe('shared descriptors — web bindings rebuild the registered rows', () =
   })
 
   it('lets an alias share a track and differ only in params', () => {
-    expect(POP_IN.track).toBe(ZOOM_IN.track)
-    expect(POP_IN.track).toBe(ZOOM_IN_TRACK.id)
+    const zoomIn = ZOOM_PRESETS.find((preset) => preset.name === 'zoom-in')!
+    const popIn = ZOOM_PRESETS.find((preset) => preset.name === 'pop-in')!
+    expect(popIn.track).toBe(zoomIn.track)
+    expect(popIn.track).toBe('kui-zoom-in')
     expect(FADE_UP.params).toBeUndefined()
-    expect(presetFromDescriptor(POP_IN).params).toEqual({ scale: '0.6', ease: 'back-out' })
+    expect(presetFromDescriptor(popIn).params).toEqual({ scale: '0.6', ease: 'back-out' })
   })
 
   it('rebuilds the registered primitives from their descriptors', () => {
@@ -203,7 +203,7 @@ describe('shared entrances — fades, slides, logical slides and reveal-once', (
       expect(blocks[id]).toBe(css)
       expect(entranceCss).toContain(`${css}\n`)
     }
-    expect(Object.keys(blocks)).toEqual([...Object.keys(expected), 'kui-zoom-in'])
+    expect(Object.keys(blocks).slice(0, Object.keys(expected).length)).toEqual(Object.keys(expected))
   })
 
   it('leaves every entrance with no `to` stop and every exit with no `from` stop', () => {

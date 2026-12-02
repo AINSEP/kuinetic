@@ -1,6 +1,8 @@
 import type { ParameterSchema } from '../../core/types.js'
-import type { TrackDescriptor, TrackStop, TrackValue } from '../../shared/motion/descriptors.js'
-import { REVEAL_TRACKS, REVEAL_DESCRIPTOR, SCALE_DESCRIPTOR, ZOOM_IN_TRACK } from '../../shared/motion/entrances.js'
+import type { TrackDescriptor, TrackSet, TrackStop, TrackValue } from '../../shared/motion/descriptors.js'
+import { REVEAL_TRACKS, REVEAL_DESCRIPTOR } from '../../shared/motion/entrances.js'
+import { ROTATION_TRACK_SETS } from '../../shared/motion/rotation.js'
+import { SCALE_TRACK_SETS } from '../../shared/motion/scale.js'
 
 /**
  * The web's rendering of a shared track: CSS syntax, custom-property names and gate fallbacks.
@@ -11,8 +13,12 @@ import { REVEAL_TRACKS, REVEAL_DESCRIPTOR, SCALE_DESCRIPTOR, ZOOM_IN_TRACK } fro
  * gate can rescale it (see `breakpoints.ts`'s `gatedAnimationName`).
  */
 
-/** Custom properties that carry a travel distance, and so read through the gate indirection first. */
-const GATED_PROPERTIES: ReadonlySet<string> = new Set(['--kui-distance'])
+/**
+ * Custom properties that carry a travel distance or a start angle, and so read through the gate
+ * indirection first: `ready-gates.css` zeroes them while an entrance waits, so a deferred flip is
+ * not parked edge-on (a zero-area box that never activates) nor a deferred roll parked displaced.
+ */
+const GATED_PROPERTIES: ReadonlySet<string> = new Set(['--kui-distance', '--kui-from-angle'])
 
 /** The web's inline direction: `:dir(rtl)` sets `--kui-dir` to -1 (see `base.css`). */
 const INLINE_DIRECTION = 'var(--kui-dir, 1)'
@@ -23,9 +29,10 @@ function gateProperty(cssProperty: string): string {
 
 function valueCss(value: TrackValue, parameters: ParameterSchema): string {
   if ('literal' in value) return value.literal
+  if ('fn' in value) return `${value.fn}(${valueCss(value.arg, parameters)})`
   const spec = parameters[value.param]
   if (!spec) throw new Error(`track reads unknown parameter "${value.param}"`)
-  const read = `var(${spec.cssProperty}, ${spec.default})`
+  const read = `var(${spec.cssProperty}, ${value.fallback ?? spec.default})`
   const gated = GATED_PROPERTIES.has(spec.cssProperty) ? `var(${gateProperty(spec.cssProperty)}, ${read})` : read
   const factors = [gated, ...(value.logical ? [INLINE_DIRECTION] : []), ...(value.negate ? ['-1'] : [])]
   return factors.length > 1 ? `calc(${factors.join(' * ')})` : gated
@@ -57,8 +64,10 @@ export function trackKeyframesCss(track: TrackDescriptor, parameters: ParameterS
  * `entrance.css` at the position the hand-written block used to occupy.
  */
 export function generatedKeyframeBlocks(): Record<string, string> {
-  return {
-    ...Object.fromEntries(REVEAL_TRACKS.map((track) => [track.id, trackKeyframesCss(track, REVEAL_DESCRIPTOR.parameters)])),
-    [ZOOM_IN_TRACK.id]: trackKeyframesCss(ZOOM_IN_TRACK, SCALE_DESCRIPTOR.parameters),
-  }
+  const sets: readonly TrackSet[] = [{ primitive: REVEAL_DESCRIPTOR, tracks: REVEAL_TRACKS }, ...SCALE_TRACK_SETS, ...ROTATION_TRACK_SETS]
+  return Object.fromEntries(
+    sets.flatMap(({ primitive, tracks }) =>
+      tracks.map((track) => [track.id, trackKeyframesCss(track, primitive.parameters)] as const),
+    ),
+  )
 }

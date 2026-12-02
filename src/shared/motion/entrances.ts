@@ -8,9 +8,10 @@ import type {
 } from './descriptors.js'
 
 /**
- * Entrance descriptors: the fades, slides, logical slides and `reveal-once`, plus `zoom-in` and
- * its alias `pop-in`, are described here and rendered from this data; every other entrance is
- * still declared in `effects/catalog/core.ts` and `css/entrance.css` and moves in later commits.
+ * Entrance descriptors: the fades, slides, logical slides and `reveal-once` are described here and
+ * rendered from this data. The scale, rotation and character presets live in `scale.ts` and
+ * `rotation.ts` and build on the helpers exported below; every other entrance is still declared
+ * in `effects/catalog/core.ts` and `css/entrance.css` and moves in later commits.
  */
 
 // `as const satisfies`, not `: ParameterSchema`: the plain annotation widens to
@@ -43,10 +44,6 @@ export const DISTANCE_PARAMETERS = {
  */
 export const ENTRANCE_TIMELINES: Timeline[] = ['time', 'view', 'scroll', 'pin']
 
-export const SCALE_PARAMETERS = {
-  scale: { type: 'number', default: '0.92', cssProperty: '--kui-from-scale' },
-} as const satisfies ParameterSchema
-
 export const REVEAL_DESCRIPTOR: PrimitiveDescriptor = {
   id: 'reveal',
   channels: ['opacity', 'translate'],
@@ -54,48 +51,43 @@ export const REVEAL_DESCRIPTOR: PrimitiveDescriptor = {
   timelines: ENTRANCE_TIMELINES,
 }
 
-export const SCALE_DESCRIPTOR: PrimitiveDescriptor = {
-  id: 'scale',
-  channels: ['scale'],
-  parameters: SCALE_PARAMETERS,
-  timelines: ENTRANCE_TIMELINES,
-}
-
 const OPACITY_FROM: TrackDeclaration = { property: 'opacity', values: [{ param: 'opacity' }] }
-const NONE = { literal: '0' } as const
-const FAR = { param: 'distance' } as const
-const NEAR = { param: 'distance', negate: true } as const
+export const NONE = { literal: '0' } as const
+export const FAR = { param: 'distance' } as const
+export const NEAR = { param: 'distance', negate: true } as const
 // Logical travel: the start edge is +distance in LTR and flips under RTL; the end edge mirrors it.
 const INLINE_FAR = { param: 'distance', logical: 'inline' } as const
 const INLINE_NEAR = { param: 'distance', logical: 'inline', negate: true } as const
 
-const translate = (x: TrackValue, y: TrackValue): TrackDeclaration => ({ property: 'translate', values: [x, y] })
+export const translate = (x: TrackValue, y: TrackValue): TrackDeclaration => ({ property: 'translate', values: [x, y] })
+
+/** A track that names only `from`: the resting end stays implicit (see `TrackDescriptor`). */
+export const trackFrom = (id: string, declarations: readonly TrackDeclaration[]): TrackDescriptor => ({
+  id,
+  stops: [{ at: 'from', declarations }],
+})
+
+/** A track that names only `to`: it starts at rest and the start stays implicit. */
+export const trackTo = (id: string, declarations: readonly TrackDeclaration[]): TrackDescriptor => ({
+  id,
+  stops: [{ at: 'to', declarations }],
+})
 
 /** An entrance names only `from`: the resting end stays implicit (see `TrackDescriptor`). */
-const trackIn = (id: string, move?: TrackDeclaration): TrackDescriptor => ({
-  id,
-  stops: [{ at: 'from', declarations: move ? [OPACITY_FROM, move] : [OPACITY_FROM] }],
-})
+const trackIn = (id: string, move?: TrackDeclaration): TrackDescriptor =>
+  trackFrom(id, move ? [OPACITY_FROM, move] : [OPACITY_FROM])
 
 /** An exit names only `to`, and always fades to 0. */
-const trackOut = (id: string, move?: TrackDeclaration): TrackDescriptor => ({
-  id,
-  stops: [{ at: 'to', declarations: [{ property: 'opacity', values: [{ literal: '0' }] }, ...(move ? [move] : [])] }],
-})
+const trackOut = (id: string, move?: TrackDeclaration): TrackDescriptor =>
+  trackTo(id, [{ property: 'opacity', values: [{ literal: '0' }] }, ...(move ? [move] : [])])
 
 // Keyframes are named for the direction of travel (`kui-in-left` starts on the right); the
 // left/right presets below map the other way, by origin.
 /** Rises in from `distance` below, fading up from `opacity`. The resting end stays implicit. */
 export const IN_UP_TRACK = trackIn('kui-in-up', translate(NONE, FAR))
 
-/** Grows in from `scale`. The resting end stays implicit. */
-export const ZOOM_IN_TRACK: TrackDescriptor = {
-  id: 'kui-zoom-in',
-  stops: [{ at: 'from', declarations: [{ property: 'scale', values: [{ param: 'scale' }] }] }],
-}
-
 const IN_TRACK = trackIn('kui-in')
-const IN_DOWN_TRACK = trackIn('kui-in-down', translate(NONE, NEAR))
+export const IN_DOWN_TRACK = trackIn('kui-in-down', translate(NONE, NEAR))
 const IN_LEFT_TRACK = trackIn('kui-in-left', translate(FAR, NONE))
 const IN_RIGHT_TRACK = trackIn('kui-in-right', translate(NEAR, NONE))
 const OUT_TRACK = trackOut('kui-out')
@@ -122,17 +114,24 @@ export const REVEAL_TRACKS: readonly TrackDescriptor[] = [
   IN_INLINE_END_TRACK,
 ]
 
-type Params = Readonly<Record<string, string>>
+export type Params = Readonly<Record<string, string>>
 
-const reveal = (name: string, track: TrackDescriptor, phase: 'entrance' | 'exit', params?: Params): PresetDescriptor => ({
-  name,
-  primitive: 'reveal',
-  track: track.id,
-  ...(params ? { params } : {}),
-  // An exit starts at rest, so it has nothing to hide.
-  ...(phase === 'entrance' ? { cloak: true } : {}),
-  phase,
-})
+/**
+ * Builds the preset rows of one primitive. An entrance carries `cloak`; an exit starts at rest,
+ * so it has nothing to hide.
+ */
+export const presetsOf =
+  (primitive: string) =>
+  (name: string, track: TrackDescriptor, phase: 'entrance' | 'exit', params?: Params): PresetDescriptor => ({
+    name,
+    primitive,
+    track: track.id,
+    ...(params ? { params } : {}),
+    ...(phase === 'entrance' ? { cloak: true } : {}),
+    phase,
+  })
+
+const reveal = presetsOf('reveal')
 
 /** Slides travel further and keep full opacity: the fade tracks with different defaults. */
 const SLIDE_PARAMS: Params = { distance: '100px', opacity: '1' }
@@ -178,31 +177,10 @@ export const LOGICAL_PRESETS: readonly PresetDescriptor[] = [
 /** An alias of `fade-up`'s track with no parameter overrides. */
 export const REVEAL_ONCE = reveal('reveal-once', IN_UP_TRACK, 'entrance')
 
-export const ZOOM_IN: PresetDescriptor = {
-  name: 'zoom-in',
-  primitive: 'scale',
-  track: ZOOM_IN_TRACK.id,
-  cloak: true,
-  phase: 'entrance',
-}
-
-/** An alias: the same track as `zoom-in`, with its own start scale and easing. */
-export const POP_IN: PresetDescriptor = {
-  name: 'pop-in',
-  primitive: 'scale',
-  track: ZOOM_IN_TRACK.id,
-  params: { scale: '0.6', ease: 'back-out' },
-  cloak: true,
-  phase: 'entrance',
-}
-
 export const ENTRANCE_PRESET_DESCRIPTORS: readonly PresetDescriptor[] = [
   ...FADE_PRESETS,
   ...SLIDE_PRESETS,
   ...LOGICAL_PRESETS,
-  ZOOM_IN,
-  POP_IN,
   REVEAL_ONCE,
 ]
 
-export const ENTRANCE_TRACKS: readonly TrackDescriptor[] = [...REVEAL_TRACKS, ZOOM_IN_TRACK]
