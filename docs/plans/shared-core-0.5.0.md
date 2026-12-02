@@ -102,3 +102,62 @@ FLIP, text splitting, scroll-linked and view timelines, the 3D ring, shaders, an
 - Don't touch `todo.md`, `demo/showcase*.html` or `demo/stress-lab.html`. Don't change demo pages unless a commit requires it.
 - If a commit needs more than about 1.5× its line estimate, or a parity check can't be made byte-identical, stop and write the problem in the PR description. Don't force it.
 - Keep a progress log in the PR description: each commit, its hash, and its CI status.
+
+---
+
+# Addendum: commits 19-57 (owner scope extension, approved by Claude, 2026-12-02)
+
+This extension is for the coordinator that takes over from commit 18. Same rules as commits 1-18: one commit each, full CI green at 100% coverage before each commit, CSS byte-identical in its original stylesheet position, push to `feat/shared-core` only, no merge, no tag, no publish, no version bump, and a progress-log line in the draft PR description per commit.
+
+**Goal.** Every registered name (all 346: 318 default, 1 opt-in 3D, 27 advanced) gets a shared descriptor (schema, defaults, channels, activations, timeline support, aliases). Every css-keyframes registration (165) gets shared tracks, with the CSS generated back byte-identical. Pure state, geometry and math move for every family, 3D and advanced included. Only browser-bound mechanisms stay web: registration adapters, CSS property names and cascade fallbacks, DOM queries and creation, measurement, observers, CSS scroll/view timelines and snap, preserve-3d compositing, View Transition execution, canvas/WebGL/textures/Web Audio. Timestamps, randomness and measurements are injected as inputs.
+
+| # | Move (to `src/shared/`) | Lines incl. tests |
+|---|---|---|
+| 19 | Tween CSS: `tween/index.ts` keyframesFor group/stop selection + `css/tween.css` into `tween/tracks.ts`; all 72 tween blocks byte-identical | 340-450 |
+| 20 | Filters and materials: `catalog/core.ts` BLUR/COMBOS, `media.ts` filter rows, `materials.ts` glassParams, `transforms.ts` rotateStaticParams into `motion/{filters,materials,transforms}.ts` | 290-420 |
+| 21 | Ambient: remaining AMBIENT_PRESETS + `ambient.css` into `motion/ambient.ts`, reusing the commit-11 loop models | 260-390 |
+| 22 | Media tracks: remaining MEDIA_CSS_PRESETS, wipe/mask variants, prepareParallaxOverscan arithmetic into `motion/media.ts` | 270-410 |
+| 23 | Media geometry: `media-shared.ts` slat* helpers, `background-media.ts` focalPosition/isVideoSource/paintsOverlay, `core/image-flight.ts` scaledFrames, line-boil cadence into `media/` | 350-450 |
+| 24 | Feedback loops/notices: skeletons, spinners, indeterminate progress, toasts, shake, wobble from `feedback.ts`/`feedback.css` into `motion/feedback.ts` | 270-390 |
+| 25 | Feedback bursts: ripple, badge/count bump, heart/confetti (confetti.ts scatter, piece poses), copy confirm, pull-to-refresh into `motion/bursts.ts` | 250-380 |
+| 26 | Text styling: `text.ts` TEXT_CSS_*, `text-shared.ts` varAxisVariant value decisions + tracks into `text/tracks.ts` | 270-410 |
+| 27 | Text segmentation and reveals: segmentGraphemes/segmentWords/bucketByLine/splitRevealFinishMs + split/reveal/wave/jitter tracks into `text/{segments,reveal}.ts`; line grouping takes measured positions as input | 320-450 |
+| 28 | Typewriter and scramble: nextTypeState/scrambledFrame/naturalTypeDelay + state transitions of prepareTypewriter/Scramble/WordCycler/ScrambleCycle + scatter/caret tracks into `text/playback.ts` | 330-450 |
+| 29 | Counters and odometers: numbers-shared formatCount/paddedDigits/groupDigits/odometerTokens, `numbers.ts` tweenTimingFor/tweenNumber, number-tokens reconciliation into `numbers/{format,playback}.ts` | 340-450 |
+| 30 | Meters: METER_* + `numbers.css` into `motion/meters.ts`; keep the meter kui-progress-ring distinct from the scroll one | 200-320 |
+| 31 | Scroll/view tracks: SCROLL/parallaxEndpoint, style-plan timelineProperties range defaults, `scroll.css` into `scroll/{ranges,tracks}.ts` | 290-430 |
+| 32 | Scroll progress and pinning: scroll-scheduler progressBetween, tracker progressFrom/resolveDistance, preparePin/prepareProgress/trackTravel math, step-marking decisions into `scroll/progress.ts` | 320-450 |
+| 33 | Scrub, spy, snap: prepareTargetScrub/prepareSrcScrub/applyFrame value decisions, section-index offsetTopPixels/highestReachedIndex, snap-autoplay snapOffset into `scroll/{scrub,navigation}.ts` | 300-440 |
+| 34 | FLIP: `core/flip.ts` deltaFor/nestedFrame/relativeFrame, layout flipCoordinates/flipVariant numeric decisions + reorder/filter/sort/shuffle/grid/list/masonry descriptors into `layout/flip.ts` | 300-440 |
+| 35 | Size and layout: sizeEndpoints/prepareAutoHeight/prepareIndicator arithmetic, departure geometry into `layout/{size,indicator}.ts` | 270-390 |
+| 36 | Pointer and magnetic: prepareMagnetic, interaction-shared tiltAngles/parallaxOffset, cursor offsets, cursor-trail distanceSampler into `pointer/` | 330-450 |
+| 37 | Hover/press/groups: HOVER_*, CONTINUOUS_BORDER_*, STATE_*, `interaction.css` into `motion/{hover,states}.ts` | 310-440 |
+| 38 | Anchored and intent reveals: chooseSide/shiftWithin, masked-label, hover-intent, anchored-preview, search-expand models into `pointer/reveal.ts` | 270-410 |
+| 39 | Forms: computeStrength/nextSubmitStage, range/step math, `forms.css` tracks into `forms/`; keep `carousel` step-progress meaning | 320-450 |
+| 40 | Navigation and discrete: NAV_CSS_*/NAV_JS_*, header scroll decisions, DISCRETE_* into `motion/{navigation,discrete}.ts` | 340-450 |
+| 41 | SVG draw and charts: SVG_PRIMITIVES/SVG_PRESETS draw/fill/chart/logo rows + `svg.css` into `svg/draw.ts` | 270-410 |
+| 42 | SVG morph and path text: morph-loop loopShapes/loopColor, text-path offset mapping, icon-parts poses into `svg/{morph,text-path,icons}.ts`; reuse shared path normalisation | 300-440 |
+| 43 | View transitions, TRIMMED: move only the descriptors and authored `view-transitions.css` tracks into `transitions/view.ts`. Leave resolveTransitionName/resolveSwapAttribute/resolveSwapValues in web (View Transitions API concepts with no native use) | ~150-250 |
+| 44 | Curtains, switcher, pause: curtains destination/pixelGrid + tracks, switcher value/replay decisions, pause-scope descriptor into `transitions/{curtain,switcher,pause}.ts` | 310-450 |
+| 45 | Showcase slides and compare: autoplayInterval, warp/video-hero models, compare sweepPercent/startPhase/resolvePositions/boundsOf/nearestDivider into `showcase/{slides,compare}.ts` | 330-450 |
+| 46 | Showcase media and controls: lightbox gallery choices, lightbox-flight endpoints, media-source provider rules over parsed URL parts, device-frame/hotspots/scroll-story/slow-mo/YouTube descriptors and models into `showcase/` | 340-450 |
+| 47 | Cube and flip scenes: THREE_D_*, cubeVariant selection, six-face layout, flip-parts face state, `three-d.css` into `geometry/three-d/scenes.ts` | 330-450 |
+| 48 | Ring placement and facing: RING_PARAMETERS/CAROUSEL_PRESETS/faceAt/createRingView math, deck travelSign/offsetWrapped, `carousel.css` pose formulas into `geometry/three-d/ring.ts` | 350-450 |
+| 49 | Ring fitting and spatial variants: fit.ts reachableAngles/solveRingFit, shape-fit projectHelix/Drum/Sphere/fitProjectedBounds, sphere latitude/normal into `geometry/three-d/fit.ts` | 340-450 |
+| 50 | Deck geometry and model options: carousel archive/line/glide/sources interpolation and pose math into `carousel/geometry.ts`; `3d/model-3d` resolveModelOptions + angles into `geometry/three-d/model.ts` | 340-450 |
+| 51 | Shader descriptors and options: SHADER_PARAMETERS/SHADERS_PRESETS/extractShaderOptions/buildPalette/parseAngleRadians into `shader/options.ts`; browser colour spellings via host callback | 350-450 |
+| 52 | Shader uniforms and geometry: maskUniformsOf/resolveDrawBox/computeMousePos + uniform value calculations into `shader/{geometry,uniforms}.ts` | 330-450 |
+| 53 | CUT: do not move the GLSL kernels (`advanced/glsl.ts`). They stay as web source; moving them is churn. | - |
+| 54 | Advanced scenes and camera: scenes parseWindow/parseTransitionValue/buildStepTransforms + local progress, camera-3d parseDepth/computeLayerTransform/stepMouse into `scene/` | 320-450 |
+| 55 | Particles, fluid, audio: stepParticle/spawnParticlesGrid, stepFluidDrop + init, computeFrequencyBands/snapFftSize + envelope into `simulation/` | 310-440 |
+| 56 | Composition rules: `channels.ts` claimsOverlap/additiveResolution/findConflicts/deliveryClobbers + host-free combo decisions into `composition/`; preserve web compile order | 260-410 |
+| 57 | Catalog and CSS verification: assemble the shared catalog per tier; assert it matches createRegistry/register3D/registerAdvanced independently (names, schemas, defaults, aliases, channels, activations, variants, tracks), full CSS bytes, public export parity, independent tier bundles | 230-340 |
+
+**Skip as churn:** the pre-JS cloak animation, the unreferenced `kui-noise-overlay` block (keep their bytes), registrar shape checks, DOM ownership ledgers, CSS capability probes, the GLSL kernels, the path-sampling dependency.
+
+If any commit cannot reach byte-identical CSS or behaviour parity within about 1.5x its estimate, stop that commit, note it in the PR, and continue with independent ones.
+
+**Tooling notes from commits 1-5 (for the coordinator).**
+- The builder ran on the owner's Mac, so it ran no tests locally and used the PR's GitHub CI as the test runner. A cheap local parity check that is not a test: bundle `test/support/compile-fingerprint.ts` with esbuild and compare its digest to `compileFingerprint` in `test/fixtures/shared-core-pins.json`; run `npm run generate:css` and confirm `git diff -- src/css src/showcase` is empty.
+- `test/fixtures/shared-core-pins.json` pins the export names of every entry point, a sha256 per stylesheet and the compile fingerprint. Regenerate it only for an intentional change, and say why.
+- Pilot pattern for tracks (commit 5): descriptors in `src/shared/motion/`, web rendering in `src/effects/catalog/track-css.ts`, and `scripts/generate-preset-css.mjs` splices generated `@keyframes` blocks into the hand-written stylesheet in place.
