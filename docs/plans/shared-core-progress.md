@@ -9,8 +9,12 @@ PR #11's description carries the same log with CI run ids.
   GitHub CI on PR #11.
 - Commits 7-17 were built without local test runs (the session's permission classifier enforced
   CLAUDE.md's no-tests rule), so GitHub CI was the test runner and red runs got small fix commits.
-- From commit 18 on, the owner allowed tests in the cloud session: each subagent runs `npm run ci`
-  (full) before it commits; a red local CI gets a fresh fixer subagent before the push.
+- From commit 18 on, the owner allowed tests in the cloud session. Subagents are still refused
+  test commands by the permission system, so the coordinator runs the full `npm run ci` locally on
+  each commit before pushing; a red run gets a fresh fixer subagent.
+- Browser tests locally: the repo's playwright-core 1.61 wants chromium_headless_shell-1228, which
+  cannot be downloaded here (cdn.playwright.dev is blocked). A restarted container needs
+  `ln -s /opt/pw-browsers/chromium_headless_shell-1243 /opt/pw-browsers/chromium_headless_shell-1228`.
 
 ## Log
 | # | Hash | CI |
@@ -29,8 +33,9 @@ PR #11's description carries the same log with CI run ids.
 | 14 | cut (plan) | - |
 | 15 | 5eee11e gesture + spring math -> shared/gesture, shared/spring | green |
 | 16 | 80001aa carousel indexing + slide/fade (limited, no native alias) | green |
-| 17 | e984186 carousel loop/place/coast/stack -> shared/carousel | GitHub CI pending |
+| 17 | e984186 carousel loop/place/coast/stack -> shared/carousel | green |
+| 18 | 09c659b stagger ranks + cadence -> shared/stagger, shared/timing/cadence | local npm run ci green |
 
-Last finished: 17. In progress: 18. Next: 19 (then 20-57, skipping 53).
-Problems: none open. Token use so far: ~1.29M of the 7M cap (subagents; owner raised it from 5M).
+Last finished: 18. Next: 19 (then 20-57, skipping 53).
+Problems: none open. Token use so far: ~1.41M of the 7M cap (subagents; owner raised it from 5M).
 Phase 2 (React Native) is cancelled for this session by the owner: no feat/native branch or PR. Stop after commit 57 with the final report.
