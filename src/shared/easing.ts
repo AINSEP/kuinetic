@@ -212,7 +212,9 @@ export function staticEasingValue(easing: string): string | undefined {
  * @overallScore 100
  */
 export function springEasingSamples(token: string): number[] | undefined {
-  return isSpringToken(token) ? springSamples(springDampingRatio(token)) : undefined
+  if (!isSpringToken(token)) return undefined
+  // Rounded the way `springLinearCurve` rounds its cache key, so these are the stops `linear()` has.
+  return springSamples(Math.round(springDampingRatio(token) * PRECISION) / PRECISION)
 }
 
 /**
