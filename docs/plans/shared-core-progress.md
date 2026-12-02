@@ -35,7 +35,8 @@ PR #11's description carries the same log with CI run ids.
 | 16 | 80001aa carousel indexing + slide/fade (limited, no native alias) | green |
 | 17 | e984186 carousel loop/place/coast/stack -> shared/carousel | green |
 | 18 | 09c659b stagger ranks + cadence -> shared/stagger, shared/timing/cadence | local npm run ci green |
+| 19 | 2e2d47f + 585443e tween CSS -> shared/tween/tracks (72 blocks) | local npm run ci green |
 
-Last finished: 18. Next: 19 (then 20-57, skipping 53).
-Problems: none open. Token use so far: ~1.41M of the 7M cap (subagents; owner raised it from 5M).
+Last finished: 19. Next: 20 (then 20-57, skipping 53).
+Problems: none open. Token use so far: ~1.6M of the 7M cap (subagents; owner raised it from 5M).
 Phase 2 (React Native) is cancelled for this session by the owner: no feat/native branch or PR. Stop after commit 57 with the final report.
