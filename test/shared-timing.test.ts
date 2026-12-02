@@ -117,7 +117,10 @@ describe('resolveSequence over the shared arithmetic', () => {
     const loop = member({ name: 'pulse', repeat: memberRepeat(undefined, true, true), cascadeDuration: '1s' })
     const after = steps([loop, member({ name: 'b', at: 'after', delay: '50ms' })])
     expect(after.steps[1]).toMatchObject({ delayMs: 50, sequenced: false })
-    expect(after.warnings).toEqual([expect.stringContaining('repeat:infinite')])
+    expect(after.warnings).toEqual([
+      expect.stringContaining('positional delay (50ms)'),
+      expect.stringContaining('repeat:infinite'),
+    ])
     expect(steps([loop, member({ name: 'b', at: 'with+10ms' })]).steps[1]).toMatchObject({
       delayMs: 10,
       sequenced: true,
