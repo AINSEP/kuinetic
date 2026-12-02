@@ -4,8 +4,7 @@ import type { PrepareContext } from '../../core/effect-context.js'
 import { deferPrepare } from '../../core/instances.js'
 import { DECK_PARAMETERS, prepareSpatialDeck, SPATIAL_DECK_CHANNELS } from './deck.js'
 import { deckSourceVariant } from './sources.js'
-import type { Face } from './deck.js'
-import { wrapPlace } from './drag.js'
+import { stackFace, stackPlace } from '../../shared/carousel/stack.js'
 import { repeatDirectImages } from './row-copies.js'
 
 /**
@@ -42,37 +41,7 @@ import { repeatDirectImages } from './row-copies.js'
  * fades in there as it lands, which is the honest limit of a short deck.
  */
 
-/**
- * Whether a slot at this stack place is showing: in front of the fade-out behind the last visible
- * card, and not yet gone out past the viewer.
- *
- * Pure and exported so the boundaries are assertable without a DOM. Mirrors the opacity ramp in
- * `carousel.css`: a card that has left is gone by half a place in front, and the back of the stack
- * fades out over the one place past `depth`.
- *
- * @param offset - The slot's circular offset, as the marker published it.
- * @param drift - The deck's sub-step position past the live place.
- * @param count - The deck's size.
- * @param depth - How many cards show behind the front one.
- * @returns `'front'` while any of the card shows, `'back'` once none of it does.
- * @complexity O(1) time and space.
- */
-export function stackFace(offset: number, drift: number, count: number, depth: number): Face {
-  const ahead = stackPlace(offset, count) - drift
-  return ahead > -0.5 && ahead < depth + 1 ? 'front' : 'back'
-}
-
-/**
- * A circular offset re-read as a place in the stack: `0` in front, `1…N-2` behind, `-1` just left.
- *
- * The JavaScript twin of `carousel.css`'s `mod(offset + 1, N) - 1`; the two must agree, and this is
- * the one the tests pin.
- *
- * @complexity O(1) time and space.
- */
-export function stackPlace(offset: number, count: number): number {
-  return wrapPlace(offset + 1, count) - 1
-}
+export { stackFace, stackPlace }
 
 const STACK_PARAMETERS: ParameterSchema = {
   ...DECK_PARAMETERS,

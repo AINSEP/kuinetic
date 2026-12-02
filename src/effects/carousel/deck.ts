@@ -18,6 +18,7 @@ import { createDeckSpeed, deckMotionParams, trackDeckScroll } from './sources.js
 import { distanceParam } from '../scroll-mechanics/params.js'
 import { claimDeckArrival, GLIDE_ATTR, recordDeckPoses } from './glide.js'
 import { RING_COPY_ATTR, ROW_COPY_ATTR } from './row-copies.js'
+import { snapPosition } from '../../shared/carousel/place.js'
 
 /**
  * The spatial deck: the index, the continuous position, the controls, the grab and the auto-motion
@@ -156,26 +157,7 @@ export function offsetWrapped(previous: number, next: number, count: number): bo
   return Math.abs(next - previous) > count / 2
 }
 
-/**
- * Where the deck's continuous position rounds to, and how far past it the deck currently sits.
- *
- * The pair the stylesheet needs and the reason both tokens are published rather than one: the
- * integer decides which slot is *live* (and therefore what `--kui-offset` means for every other
- * slot), and the remainder is the sub-step motion on top of it. Re-snapping the integer whenever
- * the remainder passes a half step is what keeps the remainder inside ±0.5, so the deck never has
- * to travel back across the whole strip to wrap from the last slide to the first — the same
- * property `circularOffset` gives the discrete case.
- *
- * @param position - Continuous position, in places. May be negative or beyond the count.
- * @param total - How many places the deck has.
- * @returns The live integer step, wrapped into range, and the signed remainder in `[-0.5, 0.5)`.
- * @complexity O(1) time and space.
- */
-export function snapPosition(position: number, total: number): { step: number; drift: number } {
-  if (total <= 0) return { step: 0, drift: 0 }
-  const nearest = Math.round(position)
-  return { step: ((nearest % total) + total) % total, drift: position - nearest }
-}
+export { snapPosition }
 
 const DEFAULT_DECK_EASE = 'cubic-bezier(0.22, 1, 0.36, 1)'
 
