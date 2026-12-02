@@ -5,10 +5,13 @@ import { cssPrimitive as css } from '../shared.js'
 import {
   DISTANCE_PARAMETERS as distance,
   ENTRANCE_TIMELINES,
-  FADE_UP,
+  FADE_PRESETS,
+  LOGICAL_PRESETS,
   POP_IN,
+  REVEAL_ONCE,
   REVEAL_DESCRIPTOR,
   SCALE_DESCRIPTOR,
+  SLIDE_PRESETS,
   ZOOM_IN,
 } from '../../shared/motion/entrances.js'
 import { presetFromDescriptor, primitiveFromDescriptor } from './descriptor-bindings.js'
@@ -277,47 +280,12 @@ const pOut = (
 
 // --- A. Entrance & exit matrix — 48 names -------------------------------------------------
 
-// Directional entrance names below (fade-left/right, slide-left/right, slide-inline-start/end)
-// describe where the element enters FROM (its origin), not the direction it travels — so
-// `fade-left` starts off to the left and moves right. Do not "fix" this back to travel-direction.
-
-const FADE: Preset[] = [
-  pIn('fade-in', 'reveal', 'kui-in'),
-  pOut('fade-out', 'reveal', 'kui-out'),
-  presetFromDescriptor(FADE_UP),
-  pIn('fade-down', 'reveal', 'kui-in-down'),
-  pIn('fade-left', 'reveal', 'kui-in-right'),
-  pIn('fade-right', 'reveal', 'kui-in-left'),
-  pOut('fade-out-up', 'reveal', 'kui-out-up'),
-  pOut('fade-out-down', 'reveal', 'kui-out-down'),
-  pOut('fade-out-left', 'reveal', 'kui-out-left'),
-  pOut('fade-out-right', 'reveal', 'kui-out-right'),
-]
-
-/** Slides travel further and keep full opacity — same keyframes, different defaults. */
-const SLIDE_PARAMS = { distance: '100px', opacity: '1' }
-
-const SLIDE: Preset[] = [
-  pIn('slide-up', 'reveal', 'kui-in-up', SLIDE_PARAMS),
-  pIn('slide-down', 'reveal', 'kui-in-down', SLIDE_PARAMS),
-  pIn('slide-left', 'reveal', 'kui-in-right', SLIDE_PARAMS),
-  pIn('slide-right', 'reveal', 'kui-in-left', SLIDE_PARAMS),
-  pOut('slide-out-up', 'reveal', 'kui-out-up', SLIDE_PARAMS),
-  pOut('slide-out-down', 'reveal', 'kui-out-down', SLIDE_PARAMS),
-  pOut('slide-out-left', 'reveal', 'kui-out-left', SLIDE_PARAMS),
-  pOut('slide-out-right', 'reveal', 'kui-out-right', SLIDE_PARAMS),
-]
-
-/**
- * Logical directions honour writing mode; the physical `slide-left` deliberately does not.
- * Silently reversing "left" in RTL would surprise authors, so both vocabularies exist.
- */
-const LOGICAL: Preset[] = [
-  pIn('slide-inline-start', 'reveal', 'kui-in-inline-end', SLIDE_PARAMS),
-  pIn('slide-inline-end', 'reveal', 'kui-in-inline-start', SLIDE_PARAMS),
-  pIn('slide-block-start', 'reveal', 'kui-in-up', SLIDE_PARAMS),
-  pIn('slide-block-end', 'reveal', 'kui-in-down', SLIDE_PARAMS),
-]
+// Fades, slides and logical slides are shared descriptors (`shared/motion/entrances.ts`). The
+// directional names there describe where the element enters FROM (its origin), not the direction
+// it travels — `fade-left` starts off to the left and moves right. Do not "fix" this.
+const FADE: Preset[] = FADE_PRESETS.map(presetFromDescriptor)
+const SLIDE: Preset[] = SLIDE_PRESETS.map(presetFromDescriptor)
+const LOGICAL: Preset[] = LOGICAL_PRESETS.map(presetFromDescriptor)
 
 const ZOOM: Preset[] = [
   presetFromDescriptor(ZOOM_IN),
@@ -387,7 +355,7 @@ const SCROLL: Preset[] = [
   p('scroll-progress-ring', 'progress-stroke', 'kui-progress-ring'),
   // `reveal-repeat` was removed: it was byte-identical to `reveal-once`, and the activation
   // binder unobserves after first entry, so a repeating reveal is not implementable yet.
-  pIn('reveal-once', 'reveal', 'kui-in-up'),
+  presetFromDescriptor(REVEAL_ONCE),
 ]
 
 export const PRESETS: Preset[] = [

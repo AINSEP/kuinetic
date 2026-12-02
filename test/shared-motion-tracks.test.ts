@@ -8,10 +8,14 @@ import {
   DISTANCE_PARAMETERS,
   ENTRANCE_PRESET_DESCRIPTORS,
   ENTRANCE_TRACKS,
+  FADE_PRESETS,
   FADE_UP,
   IN_UP_TRACK,
+  LOGICAL_PRESETS,
   POP_IN,
   REVEAL_DESCRIPTOR,
+  REVEAL_ONCE,
+  SLIDE_PRESETS,
   ZOOM_IN,
   ZOOM_IN_TRACK,
 } from '../src/shared/motion/entrances.js'
@@ -111,5 +115,101 @@ describe('shared descriptors — web bindings rebuild the registered rows', () =
   it('omits cloak and phase from a preset that declares neither', () => {
     const plain: PresetDescriptor = { name: 'probe', primitive: 'reveal', track: 'kui-in' }
     expect(presetFromDescriptor(plain)).toEqual({ name: 'probe', primitive: 'reveal', keyframes: 'kui-in' })
+  })
+})
+
+const DIST = 'var(--kui-gate-distance, var(--kui-distance, 24px))'
+const DIR = 'var(--kui-dir, 1)'
+const block = (id: string, at: 'from' | 'to', lines: string[]): string =>
+  [`  @keyframes ${id} {`, `    ${at} {`, ...lines.map((line) => `      ${line};`), '    }', '  }'].join('\n')
+const FROM = 'opacity: var(--kui-from-opacity, 0)'
+
+describe('shared entrances — fades, slides, logical slides and reveal-once', () => {
+  // [name, track, phase, params] — the left/right names map by origin, so they use the opposite track.
+  const slide = { distance: '100px', opacity: '1' }
+  const rows: Array<[string, string, 'entrance' | 'exit', Record<string, string> | undefined]> = [
+    ['fade-in', 'kui-in', 'entrance', undefined],
+    ['fade-out', 'kui-out', 'exit', undefined],
+    ['fade-up', 'kui-in-up', 'entrance', undefined],
+    ['fade-down', 'kui-in-down', 'entrance', undefined],
+    ['fade-left', 'kui-in-right', 'entrance', undefined],
+    ['fade-right', 'kui-in-left', 'entrance', undefined],
+    ['fade-out-up', 'kui-out-up', 'exit', undefined],
+    ['fade-out-down', 'kui-out-down', 'exit', undefined],
+    ['fade-out-left', 'kui-out-left', 'exit', undefined],
+    ['fade-out-right', 'kui-out-right', 'exit', undefined],
+    ['slide-up', 'kui-in-up', 'entrance', slide],
+    ['slide-down', 'kui-in-down', 'entrance', slide],
+    ['slide-left', 'kui-in-right', 'entrance', slide],
+    ['slide-right', 'kui-in-left', 'entrance', slide],
+    ['slide-out-up', 'kui-out-up', 'exit', slide],
+    ['slide-out-down', 'kui-out-down', 'exit', slide],
+    ['slide-out-left', 'kui-out-left', 'exit', slide],
+    ['slide-out-right', 'kui-out-right', 'exit', slide],
+    ['slide-inline-start', 'kui-in-inline-end', 'entrance', slide],
+    ['slide-inline-end', 'kui-in-inline-start', 'entrance', slide],
+    ['slide-block-start', 'kui-in-up', 'entrance', slide],
+    ['slide-block-end', 'kui-in-down', 'entrance', slide],
+    ['reveal-once', 'kui-in-up', 'entrance', undefined],
+  ]
+  const descriptors = [...FADE_PRESETS, ...SLIDE_PRESETS, ...LOGICAL_PRESETS, REVEAL_ONCE]
+  const registry = catalogRegistry()
+
+  it.each(rows)('%s plays %s as %s and registers unchanged', (name, track, phase, params) => {
+    const descriptor = descriptors.find((candidate) => candidate.name === name)!
+    expect(descriptor).toMatchObject({ primitive: 'reveal', track, phase })
+    expect(descriptor.params).toEqual(params)
+    expect(descriptor.cloak).toBe(phase === 'entrance' ? true : undefined)
+    expect(registry.resolve(name)!.preset).toEqual({
+      name,
+      primitive: 'reveal',
+      keyframes: track,
+      ...(params ? { params } : {}),
+      ...(phase === 'entrance' ? { cloak: true } : {}),
+      phase,
+    })
+  })
+
+  it('describes exactly the 23 names, each once', () => {
+    expect(descriptors.map((descriptor) => descriptor.name)).toEqual(rows.map(([name]) => name))
+    expect(ENTRANCE_PRESET_DESCRIPTORS.map((descriptor) => descriptor.name)).toEqual(
+      expect.arrayContaining(rows.map(([name]) => name)),
+    )
+  })
+
+  it('keeps aliases on the same track with their own defaults', () => {
+    expect(descriptors.find((d) => d.name === 'slide-up')!.track).toBe('kui-in-up')
+    expect(REVEAL_ONCE.track).toBe(FADE_UP.track)
+    expect(REVEAL_ONCE.params).toBeUndefined()
+  })
+
+  it('renders every reveal track to the exact bytes entrance.css ships', () => {
+    const expected: Record<string, string> = {
+      'kui-in': block('kui-in', 'from', [FROM]),
+      'kui-out': block('kui-out', 'to', ['opacity: 0']),
+      'kui-in-up': block('kui-in-up', 'from', [FROM, `translate: 0 ${DIST}`]),
+      'kui-in-down': block('kui-in-down', 'from', [FROM, `translate: 0 calc(${DIST} * -1)`]),
+      'kui-in-left': block('kui-in-left', 'from', [FROM, `translate: ${DIST} 0`]),
+      'kui-in-right': block('kui-in-right', 'from', [FROM, `translate: calc(${DIST} * -1) 0`]),
+      'kui-out-up': block('kui-out-up', 'to', ['opacity: 0', `translate: 0 calc(${DIST} * -1)`]),
+      'kui-out-down': block('kui-out-down', 'to', ['opacity: 0', `translate: 0 ${DIST}`]),
+      'kui-out-left': block('kui-out-left', 'to', ['opacity: 0', `translate: calc(${DIST} * -1) 0`]),
+      'kui-out-right': block('kui-out-right', 'to', ['opacity: 0', `translate: ${DIST} 0`]),
+      'kui-in-inline-start': block('kui-in-inline-start', 'from', [FROM, `translate: calc(${DIST} * ${DIR}) 0`]),
+      'kui-in-inline-end': block('kui-in-inline-end', 'from', [FROM, `translate: calc(${DIST} * ${DIR} * -1) 0`]),
+    }
+    const blocks = generatedKeyframeBlocks()
+    for (const [id, css] of Object.entries(expected)) {
+      expect(blocks[id]).toBe(css)
+      expect(entranceCss).toContain(`${css}\n`)
+    }
+    expect(Object.keys(blocks)).toEqual([...Object.keys(expected), 'kui-zoom-in'])
+  })
+
+  it('leaves every entrance with no `to` stop and every exit with no `from` stop', () => {
+    for (const [name, track, phase] of rows) {
+      const css = generatedKeyframeBlocks()[track]!
+      expect(css, name).not.toContain(phase === 'entrance' ? '    to {' : '    from {')
+    }
   })
 })

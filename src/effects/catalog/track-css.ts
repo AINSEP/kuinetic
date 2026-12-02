@@ -1,6 +1,6 @@
 import type { ParameterSchema } from '../../core/types.js'
 import type { TrackDescriptor, TrackStop, TrackValue } from '../../shared/motion/descriptors.js'
-import { IN_UP_TRACK, REVEAL_DESCRIPTOR, SCALE_DESCRIPTOR, ZOOM_IN_TRACK } from '../../shared/motion/entrances.js'
+import { REVEAL_TRACKS, REVEAL_DESCRIPTOR, SCALE_DESCRIPTOR, ZOOM_IN_TRACK } from '../../shared/motion/entrances.js'
 
 /**
  * The web's rendering of a shared track: CSS syntax, custom-property names and gate fallbacks.
@@ -14,6 +14,9 @@ import { IN_UP_TRACK, REVEAL_DESCRIPTOR, SCALE_DESCRIPTOR, ZOOM_IN_TRACK } from 
 /** Custom properties that carry a travel distance, and so read through the gate indirection first. */
 const GATED_PROPERTIES: ReadonlySet<string> = new Set(['--kui-distance'])
 
+/** The web's inline direction: `:dir(rtl)` sets `--kui-dir` to -1 (see `base.css`). */
+const INLINE_DIRECTION = 'var(--kui-dir, 1)'
+
 function gateProperty(cssProperty: string): string {
   return cssProperty.replace('--kui-', '--kui-gate-')
 }
@@ -24,7 +27,8 @@ function valueCss(value: TrackValue, parameters: ParameterSchema): string {
   if (!spec) throw new Error(`track reads unknown parameter "${value.param}"`)
   const read = `var(${spec.cssProperty}, ${spec.default})`
   const gated = GATED_PROPERTIES.has(spec.cssProperty) ? `var(${gateProperty(spec.cssProperty)}, ${read})` : read
-  return value.negate ? `calc(${gated} * -1)` : gated
+  const factors = [gated, ...(value.logical ? [INLINE_DIRECTION] : []), ...(value.negate ? ['-1'] : [])]
+  return factors.length > 1 ? `calc(${factors.join(' * ')})` : gated
 }
 
 function stopCss(stop: TrackStop, parameters: ParameterSchema): string {
@@ -54,7 +58,7 @@ export function trackKeyframesCss(track: TrackDescriptor, parameters: ParameterS
  */
 export function generatedKeyframeBlocks(): Record<string, string> {
   return {
-    [IN_UP_TRACK.id]: trackKeyframesCss(IN_UP_TRACK, REVEAL_DESCRIPTOR.parameters),
+    ...Object.fromEntries(REVEAL_TRACKS.map((track) => [track.id, trackKeyframesCss(track, REVEAL_DESCRIPTOR.parameters)])),
     [ZOOM_IN_TRACK.id]: trackKeyframesCss(ZOOM_IN_TRACK, SCALE_DESCRIPTOR.parameters),
   }
 }

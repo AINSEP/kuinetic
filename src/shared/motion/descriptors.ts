@@ -27,7 +27,16 @@ import type {
  */
 export type TrackValue =
   | { readonly literal: string }
-  | { readonly param: string; readonly negate?: boolean }
+  | {
+      readonly param: string
+      readonly negate?: boolean
+      /**
+       * Multiply by the host's inline direction (+1 left-to-right, -1 right-to-left), so the value
+       * follows writing mode. The web reads `--kui-dir`; a native host supplies its own layout
+       * direction. Applied before `negate`, so `negate` still mirrors the logical edge.
+       */
+      readonly logical?: 'inline'
+    }
 
 /** One property the track writes at a stop. Several values make a space-separated list (`translate: x y`). */
 export interface TrackDeclaration {
