@@ -287,7 +287,7 @@ describe('track rendering — stop lists and the single-line form', () => {
 describe('generated keyframe targets', () => {
   it('names each stylesheet once, entrance first, and splices into files that already hold the blocks', () => {
     const targets = generatedKeyframeTargets()
-    expect(targets.map((target) => target.file)).toEqual(['src/css/entrance.css', 'src/css/ambient.css', 'src/css/media.css'])
+    expect(targets.map((target) => target.file)).toEqual(['src/css/entrance.css', 'src/css/ambient.css', 'src/css/media.css', 'src/css/tween.css'])
     expect(targets[0]!.blocks).toEqual(generatedKeyframeBlocks())
     expect(Object.keys(targets[1]!.blocks)).toEqual(['kui-wave-blob', 'kui-float', 'kui-bob', 'kui-orbit'])
     expect(Object.keys(targets[2]!.blocks)).toEqual(['kui-wipe-up', 'kui-wipe-down', 'kui-wipe-left', 'kui-wipe-right'])
