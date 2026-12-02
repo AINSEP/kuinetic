@@ -122,6 +122,9 @@
     "src/notes/index.ts": [
       "EFFECT_NOTES",
       "PARAM_NOTES"
+    ],
+    "src/react/index.ts": [
+      "Kui"
     ]
   },
   "css": {

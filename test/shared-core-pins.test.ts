@@ -20,6 +20,7 @@ import * as core from '../src/core/index.js'
 import * as effects from '../src/effects/index.js'
 import * as root from '../src/index.js'
 import * as notes from '../src/notes/index.js'
+import * as react from '../src/react/index.js'
 import { compileTargets } from '../src/core/compile.js'
 import { parse } from '../src/core/parse.js'
 import { compileFingerprint } from './support/compile-fingerprint.js'
@@ -41,6 +42,7 @@ describe('shared-core pins — export surface', () => {
     'src/effects/index.ts': effects,
     'src/advanced/index.ts': advanced,
     'src/notes/index.ts': notes,
+    'src/react/index.ts': react,
   }
   for (const [label, namespace] of Object.entries(entries)) {
     it(`${label} exports exactly the pinned names`, () => {

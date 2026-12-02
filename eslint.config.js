@@ -69,7 +69,7 @@ export default tseslint.config(
     },
   },
   {
-    files: ['test/**/*.ts', 'src/advanced/__tests__/**/*.ts'],
+    files: ['test/**/*.{ts,tsx}', 'src/advanced/__tests__/**/*.ts'],
     rules: {
       'sonarjs/no-duplicate-string': 'off',
       // A thorough `it()`/`describe()` block reads better as one place with all its assertions

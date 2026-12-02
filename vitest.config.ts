@@ -9,10 +9,10 @@ export default defineConfig({
     // (vitest 2 defaults minWorkers to the core count, so it has to come down with the cap.)
     maxWorkers: process.env.CI ? undefined : 3,
     minWorkers: process.env.CI ? undefined : 1,
-    include: ['test/**/*.test.ts', 'src/advanced/__tests__/**/*.test.ts'],
+    include: ['test/**/*.test.{ts,tsx}', 'src/advanced/__tests__/**/*.test.ts'],
     coverage: {
       provider: 'v8',
-      include: ['src/**/*.{ts,js}'],
+      include: ['src/**/*.{ts,tsx,js}'],
       exclude: [
         'src/**/*.d.ts',
         'src/css/**',
