@@ -3,8 +3,8 @@ import type { PresetDescriptor, PrimitiveDescriptor, TrackDeclaration, TrackDesc
 
 /**
  * Loop descriptors: four ambient presets that repeat forever (`wave-blob`, `float`, `bob`,
- * `orbit`), on the three primitives that play them. The rest of the ambient catalog follows in a
- * later commit and reuses the models here.
+ * `orbit`), on the three primitives that play them. The rest of the ambient catalog is in
+ * `ambient.ts` and reuses the models here.
  *
  * A loop's period is its `duration`: the preset's own override where it has one, else the
  * primitive's default. Its repeat is `repeat: 'infinite'` on the preset, which the web renders as
@@ -100,7 +100,7 @@ export const LOOP_TRACK_SETS: readonly TrackSet[] = [
   { primitive: AMBIENT_ORBIT_DESCRIPTOR, tracks: [ORBIT_TRACK] },
 ]
 
-const loop = (
+export const loop = (
   name: string,
   primitive: PrimitiveDescriptor,
   track: TrackDescriptor,

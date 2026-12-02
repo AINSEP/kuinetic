@@ -2,14 +2,11 @@ import { CHANNEL } from '../../core/types.js'
 import type { Preset, Primitive } from '../../core/types.js'
 import type { Registry } from '../../core/registry.js'
 import {
-  AMBIENT_FLOAT_DESCRIPTOR,
-  AMBIENT_ORBIT_DESCRIPTOR,
-  AMBIENT_TINT_DESCRIPTOR,
-  BOB,
-  FLOAT,
-  ORBIT,
-  WAVE_BLOB,
-} from '../../shared/motion/loops.js'
+  AMBIENT_DRIFT_PARAMETERS,
+  AMBIENT_PRESET_DESCRIPTORS,
+  AMBIENT_PULSE_PARAMETERS,
+} from '../../shared/motion/ambient.js'
+import { AMBIENT_FLOAT_DESCRIPTOR, AMBIENT_ORBIT_DESCRIPTOR, AMBIENT_TINT_DESCRIPTOR } from '../../shared/motion/loops.js'
 import { presetFromDescriptor } from './descriptor-bindings.js'
 import { cssPrimitive } from './shared.js'
 
@@ -27,19 +24,6 @@ import { cssPrimitive } from './shared.js'
 // Empty defaults, the same convention as `beam-border`'s `color:` (interaction.ts): unauthored means
 // absent from the resolved output, so each rule's own hardcoded fallback stays in force and no
 // existing page changes colour. `--kui-ambient-c3`/`--kui-ambient-c4` stay author-set by hand.
-const drift = {
-  duration: { type: 'time', default: '10s', cssProperty: '--kui-duration' },
-  ease: { type: 'easing', default: 'ease-in-out', cssProperty: '--kui-ease' },
-  from: { type: 'color', default: '', cssProperty: '--kui-ambient-c1' },
-  to: { type: 'color', default: '', cssProperty: '--kui-ambient-c2' },
-} as const
-
-const pulse = {
-  duration: { type: 'time', default: '2.2s', cssProperty: '--kui-duration' },
-  ease: { type: 'easing', default: 'ease-in-out', cssProperty: '--kui-ease' },
-  scale: { type: 'number', default: '1.15', cssProperty: '--kui-pulse-scale', finite: true, minimum: 1 },
-} as const
-
 /**
  * Continuous ambient motion never shortens to 1ms under reduced motion — a 1ms aurora is
  * meaningless, so every primitive here declares `reducedMotion: 'disable'` and starts on
@@ -47,7 +31,7 @@ const pulse = {
  */
 export const AMBIENT_PRIMITIVES: Primitive[] = [
   cssPrimitive('ambient-gradient', [CHANNEL.background], {
-    parameters: drift,
+    parameters: AMBIENT_DRIFT_PARAMETERS,
     defaultActivation: 'load',
     reducedMotion: 'disable',
     perfClass: 'continuous',
@@ -69,7 +53,7 @@ export const AMBIENT_PRIMITIVES: Primitive[] = [
    * `position`, and `gradient-border, mask-reveal` while both wrote `mask`.
    */
   cssPrimitive('ambient-gradient-ring', [CHANNEL.background, 'mask', 'position', 'padding'], {
-    parameters: drift,
+    parameters: AMBIENT_DRIFT_PARAMETERS,
     defaultActivation: 'load',
     reducedMotion: 'disable',
     perfClass: 'continuous',
@@ -93,82 +77,20 @@ export const AMBIENT_PRIMITIVES: Primitive[] = [
     perfClass: 'continuous',
   }),
   cssPrimitive('ambient-pulse', [CHANNEL.scale, CHANNEL.opacity], {
-    parameters: pulse,
+    parameters: AMBIENT_PULSE_PARAMETERS,
     defaultActivation: 'load',
     reducedMotion: 'disable',
     perfClass: 'continuous',
   }),
 ]
 
-export const AMBIENT_PRESETS: Preset[] = [
-  { name: 'gradient-mesh', phase: 'idle', primitive: 'ambient-gradient', keyframes: 'kui-gradient-mesh' },
-  { name: 'aurora', phase: 'idle', primitive: 'ambient-gradient', keyframes: 'kui-aurora' },
-  {
-    name: 'gradient-rotate-border',
-    phase: 'idle', primitive: 'ambient-gradient-ring',
-    keyframes: 'kui-gradient-rotate-border',
-    params: { duration: '6s', ease: 'linear' },
-  },
-  {
-    // Not `gradient`: this rule masks its own content box away (`mask-composite: exclude`) to leave
-    // a ring, so putting the name on real content deletes the content. `-border` says that out loud,
-    // matching `gradient-rotate-border` and `beam-border`.
-    name: 'gradient-border',
-    phase: 'idle', primitive: 'ambient-gradient-ring',
-    keyframes: 'kui-gradient-border',
-    params: { duration: '6s', ease: 'linear' },
-  },
-  // Cut 2026-08-26, human call — the rewritten version wasn't useful. Commented out, not
-  // deleted, so it can be revived: uncomment this row, the matching rule + @keyframes in
-  // ambient.css, restore the docs/catalog.md entry, and regenerate presets.generated.css.
-  // {
-  //   name: 'noise-overlay',
-  //   primitive: 'ambient-tint',
-  //   keyframes: 'kui-noise-overlay',
-  //   params: { duration: '650ms', ease: 'steps(6)' },
-  // },
-  {
-    name: 'scanline',
-    phase: 'idle', primitive: 'ambient-tint',
-    keyframes: 'kui-scanline',
-    params: { duration: '3.5s', ease: 'linear' },
-  },
-  {
-    name: 'dot-grid-drift',
-    phase: 'idle', primitive: 'ambient-tint',
-    keyframes: 'kui-dot-grid-drift',
-    params: { duration: '16s', ease: 'linear' },
-  },
-  {
-    name: 'line-grid-drift',
-    phase: 'idle', primitive: 'ambient-tint',
-    keyframes: 'kui-line-grid-drift',
-    params: { duration: '16s', ease: 'linear' },
-  },
-  {
-    name: 'starfield',
-    phase: 'idle', primitive: 'ambient-tint',
-    keyframes: 'kui-starfield',
-    params: { duration: '40s', ease: 'linear' },
-  },
-  {
-    name: 'spotlight-follow',
-    phase: 'idle', primitive: 'ambient-tint',
-    keyframes: 'kui-spotlight-follow',
-    params: { duration: '9s' },
-  },
-  presetFromDescriptor(WAVE_BLOB),
-  presetFromDescriptor(FLOAT),
-  presetFromDescriptor(BOB),
-  {
-    name: 'floating-shapes',
-    phase: 'idle', primitive: 'ambient-float',
-    keyframes: 'kui-floating-shapes',
-    params: { duration: '6s', distance: '10px' },
-  },
-  presetFromDescriptor(ORBIT),
-  { name: 'glow-pulse', phase: 'idle', primitive: 'ambient-pulse', keyframes: 'kui-glow-pulse' },
-]
+/**
+ * The fifteen ambient names, built from the shared descriptors. `noise-overlay` was cut
+ * 2026-08-26 (human call — the rewritten version wasn't useful) and stays out: to revive it, add
+ * a descriptor row, uncomment the matching rule + @keyframes in ambient.css, restore the
+ * docs/catalog.md entry, and regenerate presets.generated.css.
+ */
+export const AMBIENT_PRESETS: Preset[] = AMBIENT_PRESET_DESCRIPTORS.map(presetFromDescriptor)
 
 /**
  * Register catalog section J (ambient backgrounds) into a registry.

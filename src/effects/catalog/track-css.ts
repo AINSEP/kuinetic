@@ -1,6 +1,7 @@
 import type { ParameterSchema } from '../../core/types.js'
 import type { TrackDescriptor, TrackSet, TrackStop, TrackValue } from '../../shared/motion/descriptors.js'
 import { BLUR_TRACK_SETS, MEDIA_FILTER_TRACK_SETS } from '../../shared/motion/filters.js'
+import { AMBIENT_TRACK_SETS } from '../../shared/motion/ambient.js'
 import { LOOP_TRACK_SETS } from '../../shared/motion/loops.js'
 import { REVEAL_TRACKS, REVEAL_DESCRIPTOR } from '../../shared/motion/entrances.js'
 import { WIPE_TRACK_SETS } from '../../shared/motion/reveals.js'
@@ -38,7 +39,7 @@ function valueCss(value: TrackValue, parameters: ParameterSchema): string {
   if (!spec) throw new Error(`track reads unknown parameter "${value.param}"`)
   const read = `var(${spec.cssProperty}, ${value.fallback ?? spec.default})`
   const gated = GATED_PROPERTIES.has(spec.cssProperty) ? `var(${gateProperty(spec.cssProperty)}, ${read})` : read
-  const factors = [gated, ...(value.logical ? [INLINE_DIRECTION] : []), ...(value.negate ? ['-1'] : [])]
+  const factors = [gated, ...(value.logical ? [INLINE_DIRECTION] : []), ...(value.scale === undefined ? [] : [String(value.scale)]), ...(value.negate ? ['-1'] : [])]
   return factors.length > 1 ? `calc(${factors.join(' * ')})` : gated
 }
 
@@ -137,7 +138,7 @@ export function generatedKeyframeBlocks(): Record<string, string> {
 export function generatedKeyframeTargets(): Array<{ file: string; blocks: Record<string, string> }> {
   return [
     { file: 'src/css/entrance.css', blocks: generatedKeyframeBlocks() },
-    { file: 'src/css/ambient.css', blocks: blocksOf(LOOP_TRACK_SETS, trackKeyframesCss) },
+    { file: 'src/css/ambient.css', blocks: blocksOf([...LOOP_TRACK_SETS, ...AMBIENT_TRACK_SETS], trackKeyframesCss) },
     { file: 'src/css/media.css', blocks: blocksOf([...WIPE_TRACK_SETS, ...MEDIA_FILTER_TRACK_SETS], renderMediaTrack) },
     { file: 'src/css/tween.css', blocks: generatedTweenBlocks() },
   ]

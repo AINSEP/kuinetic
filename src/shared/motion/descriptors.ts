@@ -42,6 +42,8 @@ export type TrackValue =
        */
       readonly fallback?: string
       readonly negate?: boolean
+      /** Multiply by this factor (`0.6` for a drift a little shorter than `distance`). Applied last. */
+      readonly scale?: number
       /**
        * Multiply by the host's inline direction (+1 left-to-right, -1 right-to-left), so the value
        * follows writing mode. The web reads `--kui-dir`; a native host supplies its own layout

@@ -290,7 +290,23 @@ describe('generated keyframe targets', () => {
     const targets = generatedKeyframeTargets()
     expect(targets.map((target) => target.file)).toEqual(['src/css/entrance.css', 'src/css/ambient.css', 'src/css/media.css', 'src/css/tween.css'])
     expect(targets[0]!.blocks).toEqual(generatedKeyframeBlocks())
-    expect(Object.keys(targets[1]!.blocks)).toEqual(['kui-wave-blob', 'kui-float', 'kui-bob', 'kui-orbit'])
+    expect(Object.keys(targets[1]!.blocks)).toEqual([
+      'kui-wave-blob',
+      'kui-float',
+      'kui-bob',
+      'kui-orbit',
+      'kui-gradient-mesh',
+      'kui-aurora',
+      'kui-gradient-rotate-border',
+      'kui-gradient-border',
+      'kui-scanline',
+      'kui-dot-grid-drift',
+      'kui-line-grid-drift',
+      'kui-starfield',
+      'kui-spotlight-follow',
+      'kui-floating-shapes',
+      'kui-glow-pulse',
+    ])
     expect(Object.keys(targets[2]!.blocks)).toEqual([
       'kui-wipe-up',
       'kui-wipe-down',
