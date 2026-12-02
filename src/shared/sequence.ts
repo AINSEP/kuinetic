@@ -1,7 +1,8 @@
 import { toMilliseconds } from './js-params.js'
 import { splitTopLevel } from './parse.js'
 import { timingProperty } from './naming.js'
-import { isInfiniteRepeat, playbackExpression, repeatCount } from './repeat.js'
+import { isInfiniteRepeat, playbackExpression } from './repeat.js'
+import { endOfPlaybackMs, timeMs } from './timing/sequence.js'
 import type { Timeline } from './types.js'
 
 /**
@@ -462,10 +463,9 @@ function follow(
     previous.repeat,
     previous.repeatDelay,
   )
-  const count = repeatCount(previous.repeat) ?? 1
   return {
     delayExpr: `${anchor.delayExpr} + ${played}${position.term}`,
-    delayMs: anchor.delayMs + durationMs * count + (previous.repeatDelay ?? 0) * (count - 1) + position.offsetMs,
+    delayMs: endOfPlaybackMs(anchor.delayMs, position.offsetMs, { ...previous, durationMs }),
     sequenced: true,
   }
 }
@@ -536,36 +536,4 @@ function timelineRefusal(timeline: Timeline): string {
     `The delay still applies where the browser has no scroll-driven animations and the ` +
     `effect degrades to a clock.`
   )
-}
-
-/**
- * Milliseconds from a CSS time, or `undefined` when it is not one.
- *
- * Distinct from `toMilliseconds`' own fallback parameter because the caller has to be able to tell
- * "unreadable" from "zero": defaulting a duration it could not parse to `0` would stack the next
- * effect straight on top of this one, which is a plausible-looking wrong answer rather than a
- * missing one, and `follow` refuses it by name instead.
- *
- * @complexity O(n) time in value length; O(1) space.
- * @overallScore 100
- */
-function timeMs(value: string): number | undefined {
-  const ms = toMilliseconds(value, Number.NaN)
-  return Number.isFinite(ms) ? ms : undefined
-}
-
-/**
- * Whether a value is a time this module can do arithmetic with.
- *
- * Exported for `compile`, which has to choose between several candidates for what a timing custom
- * property will resolve to. The CSS cascade skips a value the validator rejected and falls through
- * to the next one; the numeric mirror has to make the same choice, or the two halves of a sequence
- * would be built from different durations — `duration:banana` would leave CSS on the preset default
- * and the JS path with nothing.
- *
- * @complexity O(n) time in value length; O(1) space.
- * @overallScore 100
- */
-export function isReadableTime(value: string): boolean {
-  return timeMs(value) !== undefined
 }

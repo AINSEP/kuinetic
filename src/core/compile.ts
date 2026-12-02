@@ -24,9 +24,11 @@ import { isSafeCssValue, resolveParams } from './params.js'
 import type { Registry, ResolvedEffect } from './registry.js'
 import { suggest } from './registry.js'
 import { resolvePlayback } from './repeat.js'
-import { isReadableTime, resolveSequence, startsAfter } from './sequence.js'
+import { resolveSequence, startsAfter } from './sequence.js'
 import type { SequenceMember, SequenceStep } from './sequence.js'
 import type { TargetScope } from './target.js'
+import { resolveRepeatGap } from '../shared/timing/playback.js'
+import { cascadeTime, isPositionable, memberRepeat } from '../shared/timing/sequence.js'
 import { findUnquotedSelectors, unquotedSelectorWarning } from './unquoted-selectors.js'
 import { SEGMENT_HOIST_KEYS } from './types.js'
 import type {
@@ -904,8 +906,6 @@ function entryPolicy(entry: Entry): ReducedMotionPolicy {
  * @complexity O(1) time and space.
  * @overallScore 100
  */
-// The count and gap have independent eligibility checks, but must be sanitized together.
-// eslint-disable-next-line complexity
 function refusePlayback(
   entry: Entry,
   timeline: Timeline,
@@ -926,17 +926,16 @@ function refusePlayback(
   })
   warnings.push(...raised)
   if (!spec.repeatDelay) return { ...entry, spec: { ...spec, repeat, yoyo } }
-  const count = Number(repeat)
-  const wholeRepeat = repeat === 'infinite' || (Number.isInteger(count) && count > 1)
-  const keyframeTrack = resolved.primitive.renderer === 'css-keyframes' && entry.variant?.keyframes?.length !== 0
-  const eligible = timeline === 'time' && wholeRepeat && keyframeTrack
-  const reason = eligible
-    ? 'this browser lacks the required animation timing support'
-    : 'it needs a time-driven CSS keyframe track with an explicit whole repeat count above one or repeat:infinite'
-  if (!eligible || repeatDelaySupport === false) {
-    warnings.push(`"${spec.name}" ignores repeat-delay: ${reason}`)
-  }
-  const repeatDelay = eligible && repeatDelaySupport === true ? spec.repeatDelay : undefined
+  const gap = resolveRepeatGap({
+    name: spec.name,
+    repeat,
+    repeatDelay: spec.repeatDelay,
+    timeline,
+    keyframeTrack: resolved.primitive.renderer === 'css-keyframes' && entry.variant?.keyframes?.length !== 0,
+    support: repeatDelaySupport,
+  })
+  warnings.push(...gap.warnings)
+  const { repeatDelay } = gap
   return { ...entry, spec: { ...spec, repeat, yoyo, repeatDelay } }
 }
 
@@ -1274,13 +1273,15 @@ function memberFor(entry: Entry): SequenceMember {
     duration: spec.duration,
     cascadeDelay: cascadeValue(authored, preset, primitive.parameters, 'delay'),
     cascadeDuration: cascadeValue(authored, preset, primitive.parameters, 'duration'),
-    repeat: spec.repeat ?? (primitive.renderer === 'css-keyframes' && preset.phase === 'idle' ? 'infinite' : undefined),
+    repeat: memberRepeat(spec.repeat, primitive.renderer === 'css-keyframes', preset.phase === 'idle'),
     repeatDelay: spec.repeatDelay,
     // A `css-keyframes` segment is always positionable — it compiles to an `animation-delay` and
     // the browser honours it. A JavaScript-rendered one is positionable only if it declares the
     // parameter, which is the single compile-time signal that it reads a delay at all.
-    positionable:
-      primitive.renderer === 'css-keyframes' || Object.hasOwn(primitive.parameters, 'delay'),
+    positionable: isPositionable(
+      primitive.renderer === 'css-keyframes',
+      Object.hasOwn(primitive.parameters, 'delay'),
+    ),
   }
 }
 
@@ -1307,8 +1308,7 @@ function cascadeValue(
   schema: ParameterSchema,
   name: 'delay' | 'duration',
 ): string | undefined {
-  const candidates = [authored[name], preset.params?.[name], schema[name]?.default]
-  return candidates.find((value) => value !== undefined && isReadableTime(value))
+  return cascadeTime([authored[name], preset.params?.[name], schema[name]?.default])
 }
 
 /**
