@@ -642,3 +642,49 @@ export interface EffectParams {
    */
   readonly timing: EffectTiming
 }
+
+/**
+ * *When* an effect owns the channels it claims — the axis `core/channels.ts` needs to tell a real
+ * collision apart from two effects that merely name the same CSS property.
+ *
+ * Channels alone answer "do these two write `translate`?" and the answer for `fade-up, lift` is
+ * yes, which is why the compiler used to drop `lift`. It is the wrong question. `fade-up` is a
+ * from-only `@keyframes` — `kui-in-up` declares a `from` block and no `to`, so its endpoint is the
+ * *underlying* value the cascade supplies, re-evaluated every frame — and `lift` is a
+ * `:hover`-scoped normal declaration with a transition. The entrance owns `translate` while it
+ * plays and hands it straight back afterwards, which is precisely the layering an author asking for
+ * "fade it in, then let it lift on hover" wants.
+ *
+ * The four values are the four ways an effect can hold a channel over time:
+ *
+ * - `entrance` — plays once on arrival from a hidden/displaced from-state, then yields the channel
+ *   to whatever the cascade says. Every `cloak: true` preset in the catalog.
+ * - `exit` — the mirror: starts at the rest state and plays once to a departed one.
+ * - `idle` — runs unbounded, so it never yields the channel at all. Ambient loops, and anything an
+ *   author promoted with `repeat:infinite`.
+ * - `state` — held by a CSS state on the element (`:hover`, `[aria-expanded]`, a
+ *   `data-kui-step-state`), so it changes only when the visitor does something.
+ *
+ * **This has to be declared, not derived** — the same conclusion `cloak` above reached, for the
+ * same reason and after the same measurement. Phase cannot come from the `Primitive`: a primitive
+ * carries no iteration count (that is a per-*preset* custom property, see
+ * `declarations.ts`'s `iterationCountProperty`), and entrances and exits share primitives outright
+ * — `fade-in` and `fade-out` are both `reveal`. A census of the 37 primitives backing two or more
+ * presets found exactly two whose presets would disagree about phase (`path-draw`, six finite draws
+ * beside an infinite `gradient-stroke`; `text-marquee`, an infinite `marquee` beside a
+ * scroll-linked one), so preset granularity is where the fact actually lives.
+ *
+ * `entrance` is specifically "plays once and *releases* the channel". That is what makes the pairing
+ * safe, and it is narrower than "is an entrance": fifteen of the catalog's fifty-four entrances
+ * close their keyframe block with an explicit `to`, so their `animation-fill-mode: both` pins the
+ * property for good and a composed hover would silently do nothing. `test/composition-phase.test.ts`
+ * asserts the released half against the shipped stylesheets, the way `css-invariants.test.ts`
+ * already does for `requiresOwnSubtree`.
+ *
+ * Undeclared is a real fifth state and not a synonym for any value: `compile.ts`'s `phaseOf` derives
+ * `state` from `transitions` — sound by construction, a transition has no clock and emits no
+ * animation track — and otherwise leaves the phase unknown, which conflicts with everything exactly
+ * as the library behaved before this field existed. Nothing is guessed from `cloak`; see `phaseOf`
+ * for the measurement that ruled it out.
+ */
+export type EffectPhase = 'entrance' | 'exit' | 'idle' | 'state'

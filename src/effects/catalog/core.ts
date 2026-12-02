@@ -1,7 +1,17 @@
 import { CHANNEL } from '../../core/types.js'
-import type { EffectSpec, EffectVariant, ParameterSchema, Preset, Primitive, Timeline } from '../../core/types.js'
+import type { EffectSpec, EffectVariant, Preset, Primitive } from '../../core/types.js'
 import type { Registry } from '../../core/registry.js'
 import { cssPrimitive as css } from '../shared.js'
+import {
+  DISTANCE_PARAMETERS as distance,
+  ENTRANCE_TIMELINES,
+  FADE_UP,
+  POP_IN,
+  REVEAL_DESCRIPTOR,
+  SCALE_DESCRIPTOR,
+  ZOOM_IN,
+} from '../../shared/motion/entrances.js'
+import { presetFromDescriptor, primitiveFromDescriptor } from './descriptor-bindings.js'
 import { installTileStage } from './media-shared.js'
 import { installTextStage } from './text-shared.js'
 
@@ -12,48 +22,6 @@ import { installTextStage } from './text-shared.js'
  * every other catalog category (`ambient.ts`, `feedback.ts`, ...), rather than split across
  * `primitives.ts`/`presets.ts` one directory up.
  */
-
-// `as const satisfies`, not `: ParameterSchema`: the plain annotation widens to
-// `Record<string, ParamSpec>`, and `noUncheckedIndexedAccess` then makes every property access —
-// including `distance.distance` below, where `roll`/`scale-move`/`parallax` want only the
-// `distance` field and not `opacity` — read back as `ParamSpec | undefined`. Keeping the literal
-// shape (still checked for correctness via `satisfies`) is what lets those primitives destructure
-// a single known field.
-const distance = {
-  distance: { type: 'length', default: '24px', cssProperty: '--kui-distance' },
-  /*
-   * `'number|percentage'` because `--kui-from-opacity` feeds `opacity:`, and CSS spells that
-   * property's value `<alpha-value>` — a number *or* a percentage, meaning the same thing either
-   * way. An author who writes `opacity:80%` is writing correct CSS, and rejecting it taught them
-   * a rule this library invented. The union accepts both and `normalise` in `core/params.ts`
-   * converts the percentage, so `0.8` is what reaches the custom property from either spelling
-   * and there is still exactly one value shape in devtools.
-   *
-   * Purely a widening: every attribute already written against this parameter is a bare number,
-   * and a bare number is still the canonical form.
-   */
-  opacity: { type: 'number|percentage', default: '0', cssProperty: '--kui-from-opacity' },
-} as const satisfies ParameterSchema
-
-/*
- * Entrances accept a scroll/view timeline as well as the clock.
- *
- * `cssPrimitive` defaults `supportedTimelines` to `['time']` when a primitive names none, and all
- * eight entrances below simply never named one — so `timeline:` was rejected by omission rather
- * than by decision. The cost was invisible: `planStyles` saw an unsupported timeline, left
- * `animation-timeline` at `auto`, and quietly degraded the effect to a one-shot `on:enter`
- * observer. `fade-up timeline:view` therefore played once and stayed, which reads as "the
- * animation does not reverse" rather than as "that combination is not supported".
- *
- * `'time'` stays first and stays the default, so this is additive: nothing changes for an
- * entrance that does not ask for a timeline.
- *
- * `'pin'` is included for the same reason `'view'` is: an entrance scrubbed across a pinned
- * hold is a thing authors want and had no way to spell. It needs nothing from the primitive —
- * the whole mechanism is the compiled `animation-delay` — so supporting it is a matter of not
- * rejecting it.
- */
-const ENTRANCE_TIMELINES: Timeline[] = ['time', 'view', 'scroll', 'pin']
 
 function parallaxEndpoint(
   alias: 'scale' | 'angle',
@@ -71,12 +39,9 @@ function parallaxEndpoint(
 
 export const PRIMITIVES: Primitive[] = [
   // --- entrance / exit -------------------------------------------------------------------
-  css('reveal', [CHANNEL.opacity, CHANNEL.translate], { timelines: ENTRANCE_TIMELINES, parameters: distance }),
+  primitiveFromDescriptor(REVEAL_DESCRIPTOR),
 
-  css('scale', [CHANNEL.scale], {
-    timelines: ENTRANCE_TIMELINES,
-    parameters: { scale: { type: 'number', default: '0.92', cssProperty: '--kui-from-scale' } },
-  }),
+  primitiveFromDescriptor(SCALE_DESCRIPTOR),
 
   // Separate from `scale` because it claims translate as well and so composes differently.
   // `distance.distance` only, not `...distance`: `kui-zoom-in-up`/`-down` (entrance.css) read
@@ -319,7 +284,7 @@ const pOut = (
 const FADE: Preset[] = [
   pIn('fade-in', 'reveal', 'kui-in'),
   pOut('fade-out', 'reveal', 'kui-out'),
-  pIn('fade-up', 'reveal', 'kui-in-up'),
+  presetFromDescriptor(FADE_UP),
   pIn('fade-down', 'reveal', 'kui-in-down'),
   pIn('fade-left', 'reveal', 'kui-in-right'),
   pIn('fade-right', 'reveal', 'kui-in-left'),
@@ -355,9 +320,9 @@ const LOGICAL: Preset[] = [
 ]
 
 const ZOOM: Preset[] = [
-  pIn('zoom-in', 'scale', 'kui-zoom-in'),
+  presetFromDescriptor(ZOOM_IN),
   pOut('zoom-out', 'scale', 'kui-zoom-out'),
-  pIn('pop-in', 'scale', 'kui-zoom-in', { scale: '0.6', ease: 'back-out' }),
+  presetFromDescriptor(POP_IN),
   pOut('pop-out', 'scale', 'kui-zoom-out', { scale: '0.6', ease: 'back-in' }),
   pIn('zoom-in-up', 'scale-move', 'kui-zoom-in-up'),
   pIn('zoom-in-down', 'scale-move', 'kui-zoom-in-down'),

@@ -10,7 +10,7 @@
  * consumer's own selector wins normally.
  */
 import { execFileSync } from 'node:child_process'
-import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 
 const root = fileURLToPath(new URL('..', import.meta.url))
@@ -30,6 +30,14 @@ const showcaseBundle = `${tmpDir}/showcase.mjs`
  *  truth for both selector strings this file emits is `src/core/cloak-selectors.ts`, not a copy
  *  kept here. */
 const cloakBundle = `${tmpDir}/cloak-selectors.mjs`
+/**
+ * Shared tracks rendered to CSS (`src/effects/catalog/track-css.ts`). Their blocks are spliced into
+ * the hand-written stylesheet *in place* rather than emitted to a file of their own: a keyframe
+ * block's position in `entrance.css` is part of the shipped bytes, and a generated block must
+ * leave the stylesheet byte-identical to what was written by hand.
+ */
+const trackBundle = `${tmpDir}/track-css.mjs`
+const entranceFile = `${root}src/css/entrance.css`
 const outFile = `${root}src/css/presets.generated.css`
 const showcaseOutFile = `${root}src/showcase/presets.generated.css`
 
@@ -44,6 +52,7 @@ function build() {
   bundleOne(`${root}src/core/easing.ts`, easingBundle)
   bundleOne(`${root}src/showcase/index.ts`, showcaseBundle)
   bundleOne(`${root}src/core/cloak-selectors.ts`, cloakBundle)
+  bundleOne(`${root}src/effects/catalog/track-css.ts`, trackBundle)
 }
 
 /**
@@ -298,6 +307,23 @@ ${blocks.join('\n\n')}
 ${cloakLayer(cloakable, breakpoints)}`
 }
 
+/**
+ * Replace each named `@keyframes` block in `file` with its generated text, where it already is.
+ *
+ * Throws when a block is missing rather than appending it: a generated block that has no home
+ * would land at the end of the file, which changes cascade order and so is not "in place".
+ */
+function spliceKeyframeBlocks(file, blocks) {
+  let text = readFileSync(file, 'utf8')
+  for (const [id, block] of Object.entries(blocks)) {
+    const start = text.indexOf(`  @keyframes ${id} {\n`)
+    if (start === -1) throw new Error(`${file} has no @keyframes ${id} block to generate in place`)
+    const end = text.indexOf('\n  }\n', start) + '\n  }'.length
+    text = text.slice(0, start) + block + text.slice(end)
+  }
+  writeFileSync(file, text)
+}
+
 async function main() {
   build()
   const { createRegistry } = await import(bundle)
@@ -305,11 +331,13 @@ async function main() {
   const { BREAKPOINTS } = await import(breakpointsBundle)
   easingValue = (await import(easingBundle)).cssEasingValue
   cloakSelectors = await import(cloakBundle)
+  const { generatedKeyframeBlocks } = await import(trackBundle)
   const registry = createRegistry()
   const showcaseNames = new Set(SHOWCASE_PRESETS.map((preset) => preset.name))
 
   const { core, showcase } = partitionByShowcase(registry, showcaseNames)
 
+  spliceKeyframeBlocks(entranceFile, generatedKeyframeBlocks())
   writeFileSync(outFile, sheetFor(core, BREAKPOINTS))
   writeFileSync(showcaseOutFile, sheetFor(showcase, BREAKPOINTS))
   rmSync(tmpDir, { recursive: true, force: true })

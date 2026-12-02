@@ -1,0 +1,83 @@
+import type {
+  EffectPhase,
+  NamedActivation,
+  ParameterSchema,
+  PerfClass,
+  ReducedMotionPolicy,
+  Timeline,
+} from '../types.js'
+
+/**
+ * Host-free descriptions of the effect catalog.
+ *
+ * A `Primitive` and a `Preset` in `src/core/types.ts` mix two kinds of fact: what the effect *is*
+ * (its name, channels, parameters, defaults, the motion it describes) and how the web renders it
+ * (the renderer, a `prepare` hook, the CSS property each parameter writes, the keyframe ident a
+ * stylesheet looks up). Only the first kind is portable. These descriptors hold exactly that
+ * first kind, so a second renderer can consume the same catalog; the web keeps its own bindings
+ * and builds its `Primitive`/`Preset` rows from a descriptor plus the web-only parts.
+ */
+
+/**
+ * A value inside a track stop.
+ *
+ * Either a literal (`'0'`, `'100%'`) or a reference to one of the primitive's parameters. A
+ * reference takes its fallback from that parameter's declared default, so the number appears in
+ * one place only; `negate` flips the sign for a mirrored direction.
+ */
+export type TrackValue =
+  | { readonly literal: string }
+  | { readonly param: string; readonly negate?: boolean }
+
+/** One property the track writes at a stop. Several values make a space-separated list (`translate: x y`). */
+export interface TrackDeclaration {
+  /** The animated property: a CSS property name, which is also the channel it claims. */
+  readonly property: string
+  readonly values: readonly TrackValue[]
+}
+
+/** The declarations at one point of the track. */
+export interface TrackStop {
+  /** `'from'` and `'to'` name the endpoints; a number is a percentage between them. */
+  readonly at: 'from' | 'to' | number
+  readonly declarations: readonly TrackDeclaration[]
+}
+
+/**
+ * A named piece of motion, as data.
+ *
+ * Endpoints are optional on purpose: an entrance that lists only `from` leaves its resting end
+ * implicit, so the host resolves it against the element's own underlying value. Filling the
+ * missing end in would pin that value and break composition, so a stop that is absent stays absent.
+ */
+export interface TrackDescriptor {
+  readonly id: string
+  readonly stops: readonly TrackStop[]
+}
+
+/** Host-free facts about one primitive: what it claims, what it accepts, where it can run. */
+export interface PrimitiveDescriptor {
+  readonly id: string
+  readonly channels: readonly string[]
+  readonly parameters: ParameterSchema
+  readonly timelines?: readonly Timeline[]
+  readonly activations?: readonly NamedActivation[]
+  readonly reducedMotion?: ReducedMotionPolicy
+  readonly perfClass?: PerfClass
+}
+
+/**
+ * Host-free facts about one preset: a name, the primitive it resolves to, the parameter defaults
+ * it overrides, and the track it plays. Several presets can name one track (an alias) and differ
+ * only in `params`.
+ */
+export interface PresetDescriptor {
+  readonly name: string
+  readonly primitive: string
+  /** The `TrackDescriptor.id` this preset plays. */
+  readonly track: string
+  readonly params?: Readonly<Record<string, string>>
+  /** Starts from a state the visitor must not see before the runtime installs it. */
+  readonly cloak?: boolean
+  readonly phase?: EffectPhase
+}
