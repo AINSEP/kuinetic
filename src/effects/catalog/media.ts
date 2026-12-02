@@ -5,6 +5,7 @@ import { watchElementSize } from '../../core/element-size.js'
 import { continuousSetup, deferPrepare } from '../../core/instances.js'
 import type { SetupResult } from '../../core/instances.js'
 import type { Registry } from '../../core/registry.js'
+import { MEDIA_BLUR_UP_DESCRIPTOR, MEDIA_FILTER_DESCRIPTOR, MEDIA_FILTER_PRESETS } from '../../shared/motion/filters.js'
 import { WIPE_DESCRIPTOR, WIPE_PRESETS } from '../../shared/motion/reveals.js'
 import { presetFromDescriptor, primitiveFromDescriptor } from './descriptor-bindings.js'
 import { cssPrimitive, TIMELINE_AGNOSTIC, TRIGGER_DELAY_PARAM, withTimingContract } from './shared.js'
@@ -120,22 +121,9 @@ export const MEDIA_CSS_PRIMITIVES: Primitive[] = [
   cssPrimitive('media-ken-burns', [CHANNEL.translate, CHANNEL.scale], {
     parameters: geometry,
   }),
-  cssPrimitive('media-filter', [CHANNEL.filter], {
-    defaultActivation: 'hover',
-    perfClass: 'paint',
-  }),
-  // `geometry.distance` only, not `...geometry`: `kui-blur-up` (media.css) reads `--kui-distance`
-  // and `--kui-blur` but never `--kui-to-scale` — this primitive doesn't even declare
-  // `CHANNEL.scale`. Spreading the whole shared object used to expose `scale:` as an
-  // apparently-valid, silently-inert parameter, the same shape `flip-3d`'s dead `perspective`
-  // parameter was (`entrance.css`'s comment on `kui-flip-in-x`).
-  cssPrimitive('media-blur-up', [CHANNEL.translate, CHANNEL.filter], {
-    parameters: {
-      distance: geometry.distance,
-      blur: { type: 'length', default: '16px', cssProperty: '--kui-blur' },
-    },
-    perfClass: 'paint',
-  }),
+  { ...primitiveFromDescriptor(MEDIA_FILTER_DESCRIPTOR), defaultActivation: 'hover' },
+  // `distance` only (`shared/motion/filters.ts`): `kui-blur-up` never reads `--kui-to-scale`.
+  primitiveFromDescriptor(MEDIA_BLUR_UP_DESCRIPTOR),
   // No `defaultActivation` — same convention `core.ts`'s `parallax`/`parallax-scale`/
   // `parallax-rotate`/`scroll-fade`/`desaturate`/`skew`/`progress`/`progress-stroke` already use
   // for every other `timelines: ['view', 'scroll', ...]` primitive. `resolveActivation`
@@ -176,7 +164,7 @@ export const MEDIA_CSS_PRESETS: Preset[] = [
   { name: 'curtain-reveal', primitive: 'media-wipe', keyframes: 'kui-curtain-reveal', cloak: true },
   { name: 'ken-burns', primitive: 'media-ken-burns', keyframes: 'kui-ken-burns' },
   { name: 'ken-burns-out', primitive: 'media-ken-burns', keyframes: 'kui-ken-burns-out' },
-  { name: 'blur-up', primitive: 'media-blur-up', keyframes: 'kui-blur-up', cloak: true },
+  presetFromDescriptor(MEDIA_FILTER_PRESETS[0]!),
   /*
    * The three `media-filter` hovers below are deliberately **unphased**, and the reason is worth
    * writing down because they briefly were not.
@@ -205,9 +193,9 @@ export const MEDIA_CSS_PRESETS: Preset[] = [
    * needs delivery mechanism modelled as its own axis beside `phase` — see `channels.ts`'s
    * `INDEPENDENT_PHASES`. Found by three of four auditors in the 2026-09-08 catalog review.
    */
-  { name: 'duotone-hover', primitive: 'media-filter', keyframes: 'kui-duotone-hover' },
-  { name: 'grayscale-hover', primitive: 'media-filter', keyframes: 'kui-grayscale-hover' },
-  { name: 'saturate-hover', primitive: 'media-filter', keyframes: 'kui-saturate-hover' },
+  presetFromDescriptor(MEDIA_FILTER_PRESETS[1]!),
+  presetFromDescriptor(MEDIA_FILTER_PRESETS[2]!),
+  presetFromDescriptor(MEDIA_FILTER_PRESETS[3]!),
   /*
    * `image-parallax-frame` stays unphased: it is scroll/view-timeline-scrubbed (`media-parallax-frame`
    * declares `timelines: ['view', 'scroll']`), the same precedent `catalog/core.ts`'s `parallax-y`

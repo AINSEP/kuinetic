@@ -1,5 +1,6 @@
 import type { ParameterSchema } from '../../core/types.js'
 import type { TrackDescriptor, TrackSet, TrackStop, TrackValue } from '../../shared/motion/descriptors.js'
+import { BLUR_TRACK_SETS, MEDIA_FILTER_TRACK_SETS } from '../../shared/motion/filters.js'
 import { LOOP_TRACK_SETS } from '../../shared/motion/loops.js'
 import { REVEAL_TRACKS, REVEAL_DESCRIPTOR } from '../../shared/motion/entrances.js'
 import { WIPE_TRACK_SETS } from '../../shared/motion/reveals.js'
@@ -84,6 +85,26 @@ export function trackKeyframesInlineCss(track: TrackDescriptor, parameters: Para
   return `  @keyframes ${track.id} { ${stops.join(' ')} }`
 }
 
+/**
+ * `media.css` writes two of its filter blocks across lines with one line per stop, a third shape
+ * between {@link trackKeyframesCss} and {@link trackKeyframesInlineCss}; whitespace is shipped bytes.
+ */
+export function trackKeyframesCompactCss(track: TrackDescriptor, parameters: ParameterSchema): string {
+  const stops = track.stops.map((stop) => {
+    const body = stop.declarations
+      .map(({ property, values }) => `${property}: ${values.map((value) => valueCss(value, parameters)).join(' ')};`)
+      .join(' ')
+    return `    ${selectorCss(stop.at)} { ${body} }`
+  })
+  return `  @keyframes ${track.id} {\n${stops.join('\n')}\n  }`
+}
+
+/** Tracks `media.css` writes in the compact multi-line shape; every other media track is one line. */
+const COMPACT_MEDIA_TRACKS: ReadonlySet<string> = new Set(['kui-blur-up', 'kui-duotone-hover'])
+
+const renderMediaTrack: typeof trackKeyframesCss = (track, parameters) =>
+  (COMPACT_MEDIA_TRACKS.has(track.id) ? trackKeyframesCompactCss : trackKeyframesInlineCss)(track, parameters)
+
 function blocksOf(sets: readonly TrackSet[], render: typeof trackKeyframesCss): Record<string, string> {
   return Object.fromEntries(
     sets.flatMap(({ primitive, tracks }) =>
@@ -99,7 +120,12 @@ function blocksOf(sets: readonly TrackSet[], render: typeof trackKeyframesCss): 
  */
 export function generatedKeyframeBlocks(): Record<string, string> {
   return blocksOf(
-    [{ primitive: REVEAL_DESCRIPTOR, tracks: REVEAL_TRACKS }, ...SCALE_TRACK_SETS, ...ROTATION_TRACK_SETS],
+    [
+      { primitive: REVEAL_DESCRIPTOR, tracks: REVEAL_TRACKS },
+      ...SCALE_TRACK_SETS,
+      ...ROTATION_TRACK_SETS,
+      ...BLUR_TRACK_SETS,
+    ],
     trackKeyframesCss,
   )
 }
@@ -112,7 +138,7 @@ export function generatedKeyframeTargets(): Array<{ file: string; blocks: Record
   return [
     { file: 'src/css/entrance.css', blocks: generatedKeyframeBlocks() },
     { file: 'src/css/ambient.css', blocks: blocksOf(LOOP_TRACK_SETS, trackKeyframesCss) },
-    { file: 'src/css/media.css', blocks: blocksOf(WIPE_TRACK_SETS, trackKeyframesInlineCss) },
+    { file: 'src/css/media.css', blocks: blocksOf([...WIPE_TRACK_SETS, ...MEDIA_FILTER_TRACK_SETS], renderMediaTrack) },
     { file: 'src/css/tween.css', blocks: generatedTweenBlocks() },
   ]
 }

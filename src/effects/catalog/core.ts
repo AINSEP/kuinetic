@@ -4,13 +4,13 @@ import type { Registry } from '../../core/registry.js'
 import { cssPrimitive as css } from '../shared.js'
 import {
   DISTANCE_PARAMETERS as distance,
-  ENTRANCE_TIMELINES,
   FADE_PRESETS,
   LOGICAL_PRESETS,
   REVEAL_ONCE,
   REVEAL_DESCRIPTOR,
   SLIDE_PRESETS,
 } from '../../shared/motion/entrances.js'
+import { BLUR_DESCRIPTOR, BLUR_PRESETS, COMBO_DESCRIPTORS, REVEAL_BLUR_DESCRIPTOR } from '../../shared/motion/filters.js'
 import { FLIP_DESCRIPTOR, FLIP_PRESETS, ROLL_DESCRIPTOR, ROTATE_DESCRIPTOR, ROTATE_PRESETS } from '../../shared/motion/rotation.js'
 import { CHARACTER_PRESETS, SCALE_DESCRIPTOR, SCALE_MOVE_DESCRIPTOR, ZOOM_PRESETS } from '../../shared/motion/scale.js'
 import { presetFromDescriptor, primitiveFromDescriptor } from './descriptor-bindings.js'
@@ -67,16 +67,10 @@ export const PRIMITIVES: Primitive[] = [
   // the individual `rotate:` property — see `shared/motion/rotation.ts` and `entrance.css`.
   primitiveFromDescriptor(FLIP_DESCRIPTOR),
 
-  css('blur', [CHANNEL.filter], {
-    timelines: ENTRANCE_TIMELINES,
-    parameters: { blur: { type: 'length', default: '12px', cssProperty: '--kui-blur' } },
-  }),
+  primitiveFromDescriptor(BLUR_DESCRIPTOR),
 
   // Purpose-built combination: one keyframe, so opacity is written once instead of twice.
-  css('reveal-blur', [CHANNEL.opacity, CHANNEL.translate, CHANNEL.filter], {
-    timelines: ENTRANCE_TIMELINES,
-    parameters: { ...distance, blur: { type: 'length', default: '12px', cssProperty: '--kui-blur' } },
-  }),
+  primitiveFromDescriptor(REVEAL_BLUR_DESCRIPTOR),
 
   // --- scroll-linked ---------------------------------------------------------------------
   // These are progress-linked, not time-triggered: they reverse as the user scrolls back.
@@ -191,57 +185,15 @@ const p = (
   params?: Record<string, string>,
 ): Preset => ({ name, primitive, keyframes, ...(params ? { params } : {}) })
 
-/**
- * `p`, but for a name whose from-state must not be painted before the runtime installs it.
- *
- * Three spellings rather than a `cloak: true` on every row, because the distinction being drawn is
- * exactly "entrance or not" and a reader scanning the matrix below should be able to see which is
- * which without reading a fourth argument on forty-eight lines. `fade-up` enters from invisible
- * and displaced; `fade-out` starts at the rest state and has nothing to hide. See `Preset.cloak`
- * for why this is declared rather than derived from channels or timelines.
- *
- * `phase: 'entrance'` rides along, and that is **not** the same claim as `cloak` even though every
- * row below makes both. `cloak` is about how an effect *starts* — hidden, so paint it hidden.
- * `phase` is about how it *ends*: an entrance may share `translate` with a hover state only because
- * its keyframes name no closing step, so `animation-fill-mode: both` holds it at the underlying
- * value and hands the property back. Fifteen `cloak: true` presets elsewhere in the catalog
- * (`wipe-*`, `blur-up`, `slat-assemble`, `card-flip-*` and the rest) close their block and must
- * therefore stay unphased — which is exactly why `core/compile.ts`'s `phaseOf` refuses to derive
- * one from the other.
- *
- * The two coincide *here*, in this matrix, and that was checked rather than assumed: all
- * thirty-three `pIn` rows resolve to the shared `reveal`/`scale`/`flip-3d`/`rotate`/`roll`/`blur`
- * primitives whose `entrance.css` blocks are uniformly `from`-only, and none of the fifteen
- * exceptions is declared through this helper. `test/composition-phase.test.ts` re-derives that from
- * the shipped stylesheets on every run, so a future `pIn` row with a closing keyframe fails a test
- * instead of silently composing into a pinned property.
+/*
+ * The `pIn`/`pOut` helpers that used to stand here moved to `presetsOf` in
+ * `shared/motion/entrances.ts`: an entrance carries `cloak: true` and `phase: 'entrance'`, an exit
+ * carries `phase: 'exit'` only. `cloak` is how an effect *starts* (hidden, so paint it hidden);
+ * `phase` is how it *ends* (an entrance's keyframes name no closing step, so `fill-mode: both`
+ * hands the property back). The two coincide for every entrance/exit row, and
+ * `test/composition-phase.test.ts` re-derives that from the shipped stylesheets on every run.
+ * The ten scroll and parallax names below stay unphased.
  */
-const pIn = (
-  name: string,
-  primitive: string,
-  keyframes: string,
-  params?: Record<string, string>,
-): Preset => ({ ...p(name, primitive, keyframes, params), cloak: true, phase: 'entrance' })
-
-/**
- * `p`, but for the exit half of the matrix — the mirror of {@link pIn}.
- *
- * No `cloak`: an exit starts at the rest state, so there is nothing to hide (see `Preset.cloak`).
- * What it does carry is the other half of the pair, `phase: 'exit'`, and it exists as a helper for
- * the same reason `pIn` does — sixteen rows that all make one claim should make it once.
- *
- * A third spelling rather than a `phase` argument on `p`, because `p` is still doing a second job
- * below: section B's ten scroll and parallax names are neither entrances nor exits, hold their
- * channels for as long as the page is scrolled, and must stay unphased. A helper that took the
- * phase as a parameter would put `undefined` on ten of those rows and invite the next reader to
- * fill it in.
- */
-const pOut = (
-  name: string,
-  primitive: string,
-  keyframes: string,
-  params?: Record<string, string>,
-): Preset => ({ ...p(name, primitive, keyframes, params), phase: 'exit' })
 
 // --- A. Entrance & exit matrix — 48 names -------------------------------------------------
 
@@ -256,12 +208,7 @@ const ZOOM: Preset[] = ZOOM_PRESETS.map(presetFromDescriptor)
 const FLIP: Preset[] = FLIP_PRESETS.map(presetFromDescriptor)
 const ROTATE: Preset[] = ROTATE_PRESETS.map(presetFromDescriptor)
 
-const BLUR: Preset[] = [
-  pIn('blur-in', 'blur', 'kui-blur-in'),
-  pOut('blur-out', 'blur', 'kui-blur-out'),
-  pIn('fade-blur-up', 'reveal-blur', 'kui-fade-blur-up'),
-  pIn('fade-blur-in', 'reveal-blur', 'kui-fade-blur-in'),
-]
+const BLUR: Preset[] = BLUR_PRESETS.map(presetFromDescriptor)
 
 // Character variants (`shared/motion/scale.ts`): identical keyframes, different easing.
 const CHARACTER: Preset[] = CHARACTER_PRESETS.map(presetFromDescriptor)
@@ -297,14 +244,8 @@ export const PRESETS: Preset[] = [
   ...SCROLL,
 ]
 
-/**
- * Combinations with a purpose-built single keyframe. Checked before channel analysis, so
- * `fade-up, blur-in` resolves here instead of being rejected for both writing opacity.
- */
-export const COMBOS: Array<[string[], string]> = [
-  [['fade-up', 'blur-in'], 'fade-blur-up'],
-  [['fade-in', 'blur-in'], 'fade-blur-in'],
-]
+/** Combinations with a purpose-built single keyframe (`shared/motion/filters.ts`). */
+export const COMBOS: Array<[string[], string]> = COMBO_DESCRIPTORS.map(({ names, preset }) => [[...names], preset])
 
 /**
  * Register the v1 catalog: entrance/exit, scroll reveal, and parallax primitives, presets, and

@@ -185,7 +185,8 @@ describe('wipes — the four rectangular names', () => {
         expect(properties, track.id).toEqual(['clip-path', 'clip-path'])
       }
     }
-    const css = Object.values(generatedKeyframeTargets()[2]!.blocks).join('\n')
+    const blocks = generatedKeyframeTargets()[2]!.blocks
+    const css = WIPE_TRACK_SETS.flatMap(({ tracks }) => tracks.map((track) => blocks[track.id])).join('\n')
     expect(css).not.toMatch(/\b(width|height|margin|padding|translate|scale|transform|position)\b/)
   })
 
@@ -290,7 +291,16 @@ describe('generated keyframe targets', () => {
     expect(targets.map((target) => target.file)).toEqual(['src/css/entrance.css', 'src/css/ambient.css', 'src/css/media.css', 'src/css/tween.css'])
     expect(targets[0]!.blocks).toEqual(generatedKeyframeBlocks())
     expect(Object.keys(targets[1]!.blocks)).toEqual(['kui-wave-blob', 'kui-float', 'kui-bob', 'kui-orbit'])
-    expect(Object.keys(targets[2]!.blocks)).toEqual(['kui-wipe-up', 'kui-wipe-down', 'kui-wipe-left', 'kui-wipe-right'])
+    expect(Object.keys(targets[2]!.blocks)).toEqual([
+      'kui-wipe-up',
+      'kui-wipe-down',
+      'kui-wipe-left',
+      'kui-wipe-right',
+      'kui-blur-up',
+      'kui-duotone-hover',
+      'kui-grayscale-hover',
+      'kui-saturate-hover',
+    ])
     for (const { file, blocks } of targets) {
       const css = read(file)
       for (const [id, block] of Object.entries(blocks)) {
