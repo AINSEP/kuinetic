@@ -92,10 +92,23 @@ export const PRIMITIVES: Primitive[] = [
     },
   }),
 
-  css('rotate', [CHANNEL.rotate], {
-    timelines: ENTRANCE_TIMELINES,
-    parameters: { angle: { type: 'angle', default: '-8deg', cssProperty: '--kui-from-angle' } },
-  }),
+  {
+    ...css('rotate', [CHANNEL.rotate], {
+      timelines: ENTRANCE_TIMELINES,
+      parameters: {
+        angle: { type: 'angle', default: '-8deg', cssProperty: '--kui-from-angle' },
+        origin: { type: 'keyword', default: '', keywords: ['right-angle'], cssProperty: '' },
+      },
+    }),
+    variantFor: (spec) => spec.params.origin === 'right-angle' ? {
+      channels: ['transform-box', 'transform-origin'],
+      params: { ...spec.params, 'transform-box': 'fill-box', 'transform-origin': '0% 0%' },
+      schema: {
+        'transform-box': { type: 'keyword', default: 'fill-box', keywords: ['fill-box'], cssProperty: 'transform-box' },
+        'transform-origin': { type: 'keyword', default: '0% 0%', keywords: ['0% 0%'], cssProperty: 'transform-origin' },
+      },
+    } : {},
+  },
 
   // `distance.distance` only, not `...distance`: `kui-roll-in`/`-out` (entrance.css) write
   // `rotate`/`translate`, never `opacity` — this primitive doesn't declare `CHANNEL.opacity`. Same

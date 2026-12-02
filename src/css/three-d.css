@@ -61,6 +61,12 @@
     position: absolute;
     inset: 0;
   }
+  [data-kui-cube] > img[data-kui-cube-face] {
+    box-sizing: border-box;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
   [data-kui-cube-face='front'] {
     transform: translateZ(calc(var(--kui-cube-size, 120px) / 2));
   }

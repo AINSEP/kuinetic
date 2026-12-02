@@ -111,6 +111,16 @@ describe('carousel-orbit: the ring in the screen plane', () => {
     instance.destroy()
   })
 
+  it.each([
+    { plane: 'screen', expected: 'inward' },
+    { plane: 'depth', expected: 'radial' },
+  ])('publishes $expected facing for an inward request in the $plane plane', ({ plane, expected }) => {
+    const { host, instance } = mount(SPATIAL_RING_PRIMITIVE, ORBIT, { plane, facing: 'inward', target: '.card' })
+    expect(host.getAttribute('data-kui-ring-facing')).toBe(expected)
+    instance.destroy()
+    expect(host.hasAttribute('data-kui-ring-facing')).toBe(false)
+  })
+
   it('a 3D ring of the same size does call the far card turned away (the contrast)', () => {
     const { host, instance } = mount(SPATIAL_RING_PRIMITIVE, ORBIT, { target: '.card' })
     const faces = [...host.querySelectorAll('.card')].map((card) => card.getAttribute(FACE_ATTR))
@@ -211,6 +221,16 @@ describe('carousel-stack: the depth stack', () => {
     expect(faces()).toEqual(['back', 'front', 'front', 'front', 'front', 'back'])
     instance.destroy()
     expect(host.querySelectorAll(`[${FACE_ATTR}]`)).toHaveLength(0)
+  })
+
+  it('warns about travel:auto and still mounts the fan deck', () => {
+    const warn = vi.fn()
+    const { host, instance } = mount(SPATIAL_STACK_PRIMITIVE, STACK, { shape: 'fan', travel: 'auto' }, { warn })
+    expect(warn).toHaveBeenCalledOnce()
+    expect(warn).toHaveBeenCalledWith('carousel-stack travel:auto is not available on shape:fan — using 220')
+    expect(host.getAttribute('data-kui-stack-shape')).toBe('fan')
+    expect(host.firstElementChild!.getAttribute(FACE_ATTR)).toBe('front')
+    instance.destroy()
   })
 
   it('recycles the card that left to the back without a transition — and only that card', () => {

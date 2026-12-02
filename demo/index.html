@@ -16,7 +16,7 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>kUInetic CSS3 Animations</title>
-<meta name="description" content="Declarative web animation compiled from HTML attributes into real CSS keyframes and native scroll-driven timelines. 316 named effects from 49 primitive families. CSS where CSS can do it, JavaScript where it can't." />
+<meta name="description" content="Declarative web animation compiled from HTML attributes into real CSS keyframes and native scroll-driven timelines. 318 named effects from 51 primitive families. CSS where CSS can do it, JavaScript where it can't." />
 <script>
   ;(function () {
     var KEY = 'kuinetic-showcase-theme'
@@ -2916,7 +2916,7 @@
               <img src="./assets/pastel-surreal/pastel-06.jpg" alt="A surreal pastel desert: a goldfish in the sky, a teal fridge, giant lemons and chess pieces on a pink mirror flat" loading="lazy" data-kui="ken-burns 9000ms repeat:infinite yoyo:true scale:1.25" />
             </span>
             <span class="slice-body">
-              <span class="slice-cat">Media &amp; images <b>24</b></span>
+              <span class="slice-cat">Media &amp; images <b>25</b></span>
               <span class="slice-fx">wipe-circle, ken-burns</span>
             </span>
           </a>
@@ -3007,7 +3007,7 @@
                   <circle class="meter-value" cx="50" cy="50" r="43" stroke-width="7" transform="rotate(-90 50 50)" style="--kui-path-length: 270" data-kui="donut-sweep 2400ms repeat:infinite yoyo:true" />
                 </svg>
                 <span class="slice-stack">
-                  <span class="slice-num" data-kui="count-up 1600ms to:316, tween-from y:30px scale:0.9 900ms spring on:enter">0</span>
+                  <span class="slice-num" data-kui="count-up 1600ms to:318, tween-from y:30px scale:0.9 900ms spring on:enter">0</span>
                   <span class="slice-num-note">effects</span>
                 </span>
               </span>
@@ -3129,7 +3129,7 @@
               </span>
             </span>
             <span class="slice-body">
-              <span class="slice-cat">Showcase <b>12</b></span>
+              <span class="slice-cat">Showcase <b>14</b></span>
               <span class="slice-fx"><a href="./showcase.html">carousel-fade</a></span>
             </span>
           </span>
@@ -3295,7 +3295,7 @@
           <div class="view-cell">
           <a class="view-card-link" href="./scroll.html" aria-label="See more view-timeline entrances on the scroll page">
             <figure class="view-card" id="view-compose-demo" style="--ar: 646 / 404" data-kui="bounce-in-up, rotate-in angle:180deg, blur-in timeline:view">
-              <video data-autoplay-in-view poster="./assets/webdesign/deadpool3-cinedaily-hero-poster.jpg" muted loop playsinline preload="none"
+              <video data-kui="video" poster="./assets/webdesign/deadpool3-cinedaily-hero-poster.jpg" muted loop playsinline preload="none"
                      aria-label="The Cine Daily film-news site running a Deadpool III feature — the character stands arms crossed over an oversized DEADPOOL title with the cast listed above">
                 <source src="./assets/webdesign/deadpool3-cinedaily-hero.webm" type="video/webm" />
                 <source src="./assets/webdesign/deadpool3-cinedaily-hero.mp4" type="video/mp4" />
@@ -3769,39 +3769,6 @@ kuinetic({ observe: true }).start()</code></pre>
           if (label) label.textContent = names[flipped ? 1 : 0]
         })
       })
-    })()
-  </script>
-  <script>
-    // Chrome pauses an offscreen autoplaying video but still fetches and decodes it, so without an
-    // observer the cost of every video on the page lands at load, all at once. Reduced motion opts
-    // out entirely and keeps the poster frame, since a looping video is motion nobody asked for.
-    //
-    // The hero's back face is deliberately excluded: it is technically on screen (a 3D face is not
-    // a hidden element), so the observer would start it, and nothing is looking at it until the
-    // flip control asks for it.
-    ;(function () {
-      var vids = document.querySelectorAll('video[data-autoplay-in-view]:not(.kui-face-back video)')
-      if (!vids.length) return
-      var reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches
-      if (reduce || !('IntersectionObserver' in window)) return
-
-      var io = new IntersectionObserver(
-        function (entries) {
-          entries.forEach(function (e) {
-            var v = e.target
-            if (e.isIntersecting) {
-              // load() is implicit on play() with a lazy preload; ignore the rejection a
-              // pause-during-load race produces, it is not an error worth surfacing.
-              var r = v.play()
-              if (r && r.catch) r.catch(function () {})
-            } else if (!v.paused) {
-              v.pause()
-            }
-          })
-        },
-        { threshold: 0.25 },
-      )
-      for (var i = 0; i < vids.length; i++) io.observe(vids[i])
     })()
   </script>
   <script>

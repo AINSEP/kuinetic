@@ -1,4 +1,5 @@
 import { ATTR } from './attrs.js'
+import { toMilliseconds } from './js-params.js'
 import { createLedgerSet } from './owned-styles.js'
 import type { LedgerSet, StyleLedger } from './owned-styles.js'
 import type { Reporter } from './reporter.js'
@@ -493,10 +494,19 @@ function indexNestedStagger(
  * the group on the child instead sidesteps the question rather than answering it: the group survives
  * on the child's own bookkeeping, not on a DOM edge that will not outlive the removal.
  *
- * Written by every {@link indexStaggerGroup}, read only by {@link restageAfterRemoval}. A `WeakMap`
+ * Written by {@link indexStaggerGroup} for removal restaging and JS timing. A `WeakMap`
  * so a child that leaves for good takes its entry with it, same as `GROUP_LEDGERS`.
  */
 const GROUP_OF_CHILD = new WeakMap<Element, Element>()
+
+/** Read the rank and step staged by this member's current parent cascade. */
+export function parentStaggerDelayMs(member: Element, win: Window): number {
+  const group = member.parentElement
+  if (!group || GROUP_OF_CHILD.get(member) !== group || !GROUP_LEDGERS.has(group)) return 0
+  const rank = Number((member as HTMLElement).style.getPropertyValue('--kui-i'))
+  if (!rank || !group.style.getPropertyValue('--kui-stagger')) return 0
+  return rank * toMilliseconds(win.getComputedStyle(group).getPropertyValue('--kui-stagger'))
+}
 
 /**
  * Re-rank every stagger group that lost a member in one removal batch.

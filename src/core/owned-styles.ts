@@ -202,7 +202,7 @@ interface SharedEntry<L> {
   owners: Set<object>
 }
 
-/** An element's entries, keyed by kind — `'style'` and `'attributes'` are the only two. */
+/** An element's entries, keyed by ledger kind or by a separately claimed style property. */
 type ElementEntries = Map<string, SharedEntry<never>>
 
 /**
@@ -292,6 +292,24 @@ function openClaimBook<L extends { restore(): void }>(
       entry.ledger.restore()
     },
     elements: () => [...held.keys()],
+  }
+}
+
+/** Apply the newest live claim on a property, restoring the author value after the last release. */
+export function claimStyleValue(el: Element, property: string, value: string): () => void {
+  const book = openClaimBook(`style:${property}`, (node) => {
+    const ledger = createStyleLedger(node)
+    return { ledger, values: new Map<object, string>(), restore: ledger.restore }
+  })
+  const { ledger, values } = book.join(el)
+  const owner = {}
+  values.set(owner, value)
+  ledger.set(property, value)
+  return () => {
+    if (!values.delete(owner)) return
+    const previous = [...values.values()].at(-1)
+    if (previous !== undefined) ledger.set(property, previous)
+    book.leave(el)
   }
 }
 

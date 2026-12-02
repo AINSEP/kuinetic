@@ -91,7 +91,7 @@ function cycleDialog(dialog: HTMLDialogElement): void {
   else dialog.toggleAttribute('open')
 }
 
-function cycleOpen(el: Element): void {
+export function cycleOpen(el: Element): void {
   if (el.hasAttribute('popover') && typeof (el as HTMLElement).togglePopover === 'function') {
     ;(el as HTMLElement).togglePopover()
   } else if (el.localName === 'dialog') cycleDialog(el as HTMLDialogElement)

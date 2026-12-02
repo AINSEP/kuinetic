@@ -77,6 +77,31 @@ afterEach(() => {
 })
 
 describe('lightbox:true on a spatial deck', () => {
+  it.each(['carousel-3d shape:coverflow', 'carousel-stack shape:fan'])('copies do not duplicate controls or gallery items (%s)', effect => {
+    const animator = start(`<div id="flow" data-kui="${effect} target:img copies:2 controls:auto lightbox:true">
+      <img src="/a.jpg" alt="Alpha"><img src="/b.jpg" alt="Bravo"><img src="/c.jpg" alt="Charlie">
+    </div>`)
+    const flow = byId('flow')
+    const controls = flow.nextElementSibling!
+    const dots = controls.querySelectorAll('[data-kui-part="dot"]')
+    expect(dots).toHaveLength(3)
+    click(controls.querySelector('[data-kui-part="prev"]')!)
+    click(dots[1]!)
+    expect(flow.getAttribute('data-kui-step')).toBe('4')
+    expect(dots[1]!.getAttribute('aria-current')).toBe('true')
+    expect(flow.children[1]!.hasAttribute('inert')).toBe(true)
+    const copy = flow.querySelector('[data-kui-ring-copy][data-kui-step-offset="0"]')!
+    expect(copy.matches('[inert][aria-hidden="true"]')).toBe(true)
+    expect(click(copy).defaultPrevented).toBe(false)
+    expect(isOpen()).toBe(false)
+    expect(key(flow, 'Enter').defaultPrevented).toBe(true)
+    expect(counter()).toBe('2 of 3')
+    expect(shownAlt()).toBe('Bravo')
+    animator.destroy()
+    expect(flow.children).toHaveLength(3)
+    expect(flow.children[1]!.hasAttribute('inert')).toBe(false)
+  })
+
   it('lists each original once and opens its item from either ring position with the keyboard', () => {
     const slides = Array.from({ length: 21 }, (_, i) => `<img src="/scene-${i}.jpg" alt="Scene ${i + 1}">`).join('')
     start(`<div id="ring" data-kui="carousel-3d plane:screen copies:2 lightbox:true">${slides}</div>`)
@@ -91,6 +116,27 @@ describe('lightbox:true on a spatial deck', () => {
     expect(key(ring, ' ').defaultPrevented).toBe(true)
     expect(counter()).toBe('2 of 21')
     expect(shownAlt()).toBe('Scene 2')
+  })
+
+  it('copies do not duplicate controls or gallery items (carousel-loop shape:panels)', () => {
+    const animator = start(`<div id="panels" data-kui="carousel-loop shape:panels target:img copies:auto controls:auto lightbox:true">
+      <img src="/a.jpg" alt="Alpha"><img src="/b.jpg" alt="Bravo">
+    </div>`)
+    const panels = byId('panels')
+    const dots = panels.nextElementSibling!.querySelectorAll('[data-kui-part="dot"]')
+    expect(dots).toHaveLength(2)
+    expect(panels.children).toHaveLength(3)
+    const copy = panels.querySelector('[data-kui-ring-copy]')!
+    expect(copy.matches('[inert][aria-hidden="true"]:not([data-kui-step-offset])')).toBe(true)
+    expect(click(copy, { detail: 1 }).defaultPrevented).toBe(false)
+    expect(isOpen()).toBe(false)
+    key(panels, 'ArrowRight')
+    expect(dots[1]!.getAttribute('aria-current')).toBe('true')
+    expect(key(panels, 'Enter').defaultPrevented).toBe(true)
+    expect(counter()).toBe('2 of 2')
+    expect(shownAlt()).toBe('Bravo')
+    animator.destroy()
+    expect(panels.children).toHaveLength(2)
   })
 
   it('does not open from a decorative copy click', () => {

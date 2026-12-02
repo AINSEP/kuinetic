@@ -177,8 +177,9 @@ function timelineProperties(
   useNativeTimeline: boolean,
 ): Record<string, string> {
   if (!useNativeTimeline) return {}
+  const args = [config.timelineScroller, config.timelineAxis].filter(Boolean).join(' ')
   const properties: Record<string, string> = {
-    'animation-timeline': config.timelineName ?? `${config.timeline}(${config.timelineAxis ?? ''})`,
+    'animation-timeline': config.timelineName ?? `${config.timeline}(${args})`,
   }
   if (capabilities.animationRange) {
     // Named ranges like `entry`/`cover` are defined only for view() progress timelines; a
@@ -221,7 +222,9 @@ function resolveGate(input: {
   // pair like `load/pointerleave` starts immediately while comparing unequal to `'load'`. Every
   // string equality test against an activation in this codebase had to become a question about the
   // resolved spec for exactly this reason.
-  if (input.reduce || startKindOf(input.activation) === 'immediate' || input.unsupportedTransform) {
+  // Validity is state, even when reduced motion shortens the check's animation.
+  if ((input.reduce && input.activation !== 'valid') ||
+    startKindOf(input.activation) === 'immediate' || input.unsupportedTransform) {
     return 'immediate'
   }
   return 'deferred'

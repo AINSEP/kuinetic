@@ -63,8 +63,6 @@ describe('scroll-progress', () => {
   })
 
   it('restores an authored step value rather than deleting it', () => {
-    // Real markup authors `data-kui-step="0"` so the first step is styled before hydration.
-    // Teardown used to `removeAttribute` it, destroying the consumer's own value.
     const animator = build(
       '<div data-kui="scrollytelling-step distance:400px steps:4" data-kui-step="0"></div>',
     )
@@ -86,6 +84,30 @@ describe('scroll-progress — target:', () => {
     [...document.querySelectorAll('.lines li')].map(
       (node) => node.getAttribute('data-kui-step-state') ?? '',
     )
+
+  it('story starts at step zero without authored runtime state', () => {
+    const animator = build(MARKUP)
+    expect(el().hasAttribute('data-kui-step')).toBe(false)
+    stubRect(el(), 0)
+    animator.start()
+
+    expect(el().getAttribute('data-kui-step')).toBe('0')
+    expect(el().style.getPropertyValue('--kui-step')).toBe('0')
+    expect(states()).toEqual(['active', 'after', 'after', 'after'])
+    animator.destroy()
+  })
+
+  it('story initializes at restored scroll position', () => {
+    const animator = build(MARKUP)
+    stubRect(el(), -250)
+    animator.start()
+
+    scheduler.emit(250)
+    expect(el().getAttribute('data-kui-step')).toBe('2')
+    expect(el().style.getPropertyValue('--kui-step')).toBe('2')
+    expect(states()).toEqual(['before', 'before', 'active', 'after'])
+    animator.destroy()
+  })
 
   it('marks each step element before, active or after the live index', () => {
     const animator = build(MARKUP)

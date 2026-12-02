@@ -3,6 +3,7 @@ import type { SetupResult } from '../core/instances.js'
 import { SUBTREE_CHANNEL } from '../core/types.js'
 import type { EffectParams, PrepareContext, Preset } from '../core/types.js'
 import { withTimingContract } from '../effects/shared.js'
+import { isFlipFaceActive, trackFlipPlayer, untrackFlipPlayer } from '../effects/three-d/flip-parts.js'
 import { isYouTubeId } from './media-source.js'
 import { widgetPrimitive } from './shared.js'
 
@@ -30,22 +31,24 @@ function prepareYouTube(el: Element, params: EffectParams, { doc, warn }: Prepar
     '<rect width="68" height="48" rx="14"/><path d="M27 15 L45 24 L27 33 Z"/></svg>'
 
   let player: HTMLIFrameElement | undefined
+  const restore = (): void => {
+    if (!player) return
+    untrackFlipPlayer(player)
+    player.remove()
+    player = undefined
+    frame.append(poster, play)
+  }
   const activate = (): void => {
-    if (player) return
+    if (player || !isFlipFaceActive(frame)) return
     player = doc.createElement('iframe')
     player.className = 'kui-youtube-player'
     player.title = title
     player.allow = 'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture'
     player.allowFullscreen = true
     player.src = `https://www.youtube.com/embed/${id}?autoplay=1`
+    trackFlipPlayer(player, restore)
     poster.replaceWith(player)
     play.remove()
-  }
-  const restore = (): void => {
-    if (!player) return
-    player.remove()
-    player = undefined
-    frame.append(poster, play)
   }
   const previousRestore = frame.__restore
   frame.__restore = restore
@@ -53,6 +56,7 @@ function prepareYouTube(el: Element, params: EffectParams, { doc, warn }: Prepar
   frame.append(poster, play)
   return continuousSetup(() => {
     play.removeEventListener('click', activate)
+    if (player) untrackFlipPlayer(player)
     player?.remove()
     player = undefined
     poster.remove()

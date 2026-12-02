@@ -143,6 +143,7 @@ export const SCROLL_NAV_FORMS_NOTES: ParamNotes = {
   'submit-flow.duration': 'No visible effect; the stage timing is set by load and hold instead.',
   'submit-flow.delay': 'No visible effect; the stage timing is set by load and hold instead.',
   'submit-flow.ease': 'No visible effect; the stage timing is set by load and hold instead.',
+  'submit-flow.start': 'Use submit to wait for a form submission from this button, or click to start on a press.',
   'submit-flow.load': 'How long the spinner shows after a click, before the button shows done.',
   'submit-flow.hold': 'How long the done state stays before the button goes back to normal.',
 

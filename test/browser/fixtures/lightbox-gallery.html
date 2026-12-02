@@ -9,7 +9,7 @@
       /* Page chrome only. The row, the dialog and its controls are the library's. */
       body { margin: 0; padding: 16px; background: #14110f; color: #f5efe8; font-family: system-ui, sans-serif; }
       #row { display: flex; flex-wrap: wrap; gap: 12px; }
-      #row img { width: 120px; height: 80px; object-fit: cover; }
+      #row img, #wipe img, #pop img { width: 120px; height: 80px; object-fit: cover; }
     </style>
   </head>
   <body>
@@ -18,6 +18,14 @@
       <a href="../../../demo/assets/webdesign/woodnest-cabin-booking.webm"><img src="../../../demo/assets/yellow_mc.jpg" alt="Cabin booking" /></a>
       <a href="../../../demo/assets/webdesign/iris-ai-motion.webm">Iris motion</a>
       <a href="../../../demo/assets/black-cover.jpg"><img src="../../../demo/assets/black-cover.jpg" alt="Cover" /></a>
+    </div>
+    <div id="wipe" data-kui="lightbox 450ms open:wipe">
+      <img src="../../../demo/assets/spotted-shirt.jpg" alt="Shirt" />
+      <img src="../../../demo/assets/black-cover.jpg" alt="Cover" />
+    </div>
+    <div id="pop" data-kui="lightbox 600ms open:pop">
+      <img src="../../../demo/assets/spotted-shirt.jpg" alt="Shirt" />
+      <img src="../../../demo/assets/black-cover.jpg" alt="Cover" />
     </div>
 
     <script src="../../../demo/kuinetic.js"></script>

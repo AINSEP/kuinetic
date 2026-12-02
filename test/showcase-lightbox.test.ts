@@ -45,6 +45,19 @@ afterEach(() => {
 })
 
 describe('lightbox', () => {
+  it('explicit open style takes precedence over thumbnail flight', () => {
+    const reporter = collectingReporter()
+    start('<img data-kui="lightbox open:wipe flight:true" src="/a.jpg"><img data-kui="lightbox open:pop" src="/b.jpg">', reporter)
+    expect(reporter.messages).toEqual(['lightbox open: takes precedence over flight:true'])
+    const gallery = () => dialog().querySelector('.kui-lightbox-gallery')
+    const [wipe, pop] = document.querySelectorAll('img[data-kui]')
+    click(wipe!)
+    expect(gallery()?.getAttribute('data-kui-lightbox-open')).toBe('wipe')
+    expect(dialog().classList.contains('kui-lightbox-flight')).toBe(false)
+    click(pop!)
+    expect(gallery()?.getAttribute('data-kui-lightbox-open')).toBe('pop')
+  })
+
   it('opens a linked image on an unmodified primary click and preserves modified clicks', () => {
     start('<a data-kui="lightbox" href="/full.jpg"><img src="/thumb.jpg" alt="Map"></a>')
     const link = document.querySelector('a')!

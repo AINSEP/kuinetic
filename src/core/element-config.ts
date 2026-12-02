@@ -29,12 +29,14 @@ export interface ElementConfig {
   timeline: Timeline
   timelineAxis?: string
   timelineName?: string
+  timelineScroller?: 'root'
   /** Explicit `range:` or trailing tokens of a quoted `timeline:`. */
   range: string
   threshold: string
 }
 
 const TIMELINES = new Set<Timeline>(['time', 'view', 'scroll', 'pointer', 'pin'])
+const TIMELINE_AXIS = /^(block|inline|x|y)$/
 
 /**
  * Read the attributes this module consumes off a live element.
@@ -84,19 +86,34 @@ export function resolveConfig(attributes: ElementAttributes, parsed: ParsedValue
     // `actions:` refines `on:` and has only the inline spelling.
     ...(parsed.actions === undefined ? {} : { actions: parseToggleActions(parsed.actions) }),
     timeline: TIMELINES.has(head as Timeline) ? (head as Timeline) : 'time',
-    ...timelineOptions(rest, parsed.range),
+    ...timelineOptions(head, rest, parsed.range),
     threshold: parsed.threshold ?? attributes.threshold ?? '0%',
   }
 }
 
-function timelineOptions(tokens: string[], range?: string): Pick<ElementConfig, 'range' | 'timelineAxis' | 'timelineName'> {
-  const timelineAxis = /^(block|inline|x|y)$/.test(tokens[0] ?? '') ? tokens.shift() : undefined
+function timelineOptions(
+  head: string | undefined,
+  tokens: string[],
+  range?: string,
+): Pick<ElementConfig, 'range' | 'timelineAxis' | 'timelineName' | 'timelineScroller'> {
+  const timelineScroller = takeScrollRoot(head, tokens)
+  const timelineAxis = TIMELINE_AXIS.test(tokens[0] ?? '') ? tokens.shift() : undefined
   const timelineName = /^--[\w-]+$/.test(tokens[0] ?? '') ? tokens.shift() : undefined
   return {
     range: range ?? tokens.join(' '),
     ...(timelineAxis ? { timelineAxis } : {}),
     ...(timelineName ? { timelineName } : {}),
+    ...(timelineScroller ? { timelineScroller } : {}),
   }
+}
+
+/** Consume the root scroller before range parsing, whether it precedes or follows the axis. */
+function takeScrollRoot(head: string | undefined, tokens: string[]): 'root' | undefined {
+  if (head !== 'scroll') return
+  const index = TIMELINE_AXIS.test(tokens[0] ?? '') ? 1 : 0
+  if (tokens[index] !== 'root') return
+  tokens.splice(index, 1)
+  return 'root'
 }
 
 /**
@@ -160,7 +177,8 @@ export function resolveGroupConfig(
     config.timeline = TIMELINES.has(head as Timeline) ? (head as Timeline) : base.timeline
     delete config.timelineAxis
     delete config.timelineName
-    Object.assign(config, timelineOptions(rest))
+    delete config.timelineScroller
+    Object.assign(config, timelineOptions(head, rest))
   }
   config.range = hoists.range ?? config.range
   if (hoists.threshold !== undefined) config.threshold = hoists.threshold

@@ -1,32 +1,54 @@
 import type { PrepareContext } from '../../core/effect-context.js'
+import { resolveActivationSpec } from '../../core/activation.js'
 import { ATTR } from '../../core/attrs.js'
 import { createJsInstance, deferredInstance } from '../../core/instances.js'
 import { effectDurationMs } from '../../core/js-params.js'
+import { createAttributeLedger } from '../../core/owned-styles.js'
 import { createMorph } from '../../core/path-morph.js'
 import type { Registry } from '../../core/registry.js'
-import { CHANNEL, inertInstance, SUBTREE_CHANNEL } from '../../core/types.js'
+import { attributeChannel, CHANNEL, inertInstance, SUBTREE_CHANNEL } from '../../core/types.js'
 import type { Cleanup, EffectParams, Preset, Primitive } from '../../core/types.js'
 import { resolveEasing } from '../catalog/numbers-shared.js'
 import {
   ALL_TIMING_TOKENS,
   cssPrimitive,
   stylesheetTimingPrepare,
+  strokeGeometry,
   TRIGGER_DELAY_PARAM,
 } from '../shared.js'
 import { withIconParts } from './icon-parts.js'
 import { prepareMorphLoop, resolveMorphDestination } from './morph-loop.js'
 import { TEXT_PATH_PRIMITIVE } from './text-path.js'
 
-/**
- * SVG shape morphing.
- *
- * The `d` attribute is not interpolable by CSS or the Web Animations API, so this is one of the
- * few places the library must drive frames itself. Normalisation happens once during `prepare`;
- * each frame is then a lerp over a fixed number of control points.
- */
+function bindMorphInputs(el: Element, drive: (target: number) => void): Cleanup {
+  const controller = new AbortController()
+  const options = { passive: true, signal: controller.signal }
+  const isTouch = (event: Event): boolean => 'pointerType' in event && event.pointerType === 'touch'
+  let tapped = false
+  const setTapped = (value: boolean): void => {
+    tapped = value
+    drive(tapped ? 1 : 0)
+  }
+
+  el.addEventListener('pointerenter', (event) => {
+    if (!isTouch(event)) drive(1)
+  }, options)
+  el.addEventListener('pointerleave', (event) => {
+    if (!isTouch(event)) setTapped(false)
+  }, options)
+  el.addEventListener('focusin', () => drive(1), options)
+  el.addEventListener('focusout', () => setTapped(false), options)
+  el.addEventListener('click', (event) => {
+    if (isTouch(event)) setTapped(!tapped)
+  }, options)
+
+  // An explicit hover or focus gate opens on the event that installed these listeners.
+  if (el.matches(':hover, :focus-within')) drive(1)
+  return () => controller.abort()
+}
 
 /**
- * Morph a `<path>` between two shapes on hover, or on demand.
+ * Morph a `<path>` between two shapes on hover, focus, or touch tap.
  *
  * @complexity O(s) per frame in segment count; O(s) space. Parsing happens once in `prepare`.
  * @overallScore 100
@@ -81,24 +103,12 @@ function prepareMorph(el: Element, params: EffectParams, ctx: PrepareContext): C
   }
 
   let current = 0
-  const enter = (): void => drive(1)
-  const leave = (): void => drive(0)
-
-  el.addEventListener('pointerenter', enter, { passive: true })
-  el.addEventListener('focusin', enter, { passive: true })
-  el.addEventListener('pointerleave', leave, { passive: true })
-  el.addEventListener('focusout', leave, { passive: true })
-
-  // An explicit hover or focus gate opens on the event that installed these listeners.
-  if (el.matches(':hover, :focus-within')) drive(1)
+  const unbind = bindMorphInputs(el, drive)
 
   return () => {
     cancelled = true
     cancelAnimationFrame(frame)
-    el.removeEventListener('pointerenter', enter)
-    el.removeEventListener('focusin', enter)
-    el.removeEventListener('pointerleave', leave)
-    el.removeEventListener('focusout', leave)
+    unbind()
     path.setAttribute('d', startPath)
   }
 }
@@ -106,17 +116,16 @@ function prepareMorph(el: Element, params: EffectParams, ctx: PrepareContext): C
 /**
  * A stroke draw: `stroke-dashoffset` from the shape's own length down to zero.
  *
- * `length` exists so the geometry can be written where the effect is —
- * `data-kui="checkmark-draw length:48"` — instead of forcing every author to hand-set
- * `--kui-path-length` in a separate stylesheet for an effect that is otherwise one attribute. The
- * library still never *measures* the path: `getTotalLength()` is a layout read on every element on
- * every mount, to recover a number the author already has sitting in their SVG.
+ * `length:` and `--kui-path-length` let authors keep their own dash units.
  */
-const PATH_DRAW_PRIMITIVE: Primitive = cssPrimitive('path-draw', [CHANNEL.stroke], {
-  parameters: {
-    length: { type: 'number', default: '100', cssProperty: '--kui-path-length', finite: true },
-  },
-})
+const PATH_DRAW_PRIMITIVE: Primitive = {
+  ...cssPrimitive('path-draw', [CHANNEL.stroke], {
+    parameters: {
+      length: { type: 'number', default: '100', cssProperty: '--kui-path-length', finite: true },
+    },
+  }),
+  variantFor: (spec) => spec.name === 'gradient-stroke' ? {} : strokeGeometry,
+}
 
 /**
  * A clip-path wipe over a shape that is already painted. An optional stationary outline sits
@@ -173,12 +182,10 @@ const LOGO_BUILD_PRIMITIVE: Primitive = cssPrimitive('logo-assemble', [
  *
  * These are state, not a one-shot animation, and a keyframe cannot express state that has to
  * travel back again. Like the native-state group in `forms.css`, the whole effect is a CSS
- * transition in `svg.css` keyed off an attribute the browser and the author already maintain —
- * `aria-expanded` / `aria-pressed` — so `prepare` has almost nothing to do at runtime. The only
- * reason it is registered at all is to get `data-kui-fx` stamped on the element and the timing
- * parameters resolved onto it, which the parts then inherit.
+ * transition in `svg.css` keyed off `aria-expanded` / `aria-pressed`. Authors can drive that
+ * state themselves or opt a native button into click handling with `toggle:click`.
  *
- * "Almost" because the positional spelling of those timing parameters has no route to CSS of its
+ * The positional spelling of the timing parameters has no route to CSS of its
  * own: `declarations.ts`'s `pushTrack` turns `spec.duration`/`.delay`/`.easing` into declarations for
  * `css-keyframes` primitives only, so `hamburger-to-x 400ms` reached nothing while
  * `hamburger-to-x duration:400ms` worked. `stylesheetTimingPrepare` mirrors the one onto the
@@ -204,6 +211,7 @@ const ICON_TOGGLE_PRIMITIVE: Primitive = {
   ],
   parameters: {
     parts: { type: 'keyword', default: 'bars', keywords: ['bars', 'dots'], cssProperty: '--kui-icon-parts' },
+    toggle: { type: 'keyword', default: 'none', keywords: ['none', 'click'], cssProperty: '' },
     duration: { type: 'time', default: '260ms', cssProperty: '--kui-duration' },
     // The state flip is the start moment: `aria-expanded` goes true and the bars begin to move.
     // svg.css spends this as a `transition-delay` on the *expanded* rules only, so it delays
@@ -231,7 +239,7 @@ export const SVG_PRIMITIVES: Primitive[] = [
     renderer: 'javascript',
     // `d` is its own channel: nothing else in the catalog writes path geometry, so a morph can
     // safely compose with a fade or a rotation on the same element.
-    channels: ['path'],
+    channels: ['path', attributeChannel('tabindex')],
     parameters: {
       from: { type: 'text', default: '', cssProperty: '--kui-path-from' },
       to: { type: 'text', default: '', cssProperty: '--kui-path-to' },
@@ -247,7 +255,6 @@ export const SVG_PRIMITIVES: Primitive[] = [
     },
     supportedTimelines: ['time'],
     supportedActivations: ['hover', 'focus', 'manual', 'load'],
-    // Arm on load by default so the morph can handle hover and focus itself.
     defaultActivation: 'load',
     perfClass: 'paint',
     reducedMotion: 'disable',
@@ -255,6 +262,16 @@ export const SVG_PRIMITIVES: Primitive[] = [
     // nothing for one to warn about.
     prepare(el, params, ctx) {
       if (params.is('loop')) return deferredInstance(() => prepareMorphLoop(el, params, ctx))
+      const attrs = createAttributeLedger(el)
+      const { start, end } = resolveActivationSpec(ctx.activation ?? 'load')
+      const focusable = [start, end].some((trigger) => trigger?.kind === 'events' &&
+        trigger.types.some((type) => /^(?:focus(?:in|out)?|blur|(?:mouse|pointer)(?:enter|leave|over|out))$/.test(type)))
+      const makeFocusable = (): void => {
+        if (!focusable || ctx.reducedMotion || el.localName !== 'path' || el.hasAttribute('tabindex')) return
+        attrs.set('tabindex', '0')
+      }
+      // The path must be focusable before an explicit focus gate can open.
+      makeFocusable()
       let cleanup: Cleanup | undefined
       const disarm = (): void => {
         cleanup?.()
@@ -262,9 +279,17 @@ export const SVG_PRIMITIVES: Primitive[] = [
       }
       return createJsInstance({
         // Subsequent gates leave the listeners and any in-flight interpolation in place.
-        activate() { cleanup ??= prepareMorph(el, params, ctx) },
+        activate() {
+          if (cleanup) return
+          makeFocusable()
+          cleanup = prepareMorph(el, params, ctx)
+          if (!cleanup) attrs.restore()
+        },
         cancel: disarm,
-        destroy: disarm,
+        destroy() {
+          disarm()
+          attrs.restore()
+        },
       })
     },
     variantFor: (spec) => spec.params.loop === 'true' && spec.params.colors

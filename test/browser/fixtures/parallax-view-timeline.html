@@ -36,6 +36,8 @@
       .spacer-below {
         height: 1600px;
       }
+      .framed-parallax { width: min(300px, 50vw); margin: 0 auto; }
+      .framed-parallax img { width: 100%; aspect-ratio: 3 / 4; object-fit: cover; }
     </style>
   </head>
   <body>
@@ -43,6 +45,13 @@
     <div class="frame">
       <div id="parallax" data-kui="parallax-y distance:100px timeline:view"></div>
     </div>
+    <div class="spacer-below"></div>
+    <figure class="framed-parallax" data-kui="image-parallax-frame distance:70px timeline:view target:img">
+      <div class="kui-media-frame">
+        <img src="../../../demo/assets/modeling/modeling_13.jpg" alt="Portrait" />
+      </div>
+      <figcaption>Parallax image</figcaption>
+    </figure>
     <div class="spacer-below"></div>
 
     <script src="../../../demo/kuinetic.js"></script>

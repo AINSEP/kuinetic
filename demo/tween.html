@@ -65,7 +65,7 @@
     display: block; width: 100%; height: 100%; min-height: 0; object-fit: cover;
     border-radius: 16px; box-shadow: 0 22px 50px rgb(8 9 10 / 0.16);
   }
-  .tile figcaption { position: relative; z-index: 1; display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem 0.6rem; }
+  .tile figcaption { position: relative; z-index: 1; display: flex; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 0.35rem 0.6rem; }
   .tile .what { font-weight: 640; font-size: 1.05rem; letter-spacing: -0.02em; }
   .tile .kui-show-code-toggle { margin: 0; }
   .tile code {
@@ -84,8 +84,6 @@
   /* Bounce in: the photo rests at the right end of its track and hops in from the left. */
   .hop-track { min-height: 0; display: flex; justify-content: flex-end; align-items: flex-end; padding-top: 80px; }
   .hop-track img { width: 42%; height: 100%; }
-  /* Depth: z only reads as depth when the parent has a perspective. */
-  .tile.has-depth { perspective: 700px; }
   /* Together: one full-width tile, four photos. */
   .bento .is-full { grid-column: 1 / -1; }
   .stagger-row { min-height: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: clamp(0.6rem, 1.5vw, 1.2rem); }
@@ -98,10 +96,6 @@
     font: 600 0.72rem/1 ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: 0.08em; text-transform: uppercase;
     padding: 0.45rem 0.9rem; border-radius: 999px; border: 0; cursor: pointer; background: var(--accent); color: var(--accent-ink);
   }
-
-  /* Pivot points so the motion reads as physical. */
-  #t-swing   { transform-origin: 50% 0; }
-  #t-squash  { transform-origin: 50% 100%; }
 
   /* Advanced — choreography. Each scene is ONE tag on the stage; target: picks the
      pieces and cascade: staggers them, so one line drives the whole group. */
@@ -233,41 +227,32 @@
       <section aria-labelledby="move-heading">
         <div class="band-head"><h2 id="move-heading">Move</h2></div>
         <div class="bento">
-          <figure class="tile is-feature">
-            <img id="t-float" src="./assets/splash/splash-22.jpg" alt="Dancer mid-leap between blue, yellow and red paint" data-kui="tween 2s repeat:infinite repeat-delay:450ms yoyo:true y:-28px ease:ease-in-out" />
-            <figcaption><span class="what">Float</span><button type="button" class="kui-show-code-toggle" data-show-code-target="t-float">Show code</button><code>data-kui="tween 2s repeat:infinite repeat-delay:450ms yoyo:true y:-28px ease:ease-in-out"</code></figcaption>
+          <figure class="tile is-feature" data-show-code="Float">
+            <img src="./assets/splash/splash-22.jpg" alt="Dancer mid-leap between blue, yellow and red paint" data-kui="tween 2s repeat:infinite repeat-delay:450ms yoyo:true y:-28px ease:ease-in-out" />
           </figure>
-          <figure class="tile">
-            <img id="t-swing" src="./assets/splash/splash-13.jpg" alt="Woman swinging a paintbrush through a ring of white paint" data-kui="tween 3s repeat:infinite rotate:'-7deg,7deg,-7deg' ease:ease-in-out" />
-            <figcaption><span class="what">Swing</span><button type="button" class="kui-show-code-toggle" data-show-code-target="t-swing">Show code</button><code>data-kui="tween 3s repeat:infinite rotate:'-7deg,7deg,-7deg' ease:ease-in-out"</code></figcaption>
+          <figure class="tile" data-show-code="Swing">
+            <img src="./assets/splash/splash-13.jpg" alt="Woman swinging a paintbrush through a ring of white paint" data-kui="tween 3s repeat:infinite rotate:'-7deg,7deg,-7deg' origin:top ease:ease-in-out" />
           </figure>
-          <figure class="tile">
-            <img id="t-pulse" src="./assets/splash/splash-12.jpg" alt="Face framed by bright blue paint" data-kui="tween 1s repeat:infinite yoyo:true scale:1.1 ease:ease-in-out" />
-            <figcaption><span class="what">Pulse</span><button type="button" class="kui-show-code-toggle" data-show-code-target="t-pulse">Show code</button><code>data-kui="tween 1s repeat:infinite yoyo:true scale:1.1 ease:ease-in-out"</code></figcaption>
+          <figure class="tile" data-show-code="Pulse">
+            <img src="./assets/splash/splash-12.jpg" alt="Face framed by bright blue paint" data-kui="tween 1s repeat:infinite yoyo:true scale:1.1 ease:ease-in-out" />
           </figure>
-          <figure class="tile">
-            <img id="t-squash" src="./assets/splash/splash-16.jpg" alt="Purple paint bursting over a face" data-kui="tween 1.6s repeat:infinite scale-x:'1,1.14,0.94,1' scale-y:'1,0.86,1.06,1' ease:ease-in-out" />
-            <figcaption><span class="what">Squash</span><button type="button" class="kui-show-code-toggle" data-show-code-target="t-squash">Show code</button><code>data-kui="tween 1.6s repeat:infinite scale-x:'1,1.14,0.94,1' scale-y:'1,0.86,1.06,1' ease:ease-in-out"</code></figcaption>
+          <figure class="tile" data-show-code="Squash">
+            <img src="./assets/splash/splash-16.jpg" alt="Purple paint bursting over a face" data-kui="tween 1.6s repeat:infinite scale-x:'1,1.14,0.94,1' scale-y:'1,0.86,1.06,1' origin:bottom ease:ease-in-out" />
           </figure>
-          <figure class="tile">
-            <img id="t-fade" src="./assets/splash/splash-19.jpg" alt="Glass-like figure rising from the sea" data-kui="tween 1.5s repeat:infinite yoyo:true opacity:0.2 ease:ease-in-out" />
-            <figcaption><span class="what">Fade</span><button type="button" class="kui-show-code-toggle" data-show-code-target="t-fade">Show code</button><code>data-kui="tween 1.5s repeat:infinite yoyo:true opacity:0.2 ease:ease-in-out"</code></figcaption>
+          <figure class="tile" data-show-code="Fade">
+            <img src="./assets/splash/splash-19.jpg" alt="Glass-like figure rising from the sea" data-kui="tween 1.5s repeat:infinite yoyo:true opacity:0.2 ease:ease-in-out" />
           </figure>
-          <figure class="tile is-wide">
-            <img id="t-slide" src="./assets/splash/splash-11.jpg" alt="Skater dissolving into red water" data-kui="tween-from x:-180px opacity:0 1200ms expo-out every:4s" />
-            <figcaption><span class="what">Slide in</span><button type="button" class="kui-show-code-toggle" data-show-code-target="t-slide">Show code</button><code>data-kui="tween-from x:-180px opacity:0 1200ms expo-out every:4s"</code></figcaption>
+          <figure class="tile is-wide" data-show-code="Slide in">
+            <img src="./assets/splash/splash-11.jpg" alt="Skater dissolving into red water" data-kui="tween-from x:-180px opacity:0 1200ms ease:expo-out every:4s" />
           </figure>
-          <figure class="tile is-wide">
-            <img id="t-drop" src="./assets/splash/splash-08.jpg" alt="Fist punching through a sheet of water" data-kui="tween-from y:-180px 1300ms ease:spring(bounce:0.55) every:4s" />
-            <figcaption><span class="what">Spring drop</span><button type="button" class="kui-show-code-toggle" data-show-code-target="t-drop">Show code</button><code>data-kui="tween-from y:-180px 1300ms ease:spring(bounce:0.55) every:4s"</code></figcaption>
+          <figure class="tile is-wide" data-show-code="Spring drop">
+            <img src="./assets/splash/splash-08.jpg" alt="Fist punching through a sheet of water" data-kui="tween-from y:-180px 1300ms ease:spring(bounce:0.55) every:4s" />
           </figure>
-          <figure class="tile is-wide">
-            <div class="hop-track" id="t-bounce" data-kui="tween-from x:-340px 1800ms linear on:enter every:4.5s"><img src="./assets/splash/splash-25.jpg" alt="Dancer in a dripping yellow-and-black paint dress" data-kui="tween 300ms y:-72px ease:cubic-bezier(0,0.55,0.45,1) repeat:6 yoyo:true on:enter every:4.5s" /></div>
-            <figcaption><span class="what">Bounce in</span><button type="button" class="kui-show-code-toggle" data-show-code-target="t-bounce">Show code</button><code>data-kui="tween-from x:-340px 1800ms linear on:enter every:4.5s"</code><code>data-kui="tween 300ms y:-72px ease:cubic-bezier(0,0.55,0.45,1) repeat:6 yoyo:true on:enter every:4.5s"</code></figcaption>
+          <figure class="tile is-wide" data-show-code="Bounce in">
+            <div class="hop-track" data-kui="tween-from x:-340px 1800ms ease:linear on:enter every:4.5s"><img src="./assets/splash/splash-25.jpg" alt="Dancer in a dripping yellow-and-black paint dress" data-kui="tween 300ms y:-72px ease:circ-out repeat:6 yoyo:true on:enter every:4.5s" /></div>
           </figure>
-          <figure class="tile is-wide">
-            <img id="t-combo" src="./assets/splash/splash-27.jpg" alt="Laughing face covered in paint" data-kui="tween 500ms y:'0px,-70px,0px' ease:ease-out every:4s, tween 600ms rotate:'0deg,360deg' at:-250ms, tween 450ms scale-x:'1,1.15,1' scale-y:'1,0.85,1' at:+0ms" />
-            <figcaption><span class="what">Combo</span><button type="button" class="kui-show-code-toggle" data-show-code-target="t-combo">Show code</button><code>data-kui="tween 500ms y:'0px,-70px,0px' ease:ease-out every:4s, tween 600ms rotate:'0deg,360deg' at:-250ms, tween 450ms scale-x:'1,1.15,1' scale-y:'1,0.85,1' at:+0ms"</code></figcaption>
+          <figure class="tile is-wide" data-show-code="Combo">
+            <img src="./assets/splash/splash-27.jpg" alt="Laughing face covered in paint" data-kui="tween 500ms y:'0px,-70px,0px' ease:ease-out every:4s, tween 600ms rotate:'0deg,360deg' at:-250ms, tween 450ms scale-x:'1,1.15,1' scale-y:'1,0.85,1' at:+0ms" />
           </figure>
         </div>
       </section>
@@ -275,41 +260,32 @@
       <section aria-labelledby="color-heading">
         <div class="band-head"><h2 id="color-heading">Color</h2></div>
         <div class="bento">
-          <figure class="tile is-feature">
-            <img id="t-blur" src="./assets/splash/splash-09.jpg" alt="Dancer crouching under a spray of water" data-kui="tween 1.5s repeat:infinite yoyo:true blur:12px ease:ease-in-out" />
-            <figcaption><span class="what">Blur</span><button type="button" class="kui-show-code-toggle" data-show-code-target="t-blur">Show code</button><code>data-kui="tween 1.5s repeat:infinite yoyo:true blur:12px ease:ease-in-out"</code></figcaption>
+          <figure class="tile is-feature" data-show-code="Blur">
+            <img src="./assets/splash/splash-09.jpg" alt="Dancer crouching under a spray of water" data-kui="tween 1.5s repeat:infinite yoyo:true blur:12px ease:ease-in-out" />
           </figure>
-          <figure class="tile">
-            <img id="t-gray" src="./assets/splash/splash-03.jpg" alt="Face behind a rippling sheet of blue water" data-kui="tween 1.5s repeat:infinite yoyo:true grayscale:1 ease:ease-in-out" />
-            <figcaption><span class="what">Grayscale</span><button type="button" class="kui-show-code-toggle" data-show-code-target="t-gray">Show code</button><code>data-kui="tween 1.5s repeat:infinite yoyo:true grayscale:1 ease:ease-in-out"</code></figcaption>
+          <figure class="tile" data-show-code="Grayscale">
+            <img src="./assets/splash/splash-03.jpg" alt="Face behind a rippling sheet of blue water" data-kui="tween 1.5s repeat:infinite yoyo:true grayscale:1 ease:ease-in-out" />
           </figure>
-          <figure class="tile">
-            <img id="t-hue" src="./assets/splash/splash-02.jpg" alt="Water exploding across a model in sunglasses" data-kui="tween 6s repeat:infinite hue-rotate:'0deg,360deg' ease:linear" />
-            <figcaption><span class="what">Hue</span><button type="button" class="kui-show-code-toggle" data-show-code-target="t-hue">Show code</button><code>data-kui="tween 6s repeat:infinite hue-rotate:'0deg,360deg' ease:linear"</code></figcaption>
+          <figure class="tile" data-show-code="Hue">
+            <img src="./assets/splash/splash-02.jpg" alt="Water exploding across a model in sunglasses" data-kui="tween 6s repeat:infinite hue-rotate:'0deg,360deg' ease:linear" />
           </figure>
-          <figure class="tile">
-            <img id="t-saturate" src="./assets/splash/splash-21.jpg" alt="Hot-pink paint splashing across a face" data-kui="tween 1.2s repeat:infinite yoyo:true saturate:2.4 ease:ease-in-out" />
-            <figcaption><span class="what">Saturate</span><button type="button" class="kui-show-code-toggle" data-show-code-target="t-saturate">Show code</button><code>data-kui="tween 1.2s repeat:infinite yoyo:true saturate:2.4 ease:ease-in-out"</code></figcaption>
+          <figure class="tile" data-show-code="Saturate">
+            <img src="./assets/splash/splash-21.jpg" alt="Hot-pink paint splashing across a face" data-kui="tween 1.2s repeat:infinite yoyo:true saturate:2.4 ease:ease-in-out" />
           </figure>
-          <figure class="tile">
-            <img id="t-contrast" src="./assets/splash/splash-06.jpg" alt="Close-up of a face beaded with water" data-kui="tween 1.2s repeat:infinite yoyo:true contrast:1.8 ease:ease-in-out" />
-            <figcaption><span class="what">Contrast</span><button type="button" class="kui-show-code-toggle" data-show-code-target="t-contrast">Show code</button><code>data-kui="tween 1.2s repeat:infinite yoyo:true contrast:1.8 ease:ease-in-out"</code></figcaption>
+          <figure class="tile" data-show-code="Contrast">
+            <img src="./assets/splash/splash-06.jpg" alt="Close-up of a face beaded with water" data-kui="tween 1.2s repeat:infinite yoyo:true contrast:1.8 ease:ease-in-out" />
           </figure>
-          <figure class="tile">
-            <img id="t-sepia" src="./assets/splash/splash-05.jpg" alt="Face rising out of dark water" data-kui="tween 1.5s repeat:infinite yoyo:true sepia:1 ease:ease-in-out" />
-            <figcaption><span class="what">Sepia</span><button type="button" class="kui-show-code-toggle" data-show-code-target="t-sepia">Show code</button><code>data-kui="tween 1.5s repeat:infinite yoyo:true sepia:1 ease:ease-in-out"</code></figcaption>
+          <figure class="tile" data-show-code="Sepia">
+            <img src="./assets/splash/splash-05.jpg" alt="Face rising out of dark water" data-kui="tween 1.5s repeat:infinite yoyo:true sepia:1 ease:ease-in-out" />
           </figure>
-          <figure class="tile">
-            <img id="t-invert" src="./assets/splash/splash-14.jpg" alt="Figure in white walking through shattering ice" data-kui="tween 1.5s repeat:infinite yoyo:true invert:1 ease:ease-in-out" />
-            <figcaption><span class="what">Invert</span><button type="button" class="kui-show-code-toggle" data-show-code-target="t-invert">Show code</button><code>data-kui="tween 1.5s repeat:infinite yoyo:true invert:1 ease:ease-in-out"</code></figcaption>
+          <figure class="tile" data-show-code="Invert">
+            <img src="./assets/splash/splash-14.jpg" alt="Figure in white walking through shattering ice" data-kui="tween 1.5s repeat:infinite yoyo:true invert:1 ease:ease-in-out" />
           </figure>
-          <figure class="tile">
-            <img id="t-bright" src="./assets/splash/splash-26.jpg" alt="Face bursting with neon paint" data-kui="tween 2.2s repeat:infinite brightness:'1,1,2.2,1' ease:ease-out" />
-            <figcaption><span class="what">Flash</span><button type="button" class="kui-show-code-toggle" data-show-code-target="t-bright">Show code</button><code>data-kui="tween 2.2s repeat:infinite brightness:'1,1,2.2,1' ease:ease-out"</code></figcaption>
+          <figure class="tile" data-show-code="Flash">
+            <img src="./assets/splash/splash-26.jpg" alt="Face bursting with neon paint" data-kui="tween 2.2s repeat:infinite brightness:'1,1,2.2,1' ease:ease-out" />
           </figure>
-          <figure class="tile">
-            <div class="frame" id="t-frame" data-kui="tween 4s repeat:infinite background-color:'#ff2d87,#2d6bff,#ffb800,#ff2d87' ease:linear"><img src="./assets/splash/splash-33.jpg" alt="Face lit in orange and blue with glossy makeup" /></div>
-            <figcaption><span class="what">Frame color</span><button type="button" class="kui-show-code-toggle" data-show-code-target="t-frame">Show code</button><code>data-kui="tween 4s repeat:infinite background-color:'#ff2d87,#2d6bff,#ffb800,#ff2d87' ease:linear"</code></figcaption>
+          <figure class="tile" data-show-code="Frame color">
+            <div class="frame" data-kui="tween 4s repeat:infinite background-color:'#ff2d87,#2d6bff,#ffb800,#ff2d87' ease:linear"><img src="./assets/splash/splash-33.jpg" alt="Face lit in orange and blue with glossy makeup" /></div>
           </figure>
         </div>
       </section>
@@ -317,29 +293,24 @@
       <section aria-labelledby="more-heading">
         <div class="band-head"><h2 id="more-heading">More</h2></div>
         <div class="bento">
-          <figure class="tile">
-            <img id="t-radius" src="./assets/splash/splash-10.jpg" alt="Water crashing over mirrored sunglasses" data-kui="tween 1.5s repeat:infinite yoyo:true border-radius:'16px,50%' ease:ease-in-out" />
-            <figcaption><span class="what">Round</span><button type="button" class="kui-show-code-toggle" data-show-code-target="t-radius">Show code</button><code>data-kui="tween 1.5s repeat:infinite yoyo:true border-radius:'16px,50%' ease:ease-in-out"</code></figcaption>
+          <figure class="tile" data-show-code="Round">
+            <img src="./assets/splash/splash-10.jpg" alt="Water crashing over mirrored sunglasses" data-kui="tween 1.5s repeat:infinite yoyo:true border-radius:'16px,50%' ease:ease-in-out" />
           </figure>
-          <figure class="tile has-depth">
-            <img id="t-depth" src="./assets/splash/splash-28.jpg" alt="Face glazed in glossy blue and red paint" data-kui="tween 1.5s repeat:infinite yoyo:true z:140px ease:ease-in-out" />
-            <figcaption><span class="what">Depth</span><button type="button" class="kui-show-code-toggle" data-show-code-target="t-depth">Show code</button><code>data-kui="tween 1.5s repeat:infinite yoyo:true z:140px ease:ease-in-out"</code></figcaption>
+          <figure class="tile" data-show-code="Depth">
+            <img src="./assets/splash/splash-28.jpg" alt="Face glazed in glossy blue and red paint" data-kui="tween 1.5s repeat:infinite yoyo:true z:140px perspective:700px ease:ease-in-out" />
           </figure>
-          <figure class="tile">
-            <img id="t-hover" src="./assets/splash/splash-01.jpg" alt="Figure wrapped in a wave of blue paint" data-kui="tween scale:1.08 rotate:-4deg saturate:1.6 300ms on:hover/unhover" />
-            <figcaption><span class="what">Hover me</span><button type="button" class="kui-show-code-toggle" data-show-code-target="t-hover">Show code</button><code>data-kui="tween scale:1.08 rotate:-4deg saturate:1.6 300ms on:hover/unhover"</code></figcaption>
+          <figure class="tile" data-show-code="Hover me">
+            <img src="./assets/splash/splash-01.jpg" alt="Figure wrapped in a wave of blue paint" data-kui="tween scale:1.08 rotate:-4deg saturate:1.6 300ms on:hover/unhover" />
           </figure>
-          <figure class="tile">
-            <img id="t-click" src="./assets/splash/splash-20.jpg" alt="Woman in a dress made of bubbles" data-kui="tween scale:1.12 rotate:-8deg 700ms ease:spring(bounce:0.6) on:click" />
-            <figcaption><span class="what">Click me</span><button type="button" class="kui-show-code-toggle" data-show-code-target="t-click">Show code</button><code>data-kui="tween scale:1.12 rotate:-8deg 700ms ease:spring(bounce:0.6) on:click"</code></figcaption>
+          <figure class="tile" data-show-code="Click me">
+            <img src="./assets/splash/splash-20.jpg" alt="Woman in a dress made of bubbles" data-kui="tween scale:1.12 rotate:-8deg 700ms ease:spring(bounce:0.6) on:click" />
           </figure>
           <figure class="tile is-wide">
             <img id="t-trigger" src="./assets/splash/splash-37.jpg" alt="Woman in a flowing teal gown" data-kui="tween 900ms rotate:'0deg,-9deg,9deg,0deg' scale:'1,1.12,1.12,1' ease:spring(bounce:0.5) on:click via:#t-play" />
             <figcaption><span class="what">Remote trigger</span><button type="button" class="play-btn" id="t-play">Play</button><button type="button" class="kui-show-code-toggle" data-show-code-target="t-trigger">Show code</button><code>data-kui="tween 900ms rotate:'0deg,-9deg,9deg,0deg' scale:'1,1.12,1.12,1' ease:spring(bounce:0.5) on:click via:#t-play"</code></figcaption>
           </figure>
-          <figure class="tile is-wide">
-            <img id="t-desk" src="./assets/splash/splash-32.jpg" alt="Figure under an umbrella in a cloud of pink powder" data-kui="tween 1.25s repeat:infinite yoyo:true scale:1.1 ease:ease-in-out above:md" />
-            <figcaption><span class="what">Desktop only</span><button type="button" class="kui-show-code-toggle" data-show-code-target="t-desk">Show code</button><code>data-kui="tween 1.25s repeat:infinite yoyo:true scale:1.1 ease:ease-in-out above:md"</code></figcaption>
+          <figure class="tile is-wide" data-show-code="Desktop only">
+            <img src="./assets/splash/splash-32.jpg" alt="Figure under an umbrella in a cloud of pink powder" data-kui="tween 1.25s repeat:infinite yoyo:true scale:1.1 ease:ease-in-out above:md" />
           </figure>
         </div>
       </section>
@@ -347,24 +318,22 @@
       <section aria-labelledby="together-heading">
         <div class="band-head"><h2 id="together-heading">Together</h2></div>
         <div class="bento">
-          <figure class="tile is-full">
-            <div class="stagger-row" id="t-stagger" data-kui="tween-from y:90px scale:0.7 opacity:0 900ms ease:spring(bounce:0.45) target:img cascade:160ms on:enter every:4s">
+          <figure class="tile is-full" data-show-code="Stagger">
+            <div class="stagger-row" data-kui="tween-from y:90px scale:0.7 opacity:0 900ms ease:spring(bounce:0.45) target:img cascade:160ms on:enter every:4s">
               <img src="./assets/splash/splash-23.jpg" alt="Woman swept up in rainbow paint" />
               <img src="./assets/splash/splash-24.jpg" alt="Woman on a stool covered in rainbow paint" />
               <img src="./assets/splash/splash-29.jpg" alt="Face streaked with red and blue paint" />
               <img src="./assets/splash/splash-30.jpg" alt="Face buried in neon paint" />
             </div>
-            <figcaption><span class="what">Stagger</span><button type="button" class="kui-show-code-toggle" data-show-code-target="t-stagger">Show code</button><code>data-kui="tween-from y:90px scale:0.7 opacity:0 900ms ease:spring(bounce:0.45) target:img cascade:160ms on:enter every:4s"</code></figcaption>
           </figure>
-          <figure class="tile is-full">
-            <div class="stagger-row is-five" id="t-center" data-kui="tween-from y:90px scale:0.7 opacity:0 900ms ease:spring(bounce:0.45) target:img cascade:130ms order:center on:enter every:4s">
+          <figure class="tile is-full" data-show-code="From the center">
+            <div class="stagger-row is-five" data-kui="tween-from y:90px scale:0.7 opacity:0 900ms ease:spring(bounce:0.45) target:img cascade:130ms order:center on:enter every:4s">
               <img src="./assets/splash/splash-31.jpg" alt="Face striped with rainbow paint" />
               <img src="./assets/splash/splash-35.jpg" alt="Woman lit in neon pink and blue" />
               <img src="./assets/splash/splash-36.jpg" alt="Face painted deep blue against orange" />
               <img src="./assets/splash/splash-39.jpg" alt="Face melting in pastel paint" />
               <img src="./assets/splash/splash-34.jpg" alt="Woman in sunglasses squeezing an orange over her face" />
             </div>
-            <figcaption><span class="what">From the center</span><button type="button" class="kui-show-code-toggle" data-show-code-target="t-center">Show code</button><code>data-kui="tween-from y:90px scale:0.7 opacity:0 900ms ease:spring(bounce:0.45) target:img cascade:130ms order:center on:enter every:4s"</code></figcaption>
           </figure>
         </div>
       </section>
@@ -372,9 +341,8 @@
       <section aria-labelledby="advanced-heading">
         <div class="band-head"><h2 id="advanced-heading">Advanced</h2></div>
         <div class="adv">
-          <figure class="tile is-scene">
-            <img class="stage ripple" id="t-ripple" src="./assets/splash/splash-56.jpg" alt="Dancer leaping between pink and cyan powder bursts" data-kui="tween 1400ms scale:'1,0.3,1' rotate:'0deg,90deg,0deg' border-radius:'0%,50%,0%' ease:ease-in-out split:tiles cascade:120ms cols:8 rows:5 order:center on:enter every:5s" />
-            <figcaption><span class="what">Grid ripple</span><button type="button" class="kui-show-code-toggle" data-show-code-target="t-ripple">Show code</button><code>data-kui="tween 1400ms scale:'1,0.3,1' rotate:'0deg,90deg,0deg' border-radius:'0%,50%,0%' ease:ease-in-out split:tiles cascade:120ms cols:8 rows:5 order:center on:enter every:5s"</code></figcaption>
+          <figure class="tile is-scene" data-show-code="Grid ripple">
+            <img class="stage ripple" src="./assets/splash/splash-56.jpg" alt="Dancer leaping between pink and cyan powder bursts" data-kui="tween 1400ms scale:'1,0.3,1' rotate:'0deg,90deg,0deg' border-radius:'0%,50%,0%' ease:ease-in-out split:tiles cascade:120ms cols:8 rows:5 order:center on:enter every:5s" />
           </figure>
           <figure class="tile is-scene">
             <div class="stage burst" id="t-burst" data-kui="tween 6s repeat:infinite ease:ease-in-out x:'0%,0%,var(--spot-x),var(--spot-x),0%' y:'0%,0%,var(--spot-y),var(--spot-y),0%' target:.card cascade:40ms"><img class="card" src="./assets/splash/splash-40.jpg" alt="Smiling woman with blue and pink powder on her face" /><img class="card" src="./assets/splash/splash-42.jpg" alt="Girl with cotton-candy clouds around her head" /><img class="card" src="./assets/splash/splash-43.jpg" alt="Woman in sunglasses blowing pink powder from her hand" /><img class="card" src="./assets/splash/splash-44.jpg" alt="Smiling boy covered in magenta powder" /><img class="card" src="./assets/splash/splash-46.jpg" alt="Blue powder bursting across a face" /><img class="card" src="./assets/splash/splash-48.jpg" alt="Laughing woman splashed with orange and blue paint" /><img class="card" src="./assets/splash/splash-50.jpg" alt="Dancer with arms raised inside arcs of purple powder" /><img class="card" src="./assets/splash/splash-51.jpg" alt="Woman splashed with blue and red liquid" /><img class="core" src="./assets/splash/splash-41.jpg" alt="Laughing woman in a rainbow powder cloud" data-kui="tween 6s repeat:infinite ease:ease-in-out scale:'1,1,1.25,1.25,1'" /></div>

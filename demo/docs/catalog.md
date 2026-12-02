@@ -8,7 +8,7 @@ A composition of several of these names can itself be given a name, with no buil
 `data-kui-define` — see [Architecture §3.3](?doc=design#33-named-bundles-data-kui-define). Those
 names are yours and are not listed here.
 
-**Counts:** **316** named effects, **49 primitive families** — the table below enumerates all 49,
+**Counts:** **318** named effects, **51 primitive families** — the table below enumerates all 51,
 so this is a count rather than a floor. Note that 48 names come from a
 single family (the entrance/exit matrix), so name count is not work count. The families below are
 the architectural grouping, not registry ids — the registry holds more entries than that, because a
@@ -20,8 +20,8 @@ adapter that drives a user-supplied canvas, never as a built-in renderer.
 
 Gestures and physics (drag, swipe, long-press, magnetic pull) are a separate fourteen-name group,
 outside the lettered A–T sections below — see [Gestures & physics](#gestures-physics) at the end
-of this document. The [generic tween](#generic-tween) sits outside them too, and is the one entry
-here that is not a named effect at all: it is how you animate something the catalog does not name.
+of this document. The two [generic tween](#generic-tween) names sit outside them too. Use them
+to name the properties you want to animate instead of choosing a preset motion.
 
 ## Reading an effect's parameters at runtime
 
@@ -59,7 +59,7 @@ A bare timing slot an effect cannot use is marked `honoured: false`, with the re
 
 ---
 
-## The 49 primitive families
+## The 51 primitive families
 
 | # | Primitive | Renderer | Channels | Powers |
 |---|---|---|---|---|
@@ -112,6 +112,8 @@ A bare timing slot an effect cannot use is marked `honoured: false`, with the re
 | 47 | `curtain` | js | x | solid colour cover, one state commit, independent reveal shape |
 | 48 | `spatial-row` | js | x | measured mixed-width flex slides with seamless horizontal looping |
 | 49 | `youtube` | js | x | inline YouTube poster and click-to-play player |
+| 50 | `video` | js | x | visibility- and activity-aware playback for muted video |
+| 51 | `switcher` | js | x | authored buttons that switch a stage's effect or attribute |
 
 ---
 
@@ -130,6 +132,10 @@ Primitives 1–4. All `css`. The largest name group, the smallest amount of code
 | **blur** | `blur-in` `blur-out` |
 | **combo presets** | `fade-blur-up` `fade-blur-in` (single tested keyframe — no channel conflict) |
 | **easing character** | `bounce-in` `bounce-in-up` `bounce-in-down` `back-in-up` `back-in-down` |
+
+On an SVG shape, `data-kui="swing-in origin:right-angle angle:-45deg 500ms"` pivots around
+the top-left of the shape's fill box, not the SVG viewBox or the outside of its stroke.
+Only presets backed by `rotate` accept `origin:right-angle`. Omit it to keep the existing pivot.
 
 > **`bounce-in` does not bounce.** It shares `pop-in`'s primitive, keyframes, and `back-out`
 > easing, differing only in starting scale (`0.3` vs `pop-in`'s `0.6`) — so it is a deeper `pop-in`,
@@ -191,6 +197,10 @@ Primitives 27, 29. `js`. This is the JS-heaviest group in the catalog.
 > `scroll-snap-x target:img autoplay:3s` steps through an inner snap strip with at least two items.
 > `autoplay:` defaults to off and takes a period with a 2s minimum. Use `pause:<selector>` to
 > connect a pause button and `hover:none` to keep autoplay running on hover.
+
+`scroll-progress smooth:true` springs `--kui-progress` toward the raw scroll value. The default
+`smooth:false` publishes directly. `smooth:true` also publishes directly under reduced motion.
+Step marks always use raw progress. Add `page:true` to measure progress across the document.
 
 > **`--kui-pin-offset` — set once, and every pin clears your header.**
 >
@@ -350,9 +360,9 @@ Primitives 17–19, 13, 23, 24.
 | variable font | `var-weight` `var-width` `var-slant` `var-axis` |
 | structural | `word-cycler` `marquee` `marquee-scroll-linked` `redaction-reveal` `text-3d-extrude` |
 
-`typewriter words:'Websites|Apps|Games'` types and fully deletes each word before advancing, looping the list.
-The `erase:scatter` option keeps typed graphemes as decorative spans, holds each complete word for `interval`,
-then drifts, rotates and fades them out over 400ms before the next word types.
+`typewriter words:'Websites|Apps|Games'` loops the list. The default `erase:delete` removes typed
+graphemes one at a time. In either list or loop mode, `erase:scatter` drifts, rotates and fades
+the decorative letter spans out over 400ms after the `interval:` hold.
 Without a word list, `typewriter loop:true` types and erases the original text on each cycle.
 `typewriter-loop` is the equivalent preset. A non-looping sentence ends fully typed.
 Finishing during the exit restores the complete current word; teardown restores the authored nodes.
@@ -501,6 +511,10 @@ Primitive 20, plus 15 and 26.
 `star-rating-fill` · `sparkline-draw` · `donut-sweep`
 
 > Counters expose the final value to assistive tech and never spam `aria-live` mid-animation.
+> `format:` chooses `number` (the default), `currency`, `percent`, or `compact`. The `count-*`
+> presets select the corresponding formats. Currency uses an ISO 4217 `currency:` code (default `USD`).
+> Percent takes a numeric fraction, so `count-percent 1800ms to:0.94` displays 94% in English.
+> Compact takes the full number, so `count-compact to:128400` displays 128.4K in English.
 > For `count-*`, `decimals:` sets the exact number of fractional digits (integer 0–6, default 0); compact formatting ignores it and shows at most one.
 > For live rolling digits, use `<span id="total" data-kui="odometer-roll attribute:data-value 500ms on:load" data-value="9">9</span>`.
 > Set each destination with `document.getElementById('total').setAttribute('data-value', String(nextValue))`; increases roll up, decreases down, and width follows the digit count.
@@ -514,15 +528,18 @@ Primitive 20, plus 15 and 26.
 
 ---
 
-## G. Media & images — 24 names
+## G. Media & images — 25 names
 
-Primitives 5, 6, 7, 4, 30, 31.
+Primitives 5, 6, 7, 4, 30, 31, 50.
 
 `wipe-up` · `wipe-down` · `wipe-left` · `wipe-right` · `wipe-circle` · `wipe-diagonal` ·
 `mask-reveal` · `curtain-reveal` · `ken-burns` · `ken-burns-out` · `blur-up` ·
 `duotone-hover` · `grayscale-hover` · `saturate-hover` · `image-parallax-frame` ·
 `before-after-wipe` · `lightbox-open` · `slat-assemble` · `bg` · `background` ·
-`video-backdrop` · `video-hero` · `image-flight` · `line-boil`
+`video-backdrop` · `video-hero` · `image-flight` · `line-boil` · `video`
+
+> Add `data-kui="video"` to a muted video to play it only while visible and active.
+> On a slideshow, `media:active` opts its muted slide videos in without tagging each clip.
 
 > **Measured image flight:** put a button inside an authored `data-kui-flight-source` wrapper
 > holding its product image, with `data-kui="image-flight image:img destination:#basket lift:60px on:click"`.
@@ -659,8 +676,8 @@ The initial visible square is about 21vmin.
 > uncovers the gap it left.
 > `from:` picks the stagger order — `alternate` (default), `start`, `end`, `edges`, or
 > `random-ish` (a deterministic scatter, not `Math.random`) — independent of which side each slat
-> flies in from, which always alternates by position. `fold:true` adds a `rotateY`/`rotateX` hinge
-> for an accordion-fold look instead of a flat slide.
+> flies in from, which always alternates by position. `fold:false` (the default) slides the strips
+> in flat. `fold:true` hinges each strip around its long axis, including with diagonal `angle:` cuts.
 > Use `slat-assemble slats:8 repeat:3` for consecutive runs or `slat-assemble slats:8 every:5s`
 > to assemble, hold, and replay.
 >
@@ -749,18 +766,22 @@ veil stays up at rest, with the light parked in the middle on setup, pointerleav
 `--kui-spotlight-size` sets the light's radius (default `180px`) and `--kui-spotlight-veil` the veil
 colour (default `rgb(0 0 0 / 0.86)`). Touch screens have no fine pointer, so the box stays fully lit.
 
-`cursor-trail images:'.trail-source' spacing:60px` samples pointer distance into a pool of at most
-24 fresh inert photos inside the host, underneath its text. Images must be descendants of the host;
-their source markup stays untouched. `--kui-trail-width` and `--kui-trail-height` size the photos.
-Fine hover pointers only; reduced motion leaves ordinary content. CSS fades the photos;
-leave, scrolling and visibility changes clear pointer history while existing photos finish fading.
-Teardown removes the trail.
-`match:rect` fits the hovered box; `match:text` uses its font size for a thin caret; `snap:center` springs to its centre.
-Without these options the existing pointer tracking, focus placement, listeners and geometry reads are unchanged.
-The `dot-class:` option adds authors' classes for size and paint to this instance's generated dot.
+`cursor-trail images:'.trail-src' spacing:60px` requires `images:` to select source `<img>` descendants
+of the host. It reuses their URLs in a pool of up to 24 inert photos under the host's text.
+`spacing:` sets the travel between emissions as a length (default `60px`, at least `1px` after conversion).
+`--kui-trail-width` and `--kui-trail-height` size the photos. Fine hover pointers only. Touch and
+reduced motion leave ordinary content. CSS fades the photos. Pointer exit, scrolling and visibility
+changes clear pointer history while existing photos finish fading. Teardown removes the trail.
+
+`cursor-follow over:.curve-badge snap:center dot-class:curve-cursor` springs the follower to the
+centre of the descendant matched by `over:`. Outside a match it follows the pointer, as it does
+by default with `snap:pointer`.
+`dot-class:` adds one or more space-separated CSS classes to the generated `<span>` under `<body>`
+and defaults to no extra classes. Quote a list of classes. The same options work on `cursor-lag`,
+`cursor-label`, and `cursor-invert`. `match:rect` fits the hovered box. `match:text` uses its font size for a thin caret.
 Library motion classes remain `kui-cursor-media` (clip reveal for pictures) and `kui-cursor-ticker` (clipped marquee rows).
 An authored class can set `--kui-cursor-size`, `--kui-cursor-radius`, `--kui-cursor-color` and `--kui-cursor-period` on the dot.
-Dots sit under body, so set these on the dot class rather than its host; percentage centering follows the dot's own size.
+Set these on the dot class. Percentage centering follows the dot's own size.
 Targets may carry `data-kui-cursor-label="View gallery"`, always assigned as plain text.
 For rich content use a live hidden child such as `<span hidden data-kui-cursor-content><img src="city.jpg" alt=""></span>`.
 That existing node moves into the decorative dot while selected, then returns to its authored position and hidden state.
@@ -950,9 +971,9 @@ The `stagger` option suits the vertical and diagonal presets; on `-x` each lette
 > its own, so `fade-in, group-dim` on one container composes; a second `group-*` effect would not.
 > Because its rules reach past the element carrying them, `target:` refuses to relocate it.
 
-`group-expand grow:4 400ms` goes on a row of authored cards or links. Above 48rem on a
-fine pointer with hover, the hovered card grows to four shares and its neighbours keep
-one each. Keyboard focus always takes priority over hover; a mouse click does not pin a card open.
+`group-expand grow:4 400ms` goes on a row of cards or links. At viewport widths of 48rem or more
+with a fine hover pointer, `grow:` is the active card's unitless `flex-grow` (default 4, minimum 1).
+Neighbours use 1. Keyboard focus takes priority over hover. A mouse click does not pin a card open.
 Mark the detail image and text with `data-kui-expand-content`; titles stay outside that marker. With no hover
 or below 48rem, the cards stack with every detail visible and taps follow normal links.
 Reduced motion changes size and visibility immediately, including when a delay is authored.
@@ -1324,6 +1345,10 @@ provide the ring recipe; these are flat strokes with no tube shading.
 > selects no text: from the moment a press becomes a drag until the release, the page is
 > `user-select: none` (your own value comes back afterwards).
 >
+> `drag-axis:x` is the default. With `carousel-3d shape:sphere`, `drag-axis:both` also lets a mouse
+> drag tumble the sphere vertically. A finger can tumble it after a sideways start. A vertical
+> touch start scrolls the page, and the arrow keys still step the slides. Other shapes ignore `both`.
+>
 > Arrow keys (both axes), Page Up/Down, Home and End all step the ring, and the container is given
 > `tabindex="0"` unless you set one yourself. **Labelling is yours**: the library invents no ARIA
 > role, for the same reason `step-progress` does not — a guessed `role` on markup it did not author
@@ -1366,11 +1391,11 @@ provide the ring recipe; these are flat strokes with no tube shading.
 > next with the ordinary transition, like `carousel-fade autoplay:`. Negative steps backwards. If
 > both are set, `spin:` wins. Either one is floored at 2s.
 >
-> On spatial decks (`carousel-3d`, its variants, and `carousel-stack`), `timer:true` publishes
+> On spatial decks (`carousel-3d`, its variants, `carousel-stack`, and `carousel-loop`), `timer:true` publishes
 > `--kui-autoplay-progress` as a number from 0 to 1 during the current autoplay wait. It resets
 > when the slide advances or autoplay pauses, and resumes with a full period, matching autoplay's
 > existing restart policy. It starts at zero under reduced motion. Without autoplay, or when spin
-> wins, no timer value is written. The option is off by default; only opted-in autoplay decks
+> wins, no timer value is written. The default is `timer:false`. Only opted-in autoplay decks
 > schedule timer frames. An authored descendant can draw a bar with
 > `scale: var(--kui-autoplay-progress, 0) 1` and `transform-origin:left`.
 >
@@ -1531,6 +1556,11 @@ provide the ring recipe; these are flat strokes with no tube shading.
 > With `leave:swipe travel:auto`, it uses the magnitude of `leave-x:` (default `300px`).
 > Other modes, non-pixel values, and magnitudes below `1px` warn and fall back to `220`.
 
+> `carousel-stack shape:fan target:img controls:auto` keeps the active card upright and splays
+> overlapping neighbours around a low pivot. Direct images need no layout CSS. Add `copies:2`
+> for two visual sets of direct images. Copies are inert, and dots and keyboard lightbox opening
+> refer to the originals. The diagonal and swipe settings apply only to the default stack.
+
 > **`carousel-loop` is a horizontal flex row with mixed-width slides.** Author slide widths and
 > the host's `gap` in CSS; direct children are the slides unless `target:` selects direct children.
 > The host clips horizontal overflow, keeps vertical touch scrolling, and centres the live slide.
@@ -1579,6 +1609,9 @@ provide the ring recipe; these are flat strokes with no tube shading.
 > The lab parallax recipe overscans by 60px per edge and moves 24px per place, covering 2.5 places.
 > Its signed offset flips at the circular seam; wider viewports with few slides may expose an image
 > edge. The recipe is sized for the 560px lab viewport; increase overscan or reduce travel for others.
+>
+> For `carousel-loop shape:line`, `yaw:` is the CSS angle that rotates each card about its vertical
+> axis (default `-25deg`). `yaw:0deg` faces forward. Row, panel and column layouts ignore `yaw:`.
 
 > **The one thing that will silently break it: a flattening property on the ring itself.**
 >
@@ -1802,7 +1835,7 @@ Primitives 1, 10, 15.
 
 ## P. Motion paths — 5 names
 
-Primitive 32. All `css`.
+Primitive 33. All `css`, with optional JavaScript setup for fitting and drawing the guide.
 
 `motion-path` · `path-arc` · `path-wave` · `path-loop` · `path-swoop`
 
@@ -1811,13 +1844,14 @@ the traveller's size and subtracting its layout offset. It observes parent/trave
 CSS still drives progress. Omit `viewbox:` to keep the original fixed-pixel path.
 Put a shrinking scale tween on a child of the traveller, since scaling the traveller also scales
 its offset-path displacement. `anchor:center` places the frame's centre on the path;
-`rotate:auto` separately turns it along the tangent.
+`rotate:auto` separately turns it along the tangent. Add `guide:true` to draw a dashed SVG
+guide along the route, including any `viewbox:` fit. The guide is off by default.
 
 > **What this closes.** `orbit` and `float` are fixed shapes — a full turn, a bob. These follow an
 > arbitrary curve, which is the one thing the catalog previously could not express at all and the
 > reason GSAP's MotionPathPlugin had no counterpart here. It is native CSS end to end: `offset-path`
 > holds the curve and a keyframe animates `offset-distance` along it, so the motion composites off
-> the main thread like every other entry in this table and costs no runtime JavaScript.
+> the main thread. JavaScript is only needed for the optional fit and guide.
 >
 > **Bring your own curve.** Every name takes `path:`, as SVG path data. Quote it — it is full of
 > spaces and commas, and the same rule applies as to a selector in `target:`:
@@ -2004,18 +2038,15 @@ of, not something it does.
 
 ---
 
-## T. Showcase — 13 names
+## T. Showcase — 14 names
 
-The showcase module: pre-built presentation widgets in `src/showcase/`, the one place this library owns UI
-*behaviour* rather than only motion — dialogs, an ARIA carousel, popovers, the handful of
-components almost every marketing page reaches for. See [design.md §14](?doc=design#14-scope)'s
-amendment for the boundary this section operates under. It ships inside `kuinetic.js` today; the
-seam that lets it become its own `<script>` tag later is an internal detail this doc does not
-need to track.
+Presentation widgets from `src/showcase/` and companion controls. Unlike motion-only effects,
+these manage UI behaviour such as dialogs, an ARIA carousel, and popovers. They ship inside
+`kuinetic.js`. See [design.md §14](?doc=design#14-scope) for the scope boundary.
 
 `device-frame` · `lightbox` · `video-lightbox` · `youtube` · `compare` · `hotspots` ·
 `carousel-fade` · `carousel-slide` · `carousel-warp` · `video-hero-slideshow` · `scroll-story`
-· `slow-mo` · `pause-scope`
+· `slow-mo` · `pause-scope` · `switcher`
 
 > `youtube id:… title:'…'` generates an inline poster and play button, loads the player on click, and removes it on teardown.
 
@@ -2096,6 +2127,11 @@ need to track.
 >
 > **No-JS:** linked images and videos open through their original URLs. A bare image stays visible.
 > `lightbox-open` is a one-shot image entrance effect, not this dialog widget.
+
+> **Gallery opening:** `data-kui="lightbox open:wipe"` reveals the figure from left to right.
+> `data-kui="lightbox open:pop"` scales it in with a small overshoot. Both run only when the
+> gallery opens, not when changing items, and are skipped under reduced motion. An explicit
+> `open:` takes precedence over `flight:true` and reports a warning if both are set.
 
 > **Thumbnail flight:** `data-kui="lightbox flight:true"` flies fitted images through the dialog's
 > top layer and back to their current thumbnails. The larger image gets a bounded 150ms decode wait;
@@ -2243,6 +2279,12 @@ need to track.
 > tracks the pause. Set `paused:true` to start paused. The scope covers CSS animations, JavaScript
 > animations with a Web Animations handle, and participating schedulers.
 
+> **Effect switcher (`switcher`).** Put `switcher stage:#preview` on a group of authored buttons.
+> Each button's `value` replaces and replays the stage's `data-kui`, and the selected button gets
+> `aria-pressed="true"`. Use `print:#caption` to display the applied attribute, or `attribute:data-layout`
+> to set another attribute instead of replaying. Use `reopen:true` to close and reopen a `data-open`
+> panel around an effect change.
+
 ---
 
 ## Totals
@@ -2255,7 +2297,7 @@ need to track.
 | D Text & typography | 27 |
 | E SVG & icons | 18 |
 | F Numbers & data viz | 14 |
-| G Media & images | 24 |
+| G Media & images | 25 |
 | H Layout & FLIP | 9 |
 | I Hover & pointer | 37 |
 | J Ambient backgrounds | 15 |
@@ -2268,12 +2310,16 @@ need to track.
 | Q Discrete open/close | 6 |
 | R Static transforms | 1 |
 | S Materials | 1 |
-| T Showcase | 13 |
+| T Showcase | 14 |
+| Gestures & physics | 14 |
 | Generic tween | 2 |
-| **Total shipped** | **316** |
+| **Total shipped** | **318** |
 | Documented but not yet shipped | 3 |
 
-Registry renderer split: **165 `css-keyframes`** · **151 `javascript`** (including setup-only widgets).
+The shipped total counts `magnetic` once, although it appears under both Hover & pointer and
+Gestures & physics.
+
+Registry renderer split: **165 `css-keyframes`** · **153 `javascript`** (including setup-only widgets).
 That ratio is the whole architecture — over half of the catalog is keyframes plus a
 metadata row, and ships with zero runtime JS on browsers with native timelines.
 
@@ -2429,8 +2475,6 @@ Changing `data-kui` from one carousel to another on a live host glides each card
 `release:free` adds a finite drag coast; ordinary rows still snap on release.
 True `dir="rtl"` reverses inline layout, drag mapping and horizontal keys; positive `spin:` travels right in RTL.
 
-`scroll-progress smooth:true` smooths only visual progress; step marks keep raw progress. Add `page:true` for document-length progress.
-
 Spatial decks accept `timeline:scroll distance:200vh`; the span moves one logical cycle and disables spin/autoplay.
 The timeline also scrubs composed effects on that host and `control()` refuses its scroll-owned playhead; put time effects on a wrapper.
 `speed:true` publishes signed physical pixels per second as `--kui-motion-speed` for drag, spin and scroll, with a finite decay to zero.
@@ -2444,7 +2488,11 @@ numeric unit. Both modes support `timeline:scroll` or a timed duration with opti
 Keep scroll-driven text paths in a sticky stage for their full distance so the SVG stays visible throughout the travel.
 The clipped `gallery-backstage` recipe is a near match per the owner’s Chrome check: its flat cards have small gaps where the sheet’s trapezoids touch; it adds no parameters.
 
-`carousel-3d shape:sphere gap:0px spin:30s` keeps the ring's places and adds one latitude per card, so controls and the live card work as usual; the live card can sit near a pole. Far cards stay visible and cannot be clicked. `drag-axis:both` also tumbles it vertically: a mouse in any direction, a finger only after starting sideways, because a vertical touch still scrolls the page. Keys step the ring and do not pitch.
+`carousel-3d shape:sphere gap:0px spin:30s` keeps the ring's places and adds one latitude per card, so controls and the live card work as usual; the live card can sit near a pole. Far cards stay visible and cannot be clicked.
+
+`carousel-3d shape:coverflow target:img controls:auto` centres the active image and angles the neighbouring cards away in depth. Direct images need no layout CSS. Add `copies:2` for two visual sets of direct images. Copies are inert, and generated dots and keyboard lightbox opening refer to the originals.
+
+`carousel-loop shape:panels target:img controls:auto copies:auto lightbox:true` expands the selected card in a responsive window of up to three panels. A mouse can preview another panel without changing the selection. On touch, tap an inactive panel to select it, then tap the active panel to open the lightbox. Use the arrow keys to select and Enter to open. `copies:auto` fills a short window of direct images with decorative copies that do not add steps or gallery items.
 
 `carousel-loop shape:line rise:-36px depth:70px yaw:-25deg spin:30s` places parallel cards on a depth line; clip an outer wrapper, never the host. `rise:` and `depth:` are per card stride, and a negative end margin on the cards overlaps them. Six cards is the least that loops; more cards reach further down the line. `timeline:scroll distance:200vh speed:true` drives the same line from page scroll and publishes speed.
 

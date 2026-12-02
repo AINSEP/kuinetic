@@ -413,6 +413,11 @@
     transform: rotate(var(--kui-ring-angle)) translateY(calc(-1 * var(--kui-ring-radius)));
   }
 
+  /* Turn the slot in place so its top edge points toward the center. */
+  [data-kui-ring-plane='screen'][data-kui-ring-facing='inward'] [data-kui-step-offset] {
+    transform: rotate(var(--kui-ring-angle)) translateY(calc(-1 * var(--kui-ring-radius))) rotate(180deg);
+  }
+
   /*
    * `facing:camera` — upright at every position. Rotate out, push along the radius, rotate back:
    * the three-function form rather than a `translate(sin·r, -cos·r)` that lands in the same place,
@@ -531,6 +536,39 @@
     visibility: hidden;
   }
 
+  /* The fan reuses the stack's grid, timing and visibility but splays around a low pivot. */
+  [data-kui-stack-shape='fan'] {
+    grid-template-columns: minmax(0, 1fr);
+    box-sizing: border-box;
+    min-inline-size: 0;
+    max-inline-size: 100%;
+    padding: 0.75rem 0 1.5rem;
+    overflow: clip;
+    isolation: isolate;
+  }
+
+  [data-kui-stack-shape='fan'] [data-kui-step-offset] {
+    --kui-fan-place: calc(var(--kui-offset, 0) - var(--kui-ring-drift));
+    --kui-fan-distance: max(var(--kui-fan-place), -1 * var(--kui-fan-place));
+    --kui-fan-splay: clamp(-2.5, var(--kui-fan-place), 2.5);
+    /* Match the deck's inert boundary and fade away before the circular seam. */
+    --kui-fan-edge: clamp(1.5, var(--kui-item-count, 1) - 2.5, 2.5);
+    min-inline-size: 0;
+    max-inline-size: min(52%, 26rem);
+    transform-origin: 50% 90%;
+    transform: translate(calc(var(--kui-fan-splay) * 16%), calc(min(2.5, var(--kui-fan-distance)) * 3%))
+      rotate(calc(var(--kui-fan-splay) * 13deg))
+      scale(max(0.8, 1 - var(--kui-fan-distance) * 0.07));
+    z-index: calc(100 - var(--kui-fan-distance) * 10);
+    opacity: clamp(0, (var(--kui-fan-edge) - var(--kui-fan-distance)) * 2, 1);
+    filter: none;
+  }
+
+  [data-kui-stack-shape='fan'] img[data-kui-step-offset] {
+    inline-size: 100%;
+    block-size: auto;
+  }
+
   /*
    * --- before the runtime has touched anything ---
    *
@@ -569,6 +607,49 @@
   [data-kui~='carousel-orbit'] > *,
   [data-kui~='carousel-stack'] > * {
     grid-area: 1 / 1;
+  }
+
+  /*
+   * --- coverflow (channels: skew, opacity) ---
+   *
+   * The grid centres the cards without measuring them. Each card projects its own depth, so
+   * the stage can clip at the viewport without depending on a shared preserve-3d context.
+   */
+  [data-kui-ring-shape='coverflow'] {
+    grid-template-columns: minmax(0, 1fr);
+    min-inline-size: 0;
+    max-inline-size: 100%;
+    overflow: clip;
+    perspective: none;
+    transform-style: flat;
+    isolation: isolate;
+  }
+
+  [data-kui-ring-shape='coverflow'] [data-kui-step-offset] {
+    --kui-coverflow-place: calc(var(--kui-offset, 0) - var(--kui-ring-drift));
+    --kui-coverflow-distance: max(var(--kui-coverflow-place), -1 * var(--kui-coverflow-place));
+    --kui-coverflow-angle: calc(clamp(-1, var(--kui-coverflow-place), 1) * -52deg);
+    max-inline-size: min(58%, 28rem);
+    transform: perspective(var(--kui-perspective, 1600px))
+      translate3d(
+        calc(var(--kui-coverflow-place) * 62%),
+        0px,
+        calc(var(--kui-coverflow-distance) * -72px)
+      )
+      rotateY(var(--kui-coverflow-angle));
+    z-index: calc(100 - var(--kui-coverflow-distance) * 10);
+    /* Match the deck's inert boundary. Only the active card and its neighbours show at rest. */
+    opacity: clamp(0, 3 - var(--kui-coverflow-distance) * 2, 1);
+    transition-property: transform, opacity, visibility, z-index;
+  }
+
+  [data-kui-ring-shape='coverflow'] img[data-kui-step-offset] {
+    inline-size: 100%;
+    block-size: auto;
+  }
+
+  [data-kui-ring-shape='coverflow'] [data-kui-ring-face='back'] {
+    visibility: hidden;
   }
 
   /*
@@ -679,6 +760,57 @@
     --kui-ring-billboard: rotateX(calc(-1 * var(--kui-sphere-lat, 0deg))) rotateY(calc(-1 * var(--kui-ring-angle)))
       rotateX(calc(-1 * (var(--kui-ring-tilt) + var(--kui-sphere-pitch, 0deg))));
   }
+  /* Panels grow in place; changing the three-card window never translates the strip. */
+  [data-kui-row-shape='panels'] {
+    box-sizing: border-box;
+    inline-size: 100%;
+    max-inline-size: 100%;
+    gap: clamp(4px, 1.5vw, 16px);
+  }
+
+  [data-kui-fx~='carousel-loop'][data-kui-row-shape='panels'] > :is([data-kui-step-offset], [data-kui-ring-copy]) {
+    flex: 1 1 0px;
+    min-inline-size: 0;
+    block-size: clamp(10rem, 32vw, 24rem);
+    overflow: clip;
+    object-fit: cover;
+    transform: none;
+    transition: none;
+  }
+
+  [data-kui-row-shape='panels'] > [data-kui-step-offset] {
+    --kui-panel-place: calc(var(--kui-offset, 0) - var(--kui-ring-drift));
+    --kui-panel-distance: max(var(--kui-panel-place), -1 * var(--kui-panel-place));
+  }
+
+  [data-kui-row-shape='panels'][data-kui-fx~='carousel-loop'] > [data-kui-step-offset] {
+    flex-grow: calc(1 + 4 * max(0, 1 - var(--kui-panel-distance)));
+  }
+
+  [data-kui-row-shape='panels']:not([data-kui-ring-dragging='true'], [data-kui-ring-spinning='true']) > [data-kui-step-offset]:not([data-kui-ring-wrap='true']) {
+    transition: flex-grow var(--kui-spatial-row-duration, 620ms) var(--kui-spatial-row-ease, ease) var(--kui-spatial-row-delay, 0ms);
+  }
+
+  [data-kui-row-shape='panels'] > [data-kui-ring-face='back'] {
+    display: none;
+  }
+
+  [data-kui-row-shape='panels'] > [data-kui-step-offset] img {
+    display: block;
+    inline-size: 100%;
+    block-size: 100%;
+    object-fit: cover;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    [data-kui-row-shape='panels']:not([data-kui-ring-dragging='true']):has(> [data-kui-step-offset]:not([inert]):hover) > [data-kui-step-offset] {
+      flex-grow: 1;
+    }
+    [data-kui-row-shape='panels']:not([data-kui-ring-dragging='true']):has(> [data-kui-step-offset]:not([inert]):hover) > [data-kui-step-offset]:hover {
+      flex-grow: 5;
+    }
+  }
+
   [data-kui-row-shape='line'] {
     overflow: visible;
     perspective: var(--kui-perspective, 1600px);

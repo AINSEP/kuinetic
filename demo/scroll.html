@@ -160,28 +160,6 @@
   .showcase-flip > .kui-face-front,
   .showcase-flip > .kui-face-back { aspect-ratio: 9 / 16; }
   .showcase-flip .video-frame { width: 100%; height: 100%; aspect-ratio: 9 / 16; }
-  /* The `.kui-flip-control` in this card exists first of all to hold `aria-pressed` state — under
-     a hover trigger nobody is meant to press it, so it is hidden here rather than being left to the
-     `hidden` attribute, which loses outright to `.kui-flip-control`'s own `display: flex` (further
-     down) and left an empty dark pill sitting in the card's corner. */
-  #showcase-flip-demo > .kui-flip-control { display: none; }
-  /* Except in the one mode where hiding it removes the whole interaction. `trigger:click` wires no
-     listener at all — the control *is* the affordance — so the card grows its Flip pill back the
-     moment the chips below select it, keyed off the same attribute string the contract bar prints.
-     `~=` matches one whitespace-separated token, which is what a `data-kui` parameter is. */
-  #showcase-flip-demo[data-kui~='trigger:click'] > .kui-flip-control { display: flex; }
-  /* And in every mode, for the two readers the hover trigger deliberately never wires itself for.
-     On a touch screen `pointerenter` fires from a tap, so a hover-flipped card would turn on the
-     same tap that was reaching for the play button on the face in front of it — the library checks
-     `(hover: hover) and (pointer: fine)` and declines. Under reduced motion the animator refuses to
-     activate the primitive at all (`reducedMotion: 'disable'`), which takes the listener with it,
-     though the card itself still turns because the transition is stamped by `data-kui-fx` either
-     way. Both cases leave three of the four modes unreachable without a button; the button is the
-     honest affordance for both anyway. */
-  @media (hover: none), (pointer: coarse), (prefers-reduced-motion: reduce) {
-    #showcase-flip-demo > .kui-flip-control { display: flex; }
-  }
-
   /* ---------- the trigger switcher, under the showcase card ----------
      `flip-card`'s four `trigger:` values differ entirely in what happens *after* the pointer
      leaves, which is a thing you have to feel rather than read — so the chips rewrite one token of
@@ -333,15 +311,6 @@
      off its top and bottom, which is the same treatment every other card in this grid gives its
      media, rather than a second ratio for one face. */
   .matrix-flip { align-self: stretch; }
-  /* Under a hover trigger the control only holds `aria-pressed`; nobody is meant to press it, and
-     a permanent pill would sit on top of the very media the card is showing off. It comes back for
-     the two readers the hover trigger deliberately never wires itself for — a coarse pointer,
-     where `pointerenter` fires from a tap, and reduced motion, where the animator declines to
-     activate the primitive at all. For both, the button is the only way in. */
-  .matrix-flip > .kui-flip-control { display: none; }
-  @media (hover: none), (pointer: coarse), (prefers-reduced-motion: reduce) {
-    .matrix-flip > .kui-flip-control { display: flex; }
-  }
   .demo-card figcaption,
   .parallax-card figcaption {
     flex: 1 0 auto; display: flex; align-items: center;
@@ -659,9 +628,7 @@
     }
   }
   .kui-flip-control:hover, .kui-flip-control:focus-visible { background: rgb(8 9 10 / 0.82); border-color: rgb(255 255 255 / 0.5); }
-  .kui-flip-control .flip-label { font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; }
-  /* The side label is the affordance doing the real work: "Flip" alone never says flip to *what*. */
-  .kui-flip-control .flip-side {
+  .kui-flip-control [data-kui-part='side'] {
     padding: 0.2rem 0.6rem; border-radius: 999px;
     background: rgb(255 255 255 / 0.14); color: rgb(255 255 255 / 0.88);
   }
@@ -1074,7 +1041,9 @@
      what "the child at the current index" costs in CSS with no help. Every one of them was wrong
      the moment a fifth stop was added or anything was inserted above the list. `target:` on the
      attribute is what buys this: see `data-kui` on `.story` below. */
+  .story:not([data-kui-step]) .story-lines > li:first-child,
   .story-lines li[data-kui-step-state='active'] { color: #fff; }
+  .story:not([data-kui-step]) .story-lines > li:first-child::before,
   .story-lines li[data-kui-step-state='active']::before { background: var(--accent); }
 
   /* The third independent consumer of `data-kui-step`, and the reason this demo proves anything.
@@ -1462,21 +1431,18 @@
         <!-- Two videos, one slot. `flip-card` is the library's stateful two-sided card — not
              `card-flip-y`, which is a one-shot entrance with nothing on the other side. The state
              is `aria-pressed` on the control, read with `:has()`, so the button's accessibility
-             state and the card's visual state are the same fact rather than two that can drift.
-             Both faces are self-hosted `data-autoplay-in-view` loops (same asset pipeline as the
-             gallery cards below), not the YouTube facade pattern the pin-section demo further down
-             uses. `data-flip-label` on each face gives the flip script its name. -->
+             state and the card's visual state are the same fact rather than two that can drift. -->
         <div class="hero-video" data-kui="slide-up 700ms 90ms, blur-in 700ms 90ms on:load">
           <div class="hero-flip" id="hero-flip-demo" data-kui="flip-card">
-            <div class="kui-face-front" data-flip-label="Noomo Labs">
-              <video data-autoplay-in-view poster="./assets/webdesign/noomo-labs-3d-interaction-poster.jpg" muted loop playsinline preload="none"
+            <div class="kui-face-front" role="group" aria-label="Noomo Labs">
+              <video data-kui="video" poster="./assets/webdesign/noomo-labs-3d-interaction-poster.jpg" muted loop playsinline preload="none"
                      aria-label="The Noomo Labs homepage animating — a pink 3D jellyfish dissolving through the oversized NOOMO LABS wordmark as it tilts and resolves into the heading DESIGN, promoting the studio's 3D websites, AR activations and interactive experiences">
                 <source src="./assets/webdesign/noomo-labs-3d-interaction.webm" type="video/webm" />
                 <source src="./assets/webdesign/noomo-labs-3d-interaction.mp4" type="video/mp4" />
               </video>
             </div>
-            <div class="kui-face-back" data-flip-label="Sandhill Studio">
-              <video data-autoplay-in-view poster="./assets/webdesign/lagunitas-ipa-landing-poster.jpg" muted loop playsinline preload="none"
+            <div class="kui-face-back" role="group" aria-label="Sandhill Studio">
+              <video data-kui="video" poster="./assets/webdesign/lagunitas-ipa-landing-poster.jpg" muted loop playsinline preload="none"
                      aria-label="The Lagunitas IPA landing page — bottle hero shots under an UNLIMITED RELEASE IPA headline with ingredient callouts">
                 <source src="./assets/webdesign/lagunitas-ipa-landing.webm" type="video/webm" />
                 <source src="./assets/webdesign/lagunitas-ipa-landing.mp4" type="video/mp4" />
@@ -1487,10 +1453,6 @@
                  the same pill, which reads as secondary without needing to be smaller or dimmer
                  enough to be hard to hit. -->
             <button type="button" class="hero-flip-code" data-show-code-target="hero-flip-demo">Show code</button>
-            <button type="button" class="kui-flip-control" aria-pressed="false">
-              <span class="flip-label">Flip</span>
-              <span class="flip-side">Noomo Labs</span>
-            </button>
           </div>
         </div>
 
@@ -1521,67 +1483,44 @@
                    YouTube Shorts facades — the self-hosted WoodNest capture that used to sit on the front
                    has moved to the back of the IRIS_AI card in the matrix further down. -->
               <div class="showcase-flip" id="showcase-flip-demo" data-kui="flip-card trigger:hover-toggle">
-                <div class="kui-face-front" data-flip-label="Zaid">
+                <div class="kui-face-front" role="group" aria-label="Zaid">
                   <div class="video-frame" data-kui="youtube id:jOjnRf88Eic title:'Vintage Camera Landing Page Scroll Animation in Figma — Zaid'"></div>
                 </div>
-                <div class="kui-face-back" data-flip-label="Rupz Web">
+                <div class="kui-face-back" role="group" aria-label="Rupz Web">
                   <div class="video-frame" data-kui="youtube id:IwCxNOOB_qE title:'This Horizontal Scroll Animation is EASY! (GSAP &amp; Lenis) — Rupz Web'"></div>
                 </div>
-                <!-- Required in every mode, visible in some: this is where the card's state lives,
-                     and `trigger:hover*` writes exactly the `aria-pressed` a click would. The CSS
-                     above hides it while a hover trigger is driving the card and shows it for
-                     `trigger:click`, which is the mode where a card with no visible control is a
-                     card with no way in. The `hidden` attribute is gone with it — one mechanism
-                     deciding visibility, and it is the one that can tell the modes apart. -->
-                <button type="button" class="kui-flip-control" aria-pressed="false">
-                  <span class="flip-label">Flip</span>
-                  <span class="flip-side">Zaid</span>
-                </button>
               </div>
             </div>
 
-            <!-- The live half of the flip-card contract. The bar prints the attribute; the chips
-                 under it rewrite one token of it and re-plan the card in place through the
-                 animator's own reset/process/activate — the supported way to re-apply an element
-                 whose `data-kui` changed, and the same three calls index.html's effect lab uses.
-                 Nothing here reaches for `aria-pressed`: that is the library's job now.
-
-                 Deliberately no "Show code" chip on this one bar, unlike every other contract on
-                 the page. That modal prints from a freshly fetched copy of this file, so it would
-                 keep saying `trigger:hover-toggle` after the reader had switched to `click` —
-                 a code block disagreeing with the live attribute two lines above it. The bar
-                 itself is the code here, and it is the copy that updates. The markup contract the
-                 modal would have taught (two faces, one control outside both) is already one
-                 "Show code" away on the hero card at the top of this page. -->
-            <p class="kui-contract"><code>data-kui="flip-card <span id="flip-trigger-token">trigger:hover-toggle</span>"</code></p>
-            <div class="trigger-switch" role="group" aria-label="flip-card trigger value">
+            <p class="kui-contract"><code id="flip-trigger-token">data-kui="flip-card trigger:hover-toggle"</code></p>
+            <div class="trigger-switch" role="group" aria-label="flip-card trigger value" data-kui="switcher stage:#showcase-flip-demo print:#flip-trigger-token">
               <span class="trigger-switch-label" aria-hidden="true">trigger:</span>
-              <button type="button" class="trigger-chip" aria-pressed="false" data-trigger="click">click</button>
-              <button type="button" class="trigger-chip" aria-pressed="false" data-trigger="hover">hover</button>
-              <button type="button" class="trigger-chip" aria-pressed="false" data-trigger="hover-latch">hover-latch</button>
-              <button type="button" class="trigger-chip" aria-pressed="true" data-trigger="hover-toggle">hover-toggle</button>
+              <button type="button" class="trigger-chip" value="flip-card trigger:click">click</button>
+              <button type="button" class="trigger-chip" value="flip-card trigger:hover">hover</button>
+              <button type="button" class="trigger-chip" value="flip-card trigger:hover-latch">hover-latch</button>
+              <button type="button" class="trigger-chip" value="flip-card trigger:hover-toggle">hover-toggle</button>
             </div>
           </figure>
 
-          <div class="showcase-copy">
+          <div class="showcase-copy" data-kui="fade-up distance:12px timeline:view target:.showcase-beat">
             <h2 id="showcase-title" data-kui="text-reveal-up 700ms">Pinned showcase</h2>
 
-            <div class="showcase-beat" data-kui="fade-up distance:12px timeline:view">
+            <div class="showcase-beat">
               <span class="beat-num">01</span>
               <h3>Image</h3>
             </div>
 
-            <div class="showcase-beat" data-kui="fade-up distance:12px timeline:view">
+            <div class="showcase-beat">
               <span class="beat-num">02</span>
               <h3>Type</h3>
             </div>
 
-            <div class="showcase-beat" data-kui="fade-up distance:12px timeline:view">
+            <div class="showcase-beat">
               <span class="beat-num">03</span>
               <h3>Contrast</h3>
             </div>
 
-            <div class="showcase-beat" data-kui="fade-up distance:12px timeline:view">
+            <div class="showcase-beat">
               <span class="beat-num">04</span>
               <h3>Next step</h3>
             </div>
@@ -1598,9 +1537,8 @@
         <div class="matrix-group">
           <p class="matrix-group-label">Same effects, different elements</p>
           <div class="demo-grid">
-            <figure class="demo-card" style="--ar: 808 / 632" data-kui="fade-up, blur-in timeline:view" data-show-code>
+            <figure class="demo-card" style="--ar: 808 / 632" data-kui="fade-up, blur-in timeline:view" data-show-code="auto">
               <img src="./assets/webdesign/neovision-digital-universe-hero.jpg" alt="The NeoVision homepage — a woman in profile wearing a white VR headset beside the headline New Digital Universe, with a 47.2% Reality stat and a client avatar row" loading="lazy" />
-              <figcaption>data-kui="fade-up, blur-in timeline:view"</figcaption>
             </figure>
             <!-- The one two-sided card in this grid. The front is still the parallax-scale
                  reference the group is making its point with; the back is the WoodNest capture
@@ -1617,25 +1555,21 @@
                  moment the pointer leaves rather than a state you have to undo. -->
             <figure class="demo-card" style="--ar: 632 / 418" data-show-code>
               <div class="matrix-flip" data-kui="flip-card trigger:hover">
-                <div class="kui-face-front" data-flip-label="IRIS_AI">
-                  <video data-autoplay-in-view poster="./assets/webdesign/iris-ai-motion-poster.jpg" muted loop playsinline preload="none"
-                         data-kui="parallax-scale from:0.2 to:1 timeline:view"
+                <div class="kui-face-front" role="group" aria-label="IRIS_AI">
+                  <video poster="./assets/webdesign/iris-ai-motion-poster.jpg" muted loop playsinline preload="none"
+                         data-kui="parallax-scale from:0.2 to:1 timeline:view, video"
                          aria-label="The IRIS_AI homepage animating — strands of golden fibre scattering and resolving into a radial burst behind the headline Where AI merges with your vision">
                     <source src="./assets/webdesign/iris-ai-motion.webm" type="video/webm" />
                     <source src="./assets/webdesign/iris-ai-motion.mp4" type="video/mp4" />
                   </video>
                 </div>
-                <div class="kui-face-back" data-flip-label="WoodNest">
-                  <video data-autoplay-in-view poster="./assets/webdesign/woodnest-cabin-booking-poster.jpg" muted loop playsinline preload="none"
+                <div class="kui-face-back" role="group" aria-label="WoodNest">
+                  <video data-kui="video" poster="./assets/webdesign/woodnest-cabin-booking-poster.jpg" muted loop playsinline preload="none"
                          aria-label="The WoodNest cabin-booking site — a glass panel over a lit timber lodge in misty pines, reading Nature's Perfect Hideaways, with an Evergreen Pine Family Lodge reservation card at $359 a night">
                     <source src="./assets/webdesign/woodnest-cabin-booking.webm" type="video/webm" />
                     <source src="./assets/webdesign/woodnest-cabin-booking.mp4" type="video/mp4" />
                   </video>
                 </div>
-                <button type="button" class="kui-flip-control" aria-pressed="false">
-                  <span class="flip-label">Flip</span>
-                  <span class="flip-side">IRIS_AI</span>
-                </button>
               </div>
               <figcaption>data-kui="flip-card trigger:hover" · front face on data-kui="parallax-scale from:0.2 to:1 timeline:view"</figcaption>
             </figure>
@@ -1645,20 +1579,17 @@
         <div class="matrix-group">
           <p class="matrix-group-label">Entrances on a view timeline</p>
           <div class="demo-grid">
-            <figure class="demo-card" style="--ar: 576 / 310" data-kui="fade-up timeline:view" data-show-code>
+            <figure class="demo-card" style="--ar: 576 / 310" data-kui="fade-up timeline:view" data-show-code="auto">
               <img src="./assets/webdesign/alien-2077-game-landing.jpg" alt="The Alien 2077 game landing page — a biomechanical creature crouched on rock behind an oversized 2077, with a vertical ALIEN wordmark and a pre-order QR code" loading="lazy" />
-              <figcaption>data-kui="fade-up timeline:view"</figcaption>
             </figure>
-            <figure class="demo-card" style="--ar: 1188 / 668" data-kui="fade-left timeline:view" data-show-code>
+            <figure class="demo-card" style="--ar: 1188 / 668" data-kui="fade-left timeline:view" data-show-code="auto">
               <img src="./assets/webdesign/black-panther-landing.jpg" alt="A Black Panther movie landing page — the masked character lit half gold and half violet, with a Buy Ticket button and a trailer thumbnail" loading="lazy" />
-              <figcaption>data-kui="fade-left timeline:view"</figcaption>
             </figure>
-            <figure class="demo-card" style="--ar: 692 / 400" data-kui="zoom-in timeline:view" data-show-code>
+            <figure class="demo-card" style="--ar: 692 / 400" data-kui="zoom-in timeline:view" data-show-code="auto">
               <img src="./assets/webdesign/hbo-got-hero.jpg" alt="The HBO Game of Thrones show page — Daenerys in close-up with a dragon on her shoulder beside the series title and a watch-trailer link" loading="lazy" />
-              <figcaption>data-kui="zoom-in timeline:view"</figcaption>
             </figure>
             <figure class="demo-card" style="--ar: 646 / 404" data-kui="bounce-in-up, rotate-in angle:180deg, blur-in timeline:view" data-show-code>
-              <video data-autoplay-in-view poster="./assets/webdesign/deadpool3-cinedaily-hero-poster.jpg" muted loop playsinline preload="none"
+              <video data-kui="video" poster="./assets/webdesign/deadpool3-cinedaily-hero-poster.jpg" muted loop playsinline preload="none"
                      aria-label="The Cine Daily film-news site running a Deadpool III feature — the character stands arms crossed over an oversized DEADPOOL title with the cast listed above">
                 <source src="./assets/webdesign/deadpool3-cinedaily-hero.webm" type="video/webm" />
                 <source src="./assets/webdesign/deadpool3-cinedaily-hero.mp4" type="video/mp4" />
@@ -1672,20 +1603,18 @@
           <p class="matrix-group-label">Reveal, fade &amp; skew</p>
           <div class="demo-grid">
             <figure class="demo-card" style="--ar: 1200 / 900" data-kui="reveal-once" data-show-code>
-              <video data-autoplay-in-view poster="./assets/webdesign/fuselab-spatial-clinic-poster.jpg" muted loop playsinline preload="none"
+              <video data-kui="video" poster="./assets/webdesign/fuselab-spatial-clinic-poster.jpg" muted loop playsinline preload="none"
                      aria-label="A spatial clinic-scheduling interface by fuselab creative — translucent patient cards and a weekly availability grid floating in a sunlit living room, panels sliding and resolving as a doctor's calendar fills in">
                 <source src="./assets/webdesign/fuselab-spatial-clinic.webm" type="video/webm" />
                 <source src="./assets/webdesign/fuselab-spatial-clinic.mp4" type="video/mp4" />
               </video>
               <figcaption>data-kui="reveal-once"</figcaption>
             </figure>
-            <figure class="demo-card" style="--ar: 736 / 505" data-kui="scroll-fade timeline:view" data-show-code>
+            <figure class="demo-card" style="--ar: 736 / 505" data-kui="scroll-fade timeline:view" data-show-code="auto">
               <img src="./assets/webdesign/modera-furniture-spatial-ui.jpg" alt="The MODERA furniture store as a spatial interface — a translucent glass shopping panel floating in a dark room above a low leather sofa, showing an armchair listing, a Great Value Deals card, and a team panel" loading="lazy" />
-              <figcaption>data-kui="scroll-fade timeline:view"</figcaption>
             </figure>
-            <figure class="demo-card" style="--ar: 650 / 412" data-kui="scroll-skew from:20deg to:0deg timeline:view" data-show-code>
+            <figure class="demo-card" style="--ar: 650 / 412" data-kui="scroll-skew from:20deg to:0deg timeline:view" data-show-code="auto">
               <img src="./assets/webdesign/costar-dune-house-dashboard.jpg" alt="The CoStar Group loan dashboard — frosted glass risk and LTV panels floating over a photo of the Dune Dweller House at desert dusk" loading="lazy" />
-              <figcaption>data-kui="scroll-skew from:20deg to:0deg timeline:view"</figcaption>
             </figure>
           </div>
         </div>
@@ -1785,16 +1714,12 @@
                 <figcaption class="kui-contract pin-section-contract"><code>data-kui="pin-section distance:200vh"</code></figcaption>
                 <div class="pin-section-media">
                   <div id="pin-flip-demo" data-kui="flip-card">
-                    <div class="kui-face-front" data-flip-label="7 Minutes">
+                    <div class="kui-face-front" role="group" aria-label="7 Minutes">
                       <div class="video-frame" data-kui="youtube id:1NTKwpAVcHg title:'Give Me 7 Minutes &amp; Your Web Design Skills Will Take Off — Self-Made Web Designer — 7 Minutes'"></div>
                     </div>
-                    <div class="kui-face-back" data-flip-label="5 Skills">
+                    <div class="kui-face-back" role="group" aria-label="5 Skills">
                       <div class="video-frame" data-kui="youtube id:vbFn0C-pvis title:'The Only 5 Web Design Skills That Actually Matter (2026) — Self-Made Web Designer — 5 Skills'"></div>
                     </div>
-                    <button type="button" class="kui-flip-control" aria-pressed="false">
-                      <span class="flip-label">Flip</span>
-                      <span class="flip-side">7 Minutes</span>
-                    </button>
                   </div>
                 </div>
                 <div class="pin-copy">
@@ -1820,7 +1745,7 @@
           <div class="pin-until-layout" id="pin-until-demo">
             <aside class="pin-until-aside" data-kui="pin-until offset-top:6rem above:lg">
               <p class="kicker">pin-until</p>
-              <p class="kui-contract"><code>data-kui="pin-until offset-top:6rem above:lg"</code><button type="button" class="kui-show-code-toggle" data-show-code-target="pin-until-demo">Show code</button></p>
+              <p class="kui-contract"><code data-show-code-caption></code><button type="button" class="kui-show-code-toggle" data-show-code-target="pin-until-demo">Show code</button></p>
             </aside>
             <div class="pin-until-content">
               <figure class="pin-until-block">
@@ -1847,11 +1772,11 @@
                `offset-top` now defaults to `var(--kui-pin-offset, 0px)`, and `demo/system.css`
                answers that token once for the whole showcase. So the contract below is still the
                one attribute, and it still clears the chrome. -->
-          <p class="kui-contract"><code>data-kui="pin-spacer distance:120vh"</code><button type="button" class="kui-show-code-toggle" data-show-code-target="pin-spacer-demo">Show code</button></p>
+          <p class="kui-contract"><code data-show-code-caption></code><button type="button" class="kui-show-code-toggle" data-show-code-target="pin-spacer-demo">Show code</button></p>
           <div class="pin-spacer-demo" id="pin-spacer-demo">
             <div class="pin-spacer-track">
               <div class="pin-spacer-card" data-kui="pin-spacer distance:120vh">
-                <video data-autoplay-in-view poster="./assets/webdesign/museum-ancient-art-hero-poster.jpg" muted loop playsinline preload="none"
+                <video data-kui="video" poster="./assets/webdesign/museum-ancient-art-hero-poster.jpg" muted loop playsinline preload="none"
                        aria-label="The Lourve Museum of Ancient Art homepage — a bronze bust lit behind a glowing white ring, under a serif Museum of Ancient Art headline">
                   <source src="./assets/webdesign/museum-ancient-art-hero.webm" type="video/webm" />
                   <source src="./assets/webdesign/museum-ancient-art-hero.mp4" type="video/mp4" />
@@ -1899,12 +1824,12 @@
 
         <div class="matrix-group">
           <p class="matrix-group-label">Scrollytelling</p>
-          <p class="kui-contract"><code>data-kui="scrollytelling-step distance:200vh steps:4 target:'.story-lines &gt; li, .story-dots &gt; span'"</code><button type="button" class="kui-show-code-toggle" data-show-code-target="story-demo">Show code</button></p>
+          <p class="kui-contract"><code data-show-code-caption></code><button type="button" class="kui-show-code-toggle" data-show-code-target="story-demo">Show code</button></p>
           <!-- The copy is four stops through one real page and the frame shows the matching screen,
                so the words and the picture are never describing different things. The image is a
                single strip cut to exactly four equal panels — see `.story-frame` in the stylesheet
                for why that matters. -->
-          <div class="story" id="story-demo" data-kui="scrollytelling-step distance:200vh steps:4 target:'.story-lines > li, .story-dots > span'" data-kui-step="0">
+          <div class="story" id="story-demo" data-kui="scrollytelling-step distance:200vh steps:4 target:'.story-lines > li, .story-dots > span'">
             <div class="story-pin">
               <div class="story-copy">
                 <p class="kicker">One page, four stops</p>
@@ -1925,7 +1850,7 @@
             </div>
           </div>
 
-          <p class="kui-contract" style="margin-top: 3rem"><code>data-kui="scroll-story"</code><button type="button" class="kui-show-code-toggle" data-show-code-target="scroll-story-demo">Show code</button></p>
+          <p class="kui-contract" style="margin-top: 3rem"><code data-show-code-caption></code><button type="button" class="kui-show-code-toggle" data-show-code-target="scroll-story-demo">Show code</button></p>
           <div class="story-pair" id="scroll-story-demo" data-kui="scroll-story" aria-label="Four site designs, one at a time">
             <div>
               <img src="./assets/webdesign/zrobim-bigtype-hero.jpg" alt="An agency site with a big-type hero" loading="lazy" />
@@ -1963,7 +1888,7 @@
             </div>
           </div>
 
-          <p class="kui-contract" style="margin-top: 3rem"><code>data-kui="step-progress steps:4 autoplay:2s hover:none pause:.step-pause"</code><button type="button" class="kui-show-code-toggle" data-show-code-target="step-demo">Show code</button></p>
+          <p class="kui-contract" style="margin-top: 3rem"><code data-show-code-caption></code><button type="button" class="kui-show-code-toggle" data-show-code-target="step-demo">Show code</button></p>
           <div class="step-tiles" id="step-demo" data-kui="step-progress steps:4 autoplay:2s hover:none pause:.step-pause">
             <img src="./assets/webdesign/abstract-dark-hero.jpg" alt="An abstract dark site hero" loading="lazy" />
             <img src="./assets/webdesign/hbo-got-hero.jpg" alt="A cinematic series site hero" loading="lazy" />
@@ -1987,7 +1912,7 @@
                and the library writes the pin, the clip, the row's layout and the scroll room
                itself. The modal marks the one class name that is left, because `target:` names it. -->
           <div class="track-stage" id="horizontal-track-demo" data-kui="horizontal-scroll distance:300vh target:.track">
-            <p class="kui-contract"><code>data-kui="horizontal-scroll distance:300vh target:.track"</code><button type="button" class="kui-show-code-toggle" data-show-code-target="horizontal-track-demo">Show code</button></p>
+            <p class="kui-contract"><code data-show-code-caption></code><button type="button" class="kui-show-code-toggle" data-show-code-target="horizontal-track-demo">Show code</button></p>
             <div class="track">
               <figure>
                 <img src="./assets/webdesign/eosai-dark-hero.jpg" alt="The EOSAI agency homepage — a dark cinematic hero reading &quot;Imagining beyond reality&quot; over a monolithic arch and ringed planet" loading="lazy" />
@@ -2049,7 +1974,7 @@
           <!-- Same `data-show-code-target` shape as the horizontal track, and for the same reason:
                the effect is on an image inside an `overflow: clip` sticky viewport, so an
                auto-mounted chip would be laid out inside the clip and never seen. -->
-          <p class="kui-contract"><code>data-kui="sequence-scrub target:'.scrub-viewport img' distance:220vh offset-top:var(--scrub-top)"</code><button type="button" class="kui-show-code-toggle" data-show-code-target="scrub-demo">Show code</button></p>
+          <p class="kui-contract"><code data-show-code-caption></code><button type="button" class="kui-show-code-toggle" data-show-code-target="scrub-demo">Show code</button></p>
           <!-- Five authored frames rather than one `<img>` whose `src` is rewritten from a
                `{i}` pattern. The pattern form fetched each frame at the moment scrolling
                reached it — measured on this page: zero frames present before the scrub, all
@@ -2078,7 +2003,7 @@
                it is not in the authored source this modal prints, so the note above says it in
                words instead, which is where a fact about an attribute that does not exist yet
                belongs. -->
-          <p class="kui-contract"><code>data-kui="scroll-spy sections:'.spy-section' target:'.spy-nav a'"</code><button type="button" class="kui-show-code-toggle" data-show-code-target="spy-demo">Show code</button></p>
+          <p class="kui-contract"><code data-show-code-caption></code><button type="button" class="kui-show-code-toggle" data-show-code-target="spy-demo">Show code</button></p>
           <div class="spy-layout" id="spy-demo" data-kui="scroll-spy sections:'.spy-section' target:'.spy-nav a'">
             <nav class="spy-nav" aria-label="Jump to product">
               <a id="spy-link-bottle" href="#spy-bottle">Botole</a>
@@ -2134,10 +2059,10 @@
                the media-scrub frames from further up the page, which is a deliberate second
                showing — the same picture under a JS scrub and under a pure-CSS snap is the
                cleanest way to see that the two mechanisms are unrelated. -->
-          <p class="kui-contract"><code>data-kui="scroll-snap-x target:figure"</code><button type="button" class="kui-show-code-toggle" data-show-code-target="snap-x-demo">Show code</button></p>
+          <p class="kui-contract"><code data-show-code-caption></code><button type="button" class="kui-show-code-toggle" data-show-code-target="snap-x-demo">Show code</button></p>
           <div class="snap-x-row" id="snap-x-demo" data-kui="scroll-snap-x target:figure">
             <figure>
-              <video data-autoplay-in-view poster="./assets/webdesign/deadpool3-cinedaily-hero-poster.jpg" muted loop playsinline preload="none"
+              <video data-kui="video" poster="./assets/webdesign/deadpool3-cinedaily-hero-poster.jpg" muted loop playsinline preload="none"
                      aria-label="The Cine Daily film-news site running a Deadpool III feature — the character stands arms crossed over an oversized DEADPOOL title with the cast listed above">
                 <source src="./assets/webdesign/deadpool3-cinedaily-hero.webm" type="video/webm" />
                 <source src="./assets/webdesign/deadpool3-cinedaily-hero.mp4" type="video/mp4" />
@@ -2178,7 +2103,7 @@
             </figure>
           </div>
 
-          <p class="kui-contract"><code>data-kui="scroll-snap-y target:figure"</code><button type="button" class="kui-show-code-toggle" data-show-code-target="snap-y-demo">Show code</button></p>
+          <p class="kui-contract"><code data-show-code-caption></code><button type="button" class="kui-show-code-toggle" data-show-code-target="snap-y-demo">Show code</button></p>
           <div class="snap-y-panel" id="snap-y-demo" data-kui="scroll-snap-y target:figure">
             <figure>
               <img src="./assets/webdesign/scrub-daniel-lee.jpg" alt="The Daniel Lee mentorship site — a monochrome portrait beside the headline 9+ years of experience, with risk-management stats and 01/02/03 mentor tabs" loading="lazy" />
@@ -2212,92 +2137,6 @@
     window.__kui = kuinetic.kuinetic({ observe: true, reporter: kuinetic.consoleReporter() }).start()
   </script>
   <script>
-    // Opening showcase card (Zaid / Rupz Web): the `trigger:` switcher.
-    //
-    // What used to be here was the hover behaviour itself — a `pointerenter` listener reaching into
-    // the card and flipping `aria-pressed` by hand. That is `trigger:hover-toggle` now, authored on
-    // the element, and the whole of it is gone. What is left is the demo affordance: four chips
-    // that rewrite one token of the attribute so a reader can feel the difference between the
-    // values, which is entirely a difference in what happens *after* the pointer leaves and so
-    // cannot be shown in a still.
-    //
-    // `reset()` releases the installed state (including the trigger's listener — that is what makes
-    // switching modes not accumulate them) and `process()` re-plans from the new attribute.
-    // `activate()` completes the trio the effect lab on index.html uses; `flip-card` activates
-    // `on:load`, so `process()` has already opened its gate synchronously by the time this runs and
-    // the call is a no-op here rather than a second setup.
-    ;(function () {
-      var card = document.getElementById('showcase-flip-demo')
-      var token = document.getElementById('flip-trigger-token')
-      var chips = document.querySelectorAll('.trigger-chip')
-      if (!card || !token || !chips.length) return
-      var control = card.querySelector('.kui-flip-control')
-
-      chips.forEach(function (chip) {
-        chip.addEventListener('click', function () {
-          var value = chip.getAttribute('data-trigger')
-          chips.forEach(function (other) {
-            other.setAttribute('aria-pressed', String(other === chip))
-          })
-          token.textContent = 'trigger:' + value
-          card.setAttribute('data-kui', 'flip-card trigger:' + value)
-          // Every mode starts from the front face. `reset()` restores the attributes the library
-          // owns, and `aria-pressed` is deliberately not one of them — it is the author's state —
-          // so a card left showing its back would otherwise carry that over into a mode whose
-          // first hover is supposed to be the reveal. Going back through the control's own click
-          // rather than writing the attribute here is what also stops a YouTube iframe playing on
-          // the face we are turning away, and keeps the pill's side label honest; that teardown
-          // already lives in the flip script below and does not want a second copy.
-          if (control && control.getAttribute('aria-pressed') === 'true') control.click()
-          var kui = window.__kui
-          if (!kui || typeof kui.reset !== 'function') return
-          kui.reset(card)
-          kui.process(card)
-          kui.activate(card)
-        })
-      })
-    })()
-  </script>
-  <script>
-    // flip-card is CSS; the one thing it cannot do for itself is toggle the attribute. That is the
-    // author's line, the same as the icon toggles in catalog section E.
-    //
-    // The teardown is not optional. `backface-visibility` only stops a face being *painted* — a
-    // YouTube iframe on the side you just turned away keeps running, and keeps playing its audio,
-    // out of sight. Flipping restores whichever face is now hidden to its click-to-play poster.
-    ;(function () {
-      document.querySelectorAll('.kui-flip-control').forEach(function (control) {
-        var card = control.closest('[data-kui]')
-        if (!card) return
-        var sides = [
-          card.querySelector('.kui-face-front'),
-          card.querySelector('.kui-face-back'),
-        ]
-        var names = sides.map(function (side) {
-          return side ? side.dataset.flipLabel : ''
-        })
-        var label = control.querySelector('.flip-side')
-        control.addEventListener('click', function () {
-          control.setAttribute('aria-pressed', String(control.getAttribute('aria-pressed') !== 'true'))
-        })
-        function sync() {
-          var flipped = control.getAttribute('aria-pressed') === 'true'
-          var hidden = sides[flipped ? 0 : 1]
-          if (hidden) {
-            hidden.querySelectorAll('.video-frame').forEach(function (frame) {
-              if (frame.__restore) frame.__restore()
-            })
-          }
-          var name = names[flipped ? 1 : 0]
-          if (label && name && label.textContent !== name) label.textContent = name
-        }
-        // Hover modes also flip the card by writing aria-pressed, without dispatching a click.
-        new MutationObserver(sync).observe(control, { attributeFilter: ['aria-pressed'] })
-        sync()
-      })
-    })()
-  </script>
-  <script>
     // Hide the progress dial past the first screen — it duplicates the red rail, so keeping both
     // means two indicators saying the same thing. Position alone decides it; there is no
     // direction tracking here any more, because the nav that needed it no longer hides.
@@ -2315,42 +2154,6 @@
       }
       window.addEventListener('scroll', sync, { passive: true })
       sync()
-    })()
-  </script>
-  <script>
-    // Play a decorative loop only while it is actually on screen.
-    //
-    // These started as plain `autoplay preload="metadata"`. Three of them on a page that already
-    // runs 25 view-timeline bullets, several parallax cards, a frame-scrub sequence and a 320vh
-    // pinned section was enough to wedge the renderer outright — Chrome pauses an offscreen
-    // autoplaying video but still fetches and decodes it, so the cost lands at load, all at once.
-    //
-    // `preload="none"` plus an observer moves that cost to the moment a video is worth playing,
-    // and pausing on exit keeps at most one or two decoding at a time. Reduced motion opts out
-    // entirely and keeps the poster frame, since a looping video is motion nobody asked for.
-    ;(function () {
-      var vids = document.querySelectorAll('video[data-autoplay-in-view]')
-      if (!vids.length) return
-      var reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches
-      if (reduce || !('IntersectionObserver' in window)) return
-
-      var io = new IntersectionObserver(
-        function (entries) {
-          entries.forEach(function (e) {
-            var v = e.target
-            if (e.isIntersecting) {
-              // load() is implicit on play() with preload="none"; ignore the rejection a
-              // pause-during-load race produces, it is not an error worth surfacing.
-              var r = v.play()
-              if (r && r.catch) r.catch(function () {})
-            } else if (!v.paused) {
-              v.pause()
-            }
-          })
-        },
-        { threshold: 0.25 },
-      )
-      for (var i = 0; i < vids.length; i++) io.observe(vids[i])
     })()
   </script>
   <script src="./replay.js"></script>

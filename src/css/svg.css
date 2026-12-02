@@ -6,10 +6,8 @@
  * The draws and the fills are ordinary CSS keyframes. A draw animates `stroke-dashoffset` from
  * the shape's own length down to zero — the same technique `progress-ring`, `sparkline-draw`, and
  * `scroll-progress-ring` already use, so this file is deliberately the same shape as the stroke
- * block at the top of `numbers.css`. The author sets `--kui-path-length` to the real geometry of
- * their own `<path>` (or passes `length:` in `data-kui`); draws never measure SVG themselves,
- * because measuring means `getTotalLength()` — a layout read on every element, every mount, to
- * recover a number the author already knows.
+ * block at the top of `numbers.css`. Setup supplies the SVG's normalized length as a fallback
+ * for an authored `--kui-path-length` or `length:`.
  *
  * The three icon toggles are not animations. They are *state*, and a one-shot keyframe cannot
  * express state that has to travel back again. So they follow the native-state group in
@@ -42,27 +40,27 @@
   /* --- Stroke draws: dashoffset from the path's own length to zero --- */
 
   @keyframes kui-draw-stroke {
-    from { stroke-dashoffset: var(--kui-path-length, 100); }
+    from { stroke-dashoffset: var(--kui-path-length, var(--kui-svg-path-length, 100)); }
     to { stroke-dashoffset: 0; }
   }
   @keyframes kui-draw-signature {
-    from { stroke-dashoffset: var(--kui-path-length, 100); }
+    from { stroke-dashoffset: var(--kui-path-length, var(--kui-svg-path-length, 100)); }
     to { stroke-dashoffset: 0; }
   }
   @keyframes kui-draw-underline {
-    from { stroke-dashoffset: var(--kui-path-length, 100); }
+    from { stroke-dashoffset: var(--kui-path-length, var(--kui-svg-path-length, 100)); }
     to { stroke-dashoffset: 0; }
   }
   @keyframes kui-checkmark-draw {
-    from { stroke-dashoffset: var(--kui-path-length, 100); }
+    from { stroke-dashoffset: var(--kui-path-length, var(--kui-svg-path-length, 100)); }
     to { stroke-dashoffset: 0; }
   }
   @keyframes kui-cross-draw {
-    from { stroke-dashoffset: var(--kui-path-length, 100); }
+    from { stroke-dashoffset: var(--kui-path-length, var(--kui-svg-path-length, 100)); }
     to { stroke-dashoffset: 0; }
   }
   @keyframes kui-chart-line-draw {
-    from { stroke-dashoffset: var(--kui-path-length, 100); }
+    from { stroke-dashoffset: var(--kui-path-length, var(--kui-svg-path-length, 100)); }
     to { stroke-dashoffset: 0; }
   }
 
@@ -77,7 +75,7 @@
   [data-kui-fx~='checkmark-draw'],
   [data-kui-fx~='cross-draw'],
   [data-kui-fx~='chart-line-draw'] {
-    stroke-dasharray: var(--kui-path-length, 100);
+    stroke-dasharray: var(--kui-path-length, var(--kui-svg-path-length, var(--kui-svg-dash-fallback, none)));
     fill: none;
   }
 

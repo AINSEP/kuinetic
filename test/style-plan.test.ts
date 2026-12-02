@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { defaultCapabilities } from '../src/core/capabilities.js'
 import type { Capabilities } from '../src/core/capabilities.js'
-import { compile } from '../src/core/compile.js'
-import { resolveConfig } from '../src/core/element-config.js'
+import { compile, compileTargets } from '../src/core/compile.js'
+import { resolveConfig, resolveGroupConfig } from '../src/core/element-config.js'
 import type { ElementAttributes } from '../src/core/element-config.js'
 import { parse } from '../src/core/parse.js'
 import { planStyles } from '../src/core/style-plan.js'
@@ -40,6 +40,21 @@ function plan(
     respectReducedMotion,
   })
 }
+
+it('rotation without origin leaves the pivot untouched', () => {
+  const ordinary = 'swing-in angle:-45deg 500ms'
+  const corner = `${ordinary} origin:right-angle`
+  const pivot = { 'transform-box': 'fill-box', 'transform-origin': '0% 0%' }
+
+  const { properties } = plan(ordinary)
+  for (const property of Object.keys(pivot)) expect(properties).not.toHaveProperty(property)
+  expect(compile(parse(ordinary), registry, 'time').channels).toEqual(['rotate'])
+
+  expect(plan(corner).properties).toMatchObject(pivot)
+  const compiled = compile(parse(corner), registry, 'time')
+  expect(compiled.channels).toEqual(['rotate', 'transform-box', 'transform-origin'])
+  expect(compiled.warnings).toEqual([])
+})
 
 describe('planStyles — gates', () => {
   it('runs immediately for a plan with no CSS declarations and no JS effects', () => {
@@ -88,6 +103,58 @@ describe('planStyles — gates', () => {
     expect(plan('parallax-y timeline:scroll').properties['animation-timeline']).toBe(
       'scroll()',
     )
+  })
+
+  it('scroll root renders native timeline', () => {
+    const source = "marquee-scroll-linked timeline:'scroll root'"
+    const native = plan(source, {}, { viewTimeline: false, scrollTimelineName: false })
+    expect(native.gate).toBe('native-timeline')
+    expect(native.properties).toMatchObject({
+      'animation-timeline': 'scroll(root)', 'animation-range': '0% 100%',
+    })
+
+    const fallback = plan(`${source} on:load`, {}, { scrollTimeline: false })
+    expect(fallback.gate).toBe('immediate')
+    expect(fallback.properties['animation-timeline']).toBeUndefined()
+    expect(fallback.properties['animation-range']).toBeUndefined()
+  })
+
+  it('scroll root preserves axis and range', () => {
+    expect(plan("parallax-y timeline:'scroll root x 10% 90%'").properties).toMatchObject({
+      'animation-timeline': 'scroll(root x)', 'animation-range': '10% 90%',
+    })
+    expect(plan("parallax-y timeline:'scroll x root 10% 90%' range:'20% 80%'").properties).toMatchObject({
+      'animation-timeline': 'scroll(root x)', 'animation-range': '20% 80%',
+    })
+  })
+
+  it('target-group root does not leak', () => {
+    const source = "parallax-y timeline:scroll, parallax-y target:.root timeline:'scroll root', " +
+      'parallax-y target:.nearest, parallax-y target:.view timeline:view'
+    const parsed = parse(source)
+    const base = resolveConfig(attributes({ source }), parsed)
+    const { targets } = compileTargets(parsed, registry, base.timeline)
+    const timelines = targets.map((target) => {
+      const config = resolveGroupConfig(base, target.hoists)
+      const result = planStyles({ plan: target.plan, config, capabilities: CAPS, respectReducedMotion: true })
+      return [target.selector, result.properties['animation-timeline']]
+    })
+    expect(Object.fromEntries(timelines)).toEqual({
+      '': 'scroll()', '.root': 'scroll(root)', '.nearest': 'scroll()', '.view': 'view()',
+    })
+
+    const root = resolveConfig(attributes(), parse("parallax-y timeline:'scroll root'"))
+    expect(resolveGroupConfig(root, { range: '10% 90%' }).timelineScroller).toBe('root')
+    expect(resolveGroupConfig(root, { timeline: 'view' })).not.toHaveProperty('timelineScroller')
+    expect(resolveGroupConfig(root, { timeline: 'scroll' })).not.toHaveProperty('timelineScroller')
+  })
+
+  it('nearest and named timelines are unchanged', () => {
+    expect(plan('parallax-y timeline:scroll').properties['animation-timeline']).toBe('scroll()')
+    expect(plan("parallax-y timeline:'scroll x'").properties['animation-timeline']).toBe('scroll(x)')
+    expect(plan("parallax-y timeline:'scroll x --root 10% 90%'").properties).toMatchObject({
+      'animation-timeline': '--root', 'animation-range': '10% 90%',
+    })
   })
 
   it('writes the authored animation-range directly', () => {
@@ -228,11 +295,17 @@ describe('planStyles — individual transform support', () => {
 })
 
 describe('planStyles — reduced motion', () => {
-  it('never defers when the user prefers reduced motion', () => {
+  it('does not defer an entrance when the user prefers reduced motion', () => {
     // A paused animation with fill-mode:both sits at its from-state, i.e. invisible.
     const result = plan('fade-up', {}, { reducedMotion: true })
     expect(result.gate).toBe('immediate')
     expect(result.properties['animation-play-state']).toBeUndefined()
+  })
+
+  it('still waits for validity when reduced motion shortens the check', () => {
+    const result = plan('validate-check on:valid via:#email', {}, { reducedMotion: true })
+    expect(result.gate).toBe('deferred')
+    expect(result.activation).toBe('valid')
   })
 
   it('still defers when the preference is explicitly ignored', () => {

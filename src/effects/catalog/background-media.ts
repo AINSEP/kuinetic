@@ -1,5 +1,6 @@
 import type { PrepareContext } from '../../core/effect-context.js'
 import type { Cleanup } from '../../core/types.js'
+import { bindVideoPlayback, playVideo } from './media-shared.js'
 
 /**
  * DOM surgery behind `background-media` (catalog section G).
@@ -373,12 +374,6 @@ function createVideo(doc: Document, options: BackgroundMediaOptions): HTMLVideoE
   return video
 }
 
-/** Start a clip immediately, swallowing the rejection an interrupted load produces. */
-function play(video: HTMLVideoElement): void {
-  const started = video.play()
-  if (started) void started.catch(() => {})
-}
-
 /**
  * Apply the authored playback policy to a clip.
  *
@@ -402,7 +397,7 @@ export function startPlayback(
   // a calmer one.
   if (options.reducedMotion || options.autoplay === 'never') return () => {}
   if (options.autoplay === 'always') {
-    play(video)
+    playVideo(video)
     return () => {
       if (!video.paused) video.pause()
     }
@@ -437,30 +432,7 @@ function createImage(doc: Document, options: BackgroundMediaOptions): HTMLImageE
  * @overallScore 100
  */
 export function autoplayInView(video: HTMLVideoElement, win: Window): Cleanup {
-  // Read off the injected window rather than the bare global, the same defensive way
-  // `media-shared.ts`'s `watchImageBox` reads `ResizeObserver` — it is not implemented in every
-  // test or SSR environment.
-  const Observer = (win as Window & { IntersectionObserver?: typeof IntersectionObserver })
-    .IntersectionObserver
-  if (!Observer) return () => {}
-
-  const observer = new Observer(
-    (entries) => {
-      for (const entry of entries) {
-        // A pause arriving mid-load rejects the play promise. That is the normal cost of scrolling
-        // quickly past a clip, not an error worth surfacing to the page — see `play`.
-        if (entry.isIntersecting) play(video)
-        else if (!video.paused) video.pause()
-      }
-    },
-    { threshold: 0 },
-  )
-  observer.observe(video)
-
-  return () => {
-    observer.disconnect()
-    if (!video.paused) video.pause()
-  }
+  return bindVideoPlayback(video, win)?.release ?? (() => {})
 }
 
 /**

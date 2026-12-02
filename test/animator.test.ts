@@ -7,6 +7,7 @@ import { KUI_EVENT } from '../src/core/control.js'
 import { collectingReporter } from '../src/core/reporter.js'
 import type { CollectingReporter } from '../src/core/reporter.js'
 import { Registry } from '../src/core/registry.js'
+import { inertInstance } from '../src/core/types.js'
 import type { EffectInstance, Primitive } from '../src/core/types.js'
 import { CAPS, fakeBinder } from './support/animator-harness.js'
 import type { FakeBinder } from './support/animator-harness.js'
@@ -157,6 +158,36 @@ describe('Animator — activation', () => {
   })
 })
 
+it('starts CSS before ordinary JS effects in their original order', () => {
+  document.body.innerHTML = '<div data-kui="fade-up on:manual"></div>'
+  const target = el()
+  const order: string[] = []
+  Object.defineProperty(target, 'getAnimations', {
+    value: () => {
+      order.push('css')
+      return []
+    },
+  })
+  const animator = new Animator({
+    root: target,
+    registry: catalogRegistry(),
+    capabilities: CAPS,
+    jsEffectPreparer: {
+      prepare: () => [
+        { ...inertInstance(), activate() { order.push('js') } },
+        { ...inertInstance(), setupOnly: true, activate() { order.push('setup') } },
+      ],
+    },
+  }).start()
+
+  try {
+    animator.activate(target)
+    expect(order).toEqual(['css', 'js', 'setup'])
+  } finally {
+    animator.destroy()
+  }
+})
+
 describe('Animator — remote activation replay', () => {
   function mount(inline: string, longhand?: string) {
     document.body.innerHTML = '<button id="play">Play</button><div id="target"></div>'
@@ -193,7 +224,9 @@ describe('Animator — remote activation replay', () => {
     const writes = vi.spyOn(target.style, 'setProperty')
     const delay = target.style.getPropertyValue('animation-delay')
     expect(delay).toContain('75ms')
+    expect(target.style.animationName).toBe('none')
     remote.click()
+    expect(target.style.animationName).toBe('kui-in-up')
     remote.click()
     expect(writes.mock.calls.filter(([key, value]) => key === 'animation-name' && value === 'none')).toHaveLength(1)
     finish()
@@ -209,8 +242,43 @@ describe('Animator — remote activation replay', () => {
     animator.destroy()
   })
 
-  it('plain click still reverses', async () => {
+  it('remote group replays forward on the second click', async () => {
+    document.body.innerHTML = `
+      <button id="replay">Replay</button>
+      <div data-kui="flip-shuffle, pop-in 500ms target:.demo-card cascade:60ms on:click via:#replay">
+        <div class="demo-card"></div><div class="demo-card"></div>
+      </div>
+    `
+    const cards = [...document.querySelectorAll<HTMLElement>('.demo-card')]
+    const reverse = vi.fn()
+    const writes = cards.map((card) => {
+      Object.defineProperty(card, 'getAnimations', {
+        value: () => [{ animationName: 'kui-zoom-in', playState: 'finished', finished: Promise.resolve(), reverse, cancel: vi.fn() }],
+      })
+      return vi.spyOn(card.style, 'setProperty')
+    })
+    const animator = new Animator({ root: document.body, registry: catalogRegistry(), capabilities: CAPS })
+    animator.start()
+    expect(cards.map((card) => card.style.animationName)).toEqual(['none', 'none'])
+    const remote = el('#replay')
+    remote.click()
+    expect(cards.map((card) => card.style.animationName)).toEqual(['kui-zoom-in', 'kui-zoom-in'])
+    await tick()
+    expect(cards.map((card) => animator.stateOf(card)?.status)).toEqual(['finished', 'finished'])
+
+    for (const write of writes) write.mockClear()
+    remote.click()
+    for (const write of writes) {
+      expect(write).toHaveBeenCalledWith('animation-name', 'none')
+      expect(write).toHaveBeenCalledWith('animation-name', 'kui-zoom-in')
+    }
+    expect(reverse).not.toHaveBeenCalled()
+    animator.destroy()
+  })
+
+  it('local click still reverses', async () => {
     const { animator, target, animation, finish } = mount('on:click')
+    expect(target.style.animationName).toBe('kui-in-up')
     target.click()
     finish()
     await tick()
@@ -221,6 +289,7 @@ describe('Animator — remote activation replay', () => {
 
   it('paired via events retain their exit', async () => {
     const { animator, target, remote, animation, finish } = mount('on:hover/unhover via:#play')
+    expect(target.style.animationName).toBe('kui-in-up')
     remote.dispatchEvent(new Event('pointerenter'))
     finish()
     await tick()

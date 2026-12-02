@@ -709,6 +709,7 @@
     --kui-label-swap-dy: calc(-1 * var(--kui-label-swap-distance, 100%));
   }
 
+  [data-kui-label-swap-tap='shown'],
   [data-kui-fx~='masked-label-swap']:focus-visible,
   [data-kui-fx~='masked-label-swap-x']:focus-visible,
   [data-kui-fx~='masked-label-swap-diagonal']:focus-visible {
@@ -945,6 +946,12 @@
       --kui-hover-intent-shown: 1;
       --kui-hover-intent-lag: var(--kui-hover-intent-delay, 1000ms);
     }
+  }
+
+  /* The second tap wins if the browser retains hover or focus after touch. */
+  [data-kui-fx][data-kui-label-swap-tap='hidden'] {
+    --kui-label-swap-shown: 0;
+    --kui-label-swap-lag: 0ms;
   }
 
   /* --- pointer-tracking family: JS writes the motion; this is presentation only --- */

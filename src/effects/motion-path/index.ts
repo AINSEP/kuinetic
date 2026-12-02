@@ -134,6 +134,7 @@ const MOTION_PATH_PARAMS: ParameterSchema = {
    */
   from: { type: 'percentage', default: '0%', cssProperty: '--kui-motion-from' },
   to: { type: 'percentage', default: '100%', cssProperty: '--kui-motion-to' },
+  guide: { type: 'keyword', default: 'false', keywords: ['true', 'false'], cssProperty: '--kui-motion-guide' },
 }
 
 /**
@@ -152,7 +153,7 @@ export const MOTION_PATH_PRIMITIVES: Primitive[] = [
   {
     ...css('motion-path', [OFFSET], { timelines: PATH_TIMELINES, parameters: MOTION_PATH_PARAMS }),
     variantFor(spec) {
-      return spec.params.viewbox ? { prepare: preparePathFit } : {}
+      return spec.params.viewbox || spec.params.guide === 'true' ? { prepare: preparePathFit } : {}
     },
   },
 ]

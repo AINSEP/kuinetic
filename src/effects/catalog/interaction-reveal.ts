@@ -719,7 +719,23 @@ export const LABEL_SWAP_PRIMITIVES: Primitive[] = [
         attrs.set('aria-hidden', 'true')
         return attrs
       })
+      const tap = 'data-kui-label-swap-tap'
+      const attrs = createAttributeLedger(el)
+      const controller = new AbortController()
+      const options = { signal: controller.signal }
+      el.addEventListener('click', (event) => {
+        if ('pointerType' in event && event.pointerType === 'touch') {
+          attrs.set(tap, el.getAttribute(tap) === 'shown' ? 'hidden' : 'shown')
+        }
+      }, options)
+      el.addEventListener('pointermove', (event) => {
+        if ('pointerType' in event && event.pointerType !== 'touch') attrs.restore()
+      }, options)
+      el.addEventListener('focusin', () => { if (el.matches(':focus-visible')) attrs.restore() }, options)
+      el.addEventListener('keydown', attrs.restore, options)
       return () => {
+        controller.abort()
+        attrs.restore()
         copies.forEach((attrs) => attrs.restore())
         restore.forEach((cleanup) => cleanup())
       }

@@ -93,7 +93,7 @@
     background: var(--surface); color: var(--fg); font-size: 0.8rem; font-weight: 590;
   }
   .matrix-group-controls button:not(.kui-show-code-toggle):hover { border-color: var(--fg); }
-  .matrix-group-controls button:not(.kui-show-code-toggle).is-active { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+  .matrix-group-controls button:not(.kui-show-code-toggle):is(.is-active, [value][aria-pressed='true']) { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
   /* One "Show code" per Layout & FLIP block, opening the whole grid's markup rather than a
      single card (see show-code.js's data-show-code-target). Placement in this control row is the
      only thing the page has any business changing: `margin-left: auto` pushes it to the far right
@@ -388,9 +388,8 @@
   /* book-page-turn hinges on the left edge and lands to its left, so the spine sits mid-stage. */
   .three-pic[data-kui^="book-page-turn"] { width: min(280px, 52%); translate: 50% 0; }
   .three-cube { --kui-cube-size: clamp(150px, 16vw, 220px); width: var(--kui-cube-size); height: var(--kui-cube-size); }
-  .three-cube > div { background-size: cover; background-position: top; border: 1px solid var(--border); }
+  .three-cube > img { object-position: top; border: 1px solid var(--border); }
   .motion-pause { display: inline-flex; align-items: center; gap: 0.45rem; }
-  .motion-pause svg { width: 12px; height: 12px; fill: currentColor; }
   .matrix-group-controls .motion-pause[aria-pressed='true'] { background: var(--fg); color: var(--bg); border-color: var(--fg); }
   .switch-line { overflow-wrap: anywhere; }
 
@@ -426,8 +425,8 @@
   }
   .kui-meter { display: flex; gap: 0.35rem; margin-top: 0.55rem; color: var(--muted); }
   .kui-meter > span { flex: 1; height: 4px; border-radius: 2px; }
-  [data-join-invalid] .join-input { border-color: #d6452b; }
-  [data-join-invalid] .join-box { border-color: #d6452b; }
+  .join-input:user-invalid { border-color: #d6452b; }
+  .join-line > input:user-invalid ~ .join-box { border-color: #d6452b; }
   .join-set { margin: 0; padding: 0; border: 0; min-width: 0; }
   .join-set legend, .join-range-head { padding: 0; margin-bottom: 0.65rem; font-size: 0.95rem; color: var(--muted); }
   .join-range-head { display: flex; justify-content: space-between; gap: 1rem; }
@@ -461,11 +460,7 @@
   .gesture-arena.is-flush { margin: 0; }
 
   /* ---------- page-specific: motion paths ---------- */
-  /* The route is the same data as the attribute's path, inset by half the rider so it runs
-     through the point the library puts the rider's centre on. */
-  .path-stage { --rider: clamp(60px, 8vw, 84px); min-height: clamp(300px, 36vw, 420px); }
-  .path-route { position: absolute; left: calc(var(--rider) / 2); top: calc(var(--rider) / 2); width: calc(100% - var(--rider)); height: calc(100% - var(--rider)); pointer-events: none; }
-  .path-route path { fill: none; stroke: var(--muted); stroke-width: 1.5; stroke-dasharray: 4 6; vector-effect: non-scaling-stroke; }
+  .path-stage { --rider: clamp(60px, 8vw, 84px); --kui-motion-guide-stroke: var(--muted); min-height: clamp(300px, 36vw, 420px); }
   .path-rider { position: relative; display: block; width: var(--rider); height: var(--rider); box-sizing: border-box; border-radius: 50%; border: 2px solid var(--bg); object-fit: cover; object-position: top; box-shadow: var(--shadow-float); }
 
   /* ---------- page-specific: menus ---------- */
@@ -494,10 +489,7 @@
   /* ---------- page-specific: page transitions ---------- */
   .mini-stage { padding: clamp(1rem, 3vw, 2rem); }
   .mini-page { width: min(640px, 100%); overflow: clip; border-radius: 10px; border: 1px solid var(--border); background: var(--bg); box-shadow: var(--shadow-float); }
-  .mini-page > .mini-scene { display: none; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); align-items: end; }
-  .mini-page[data-scene='one'] > .scene-one,
-  .mini-page[data-scene='two'] > .scene-two,
-  .mini-page[data-scene='three'] > .scene-three { display: grid; }
+  .mini-page > .mini-scene:not([hidden]) { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); align-items: end; }
   .mini-scene img { display: block; width: 100%; aspect-ratio: 4 / 5; object-fit: cover; object-position: top; }
   .mini-scene h3 { margin: 0; padding: 1rem; font-size: clamp(1.15rem, 1rem + 1.5vw, 2.1rem); line-height: 1.05; letter-spacing: -0.03em; overflow-wrap: anywhere; }
   .morph-stage { width: min(640px, 100%); height: clamp(300px, 40vw, 460px); display: grid; align-items: center; }
@@ -585,7 +577,7 @@
         <div class="matrix-group">
           <p class="matrix-group-label">Draggable · momentum</p>
           <div class="gesture-grid">
-            <figure class="gesture-arena" data-show-code>
+            <figure class="gesture-arena" data-show-code="auto">
               <div class="gesture-stage">
                 <div class="gesture-chip" data-kui="drag-inertia">
                   <div class="gesture-chip-media">
@@ -593,9 +585,8 @@
                   </div>
                 </div>
               </div>
-              <figcaption>data-kui="drag-inertia"</figcaption>
             </figure>
-            <figure class="gesture-arena" data-show-code>
+            <figure class="gesture-arena" data-show-code="auto">
               <div class="gesture-stage">
                 <div class="gesture-chip" data-kui="throwable">
                   <div class="gesture-chip-media">
@@ -603,7 +594,6 @@
                   </div>
                 </div>
               </div>
-              <figcaption>data-kui="throwable"</figcaption>
             </figure>
           </div>
         </div>
@@ -611,7 +601,7 @@
         <div class="matrix-group">
           <p class="matrix-group-label">Draggable · return springs</p>
           <div class="gesture-grid">
-            <figure class="gesture-arena" data-show-code>
+            <figure class="gesture-arena" data-show-code="auto">
               <div class="gesture-stage">
                 <div class="gesture-chip" data-kui="elastic-pull">
                   <div class="gesture-chip-media">
@@ -619,9 +609,8 @@
                   </div>
                 </div>
               </div>
-              <figcaption>data-kui="elastic-pull"</figcaption>
             </figure>
-            <figure class="gesture-arena" data-show-code>
+            <figure class="gesture-arena" data-show-code="auto">
               <div class="gesture-stage">
                 <div class="gesture-chip" data-kui="rubber-band">
                   <div class="gesture-chip-media">
@@ -629,9 +618,8 @@
                   </div>
                 </div>
               </div>
-              <figcaption>data-kui="rubber-band"</figcaption>
             </figure>
-            <figure class="gesture-arena" data-show-code>
+            <figure class="gesture-arena" data-show-code="auto">
               <div class="gesture-stage">
                 <div class="gesture-chip" data-kui="snap-back">
                   <div class="gesture-chip-media">
@@ -639,7 +627,6 @@
                   </div>
                 </div>
               </div>
-              <figcaption>data-kui="snap-back"</figcaption>
             </figure>
           </div>
         </div>
@@ -647,7 +634,7 @@
         <div class="matrix-group">
           <p class="matrix-group-label">Draggable · axis</p>
           <div class="gesture-grid">
-            <figure class="gesture-arena" data-show-code>
+            <figure class="gesture-arena" data-show-code="auto">
               <div class="gesture-stage">
                 <div class="gesture-chip" data-kui="drag">
                   <div class="gesture-chip-media">
@@ -655,9 +642,8 @@
                   </div>
                 </div>
               </div>
-              <figcaption>data-kui="drag"</figcaption>
             </figure>
-            <figure class="gesture-arena" data-show-code>
+            <figure class="gesture-arena" data-show-code="auto">
               <div class="gesture-stage">
                 <div class="gesture-chip" data-kui="drag-x">
                   <div class="gesture-chip-media">
@@ -665,9 +651,8 @@
                   </div>
                 </div>
               </div>
-              <figcaption>data-kui="drag-x"</figcaption>
             </figure>
-            <figure class="gesture-arena" data-show-code>
+            <figure class="gesture-arena" data-show-code="auto">
               <div class="gesture-stage">
                 <div class="gesture-chip" data-kui="drag-y">
                   <div class="gesture-chip-media">
@@ -675,7 +660,6 @@
                   </div>
                 </div>
               </div>
-              <figcaption>data-kui="drag-y"</figcaption>
             </figure>
           </div>
         </div>
@@ -683,7 +667,7 @@
         <div class="matrix-group">
           <p class="matrix-group-label">Swipeable</p>
           <div class="gesture-grid">
-            <figure class="gesture-arena" data-show-code>
+            <figure class="gesture-arena" data-show-code="auto">
               <div class="gesture-stage">
                 <div class="gesture-chip" data-kui="swipe">
                   <div class="gesture-chip-media">
@@ -691,9 +675,8 @@
                   </div>
                 </div>
               </div>
-              <figcaption>data-kui="swipe"</figcaption>
             </figure>
-            <figure class="gesture-arena" data-show-code>
+            <figure class="gesture-arena" data-show-code="auto">
               <div class="gesture-stage">
                 <div class="gesture-chip" data-kui="swipe-x">
                   <div class="gesture-chip-media">
@@ -701,7 +684,6 @@
                   </div>
                 </div>
               </div>
-              <figcaption>data-kui="swipe-x"</figcaption>
             </figure>
           </div>
         </div>
@@ -730,7 +712,7 @@
         <div class="matrix-group">
           <p class="matrix-group-label">Pressable</p>
           <div class="gesture-grid">
-            <figure class="gesture-arena" data-show-code>
+            <figure class="gesture-arena" data-show-code="auto">
               <div class="gesture-stage">
                 <div class="gesture-chip" data-kui="long-press">
                   <div class="gesture-chip-media">
@@ -738,7 +720,6 @@
                   </div>
                 </div>
               </div>
-              <figcaption>data-kui="long-press"</figcaption>
             </figure>
           </div>
         </div>
@@ -746,7 +727,7 @@
         <div class="matrix-group">
           <p class="matrix-group-label">Magnetic</p>
           <div class="gesture-grid">
-            <figure class="gesture-arena" data-show-code>
+            <figure class="gesture-arena" data-show-code="auto">
               <div class="gesture-stage">
                 <div class="gesture-chip" data-kui="magnetic">
                   <div class="gesture-chip-media">
@@ -754,9 +735,8 @@
                   </div>
                 </div>
               </div>
-              <figcaption>data-kui="magnetic"</figcaption>
             </figure>
-            <figure class="gesture-arena" data-show-code>
+            <figure class="gesture-arena" data-show-code="auto">
               <div class="gesture-stage">
                 <div class="gesture-chip" data-kui="magnetic-snap">
                   <div class="gesture-chip-media">
@@ -764,7 +744,6 @@
                   </div>
                 </div>
               </div>
-              <figcaption>data-kui="magnetic-snap"</figcaption>
             </figure>
           </div>
         </div>
@@ -854,7 +833,7 @@
             <button type="button" data-filter="futuristic">Futuristic</button>
             <button type="button" class="kui-show-code-toggle" data-show-code-target="shuffle-grid">Show code</button>
           </div>
-          <div class="demo-grid" id="shuffle-grid" data-kui="flip-shuffle">
+          <div class="demo-grid" id="shuffle-grid" data-kui="flip-shuffle, pop-in 500ms target:.demo-card cascade:60ms on:click via:#replay">
             <figure class="demo-card" data-tone="futuristic"><img src="./assets/white-shades.jpg" alt="Close-up portrait of a model in an all-white hooded outfit and mirrored wraparound sunglasses with bold red lipstick" loading="lazy" /><figcaption>data-kui="flip-shuffle"</figcaption></figure>
             <figure class="demo-card" data-tone="classic"><img src="./assets/chap.jpg" alt="Portrait of a man in a tan blazer and cream sweater with sunglasses tucked into the collar, standing outdoors" loading="lazy" /><figcaption>data-kui="flip-shuffle"</figcaption></figure>
             <figure class="demo-card" data-tone="classic"><img src="./assets/spotted-shirt.jpg" alt="Portrait of a man in a bold navy-and-cream swirl-print turtleneck sweater on a city street" loading="lazy" /><figcaption>data-kui="flip-shuffle"</figcaption></figure>
@@ -868,7 +847,7 @@
             <button type="button" id="list-toggle">Switch to list</button>
             <button type="button" class="kui-show-code-toggle" data-show-code-target="list-grid">Show code</button>
           </div>
-          <div class="demo-grid" id="list-grid" data-kui="grid-to-list">
+          <div class="demo-grid" id="list-grid" data-kui="grid-to-list attribute:class">
             <figure class="demo-card"><img src="./assets/futurism/albino-rings.jpg" alt="Close-up portrait of a model with pale features and metallic wire choker rings, wearing reflective black visor sunglasses" loading="lazy" /><figcaption>data-kui="grid-to-list"</figcaption></figure>
             <figure class="demo-card"><img src="./assets/futurism/black-futurism.jpg" alt="Profile portrait of a model in a glossy black full-face helmet with a reflective visor and matching black leather jacket" loading="lazy" /><figcaption>data-kui="grid-to-list"</figcaption></figure>
             <figure class="demo-card"><img src="./assets/futurism/grey-robot.jpg" alt="Profile portrait of a model in a glossy grey rounded helmet with an integrated mechanical ear piece, gloved hand raised to the chin" loading="lazy" /><figcaption>data-kui="grid-to-list"</figcaption></figure>
@@ -902,7 +881,7 @@
           <div class="matrix-group-controls">
             <button type="button" class="kui-show-code-toggle" data-show-code-target="modal-grid">Show code</button>
           </div>
-          <div class="demo-grid modal-grid" id="modal-grid" data-kui="expand-to-modal">
+          <div class="demo-grid modal-grid" id="modal-grid" data-kui="expand-to-modal attribute:class">
             <figure class="demo-card" tabindex="0"><img src="./assets/silver-glitter.jpg" alt="Close-up portrait of a model in a rhinestone-mesh hood and turtleneck, red lipstick and a nose ring" loading="lazy" /><figcaption>click to expand</figcaption></figure>
             <figure class="demo-card" tabindex="0"><img src="./assets/futurism/black-futurism.jpg" alt="Profile portrait of a model in a glossy black full-face helmet and black leather jacket" loading="lazy" /><figcaption>click to expand</figcaption></figure>
             <figure class="demo-card" tabindex="0"><img src="./assets/pink-mc.jpg" alt="Model in a pink floral blouse and matching trousers blowing a bubblegum bubble, seated cross-legged on a pink pedestal against a pink background" loading="lazy" /><figcaption>click to expand</figcaption></figure>
@@ -942,7 +921,7 @@
               </button>
               <div class="accordion-panel" id="faq-3" data-kui="accordion-height">
                 <div class="accordion-panel-inner">
-                  A <code>MutationObserver</code> watches <code>childList</code>, <code>subtree</code>, and <code>hidden</code> changes (including reappends for <code>grid-to-list</code>).
+                  <code>grid-to-list attribute:class</code> &middot; <code>expand-to-modal attribute:class</code>
                 </div>
               </div>
             </div>
@@ -979,32 +958,29 @@
         <div class="matrix-group">
           <p class="matrix-group-label">anchored-preview</p>
           <div class="gesture-grid">
-            <figure class="gesture-arena" data-show-code>
+            <figure class="gesture-arena" data-show-code="auto">
               <div class="gesture-stage preview-stage">
                 <span class="preview-word" tabindex="0" data-kui="anchored-preview tease:1600ms">
                   Red visor
                   <img class="preview-pic" data-kui-preview src="./assets/futurism/asian-red-visor.jpg" alt="Portrait of a model with white hair wearing a glowing red LED visor and white high-collar jacket against a dark red background" />
                 </span>
               </div>
-              <figcaption>data-kui="anchored-preview"</figcaption>
             </figure>
-            <figure class="gesture-arena" data-show-code>
+            <figure class="gesture-arena" data-show-code="auto">
               <div class="gesture-stage preview-stage">
                 <span class="preview-word" tabindex="0" data-kui="anchored-preview-left tease:1600ms">
                   Gold face
                   <img class="preview-pic" data-kui-preview src="./assets/futurism/gold-white-face.jpg" alt="Beauty portrait of a matte white face with molten liquid gold dripping over the eyes and mouth, bold red lips" />
                 </span>
               </div>
-              <figcaption>data-kui="anchored-preview-left"</figcaption>
             </figure>
-            <figure class="gesture-arena" data-show-code>
+            <figure class="gesture-arena" data-show-code="auto">
               <div class="gesture-stage preview-stage">
                 <span class="preview-word" tabindex="0" data-kui="anchored-preview-right tease:1600ms">
                   Black helmet
                   <img class="preview-pic" data-kui-preview src="./assets/futurism/black-futurism.jpg" alt="Profile portrait of a model in a glossy black full-face helmet with a reflective visor and matching black leather jacket" />
                 </span>
               </div>
-              <figcaption>data-kui="anchored-preview-right"</figcaption>
             </figure>
           </div>
         </div>
@@ -1050,7 +1026,7 @@
 
         <div class="matrix-group">
           <p class="matrix-group-label">cursor-trail</p>
-          <figure class="gesture-arena" data-show-code>
+          <figure class="gesture-arena" data-show-code="auto">
             <div class="gesture-stage trail-stage" data-kui="cursor-trail images:'.trail-src' spacing:60px">
               <div>
                 <h3 class="big-word">Move across</h3>
@@ -1064,19 +1040,18 @@
                 </div>
               </div>
             </div>
-            <figcaption>data-kui="cursor-trail"</figcaption>
           </figure>
         </div>
 
         <div class="matrix-group">
           <p class="matrix-group-label">Curved label · cursor-follow over:</p>
           <div class="matrix-group-controls">
-            <button type="button" class="motion-pause" id="curve-pause" aria-pressed="false"><svg viewBox="0 0 12 12" aria-hidden="true"><rect x="2" y="1" width="3" height="10" rx="1" /><rect x="7" y="1" width="3" height="10" rx="1" /></svg><span>Pause</span></button>
+            <button type="button" class="motion-pause" id="curve-pause"></button>
             <button type="button" class="kui-show-code-toggle" data-show-code-target="curve-stage">Show code</button>
           </div>
           <figure class="gesture-arena">
             <div class="gesture-stage curve-stage" id="curve-stage" data-kui="cursor-follow over:.curve-badge snap:center dot-class:curve-cursor">
-              PORT<span class="curve-badge"><svg class="curve-loop" viewBox="0 0 120 120" role="img" aria-label="See more" data-kui="tween rotate:360 12s ease:linear repeat:infinite"><defs><path id="curve-circle" d="M60 10 A50 50 0 1 1 60 110 A50 50 0 1 1 60 10" /></defs><text><textPath href="#curve-circle">SEE MORE · SEE MORE · SEE MORE · SEE MORE · SEE MORE ·</textPath></text></svg><span class="curve-photo" data-kui-cursor-content hidden><img src="./assets/futurism/gold-white-face.jpg" alt="" /></span></span>RAITS
+              PORT<span class="curve-badge" data-kui="pause-scope pause:#curve-pause"><svg class="curve-loop" viewBox="0 0 120 120" role="img" aria-label="See more" data-kui="tween rotate:360 12s ease:linear repeat:infinite"><defs><path id="curve-circle" d="M60 10 A50 50 0 1 1 60 110 A50 50 0 1 1 60 10" /></defs><text><textPath href="#curve-circle">SEE MORE · SEE MORE · SEE MORE · SEE MORE · SEE MORE ·</textPath></text></svg><span class="curve-photo" data-kui-cursor-content hidden><img src="./assets/futurism/gold-white-face.jpg" alt="" /></span></span>RAITS
             </div>
             <figcaption>Hover the ring.</figcaption>
           </figure>
@@ -1085,20 +1060,18 @@
         <div class="matrix-group">
           <p class="matrix-group-label">search-expand &amp; press-depth</p>
           <div class="gesture-grid">
-            <figure class="gesture-arena" data-show-code>
+            <figure class="gesture-arena" data-show-code="auto">
               <div class="gesture-stage">
                 <label class="search-box" data-kui="search-expand width:240px">
                   <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="M16.5 16.5 21 21" /></svg>
                   <input data-kui-search-field type="search" placeholder="Search…" aria-label="Search" />
                 </label>
               </div>
-              <figcaption>data-kui="search-expand"</figcaption>
             </figure>
-            <figure class="gesture-arena" data-show-code>
+            <figure class="gesture-arena" data-show-code="auto">
               <div class="gesture-stage" style="padding-block: 2rem;">
                 <button type="button" class="depth-btn" data-kui="press-depth scale:0.9 depth:6px"><img src="./assets/futurism/sunny-visor.jpg" alt="Press and hold: a model in a golden dome-shaped reflective visor" draggable="false" /></button>
               </div>
-              <figcaption>data-kui="press-depth"</figcaption>
             </figure>
           </div>
         </div>
@@ -1112,12 +1085,12 @@
 
         <div class="matrix-group">
           <p class="matrix-group-label">card-flip-y · cube-rotate · book-page-turn · fold-panel</p>
-          <div class="matrix-group-controls">
-            <button type="button" class="is-active" data-flip="card-flip-y 1200ms on:enter">card-flip-y</button>
-            <button type="button" data-flip="cube-rotate 1200ms on:enter">cube-rotate</button>
-            <button type="button" data-flip="book-page-turn 1200ms on:enter">book-page-turn</button>
-            <button type="button" data-flip="fold-panel 1200ms on:enter">fold-panel</button>
-            <button type="button" class="motion-pause" id="cube-pause" aria-pressed="false"><svg viewBox="0 0 12 12" aria-hidden="true"><rect x="2" y="1" width="3" height="10" rx="1" /><rect x="7" y="1" width="3" height="10" rx="1" /></svg><span>Pause cube</span></button>
+          <div class="matrix-group-controls" data-kui="switcher stage:#flip-stage print:#flip-line">
+            <button type="button" value="card-flip-y 1200ms on:enter">card-flip-y</button>
+            <button type="button" value="cube-rotate 1200ms on:enter repeat:2 yoyo:true repeat-delay:450ms">cube-rotate</button>
+            <button type="button" value="book-page-turn 1200ms on:enter repeat:2 yoyo:true repeat-delay:450ms">book-page-turn</button>
+            <button type="button" value="fold-panel 1200ms on:enter">fold-panel</button>
+            <button type="button" class="motion-pause" id="cube-pause"></button>
           </div>
           <div class="three-grid">
             <figure class="gesture-arena" data-show-code>
@@ -1127,14 +1100,14 @@
               <figcaption class="switch-line"><span id="flip-line"></span></figcaption>
             </figure>
             <figure class="gesture-arena" data-show-code>
-              <div class="gesture-stage three-stage">
+              <div class="gesture-stage three-stage" data-kui="pause-scope pause:#cube-pause">
                 <div class="three-cube" id="three-cube" data-kui="cube-rotate parts:cube tumble:true 8s ease:linear repeat:infinite" role="img" aria-label="A cube of six portraits, tumbling">
-                  <div style="background-image:url(./assets/silver-glitter.jpg)"></div>
-                  <div style="background-image:url(./assets/futurism/asian-red-visor.jpg)"></div>
-                  <div style="background-image:url(./assets/futurism/sunny-visor.jpg)"></div>
-                  <div style="background-image:url(./assets/pink-mc.jpg)"></div>
-                  <div style="background-image:url(./assets/white-shades.jpg)"></div>
-                  <div style="background-image:url(./assets/futurism/black-futurism.jpg)"></div>
+                  <img src="./assets/silver-glitter.jpg" alt="" />
+                  <img src="./assets/futurism/asian-red-visor.jpg" alt="" />
+                  <img src="./assets/futurism/sunny-visor.jpg" alt="" />
+                  <img src="./assets/pink-mc.jpg" alt="" />
+                  <img src="./assets/white-shades.jpg" alt="" />
+                  <img src="./assets/futurism/black-futurism.jpg" alt="" />
                 </div>
               </div>
               <figcaption class="switch-line">data-kui="cube-rotate parts:cube tumble:true"</figcaption>
@@ -1152,19 +1125,17 @@
         <div class="matrix-group">
           <p class="matrix-group-label">before-after-wipe &amp; lightbox-open</p>
           <div class="matrix-group-controls">
-            <button type="button" id="media-replay">Replay both</button>
+            <button type="button" data-kui="switcher stage:.media-replay">Replay both</button>
           </div>
           <div class="demo-grid is-duo">
-            <figure class="demo-card" data-show-code>
+            <figure class="demo-card" data-show-code="auto">
               <div class="wipe-stack">
                 <img src="./assets/futurism/goldface.jpg" alt="Abstract beauty portrait of a face rendered in liquid gold silk, fabric swirled around the head" loading="lazy" />
                 <img class="media-replay" src="./assets/futurism/gold-white-face.jpg" alt="Beauty portrait of a matte white face with molten liquid gold dripping over the eyes and mouth, bold red lips" data-kui="before-after-wipe 1400ms on:enter" />
               </div>
-              <figcaption>data-kui="before-after-wipe 1400ms"</figcaption>
             </figure>
-            <figure class="demo-card" data-show-code>
+            <figure class="demo-card" data-show-code="auto">
               <img class="media-replay" src="./assets/futurism/asian-white-visor.jpg" alt="Face under a white visor and helmet with a pink glow, white hair and a quilted high collar" data-kui="lightbox-open 900ms on:enter" />
-              <figcaption>data-kui="lightbox-open 900ms"</figcaption>
             </figure>
           </div>
         </div>
@@ -1184,21 +1155,21 @@
           </div>
           <div class="join-card">
             <div class="join-pic"><img src="./assets/futurism/albino-rings.jpg" alt="Close-up portrait of a model with pale features and metallic wire choker rings, wearing reflective black visor sunglasses" loading="lazy" /></div>
-            <form class="join-form" id="join-form" novalidate>
+            <form class="join-form" id="join-form">
               <div class="join-row">
-                <div class="join-field" data-kui="validate-shake on:manual">
+                <div class="join-field" data-kui="validate-shake on:invalid via:#join-name">
                   <input class="join-input" id="join-name" type="text" autocomplete="name" placeholder=" " required data-kui="label-float" />
                   <label for="join-name">Name</label>
                 </div>
-                <div class="join-field" data-kui="validate-shake on:manual">
-                  <div class="join-ring" id="join-ring" data-kui="focus-ring-grow">
+                <div class="join-field" data-kui="validate-shake on:invalid via:#join-email">
+                  <div class="join-ring" id="join-ring" data-kui="focus-ring-grow on:focus/blur via:#join-email">
                     <input class="join-input" id="join-email" type="email" autocomplete="email" placeholder="Email" aria-label="Email" required data-kui="input-underline-grow" />
                     <span class="kui-underline"></span>
-                    <svg class="join-tick" viewBox="0 0 24 24" aria-hidden="true"><path id="join-email-tick" d="M5 13 L10 18 L19 7" data-kui="validate-check on:manual" /></svg>
+                    <svg class="join-tick" viewBox="0 0 24 24" aria-hidden="true"><path id="join-email-tick" d="M5 13 L10 18 L19 7" data-kui="validate-check on:valid via:#join-email" /></svg>
                   </div>
                 </div>
               </div>
-              <div class="join-field" data-kui="validate-shake on:manual">
+              <div class="join-field" data-kui="validate-shake on:invalid via:#join-password">
                 <input class="join-input" id="join-password" type="password" autocomplete="new-password" placeholder=" " required minlength="8" data-kui="label-float, strength-meter" />
                 <label for="join-password">Password</label>
                 <div class="kui-meter" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
@@ -1218,10 +1189,10 @@
                 </div>
               </div>
               <label class="join-line"><input type="checkbox" data-kui="toggle-morph" /><span class="kui-track"><span class="kui-thumb"></span></span>Send me new collections</label>
-              <div class="join-terms" data-kui="validate-shake on:manual">
+              <div data-kui="validate-shake on:invalid via:#join-terms">
                 <label class="join-line"><input id="join-terms" type="checkbox" required data-kui="checkbox-draw" /><svg class="join-box" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12 L10 17 L19 7" /></svg>I accept the terms</label>
               </div>
-              <button type="submit" class="btn btn-primary join-submit" data-kui="submit-to-spinner-to-check">
+              <button type="submit" class="btn btn-primary join-submit" data-kui="submit-to-spinner-to-check start:submit">
                 <span class="kui-stage-idle">Create account</span>
                 <span class="kui-stage-loading"><span class="kui-spinner"></span>Sending</span>
                 <span class="kui-stage-done"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 13 L10 19 L20 7" /></svg>Done</span>
@@ -1237,21 +1208,20 @@
           <h2 data-kui="fade-up on:enter">Motion paths</h2>
         </div>
 
-        <div class="matrix-group" id="path-group">
+        <div class="matrix-group" id="path-group" data-kui="pause-scope pause:#path-pause">
           <p class="matrix-group-label">path-arc · path-wave · path-loop · path-swoop · motion-path</p>
-          <div class="matrix-group-controls">
-            <button type="button" class="is-active" data-path="path-arc viewbox:'0 -60 160 70' anchor:center 2400ms yoyo:true repeat:infinite">path-arc</button>
-            <button type="button" data-path="path-wave viewbox:'0 -30 150 60' anchor:center 2400ms yoyo:true repeat:infinite">path-wave</button>
-            <button type="button" data-path="path-loop viewbox:'-5 -60 120 120' anchor:center 3600ms repeat:infinite">path-loop</button>
-            <button type="button" data-path="path-swoop viewbox:'-125 -5 130 80' anchor:center 1800ms yoyo:true repeat:infinite">path-swoop</button>
-            <button type="button" data-path="motion-path path:'M 0 50 C 40 0 80 0 120 50 C 160 100 200 100 240 50 C 200 0 160 0 120 50 C 80 100 40 100 0 50' viewbox:'-5 0 250 100' anchor:center 5s ease:linear repeat:infinite">motion-path</button>
-            <button type="button" class="motion-pause" id="path-pause" aria-pressed="false"><svg viewBox="0 0 12 12" aria-hidden="true"><rect x="2" y="1" width="3" height="10" rx="1" /><rect x="7" y="1" width="3" height="10" rx="1" /></svg><span>Pause path</span></button>
+          <div class="matrix-group-controls" data-kui="switcher stage:#path-rider print:#path-line">
+            <button type="button" value="path-arc guide:true viewbox:'0 -60 160 70' anchor:center 2400ms yoyo:true repeat:infinite">path-arc</button>
+            <button type="button" value="path-wave guide:true viewbox:'0 -30 150 60' anchor:center 2400ms yoyo:true repeat:infinite">path-wave</button>
+            <button type="button" value="path-loop guide:true viewbox:'-5 -60 120 120' anchor:center 3600ms repeat:infinite">path-loop</button>
+            <button type="button" value="path-swoop guide:true viewbox:'-125 -5 130 80' anchor:center 1800ms yoyo:true repeat:infinite">path-swoop</button>
+            <button type="button" value="motion-path guide:true path:'M 0 50 C 40 0 80 0 120 50 C 160 100 200 100 240 50 C 200 0 160 0 120 50 C 80 100 40 100 0 50' viewbox:'-5 0 250 100' anchor:center 5s ease:linear repeat:infinite">motion-path</button>
+            <button type="button" class="motion-pause" id="path-pause"></button>
             <button type="button" class="kui-show-code-toggle" data-show-code-target="path-group">Show code</button>
           </div>
           <figure class="gesture-arena is-flush">
             <div class="gesture-stage path-stage">
-              <svg class="path-route" id="path-route" viewBox="0 -60 160 70" aria-hidden="true"><path d="M 0 0 C 40 -70 120 -70 160 0" /></svg>
-              <img class="path-rider" id="path-rider" src="./assets/futurism/gold-helmet.jpg" alt="Portrait in a mirrored gold visor helmet and a gold chain collar" data-kui="path-arc viewbox:'0 -60 160 70' anchor:center 2400ms yoyo:true repeat:infinite" />
+              <img class="path-rider" id="path-rider" src="./assets/futurism/gold-helmet.jpg" alt="Portrait in a mirrored gold visor helmet and a gold chain collar" data-kui="path-arc guide:true viewbox:'0 -60 160 70' anchor:center 2400ms yoyo:true repeat:infinite" />
             </div>
             <figcaption class="switch-line" id="path-line"></figcaption>
           </figure>
@@ -1341,23 +1311,25 @@
         <div class="matrix-group" id="page-group">
           <p class="matrix-group-label">page-fade · page-slide · curtain-wipe</p>
           <div class="matrix-group-controls">
-            <button type="button" class="is-active" data-page="page-fade 800ms on:enter">page-fade</button>
-            <button type="button" data-page="page-slide 800ms on:enter">page-slide</button>
-            <button type="button" data-page="curtain-wipe 900ms on:enter">curtain-wipe</button>
+            <div style="display: contents" data-kui="curtain 0ms controls:#mini-page attribute:data-scene value:next values:'one two three' scenes:.mini-scene, switcher stage:#mini-page print:#page-line">
+              <button type="button" value="page-fade 800ms on:enter">page-fade</button>
+              <button type="button" value="page-slide 800ms on:enter">page-slide</button>
+              <button type="button" value="curtain-wipe 900ms on:enter">curtain-wipe</button>
+            </div>
             <button type="button" class="kui-show-code-toggle" data-show-code-target="page-group">Show code</button>
           </div>
           <figure class="gesture-arena is-flush">
             <div class="gesture-stage mini-stage">
               <div class="mini-page" id="mini-page" data-scene="one" data-kui="page-fade 800ms on:enter">
-                <article class="mini-scene scene-one">
+                <article class="mini-scene">
                   <img src="./assets/futurism/asian-white-visor.jpg" alt="Face under a white visor and helmet with a pink glow, white hair and a quilted high collar" loading="lazy" />
                   <h3>White visor</h3>
                 </article>
-                <article class="mini-scene scene-two">
+                <article class="mini-scene" hidden>
                   <img src="./assets/futurism/red-fashion.jpg" alt="Face under a glossy crimson visor helmet with ringed earrings and a lip spike" loading="lazy" />
                   <h3>Crimson visor</h3>
                 </article>
-                <article class="mini-scene scene-three">
+                <article class="mini-scene" hidden>
                   <img src="./assets/futurism/futuristic_visor_hud.jpg" alt="Astronaut helmet with a glowing cyan HUD visor against warm night lights" loading="lazy" />
                   <h3>Cyan HUD</h3>
                 </article>
@@ -1392,13 +1364,13 @@
         </div>
       </section>
 
-      <!-- PROGRAMMATIC API -->
+      <!-- REPLAY -->
       <section data-od-id="programmatic">
         <div class="section-head">
-          <h2 data-kui="fade-up on:enter">Programmatic API</h2>
+          <h2 data-kui="fade-up on:enter">Replay the shuffle cards</h2>
         </div>
         <div class="matrix-group-controls">
-          <button type="button" id="replay">anim.play('#shuffle-grid .demo-card', 'pop-in', { stagger: 60 })</button>
+          <button type="button" id="replay">Replay cards</button>
         </div>
       </section>
 
@@ -1422,16 +1394,6 @@
             e.preventDefault()
             handler(e)
           }
-        })
-      }
-
-      // flip-container primitives are driven by a MutationObserver watching childList/subtree
-      // changes and the `hidden` attribute — a bare class toggle on the container or a child is
-      // invisible to it, so any move that's "same elements, new layout" needs an explicit
-      // re-append to register as a childList mutation the observer will actually see.
-      function touchMutation(container) {
-        Array.prototype.slice.call(container.children).forEach(function (child) {
-          container.appendChild(child)
         })
       }
 
@@ -1487,13 +1449,12 @@
         })
       })
 
-      // grid-to-list — toggle layout, then touch the DOM so the FLIP observer notices the resize
+      // grid-to-list — toggle the layout class watched by FLIP
       var listGrid = document.querySelector('#list-grid')
       var listToggle = document.querySelector('#list-toggle')
       listToggle.addEventListener('click', function () {
         var isList = listGrid.classList.toggle('is-list')
         listToggle.textContent = isList ? 'Switch to grid' : 'Switch to list'
-        touchMutation(listGrid)
       })
 
       // masonry-reflow — filter by tone, classic vs futuristic (native `hidden` trigger, real
@@ -1519,7 +1480,6 @@
             if (other !== card) other.classList.remove('is-expanded')
           })
           card.classList.toggle('is-expanded')
-          touchMutation(modalGrid)
         })
       })
 
@@ -1554,11 +1514,6 @@
         })
       })
 
-      // Programmatic API — replay a declarative entrance effect through the JS registry
-      document.querySelector('#replay').addEventListener('click', function () {
-        window.__kui.play('#shuffle-grid .demo-card', 'pop-in', { duration: 500, stagger: 60 })
-      })
-
       // flip-reorder leave: — the app marks a row, the library fades it, the app removes it
       var leaveList = document.querySelector('#leave-list')
       var leaveRestore = document.querySelector('#leave-restore')
@@ -1582,106 +1537,11 @@
         })
       })
 
-      // One 3D picture, four effects. A new value reinstalls through `observe: true`; the same
-      // value does nothing there, so a second press of a button resets and plays it again.
-      function replay(el) {
-        window.__kui.reset(el)
-        // Reading the style lets the browser drop the old animation. Without it the new one
-        // joins it, and a resting effect stays on its last frame.
-        getComputedStyle(el).animationName
-        window.__kui.process(el)
-      }
-      var flipStage = document.querySelector('#flip-stage')
-      var flipLine = document.querySelector('#flip-line')
-      var flipButtons = document.querySelectorAll('[data-flip]')
-      // The switch lines are filled here, not in the markup: Show code prints the authored page, and
-      // a line written there would still name the first effect after a button had changed it.
-      flipLine.textContent = 'data-kui="' + flipStage.getAttribute('data-kui') + '"'
-      // cube-rotate rests side-on and book-page-turn rests mirrored, so the page plays them back.
-      var flipReturn = 0
-      flipStage.addEventListener('animationend', function (event) {
-        if (event.target !== flipStage || !/^kui-(cube-rotate|book-page-turn)$/.test(event.animationName)) return
-        var motion = flipStage.getAnimations().filter(function (animation) {
-          return animation.animationName === event.animationName && animation.playbackRate > 0
-        })[0]
-        if (!motion) return
-        flipReturn = window.setTimeout(function () {
-          if (motion.playState === 'finished') motion.reverse()
-        }, 450)
-      })
-      flipButtons.forEach(function (button) {
-        button.addEventListener('click', function () {
-          window.clearTimeout(flipReturn)
-          if (flipStage.getAttribute('data-kui') === button.dataset.flip) replay(flipStage)
-          else flipStage.setAttribute('data-kui', button.dataset.flip)
-          flipLine.textContent = 'data-kui="' + button.dataset.flip + '"'
-          flipButtons.forEach(function (other) { other.classList.toggle('is-active', other === button) })
-        })
-      })
-
-      // before-after-wipe and lightbox-open are one-shots, so they get a replay button
-      document.querySelector('#media-replay').addEventListener('click', function () {
-        document.querySelectorAll('.media-replay').forEach(replay)
-      })
-
-      // The tumbling cube and the curved label run for ever, so each gets a pause button
-      function wirePause(button, selector, label) {
-        button.addEventListener('click', function () {
-          var paused = button.getAttribute('aria-pressed') !== 'true'
-          button.setAttribute('aria-pressed', String(paused))
-          button.querySelector('span').textContent = (paused ? 'Play' : 'Pause') + label
-          var motion = window.__kui.control(selector)
-          if (paused) motion.pause()
-          else motion.play()
-        })
-      }
-      wirePause(document.querySelector('#cube-pause'), '#three-cube', ' cube')
-      wirePause(document.querySelector('#curve-pause'), '.curve-loop', '')
-
-      // Forms. The library plays the effects; which field is wrong is the app's to say.
       var joinForm = document.querySelector('#join-form')
       var joinSubmit = joinForm.querySelector('.join-submit')
-      var joinEmail = document.querySelector('#join-email')
-      var joinTick = document.querySelector('#join-email-tick')
       var joinFittings = document.querySelector('#join-fittings')
       var joinFittingsOut = document.querySelector('#join-fittings-out')
-      var tickShown = false
-      function syncEmailTick() {
-        var valid = joinEmail.value !== '' && joinEmail.validity.valid
-        if (valid === tickShown) return
-        tickShown = valid
-        replay(joinTick)
-        if (valid) window.__kui.play(joinTick, 'validate-check')
-      }
-      function wrongMark(input) {
-        return input.closest('.join-field, .join-terms')
-      }
-      joinEmail.addEventListener('input', syncEmailTick)
-      // focus-ring-grow holds its ring after blur, so the page takes it down.
-      var joinRing = document.querySelector('#join-ring')
-      joinEmail.addEventListener('blur', function () { replay(joinRing) })
       joinFittings.addEventListener('input', function () { joinFittingsOut.textContent = joinFittings.value })
-      joinForm.addEventListener('input', function (event) {
-        var mark = wrongMark(event.target)
-        if (mark && event.target.validity.valid) mark.removeAttribute('data-join-invalid')
-      })
-      joinForm.addEventListener('change', function (event) {
-        var mark = wrongMark(event.target)
-        if (mark && event.target.validity.valid) mark.removeAttribute('data-join-invalid')
-      })
-      // Capture, so a form with a wrong field never reaches the button's own spinner listener.
-      joinForm.addEventListener('click', function (event) {
-        if (!event.target.closest('.join-submit') || joinForm.checkValidity()) return
-        event.preventDefault()
-        event.stopPropagation()
-        var wrong = joinForm.querySelectorAll('input:invalid')
-        wrong.forEach(function (input) {
-          var mark = wrongMark(input)
-          mark.setAttribute('data-join-invalid', '')
-          window.__kui.play(mark, 'validate-shake')
-        })
-        wrong[0].focus({ preventScroll: true })
-      }, true)
       joinForm.addEventListener('submit', function (event) {
         // It never leaves the page. The form empties once the button has shown its tick.
         event.preventDefault()
@@ -1694,36 +1554,6 @@
           })
         }, 2900)
       })
-
-      // One picture, five paths. Same value twice replays; a new value reinstalls.
-      var pathRider = document.querySelector('#path-rider')
-      var pathRoute = document.querySelector('#path-route')
-      var pathLine = document.querySelector('#path-line')
-      var pathPause = document.querySelector('#path-pause')
-      var pathButtons = document.querySelectorAll('[data-path]')
-      pathLine.textContent = 'data-kui="' + pathRider.getAttribute('data-kui') + '"'
-      var pathRoutes = {
-        'path-arc': 'M 0 0 C 40 -70 120 -70 160 0',
-        'path-wave': 'M 0 0 C 45 -45 105 45 150 0',
-        'path-loop': 'M 0 0 C 0 -70 110 -70 110 0 C 110 70 0 70 0 0',
-        'path-swoop': 'M -120 70 C -70 70 -25 25 0 0',
-        'motion-path': 'M 0 50 C 40 0 80 0 120 50 C 160 100 200 100 240 50 C 200 0 160 0 120 50 C 80 100 40 100 0 50',
-      }
-      pathButtons.forEach(function (button) {
-        button.addEventListener('click', function () {
-          var value = button.dataset.path
-          if (pathRider.getAttribute('data-kui') === value) replay(pathRider)
-          else pathRider.setAttribute('data-kui', value)
-          pathRoute.setAttribute('viewBox', value.match(/viewbox:'([^']+)'/)[1])
-          pathRoute.firstElementChild.setAttribute('d', pathRoutes[button.textContent])
-          pathLine.textContent = 'data-kui="' + value + '"'
-          pathButtons.forEach(function (other) { other.classList.toggle('is-active', other === button) })
-          // A freshly installed path is running, so the pause button goes back to saying so.
-          pathPause.setAttribute('aria-pressed', 'false')
-          pathPause.querySelector('span').textContent = 'Pause path'
-        })
-      })
-      wirePause(pathPause, '#path-rider', ' path')
 
       // Menus. The library animates the panel; open, close and focus stay with the page, so each
       // one stays inside its stage and nothing here holds the keyboard.
@@ -1760,23 +1590,6 @@
       })
       document.addEventListener('keydown', function (event) {
         if (event.key === 'Escape' && openMenuButton) closeMenu(true)
-      })
-
-      // Mini page: each press goes to the next page and plays the arrival on it.
-      var miniPage = document.querySelector('#mini-page')
-      var pageLine = document.querySelector('#page-line')
-      var pageButtons = document.querySelectorAll('[data-page]')
-      pageLine.textContent = 'data-kui="' + miniPage.getAttribute('data-kui') + '"'
-      var miniScenes = ['one', 'two', 'three']
-      pageButtons.forEach(function (button) {
-        button.addEventListener('click', function () {
-          var at = miniScenes.indexOf(miniPage.getAttribute('data-scene'))
-          miniPage.setAttribute('data-scene', miniScenes[(at + 1) % miniScenes.length])
-          if (miniPage.getAttribute('data-kui') === button.dataset.page) replay(miniPage)
-          else miniPage.setAttribute('data-kui', button.dataset.page)
-          pageLine.textContent = 'data-kui="' + button.dataset.page + '"'
-          pageButtons.forEach(function (other) { other.classList.toggle('is-active', other === button) })
-        })
       })
 
       // view-swap flips the stage's data-scene itself; this only keeps the button's words true.

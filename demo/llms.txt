@@ -1,0 +1,9 @@
+# kUInetic
+
+> kUInetic is a declarative web animation library that adds effects through HTML attributes.
+
+## Docs
+
+- [Getting Started](/docs/getting-started.md)
+- [Effect Catalog](/docs/catalog.md)
+- [Full documentation](/llms-full.txt)

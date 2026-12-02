@@ -1,6 +1,7 @@
-import { CHANNEL, SUBTREE_CHANNEL } from '../../core/types.js'
+import { CHANNEL, SUBTREE_CHANNEL, inertInstance } from '../../core/types.js'
 import type { EffectParams, EffectVariant, ParameterSchema, Preset, Primitive } from '../../core/types.js'
 import type { PrepareContext } from '../../core/effect-context.js'
+import { watchElementSize } from '../../core/element-size.js'
 import { continuousSetup, deferPrepare } from '../../core/instances.js'
 import type { SetupResult } from '../../core/instances.js'
 import type { Registry } from '../../core/registry.js'
@@ -14,6 +15,7 @@ import {
 import type { AutoplayMode } from './background-media.js'
 import {
   applySlatTimingVars,
+  bindContentVideo,
   installSlatStage,
   slatAngleDegrees,
   slatAssembleFinishMs,
@@ -25,8 +27,8 @@ import { LINE_BOIL_PRIMITIVE } from './line-boil.js'
 /**
  * Media and image effects (catalog section G).
  *
- * Seventeen names are pure CSS — wipes, masks, ken-burns, filters, parallax, lightbox. Two need
- * JS, and for the same reason: they own DOM the author did not write. `slat-assemble` builds a
+ * Wipes, masks, Ken Burns, filters, parallax, and lightbox animate through CSS. Framed parallax
+ * measures the image at setup and on resize. `slat-assemble` builds a
  * synthetic slat tree at activation, the same `text-shared.ts` decomposition `text.ts` uses for
  * `split-text`; `background-media` creates the `<img>`/`<video>` that *is* the effect. Both keep
  * their DOM surgery in a sibling module (`media-shared.ts`, `background-media.ts`) and leave this
@@ -37,6 +39,31 @@ const geometry = {
   distance: { type: 'length', default: '24px', cssProperty: '--kui-distance' },
   scale: { type: 'number', default: '1.12', cssProperty: '--kui-to-scale' },
 } as const
+
+function prepareParallaxOverscan(el: Element, params: EffectParams, ctx: PrepareContext) {
+  const instance = { ...inertInstance(), setupOnly: true as const }
+  const parent = el.parentElement
+  if (ctx.reducedMotion || el.tagName !== 'IMG' || !parent || parent.children.length !== 1) return instance
+  if (ctx.win.getComputedStyle(parent).overflowY !== 'clip') return instance
+  const img = el as HTMLImageElement
+  const position = ctx.win.getComputedStyle(img).position
+  if (position === 'absolute' || position === 'fixed') return instance
+
+  // Scale the paint box around its center, keeping the image's layout box as the view subject.
+  const sync = (): void => {
+    const height = img.offsetHeight
+    if (!height) return
+    const distance = ctx.win.getComputedStyle(img).getPropertyValue('--kui-distance').trim() || params.text('distance')
+    const length = distance.replace(/(^|[\s(,*/])([+-]?(?:\d+(?:\.\d+)?|\.\d+))%/g,
+      (_, prefix: string, percent: string) => `${prefix}${Number(percent) * height / 100}px`)
+    const slack = `max(${length}, calc(-1 * (${length})))`
+    ctx.style.set('scale', length === '0' ? 'none' : `calc(1 + 2 * tan(atan2(${slack}, ${height}px)))`)
+  }
+  sync()
+  const watch = watchElementSize(ctx.win, sync)
+  watch.observe(img)
+  return { ...instance, destroy: watch.disconnect }
+}
 
 // --- CSS-tier: wipes, masks, ken-burns, filters, parallax, lightbox ---
 
@@ -129,22 +156,17 @@ export const MEDIA_CSS_PRIMITIVES: Primitive[] = [
   // every sample read the same permanently-zeroed `--kui-distance`: not a paused animation, a
   // zeroed one. `timeline:view`/`timeline:scroll` usage is unaffected either way, since a native
   // timeline resolves to the `'native-timeline'` gate before activation is even consulted.
-  // `geometry.distance` only: `kui-image-parallax-frame` never reads `--kui-to-scale` and this
-  // primitive doesn't declare `CHANNEL.scale` — same dead-parameter shape as `media-blur-up` above.
-  cssPrimitive('media-parallax-frame', [CHANNEL.translate], {
-    parameters: { distance: geometry.distance },
-    timelines: ['view', 'scroll'],
-    activations: ['manual'],
-    reducedMotion: 'disable',
-  }),
-  // Its own `scale` parameter, not `geometry`: `kui-lightbox-open` opens from a fixed 0.92, never
-  // reading `--kui-to-scale` (or any `distance`, since this primitive doesn't animate position at
-  // all) — the whole shared object was dead weight here. Unlike `media-blur-up`/
-  // `media-parallax-frame`, this primitive *does* declare `CHANNEL.scale`, so the fix is to wire
-  // the keyframe up to a real parameter rather than remove the promise: `--kui-from-scale`, the
-  // same name and "starts at this scale, animates to 1" meaning `scale`/`scale-move`
-  // (`catalog/core.ts`) already use, so `lightbox-open scale:0.8` now does what it looks like it
-  // should. See `kui-lightbox-open` in `media.css`.
+  // The keyframes translate by `distance`. Setup owns scale for overscan on eligible images.
+  {
+    ...cssPrimitive('media-parallax-frame', [CHANNEL.translate, CHANNEL.scale], {
+      parameters: { distance: geometry.distance },
+      timelines: ['view', 'scroll'],
+      activations: ['manual'],
+      reducedMotion: 'disable',
+    }),
+    variantFor: () => ({ prepare: prepareParallaxOverscan }),
+  },
+  // `kui-lightbox-open` reads `--kui-from-scale` to grow from the authored scale to 1.
   cssPrimitive('media-lightbox', [CHANNEL.opacity, CHANNEL.scale], {
     parameters: { scale: { type: 'number', default: '0.92', cssProperty: '--kui-from-scale' } },
   }),
@@ -512,6 +534,23 @@ export const MEDIA_JS_PRIMITIVES: Primitive[] = [
   IMAGE_FLIGHT_PRIMITIVE,
   LINE_BOIL_PRIMITIVE,
   {
+    id: 'video',
+    renderer: 'javascript',
+    channels: ['video-playback'],
+    parameters: {},
+    supportedTimelines: TIMELINE_AGNOSTIC,
+    supportedActivations: ['load'],
+    defaultActivation: 'load',
+    perfClass: 'paint',
+    reducedMotion: 'shorten',
+    prepare: withTimingContract('video', { because: 'visibility and activity control playback' },
+      deferPrepare((el: Element, _params: EffectParams, ctx: PrepareContext) => {
+        const playback = el.localName === 'video' ? bindContentVideo(el as HTMLVideoElement, ctx) : undefined
+        return continuousSetup(playback?.release ?? (() => {}))
+      }),
+    ),
+  },
+  {
     id: 'slat-assemble',
     renderer: 'javascript',
     // `position` for the `relative` it gives an unpositioned host, and the subtree because
@@ -597,6 +636,7 @@ export const MEDIA_JS_PRIMITIVES: Primitive[] = [
 ]
 
 export const MEDIA_JS_PRESETS: Preset[] = [
+  { name: 'video', primitive: 'video', phase: 'state' },
   { name: 'image-flight', primitive: 'image-flight' },
   { name: 'line-boil', primitive: 'line-boil' },
   { name: 'slat-assemble', primitive: 'slat-assemble', cloak: true },

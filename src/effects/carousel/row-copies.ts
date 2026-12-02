@@ -18,6 +18,26 @@ export function copySlideImage(image: HTMLImageElement): HTMLImageElement {
   return copy
 }
 
+export function repeatDirectImages(host: Element, originals: readonly Element[], sets: number, warn: PrepareContext['warn']): Element[] {
+  if (sets <= 1 || !originals.length) return []
+  if (originals.some(node => node.localName !== 'img' || !host.isSameNode(node.parentElement))) {
+    warn('carousel copies: supports direct images only; keeping the original set.')
+    return []
+  }
+  const copies = Array.from({ length: sets - 1 }, () => originals.map(original => {
+    const copy = copySlideImage(original as HTMLImageElement)
+    for (const name of ['src', 'srcset', 'sizes', 'width', 'height', 'loading', 'decoding', 'dir']) {
+      if (original.hasAttribute(name)) copy.setAttribute(name, original.getAttribute(name)!)
+    }
+    copy.draggable = false
+    copy.setAttribute('inert', '')
+    copy.setAttribute(RING_COPY_ATTR, '')
+    return copy
+  })).flat()
+  host.append(...copies)
+  return copies
+}
+
 /** Image sources can change without changing a fixed-size image's observed box. */
 export function watchCopySources(host: Element, ctx: PrepareContext, refresh: () => void) {
   const frame = frameScheduler(ctx.win, refresh)

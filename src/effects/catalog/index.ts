@@ -8,6 +8,7 @@ import { registerMaterials } from './materials.js'
 import { registerMedia } from './media.js'
 import { registerNumbers } from './numbers.js'
 import { registerPauseScope } from './pause-scope.js'
+import { registerSwitcher } from './switcher.js'
 import { registerText } from './text.js'
 import { registerTransforms } from './transforms.js'
 
@@ -36,5 +37,6 @@ export function registerCatalog(registry: Registry): Registry {
   registerTransforms(registry)
   registerMaterials(registry)
   registerPauseScope(registry)
+  registerSwitcher(registry)
   return registry
 }

@@ -79,6 +79,44 @@ it('loads one titled autoplay iframe and restores a replayable facade', () => {
   animator.destroy()
 })
 
+it('hidden YouTube restores its poster', () => {
+  const animator = build(`<div data-kui="flip-card">
+    <div class="kui-face-front">${fixture}<iframe class="kui-youtube-player"></iframe></div>
+    <div class="kui-face-back">${fixture}</div>
+  </div>`).start()
+  try {
+    const card = el()
+    const front = card.querySelector('.kui-face-front')!
+    const back = card.querySelector('.kui-face-back')!
+    const unrelated = front.querySelector('iframe')!
+    const button = card.querySelector<HTMLButtonElement>('.kui-flip-control')!
+    const frontPlay = front.querySelector('button')!
+    const backPlay = back.querySelector('button')!
+    const frontPoster = front.querySelector('img')!
+    const backPoster = back.querySelector('img')!
+
+    backPlay.click()
+    expect(back.querySelector('iframe')).toBeNull()
+    frontPlay.click()
+    expect(front.querySelectorAll('iframe')).toHaveLength(2)
+    button.click()
+    expect(front.querySelector('img')).toBe(frontPoster)
+    expect(front.querySelector('button')).toBe(frontPlay)
+    expect([...front.querySelectorAll('iframe')]).toEqual([unrelated])
+
+    backPlay.click()
+    expect(back.querySelector('iframe')).not.toBeNull()
+    animator.reset(card)
+    animator.process(card)
+    expect(card.querySelector('.kui-flip-control')!.getAttribute('aria-pressed')).toBe('false')
+    expect(back.hasAttribute('inert')).toBe(true)
+    expect(back.querySelector('iframe')).toBeNull()
+    expect(back.querySelector('img')).toBe(backPoster)
+  } finally {
+    animator.destroy()
+  }
+})
+
 it('rejects a missing or invalid ID without generating media', () => {
   for (const id of ['', ' id:short', " id:'x/../embed'"]) {
     const animator = build(`<div data-kui="youtube${id}"><span>Authored</span></div>`).start()

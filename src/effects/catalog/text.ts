@@ -565,6 +565,7 @@ function prepareTypewriter(el: Element, params: EffectParams, ctx: PrepareContex
   // is the only spelling that reaches here, the same "same-named parameter" fallback
   // `splitRevealFinishMs` already relies on.
   const run = createStepRunner(ctx.win, {
+    scope: el,
     delayMs: params.timing.delayMs ?? params.ms('delay', 0),
     stepMs,
     nextDelay: params.is('rhythm', 'natural')

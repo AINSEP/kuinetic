@@ -1,7 +1,7 @@
 import type { Capabilities } from './capabilities.js'
 import type { StyleLedger } from './owned-styles.js'
 import type { ScrollRoot, ScrollScheduler } from './scroll-scheduler.js'
-import type { Timeline } from './types.js'
+import type { Activation, Timeline } from './types.js'
 
 /**
  * What a JS-rendered primitive receives.
@@ -18,6 +18,10 @@ import type { Timeline } from './types.js'
 export interface PrepareContext {
   /** Resolved element-wide timeline; omitted by older embedding contexts means time. */
   timeline?: Timeline
+  /** Resolved activation gate for this effect. */
+  activation?: Activation
+  /** The authored host when this effect was installed through `target:`. */
+  targetHost?: Element
   doc: Document
   win: Window
   /** Shared frame source. One listener per scroll root, one rAF per dirtied frame. */
@@ -44,6 +48,8 @@ export interface PrepareContext {
   signal: AbortSignal
   /** Cancel this host through its animator, suppressing completion when geometry invalidates it. */
   cancel?(): void
+  /** Replace one stage declaration and replay it through the owning animator. */
+  replay?(stage: Element, declaration: string): void
   /**
    * Ledger for this element's inline style.
    *

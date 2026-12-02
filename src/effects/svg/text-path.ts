@@ -3,6 +3,7 @@ import { continuousSetup, deferPrepare } from '../../core/instances.js'
 import type { SetupResult } from '../../core/instances.js'
 import { effectDurationMs } from '../../core/js-params.js'
 import { createAttributeLedger } from '../../core/owned-styles.js'
+import { isPausedByScope, watchPauseScope } from '../../core/pause-scope.js'
 import type { EffectParams, Primitive } from '../../core/types.js'
 import { attributeChannel, SUBTREE_CHANNEL } from '../../core/types.js'
 import { timeScaleOf } from '../../core/time-scale.js'
@@ -15,6 +16,33 @@ import { trackProgress } from '../scroll-mechanics/tracker.js'
 const SVG_NS = 'http://www.w3.org/2000/svg'
 const MAX_CURVED_TEXT = 16_384
 let curveId = 0
+
+// Native offset animations share the SVG's clock, even when their pause scopes differ.
+const svgHolds = new WeakMap<SVGSVGElement, number>()
+
+function holdSvgClock(svg: SVGSVGElement): (() => void) | undefined {
+  const count = svgHolds.get(svg) ?? 0
+  if (!count && svg.animationsPaused()) return
+  if (!count) svg.pauseAnimations()
+  svgHolds.set(svg, count + 1)
+  return () => {
+    const held = svgHolds.get(svg)!
+    if (held > 1) { svgHolds.set(svg, held - 1); return }
+    svgHolds.delete(svg)
+    svg.unpauseAnimations()
+  }
+}
+
+function watchSvgClock(el: SVGTextPathElement, doc: Document): () => void {
+  const svg = el.ownerSVGElement
+  if (!svg || typeof svg.pauseAnimations !== 'function') return () => {}
+  let release = isPausedByScope(el) ? holdSvgClock(svg) : undefined
+  const unwatch = watchPauseScope(el, doc, paused => {
+    if (paused) release = holdSvgClock(svg)
+    else { release?.(); release = undefined }
+  })
+  return () => { unwatch(); release?.(); release = undefined }
+}
 
 function prepareTextPath(el: Element, params: EffectParams, ctx: PrepareContext): SetupResult {
   const curve = params.text('curve')
@@ -126,10 +154,12 @@ function timedTextPath(el: Element, params: EffectParams, ctx: PrepareContext,
   animation.setAttribute('repeatCount', params.is('loop') ? 'indefinite' : '1')
   let resolve!: () => void
   const finished = new Promise<void>(done => { resolve = done })
-  const finish = (): void => { write(1); animation.remove(); resolve() }
+  const unwatch = watchSvgClock(el as SVGTextPathElement, ctx.doc)
+  const finish = (): void => { write(1); animation.remove(); unwatch(); resolve() }
   const cleanup = (): void => {
     animation.removeEventListener('endEvent', finish)
     animation.remove()
+    unwatch()
     restore()
     resolve()
   }

@@ -80,6 +80,71 @@ it('loops only when requested and removes the owned animation on teardown', () =
   expect(reporter.messages).toEqual([])
 })
 
+it.each([false, true])('nested scopes hold shared SVG clock (initially paused: %s)', externallyPaused => {
+  animator = build(`
+    <button id="outer"></button><button id="inner"></button>
+    <svg data-kui="pause-scope paused:true pause:#outer">
+      <text><textPath id="first" data-kui="text-path loop:true">First</textPath></text>
+      <g data-kui="pause-scope pause:#inner"><text>
+        <textPath id="second" data-kui="text-path loop:true">Second</textPath>
+      </text></g>
+    </svg>
+  `)
+  let paused = externallyPaused
+  const pauseAnimations = vi.fn(() => { paused = true })
+  const unpauseAnimations = vi.fn(() => { paused = false })
+  Object.assign(document.querySelector('svg')!, { pauseAnimations, unpauseAnimations, animationsPaused: () => paused })
+  animator.start()
+  const outer = document.querySelector<HTMLButtonElement>('#outer')!
+  const inner = document.querySelector<HTMLButtonElement>('#inner')!
+  const second = document.querySelector('#second')!
+  const timer = second.querySelector('animate')
+  expect(timer).not.toBeNull()
+  expect(paused).toBe(true)
+  expect(pauseAnimations).toHaveBeenCalledTimes(externallyPaused ? 0 : 1)
+
+  inner.click()
+  outer.click()
+  expect(paused).toBe(true)
+  expect(unpauseAnimations).not.toHaveBeenCalled()
+  expect(second.querySelector('animate')).toBe(timer)
+  inner.click()
+  expect(paused).toBe(externallyPaused)
+  expect(unpauseAnimations).toHaveBeenCalledTimes(externallyPaused ? 0 : 1)
+  expect(begin).toHaveBeenCalledTimes(2)
+
+  inner.click()
+  animator.reset(second)
+  expect(paused).toBe(externallyPaused)
+  expect(unpauseAnimations).toHaveBeenCalledTimes(externallyPaused ? 0 : 2)
+})
+
+it('starts on a running SVG clock and follows subsequent pause-scope changes', () => {
+  animator = build(`
+    <button id="pause"></button>
+    <svg data-kui="pause-scope pause:#pause">
+      <text><textPath data-kui="text-path loop:true">Running</textPath></text>
+    </svg>
+  `)
+  const pauseAnimations = vi.fn()
+  const unpauseAnimations = vi.fn()
+  Object.assign(document.querySelector('svg')!, { pauseAnimations, unpauseAnimations, animationsPaused: () => false })
+  animator.start()
+  const node = document.querySelector('textPath')!
+  const timer = node.querySelector('animate')
+  const toggle = document.querySelector<HTMLButtonElement>('#pause')!
+  expect(timer).not.toBeNull()
+  expect(begin).toHaveBeenCalledOnce()
+  expect(pauseAnimations).not.toHaveBeenCalled()
+
+  toggle.click()
+  expect(pauseAnimations).toHaveBeenCalledOnce()
+  toggle.click()
+  expect(unpauseAnimations).toHaveBeenCalledOnce()
+  expect(node.querySelector('animate')).toBe(timer)
+  expect(begin).toHaveBeenCalledOnce()
+})
+
 it.each(['text-path from:0% to:100% timeline:scroll', 'text-path from:0% to:100% 8s loop:true'])('compiles the exact lab declaration without warnings: %s', source => {
   mount(source)
   expect(reporter.messages).toEqual([])

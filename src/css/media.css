@@ -76,6 +76,9 @@
   }
   @keyframes kui-grayscale-hover { from { filter: grayscale(1); } to { filter: grayscale(0); } }
   @keyframes kui-saturate-hover { from { filter: saturate(0.45); } to { filter: saturate(1.35); } }
+  .kui-media-frame { overflow: clip; }
+  .kui-media-frame > img { display: block; }
+
   @keyframes kui-image-parallax-frame {
     from { translate: 0 calc(var(--kui-gate-distance, var(--kui-distance, 24px)) * -1); }
     to { translate: 0 var(--kui-gate-distance, var(--kui-distance, 24px)); }

@@ -13,6 +13,41 @@ import type { Primitive } from '../../core/types.js'
  *  when the whole control is one `<svg>`, in document order regardless of how the list orders
  *  them (`querySelectorAll` always returns document order, not selector-declaration order). */
 const SVG_BAR_SELECTOR = 'line, rect, path, polyline, circle'
+const HAMBURGER = `[${ATTR.normalized}~="hamburger-to-x"]`
+const PLUS = `[${ATTR.normalized}~="plus-to-minus"]`
+const PLAY = `[${ATTR.normalized}~="play-to-pause"]`
+const ICON_BUTTON = `button:is(${HAMBURGER}, ${PLUS}, ${PLAY})`
+
+function isIconButton(el: Element): boolean {
+  return el.namespaceURI === 'http://www.w3.org/1999/xhtml' && el.matches(ICON_BUTTON)
+}
+
+function bindIconClick(el: Element, signal: AbortSignal): void {
+  if (!isIconButton(el)) return
+  const play = el.matches(PLAY)
+  const state = play ? 'aria-pressed' : 'aria-expanded'
+  const labels = play ? { off: 'Play', on: 'Pause' } : { off: 'Expand', on: 'Collapse' }
+  const changesLabel = play || el.matches(PLUS)
+  const panelId = el.getAttribute('aria-controls')?.trim()
+  const root = el.getRootNode() as Document | DocumentFragment
+  const panel = !play && panelId ? root.getElementById?.(panelId) : null
+  const buttonAttrs = createAttributeLedger(el)
+  const panelAttrs = panel ? createAttributeLedger(panel) : undefined
+
+  function update(on: boolean): void {
+    buttonAttrs.set(state, String(on))
+    if (changesLabel) buttonAttrs.set('aria-label', on ? labels.on : labels.off)
+    if (on) panelAttrs?.remove('hidden')
+    else panelAttrs?.set('hidden', '')
+  }
+
+  update(el.getAttribute(state) === 'true')
+  el.addEventListener('click', () => update(el.getAttribute(state) !== 'true'), { signal })
+  signal.addEventListener('abort', () => {
+    buttonAttrs.restore()
+    panelAttrs?.restore()
+  }, { once: true })
+}
 
 /**
  * Find a host's positional bars when it authored no `.kui-bar` of its own.
@@ -42,7 +77,7 @@ function findBars(el: Element): Element[] {
 
 /**
  * Wrap an icon-toggle-family `prepare` so a host with no `.kui-bar` children gets
- * `data-kui-part="bar"` on its positional bars.
+ * `data-kui-part="bar"` on its positional bars, and bind native buttons that opt into click state.
  *
  * Stamps eagerly, before calling `inner`: `stylesheetTimingPrepare` (the only `inner` this ever
  * wraps today) runs at install, not activation — only *its* inner mirroring is deferred — and the
@@ -52,8 +87,7 @@ function findBars(el: Element): Element[] {
  * cleanup one primitive over) — never on `reset()`/`destroy()` directly, since `PrepareContext`
  * hands `prepare` nothing else that fires on every teardown path.
  *
- * A host that already wrote its own `.kui-bar` markup is untouched: `findBars` never runs, so
- * nothing here can clash with class-based CSS an author is already relying on.
+ * A host that already wrote its own `.kui-bar` markup keeps those parts: `findBars` never runs.
  *
  * @param inner - The primitive's own `prepare`, unwrapped.
  * @returns A `prepare` of the same shape, with the part-stamping layered in.
@@ -69,10 +103,9 @@ export function withIconParts(inner: NonNullable<Primitive['prepare']>): NonNull
       marker.set('data-kui-icon-parts', 'dots')
       ctx.signal.addEventListener('abort', () => marker.restore(), { once: true })
     }
-    const hamburger = `[${ATTR.normalized}~="hamburger-to-x"]`
-    if (!dots && el.namespaceURI === 'http://www.w3.org/1999/xhtml' && !el.childElementCount && !el.textContent!.trim() &&
-      el.matches(`button:is(${hamburger}, [${ATTR.normalized}~="plus-to-minus"], [${ATTR.normalized}~="play-to-pause"])`)) {
-      const bars = Array.from({ length: el.matches(hamburger) ? 3 : 2 }, () => {
+    if (params.is('toggle', 'click')) bindIconClick(el, ctx.signal)
+    if (!dots && !el.childElementCount && !el.textContent!.trim() && isIconButton(el)) {
+      const bars = Array.from({ length: el.matches(HAMBURGER) ? 3 : 2 }, () => {
         const bar = ctx.doc.createElement('span')
         bar.className = 'kui-generated-icon-bar'
         bar.setAttribute(ATTR.part, 'bar')

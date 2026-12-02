@@ -113,9 +113,7 @@
   .logo-part-b { background: var(--fg); border-radius: 7px; }
   .logo-part-c { background: var(--muted); clip-path: polygon(50% 4%, 96% 96%, 4% 96%); }
 
-  /* ---------- icon toggles (section E) — real controls, not bare boxes: a menu disclosure, a
-     play/pause control, and an FAQ-style accordion trigger, each wired with the same
-     aria-expanded/aria-pressed attribute the effect itself keys its CSS transition off of. ---------- */
+  /* ---------- icon toggles (section E): menu disclosure, play/pause, and accordion ---------- */
   .toggle-stage { flex: 1 0 auto; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.85rem; padding: 1.5rem 1.25rem; min-height: 84px; text-align: center; }
   .mini-toggle {
     width: 2.5rem; height: 2.5rem; padding: 0; background: none; border: 1px solid var(--border);
@@ -188,7 +186,7 @@
         <div class="hero-media hero-media-icons">
           <div class="hero-icon-cell">
             <svg viewBox="0 0 48 48" fill="none" aria-hidden="true">
-              <path d="M8 26 L20 38 L40 10" pathLength="100" data-kui="checkmark-draw 500ms on:enter" />
+              <path d="M8 26 L20 38 L40 10" data-kui="checkmark-draw 500ms on:enter" />
             </svg>
             <span class="hero-icon-label">checkmark-draw</span>
           </div>
@@ -196,11 +194,10 @@
             <button
               type="button"
               class="hero-mini-toggle"
-              data-kui="hamburger-to-x"
+              data-kui="hamburger-to-x toggle:click"
               aria-haspopup="true"
               aria-expanded="false"
               aria-label="Toggle menu"
-              data-demo-toggle="hero-menu"
             ></button>
             <span class="hero-icon-label">hamburger-to-x — click</span>
           </div>
@@ -212,13 +209,12 @@
               <path
                 class="hero-morph-shape"
                 d="M20,4 L44,4 C54,4 60,10 60,20 L60,44 C60,54 54,60 44,60 L20,60 C10,60 4,54 4,44 L4,20 C4,10 10,4 20,4 Z"
-                data-kui="icon-morph 600ms to:#hero-morph-round"
-                tabindex="0"
+                data-kui="icon-morph 600ms on:hover to:#hero-morph-round"
                 role="img"
-                aria-label="Decorative shape, morphs on hover or focus"
+                aria-label="Decorative shape, morphs on hover, focus, or tap"
               />
             </svg>
-            <span class="hero-icon-label">icon-morph — hover</span>
+            <span class="hero-icon-label">icon-morph — hover or tap</span>
           </div>
           <div class="hero-icon-cell">
             <div class="hero-loading-track" aria-hidden="true"><div class="hero-loading-fill" data-kui="loading-bar 1200ms on:enter"></div></div>
@@ -236,59 +232,52 @@
         <div class="matrix-group">
           <p class="matrix-group-label">Draws — 7</p>
           <div class="demo-grid" data-kui="cascade:80ms">
-            <div class="demo-card" data-show-code>
+            <div class="demo-card" data-show-code="auto">
               <div class="draw-stage">
                 <svg viewBox="0 0 100 60" fill="none" aria-hidden="true">
-                  <path d="M6 42 C 22 6, 34 54, 50 30 S 78 6, 94 22" pathLength="100" data-kui="draw-stroke 1600ms on:enter" />
+                  <path d="M6 42 C 22 6, 34 54, 50 30 S 78 6, 94 22" data-kui="draw-stroke 1600ms on:enter" />
                 </svg>
               </div>
-              <p class="demo-card-caption">data-kui="draw-stroke 1600ms"</p>
             </div>
-            <div class="demo-card" data-show-code>
+            <div class="demo-card" data-show-code="auto">
               <div class="draw-stage">
                 <svg viewBox="0 0 100 40" fill="none" aria-hidden="true">
                   <path
                     d="M4 30 C 10 10, 18 10, 22 24 C 26 38, 30 12, 40 20 C 48 26, 46 40, 56 32 C 64 26, 70 14, 80 20 C 88 24, 84 36, 96 30"
-                    pathLength="100"
                     data-kui="draw-signature 2000ms on:enter"
                   />
                 </svg>
               </div>
-              <p class="demo-card-caption">data-kui="draw-signature 2000ms"</p>
             </div>
-            <div class="demo-card" data-show-code>
+            <div class="demo-card" data-show-code="auto">
               <div class="draw-stage">
                 <svg viewBox="0 0 100 16" fill="none" aria-hidden="true">
-                  <path d="M4 8 C 34 0, 66 16, 96 8" pathLength="100" data-kui="draw-underline 900ms on:enter" />
+                  <path d="M4 8 C 34 0, 66 16, 96 8" data-kui="draw-underline 900ms on:enter" />
                 </svg>
               </div>
-              <p class="demo-card-caption">data-kui="draw-underline 900ms"</p>
             </div>
-            <div class="demo-card" data-show-code>
+            <div class="demo-card" data-show-code="auto">
               <div class="draw-stage">
                 <svg viewBox="0 0 48 48" fill="none" aria-hidden="true">
-                  <path d="M8 26 L20 38 L40 10" pathLength="100" data-kui="checkmark-draw 800ms on:enter" />
+                  <path d="M8 26 L20 38 L40 10" data-kui="checkmark-draw 800ms on:enter" />
                 </svg>
               </div>
-              <p class="demo-card-caption">data-kui="checkmark-draw 800ms"</p>
             </div>
-            <div class="demo-card" data-show-code>
+            <div class="demo-card" data-show-code="auto">
               <div class="draw-stage">
                 <svg viewBox="0 0 48 48" fill="none" aria-hidden="true">
-                  <path d="M10 10 L38 38 M38 10 L10 38" pathLength="100" data-kui="cross-draw 800ms on:enter" />
+                  <path d="M10 10 L38 38 M38 10 L10 38" data-kui="cross-draw 800ms on:enter" />
                 </svg>
               </div>
-              <p class="demo-card-caption">data-kui="cross-draw 800ms"</p>
             </div>
-            <div class="demo-card" data-show-code>
+            <div class="demo-card" data-show-code="auto">
               <div class="draw-stage">
                 <svg viewBox="0 0 100 44" fill="none" aria-hidden="true">
-                  <path d="M4 36 L20 20 L36 28 L52 8 L68 18 L84 4 L96 14" pathLength="100" data-kui="chart-line-draw 1600ms on:enter" />
+                  <path d="M4 36 L20 20 L36 28 L52 8 L68 18 L84 4 L96 14" data-kui="chart-line-draw 1600ms on:enter" />
                 </svg>
               </div>
-              <p class="demo-card-caption">data-kui="chart-line-draw 1600ms"</p>
             </div>
-            <div class="demo-card" data-show-code>
+            <div class="demo-card" data-show-code="auto">
               <div class="draw-stage">
                 <svg viewBox="0 0 100 30" fill="none" aria-hidden="true">
                   <path
@@ -299,7 +288,6 @@
                   />
                 </svg>
               </div>
-              <p class="demo-card-caption">data-kui="gradient-stroke 2400ms"</p>
             </div>
           </div>
         </div>
@@ -307,35 +295,31 @@
         <div class="matrix-group">
           <p class="matrix-group-label">Fills — 4</p>
           <div class="demo-grid" data-kui="cascade:100ms">
-            <div class="demo-card" data-show-code>
+            <div class="demo-card" data-show-code="auto">
               <div class="fill-stage">
                 <svg viewBox="0 0 64 60" aria-hidden="true">
                   <path class="fill-solid" d="M32,54 C12,40 4,28 4,17 C4,7 12,2 20,6 C26,9 30,13 32,18 C34,13 38,9 44,6 C52,2 60,7 60,17 C60,28 52,40 32,54 Z" data-kui="heart-fill 1000ms outline:true on:enter" />
                 </svg>
               </div>
-              <p class="demo-card-caption">data-kui="heart-fill 1000ms outline:true on:enter"</p>
             </div>
-            <div class="demo-card" data-show-code>
+            <div class="demo-card" data-show-code="auto">
               <div class="fill-stage">
                 <svg viewBox="0 0 48 60" aria-hidden="true">
                   <path class="fill-solid" d="M8,4 L40,4 L40,56 L24,44 L8,56 Z" data-kui="bookmark-fill 1200ms outline:true on:enter" />
                 </svg>
               </div>
-              <p class="demo-card-caption">data-kui="bookmark-fill 1200ms outline:true on:enter"</p>
             </div>
-            <div class="demo-card" data-show-code>
+            <div class="demo-card" data-show-code="auto">
               <div class="fill-stage">
                 <svg viewBox="0 0 100 50" aria-hidden="true">
                   <path class="fill-solid" d="M0,40 L20,22 L40,30 L60,10 L80,18 L100,4 L100,50 L0,50 Z" data-kui="chart-area-fill 1400ms outline:true on:enter" />
                 </svg>
               </div>
-              <p class="demo-card-caption">data-kui="chart-area-fill 1400ms outline:true on:enter"</p>
             </div>
-            <div class="demo-card" data-show-code>
+            <div class="demo-card" data-show-code="auto">
               <div class="fill-stage">
                 <div class="chart-bar" data-kui="chart-bar-grow on:enter"></div>
               </div>
-              <p class="demo-card-caption">data-kui="chart-bar-grow"</p>
             </div>
           </div>
         </div>
@@ -343,13 +327,12 @@
         <div class="matrix-group">
           <p class="matrix-group-label">Logo build — 1</p>
           <div class="demo-grid">
-            <div class="demo-card" data-show-code>
+            <div class="demo-card" data-show-code="auto">
               <div class="logo-stage" data-kui="logo-build 1200ms target:.logo-part cascade:110ms on:enter">
                 <span class="logo-part logo-part-a" aria-hidden="true"></span>
                 <span class="logo-part logo-part-b" aria-hidden="true"></span>
                 <span class="logo-part logo-part-c" aria-hidden="true"></span>
               </div>
-              <p class="demo-card-caption">data-kui="logo-build 1200ms target:.logo-part cascade:110ms"</p>
             </div>
           </div>
         </div>
@@ -357,17 +340,16 @@
         <div class="matrix-group">
           <p class="matrix-group-label">Icon toggles — 3</p>
           <div class="demo-grid">
-            <div class="demo-card" data-show-code>
+            <div class="demo-card" data-show-code="auto">
               <div class="toggle-stage">
                 <button
                   type="button"
                   class="mini-toggle"
-                  data-kui="hamburger-to-x"
+                  data-kui="hamburger-to-x toggle:click"
                   aria-haspopup="true"
                   aria-expanded="false"
                   aria-label="Toggle menu"
                   aria-controls="icons-demo-menu"
-                  data-demo-toggle="menu"
                 ></button>
                 <nav class="mini-menu" id="icons-demo-menu" hidden aria-label="Example menu">
                   <a href="#matrix">Overview</a>
@@ -375,35 +357,30 @@
                   <a href="./docs.html">Docs</a>
                 </nav>
               </div>
-              <p class="demo-card-caption">data-kui="hamburger-to-x"</p>
             </div>
-            <div class="demo-card" data-show-code>
+            <div class="demo-card" data-show-code="auto">
               <div class="toggle-stage">
                 <button
                   type="button"
                   class="mini-toggle"
-                  data-kui="play-to-pause"
+                  data-kui="play-to-pause toggle:click"
                   aria-pressed="false"
                   aria-label="Play"
-                  data-demo-toggle="play"
                 ></button>
               </div>
-              <p class="demo-card-caption">data-kui="play-to-pause"</p>
             </div>
-            <div class="demo-card" data-show-code>
+            <div class="demo-card" data-show-code="auto">
               <div class="toggle-stage">
                 <button
                   type="button"
                   class="mini-toggle"
-                  data-kui="plus-to-minus"
+                  data-kui="plus-to-minus toggle:click"
                   aria-expanded="false"
                   aria-controls="icons-demo-answer"
                   aria-label="Expand"
-                  data-demo-toggle="accordion"
                 ></button>
                 <p class="mini-answer" id="icons-demo-answer" hidden>Expanded.</p>
               </div>
-              <p class="demo-card-caption">data-kui="plus-to-minus"</p>
             </div>
           </div>
         </div>
@@ -411,7 +388,7 @@
         <div class="matrix-group">
           <p class="matrix-group-label">Path morphs — 2</p>
           <div class="demo-grid">
-            <div class="demo-card" data-show-code>
+            <div class="demo-card" data-show-code="auto">
               <div class="morph-stage">
                 <svg viewBox="0 0 64 64">
                   <defs>
@@ -420,16 +397,14 @@
                   <path
                     class="morph-shape"
                     d="M20,4 L44,4 C54,4 60,10 60,20 L60,44 C60,54 54,60 44,60 L20,60 C10,60 4,54 4,44 L4,20 C4,10 10,4 20,4 Z"
-                    data-kui="icon-morph 600ms to:#icon-morph-round"
-                    tabindex="0"
+                    data-kui="icon-morph 600ms on:hover to:#icon-morph-round"
                     role="img"
-                    aria-label="Decorative shape, morphs on hover or focus"
+                    aria-label="Decorative shape, morphs on hover, focus, or tap"
                   />
                 </svg>
               </div>
-              <p class="demo-card-caption">data-kui="icon-morph 600ms to:#icon-morph-round"</p>
             </div>
-            <div class="demo-card" data-show-code>
+            <div class="demo-card" data-show-code="auto">
               <div class="morph-stage">
                 <svg viewBox="0 0 64 64">
                   <defs>
@@ -439,13 +414,11 @@
                     class="morph-shape"
                     d="M30,2 C50,0 62,20 60,38 C58,54 40,62 24,58 C8,54 2,36 6,20 C10,4 14,4 30,2 Z"
                     data-kui="blob-morph 1200ms to:#blob-morph-tilt"
-                    tabindex="0"
                     role="img"
-                    aria-label="Decorative shape, morphs on hover or focus"
+                    aria-label="Decorative shape, morphs on hover, focus, or tap"
                   />
                 </svg>
               </div>
-              <p class="demo-card-caption">data-kui="blob-morph 1200ms to:#blob-morph-tilt"</p>
             </div>
           </div>
         </div>
@@ -460,7 +433,7 @@
         <div class="matrix-group">
           <p class="matrix-group-label">Simulated</p>
           <div class="demo-grid" data-kui="cascade:100ms">
-            <div class="demo-card" data-show-code>
+            <div class="demo-card" data-show-code="auto">
               <div class="transition-window">
                 <div class="transition-chrome" aria-hidden="true"><span></span><span></span><span></span></div>
                 <div class="transition-view" data-kui="page-fade on:enter" aria-hidden="true">
@@ -469,9 +442,8 @@
                   <div class="view-bar view-bar-short"></div>
                 </div>
               </div>
-              <p class="demo-card-caption">data-kui="page-fade"</p>
             </div>
-            <div class="demo-card" data-show-code>
+            <div class="demo-card" data-show-code="auto">
               <div class="transition-window">
                 <div class="transition-chrome" aria-hidden="true"><span></span><span></span><span></span></div>
                 <div class="transition-view" data-kui="page-slide on:enter" aria-hidden="true">
@@ -480,9 +452,8 @@
                   <div class="view-bar view-bar-short"></div>
                 </div>
               </div>
-              <p class="demo-card-caption">data-kui="page-slide"</p>
             </div>
-            <div class="demo-card" data-show-code>
+            <div class="demo-card" data-show-code="auto">
               <div class="transition-window">
                 <div class="transition-chrome" aria-hidden="true"><span></span><span></span><span></span></div>
                 <div class="transition-view" data-kui="curtain-wipe on:enter" aria-hidden="true">
@@ -491,7 +462,6 @@
                   <div class="view-bar view-bar-short"></div>
                 </div>
               </div>
-              <p class="demo-card-caption">data-kui="curtain-wipe"</p>
             </div>
           </div>
         </div>
@@ -499,7 +469,7 @@
         <div class="matrix-group">
           <p class="matrix-group-label">Standalone — 1</p>
           <div class="demo-grid">
-            <div class="demo-card" data-show-code>
+            <div class="demo-card" data-show-code="auto">
               <div class="transition-window">
                 <div class="transition-chrome" aria-hidden="true"><span></span><span></span><span></span></div>
                 <div class="loading-track" aria-hidden="true"><div class="loading-fill" data-kui="loading-bar on:enter"></div></div>
@@ -508,7 +478,6 @@
                   <div class="view-bar"></div>
                 </div>
               </div>
-              <p class="demo-card-caption">data-kui="loading-bar"</p>
             </div>
           </div>
         </div>
@@ -524,38 +493,6 @@
   <script src="./kuinetic.js" data-kui-manual></script>
   <script>
     window.__kui = kuinetic.kuinetic({ observe: true, reporter: kuinetic.consoleReporter() }).start()
-  </script>
-  <script>
-    // Icon-toggle demo wiring: hamburger-to-x, play-to-pause, and plus-to-minus are CSS state,
-    // not an animation the library drives — the whole contract is "the page sets
-    // aria-expanded/aria-pressed the way it already has to for accessibility, and the shipped
-    // CSS transitions off that". This is that page-side half, for the demo controls on this page
-    // only (the real header hamburger is wired by nav.js the same way).
-    ;(function () {
-      var toggles = document.querySelectorAll('[data-demo-toggle]')
-      Array.prototype.forEach.call(toggles, function (btn) {
-        btn.addEventListener('click', function () {
-          var kind = btn.dataset.demoToggle
-          if (kind === 'play') {
-            var playing = btn.getAttribute('aria-pressed') === 'true'
-            btn.setAttribute('aria-pressed', String(!playing))
-            btn.setAttribute('aria-label', playing ? 'Play' : 'Pause')
-            return
-          }
-          var expanded = btn.getAttribute('aria-expanded') === 'true'
-          btn.setAttribute('aria-expanded', String(!expanded))
-          if (kind === 'menu' || kind === 'hero-menu') {
-            var menuId = btn.getAttribute('aria-controls')
-            var menu = menuId ? document.getElementById(menuId) : null
-            if (menu) menu.hidden = expanded
-          } else if (kind === 'accordion') {
-            var answer = document.getElementById('icons-demo-answer')
-            if (answer) answer.hidden = expanded
-            btn.setAttribute('aria-label', expanded ? 'Expand' : 'Collapse')
-          }
-        })
-      })
-    })()
   </script>
   <script src="./replay.js"></script>
   <script src="./show-code.js"></script>

@@ -22,9 +22,9 @@ import { createChecker, createFrameRecorder, perspectiveOf } from '../../scripts
  * The effect list is derived from the registry (`primitive.parameters.perspective !== undefined`),
  * the same discipline `effect-sweep.test.mjs` uses to derive its own property list from
  * `getKeyframes()` instead of a hand-written one — a hand-kept list is exactly what let six
- * effects get wrongly called dead there. Five primitives currently declare `perspective`:
- * `flip-face`, `flip-3d`, `card-toggle`, `tilt-3d`, and `spatial-ring`. Only the first two are checked here — see
- * `EXCLUDED` below for the others and why, named and reasoned rather than silently dropped.
+ * effects get wrongly called dead there. Flip presets carry perspective in their own transform.
+ * Tweens project through their parent, so the probe measures projected width during Z motion.
+ * `EXCLUDED` accounts for effects that this CSS animation probe cannot drive.
  */
 export const name = 'three-d-depth'
 
@@ -78,26 +78,27 @@ const EXCLUDED = new Map([
 /** How long the mid-rotation sample and the "human can see it" sample wait for, respectively. */
 const ASSERTION_FRACTION = 0.25
 const VISIBLE_FRACTION = 0.45
+const TWEEN_DEPTH = 140
+const TWEEN_PERSPECTIVE = 700
 
 /**
  * Same "fresh element, attribute before insertion, poll for animations" shape as
  * effect-sweep.test.mjs. Pauses at `fraction` of the animation's own duration and returns the
- * resolved `transform` string — deliberately not `animation.cancel()`ed before returning: an
- * earlier version of this suite cancelled here, which snaps the element straight back to its
- * pre-animation resting transform, so every screenshot taken by the caller *after* this returned
- * was silently photographing the flat rest state a moment after the real mid-rotation frame had
- * already been thrown away. The numeric read below happens before any cancel and was never wrong;
- * only the screenshots were. `stage.replaceChildren(el)` on the next call detaches this element
- * (and its animation with it) anyway, so nothing here needs to clean up early.
+ * resolved `transform` or projected width. The animation stays paused at that frame for the
+ * caller's screenshot. `stage.replaceChildren(el)` on the next call detaches the old probe.
  */
-async function installAndSample(page, effect, fraction) {
+async function installAndSample(page, effect, fraction, usesParentPerspective) {
+  // Generic tweens require a property to animate. Linear Z motion gives a known projected width.
+  const declaration = usesParentPerspective
+    ? `${effect} 400ms linear z:${TWEEN_DEPTH}px perspective:${TWEEN_PERSPECTIVE}px`
+    : `${effect} 400ms`
   return page.evaluate(
-    async ([effectName, sampleFraction]) => {
+    async ({ effect, declaration, fraction, usesParentPerspective }) => {
       const stage = document.getElementById('stage')
       const el = document.createElement('div')
       el.id = 'probe'
-      el.textContent = effectName
-      el.setAttribute('data-kui', `${effectName} 400ms`)
+      el.textContent = effect
+      el.setAttribute('data-kui', declaration)
       stage.replaceChildren(el)
 
       const deadline = 500
@@ -112,13 +113,21 @@ async function installAndSample(page, effect, fraction) {
       const duration = Math.max(...animations.map((a) => a.effect.getComputedTiming().duration || 0)) || 400
       for (const animation of animations) {
         animation.pause()
-        animation.currentTime = duration * sampleFraction
+        animation.currentTime = duration * fraction
       }
       await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
 
+      if (usesParentPerspective) {
+        return {
+          installed: true,
+          perspective: getComputedStyle(stage).perspective,
+          layoutWidth: el.offsetWidth,
+          projectedWidth: el.getBoundingClientRect().width,
+        }
+      }
       return { installed: true, resolved: getComputedStyle(el).transform }
     },
-    [effect, fraction],
+    { effect, declaration, fraction, usesParentPerspective },
   )
 }
 
@@ -162,9 +171,7 @@ export async function run({ browser, ARTIFACT_DIR }) {
 
   await checkControlCases(page, check)
 
-  // Every preset whose primitive declares a `perspective` parameter — not a hand-kept list. See
-  // the module doc comment for why, and `EXCLUDED` above for the two this derives that this suite
-  // does not itself check.
+  // Discover every preset whose primitive declares a `perspective` parameter.
   const catalog = await page.evaluate(() => {
     const registry = window.__registry
     return registry
@@ -187,29 +194,34 @@ export async function run({ browser, ARTIFACT_DIR }) {
   )
 
   for (const effect of cssKeyframeEffects) {
-    const sample = await installAndSample(page, effect, ASSERTION_FRACTION)
+    const usesParentPerspective = effect === 'tween' || effect === 'tween-from'
+    const sample = await installAndSample(page, effect, ASSERTION_FRACTION, usesParentPerspective)
     check(`${effect} installs an animation on its own element`, sample.installed === true, JSON.stringify(sample))
     if (!sample.installed) continue
 
-    // A human-reviewable frame at the same point the assertion below reads. Kept honest rather
-    // than flattering: at 25% of duration the foreshortening is real (the assertion proves it
-    // numerically) but visually mild — differs in apparent edge height by roughly 7% for a 220px
-    // box at these angles, which does not leap out of a static PNG the way it would if you watched
-    // it move.
+    // Record the frame at the same point the assertion reads.
     await snap(page, `${effect}-at-25pct`)
 
-    check(
-      `${effect} carries a real, non-zero perspective term mid-rotation (not just a bare rotate())`,
-      perspectiveOf(sample.resolved) > 0,
-      `implied perspective=${perspectiveOf(sample.resolved).toFixed(0)}px from ${sample.resolved}`,
-    )
+    if (usesParentPerspective) {
+      // Parent perspective projects the element after its own transform, so measure its bounds.
+      const depthFraction = effect === 'tween-from' ? 1 - ASSERTION_FRACTION : ASSERTION_FRACTION
+      const depth = TWEEN_DEPTH * depthFraction
+      const expectedWidth = sample.layoutWidth * TWEEN_PERSPECTIVE / (TWEEN_PERSPECTIVE - depth)
+      check(
+        `${effect} projects its Z motion through the parent's perspective`,
+        sample.perspective === `${TWEEN_PERSPECTIVE}px` && Math.abs(sample.projectedWidth - expectedWidth) < 1,
+        `parent perspective=${sample.perspective}, projected width=${sample.projectedWidth.toFixed(2)}px, expected=${expectedWidth.toFixed(2)}px`,
+      )
+    } else {
+      check(
+        `${effect} carries a real, non-zero perspective term mid-rotation (not just a bare rotate())`,
+        perspectiveOf(sample.resolved) > 0,
+        `implied perspective=${perspectiveOf(sample.resolved).toFixed(0)}px from ${sample.resolved}`,
+      )
+    }
 
-    // A second, later frame for the same reason task #11 exists: something a human can look at
-    // and see depth in, not just read a number for. 45% keeps every one of these comfortably under
-    // the 90°/270° zero-crossing perspectiveOf's own doc comment warns about (largest resulting
-    // angle here is 81°, for the 180°-target effects) while landing far enough into the turn that
-    // the near/far edges visibly differ.
-    const dramatic = await installAndSample(page, effect, VISIBLE_FRACTION)
+    // Take a second frame later in the animation to make the depth easier to see.
+    const dramatic = await installAndSample(page, effect, VISIBLE_FRACTION, usesParentPerspective)
     if (dramatic.installed) await snap(page, `${effect}-at-45pct-visibly-foreshortened`)
   }
 

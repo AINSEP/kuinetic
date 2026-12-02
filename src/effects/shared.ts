@@ -3,9 +3,11 @@ import { deferredInstance } from '../core/instances.js'
 import { timingProperty } from '../core/registry.js'
 import { ALL_TIMING_TOKENS, declareTimingContract } from '../core/timing-contract.js'
 import type { TimingContract, TimingToken } from '../core/timing-contract.js'
+import { inertInstance } from '../core/types.js'
 import type {
   Activation,
   EffectParams,
+  EffectVariant,
   NamedActivation,
   ParameterSchema,
   Primitive,
@@ -280,4 +282,38 @@ export function cssPrimitive(
     reducedMotion: options.reducedMotion ?? 'shorten',
     ...(options.defaultActivation ? { defaultActivation: options.defaultActivation } : {}),
   }
+}
+
+/** Use SVG's own length calibration while leaving authored dash units intact. */
+export const strokeGeometry: EffectVariant = {
+  prepare(el, _params, ctx) {
+    const isGeometry = el.namespaceURI === 'http://www.w3.org/2000/svg' && el.matches('path, circle, ellipse, line, polyline, polygon, rect')
+    if (isGeometry) {
+      const authored = el.getAttribute('pathLength')
+      const length = Number(authored)
+      if (Number.isFinite(length) && length > 0) {
+        ctx.style.set('--kui-svg-path-length', String(length))
+        return { ...inertInstance(), setupOnly: true }
+      }
+      if (authored === null && !hasCustomDash(el as SVGElement, ctx.win)) {
+        el.setAttribute('pathLength', '100')
+        ctx.style.set('--kui-svg-path-length', '100')
+        return { ...inertInstance(() => {
+          if (el.getAttribute('pathLength') === '100') el.removeAttribute('pathLength')
+        }), setupOnly: true }
+      }
+    }
+
+    // Install the legacy dash length after checking the cascade for authored geometry.
+    ctx.style.set('--kui-svg-dash-fallback', '100')
+    return { ...inertInstance(), setupOnly: true }
+  },
+}
+
+function hasCustomDash(el: SVGElement, win: Window): boolean {
+  const style = win.getComputedStyle(el)
+  const dash = style.getPropertyValue('stroke-dasharray').trim()
+  return Boolean(style.getPropertyValue('--kui-path-length').trim() ||
+    ['stroke-dasharray', 'stroke-dashoffset'].some((name) => el.hasAttribute(name) || el.style.getPropertyValue(name)) ||
+    (dash && dash !== 'none'))
 }

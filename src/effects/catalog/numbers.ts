@@ -7,8 +7,9 @@ import type { ContinuousSetup, SetupResult, TimedSetup } from '../../core/instan
 import { timeScaleOf } from '../../core/time-scale.js'
 import { waapiEasingValue } from '../../core/easing.js'
 import { effectDurationMs } from '../../core/js-params.js'
+import { parentStaggerDelayMs } from '../../core/stagger.js'
 import { cssPrimitive, TRIGGER_DELAY_PARAM } from './shared.js'
-import { effectDelayMs, effectEasing } from '../shared.js'
+import { effectDelayMs, effectEasing, strokeGeometry } from '../shared.js'
 import { hasInteractiveDescendant } from './text-shared.js'
 import {
   formatCount,
@@ -138,6 +139,7 @@ export interface NumberTween {
   durationMs: number
   /** Time before the ramp starts. Author `delay`, same as every other timed JS primitive. */
   delayMs: number
+  staggerDelayMs: () => number
   /** Author `easing`, already resolved to a JS evaluator — `resolveEasing`'s fallback if none. */
   easing: (t: number) => number
   onTick: (value: number, done: boolean) => void
@@ -145,21 +147,20 @@ export interface NumberTween {
 
 /**
  * Resolve the timing `tweenNumber` needs from an effect's validated params: duration (already
- * reduced-motion aware), the authored delay in either spelling, and an easing evaluator for the
- * positional easing.
+ * reduced-motion aware), the authored delay, the staged cascade offset, and positional easing.
  *
  * @complexity O(1) time and space beyond `resolveEasing`'s own bounded solve.
  * @overallScore 100
  */
 function tweenTimingFor(
+  el: Element,
   params: EffectParams,
   ctx: PrepareContext,
-): Pick<NumberTween, 'durationMs' | 'delayMs' | 'easing'> {
+): Pick<NumberTween, 'durationMs' | 'delayMs' | 'staggerDelayMs' | 'easing'> {
   return {
     durationMs: tweenDurationMs(params, ctx),
-    // Positional first, then the same-named parameter — the two-spellings rule `effectDurationMs`
-    // applies to `duration` just above, now applied to `delay` as well.
-    delayMs: Math.max(0, params.timing.delayMs ?? params.ms('delay', 0)),
+    delayMs: Math.max(0, effectDelayMs(params)),
+    staggerDelayMs: () => parentStaggerDelayMs(ctx.targetHost ?? el, ctx.win),
     easing: resolveEasing(params.timing.easing, ctx.warn),
   }
 }
@@ -184,7 +185,7 @@ function tweenTimingFor(
  * @overallScore 100
  */
 function tweenNumber(ctx: PrepareContext, tween: NumberTween): TimedSetup {
-  const { from, to, durationMs, delayMs, easing, onTick } = tween
+  const { from, to, durationMs, delayMs, staggerDelayMs, easing, onTick } = tween
   let elapsed = 0
   let handle: number | undefined
   // A `Promise` executor runs synchronously, so `settle` is always assigned before `tick` or
@@ -208,9 +209,16 @@ function tweenNumber(ctx: PrepareContext, tween: NumberTween): TimedSetup {
       settle()
     }
   }
-  const start = ctx.win.setTimeout(() => {
-    handle = ctx.win.setInterval(tick, COUNT_STEP_MS)
-  }, delayMs)
+  const begin = (): void => { handle = ctx.win.setInterval(tick, COUNT_STEP_MS) }
+  const startAfterStagger = (baseDelay: number): void => {
+    const delay = baseDelay + staggerDelayMs()
+    if (delay > 0) start = ctx.win.setTimeout(begin, delay)
+    else begin()
+  }
+  // Load can run before ranks are staged. Direct counts can read the rank in their delay timer.
+  let start = ctx.targetHost
+    ? ctx.win.setTimeout(() => startAfterStagger(delayMs), 0)
+    : ctx.win.setTimeout(() => startAfterStagger(0), delayMs)
 
   return {
     cleanup: stop,
@@ -352,7 +360,7 @@ function prepareCount(el: Element, params: EffectParams, ctx: PrepareContext): S
     const tween = tweenNumber(ctx, {
       from,
       to,
-      ...tweenTimingFor(params, ctx),
+      ...tweenTimingFor(el, params, ctx),
       onTick: (value) => {
         layers.decorative.textContent = formatCount(value, options)
       },
@@ -518,7 +526,7 @@ function prepareOdometer(el: Element, params: EffectParams, ctx: PrepareContext)
     const tween = tweenNumber(ctx, {
       from,
       to,
-      ...tweenTimingFor(params, ctx),
+      ...tweenTimingFor(el, params, ctx),
       onTick: (value) => {
         updateOdometerColumns(strips, groupDigits(paddedDigits(value, width)))
       },
@@ -567,7 +575,7 @@ export const COUNT_PRESETS: Preset[] = [
 // --- CSS-tier: stroke draws, bar scale, segment stagger, star clip ---
 
 export const METER_PRIMITIVES: Primitive[] = [
-  cssPrimitive('stroke-sweep', [CHANNEL.stroke]),
+  { ...cssPrimitive('stroke-sweep', [CHANNEL.stroke]), variantFor: () => strokeGeometry },
   // `from` gives `progress-bar` a real knob on its start scale — it had none before. `--kui-bar-from`
   // is also what the `[data-kui-fx~='progress-bar'][data-kui-state='ready']` gate in numbers.css
   // neutralizes; see that rule's comment for the on:enter fix this parameter doubles as.

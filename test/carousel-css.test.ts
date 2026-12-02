@@ -39,8 +39,12 @@ describe('row structure and runtime ownership', () => {
     const runtime = rules.filter(rule => rule.selectors.includes("[data-kui-fx~='carousel-loop']"))
     expect(runtime.some(rule => rule.body.includes('overflow: clip'))).toBe(true)
     const motion = runtime.filter(rule => /transform\s*:/.test(rule.body))
-    expect(motion.length).toBeGreaterThan(0)
-    for (const rule of motion) expect(rule.selectors).toContain("[data-kui-fx~='carousel-loop'] > :is([data-kui-step-offset], [data-kui-row-copy])")
+    expect(motion.map(rule => rule.selectors.trim())).toEqual([
+      "[data-kui-fx~='carousel-loop'] > :is([data-kui-step-offset], [data-kui-row-copy])",
+      "[data-kui-fx~='carousel-loop'][data-kui-row-shape='panels'] > :is([data-kui-step-offset], [data-kui-ring-copy])",
+    ])
+    expect(motion[0]!.body).toContain('transform: translateX(')
+    expect(motion[1]!.body).toContain('transform: none')
     expect(runtime.some(rule => rule.selectors.includes("[data-kui-ring-wrap='true']") && rule.body.includes('transition: none'))).toBe(true)
     const base = readFileSync(fileURLToPath(new URL('../src/css/base.css', import.meta.url)), 'utf8')
     expect(base).toContain("[data-kui-rm][data-kui-fx~='carousel-loop'] [data-kui-step-offset]")
@@ -76,7 +80,7 @@ describe('carousel.css reaches every deck preset the registry has', () => {
 
 describe('the stack’s stylesheet fallbacks are its parameter defaults', () => {
   const declared = Object.values(SPATIAL_STACK_PRIMITIVE.parameters).filter((spec) =>
-    spec.cssProperty?.startsWith('--kui-stack-') && !spec.cssProperty.includes('leave') && spec.cssProperty !== '--kui-stack-pile',
+    spec.cssProperty?.startsWith('--kui-stack-') && !spec.cssProperty.includes('leave') && spec.type !== 'keyword',
   )
 
   it('has the six existing geometry parameters and optional resting rotation to check', () => {
@@ -168,6 +172,13 @@ it('counter-rotates bare depth-camera images without changing wrapped or screen 
   const screen = rule("[data-kui-ring-plane='screen'][data-kui-ring-facing='camera'] [data-kui-step-offset]")
   expect(screen).toContain('rotate(calc(-1 * var(--kui-ring-angle)))')
   expect(screen).not.toContain('--kui-ring-billboard')
+})
+
+it('screen ring faces inward', () => {
+  const inward = /\[data-kui-ring-plane='screen'\]\[data-kui-ring-facing='inward'\] \[data-kui-step-offset\]\s*\{([^}]+)\}/
+  expect(inward.exec(css)?.[1]).toContain(
+    'transform: rotate(var(--kui-ring-angle)) translateY(calc(-1 * var(--kui-ring-radius))) rotate(180deg);',
+  )
 })
 
 describe('helix paint safety', () => {

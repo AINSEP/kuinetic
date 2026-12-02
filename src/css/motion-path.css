@@ -70,4 +70,14 @@
     offset-rotate: var(--kui-motion-rotate, 0deg);
     offset-anchor: var(--kui-motion-anchor, 0 0);
   }
+
+  .kui-motion-path-guide { position: absolute; inset: 0 auto auto 0; width: 0; height: 0; pointer-events: none; }
+  .kui-motion-path-guide svg { display: block; width: 1px; height: 1px; overflow: visible; }
+  .kui-motion-path-guide path {
+    fill: none;
+    stroke: var(--kui-motion-guide-stroke, color-mix(in srgb, currentColor 40%, transparent));
+    stroke-width: 1.5;
+    stroke-dasharray: 4 6;
+    vector-effect: non-scaling-stroke;
+  }
 }

@@ -49,9 +49,11 @@ export function transformPath(path: string, scale: number, dx: number, dy: numbe
   return path.replace(TOKEN, transformToken)
 }
 
-function viewBox(value: string): number[] | undefined {
+type Bounds = [number, number, number, number]
+
+function viewBox(value: string): Bounds | undefined {
   const values = value.trim().split(/[\s,]+/).map(Number)
-  if (values.length === 4 && values.every(Number.isFinite) && values[2]! > 0 && values[3]! > 0) return values
+  if (values.length === 4 && values.every(Number.isFinite) && values[2]! > 0 && values[3]! > 0) return values as Bounds
   return undefined
 }
 
@@ -74,19 +76,40 @@ const ANCHORS: Record<string, [number, number]> = {
   center: [0.5, 0.5], auto: [0.5, 0.5],
 }
 
+function mountGuide(node: HTMLElement, doc: Document) {
+  const holder = doc.createElement('div')
+  holder.className = 'kui-motion-path-guide'
+  holder.setAttribute('aria-hidden', 'true')
+  const ns = 'http://www.w3.org/2000/svg'
+  const svg = holder.appendChild(doc.createElementNS(ns, 'svg'))
+  const line = svg.appendChild(doc.createElementNS(ns, 'path'))
+  node.before(holder)
+  return {
+    draw(path: string) {
+      // Use the traveller's unanimated layout origin, in the guide's containing block.
+      const [nx, ny] = layoutOffset(node)
+      const [gx, gy] = layoutOffset(holder)
+      svg.style.transform = `translate(${nx - gx}px, ${ny - gy}px)`
+      line.setAttribute('d', path)
+    },
+    remove: () => holder.remove(),
+  }
+}
+
 export const preparePathFit: NonNullable<Primitive['prepare']> = (el, params, ctx) => {
-  const box = viewBox(params.text('viewbox'))
+  const bounds = params.text('viewbox')
+  const box = viewBox(bounds)
   const node = el as HTMLElement
   const parent = node.parentElement
   const HTMLElementCtor = (ctx.win as Window & { HTMLElement: typeof HTMLElement }).HTMLElement
-  if (!box || !parent || !(el instanceof HTMLElementCtor)) {
+  if ((bounds && !box) || !parent || !(el instanceof HTMLElementCtor)) {
     ctx.warn('motion-path viewbox expects four finite numbers with positive width and height and an HTML traveller with a containing element')
     return { ...createJsInstance({ activate() {}, destroy() {} }), setupOnly: true }
   }
   const path = params.text('path').replace(/^"|"$/g, '')
-  const [vx, vy, vw, vh] = box as [number, number, number, number]
+  const guide = params.is('guide') ? mountGuide(node, ctx.doc) : undefined
   const [ax, ay] = ANCHORS[params.text('anchor', '0 0')]!
-  const measure = (): void => {
+  const fit = ([vx, vy, vw, vh]: Bounds): string => {
     const width = Math.max(0, parent.clientWidth - node.offsetWidth)
     const height = Math.max(0, parent.clientHeight - node.offsetHeight)
     const scale = Math.min(width / vw, height / vh)
@@ -94,7 +117,12 @@ export const preparePathFit: NonNullable<Primitive['prepare']> = (el, params, ct
     const [px, py] = layoutOffset(parent)
     const dx = (width - vw * scale) / 2 - vx * scale - (nx - px) + node.offsetWidth * ax
     const dy = (height - vh * scale) / 2 - vy * scale - (ny - py) + node.offsetHeight * ay
-    ctx.style.set('--kui-motion-path', `"${transformPath(path, scale, dx, dy)}"`)
+    return transformPath(path, scale, dx, dy)
+  }
+  const measure = (): void => {
+    const route = box ? fit(box) : path
+    if (box) ctx.style.set('--kui-motion-path', `"${route}"`)
+    guide?.draw(route)
   }
   measure()
   const frame = frameScheduler(ctx.win, measure)
@@ -103,6 +131,6 @@ export const preparePathFit: NonNullable<Primitive['prepare']> = (el, params, ct
   watch.observe(node)
   return { ...createJsInstance({
     activate() {},
-    destroy() { frame.cancel(); watch.disconnect() },
+    destroy() { frame.cancel(); watch.disconnect(); guide?.remove() },
   }), setupOnly: true }
 }

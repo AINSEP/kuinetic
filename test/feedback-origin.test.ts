@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, expect, it, vi } from 'vitest'
 import { Animator } from '../src/core/animator.js'
+import { collectingReporter } from '../src/core/reporter.js'
 import { build, CAPS, el, idleScheduler } from './support/js-effect-harness.js'
 import { catalogRegistry } from './support/registry.js'
 
@@ -154,6 +155,128 @@ it('installs c34’s ripple layer up front and moves the same node for corner an
     click(host, 60, 70)
     expect(position(node)).toEqual(['50px', '50px'])
     expect(layer(host)).toBe(node)
+  } finally {
+    animator.destroy()
+  }
+})
+
+const skeleton = `
+  <div>
+    <div id="placeholder" class="skeleton"></div>
+    <div id="authored-hidden" class="skeleton" hidden="until-found"></div>
+    <div><span id="nested" class="skeleton"></span></div>
+    <p class="skeleton" hidden data-kui="skeleton-to-content placeholder:.skeleton on:click via:#load">Loaded</p>
+    <button id="load">Load</button>
+  </div>
+  <div id="unrelated" class="skeleton"></div>
+`
+
+it('skeleton swaps and restores its siblings', async () => {
+  const animator = build(skeleton).start()
+  try {
+    const content = el()
+    const trigger = document.querySelector<HTMLButtonElement>('#load')!
+    const placeholder = document.querySelector<HTMLElement>('#placeholder')!
+    const authoredHidden = document.querySelector<HTMLElement>('#authored-hidden')!
+    const hiddenAtFadeStart: boolean[] = []
+    Object.defineProperty(content, 'getAnimations', {
+      value: () => {
+        hiddenAtFadeStart.push(content.hidden)
+        return []
+      },
+    })
+
+    expect(content.hidden).toBe(true)
+    expect(placeholder.hidden).toBe(false)
+    const finished = new Promise<void>((resolve) => {
+      content.addEventListener('kui:finish', () => resolve(), { once: true })
+    })
+    trigger.click()
+    expect(hiddenAtFadeStart).toEqual([false])
+    expect(content.hidden).toBe(false)
+    expect(placeholder.hidden).toBe(true)
+    expect(document.querySelector('#nested')!.hasAttribute('hidden')).toBe(false)
+    expect(document.querySelector('#unrelated')!.hasAttribute('hidden')).toBe(false)
+    await finished
+
+    trigger.click()
+    expect(hiddenAtFadeStart).toEqual([false, false])
+    expect(content.hidden).toBe(false)
+    expect(placeholder.hidden).toBe(true)
+    animator.reset(content)
+    expect(content.hidden).toBe(true)
+    expect(placeholder.hidden).toBe(false)
+    expect(authoredHidden.getAttribute('hidden')).toBe('until-found')
+  } finally {
+    animator.destroy()
+  }
+})
+
+it('completes the skeleton swap under reduced motion and restores the markup on destroy', () => {
+  document.body.innerHTML = skeleton
+  const animator = new Animator({
+    root: document.body,
+    capabilities: { ...CAPS, reducedMotion: true },
+    registry: catalogRegistry(),
+    scheduler: idleScheduler,
+  }).start()
+  const content = el()
+  const placeholder = document.querySelector<HTMLElement>('#placeholder')!
+  try {
+    expect(content.hidden).toBe(false)
+    expect(placeholder.hidden).toBe(true)
+  } finally {
+    animator.destroy()
+  }
+  expect(content.hidden).toBe(true)
+  expect(placeholder.hidden).toBe(false)
+})
+
+it('warns about an invalid skeleton placeholder selector without changing visibility', () => {
+  const reporter = collectingReporter()
+  const animator = build(skeleton.replace('placeholder:.skeleton', 'placeholder:['), reporter).start()
+  try {
+    expect(reporter.messages).toContain('skeleton-to-content placeholder:"[" is not a valid selector')
+    document.querySelector<HTMLButtonElement>('#load')!.click()
+    expect(el().hidden).toBe(true)
+    expect(document.querySelector('#placeholder')!.hasAttribute('hidden')).toBe(false)
+  } finally {
+    animator.destroy()
+  }
+})
+
+it('leaves the skeleton swap inactive when validation empties the placeholder selector', () => {
+  const reporter = collectingReporter()
+  const animator = build(skeleton, reporter)
+  const content = el()
+  content.setAttribute('data-kui', 'skeleton-to-content placeholder:" " on:click via:#load')
+  content.setAttribute('hidden', 'until-found')
+  try {
+    animator.start()
+    document.querySelector<HTMLButtonElement>('#load')!.click()
+    expect(content.getAttribute('hidden')).toBe('until-found')
+    expect(document.querySelector('#placeholder')!.hasAttribute('hidden')).toBe(false)
+    expect(reporter.messages).toEqual([expect.stringContaining('parameter "placeholder": empty value')])
+  } finally {
+    animator.destroy()
+  }
+})
+
+it.each([false, true])('preserves content visibility without matching siblings (detached: %s)', detached => {
+  const reporter = collectingReporter()
+  const animator = build('<div><span class="skeleton"></span></div>', reporter).start()
+  const content = document.createElement('p')
+  content.className = 'skeleton'
+  content.hidden = true
+  content.setAttribute('data-kui', 'skeleton-to-content placeholder:.skeleton on:manual')
+  if (!detached) document.body.append(content)
+  try {
+    animator.scan(content)
+    expect(animator.stateOf(content)).toBeDefined()
+    animator.activate(content)
+    expect(content.hidden).toBe(true)
+    expect(document.querySelector('span.skeleton')!.hasAttribute('hidden')).toBe(false)
+    expect(reporter.messages).toEqual([])
   } finally {
     animator.destroy()
   }

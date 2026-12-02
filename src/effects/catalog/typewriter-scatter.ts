@@ -67,6 +67,7 @@ export function prepareScatterTypewriter(
   }
   let action = type
   const run = createStepRunner(ctx.win, {
+    scope: decorative,
     delayMs: params.timing.delayMs ?? params.ms('delay', 0),
     stepMs: step,
     nextDelay: () => wait,
@@ -74,10 +75,7 @@ export function prepareScatterTypewriter(
   })
   return {
     finished: run.finished,
-    cleanup: () => {
-      run.stop()
-      layers.restore()
-    },
+    cleanup: () => { run.stop(); layers.restore() },
     finish: () => {
       run.stop()
       delete decorative.dataset.kuiTypewriterPhase

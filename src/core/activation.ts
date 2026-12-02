@@ -141,7 +141,7 @@ const KNOWN_EVENTS: readonly string[] = [
   'mousedown', 'mouseup', 'mouseenter', 'mouseleave', 'mouseover', 'mouseout', 'mousemove',
   'focusin', 'focusout', 'focus', 'blur',
   'keydown', 'keyup', 'keypress',
-  'input', 'beforeinput', 'change', 'submit', 'reset', 'invalid', 'select', 'search',
+  'input', 'beforeinput', 'change', 'submit', 'reset', 'invalid', 'valid', 'select', 'search',
   'touchstart', 'touchend', 'touchmove', 'touchcancel', 'wheel', 'scroll', 'scrollend',
   'dragstart', 'drag', 'dragend', 'dragenter', 'dragover', 'dragleave', 'drop',
   'animationstart', 'animationend', 'animationiteration', 'animationcancel',
@@ -760,7 +760,9 @@ export function createActivationBinder(options: ActivationBinderOptions = {}): A
         const { trigger } = side
         if (trigger.kind === 'events') {
           eventSources ??= resolveEventSources({ el, from: request.from, reporter })
-          cleanups.push(eventBindings.bind({ sources: eventSources, types: trigger.types, run: side.run }))
+          cleanups.push(eventBindings.bind({
+            sources: eventSources, types: trigger.types, run: side.run, invalidate: side.invalidate,
+          }))
         }
         // `load` starts now and returns nothing to release; `manual` and `observed` have no
         // listener of their own to add here.
@@ -786,6 +788,7 @@ export function createActivationBinder(options: ActivationBinderOptions = {}): A
 interface Side {
   trigger: ActivationTrigger
   run: () => void
+  invalidate?: Cleanup
 }
 
 type ObservedSides = Pick<ObservedBinding, 'onEnter' | 'onLeave'>
@@ -805,8 +808,12 @@ interface ObservedRequest extends ObservedSides {
  * @overallScore 100
  */
 function sidesOf(spec: ActivationSpec, request: ActivationRequest): Side[] {
-  const sides: Side[] = [{ trigger: spec.start, run: () => request.activate() }]
   const deactivate = request.deactivate
+  const sides: Side[] = [{
+    trigger: spec.start,
+    run: () => request.activate(),
+    invalidate: spec.source === 'valid' ? deactivate : undefined,
+  }]
   if (spec.end && deactivate) sides.push({ trigger: spec.end, run: () => deactivate() })
   return sides
 }

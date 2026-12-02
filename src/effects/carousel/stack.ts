@@ -6,6 +6,7 @@ import { DECK_PARAMETERS, prepareSpatialDeck, SPATIAL_DECK_CHANNELS } from './de
 import { deckSourceVariant } from './sources.js'
 import type { Face } from './deck.js'
 import { wrapPlace } from './drag.js'
+import { repeatDirectImages } from './row-copies.js'
 
 /**
  * A deck of cards receding diagonally into depth — the front card large and sharp, each one behind
@@ -75,6 +76,8 @@ export function stackPlace(offset: number, count: number): number {
 
 const STACK_PARAMETERS: ParameterSchema = {
   ...DECK_PARAMETERS,
+  shape: { type: 'keyword', default: 'depth', keywords: ['depth', 'fan'], cssProperty: '--kui-stack-shape' },
+  copies: { type: 'number', default: '1', cssProperty: '--kui-copies', integer: true, finite: true, minimum: 1 },
   travel: { ...DECK_PARAMETERS.travel!, type: 'number|keyword', keywords: ['auto'] },
   pile: { type: 'keyword', default: '', keywords: ['flat'], cssProperty: '--kui-stack-pile' },
   /*
@@ -109,12 +112,26 @@ const STACK_PARAMETERS: ParameterSchema = {
   'rest-rotate': { type: 'angle', default: '0deg', cssProperty: '--kui-stack-rest-rotate' },
 }
 
+function prepareFan(el: Element, params: EffectParams, ctx: PrepareContext): Cleanup {
+  if (params.is('travel', 'auto')) ctx.warn('carousel-stack travel:auto is not available on shape:fan — using 220')
+  return prepareSpatialDeck(el, params, ctx, {
+    id: 'spatial-stack', label: 'carousel-stack', measure: false,
+    hostAttributes: { 'data-kui-stack-shape': 'fan' },
+    // Match the opacity ramp in CSS. On short decks only the inner pair splays out.
+    faceOf(...[place, , count]) {
+      return Math.abs(place) < Math.min(2.5, Math.max(1.5, count - 2.5)) ? 'front' : 'back'
+    },
+    repeat: originals => repeatDirectImages(el, originals, params.num('copies', 1), ctx.warn),
+  })
+}
+
 /**
- * Drive a depth stack. All of the index is `deck.ts`'s; the stack contributes its face test.
+ * Drive a stack. All of the index is `deck.ts`'s; the layout contributes its face test.
  *
  * @complexity O(n) per flip and per frame in the slot count; O(n) space in slots ever touched.
  */
 function prepareSpatialStack(el: Element, params: EffectParams, ctx: PrepareContext): Cleanup {
+  if (params.is('shape', 'fan')) return prepareFan(el, params, ctx)
   const depth = params.num('depth', 3)
   const swipe = params.is('leave', 'swipe')
   let travelPx: number | undefined
@@ -166,8 +183,10 @@ export const SPATIAL_STACK_PRIMITIVE: Primitive = {
   reducedMotion: 'shorten',
   prepare: deferPrepare(prepareSpatialStack),
   variantFor: spec => ({ channels: [...(deckSourceVariant(spec).channels ?? []),
-    ...(spec.params.leave === 'swipe' ? [attributeChannel('data-kui-stack-leave'), '--kui-stack-swipe-sign'] : []),
-    ...(spec.params.pile === 'flat' ? [attributeChannel('data-kui-stack-pile')] : [])] }),
+    ...(spec.params.shape === 'fan' ? [attributeChannel('data-kui-stack-shape'), 'transform-origin'] : [
+      ...(spec.params.leave === 'swipe' ? [attributeChannel('data-kui-stack-leave'), '--kui-stack-swipe-sign'] : []),
+      ...(spec.params.pile === 'flat' ? [attributeChannel('data-kui-stack-pile')] : []),
+    ])] }),
 }
 
 /**

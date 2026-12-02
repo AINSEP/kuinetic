@@ -147,6 +147,72 @@ describe('colour curtain lifecycle', () => {
     expect(panel()).toBeNull()
   })
 
+  it('curtain commits only the selected scene', () => {
+    target().innerHTML = '<article class="scene">One</article><article class="scene" hidden>Two</article><article class="scene" hidden>Three</article><aside><div class="scene">Nested</div></aside>'
+    target().dataset.scene = 'two'
+    const scenes = [...target().querySelectorAll<HTMLElement>('.scene')]
+    const visible = () => scenes.filter(scene => !scene.hidden).map(scene => scene.textContent)
+    const plan = compile(parse('curtain 100ms attribute:data-scene value:next values:"one two three" scenes:.scene'), registry, 'time')
+    expect(plan.warnings).toEqual([])
+    const { button, instance, warn } = mount(plan.jsEffects[0]!.spec.params)
+    const other = mount({ value: 'next' })
+    expect(warn).not.toHaveBeenCalled()
+    expect(visible()).toEqual(['Two', 'Nested'])
+
+    button.click()
+    other.button.click()
+    vi.advanceTimersByTime(133)
+    expect(target().dataset.scene).toBe('two')
+    expect(visible()).toEqual(['Two', 'Nested'])
+    vi.advanceTimersByTime(1)
+    expect(target().dataset.scene).toBe('one')
+    expect(visible()).toEqual(['One', 'Nested'])
+
+    other.button.click()
+    vi.advanceTimersByTime(134)
+    expect(visible()).toEqual(['Two', 'Nested'])
+    instance.destroy()
+    expect(visible()).toEqual(['Two', 'Nested'])
+    other.instance.destroy()
+    expect(visible()).toEqual(['One', 'Nested'])
+  })
+
+  it('switches scenes immediately when the curtain has zero duration', () => {
+    target().innerHTML = '<article class="scene">One</article><article class="scene" hidden>Two</article>'
+    const { button } = mount({ scenes: '.scene', values: 'one two', duration: '0ms' })
+    button.click()
+    expect(target().dataset.scene).toBe('two')
+    expect([...target().children].map(scene => scene.hasAttribute('hidden'))).toEqual([true, false])
+    expect(panel()).toBeNull()
+  })
+
+  it.each([null, 'unmapped'])('preserves authored scene visibility until a selection is known (%s)', initial => {
+    const scene = target()
+    if (initial === null) scene.removeAttribute('data-scene')
+    else scene.setAttribute('data-scene', initial)
+    scene.innerHTML = '<article class="scene" hidden>One</article><article class="scene">Two</article>'
+    const visibility = () => [...scene.children].map(child => !child.hasAttribute('hidden'))
+    const { button, instance, warn } = mount({ scenes: '.scene', values: 'one two', value: 'next', duration: '0ms' })
+    expect(warn).not.toHaveBeenCalled()
+    expect(visibility()).toEqual([false, true])
+
+    button.click()
+    expect(scene.dataset.scene).toBe('one')
+    expect(visibility()).toEqual([true, false])
+    instance.destroy()
+    expect(visibility()).toEqual([false, true])
+  })
+
+  it.each(['.scene', '['])('warns and preserves authored visibility for unusable scenes:%s', selector => {
+    target().innerHTML = '<article class="scene">One</article><article class="scene" hidden>Two</article>'
+    const { button, warn } = mount({ scenes: selector })
+    expect(warn).toHaveBeenCalledOnce()
+    button.click()
+    vi.advanceTimersByTime(268)
+    expect(target().dataset.scene).toBe('two')
+    expect([...target().children].map(scene => scene.hasAttribute('hidden'))).toEqual([false, true])
+  })
+
   it('caps a very tall scope at two columns and twenty-four rows', () => {
     vi.spyOn(target(), 'getBoundingClientRect').mockReturnValue({ width: 10, height: 4000, left: 0, top: 0 } as DOMRect)
     mount({ cover: 'pixels', scope: 'true' }).button.click()

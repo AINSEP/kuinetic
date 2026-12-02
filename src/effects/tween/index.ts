@@ -7,8 +7,10 @@ import type {
   Primitive,
   Timeline,
 } from '../../core/types.js'
+import { inertInstance } from '../../core/types.js'
 import { cssPrimitive } from '../shared.js'
 import { createJsInstance } from '../../core/instances.js'
+import { claimStyleValue } from '../../core/owned-styles.js'
 import { prepareToggle, toggleProperty } from './toggle.js'
 import {
   TWEEN_GROUP_CHANNELS,
@@ -69,6 +71,7 @@ type TweenDirection = 'to' | 'from'
  * timeline — the whole mechanism is the compiled `animation-*` declaration.
  */
 const TWEEN_TIMELINES: Timeline[] = ['time', 'view', 'scroll', 'pin']
+const TWEEN_ORIGINS = ['top', 'right', 'bottom', 'left', 'center']
 
 /**
  * Warn when a `from` tween starts at zero scale.
@@ -173,24 +176,35 @@ function buildVariant(
   })
 
   const variant: EffectVariant = {
-    channels: touched.map((group) => TWEEN_GROUP_CHANNELS[group]),
+    channels: [...touched.map((group) => TWEEN_GROUP_CHANNELS[group]),
+      ...(TWEEN_ORIGINS.some((origin) => origin === params.origin?.trim()) ? ['transform-origin'] : [])],
     keyframes: touched.map((group) => keyframesFor(group, direction, waypoints.get(group))),
     params,
     schema,
   }
-  if (params.toggle === 'true') {
-    if (waypoints.size || direction === 'from') {
-      warn('toggle:true needs a scalar tween')
-      return variant
-    }
+  const toggle = params.toggle === 'true' && direction === 'to' && !waypoints.size
+  if (params.toggle === 'true' && !toggle) warn('toggle:true needs a scalar tween')
+  if (toggle) {
     variant.keyframes = []
-    variant.prepare = (el, _params, ctx) => {
-      const stop = prepareToggle(el, touched, ctx)
-      return createJsInstance({ activate() {}, destroy: stop })
-    }
     variant.transitions = touched.map((group) => ({ property: toggleProperty(group), easing: `var(--kui-tween-${group}-ease, var(--kui-tween-${group}-default-ease, ease-out))` }))
   }
+  variant.prepare = prepareTween(touched, toggle, params.perspective)
   return variant
+}
+
+function prepareTween(touched: TweenGroup[], toggle: boolean, perspective: string | undefined): EffectVariant['prepare'] {
+  if (!toggle && perspective === undefined) return
+  return (el, params, ctx) => {
+    const parent = el.parentElement
+    const distance = params.text('perspective')
+    const release = parent && distance ? claimStyleValue(parent, 'perspective', distance) : undefined
+    if (!toggle) return { ...inertInstance(release), setupOnly: true }
+    const stopToggle = prepareToggle(el, touched, ctx)
+    return createJsInstance({ activate() {}, destroy() {
+      stopToggle()
+      release?.()
+    } })
+  }
 }
 
 /**
@@ -282,7 +296,12 @@ function tweenPrimitive(id: string, direction: TweenDirection): Primitive {
   return {
     ...cssPrimitive(id, [], {
       timelines: TWEEN_TIMELINES,
-      parameters: { ...TWEEN_SCHEMA, toggle: { type: 'keyword', default: 'false', keywords: ['true', 'false'], cssProperty: '--kui-tween-toggle' } },
+      parameters: {
+        ...TWEEN_SCHEMA,
+        origin: { type: 'keyword', default: '', keywords: TWEEN_ORIGINS, cssProperty: 'transform-origin' },
+        perspective: { type: 'length', default: '', cssProperty: '' },
+        toggle: { type: 'keyword', default: 'false', keywords: ['true', 'false'], cssProperty: '--kui-tween-toggle' },
+      },
       perfClass: 'paint',
     }),
     variantFor: (spec, warn) => buildVariant(direction, spec, warn),

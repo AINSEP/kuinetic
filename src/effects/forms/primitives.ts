@@ -400,7 +400,7 @@ export const STEP_PROGRESS_PRIMITIVE: Primitive = {
   reducedMotion: 'shorten' satisfies ReducedMotionPolicy,
 }
 
-// --- submit-to-spinner-to-check: click-driven, three-stage state machine ---
+// --- submit-to-spinner-to-check: three-stage state machine ---
 
 export type SubmitStage = 'idle' | 'loading' | 'done'
 
@@ -439,10 +439,16 @@ function prepareSubmitFlow(el: Element, params: EffectParams, ctx: PrepareContex
     handle = ctx.win.setTimeout(toDone, loadMs)
   }
 
-  el.addEventListener('click', advance)
+  const submit = params.is('start', 'submit')
+  const source = submit ? (el as HTMLButtonElement | HTMLInputElement).form : el
+  const type = submit ? 'submit' : 'click'
+  const start = (event: Event): void => {
+    if (!submit || (event as SubmitEvent).submitter === (el as HTMLElement)) advance()
+  }
+  source?.addEventListener(type, start)
   render()
   return () => {
-    el.removeEventListener('click', advance)
+    source?.removeEventListener(type, start)
     if (handle !== undefined) ctx.win.clearTimeout(handle)
     el.removeAttribute('data-kui-stage')
   }
@@ -452,6 +458,7 @@ export const SUBMIT_FLOW_PRIMITIVE = jsInputPrimitive(
   'submit-flow',
   [attributeChannel('data-kui-stage')],
   {
+    start: { type: 'keyword', default: 'click', keywords: ['click', 'submit'], cssProperty: '' },
     load: { type: 'time', default: '1200ms', cssProperty: '--kui-load' },
     hold: { type: 'time', default: '1500ms', cssProperty: '--kui-hold' },
   },

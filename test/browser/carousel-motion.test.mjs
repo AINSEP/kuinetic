@@ -140,6 +140,122 @@ async function checkWrap(page, check) {
   check('a step transitions every ring slot but the one whose offset wrapped', running[wrapIndex] === 0 && others.every((count) => count > 0), `animations per slot: ${running.join(',')}, wrapped slot ${wrapIndex}`)
 }
 
+async function checkCoverflow(page, check) {
+  const stage = page.locator('#coverflow')
+  await stage.scrollIntoViewIfNeeded()
+  await stage.locator('[data-kui-step-offset="0"]').waitFor()
+  await settle(page, 700)
+  const host = await hostBox(page, 'coverflow')
+  const [front, right, , , , left] = await boxes(page, '#coverflow > img')
+  const wrapped = await stage.evaluate(node => {
+    const slot = node.querySelector('[data-kui-step-offset="3"]')
+    const before = new DOMMatrix(getComputedStyle(slot).transform).m41
+    node.nextElementSibling.querySelector('[data-kui-part="prev"]').click()
+    const after = new DOMMatrix(getComputedStyle(slot).transform).m41
+    return { before, after, step: node.getAttribute('data-kui-step'), animations: slot.getAnimations().length }
+  })
+  check('coverflow centers the active image and wraps without crossing the stage',
+    Math.abs(front.x - host.x) < 1 && Math.abs(front.y - host.y) < 1 &&
+    left.x < front.x && front.x < right.x && Math.max(left.width, right.width) < front.width &&
+    Math.max(Number(left.zIndex), Number(right.zIndex)) < Number(front.zIndex) &&
+    wrapped.step === '5' && wrapped.before > 0 && wrapped.after < 0 && wrapped.animations === 0,
+    JSON.stringify({ host, front, left, right, wrapped }))
+
+  await stage.evaluate(node => node.nextElementSibling.querySelector('[data-kui-part="next"]').click())
+  await settle(page, 700)
+  await page.mouse.move(front.x, front.y)
+  await page.mouse.down()
+  await page.mouse.move(front.x - 70, front.y, { steps: 5 })
+  const drift = await position(page, 'coverflow')
+  const [dragged] = await boxes(page, '#coverflow > img')
+  await page.mouse.move(front.x - 155, front.y, { steps: 5 })
+  await settle(page, 120) // Let flick velocity expire so the release tests the nearest snap.
+  await page.mouse.up()
+  const step = await stage.getAttribute('data-kui-step')
+  const open = await page.locator('dialog.kui-lightbox[open]').count()
+  check('coverflow follows fractional drag without opening the lightbox',
+    drift > 0 && drift < 0.5 && dragged.x < front.x && step === '1' && open === 0,
+    `position ${drift}, released step ${step}, open dialogs ${open}`)
+}
+
+async function checkFan(page, check) {
+  const stage = page.locator('#fan')
+  await stage.scrollIntoViewIfNeeded()
+  await stage.locator('[data-kui-step-offset="0"]').waitFor()
+  await settle(page, 700)
+  const host = await hostBox(page, 'fan')
+  const [front, right, , , , left] = await boxes(page, '#fan > img')
+  const { angles, hidden, wrapped } = await stage.evaluate(node => {
+    const at = offset => node.querySelector(`[data-kui-step-offset="${offset}"]`)
+    const angles = [-1, 0, 1].map(offset => new DOMMatrix(getComputedStyle(at(offset)).transform).m12)
+    const slot = at(3)
+    const hidden = slot.hasAttribute('inert') && getComputedStyle(slot).visibility === 'hidden'
+    node.nextElementSibling.querySelector('[data-kui-part="prev"]').click()
+    const wrapped = new DOMMatrix(getComputedStyle(slot).transform).m12 < 0 && slot.getAnimations().length === 0
+    node.nextElementSibling.querySelector('[data-kui-part="next"]').click()
+    return { angles, hidden, wrapped }
+  })
+  await settle(page, 700)
+  await page.mouse.move(front.x, front.y)
+  await page.mouse.down()
+  await page.mouse.move(front.x - 70, front.y, { steps: 5 })
+  const drift = await position(page, 'fan')
+  const [dragged] = await boxes(page, '#fan > img')
+  await page.mouse.move(front.x - 150, front.y, { steps: 5 })
+  await settle(page, 120)
+  await page.mouse.up()
+  const step = await stage.getAttribute('data-kui-step')
+  const open = await page.locator('dialog.kui-lightbox[open]').count()
+  check('fan splays and drags bare images',
+    Math.abs(front.x - host.x) < 1 && left.x < front.x && front.x < right.x &&
+    angles[0] < 0 && angles[1] === 0 && angles[2] > 0 && hidden && wrapped &&
+    host.width <= page.viewportSize().width && drift > 0 && drift < 0.5 && dragged.x < front.x && step === '1' && open === 0,
+    JSON.stringify({ host, front, left, right, angles, hidden, wrapped, drift, step, open }))
+}
+
+async function checkPanels(page, touch, check) {
+  const selector = '#panels > img'
+  const stage = page.locator('#panels')
+  const phoneStage = touch.locator('#panels')
+  await page.mouse.move(0, 0)
+  await stage.scrollIntoViewIfNeeded()
+  await stage.locator('[data-kui-step-offset="0"]').waitFor()
+  const [active, preview, hidden] = await boxes(page, selector)
+  await stage.locator('img[alt="Cherries"]').hover()
+  await settle(page, 220)
+  const [shrunk, grown] = await boxes(page, selector)
+  const hoverStep = await stage.getAttribute('data-kui-step')
+  await page.mouse.move(0, 0)
+  await settle(page, 220)
+  const [restored] = await boxes(page, selector)
+
+  await phoneStage.scrollIntoViewIfNeeded()
+  await phoneStage.locator('[data-kui-step-offset="0"]').waitFor()
+  const tapCherries = async () => {
+    const [, card] = await boxes(touch, selector)
+    await touch.touchscreen.tap(card.x, card.y)
+  }
+  const lightbox = touch.locator('dialog.kui-lightbox[open]')
+  await tapCherries()
+  await settle(touch, 220)
+  const [first, second] = await boxes(touch, selector)
+  const selected = await phoneStage.getAttribute('data-kui-step') === '1' && await lightbox.count() === 0
+  await tapCherries()
+  const opened = await lightbox.locator('figure img').getAttribute('alt', { timeout: 1000 }) === 'Cherries'
+  const phone = await hostBox(touch, 'panels')
+  check('panels preview on hover and select on touch before opening',
+    active.width > preview.width && hidden.width === 0 && grown.width > shrunk.width && hoverStep === '0' &&
+    Math.abs(restored.width - active.width) < 1 && selected && second.width > first.width && opened &&
+    phone.width <= touch.viewportSize().width,
+    JSON.stringify({ active, preview, hidden, shrunk, grown, restored, hoverStep, selected, second, opened, phone }))
+
+  await lightbox.locator('.kui-lightbox-close').click()
+  await lightbox.waitFor({ state: 'hidden' })
+  const dragged = await touchDrag(touch, phone, () => position(touch, 'panels'), () => position(touch, 'panels'))
+  check('panels grab moves the selection without opening the lightbox', dragged.mid !== dragged.before && await lightbox.count() === 0,
+    JSON.stringify(dragged))
+}
+
 const INSIDE_ROWS = ['inside-spin', 'band-a', 'band-b', 'band-c']
 /** Pixels dragged left, and the default `travel:` — the ring should follow by their ratio. */
 const DRAG_PX = 150
@@ -455,13 +571,13 @@ export async function run({ browser, ARTIFACT_DIR }) {
   await checkResumeAfterDrag(page, check)
   await checkNoSelection(page, check, 'band-a')
   await checkNoSelection(page, check, 'stack')
-  await desktop.close()
-
   const touch = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })
   const touchPage = await touch.newPage()
   await touchPage.goto(FIXTURE_URL)
   await touchPage.waitForFunction(() => window.__kui !== undefined && document.getElementById('band-a').hasAttribute('data-kui-step'))
   await checkInsideDrag(touchPage, check, 'touch', touchDrag)
+  await checkPanels(page, touchPage, check)
+  await desktop.close()
   await touch.close()
 
   for (const width of [1440, 820]) await checkRingFitAt(browser, check, width)
@@ -488,6 +604,8 @@ export async function run({ browser, ARTIFACT_DIR }) {
   await checkDriftSweep(mobile, check, 'phone', bound)
   await checkBandsUnfitted(mobile, check, 'phone')
   await checkPhoneMotion(mobile, check, 'phone')
+  await checkCoverflow(mobile, check)
+  await checkFan(mobile, check)
 
   await phone.close()
 

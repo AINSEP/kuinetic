@@ -2,7 +2,7 @@ import type { PrepareContext } from '../../core/effect-context.js'
 import { watchElementSize } from '../../core/element-size.js'
 import { deferPrepare } from '../../core/instances.js'
 import { effectDurationMs } from '../../core/js-params.js'
-import { createStyleLedger } from '../../core/owned-styles.js'
+import { createAttributeLedger, createStyleLedger } from '../../core/owned-styles.js'
 import type { Registry } from '../../core/registry.js'
 import type { Cleanup, EffectParams, Primitive } from '../../core/types.js'
 import { withTimingContract } from '../shared.js'
@@ -24,6 +24,29 @@ interface Request {
 }
 
 const coordinators = new WeakMap<Element, ReturnType<typeof coordinator>>()
+
+function prepareScenes(target: Element, selector: string, values: string[], ctx: PrepareContext) {
+  let children: Element[]
+  try {
+    children = [...target.children].filter(child => child.matches(selector))
+  } catch {
+    ctx.warn(`curtain scenes:"${selector}" is not a valid selector`)
+    return
+  }
+  if (!children.length || children.length !== values.length || new Set(values).size !== values.length) {
+    ctx.warn('curtain scenes: needs one direct child per distinct values: entry')
+    return
+  }
+  const scenes = children.map(createAttributeLedger)
+  return {
+    update(value: string | null) {
+      const selected = values.indexOf(value ?? '')
+      if (selected < 0) return
+      scenes.forEach((scene, index) => index === selected ? scene.remove('hidden') : scene.set('hidden', ''))
+    },
+    restore: () => scenes.forEach(scene => scene.restore()),
+  }
+}
 
 function pixelGrid(panel: HTMLElement, rect: { width: number; height: number }, ctx: PrepareContext): void {
   const grid = panel.appendChild(ctx.doc.createElement('div'))
@@ -57,6 +80,7 @@ function coordinator(target: Element, ctx: PrepareContext) {
     piece.style.setProperty('--kui-piece', String(i))
   }
   const styles = createStyleLedger(target)
+  const sceneBindings = new Map<string, NonNullable<ReturnType<typeof prepareScenes>>>()
   let active: Request | undefined
   let timer = 0
   let users = 0
@@ -79,6 +103,7 @@ function coordinator(target: Element, ctx: PrepareContext) {
     request.committed = true
     if (request.value === null) target.removeAttribute(request.attribute)
     else target.setAttribute(request.attribute, request.value)
+    sceneBindings.get(request.attribute)?.update(request.value)
     request.onCommit()
     observer.takeRecords()
   }
@@ -141,6 +166,13 @@ function coordinator(target: Element, ctx: PrepareContext) {
   return {
     pending: () => active,
     start,
+    registerScenes(attribute: string, selector: string, values: string[]) {
+      if (!selector || sceneBindings.has(attribute)) return
+      const binding = prepareScenes(target, selector, values, ctx)
+      if (!binding) return
+      binding.update(target.getAttribute(attribute))
+      sceneBindings.set(attribute, binding)
+    },
     register() {
       users++
       const owner = {}
@@ -149,6 +181,7 @@ function coordinator(target: Element, ctx: PrepareContext) {
         if (--users > 0) return
         cancel()
         styles.restore()
+        sceneBindings.forEach(binding => binding.restore())
         ctx.doc.removeEventListener('visibilitychange', quiet)
         swapOwners.delete(target)
         coordinators.delete(target)
@@ -172,6 +205,7 @@ function prepareCurtain(el: Element, params: EffectParams, ctx: PrepareContext):
   }))
   let shared = coordinators.get(target)
   if (!shared) { shared = coordinator(target, ctx); coordinators.set(target, shared) }
+  shared.registerScenes(attribute, params.text('scenes').trim(), keyed.values)
   const control = shared.register()
   const onClick = (event: MouseEvent): void => {
     if (!target.isConnected) return
@@ -205,6 +239,7 @@ const CURTAIN: Primitive = {
   parameters: {
     controls: VIEW_SWAP.parameters.controls!, attribute: VIEW_SWAP.parameters.attribute!,
     value: VIEW_SWAP.parameters.value!, values: VIEW_SWAP.parameters.values!,
+    scenes: text('--kui-curtain-scenes'),
     cover: { type: 'keyword', default: 'wipe', keywords: shapes, cssProperty: '--kui-curtain-cover' },
     reveal: { type: 'keyword', default: 'wipe', keywords: shapes, cssProperty: '--kui-curtain-reveal' },
     color: { type: 'color', default: 'var(--accent)', cssProperty: '--kui-curtain-color' },

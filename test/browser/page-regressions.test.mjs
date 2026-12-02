@@ -1,5 +1,5 @@
 import { createChecker, startStaticServer } from '../../scripts/browser-harness.mjs'
-import { VIEWPORTS, listDemoPages, openDemoPage } from './lib/demo-pages.mjs'
+import { VIEWPORTS, listDemoPages, nextFrames, openDemoPage } from './lib/demo-pages.mjs'
 
 /**
  * Regressions specific to shipped `demo/*.html` pages — one named check per bug, each written to
@@ -49,6 +49,20 @@ export async function run({ browser }) {
             await checkIndexHoists(page, collected, subjects, `${file} @ ${viewportName}`, check)
             await checkHeroTaps(page, `${file} @ ${viewportName}`, check)
           }
+          if (file === 'interactive.html') {
+            await checkPausedPathSwap(page, `${file} @ ${viewportName}`, check)
+            await checkFormAnimations(page, `${file} @ ${viewportName}`, check)
+          }
+          if (file === 'icons-transitions.html' && viewportName === 'phone') {
+            await checkMobileMenu(page, check)
+          }
+          if (file === 'icons-transitions.html' && viewportName === 'desktop') {
+            await checkIconInput(page, 'keyboard', check)
+            await checkIconDisclosures(page, check)
+          }
+          if (file === 'ambient-feedback.html' && viewportName === 'phone') {
+            await checkIconInput(page, 'touch', check)
+          }
           const doubled = collected.kuiWarnings.filter((message) => /animator was created by hand/.test(message))
           check(
             `${file} @ ${viewportName}: exactly one animator (no "created by hand" warning)`,
@@ -64,6 +78,145 @@ export async function run({ browser }) {
     await close()
   }
   return results
+}
+
+async function checkIconInput(page, input, check) {
+  const play = page.locator('button[data-kui="play-to-pause toggle:click"]')
+  if (input === 'touch') await play.tap()
+  else await play.press('Enter')
+  const playing = [await play.getAttribute('aria-pressed'), await play.getAttribute('aria-label')]
+  if (input === 'touch') await play.tap()
+  else await play.press('Space')
+  const paused = [await play.getAttribute('aria-pressed'), await play.getAttribute('aria-label')]
+  check(
+    `icon toggle handles ${input} clicks`,
+    playing[0] === 'true' && playing[1] === 'Pause' && paused[0] === 'false' && paused[1] === 'Play',
+    JSON.stringify({ playing, paused }),
+  )
+}
+
+async function checkIconDisclosures(page, check) {
+  for (const [id, openLabel, closedLabel] of [
+    ['icons-demo-menu', 'Toggle menu', 'Toggle menu'],
+    ['icons-demo-answer', 'Collapse', 'Expand'],
+  ]) {
+    const button = page.locator(`button[aria-controls="${id}"]`)
+    const panel = page.locator(`#${id}`)
+    const read = async () => [
+      await button.getAttribute('aria-expanded'), await button.getAttribute('aria-label'), await panel.isVisible(),
+    ]
+    const initial = await read()
+    await button.click()
+    const opened = await read()
+    await button.click()
+    const closed = await read()
+    check(
+      `disclosure synchronizes its controlled panel (${id})`,
+      JSON.stringify([initial, opened, closed]) === JSON.stringify([
+        ['false', closedLabel, false], ['true', openLabel, true], ['false', closedLabel, false],
+      ]),
+      JSON.stringify({ initial, opened, closed }),
+    )
+  }
+}
+
+async function checkMobileMenu(page, check) {
+  const hamburger = page.locator('[data-nav-hamburger]')
+  const read = () => hamburger.evaluate((button) => [
+    button.getAttribute('aria-expanded'),
+    document.querySelector('[data-nav-panel]').hidden,
+    document.querySelector('[data-nav-backdrop]').hidden,
+  ])
+  await hamburger.tap()
+  const opened = await read()
+  await page.keyboard.press('Escape')
+  const escaped = await read()
+  await hamburger.tap()
+  const reopened = await read()
+  await page.setViewportSize(VIEWPORTS.desktop.viewport)
+  await nextFrames(page)
+  const desktop = await read()
+  await page.setViewportSize(VIEWPORTS.phone.viewport)
+  await nextFrames(page)
+  const phone = await read()
+  const states = { opened, escaped, reopened, desktop, phone }
+  check(
+    'mobile menu closes on Escape and breakpoint change',
+    JSON.stringify(Object.values(states)) === JSON.stringify([
+      ['true', false, false], ['false', true, true], ['true', false, false], ['false', false, true], ['false', true, true],
+    ]),
+    JSON.stringify(states),
+  )
+}
+
+async function checkPausedPathSwap(page, label, check) {
+  const pause = page.locator('#path-pause')
+  await pause.click()
+  await page.locator('#path-group button[value^="path-wave "]').click()
+  await page.waitForFunction(() => document.querySelector('#path-rider').getAttribute('data-kui-fx')?.split(' ').includes('path-wave'))
+  const held = await page.locator('#path-rider').evaluate(async (rider) => {
+    const animation = rider.getAnimations().find((item) => item.animationName === 'kui-motion-travel')
+    const frame = () => new Promise(resolve => requestAnimationFrame(resolve))
+    await frame()
+    const time = animation?.currentTime
+    await frame()
+    await frame()
+    return typeof time === 'number' && animation.playState === 'paused' && animation.currentTime === time
+  })
+  const pressed = await pause.getAttribute('aria-pressed')
+  const text = await pause.textContent()
+  await pause.click()
+  const running = await page.locator('#path-rider').evaluate((rider) =>
+    rider.getAnimations().some((item) => item.animationName === 'kui-motion-travel' && item.playState === 'running'))
+  check(`${label}: paused path stays paused after swap`, held && pressed === 'true' && text === 'Play' && running,
+    `held=${held}, pressed=${pressed}, button=${text}, resumed=${running}`)
+}
+
+async function checkFormAnimations(page, label, check) {
+  const form = page.locator('#join-form')
+  await form.evaluate((el) => {
+    el.addEventListener('kui:start', ({ target }) => {
+      if (target.matches('[data-kui-fx~="validate-shake"], [data-kui-fx~="validate-check"]')) {
+        target.dataset.starts = String(Number(target.dataset.starts ?? 0) + 1)
+      }
+    })
+  })
+  await page.locator('#join-email').press('Enter')
+  const rejected = await form.evaluate((el) => ({
+    focused: document.activeElement.id,
+    shakes: [...el.querySelectorAll('[data-kui-fx~="validate-shake"]')].map((field) => field.dataset.starts),
+    stage: el.querySelector('.join-submit').getAttribute('data-kui-stage'),
+  }))
+  check(`${label}: native invalid shakes wrappers and focuses first field`,
+    rejected.focused === 'join-name' && rejected.shakes.join(',') === '1,1,1,1', JSON.stringify(rejected))
+  check(`${label}: Enter does not spin an invalid submit`, rejected.stage === 'idle', JSON.stringify(rejected))
+
+  const email = page.locator('#join-email')
+  const tick = page.locator('#join-email-tick')
+  // The stroke can reach its endpoint before the animator settles. Correcting while the tick
+  // is still reversing turns that run around without emitting another kui:start.
+  const waitForTick = (offset, state) => page.waitForFunction(
+    ({ offset, state }) => {
+      const path = document.querySelector('#join-email-tick')
+      return path.getAttribute('data-kui-state') === state &&
+        Number.parseFloat(getComputedStyle(path).strokeDashoffset) === offset
+    },
+    { offset, state },
+  )
+  await email.fill('first@example.com')
+  await waitForTick(0, 'finished')
+  await email.fill('second@example.com')
+  await email.blur()
+  const first = await tick.getAttribute('data-starts')
+  await email.fill('invalid')
+  await waitForTick(24, 'ready')
+  await email.fill('third@example.com')
+  await waitForTick(0, 'finished')
+  const afterEdit = await tick.getAttribute('data-starts')
+  await form.evaluate((el) => el.reset())
+  await waitForTick(24, 'ready')
+  check(`${label}: valid check plays once and clears on edit or reset`,
+    first === '1' && afterEdit === '2', `starts before invalid edit=${first}, after correction=${afterEdit}`)
 }
 
 /** Check 2. Runs in the page; returns plain data so the assertions stay out here. */

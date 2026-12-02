@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url'
 import { compile } from '../src/core/compile.js'
 import { parse } from '../src/core/parse.js'
 import { createParams } from '../src/core/js-params.js'
+import { collectingReporter } from '../src/core/reporter.js'
 import { createStyleLedger } from '../src/core/owned-styles.js'
 import type { PrepareContext } from '../src/core/effect-context.js'
 import { prepareToggle } from '../src/effects/tween/toggle.js'
@@ -23,6 +24,56 @@ const markup = [
 ]
 
 describe('round 4 tween', () => {
+  it('lets a tween with perspective reverse its CSS animation', () => {
+    document.body.innerHTML = '<div><div data-kui="tween z:140px perspective:700px on:hover/unhover"></div></div>'
+    const reporter = collectingReporter()
+    const animator = animatorOverBody(reporter).start()
+    const target = document.querySelector('[data-kui]')!
+    try {
+      expect(animator.stateOf(target)?.instances.map((instance) => instance.setupOnly)).toEqual([undefined, true])
+      animator.activate(target)
+      animator.deactivate(target)
+      expect(reporter.messages.join()).not.toContain('effect cannot play backwards')
+    } finally {
+      animator.destroy()
+    }
+  })
+
+  it('tween owns pivot and shared perspective', () => {
+    const source = 'tween z:140px origin:top perspective:700px, tween rotate:15deg'
+    const compiled = plan(source)
+    expect(compiled.warnings).toEqual([])
+    expect(compiled.channels).toEqual(expect.arrayContaining(['translate', 'rotate', 'transform-origin']))
+    expect(compiled.declarations['animation-name']).toBe('kui-tween-to-translate, kui-tween-to-rotate')
+
+    const stage = document.createElement('div')
+    const first = document.createElement('div')
+    const second = document.createElement('div')
+    stage.style.setProperty('perspective', '900px', 'important')
+    first.style.transformOrigin = 'left'
+    first.setAttribute('data-kui', source)
+    second.setAttribute('data-kui', 'tween-from z:40px origin:bottom perspective:600px')
+    stage.append(first, second)
+    document.body.append(stage)
+    const animator = animatorOverBody().start()
+    try {
+      expect(first.style.transformOrigin).toBe('top')
+      expect(second.style.transformOrigin).toBe('bottom')
+      expect(first.style.perspective).toBe('')
+      expect(stage.style.perspective).toBe('600px')
+      animator.reset(second)
+      expect(second.style.transformOrigin).toBe('')
+      expect(stage.style.perspective).toBe('700px')
+      animator.reset(first)
+      expect(first.style.transformOrigin).toBe('left')
+      expect(stage.style.perspective).toBe('900px')
+      expect(stage.style.getPropertyPriority('perspective')).toBe('important')
+    } finally {
+      animator.destroy()
+      stage.remove()
+    }
+  })
+
   it('uses defined curve tokens in every holding example', () => {
     const css = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '../src/css/base.css'), 'utf8')
     for (const source of markup) for (const [, name] of source.matchAll(/\bease:([\w-]+)/g)) {

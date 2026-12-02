@@ -356,6 +356,37 @@ describe('submit-flow', () => {
     vi.useRealTimers()
   })
 
+  it('valid submit animates only its submitter', () => {
+    document.body.innerHTML =
+      '<form id="submit-flow"><input type="email" required value="name@example.com"><button>First</button></form>' +
+      '<button id="external-submit" form="submit-flow">Second</button>'
+    const form = document.querySelector('form')!
+    const first = form.querySelector('button')!
+    const second = document.querySelector<HTMLButtonElement>('#external-submit')!
+    form.addEventListener('submit', (event) => event.preventDefault())
+    const instances = [first, second].map((button) =>
+      SUBMIT_FLOW_PRIMITIVE.prepare!(button, createParams({ start: 'submit' }), fakeCtx(button)),
+    )
+    for (const instance of instances) instance.activate()
+
+    form.requestSubmit(second)
+    expect(first.getAttribute('data-kui-stage')).toBe('idle')
+    expect(second.getAttribute('data-kui-stage')).toBe('loading')
+
+    for (const instance of instances) instance.destroy()
+    form.requestSubmit(first)
+    expect(first.hasAttribute('data-kui-stage')).toBe(false)
+  })
+
+  it('does not fall back to click when start:submit has no owning form', () => {
+    const el = document.createElement('button')
+    const instance = SUBMIT_FLOW_PRIMITIVE.prepare!(el, createParams({ start: 'submit' }), fakeCtx(el))
+    instance.activate()
+    el.click()
+    expect(el.getAttribute('data-kui-stage')).toBe('idle')
+    instance.destroy()
+  })
+
   it('cycles idle -> loading -> done -> idle on click, ignoring clicks mid-flight', () => {
     vi.useFakeTimers()
     const el = document.createElement('button')

@@ -81,6 +81,7 @@ export const SHOWCASE_NOTES: ParamNotes = {
   },
   'lightbox.scale': 'How small the picture starts as it grows into the viewer; 1 means no zoom.',
   'lightbox.flight': 'Fly a fitted image from its thumbnail and back, with a short decode wait and plain fallback.',
+  'lightbox.open': 'Use wipe or pop to animate the viewer’s opening, overriding thumbnail flight.',
   'lightbox.loop': {
     why: 'Whether the arrows wrap from the last item back to the first.',
     whenOmitted: 'On: it wraps around.',
@@ -141,6 +142,7 @@ export const SHOWCASE_NOTES: ParamNotes = {
   },
   'slideshow.transition': 'Whether slides cross-fade, slide sideways, or warp through a burst of star streaks.',
   'slideshow.swipe': 'Whether a left or right swipe changes the slide.',
+  'slideshow.media': 'Use active to play muted video only while its slide is active and visible.',
   'slideshow.mute': {
     why: 'Your own button, inside the slideshow, that mutes and unmutes the video on the current slide.',
     whenOmitted: 'No mute button.',
@@ -203,6 +205,8 @@ export const SHOWCASE_NOTES: ParamNotes = {
   'spatial-ring.plane': 'Whether the ring turns toward you in depth, or lies flat like a clock face.',
   'spatial-ring.axis': 'Whether the ring turns like a carousel (y), or like a drum with the next card waiting at the top (x).',
 
+  'spatial-stack.shape': 'Use fan to splay the cards sideways instead of stacking them in depth.',
+  'spatial-stack.copies': 'How many visual sets of direct images to show in a fan, counting the originals.',
   'spatial-stack.grab': 'Whether people can drag the stack with a finger or mouse.',
   'spatial-stack.travel': {
     why: 'Pointer pixels per card. With leave:swipe, auto uses the magnitude of a pixel leave-x of at least 1px.',
@@ -314,7 +318,7 @@ export const SHOWCASE_NOTES: ParamNotes = {
 }
 
 const STACK_ONLY_PARAMS = new Set([
-  'travel', 'pile', 'shift', 'rise', 'shrink', 'blur', 'fade', 'depth',
+  'shape', 'copies', 'travel', 'pile', 'shift', 'rise', 'shrink', 'blur', 'fade', 'depth',
   'leave', 'leave-x', 'leave-rotate', 'leave-fade', 'rest-rotate',
 ])
 

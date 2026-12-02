@@ -140,6 +140,70 @@ describe('flip-card trigger:', () => {
     instance.destroy()
   })
 
+  it('hover and click agree on active face', () => {
+    const card = document.createElement('div')
+    card.innerHTML = '<div aria-label="Front"></div><div aria-label="Back"></div>'
+    document.body.append(card)
+    const [front, back] = Array.from(card.children)
+    const instance = mount(card, { trigger: 'hover-toggle' })
+    const control = card.querySelector('button')!
+    expect(control.getAttribute('aria-label')).toBe('Flip card')
+    expect(control.textContent).toBe('Flip card Front')
+    expect(back!.hasAttribute('inert')).toBe(true)
+
+    enter(card)
+    expect(flipped(control)).toBe(true)
+    expect(control.textContent).toBe('Flip card Back')
+    expect(front!.hasAttribute('inert')).toBe(true)
+    expect(back!.hasAttribute('inert')).toBe(false)
+
+    control.click()
+    expect(flipped(control)).toBe(false)
+    expect(control.textContent).toBe('Flip card Front')
+    expect(front!.hasAttribute('inert')).toBe(false)
+    expect(back!.hasAttribute('inert')).toBe(true)
+    instance.destroy()
+  })
+
+  it('hidden face cannot retain focus', () => {
+    const { card, control } = buildCard()
+    const front = card.querySelector('.kui-face-front')!
+    const action = front.appendChild(document.createElement('button'))
+    const instance = mount(card, { trigger: 'hover' })
+    action.focus()
+    expect(document.activeElement).toBe(action)
+
+    enter(card)
+    expect(front.hasAttribute('inert')).toBe(true)
+    expect(document.activeElement).toBe(control)
+    instance.destroy()
+  })
+
+  it('authored controls do not double toggle', async () => {
+    const { card, control } = buildCard()
+    const front = card.querySelector('.kui-face-front')!
+    const back = card.querySelector('.kui-face-back')!
+    control.setAttribute('aria-pressed', 'true')
+    control.addEventListener('click', () => control.setAttribute('aria-pressed', String(!flipped(control))))
+    const lifecycle = new AbortController()
+    const instance = mount(card, {}, fakeCtx(card, { signal: lifecycle.signal }))
+    expect(front.hasAttribute('inert')).toBe(true)
+
+    control.click()
+    await Promise.resolve()
+    expect(flipped(control)).toBe(false)
+    expect(front.hasAttribute('inert')).toBe(false)
+    expect(back.hasAttribute('inert')).toBe(true)
+
+    lifecycle.abort()
+    instance.destroy()
+    control.click()
+    await Promise.resolve()
+    expect(flipped(control)).toBe(true)
+    expect(front.hasAttribute('inert')).toBe(false)
+    expect(back.hasAttribute('inert')).toBe(false)
+  })
+
   it('no-ops on a coarse pointer, where an enter fires from a tap', () => {
     const { card, control } = buildCard()
     const coarseWin = { matchMedia: () => ({ matches: false }) } as unknown as Window

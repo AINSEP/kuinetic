@@ -71,11 +71,13 @@ describe('prepareFlipParts — faces', () => {
 
   it('cleanup restores the faces to their pre-effect markup', () => {
     const card = mount(document.createElement('div'))
-    card.innerHTML = '<div>one</div><div>two</div>'
+    card.innerHTML = '<div>one</div><div inert>two</div>'
     const before = card.outerHTML
 
     const { cleanup } = prepareFlipParts(card, params(), fakeCtx(card))
     expect(card.outerHTML).not.toBe(before)
+    card.querySelector('button')!.click()
+    expect(card.children[1]!.hasAttribute('inert')).toBe(true)
 
     cleanup()
     expect(card.outerHTML).toBe(before)
@@ -143,8 +145,10 @@ describe('prepareFlipParts — control', () => {
     expect(clickCard.querySelector('button')!.getAttribute(ATTR.part)).toBe('control injected')
 
     const hoverCard = mount(document.createElement('div'))
-    prepareFlipParts(hoverCard, params('hover'), fakeCtx(hoverCard))
+    const { cleanup } = prepareFlipParts(hoverCard, params('hover'), fakeCtx(hoverCard))
     expect(hoverCard.querySelector('button')!.getAttribute(ATTR.part)).toBe('control injected quiet')
+    cleanup()
+    expect(hoverCard.querySelector('button')).toBeNull()
   })
 
   it('cleanup removes the injected node and its listener, restoring the original markup', () => {

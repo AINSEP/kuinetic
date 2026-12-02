@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it, vi } from 'vitest'
 import { createFlipEngine, mutationWatcher, observeLayout } from '../src/core/flip.js'
+import { build, el } from './support/js-effect-harness.js'
 
 /**
  * Every test in flip.test.ts drives `observeLayout` through an injected fake `observe` callback,
@@ -64,5 +65,65 @@ describe('observeLayout against a real MutationObserver', () => {
     expect(captured[0]?.[1]).toMatchObject({ translate: '0px 0px' })
 
     cleanup()
+  })
+
+  it.each([
+    ['grid-to-list responds to host class without moving nodes', 'grid-to-list', 'host', 'is-list'],
+    ['expand-to-modal responds to child class', 'expand-to-modal', 'child', 'is-expanded'],
+  ])('%s', async (_name, preset, target, state) => {
+    const app = build(`<div data-kui="${preset} attribute:class"><i></i><i></i></div>`)
+    const host = el()
+    const changed = target === 'host' ? host : host.firstElementChild!
+    const sibling = host.lastElementChild as HTMLElement
+    sibling.getBoundingClientRect = () => ({
+      left: 0, top: changed.classList.contains(state) ? 80 : 0, width: 100, height: 50,
+    }) as DOMRect
+    const animate = vi.fn<Element['animate']>(() => ({
+      finished: Promise.resolve(), cancel: vi.fn(),
+    }) as unknown as Animation)
+    sibling.animate = animate
+    app.start()
+
+    const childListChanged = vi.fn()
+    const observer = new MutationObserver(childListChanged)
+    observer.observe(host, { childList: true })
+    try {
+      changed.classList.add(state)
+      await Promise.resolve()
+      await Promise.resolve()
+
+      expect(animate).toHaveBeenCalledOnce()
+      expect(animate.mock.calls[0]?.[0]).toMatchObject([{ translate: '0px -80px' }, { translate: '0px 0px' }])
+      expect(childListChanged).not.toHaveBeenCalled()
+    } finally {
+      observer.disconnect()
+      app.destroy()
+      host.remove()
+    }
+  })
+
+  it('class batch produces one FLIP run', async () => {
+    const host = document.createElement('div')
+    const first = document.createElement('i')
+    const second = document.createElement('i')
+    first.classList.add('is-expanded')
+    host.append(first, second)
+    const engine = createFlipEngine({
+      measure: (node) => ({ x: node.classList.contains('is-expanded') ? 60 : 0, y: 0, width: 100, height: 50 }),
+      animate: () => null,
+    })
+    const play = vi.spyOn(engine, 'play')
+    const stop = observeLayout(host, engine, {}, mutationWatcher(host, 'class'))
+    try {
+      first.classList.remove('is-expanded')
+      second.classList.add('is-expanded')
+      await Promise.resolve()
+      await Promise.resolve()
+
+      expect(play).toHaveBeenCalledOnce()
+      expect(play.mock.results[0]?.value.moved).toEqual([first, second])
+    } finally {
+      stop()
+    }
   })
 })
