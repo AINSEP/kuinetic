@@ -78,7 +78,8 @@ describe('loops — the four ambient names', () => {
       const primitive = registry.getPrimitive(descriptor.id)!
       expect(primitive.channels).toEqual(descriptor.channels)
       for (const [name, spec] of Object.entries(descriptor.parameters)) {
-        expect(primitive.parameters[name], name).toMatchObject(spec)
+        // The registry namespaces each primitive's custom property, so compare the schema itself.
+        expect(primitive.parameters[name], name).toMatchObject({ type: spec.type, default: spec.default })
       }
     }
     expect(AMBIENT_ORBIT_DESCRIPTOR.parameters.ease!.default).toBe('linear')
@@ -96,8 +97,9 @@ describe('loops — repeat stays on the preset, not the track', () => {
 
   it('gives a composed one-shot track its own count, with no repeat leaking across', () => {
     for (const loop of LOOP_PRESETS) {
-      expect(run(`${loop.name}, fade-up`).declarations['animation-iteration-count']).toBe(
-        `var(--kui-fx-${loop.name}-iterations, 1), var(--kui-fx-fade-up-iterations, 1)`,
+      // wipe-up writes only clip-path, so it composes with every loop (fade-up would clash on transform).
+      expect(run(`${loop.name}, wipe-up`).declarations['animation-iteration-count']).toBe(
+        `var(--kui-fx-${loop.name}-iterations, 1), var(--kui-fx-wipe-up-iterations, 1)`,
       )
     }
     expect(run('float, wipe-up').declarations['animation-iteration-count']).toBe(
