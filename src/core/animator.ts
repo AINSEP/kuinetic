@@ -419,6 +419,31 @@ export class Animator {
     // change straight here. `scan` is what registers definitions; this method never does, so
     // editing one after the page is scanned does nothing until the next scan.
     if (el.hasAttribute(ATTR.define)) return
+    this.processParsed(el, (source) => parse(source))
+  }
+
+  /**
+   * Compile and install one element's effects from an already-parsed declaration.
+   *
+   * The typed `fx` entry: a framework layer normalises an object or array to a `ParsedValue`
+   * (`normalizeFx`) and hands it here, skipping the string parse. Everything after the parse is the
+   * same code `process()` runs: bundle expansion, hoist scoping, compile, install. The element still
+   * carries `data-kui` (the server render writes it, see `fxToSource`), which is what the
+   * fingerprint and the DOM watcher key on, so there is one animator owner per mounted element.
+   *
+   * @param el - Element carrying `data-kui`.
+   * @param parsed - The declaration as the string grammar would have parsed it.
+   * @complexity O(e) time in the number of composed effects; O(e) space for the plan.
+   * @overallScore 100
+   */
+  processDeclaration(el: Element, parsed: ParsedValue): void {
+    if (el.hasAttribute(ATTR.define)) return
+    // Cloned because compile and install treat the value as theirs; a caller may hand the same
+    // declaration again on the next render.
+    this.processParsed(el, () => structuredClone(parsed))
+  }
+
+  private processParsed(el: Element, parseSource: (source: string) => ParsedValue): void {
     const attributes = readAttributes(el)
     // The whole configuration, not just `data-kui`. Keying on the source alone meant a change to
     // `data-kui-on` or `data-kui-threshold` was ignored permanently — even
@@ -431,7 +456,7 @@ export class Animator {
     // Between parsing and compiling, so everything downstream — channel conflicts, sequencing,
     // `target:` grouping, `data-kui-fx` — sees the segments the author would have written by hand.
     // A bundle can therefore never behave differently from its own expansion.
-    const parsed = scopeHoists(this.bundles.expand(parse(attributes.source)), this.registry)
+    const parsed = scopeHoists(this.bundles.expand(parseSource(attributes.source)), this.registry)
     if (isGroupOnly(parsed) || !el.hasAttribute(ATTR.source)) {
       parsed.warnings.forEach((warning) => this.reporter.warn(warning, el))
       el.removeAttribute(ATTR.state)
