@@ -16,7 +16,8 @@ import { TWEEN_GROUP_CHANNELS, TWEEN_PROPERTIES, TWEEN_SCHEMA } from './properti
 import type { TweenGroup } from './properties.js'
 import { planTween, readTween } from '../../shared/tween/model.js'
 import type { TweenDirection, TweenEasing } from '../../shared/tween/model.js'
-import { waypointKeyframes, writeWaypoints } from './waypoints.js'
+import { tweenKeyframesFor } from '../../shared/tween/tracks.js'
+import { writeWaypoints } from './waypoints.js'
 import type { GroupWaypoints } from './waypoints.js'
 
 /**
@@ -203,7 +204,7 @@ function keyframesFor(
   direction: TweenDirection,
   waypoints: GroupWaypoints | undefined,
 ): string {
-  return waypoints ? waypointKeyframes(group, waypoints.count) : `kui-tween-${direction}-${group}`
+  return tweenKeyframesFor(group, direction, waypoints?.count)
 }
 
 /**

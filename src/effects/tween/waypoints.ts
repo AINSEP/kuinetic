@@ -2,7 +2,6 @@ import type { ParamSpec, ParameterSchema } from '../../core/types.js'
 import { acceptWaypoints } from '../../shared/tween/waypoints.js'
 import type { GroupWaypoints } from '../../shared/tween/waypoints.js'
 import { TWEEN_PROPERTIES } from './properties.js'
-import type { TweenGroup } from './properties.js'
 
 /**
  * Multi-waypoint tweening on the web — `tween x:'0,100,40'`. Reading, budgeting, padding and
@@ -73,20 +72,4 @@ export function writeWaypoints(
  */
 function waypointSpec(spec: ParamSpec, key: string, step: number): ParamSpec {
   return { ...spec, cssProperty: `--kui-tween-${key}-${String(step)}` }
-}
-
-/**
- * The keyframe block a group with waypoints renders through.
- *
- * One block per (group, count), all of them fully explicit from 0% to 100% — so unlike the
- * two-point blocks there is no `to`-only and `from`-only pair, and `tween` and `tween-from` share
- * them. That falls out of what a list *is*: an author who writes every state has written the first
- * one too, so there is no implicit half left for the browser to fill from the element's computed
- * style.
- *
- * @complexity O(1) time and space.
- * @overallScore 100
- */
-export function waypointKeyframes(group: TweenGroup, count: number): string {
-  return `kui-tween-keys${String(count)}-${group}`
 }

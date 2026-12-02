@@ -5,6 +5,7 @@ import { REVEAL_TRACKS, REVEAL_DESCRIPTOR } from '../../shared/motion/entrances.
 import { WIPE_TRACK_SETS } from '../../shared/motion/reveals.js'
 import { ROTATION_TRACK_SETS } from '../../shared/motion/rotation.js'
 import { SCALE_TRACK_SETS } from '../../shared/motion/scale.js'
+import { generatedTweenBlocks } from '../tween/css.js'
 
 /**
  * The web's rendering of a shared track: CSS syntax, custom-property names and gate fallbacks.
@@ -112,5 +113,6 @@ export function generatedKeyframeTargets(): Array<{ file: string; blocks: Record
     { file: 'src/css/entrance.css', blocks: generatedKeyframeBlocks() },
     { file: 'src/css/ambient.css', blocks: blocksOf(LOOP_TRACK_SETS, trackKeyframesCss) },
     { file: 'src/css/media.css', blocks: blocksOf(WIPE_TRACK_SETS, trackKeyframesInlineCss) },
+    { file: 'src/css/tween.css', blocks: generatedTweenBlocks() },
   ]
 }
