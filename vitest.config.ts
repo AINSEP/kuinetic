@@ -21,6 +21,9 @@ export default defineConfig({
         'src/core/derived/types.ts',
         'src/shared/fx-value.ts',
         'src/shared/fx-params.generated.ts',
+        'src/shared/motion/descriptors.ts',
+        // `export {}` only: the leaf's placeholder barrel, no runtime code.
+        'src/shared/index.ts',
         // Test files, not product code. They live under `src/` only so `src/advanced/`
         // can colocate its suite, and `coverage.include`'s `src/**` sweeps them up.
         // Grading a test file's own functions measures nothing.
