@@ -170,7 +170,7 @@ describe('bursts — exact CSS bytes', () => {
     const ids = BURST_TRACK_SETS.flatMap(({ tracks }) => tracks.map((track) => track.id))
     expect(ids).toEqual(Object.keys(expected))
     expect(Object.keys(target())).toEqual(expect.arrayContaining(ids))
-    expect(Object.keys(target())).toHaveLength(11 + ids.length)
+    expect(Object.keys(target())).toHaveLength(10 + ids.length)
   })
 
   it.each(Object.entries(expected))('renders %s to the bytes feedback.css ships', (id, css) => {

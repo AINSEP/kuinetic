@@ -212,7 +212,7 @@ describe('feedback — exact CSS bytes', () => {
 
   const target = (): Record<string, string> => generatedKeyframeTargets()[4]!.blocks
 
-  it('moves exactly these eleven tracks, ahead of the eight burst tracks', () => {
+  it('moves exactly these ten tracks, ahead of the eight burst tracks', () => {
     const ids = FEEDBACK_TRACK_SETS.flatMap(({ tracks }) => tracks.map((track) => track.id))
     expect(ids).toEqual(Object.keys(expected))
     expect(Object.keys(target()).slice(0, ids.length)).toEqual(Object.keys(expected))
