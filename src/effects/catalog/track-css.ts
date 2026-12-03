@@ -16,6 +16,7 @@ import { SCROLL_TRACK_SETS } from '../../shared/scroll/tracks.js'
 import { PLAYBACK_TRACK_SETS } from '../../shared/text/playback.js'
 import { SPLIT_TRACK_SETS } from '../../shared/text/reveal.js'
 import { TEXT_TRACK_SETS } from '../../shared/text/tracks.js'
+import { NAV_TRACK_SETS } from '../../shared/motion/navigation.js'
 import { FORMS_TRACK_SETS } from '../../shared/forms/descriptors.js'
 import { generatedTweenBlocks } from '../tween/css.js'
 
@@ -192,5 +193,7 @@ export function generatedKeyframeTargets(): Array<{ file: string; blocks: Record
     },
     // Also last. `forms.css` writes each stop across lines, the entrance shape.
     { file: 'src/css/forms.css', blocks: blocksOf(FORMS_TRACK_SETS, trackKeyframesCss) },
+    // Also last. `navigation.css` writes each stop across lines, the entrance shape.
+    { file: 'src/css/navigation.css', blocks: blocksOf(NAV_TRACK_SETS, trackKeyframesCss) },
   ]
 }

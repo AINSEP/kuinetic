@@ -1,6 +1,15 @@
-import type { ParameterSchema, Preset, Primitive, Renderer, TransitionSegment } from '../../core/types.js'
+import type { Preset, Primitive, Renderer } from '../../core/types.js'
 import type { Registry } from '../../core/registry.js'
-import { ALL_TIMING_TOKENS, stylesheetTimingPrepare, TRIGGER_DELAY_PARAM } from '../shared.js'
+import {
+  DISCRETE_PRESET_DESCRIPTORS,
+  DISCRETE_PRIMITIVE_DESCRIPTORS,
+  DISCRETE_PROPERTIES,
+  DISCRETE_VISIBLE_PROPERTIES,
+  discreteClipFor,
+} from '../../shared/motion/discrete.js'
+import type { PrimitiveDescriptor } from '../../shared/motion/descriptors.js'
+import { ALL_TIMING_TOKENS, stylesheetTimingPrepare } from '../shared.js'
+import { presetFromDescriptor } from './descriptor-bindings.js'
 
 /**
  * `@starting-style` discrete-open family (catalog section J).
@@ -51,32 +60,8 @@ import { ALL_TIMING_TOKENS, stylesheetTimingPrepare, TRIGGER_DELAY_PARAM } from 
  * header for why the closed rule must never sit behind `@supports`).
  */
 
-const discreteTiming: ParameterSchema = {
-  duration: { type: 'time', default: '240ms', cssProperty: '--kui-duration' },
-  ...TRIGGER_DELAY_PARAM,
-  ease: { type: 'easing', default: 'ease-out', cssProperty: '--kui-ease' },
-  backdrop: { type: 'color', default: '', cssProperty: '--kui-open-backdrop' },
-  'backdrop-blur': { type: 'length', default: '', cssProperty: '--kui-open-backdrop-blur' },
-}
-
 /** Every primitive here honours all three timing tokens, so this reason is never actually shown. */
 const PINNED_REASON = 'discrete.css pins that value on this effect'
-
-/**
- * `scale`, namespaced per primitive so `pop-open scale:0.5` never leaks into `scale-open`.
- *
- * The default is per-primitive rather than shared because scale reads differently depending on
- * what travels with it: `pop-open` fades at the same time, so 0.92 is plenty of movement, while
- * `scale-open` is scale alone and 0.92 is imperceptible — it needs to go further to register.
- */
-function scaleParam(cssProperty: string, defaultValue: string): ParameterSchema {
-  return { scale: { type: 'number', default: defaultValue, cssProperty, finite: true, minimum: 0 } }
-}
-
-/** `distance`, namespaced the same way, for the translate-carrying members. */
-function distanceParam(cssProperty: string, defaultValue: string): ParameterSchema {
-  return { distance: { type: 'length', default: defaultValue, cssProperty } }
-}
 
 /**
  * One `every:` step of the `*-open` family: flip the host between open and closed through whatever
@@ -98,108 +83,56 @@ export function cycleOpen(el: Element): void {
   else el.toggleAttribute(el.localName === 'details' ? 'open' : 'data-open')
 }
 
-function discretePrimitive(id: string, channels: string[], extraParams: ParameterSchema = {}): Primitive {
+function discretePrimitive(descriptor: PrimitiveDescriptor): Primitive {
+  const { id } = descriptor
   return {
     id,
     renderer: 'javascript' as Renderer,
-    channels,
-    parameters: { ...discreteTiming, ...extraParams },
-    supportedTimelines: ['time'],
-    supportedActivations: ['manual'],
+    channels: [...descriptor.channels],
+    parameters: { ...descriptor.parameters },
+    supportedTimelines: [...descriptor.timelines!],
+    supportedActivations: [...descriptor.activations!],
     defaultActivation: 'manual',
-    perfClass: 'compositor',
+    perfClass: descriptor.perfClass!,
     // Not 'disable': an open/close transition on a menu or panel is a brief, functional state
     // change, not a vestibular trigger the way parallax or an infinite ambient loop is — same
     // reasoning `hoverPrimitive` gives interaction.ts's family.
-    reducedMotion: 'shorten',
+    reducedMotion: descriptor.reducedMotion!,
     cycle: cycleOpen,
     prepare: stylesheetTimingPrepare(id, { honours: ALL_TIMING_TOKENS, because: PINNED_REASON }),
   }
 }
 
-const DISCRETE_BASE: TransitionSegment[] = [{ property: 'display' }, { property: 'overlay' }]
+/**
+ * `fade-open` is the one member with a variant: `shape:circle` or `shape:inset` opens along a
+ * clip-path as well as fading, the two ends of which the shared descriptor decides.
+ */
+const FADE_OPEN_VARIANT: Pick<Primitive, 'variantFor'> = {
+  variantFor(spec) {
+    const clip = discreteClipFor(spec.params.shape)
+    if (!clip) return {}
+    const { start, end } = clip
+    return {
+      channels: ['clip'],
+      transitions: [{ property: 'clip-path' }],
+      params: { ...spec.params, 'clip-start': start, 'clip-end': end },
+      schema: {
+        'clip-start': { type: 'keyword', default: start, keywords: [start], cssProperty: '--kui-open-clip-start' },
+        'clip-end': { type: 'keyword', default: end, keywords: [end], cssProperty: '--kui-open-clip-end' },
+      },
+    }
+  },
+}
 
-export const DISCRETE_PRIMITIVES: Primitive[] = [
-  {
-    ...discretePrimitive('fade-open', ['opacity', 'discrete'], {
-      'enter-delay': { type: 'time', default: '0ms', cssProperty: '--kui-fade-open-enter-delay' },
-      shape: { type: 'keyword', default: 'none', keywords: ['none', 'circle', 'inset'], cssProperty: '--kui-open-shape' },
-      origin: { type: 'keyword', default: 'center', keywords: ['center', 'top', 'bottom', 'left', 'right', 'top left', 'top right', 'bottom left', 'bottom right'], cssProperty: '--kui-open-origin' },
-      radius: { type: 'length', default: '16px', cssProperty: '--kui-open-radius' },
-    }),
-    variantFor(spec) {
-      if (spec.params.shape !== 'circle' && spec.params.shape !== 'inset') return {}
-      const circle = spec.params.shape === 'circle'
-      const start = circle ? 'circle(0% at var(--kui-open-origin, center))' : 'inset(50% round var(--kui-open-radius, 16px))'
-      const end = circle ? 'circle(150% at var(--kui-open-origin, center))' : 'inset(0% round var(--kui-open-radius, 16px))'
-      return {
-        channels: ['clip'],
-        transitions: [{ property: 'clip-path' }],
-        params: { ...spec.params, 'clip-start': start, 'clip-end': end },
-        schema: {
-          'clip-start': { type: 'keyword', default: start, keywords: [start], cssProperty: '--kui-open-clip-start' },
-          'clip-end': { type: 'keyword', default: end, keywords: [end], cssProperty: '--kui-open-clip-end' },
-        },
-      }
-    },
-  },
-  // Opacity + scale together, matching the real-world "popover/toast" pop-in — the plan's own
-  // worked example. `scale-open` below is the scale-only sibling for an element that should grow
-  // into place without also fading, the same split `core.ts` draws between `fade-in` and `zoom-in`.
-  discretePrimitive('pop-open', ['opacity', 'scale', 'discrete'], scaleParam('--kui-pop-open-scale', '0.92')),
-  discretePrimitive('scale-open', ['scale', 'discrete'], scaleParam('--kui-scale-open-scale', '0.85')),
-  // A small upward-then-settle drop, the conventional dropdown-menu entrance. Radix/Headless UI
-  // default to roughly half this, but they animate a menu against a page that is holding still;
-  // at 8px here the travel was swamped by the fade and the effect was indistinguishable from
-  // `fade-open`. Still deliberately smaller than the slide pair below.
-  discretePrimitive(
-    'drop-open',
-    ['opacity', 'translate', 'discrete'],
-    {
-      ...distanceParam('--kui-drop-open-distance', '12px'),
-      radius: { type: 'length', default: '0px', cssProperty: '--kui-fan-radius' },
-      angle: { type: 'angle', default: '-90deg', cssProperty: '--kui-fan-start' },
-      step: { type: 'angle', default: '60deg', cssProperty: '--kui-fan-step' },
-    },
-  ),
-  // "-up"/"-down" name the direction of travel, the same convention `core.ts`'s `fade-up`/
-  // `fade-down` use: `slide-open-up` starts below rest and arrives travelling upward.
-  discretePrimitive(
-    'slide-open-up',
-    ['opacity', 'translate', 'discrete'],
-    distanceParam('--kui-slide-open-up-distance', '16px'),
-  ),
-  discretePrimitive(
-    'slide-open-down',
-    ['opacity', 'translate', 'discrete'],
-    distanceParam('--kui-slide-open-down-distance', '16px'),
-  ),
-]
+export const DISCRETE_PRIMITIVES: Primitive[] = DISCRETE_PRIMITIVE_DESCRIPTORS.map((descriptor) => {
+  const primitive = discretePrimitive(descriptor)
+  return descriptor.id === 'fade-open' ? { ...primitive, ...FADE_OPEN_VARIANT } : primitive
+})
 
-export const DISCRETE_PRESETS: Preset[] = [
-  { name: 'fade-open', primitive: 'fade-open', transitions: [{ property: 'opacity' }, ...DISCRETE_BASE] },
-  {
-    name: 'pop-open',
-    primitive: 'pop-open',
-    transitions: [{ property: 'opacity' }, { property: 'scale' }, ...DISCRETE_BASE],
-  },
-  { name: 'scale-open', primitive: 'scale-open', transitions: [{ property: 'scale' }, ...DISCRETE_BASE] },
-  {
-    name: 'drop-open',
-    primitive: 'drop-open',
-    transitions: [{ property: 'opacity' }, { property: 'translate' }, ...DISCRETE_BASE],
-  },
-  {
-    name: 'slide-open-up',
-    primitive: 'slide-open-up',
-    transitions: [{ property: 'opacity' }, { property: 'translate' }, ...DISCRETE_BASE],
-  },
-  {
-    name: 'slide-open-down',
-    primitive: 'slide-open-down',
-    transitions: [{ property: 'opacity' }, { property: 'translate' }, ...DISCRETE_BASE],
-  },
-]
+export const DISCRETE_PRESETS: Preset[] = DISCRETE_PRESET_DESCRIPTORS.map((descriptor) => ({
+  ...presetFromDescriptor(descriptor),
+  transitions: [...DISCRETE_VISIBLE_PROPERTIES[descriptor.name]!, ...DISCRETE_PROPERTIES].map((property) => ({ property })),
+}))
 
 /**
  * Register the `@starting-style` discrete-open catalog (section J).

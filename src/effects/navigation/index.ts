@@ -1,8 +1,6 @@
-import { attributeChannel, CHANNEL } from '../../core/types.js'
 import type {
   Cleanup,
   EffectParams,
-  ParameterSchema,
   Preset,
   Primitive,
   TransitionSegment,
@@ -10,7 +8,21 @@ import type {
 import type { PrepareContext } from '../../core/effect-context.js'
 import { deferPrepare } from '../../core/instances.js'
 import type { Registry } from '../../core/registry.js'
-import { cssPrimitive, withTimingContract } from '../shared.js'
+import { withTimingContract } from '../shared.js'
+import { presetFromDescriptor, primitiveFromDescriptor } from '../catalog/descriptor-bindings.js'
+import {
+  BACK_TO_TOP_DESCRIPTOR,
+  DRAWER_SLIDE_DESCRIPTOR,
+  HEADER_HIDE_DESCRIPTOR,
+  HEADER_SHRINK_DESCRIPTOR,
+  NAV_CSS_PRESET_DESCRIPTORS,
+  NAV_CSS_PRIMITIVE_DESCRIPTORS,
+  NAV_JS_PRESET_DESCRIPTORS,
+  backToTopVisible,
+  headerHideAt,
+  headerShrinkAt,
+} from '../../shared/motion/navigation.js'
+import type { PrimitiveDescriptor } from '../../shared/motion/descriptors.js'
 import { createAttributeLedger } from '../../core/owned-styles.js'
 
 /**
@@ -29,14 +41,11 @@ import { createAttributeLedger } from '../../core/owned-styles.js'
 
 // --- CSS-tier: menu-stagger-open, menu-fullscreen, dropdown-open, mega-menu-drop, drawer-slide ---
 
-export const NAV_CSS_PRIMITIVES: Primitive[] = [
-  cssPrimitive('nav-reveal', [CHANNEL.opacity, CHANNEL.translate]),
-  cssPrimitive('menu-fullscreen', [CHANNEL.clip, CHANNEL.opacity]),
-  cssPrimitive('panel-reveal', [CHANNEL.opacity, CHANNEL.translate]),
-  cssPrimitive('drawer-slide', [CHANNEL.translate], {
-    defaultActivation: 'click',
-  }),
-]
+export const NAV_CSS_PRIMITIVES: Primitive[] = NAV_CSS_PRIMITIVE_DESCRIPTORS.map((descriptor) => ({
+  ...primitiveFromDescriptor(descriptor),
+  // Only the drawer names a default: it opens on a click rather than showing on load.
+  ...(descriptor === DRAWER_SLIDE_DESCRIPTOR ? { defaultActivation: 'click' as const } : {}),
+}))
 
 /*
  * Phase (see `EffectPhase`, `core/channels.ts`): four of these five names are genuine entrances and
@@ -58,26 +67,7 @@ export const NAV_CSS_PRIMITIVES: Primitive[] = [
  * composed hover on `clip-path` or `opacity` would compile without a warning and then simply never
  * show, because the fullscreen panel's own `to` step has already claimed the property for good.
  */
-export const NAV_CSS_PRESETS: Preset[] = [
-  { name: 'menu-stagger-open', primitive: 'nav-reveal', keyframes: 'kui-nav-reveal', phase: 'entrance', cloak: true },
-  { name: 'menu-fullscreen', primitive: 'menu-fullscreen', keyframes: 'kui-menu-fullscreen', cloak: true },
-  { name: 'dropdown-open', primitive: 'panel-reveal', keyframes: 'kui-panel-reveal', phase: 'entrance', cloak: true },
-  {
-    name: 'mega-menu-drop',
-    primitive: 'panel-reveal',
-    keyframes: 'kui-panel-reveal',
-    params: { duration: '550ms' },
-    phase: 'entrance',
-    cloak: true,
-  },
-  {
-    name: 'drawer-slide',
-    primitive: 'drawer-slide',
-    keyframes: 'kui-drawer-slide-right',
-    phase: 'entrance',
-    cloak: true,
-  },
-]
+export const NAV_CSS_PRESETS: Preset[] = NAV_CSS_PRESET_DESCRIPTORS.map(presetFromDescriptor)
 
 // --- JS-tier: header-shrink, header-hide-on-scroll, back-to-top-fade — raw scroll position ---
 
@@ -93,25 +83,20 @@ const NAV_SCROLL_TIMING_REASON =
   'it reacts to scroll position rather than a clock, so style the state attribute it publishes ' +
   'and put your timing there'
 
-function navPrimitive(
-  id: string,
-  channels: string[],
-  parameters: ParameterSchema,
-  prepare: NonNullable<Primitive['prepare']>,
-): Primitive {
+function navPrimitive(descriptor: PrimitiveDescriptor, prepare: NonNullable<Primitive['prepare']>): Primitive {
   return {
-    id,
+    id: descriptor.id,
     renderer: 'javascript',
-    channels,
-    parameters,
-    supportedTimelines: ['time'],
-    supportedActivations: ['load'],
+    channels: [...descriptor.channels],
+    parameters: { ...descriptor.parameters },
+    supportedTimelines: [...descriptor.timelines!],
+    supportedActivations: [...descriptor.activations!],
     defaultActivation: 'load',
-    perfClass: 'compositor',
+    perfClass: descriptor.perfClass!,
     // A scroll-position reaction, like the scroll-mechanics category: shortening its "duration"
     // is meaningless because the position, not a clock, drives it.
-    reducedMotion: 'disable',
-    prepare: withTimingContract(id, { because: NAV_SCROLL_TIMING_REASON }, prepare),
+    reducedMotion: descriptor.reducedMotion!,
+    prepare: withTimingContract(descriptor.id, { because: NAV_SCROLL_TIMING_REASON }, prepare),
   }
 }
 
@@ -146,9 +131,9 @@ function prepareHeaderShrink(el: Element, params: EffectParams, ctx: PrepareCont
   // the state the library stamped stayed in the author's markup after `reset()` forever.
   const state = createAttributeLedger(el)
   const unsubscribe = subscribeScrollTop(el, ctx, (top) => {
-    const progress = offset > 0 ? Math.min(1, Math.max(0, top / offset)) : 1
+    const { progress, shrunk } = headerShrinkAt(top, offset)
     ctx.style.set('--kui-shrink', progress.toFixed(4))
-    state.set('data-kui-shrunk', String(progress >= 1))
+    state.set('data-kui-shrunk', String(shrunk))
   })
   return () => {
     unsubscribe()
@@ -168,10 +153,10 @@ function prepareHeaderHide(el: Element, params: EffectParams, ctx: PrepareContex
   let last = 0
   const state = createAttributeLedger(el)
   const unsubscribe = subscribeScrollTop(el, ctx, (top) => {
-    const delta = top - last
-    if (Math.abs(delta) < minDelta) return
-    state.set('data-kui-hidden', String(delta > 0 && top > minDelta))
-    last = top
+    const decision = headerHideAt(top, last, minDelta)
+    if (!decision) return
+    state.set('data-kui-hidden', String(decision.hidden))
+    last = decision.last
   })
   return () => {
     unsubscribe()
@@ -189,7 +174,7 @@ function prepareBackToTop(el: Element, params: EffectParams, ctx: PrepareContext
   const offset = params.num('offset', 400)
   const state = createAttributeLedger(el)
   const unsubscribe = subscribeScrollTop(el, ctx, (top) => {
-    state.set('data-kui-visible', String(top > offset))
+    state.set('data-kui-visible', String(backToTopVisible(top, offset)))
   })
   return () => {
     unsubscribe()
@@ -198,30 +183,9 @@ function prepareBackToTop(el: Element, params: EffectParams, ctx: PrepareContext
 }
 
 export const NAV_JS_PRIMITIVES: Primitive[] = [
-  navPrimitive(
-    'header-shrink',
-    // The three properties its host rule writes (navigation.css): the two it interpolates from
-    // `--kui-shrink`, `padding-block` and `font-size`, each under its own name, and `box-shadow`
-    // on the channel that already owns every other box-shadow writer (`lift-shadow`,
-    // `border-glow`), so composing `header-shrink` with either of those is a refused conflict
-    // instead of a silent clobber. The two used to sit in the shared `'layout'` bucket, which also
-    // refused `header-shrink, pin-until` — a sticky header that shrinks — over nothing they share.
-    ['padding', 'font-size', 'shadow', attributeChannel('data-kui-shrunk')],
-    { offset: { type: 'number', default: '120', cssProperty: '--kui-offset' } },
-    deferPrepare(prepareHeaderShrink),
-  ),
-  navPrimitive(
-    'header-hide-on-scroll',
-    [CHANNEL.translate, attributeChannel('data-kui-hidden')],
-    { offset: { type: 'number', default: '8', cssProperty: '--kui-offset' } },
-    deferPrepare(prepareHeaderHide),
-  ),
-  navPrimitive(
-    'back-to-top-fade',
-    [CHANNEL.opacity, CHANNEL.translate, attributeChannel('data-kui-visible')],
-    { offset: { type: 'number', default: '400', cssProperty: '--kui-offset' } },
-    deferPrepare(prepareBackToTop),
-  ),
+  navPrimitive(HEADER_SHRINK_DESCRIPTOR, deferPrepare(prepareHeaderShrink)),
+  navPrimitive(HEADER_HIDE_DESCRIPTOR, deferPrepare(prepareHeaderHide)),
+  navPrimitive(BACK_TO_TOP_DESCRIPTOR, deferPrepare(prepareBackToTop)),
 ]
 
 /** Every literal transition timing pinned here is transcribed from navigation.css's own bare
@@ -234,22 +198,19 @@ const HEADER_SHRINK_TRANSITIONS: TransitionSegment[] = [
   { property: 'box-shadow', duration: '200ms', easing: 'ease-out' },
 ]
 
-export const NAV_JS_PRESETS: Preset[] = [
-  { name: 'header-shrink', primitive: 'header-shrink', transitions: HEADER_SHRINK_TRANSITIONS },
-  {
-    name: 'header-hide-on-scroll',
-    primitive: 'header-hide-on-scroll',
-    transitions: [{ property: 'translate', duration: '220ms', easing: 'ease-out' }],
-  },
-  {
-    name: 'back-to-top-fade',
-    primitive: 'back-to-top-fade',
-    transitions: [
-      { property: 'opacity', duration: '200ms', easing: 'ease-out' },
-      { property: 'translate', duration: '200ms', easing: 'ease-out' },
-    ],
-  },
-]
+const NAV_JS_TRANSITIONS: Record<string, TransitionSegment[]> = {
+  'header-shrink': HEADER_SHRINK_TRANSITIONS,
+  'header-hide-on-scroll': [{ property: 'translate', duration: '220ms', easing: 'ease-out' }],
+  'back-to-top-fade': [
+    { property: 'opacity', duration: '200ms', easing: 'ease-out' },
+    { property: 'translate', duration: '200ms', easing: 'ease-out' },
+  ],
+}
+
+export const NAV_JS_PRESETS: Preset[] = NAV_JS_PRESET_DESCRIPTORS.map((descriptor) => ({
+  ...presetFromDescriptor(descriptor),
+  transitions: NAV_JS_TRANSITIONS[descriptor.name]!,
+}))
 
 export const NAVIGATION_PRIMITIVES: Primitive[] = [...NAV_CSS_PRIMITIVES, ...NAV_JS_PRIMITIVES]
 export const NAVIGATION_PRESETS: Preset[] = [...NAV_CSS_PRESETS, ...NAV_JS_PRESETS]
