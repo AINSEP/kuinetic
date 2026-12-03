@@ -33,7 +33,7 @@ const cloakBundle = `${tmpDir}/cloak-selectors.mjs`
 /**
  * Shared tracks rendered to CSS (`src/effects/catalog/track-css.ts`). Their blocks are spliced into
  * the hand-written stylesheets *in place* rather than emitted to a file of their own: a keyframe
- * block's position in `entrance.css`, `ambient.css` or `media.css` is part of the shipped bytes, and a generated block must
+ * block's position in `entrance.css`, `ambient.css`, `media.css` or `feedback.css` is part of the shipped bytes, and a generated block must
  * leave the stylesheet byte-identical to what was written by hand.
  */
 const trackBundle = `${tmpDir}/track-css.mjs`

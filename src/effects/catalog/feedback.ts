@@ -6,40 +6,21 @@ import { createCssInstance, createJsInstance } from '../../core/instances.js'
 import { createAttributeLedger, createStyleLedger } from '../../core/owned-styles.js'
 import { effectDelayMs } from '../shared.js'
 import { cssPrimitive } from './shared.js'
+import type { PrimitiveDescriptor } from '../../shared/motion/descriptors.js'
+import {
+  FEEDBACK_DOT_PULSE_DESCRIPTOR,
+  FEEDBACK_FADE_DESCRIPTOR,
+  FEEDBACK_PRESET_DESCRIPTORS,
+  FEEDBACK_PROGRESS_TRACK_DESCRIPTOR,
+  FEEDBACK_SHAKE_DESCRIPTOR,
+  FEEDBACK_SHIMMER_DESCRIPTOR,
+  FEEDBACK_SPIN_DESCRIPTOR,
+  FEEDBACK_TOAST_DESCRIPTOR,
+  FEEDBACK_WOBBLE_DESCRIPTOR,
+} from '../../shared/motion/feedback.js'
+import { presetFromDescriptor, primitiveFromDescriptor as fromDescriptor } from './descriptor-bindings.js'
 import { preparePointerWobble } from './wobble.js'
 import { prepareConfetti } from './confetti.js'
-
-const loop = {
-  duration: { type: 'time', default: '1.6s', cssProperty: '--kui-duration' },
-  ease: { type: 'easing', default: 'linear', cssProperty: '--kui-ease' },
-} as const
-
-const spin = {
-  duration: { type: 'time', default: '900ms', cssProperty: '--kui-duration' },
-  ease: { type: 'easing', default: 'linear', cssProperty: '--kui-ease' },
-} as const
-
-const dotPulse = {
-  duration: { type: 'time', default: '1.2s', cssProperty: '--kui-duration' },
-  ease: { type: 'easing', default: 'ease-in-out', cssProperty: '--kui-ease' },
-  dotSize: { type: 'length', default: '8px', cssProperty: '--kui-dot-size' },
-} as const
-
-const progressTrack = {
-  duration: { type: 'time', default: '1.4s', cssProperty: '--kui-duration' },
-  ease: { type: 'easing', default: 'ease-in-out', cssProperty: '--kui-ease' },
-} as const
-
-const toast = {
-  duration: { type: 'time', default: '420ms', cssProperty: '--kui-duration' },
-  ease: { type: 'easing', default: 'back-out', cssProperty: '--kui-ease' },
-  distance: { type: 'length', default: '24px', cssProperty: '--kui-distance' },
-} as const
-
-const shake = {
-  duration: { type: 'time', default: '500ms', cssProperty: '--kui-duration' },
-  ease: { type: 'easing', default: 'linear', cssProperty: '--kui-ease' },
-} as const
 
 const pop = {
   duration: { type: 'time', default: '420ms', cssProperty: '--kui-duration' },
@@ -156,6 +137,12 @@ const pull = {
   distance: { type: 'length', default: '36px', cssProperty: '--kui-pull-distance' },
 } as const
 
+/** A descriptor's primitive plus the one web fact it does not carry: when it plays by default. */
+const primitiveFromDescriptor = (descriptor: PrimitiveDescriptor, defaultActivation: Primitive['defaultActivation']): Primitive => ({
+  ...fromDescriptor(descriptor),
+  defaultActivation,
+})
+
 const prepareFeedbackOrigin = (kind: 'ripple' | 'confetti-burst'): NonNullable<Primitive['prepare']> => (el, params, ctx) => {
   const attrs = createAttributeLedger(el)
   attrs.set('data-kui-feedback-origin', kind)
@@ -259,17 +246,9 @@ const prepareSkeletonSwap: NonNullable<Primitive['prepare']> = (el, params, ctx)
  * application triggers from its own state (a toast appearing, a field failing validation).
  */
 export const FEEDBACK_PRIMITIVES: Primitive[] = [
-  cssPrimitive('feedback-shimmer', [CHANNEL.background], {
-    parameters: loop,
-    defaultActivation: 'load',
-    reducedMotion: 'disable',
-    perfClass: 'continuous',
-  }),
+  primitiveFromDescriptor(FEEDBACK_SHIMMER_DESCRIPTOR, 'load'),
   {
-    ...cssPrimitive('feedback-fade', [CHANNEL.opacity], {
-      parameters: { placeholder: { type: 'text', default: '', cssProperty: '' } },
-      defaultActivation: 'manual',
-    }),
+    ...primitiveFromDescriptor(FEEDBACK_FADE_DESCRIPTOR, 'manual'),
     variantFor: (spec) => spec.params.placeholder ? { prepare: prepareSkeletonSwap, channels: ['discrete'] } : {},
   },
   // `'discrete'` alongside `rotate`: `spinner`/`spinner-ring`'s unconditional rule also pins
@@ -278,12 +257,7 @@ export const FEEDBACK_PRIMITIVES: Primitive[] = [
   // `display` itself is one physical property regardless of which value a primitive sets it to,
   // so both uses have to share the channel `channels.ts` polices it under. See that channel's own
   // doc comment in `test/support/channel-properties.ts`.
-  cssPrimitive('feedback-spin', [CHANNEL.rotate, 'discrete'], {
-    parameters: spin,
-    defaultActivation: 'load',
-    reducedMotion: 'disable',
-    perfClass: 'continuous',
-  }),
+  primitiveFromDescriptor(FEEDBACK_SPIN_DESCRIPTOR, 'load'),
   // Declares every channel the preset's CSS actually paints, not just what the shared keyframe
   // animates: spinner-dots' `[data-kui-fx~='spinner-dots']` rule also sets `background:
   // currentColor` (the dot itself), `box-shadow` (the other two dots), and `display: inline-block`
@@ -292,46 +266,16 @@ export const FEEDBACK_PRIMITIVES: Primitive[] = [
   // pass channel-collision detection and then have its gradient silently overwritten by this rule —
   // see css-invariants.test.ts's "CSS static rules" describe block, which now catches this class of
   // omission directly.
-  cssPrimitive(
-    'feedback-dot-pulse',
-    [CHANNEL.scale, CHANNEL.opacity, CHANNEL.background, 'shadow', 'discrete'],
-    {
-      parameters: dotPulse,
-      defaultActivation: 'load',
-      reducedMotion: 'disable',
-      perfClass: 'continuous',
-    },
-  ),
+  primitiveFromDescriptor(FEEDBACK_DOT_PULSE_DESCRIPTOR, 'load'),
   // Same shape as feedback-dot-pulse above: `[data-kui-fx~='progress-indeterminate']` sets
   // `background: currentColor` unconditionally for the bar itself, outside the keyframe. It also
   // pins `transform-origin: 0% 50%` there, undeclared until channel-properties.ts gained an entry
   // for it — the same structurally-invisible gap `background` was closed for above.
-  cssPrimitive(
-    'feedback-progress-track',
-    [CHANNEL.translate, CHANNEL.scale, CHANNEL.background, 'transform-origin'],
-    {
-      parameters: progressTrack,
-      defaultActivation: 'load',
-      reducedMotion: 'disable',
-      perfClass: 'continuous',
-    },
-  ),
-  cssPrimitive('feedback-toast', [CHANNEL.opacity, CHANNEL.translate], {
-    parameters: toast,
-    defaultActivation: 'manual',
-  }),
-  cssPrimitive('feedback-shake', [CHANNEL.translate], {
-    parameters: shake,
-    defaultActivation: 'manual',
-  }),
+  primitiveFromDescriptor(FEEDBACK_PROGRESS_TRACK_DESCRIPTOR, 'load'),
+  primitiveFromDescriptor(FEEDBACK_TOAST_DESCRIPTOR, 'manual'),
+  primitiveFromDescriptor(FEEDBACK_SHAKE_DESCRIPTOR, 'manual'),
   {
-    ...cssPrimitive('feedback-wobble', [CHANNEL.translate, CHANNEL.rotate], {
-      parameters: {
-        y: { type: 'length', default: '0px', cssProperty: '--kui-wobble-y' },
-        direction: { type: 'keyword', default: '', keywords: ['pointer'], cssProperty: '' },
-      },
-      defaultActivation: 'click',
-    }),
+    ...primitiveFromDescriptor(FEEDBACK_WOBBLE_DESCRIPTOR, 'click'),
     variantFor: (spec) => spec.params.direction === 'pointer' ? { prepare: preparePointerWobble } : {},
   },
   /**
@@ -438,30 +382,7 @@ export const FEEDBACK_PRIMITIVES: Primitive[] = [
 ]
 
 export const FEEDBACK_PRESETS: Preset[] = [
-  { name: 'skeleton-shimmer', phase: 'idle', primitive: 'feedback-shimmer', keyframes: 'kui-skeleton-shimmer' },
-  { name: 'skeleton-to-content', primitive: 'feedback-fade', keyframes: 'kui-skeleton-to-content' },
-  { name: 'spinner', phase: 'idle', primitive: 'feedback-spin', keyframes: 'kui-spinner-spin' },
-  { name: 'spinner-dots', phase: 'idle', primitive: 'feedback-dot-pulse', keyframes: 'kui-spinner-dots' },
-  { name: 'spinner-ring', phase: 'idle', primitive: 'feedback-spin', keyframes: 'kui-spinner-ring-spin' },
-  {
-    name: 'progress-indeterminate',
-    phase: 'idle', primitive: 'feedback-progress-track',
-    keyframes: 'kui-progress-indeterminate',
-  },
-  { name: 'toast-slide-in', primitive: 'feedback-toast', keyframes: 'kui-toast-slide-in' },
-  {
-    name: 'toast-slide-out',
-    primitive: 'feedback-toast',
-    keyframes: 'kui-toast-slide-out',
-    params: { ease: 'ease-in' },
-  },
-  { name: 'shake-error', primitive: 'feedback-shake', keyframes: 'kui-shake-error' },
-  {
-    name: 'wobble',
-    primitive: 'feedback-wobble',
-    keyframes: 'kui-wobble',
-    params: { duration: '600ms', ease: 'ease-in-out' },
-  },
+  ...FEEDBACK_PRESET_DESCRIPTORS.map(presetFromDescriptor),
   { name: 'ripple', primitive: 'feedback-ripple', keyframes: 'kui-ripple' },
   { name: 'badge-pop', primitive: 'feedback-pop', keyframes: 'kui-badge-pop' },
   {
