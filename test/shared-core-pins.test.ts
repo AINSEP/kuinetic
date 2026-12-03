@@ -49,6 +49,12 @@ describe('shared-core pins — export surface', () => {
       expect(new Set(Object.keys(namespace))).toEqual(new Set(pins.exports[label]))
     })
   }
+
+  it('kuinetic/react publishes exactly Kui at runtime', async () => {
+    // CI runs build:dist before this suite, so the package export resolves to the built module.
+    const namespace = await import('kuinetic/react')
+    expect(Object.keys(namespace)).toEqual(['Kui'])
+  })
 })
 
 describe('shared-core pins — stylesheet bytes', () => {

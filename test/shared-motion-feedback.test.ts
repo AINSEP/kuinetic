@@ -225,10 +225,6 @@ describe('feedback — exact CSS bytes', () => {
     }
   })
 
-  it('splices into feedback.css, the fifth generated target', () => {
-    expect(generatedKeyframeTargets().find((target) => target.file === 'src/css/feedback.css')!.file).toBe('src/css/feedback.css')
-  })
-
   it.each(Object.entries(expected))('renders %s to the bytes feedback.css ships', (id, css) => {
     const rendered = FEEDBACK_TRACK_SETS.flatMap(({ primitive, tracks }) =>
       tracks.map((track) => [track.id, trackKeyframesCss(track, primitive.parameters)] as const),

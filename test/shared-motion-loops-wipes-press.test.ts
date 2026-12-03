@@ -97,13 +97,27 @@ describe('loops — repeat stays on the preset, not the track', () => {
 
   it('gives a composed one-shot track its own count, with no repeat leaking across', () => {
     for (const loop of LOOP_PRESETS) {
-      // wipe-up writes only clip-path, so it composes with every loop (fade-up would clash on transform).
+      // wipe-up writes only clip-path, so it composes with every loop.
       expect(run(`${loop.name}, wipe-up`).declarations['animation-iteration-count']).toBe(
         `var(--kui-fx-${loop.name}-iterations, 1), var(--kui-fx-wipe-up-iterations, 1)`,
       )
     }
-    expect(run('float, wipe-up').declarations['animation-iteration-count']).toBe(
-      'var(--kui-fx-float-iterations, 1), var(--kui-fx-wipe-up-iterations, 1)',
+  })
+
+  it.each(['wave-blob', 'orbit'])('composes %s with fade-up using separate iteration counts', (loop) => {
+    const plan = run(`${loop}, fade-up`)
+    expect(plan.fxNames).toEqual([loop, 'fade-up'])
+    expect(plan.declarations['animation-iteration-count']).toBe(
+      `var(--kui-fx-${loop}-iterations, 1), var(--kui-fx-fade-up-iterations, 1)`,
+    )
+  })
+
+  it.each(['float', 'bob'])('keeps %s and refuses fade-up when both write translate', (loop) => {
+    const plan = run(`${loop}, fade-up`)
+    expect(plan.fxNames).toEqual([loop])
+    expect(plan.warnings).toContain(
+      `cannot compose: "${loop}" and "fade-up" both animate translate. ` +
+      `Dropped "fade-up" — only "${loop}" will run. Apply them to nested elements, or register a combined effect.`,
     )
   })
 

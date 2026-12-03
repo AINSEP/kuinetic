@@ -12,6 +12,7 @@ import { register3D } from '../src/3d/index.js'
 import * as advancedEntry from '../src/advanced/index.js'
 import { registerAdvanced } from '../src/advanced/index.js'
 import * as core from '../src/core/index.js'
+import { describeEffect } from '../src/core/describe.js'
 import { Registry } from '../src/core/registry.js'
 import { generatedKeyframeTargets } from '../src/effects/catalog/track-css.js'
 import * as effects from '../src/effects/index.js'
@@ -21,6 +22,7 @@ import * as notes from '../src/notes/index.js'
 import * as react from '../src/react/index.js'
 import { ADVANCED_TIER_CATALOG, DEFAULT_TIER_CATALOG, THREE_D_TIER_CATALOG } from '../src/shared/catalog/index.js'
 import { tweenBlocks } from '../src/shared/tween/tracks.js'
+import { catalogDefaults } from './fixtures/catalog-defaults.js'
 import { compareTier, COMMON_PARAMETERS } from './support/catalog-parity.js'
 
 const read = (path: string) => readFileSync(join(process.cwd(), path))
@@ -42,9 +44,9 @@ const reports = {
 
 describe('shared catalog — parity with the registered tiers', () => {
   it('registers the counts the plan names', () => {
-    expect(tiers.default.registry.names()).toHaveLength(318)
-    expect(tiers.threeD.registry.names()).toHaveLength(1)
-    expect(tiers.advanced.registry.names()).toHaveLength(27)
+    const registered = Object.values(tiers).map(({ registry }) => registry.names().length)
+    expect(registered).toEqual([318, 1, 27])
+    expect(registered.reduce((total, count) => total + count, 0)).toBe(346)
   })
 
   for (const tier of ['default', 'threeD', 'advanced'] as const) {
@@ -61,10 +63,11 @@ describe('shared catalog — parity with the registered tiers', () => {
   }
 
   it('counts the names and primitives that have a shared descriptor', () => {
-    const covered = (tier: keyof typeof tiers) => tiers[tier].registry.names().length - reports[tier].webOnlyNames.length
-    expect([covered('default'), covered('threeD'), covered('advanced')]).toEqual([279, 0, 16])
-    expect(DEFAULT_TIER_CATALOG.primitives).toHaveLength(141)
-    expect(ADVANCED_TIER_CATALOG.primitives).toHaveLength(0)
+    // The plan targets 346 shared preset descriptors. The current web-only gaps are listed below.
+    const presets = Object.values(tiers).map(({ catalog }) => catalog.presets.length)
+    expect(presets).toEqual([279, 0, 16])
+    expect(presets.reduce((total, count) => total + count, 0)).toBe(295)
+    expect(Object.values(tiers).map(({ catalog }) => catalog.primitives.length)).toEqual([141, 0, 0])
   })
 
   it('lists the default-tier names that stay web-only', () => {
@@ -192,6 +195,16 @@ describe('shared catalog — parity with the registered tiers', () => {
   })
 })
 
+describe('shared catalog — alias targets and resolved defaults on main', () => {
+  for (const tier of ['default', 'threeD', 'advanced'] as const) {
+    it.each(catalogDefaults[tier])(`${tier}: %s resolves to %s with its pinned defaults`, (name, primitive, defaults) => {
+      const effect = describeEffect(tiers[tier].registry, name)!
+      expect(effect.primitive).toBe(primitive)
+      expect(Object.fromEntries(effect.params.map((param) => [param.name, param.default]))).toEqual(defaults)
+    })
+  }
+})
+
 describe('shared catalog — keyframe tracks', () => {
   it('gives a shared track to 158 of the 165 css-keyframes registrations', () => {
     const { registry } = tiers.default
@@ -233,6 +246,8 @@ describe('shared catalog — keyframe tracks', () => {
   it('accounts for every generated block: a catalog track or a tween block, and nothing else', () => {
     const generated = generatedKeyframeTargets().flatMap(({ blocks }) => Object.keys(blocks))
     const expected = [...DEFAULT_TIER_CATALOG.tracks.map(({ id }) => id), ...tweenBlocks().map(({ id }) => id)]
+    expect(Object.values(tiers).map(({ catalog }) => catalog.tracks.length)).toEqual([179, 0, 0])
+    expect(generated).toHaveLength(251)
     expect(new Set(generated)).toEqual(new Set(expected))
     expect(tweenBlocks()).toHaveLength(72)
   })

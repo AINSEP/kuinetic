@@ -62,6 +62,8 @@ describe('<Kui> — in the browser', () => {
     act(() => root.unmount())
     host.remove()
     vi.restoreAllMocks()
+    vi.unstubAllGlobals()
+    vi.useRealTimers()
   })
 
   const el = () => host.firstElementChild as HTMLElement
@@ -108,12 +110,45 @@ describe('<Kui> — in the browser', () => {
     expect(process).toHaveBeenCalledTimes(1)
   })
 
-  it('releases the element on unmount', () => {
-    const reset = vi.spyOn(Animator.prototype, 'reset')
-    render(<Kui fx="fade-up" />)
+  it.each([
+    { change: 'unmounts', declaration: { fx: 'fade-up on:manual every:3s' }, next: null, observers: 1 },
+    { change: 'loses fx', declaration: { fx: 'fade-up on:manual every:3s' }, next: <Kui />, observers: 1 },
+    { change: 'loses data-kui', declaration: { 'data-kui': 'fade-up on:manual every:3s' }, next: <Kui />, observers: 1 },
+    {
+      change: 'changes data-kui',
+      declaration: { 'data-kui': 'fade-up on:manual every:3s' },
+      next: <Kui data-kui="fade-up 800ms on:manual every:3s" />,
+      observers: 2,
+    },
+  ])('cancels the cadence timer and disconnects its observer when it $change', ({ declaration, next, observers }) => {
+    vi.useFakeTimers()
+    vi.spyOn(document, 'hidden', 'get').mockReturnValue(false)
+    const schedule = vi.spyOn(window, 'setTimeout')
+    const cancel = vi.spyOn(window, 'clearTimeout')
+    const observe = vi.fn()
+    const disconnect = vi.fn()
+    vi.stubGlobal('IntersectionObserver', class {
+      observe = observe
+      disconnect = disconnect
+    })
+
+    render(<Kui {...declaration} />)
     const mounted = el()
-    act(() => root.render(null))
-    expect(reset).toHaveBeenCalledWith(mounted)
+    expect(observe).toHaveBeenCalledTimes(1)
+    expect(observe).toHaveBeenCalledWith(mounted)
+    expect(disconnect).not.toHaveBeenCalled()
+    const cadence = schedule.mock.calls.findIndex(([, delay]) => delay === 3000)
+    expect(cadence).toBeGreaterThanOrEqual(0)
+    const timer = schedule.mock.results[cadence]!.value
+    expect(cancel).not.toHaveBeenCalledWith(timer)
+
+    render(next)
+
+    expect(host.firstElementChild).toBe(next === null ? null : mounted)
+    expect(cancel).toHaveBeenCalledWith(timer)
+    expect(disconnect).toHaveBeenCalledTimes(1)
+    expect(observe).toHaveBeenCalledTimes(observers)
+    expect(schedule.mock.calls.filter(([, delay]) => delay === 3000)).toHaveLength(observers)
   })
 
   it('survives StrictMode double-mounting', () => {

@@ -286,7 +286,7 @@ export class Animator {
    * Deliberately NOT part of `InstanceState`: `replay()` is `reset()` → `process()` → `activate()`,
    * and `reset()` releases that state. A cadence stored there would kill itself on the first tick
    * that replays. Reconciled by `syncCadence` on every `process()` and dropped only when the
-   * element is removed, its `every:` goes away, or the animator is destroyed — never in `release()`.
+   * element is forgotten, its `every:` goes away, or the animator is destroyed — never in `release()`.
    * `thunks` is replaced on each reconcile so a recompile's fresh cycle hooks are the ones a later
    * tick calls, while the scheduler (and its one IntersectionObserver) is kept.
    */
@@ -1683,6 +1683,12 @@ export class Animator {
     this.release(el)
   }
 
+  /** Tear down an element and drop its replay cadence when its declaration is no longer owned. */
+  forget(el: Element): void {
+    this.reset(el)
+    this.dropCadence(el)
+  }
+
   /**
    * Tear down one element's effects and clear its library-owned attributes.
    *
@@ -1725,10 +1731,9 @@ export class Animator {
    * anywhere) — `dom-watcher.ts` can queue up to 100 removed roots per frame, and `liveElements`
    * only shrinks on release, so it stays large on a scroll-reveal-heavy page.
    *
-   * Membership is checked against `liveElements` (the ground truth) rather than re-querying
-   * `[${ATTR.source}]` the way `scan()` does: `dom-watcher.ts`'s `flush()` drains removed roots
-   * before attribute-change roots, so if calling code strips `data-kui` and removes the element in
-   * the same tick, a selector-based query would already miss it here and leak its teardown.
+   * Check each candidate's tracked state and cadence even when it no longer has `data-kui`.
+   * `dom-watcher.ts` drains removed roots before attribute changes, so both operations can be
+   * queued for the same element.
    *
    * `node` is typed `Element`, not `ParentNode`: `dom-watcher.ts`'s `onElementRemoved` — this
    * method's only caller — is itself typed `(el: Element) => void`, so there is no runtime case
@@ -1742,16 +1747,12 @@ export class Animator {
    * same defect `3d57ff7` already closed for an attribute change, left open for a removal.
    *
    * @complexity O(s) time in the removed subtree's element count; O(1) per candidate via the
-   * `liveElements` Set lookup, plus stagger re-ranking bounded by the surviving groups' own sizes.
+   * state and cadence lookups, plus stagger re-ranking bounded by the surviving groups' own sizes.
    * @overallScore 100
    */
   private releaseTree(node: Element): void {
     const candidates = [node, ...node.querySelectorAll('*')]
-    for (const el of candidates) {
-      if (this.liveElements.has(el)) this.release(el)
-      // A cadence outlives `release()` on purpose (see `cadences`), so removal is its own exit.
-      this.dropCadence(el)
-    }
+    for (const el of candidates) this.forget(el)
     restageAfterRemoval(candidates, this.reporter)
     // The derived-host analogue of the line above: re-index any surviving host that lost a
     // derived match in this same removal batch.

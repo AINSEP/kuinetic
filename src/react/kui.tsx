@@ -30,7 +30,7 @@ function assign<T>(ref: ForwardedRef<T>, value: T | null): void {
  *
  * The attribute is written during render with `fxToSource`, so the server markup already carries
  * it and no `window` or `document` is read. On mount the declaration is handed to the animator,
- * which owns the element until `fx` changes or the component unmounts.
+ * which owns the element until its declaration changes or the component unmounts.
  */
 export const Kui = forwardRef<HTMLDivElement, KuiProps>(function Kui(
   { fx, 'data-kui': raw, children, ...rest },
@@ -52,7 +52,7 @@ export const Kui = forwardRef<HTMLDivElement, KuiProps>(function Kui(
     const el = local.current!
     const host = sharedAnimator()
     host.processDeclaration(el, normalizeFx(source))
-    return () => host.reset(el)
+    return () => host.forget(el)
   }, [source])
 
   return createElement('div', { ...rest, 'data-kui': source, ref: setRef }, children)

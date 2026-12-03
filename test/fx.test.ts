@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { execFileSync } from 'node:child_process'
 import { describe, expect, it } from 'vitest'
 import { ATTR } from '../src/core/attrs.js'
 import { kuinetic } from '../src/index.js'
@@ -7,8 +8,7 @@ import { fxToSource, normalizeFx } from '../src/shared/fx.js'
 import type { Fx } from '../src/shared/fx.js'
 import { parse } from '../src/shared/parse.js'
 import { serializeSegment } from '../src/shared/attribute-value.js'
-import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { CAPS, fakeBinder } from './support/animator-harness.js'
 import { catalogRegistry } from './support/registry.js'
 
 /** Each row: an object spelling and the string an author would write for it. */
@@ -60,19 +60,35 @@ describe('fx — string and object spellings mean the same thing', () => {
 
 describe('fx — generated parameter types', () => {
   it('commits the file the registry would generate', () => {
-    const committed = readFileSync(join(process.cwd(), 'src/shared/fx-params.generated.ts'), 'utf8')
+    // Read the Git blob so a previous build cannot affect this check.
+    // eslint-disable-next-line sonarjs/no-os-command-from-path -- Git is a CI dependency resolved via PATH.
+    const committed = execFileSync('git', ['show', 'HEAD:src/shared/fx-params.generated.ts'], { encoding: 'utf8' })
     expect(renderEffectParamsMap(catalogRegistry())).toBe(committed)
   })
 })
 
 describe('Animator.processDeclaration', () => {
   it('installs a typed declaration the way the attribute would', () => {
-    const animator = kuinetic()
-    const el = document.createElement('div')
-    el.setAttribute(ATTR.source, fxToSource({ effect: 'fade-up', duration: 400 }))
-    animator.processDeclaration(el, normalizeFx({ effect: 'fade-up', duration: 400 }))
-    expect(el.getAttribute(ATTR.state)).not.toBeNull()
-    animator.destroy()
+    const animator = kuinetic({ capabilities: CAPS, binder: fakeBinder() })
+    const typedElement = document.createElement('div')
+    const stringElement = document.createElement('div')
+    const fx = { effect: 'fade-up', duration: 400, on: 'enter' } as const
+    typedElement.setAttribute(ATTR.source, fxToSource(fx))
+    stringElement.setAttribute(ATTR.source, 'fade-up 400ms on:enter')
+
+    try {
+      animator.processDeclaration(typedElement, normalizeFx(fx))
+      animator.process(stringElement)
+
+      for (const el of [typedElement, stringElement]) {
+        expect(el.getAttribute(ATTR.normalized)).toBe('fade-up')
+        expect(el.style.animationName).toBe('kui-in-up')
+        expect(el.style.animationDuration).toBe('400ms')
+        expect(el.getAttribute(ATTR.state)).toBe('ready')
+      }
+    } finally {
+      animator.destroy()
+    }
   })
 
   it('leaves a definition alone', () => {
