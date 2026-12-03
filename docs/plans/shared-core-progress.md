@@ -73,7 +73,13 @@ PR #11's description carries the same log with CI run ids.
 | 54 | 7bccdb6 advanced scenes + camera -> shared/scene | local green |
 | 55 | 90ffc5a particles/fluid/audio -> shared/simulation | local green |
 | 56 | 8c202f9 composition rules -> shared/composition | local green |
+| 57 | 3296ace shared catalog + verification -> shared/catalog | local green |
 
-Last finished: 56. Next: 57 (last) (then up to 57, skipping 53).
-Problems: none open. Token use so far: ~6.94M of the 8M cap (subagents; estimate, one lost run unreported). The owner raised the cap from 5M to 7M, then to 8M.
+Last finished: 57. ALL PLANNED COMMITS DONE (14 and 53 cut). Run stopped here per the owner; no native phase. (then up to 57, skipping 53).
+Problems: none open. Token use so far: ~7.14M of the 8M cap (subagents; estimate, one lost run unreported). The owner raised the cap from 5M to 7M, then to 8M.
 Phase 2 (React Native) is cancelled for this session by the owner: no feat/native branch or PR. Stop after commit 57 with the final report.
+
+## Final state (end of run)
+- Coverage of the shared catalog (pinned in test/shared-catalog.test.ts): default 279/318 names, 3D 0/1,
+  advanced 16/27; css-keyframes tracks 158/165. Every gap is an explicit, pinned web-only list.
+- Open decisions for the owner are in PR #11's description ("Final report").
