@@ -53,5 +53,5 @@ PR #11's description carries the same log with CI run ids.
 | 34 | e891899 FLIP math + layout descriptors -> shared/layout/flip | local green |
 
 Last finished: 34. In progress: 35 (then 20-57, skipping 53).
-Problems: none open. Token use so far: ~3.76M of the 7M cap (estimate; one lost run unreported) (subagents; owner raised it from 5M).
+Problems: none open. Token use so far: ~3.88M of the 8M cap (subagents; estimate, one lost run unreported). The owner raised the cap from 5M to 7M, then to 8M.
 Phase 2 (React Native) is cancelled for this session by the owner: no feat/native branch or PR. Stop after commit 57 with the final report.
