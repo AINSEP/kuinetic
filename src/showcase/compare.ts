@@ -3,6 +3,7 @@ import type { EffectParams, ParameterSchema, PrepareContext, Preset, Primitive }
 import { continuousSetup, deferPrepare } from '../core/instances.js'
 import type { SetupResult } from '../core/instances.js'
 import { createAttributeLedger, createStyleLedger } from '../core/owned-styles.js'
+import { boundsOf, COMPARE_PRESET_DESCRIPTORS, nearestDivider, resolvePositions, startPhase, sweepPercent } from '../shared/showcase/compare.js'
 import { withTimingContract } from '../effects/shared.js'
 import { widgetPrimitive } from './shared.js'
 
@@ -138,22 +139,6 @@ function verticalKeys(range: HTMLInputElement, axis: string, onInput: () => void
     else range.stepUp()
     onInput()
   }
-}
-
-/**
- * Where the divider sits after travelling `phase` along the sweep.
- *
- * One cycle is `phase` 0→200: 0% out to 100% and back, eased at each edge (a cosine), so the
- * divider slows into a turn the way a hand would rather than bouncing off the frame.
- */
-function sweepPercent(phase: number): number {
-  return 50 - 50 * Math.cos((Math.PI * phase) / 100)
-}
-
-/** The phase at which the sweep passes `percent` heading toward 100% (or 0% when `reverse`). */
-function startPhase(percent: number, reverse: boolean): number {
-  const outbound = (100 / Math.PI) * Math.acos(1 - percent / 50)
-  return reverse ? 200 - outbound : outbound
 }
 
 /** The authored sweep length — positional first, as `lightbox` reads it — floored at `MIN_SWEEP_MS`. */
@@ -402,32 +387,6 @@ function buildPair({ el, media, params, ctx, axis, timing }: BuildOptions): () =
   }
 }
 
-const PERCENT_TOKEN = /^(\d+(?:\.\d+)?)%$/
-
-/**
- * The starting dividers of an N-media frame: the authored `positions:` list when it is usable, an
- * even split otherwise. Whole percents, because each divider is also a `step="1"` range whose
- * `min`/`max` are its neighbours — a fractional neighbour would shift that range's step base.
- */
-function resolvePositions(authored: string, count: number, warn: (message: string) => void): number[] {
-  const even = Array.from({ length: count }, (_, k) => Math.round((100 * (k + 1)) / (count + 1)))
-  if (authored.trim() === '') return even
-  const tokens = authored.trim().split(/\s+/)
-  const values = tokens.map((token) => PERCENT_TOKEN.exec(token)?.[1])
-  const numbers = values.map(Number)
-  const usable =
-    tokens.length === count &&
-    values.every((value) => value !== undefined) &&
-    numbers.every((value, k) => value <= 100 && (k === 0 || value >= numbers[k - 1]!))
-  if (usable) return numbers.map(Math.round)
-  const example = even.map((value) => String(value) + '%').join(' ')
-  warn(
-    `compare positions: expected ${count} ascending percentages between 0% and 100% for ` +
-      `${count + 1} media (e.g. positions:'${example}'); using an even split`,
-  )
-  return even
-}
-
 /**
  * Three or more media in one frame, split by N−1 dividers.
  *
@@ -449,7 +408,9 @@ function buildMulti({ el, media, params, ctx, axis, timing }: BuildOptions): () 
   if (params.text('position', '50%') !== '50%') {
     ctx.warn(`compare position: sets the one divider of two media; with ${media.length}, use positions:`)
   }
-  const positions = resolvePositions(params.text('positions', ''), media.length - 1, ctx.warn)
+  const resolved = resolvePositions(params.text('positions', ''), media.length - 1)
+  if (resolved.warning !== null) ctx.warn(resolved.warning)
+  const positions = resolved.positions
   const homes = [...positions]
 
   const attrs = createAttributeLedger(el)
@@ -473,11 +434,6 @@ function buildMulti({ el, media, params, ctx, axis, timing }: BuildOptions): () 
     dividers.destroy()
     attrs.restore()
   }
-}
-
-/** Divider `k`'s travel: its neighbours, or the frame's edges for the first and last. */
-function boundsOf(positions: readonly number[], k: number): readonly [number, number] {
-  return [k > 0 ? positions[k - 1]! : 0, k < positions.length - 1 ? positions[k + 1]! : 100]
 }
 
 interface Dividers {
@@ -565,21 +521,6 @@ function createDividers(el: Element, media: Element[], axis: string, positions: 
       for (const ledger of mediaStyles) ledger.restore()
     },
   }
-}
-
-/**
- * The divider closest to `percent`. Where dividers meet, the press's side decides: at or past the
- * shared point takes the later divider (which can move right), before it the earlier (which can
- * move left) — so two dividers that have closed a strip can always be pulled apart again.
- */
-function nearestDivider(positions: readonly number[], percent: number): number {
-  let best = 0
-  for (let k = 1; k < positions.length; k++) {
-    const distance = Math.abs(positions[k]! - percent)
-    const bestDistance = Math.abs(positions[best]! - percent)
-    if (distance < bestDistance || (distance === bestDistance && percent >= positions[k]!)) best = k
-  }
-  return best
 }
 
 /**
@@ -696,11 +637,9 @@ export const COMPARE_PRIMITIVE: Primitive = widgetPrimitive(
   ),
 )
 
-export const COMPARE_PRESETS: Preset[] = [
-  {
-    name: 'compare',
-    primitive: 'compare',
-    requiresOwnSubtree: true,
-    cloak: true,
-  },
-]
+export const COMPARE_PRESETS: Preset[] = COMPARE_PRESET_DESCRIPTORS.map(({ name, primitive }) => ({
+  name,
+  primitive,
+  requiresOwnSubtree: true,
+  cloak: true,
+}))

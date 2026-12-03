@@ -214,8 +214,8 @@ describe('curtain keyframes in curtains.css', () => {
   const blocks = targets.find((target) => target.file === 'src/css/curtains.css')!.blocks
   const curtainCss = readFileSync(join(process.cwd(), 'src/css/curtains.css'), 'utf8')
 
-  it('is the last generated target and holds the thirteen tracks in order', () => {
-    expect(targets.at(-1)!.file).toBe('src/css/curtains.css')
+  it('is the last css-folder target and holds the thirteen tracks in order', () => {
+    expect(targets.at(-2)!.file).toBe('src/css/curtains.css')
     expect(Object.keys(blocks)).toEqual(Object.keys(css))
     expect(CURTAIN_TRACKS.map((track) => track.id)).toEqual(Object.keys(css))
   })

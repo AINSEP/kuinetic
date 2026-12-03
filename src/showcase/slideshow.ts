@@ -7,7 +7,8 @@ import type { AttributeLedger } from '../core/owned-styles.js'
 import { queryScoped, resolveTarget, scopeParam, SCOPE_PARAM } from '../core/target.js'
 import { attributeChannel, SUBTREE_CHANNEL } from '../core/types.js'
 import type { Cleanup, EffectParams, ParameterSchema, Preset, Primitive } from '../core/types.js'
-import { cssMs, passageMarks, SLIDESHOW_DEFAULTS, slideshowTimingStyle, WARP_DEFAULTS } from '../shared/carousel/transition.js'
+import { cssMs, passageMarks, SLIDESHOW_DEFAULTS, slideshowTimingStyle } from '../shared/carousel/transition.js'
+import { autoplayPlan, SLIDESHOW_PRESET_DESCRIPTORS } from '../shared/showcase/slides.js'
 import { createHostPlayhead, HOVER_PARAM } from '../effects/auto-motion.js'
 import { bindContentVideo } from '../effects/catalog/media-shared.js'
 import { createStepIndex } from '../effects/step-index.js'
@@ -304,13 +305,9 @@ function bindAutoplay(options: AutoplayOptions): () => void {
 }
 
 function autoplayInterval(params: EffectParams, ctx: PrepareContext, mode: string): number {
-  const raw = params.ms('autoplay', 0)
-  const requested = raw > 0 ? Math.max(2000, raw) : 0
-  if (raw > 0 && raw < 2000) ctx.warn('slideshow autoplay: minimum is 2s; clamped to 2s')
-  if (mode === 'none' && requested > 0) {
-    ctx.warn('slideshow autoplay needs a pause control; autoplay is disabled with authored or hidden controls')
-  }
-  return mode === 'none' ? 0 : requested
+  const plan = autoplayPlan(params.ms('autoplay', 0), mode)
+  for (const warning of plan.warnings) ctx.warn(warning)
+  return plan.intervalMs
 }
 
 function applyTiming(params: EffectParams, ctx: PrepareContext): void {
@@ -423,9 +420,10 @@ export const SLIDESHOW_PRIMITIVE: Primitive = widgetPrimitive(
   ),
 )
 
-export const SLIDESHOW_PRESETS: Preset[] = [
-  { name: 'carousel-fade', primitive: 'slideshow', params: { transition: 'fade' }, requiresOwnSubtree: true, cloak: true },
-  { name: 'carousel-slide', primitive: 'slideshow', params: { transition: 'slide' }, requiresOwnSubtree: true, cloak: true },
-  { name: 'carousel-warp', primitive: 'slideshow', params: { transition: 'warp', duration: cssMs(WARP_DEFAULTS.durationMs), ease: WARP_DEFAULTS.easing }, requiresOwnSubtree: true, cloak: true },
-  { name: 'video-hero-slideshow', primitive: 'slideshow', params: { transition: 'fade', autoplay: '7s', controls: 'dots' }, requiresOwnSubtree: true, cloak: true },
-]
+export const SLIDESHOW_PRESETS: Preset[] = SLIDESHOW_PRESET_DESCRIPTORS.map(({ name, primitive, params }) => ({
+  name,
+  primitive,
+  params: { ...params },
+  requiresOwnSubtree: true,
+  cloak: true,
+}))
