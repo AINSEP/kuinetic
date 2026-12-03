@@ -96,8 +96,8 @@ describe('warp keyframes in showcase.css', () => {
   const blocks = targets.find((target) => target.file === 'src/showcase/showcase.css')!.blocks
   const sheet = readFileSync(join(process.cwd(), 'src/showcase/showcase.css'), 'utf8')
 
-  it('is the last generated target and holds the four tracks in order', () => {
-    expect(targets.at(-1)!.file).toBe('src/showcase/showcase.css')
+  it('is a generated target and holds the four tracks in order', () => {
+    expect(targets.filter((target) => target.file === 'src/showcase/showcase.css')).toHaveLength(1)
     expect(Object.keys(blocks)).toEqual(Object.keys(css))
     expect(WARP_TRACKS.map((track) => track.id)).toEqual(Object.keys(css))
   })

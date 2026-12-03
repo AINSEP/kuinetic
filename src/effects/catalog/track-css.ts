@@ -22,6 +22,7 @@ import { LOGO_ASSEMBLE_DESCRIPTOR, SVG_DRAW_TRACK_SETS } from '../../shared/svg/
 import { CURTAIN_TRACKS } from '../../shared/transitions/curtain.js'
 import { WARP_TRACKS } from '../../shared/showcase/slides.js'
 import { VIEW_TRANSITION_TRACKS } from '../../shared/transitions/view.js'
+import { THREE_D_TRACK_SETS } from '../../shared/geometry/three-d/scenes.js'
 import { generatedTweenBlocks } from '../tween/css.js'
 
 /**
@@ -233,5 +234,7 @@ export function generatedKeyframeTargets(): Array<{ file: string; blocks: Record
       file: 'src/showcase/showcase.css',
       blocks: Object.fromEntries(WARP_TRACKS.map((track) => [track.id, trackKeyframesCompactCss(track, {})] as const)),
     },
+    // Last again. `three-d.css` writes each stop across lines, the entrance shape.
+    { file: 'src/css/three-d.css', blocks: blocksOf(THREE_D_TRACK_SETS, trackKeyframesCss) },
   ]
 }

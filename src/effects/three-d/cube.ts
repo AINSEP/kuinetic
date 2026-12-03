@@ -2,11 +2,10 @@ import { createJsInstance } from '../../core/instances.js'
 import { createAttributeLedger } from '../../core/owned-styles.js'
 import { attributeChannel, SUBTREE_CHANNEL } from '../../core/types.js'
 import type { Primitive } from '../../core/types.js'
-
-const FACES = ['front', 'back', 'right', 'left', 'top', 'bottom']
+import { cubeFaceAt, cubeHasSixFaces, selectCube } from '../../shared/geometry/three-d/scenes.js'
 
 const prepareCube: NonNullable<Primitive['prepare']> = (el, _params, ctx) => {
-  if (el.children.length !== 6) {
+  if (!cubeHasSixFaces(el.children.length)) {
     ctx.warn('cube-rotate parts:cube needs exactly six authored faces')
     return { ...createJsInstance({ activate() {}, destroy() {} }), setupOnly: true }
   }
@@ -14,7 +13,7 @@ const prepareCube: NonNullable<Primitive['prepare']> = (el, _params, ctx) => {
   attrs.set('data-kui-cube', '')
   const faces = [...el.children].map((face, i) => {
     const ledger = createAttributeLedger(face)
-    ledger.set('data-kui-cube-face', FACES[i]!)
+    ledger.set('data-kui-cube-face', cubeFaceAt(i)!)
     return ledger
   })
   if (ctx.win.getComputedStyle(el).position === 'static') ctx.style.set('position', 'relative')
@@ -30,15 +29,12 @@ const prepareCube: NonNullable<Primitive['prepare']> = (el, _params, ctx) => {
 }
 
 export const cubeVariant: NonNullable<Primitive['variantFor']> = (spec, warn) => {
-  if (spec.name !== 'cube-rotate') {
-    if (spec.params.parts || spec.params.tumble) warn('parts and tumble apply only to cube-rotate')
-    return {}
-  }
-  if (spec.params.tumble === 'true' && spec.params.parts !== 'cube') warn('cube-rotate tumble needs parts:cube')
-  if (spec.params.parts !== 'cube') return {}
+  const selection = selectCube(spec.name, spec.params.parts ?? '', spec.params.tumble ?? '')
+  for (const message of selection.warnings) warn(message)
+  if (!selection.cube) return {}
   return {
     prepare: prepareCube,
     channels: [SUBTREE_CHANNEL, 'position', attributeChannel('data-kui-cube')],
-    ...(spec.params.tumble === 'true' ? { keyframes: ['kui-cube-tumble'] } : {}),
+    ...(selection.tumble ? { keyframes: ['kui-cube-tumble'] } : {}),
   }
 }
