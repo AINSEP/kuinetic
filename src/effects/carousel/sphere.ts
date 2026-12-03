@@ -2,41 +2,11 @@ import type { PrepareContext } from '../../core/effect-context.js'
 import { createStyleLedger } from '../../core/owned-styles.js'
 import type { StyleLedger } from '../../core/owned-styles.js'
 import type { DeckAttachment } from './deck.js'
+import { sphereLatitude, sphereNormal } from '../../shared/geometry/three-d/fit.js'
 import { createHelixFit } from './shape-fit.js'
 import type { ShapeFitRequest } from './shape-fit.js'
 
-const RAD = Math.PI / 180
-
-function vanDerCorput(index: number): number {
-  let value = 0
-  let weight = .5
-  for (let rest = index; rest > 0; rest = Math.floor(rest / 2)) {
-    value += weight * (rest % 2)
-    weight /= 2
-  }
-  return value
-}
-
-/**
- * One added latitude per card, in degrees, spread for equal area. Longitude stays `place * spacing`,
- * so the live card, the wrap and every control keep the ring's own meaning. The first card sits on
- * the equator so a deck opens facing a card, not a pole.
- */
-export function sphereLatitude(index: number, count: number): number {
-  const spread = (vanDerCorput(index) + .5) % 1
-  return Math.asin(2 * (spread * (1 - 1 / count) + .5 / count) - 1) / RAD
-}
-
-/** Where a card's face points after the CSS placement, with every angle in radians. */
-export function sphereNormal(angle: number, latitude: number, tilt: number): [number, number, number] {
-  const flat = Math.cos(latitude) * Math.cos(angle)
-  const up = -Math.sin(latitude)
-  return [
-    Math.cos(latitude) * Math.sin(angle),
-    up * Math.cos(tilt) - flat * Math.sin(tilt),
-    up * Math.sin(tilt) + flat * Math.cos(tilt),
-  ]
-}
+export { sphereLatitude, sphereNormal }
 
 /** Latitudes are written when the slides change, never per frame. */
 export function createSphereAttachment(request: Omit<ShapeFitRequest, 'sphere'>): DeckAttachment {

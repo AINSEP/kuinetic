@@ -3,69 +3,13 @@ import { frameScheduler, watchElementSize } from '../../core/element-size.js'
 import { toPixels } from '../../core/js-params.js'
 import type { StyleLedger } from '../../core/owned-styles.js'
 import type { EffectParams } from '../../core/types.js'
-import { fitBounds, reachableAngles } from './fit.js'
+import {
+  fitProjectedBounds, helixCentre, projectDrum, projectHelix, projectSphere,
+} from '../../shared/geometry/three-d/fit.js'
+import type { HelixGeometry, ProjectedBounds } from '../../shared/geometry/three-d/fit.js'
+import { fitBounds } from './fit.js'
 
-export interface ProjectedBounds { minX: number; maxX: number; minY: number; maxY: number }
-export interface HelixGeometry {
-  width: number
-  height: number
-  radius: number
-  rise: number
-  count: number
-  arc: number
-  tilt: number
-  perspective: number
-  camera: boolean
-}
 const RAD = Math.PI / 180
-
-/** The fade seam is centered half a place away from zero for an even circular numbering. */
-export function helixCentre(count: number): number { return count % 2 === 0 ? .5 : 0 }
-
-interface Placement { sinA: number; cosA: number; sinT: number; cosT: number; y0: number }
-
-function projectCorner(g: HelixGeometry, p: Placement, x: number, y: number): [number, number] | undefined {
-  const { sinA, cosA, sinT, cosT, y0 } = p
-  const z1 = -x * sinA + g.radius * cosA
-  const z = g.camera ? y0 * sinT + g.radius * cosA * cosT : (y0 + y) * sinT + z1 * cosT
-  if (z >= g.perspective - 1) return undefined
-  const factor = g.perspective / (g.perspective - z)
-  const px = g.camera ? g.radius * sinA + x : x * cosA + g.radius * sinA
-  const py = g.camera ? y0 * cosT - g.radius * cosA * sinT + y : (y0 + y) * cosT - z1 * sinT
-  return [px * factor, py * factor]
-}
-
-/** Project the CSS helix's card corners across its reachable places, once per geometry change. */
-export function projectHelix(g: HelixGeometry): ProjectedBounds {
-  const bounds = { minX: Infinity, maxX: -Infinity, minY: Infinity, maxY: -Infinity }
-  const count = Math.max(1, g.count)
-  const low = Math.floor(count / 2) - count + .5
-  const samples = Math.min(4096, Math.max(count * 8, Math.ceil(Math.abs(g.arc) * 4), 1))
-  const sinT = Math.sin(g.tilt * RAD)
-  const cosT = Math.cos(g.tilt * RAD)
-  for (let i = 0; i <= samples; i++) {
-    const place = low + count * i / samples
-    const angle = place * g.arc / count * RAD
-    const placement = { sinA: Math.sin(angle), cosA: Math.cos(angle), sinT, cosT,
-      y0: (place - helixCentre(count)) * g.rise }
-    for (const [cx, cy] of [[-1, -1], [-1, 1], [1, -1], [1, 1]]) {
-      const point = projectCorner(g, placement, cx! * g.width / 2, cy! * g.height / 2)
-      if (!point) return { minX: -Infinity, maxX: Infinity, minY: -Infinity, maxY: Infinity }
-      bounds.minX = Math.min(bounds.minX, point[0])
-      bounds.maxX = Math.max(bounds.maxX, point[0])
-      bounds.minY = Math.min(bounds.minY, point[1])
-      bounds.maxY = Math.max(bounds.maxY, point[1])
-    }
-  }
-  return bounds
-}
-
-/** A shared two-dimensional scale bound; old rings retain their radius-only solver. */
-export function fitProjectedBounds(bounds: ProjectedBounds, room: { left: number; right: number; height: number }): number {
-  const scale = Math.min(1, room.left / Math.max(1, -bounds.minX), room.right / Math.max(1, bounds.maxX),
-    room.height / (2 * Math.max(1, -bounds.minY, bounds.maxY)))
-  return Math.max(0, scale)
-}
 
 function verticalRoom(el: Element, ctx: PrepareContext): number | null {
   let height = ctx.doc.documentElement.clientHeight || ctx.win.innerHeight
@@ -77,58 +21,11 @@ function verticalRoom(el: Element, ctx: PrepareContext): number | null {
   return height
 }
 
+export { fitProjectedBounds, helixCentre, projectDrum, projectHelix, projectSphere }
+export type { HelixGeometry, ProjectedBounds }
+
 export interface ShapeFitRequest { el: Element; ctx: PrepareContext; styles: StyleLedger; params: EffectParams; arc: number; tilt: number; sphere?: boolean; drum?: boolean }
 
-/**
- * A drum's silhouette: `translateZ(-r) rotateY(t) rotateX(a) translateZ(r)` applied to each corner.
- *
- * Only the front half is sampled, because `backface-visibility: hidden` hides the rest, so the
- * reach is the cards that can actually be seen. The host's own `rotateY(t)` is the ring tilt.
- */
-export function projectDrum(g: HelixGeometry): ProjectedBounds {
-  const bounds = { minX: Infinity, maxX: -Infinity, minY: Infinity, maxY: -Infinity }
-  const { fromDeg, toDeg } = reachableAngles(g.arc, g.count)
-  const from = Math.max(-90, fromDeg), to = Math.min(90, toDeg)
-  const steps = Math.max(1, Math.ceil((to - from) / .5))
-  for (let i = 0; i <= steps; i++) {
-    const angle = (from + (to - from) * i / steps) * RAD
-    for (const [sx, sy] of [[-1, -1], [-1, 1], [1, -1], [1, 1]]) {
-      const point = drumCorner(g, angle, sx! * g.width / 2, sy! * g.height / 2)
-      if (!point) return { minX: -Infinity, maxX: Infinity, minY: -Infinity, maxY: Infinity }
-      bounds.minX = Math.min(bounds.minX, point[0])
-      bounds.maxX = Math.max(bounds.maxX, point[0])
-      bounds.minY = Math.min(bounds.minY, point[1])
-      bounds.maxY = Math.max(bounds.maxY, point[1])
-    }
-  }
-  return bounds
-}
-
-/** A point on the card plane through rotateX(a), rotateY(t) and the pull back by the radius. */
-function drumPoint(g: HelixGeometry, [x, y]: readonly [number, number], angle: number): [number, number, number] {
-  const sinA = Math.sin(angle), cosA = Math.cos(angle)
-  const sinT = Math.sin(g.tilt * RAD), cosT = Math.cos(g.tilt * RAD)
-  const y1 = y * cosA - g.radius * sinA, z1 = y * sinA + g.radius * cosA
-  return [x * cosT + z1 * sinT, y1, -x * sinT + z1 * cosT - g.radius]
-}
-
-/** One corner's projected position, or `undefined` when it reaches the camera plane. */
-function drumCorner(g: HelixGeometry, angle: number, x: number, y: number): [number, number] | undefined {
-  // A camera-facing card keeps only its centre on the drum; its corners are laid flat.
-  const [cx, cy, cz] = drumPoint(g, [g.camera ? 0 : x, g.camera ? 0 : y], angle)
-  const [px, py, pz] = g.camera ? [cx + x, cy + y, cz] : [cx, cy, cz]
-  if (pz >= g.perspective - 1) return undefined
-  const factor = g.perspective / (g.perspective - pz)
-  return [px! * factor, py! * factor]
-}
-
-/** A sphere's silhouette is a circle at any rotation, so it needs no sampling and stays right under a second axis. */
-export function projectSphere(g: HelixGeometry): ProjectedBounds {
-  const reach = Math.hypot(g.radius, g.width / 2, g.height / 2)
-  if (reach >= g.perspective - 1) return { minX: -Infinity, maxX: Infinity, minY: -Infinity, maxY: Infinity }
-  const edge = reach * g.perspective / Math.sqrt(g.perspective ** 2 - reach ** 2)
-  return { minX: -edge, maxX: edge, minY: -edge, maxY: edge }
-}
 
 /** Share of the sphere's surface the cards cover by default; more than this reads as a solid clump. */
 const SPHERE_COVERAGE = .3
