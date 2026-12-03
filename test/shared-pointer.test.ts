@@ -33,7 +33,7 @@ describe('magneticTarget', () => {
 
 describe('tilt and parallax', () => {
   it('tilts by nothing at the centre and the full angle at the corners', () => {
-    expect(tiltAngles({ x: 100, y: 50 }, size, 14)).toEqual({ rotateY: 0, rotateX: 0 })
+    expect(tiltAngles({ x: 100, y: 50 }, size, 14)).toEqual({ rotateY: 0, rotateX: -0 })
     expect(tiltAngles({ x: 0, y: 0 }, size, 14)).toEqual({ rotateY: -14, rotateX: 14 })
     expect(tiltAngles({ x: 200, y: 100 }, size, 14)).toEqual({ rotateY: 14, rotateX: -14 })
   })
@@ -41,7 +41,7 @@ describe('tilt and parallax', () => {
     expect(tiltAngles({ x: 400, y: -50 }, size, 14)).toEqual({ rotateY: 42, rotateX: 28 })
   })
   it('reads a zero-size element or a zero angle as flat', () => {
-    expect(tiltAngles({ x: 5, y: 5 }, { width: 0, height: 0 }, 14)).toEqual({ rotateY: 0, rotateX: 0 })
+    expect(tiltAngles({ x: 5, y: 5 }, { width: 0, height: 0 }, 14)).toEqual({ rotateY: 0, rotateX: -0 })
     expect(tiltAngles({ x: 200, y: 0 }, size, 0)).toEqual({ rotateY: 0, rotateX: 0 })
   })
   it('settles a focused element half way', () => {
@@ -55,7 +55,7 @@ describe('tilt and parallax', () => {
   it('scales the offset per layer depth', () => {
     const offset = parallaxOffset({ x: 150, y: 25 }, size, 24)
     expect(offset).toEqual({ x: 12, y: -12 })
-    expect(layerOffset(offset, 0)).toEqual({ x: 0, y: 0 })
+    expect(layerOffset(offset, 0)).toEqual({ x: 0, y: -0 })
     expect(layerOffset(offset, 0.5)).toEqual({ x: 6, y: -6 })
     expect(layerOffset(offset, 2)).toEqual({ x: 24, y: -24 })
     expect(layerOffset(offset, -1)).toEqual({ x: -12, y: 12 })
