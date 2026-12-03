@@ -38,7 +38,9 @@ PR #11's description carries the same log with CI run ids.
 | 19 | 2e2d47f + 585443e tween CSS -> shared/tween/tracks (72 blocks) | local npm run ci green |
 | 20 | 458b983 filters, glass, rotate-static -> shared/motion/{filters,materials,transforms} | local green (theme-reload browser check is flaky; passed on re-run) |
 | 21 | 79c0245 ambient -> shared/motion/ambient | local green |
+| 22 | 1001428 media tracks -> shared/motion/media | local green |
+| 23 | 78bcc35 media geometry -> shared/media | local green (first attempt lost to a container restart; redone) |
 
-Last finished: 21. Next: 22 (then 20-57, skipping 53).
-Problems: none open. Token use so far: ~1.9M of the 7M cap (subagents; owner raised it from 5M).
+Last finished: 23. Next: 24 (then 20-57, skipping 53).
+Problems: none open. Token use so far: ~2.25M of the 7M cap (estimate; one lost run unreported) (subagents; owner raised it from 5M).
 Phase 2 (React Native) is cancelled for this session by the owner: no feat/native branch or PR. Stop after commit 57 with the final report.
