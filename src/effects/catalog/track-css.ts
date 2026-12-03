@@ -6,6 +6,7 @@ import { AMBIENT_TRACK_SETS } from '../../shared/motion/ambient.js'
 import { FEEDBACK_TRACK_SETS } from '../../shared/motion/feedback.js'
 import { LOOP_TRACK_SETS } from '../../shared/motion/loops.js'
 import { REVEAL_TRACKS, REVEAL_DESCRIPTOR } from '../../shared/motion/entrances.js'
+import { METER_TRACK_SETS } from '../../shared/motion/meters.js'
 import { MEDIA_TRACK_SETS } from '../../shared/motion/media.js'
 import { WIPE_TRACK_SETS } from '../../shared/motion/reveals.js'
 import { ROTATION_TRACK_SETS } from '../../shared/motion/rotation.js'
@@ -29,7 +30,7 @@ import { generatedTweenBlocks } from '../tween/css.js'
  * indirection first: `ready-gates.css` zeroes them while an entrance waits, so a deferred flip is
  * not parked edge-on (a zero-area box that never activates) nor a deferred roll parked displaced.
  */
-const GATED_PROPERTIES: ReadonlySet<string> = new Set(['--kui-distance', '--kui-from-angle'])
+const GATED_PROPERTIES: ReadonlySet<string> = new Set(['--kui-distance', '--kui-from-angle', '--kui-bar-from'])
 
 /** The web's inline direction: `:dir(rtl)` sets `--kui-dir` to -1 (see `base.css`). */
 const INLINE_DIRECTION = 'var(--kui-dir, 1)'
@@ -163,5 +164,7 @@ export function generatedKeyframeTargets(): Array<{ file: string; blocks: Record
     { file: 'src/css/tween.css', blocks: generatedTweenBlocks() },
     { file: 'src/css/feedback.css', blocks: blocksOf([...FEEDBACK_TRACK_SETS, ...BURST_TRACK_SETS], trackKeyframesCss) },
     { file: 'src/css/text.css', blocks: blocksOf([...TEXT_TRACK_SETS, ...SPLIT_TRACK_SETS, ...PLAYBACK_TRACK_SETS], trackKeyframesCss) },
+    // Last, so no earlier index shifts. `numbers.css` writes each stop on one line.
+    { file: 'src/css/numbers.css', blocks: blocksOf(METER_TRACK_SETS, trackKeyframesCompactCss) },
   ]
 }

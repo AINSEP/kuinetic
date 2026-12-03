@@ -1,4 +1,4 @@
-import { CHANNEL, SUBTREE_CHANNEL } from '../../core/types.js'
+import { SUBTREE_CHANNEL } from '../../core/types.js'
 import type { EffectParams, ParameterSchema, Preset, Primitive } from '../../core/types.js'
 import type { PrepareContext } from '../../core/effect-context.js'
 import type { Registry } from '../../core/registry.js'
@@ -8,7 +8,15 @@ import { timeScaleOf } from '../../core/time-scale.js'
 import { waapiEasingValue } from '../../core/easing.js'
 import { effectDurationMs } from '../../core/js-params.js'
 import { parentStaggerDelayMs } from '../../core/stagger.js'
-import { cssPrimitive, TRIGGER_DELAY_PARAM } from './shared.js'
+import { TRIGGER_DELAY_PARAM } from './shared.js'
+import { presetFromDescriptor, primitiveFromDescriptor } from './descriptor-bindings.js'
+import {
+  METER_BAR_DESCRIPTOR,
+  METER_PRESET_DESCRIPTORS,
+  METER_SEGMENTS_DESCRIPTOR,
+  METER_STARS_DESCRIPTOR,
+  STROKE_SWEEP_DESCRIPTOR,
+} from '../../shared/motion/meters.js'
 import { effectDelayMs, effectEasing, strokeGeometry } from '../shared.js'
 import { hasInteractiveDescendant } from './text-shared.js'
 import {
@@ -570,36 +578,19 @@ export const COUNT_PRESETS: Preset[] = [
 ]
 
 // --- CSS-tier: stroke draws, bar scale, segment stagger, star clip ---
+// The descriptors, tracks and preset rows are in `shared/motion/meters.ts`; this is the web half.
+// `--kui-bar-from` is what the `[data-kui-fx~='progress-bar'][data-kui-state='ready']` gate in
+// numbers.css neutralizes (its comment has the on:enter fix this parameter doubles as), and
+// `transform-origin: left center` pins the bar's growth edge on the same unconditional rule.
 
 export const METER_PRIMITIVES: Primitive[] = [
-  { ...cssPrimitive('stroke-sweep', [CHANNEL.stroke]), variantFor: () => strokeGeometry },
-  // `from` gives `progress-bar` a real knob on its start scale — it had none before. `--kui-bar-from`
-  // is also what the `[data-kui-fx~='progress-bar'][data-kui-state='ready']` gate in numbers.css
-  // neutralizes; see that rule's comment for the on:enter fix this parameter doubles as.
-  // `transform-origin: left center` pins the bar's growth edge on the same unconditional rule —
-  // undeclared until channel-properties.ts gained an entry for it.
-  cssPrimitive('meter-bar', [CHANNEL.scale, 'transform-origin'], {
-    parameters: { from: { type: 'number', default: '0', cssProperty: '--kui-bar-from' } },
-  }),
-  cssPrimitive('meter-segments', [CHANNEL.opacity]),
-  cssPrimitive('meter-stars', [CHANNEL.clip]),
+  { ...primitiveFromDescriptor(STROKE_SWEEP_DESCRIPTOR), variantFor: () => strokeGeometry },
+  primitiveFromDescriptor(METER_BAR_DESCRIPTOR),
+  primitiveFromDescriptor(METER_SEGMENTS_DESCRIPTOR),
+  primitiveFromDescriptor(METER_STARS_DESCRIPTOR),
 ]
 
-export const METER_PRESETS: Preset[] = [
-  { name: 'progress-ring', primitive: 'stroke-sweep', keyframes: 'kui-progress-ring', cloak: true },
-  { name: 'gauge-sweep', primitive: 'stroke-sweep', keyframes: 'kui-gauge-sweep', cloak: true },
-  { name: 'donut-sweep', primitive: 'stroke-sweep', keyframes: 'kui-donut-sweep', cloak: true },
-  { name: 'sparkline-draw', primitive: 'stroke-sweep', keyframes: 'kui-sparkline-draw', cloak: true },
-  // `cloak: true`: `kui-progress-bar`'s `from { scale: 0 1 }` (numbers.css) is a zero-width box
-  // while paused, not just an invisible one — so while it waits it occupies no space in layout at
-  // all. Not, despite the tidier story, because an observer refuses to fire on it: Chromium was
-  // measured resolving a zero-area target's `intersectionRatio` to `1`. See numbers.css's
-  // `[data-kui-fx~='progress-bar'][data-kui-state='ready']` rule for the geometry half of the fix;
-  // `cloak` keeps the pre-JS and post-JS "waiting" look the same (invisible) either side of it.
-  { name: 'progress-bar', primitive: 'meter-bar', keyframes: 'kui-progress-bar', cloak: true },
-  { name: 'progress-segments', primitive: 'meter-segments', keyframes: 'kui-progress-segments' },
-  { name: 'star-rating-fill', primitive: 'meter-stars', keyframes: 'kui-star-rating-fill', cloak: true },
-]
+export const METER_PRESETS: Preset[] = METER_PRESET_DESCRIPTORS.map(presetFromDescriptor)
 
 export const NUMBERS_PRIMITIVES: Primitive[] = [...COUNT_PRIMITIVES, ...METER_PRIMITIVES]
 export const NUMBERS_PRESETS: Preset[] = [...COUNT_PRESETS, ...METER_PRESETS]
