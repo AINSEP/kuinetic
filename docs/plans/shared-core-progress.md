@@ -50,7 +50,8 @@ PR #11's description carries the same log with CI run ids.
 | 31 | ed750dc scroll/view tracks + ranges -> shared/scroll | local green |
 | 32 | c862578 scroll progress/pinning -> shared/scroll/progress | local green |
 | 33 | 9d93e19 scrub/spy/snap -> shared/scroll/{scrub,navigation} | local green |
+| 34 | e891899 FLIP math + layout descriptors -> shared/layout/flip | local green |
 
-Last finished: 33. Next: 34 (then 20-57, skipping 53).
+Last finished: 34. In progress: 35 (then 20-57, skipping 53).
 Problems: none open. Token use so far: ~3.76M of the 7M cap (estimate; one lost run unreported) (subagents; owner raised it from 5M).
 Phase 2 (React Native) is cancelled for this session by the owner: no feat/native branch or PR. Stop after commit 57 with the final report.
