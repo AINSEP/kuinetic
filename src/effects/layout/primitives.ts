@@ -18,6 +18,18 @@ import {
   sumScroll,
 } from '../../shared/layout/flip.js'
 import type { Box } from '../../shared/layout/flip.js'
+import { FLIP_INDICATOR_DESCRIPTOR, indicatorOrigin, indicatorPlacement, INDICATOR_PARAMETERS } from '../../shared/layout/indicator.js'
+import {
+  AUTO_HEIGHT_CLOSED_SCHEMA,
+  AUTO_HEIGHT_DESCRIPTOR,
+  AUTO_HEIGHT_PARAMETERS,
+  autoHeightVariantPlan,
+  sizeAxisFor,
+  sizeEndpoints as sizeBetween,
+  sizeFill,
+  sizeKeyframes,
+} from '../../shared/layout/size.js'
+import type { SizeAxis } from '../../shared/layout/size.js'
 import { waapiEasingValue } from '../../core/easing.js'
 import type { Cleanup, EffectParams, EffectSpec, EffectVariant, ParameterSchema, Primitive } from '../../core/types.js'
 import { effectDelayMs, effectEasing } from '../shared.js'
@@ -187,7 +199,7 @@ function flipVariant(spec: EffectSpec, warn: (message: string) => void): EffectV
  */
 function prepareAutoHeight(el: Element, params: EffectParams, ctx: PrepareContext): Cleanup {
   const node = el as HTMLElement
-  const axis = params.is('axis', 'width') ? 'width' : 'height'
+  const axis = sizeAxisFor(params.is('axis', 'width'))
   ctx.style.set('overflow', 'hidden')
   if (axis === 'width') ctx.style.set('white-space', 'nowrap')
   // Claim the dimension before clearing it to measure the stylesheet's destination.
@@ -228,13 +240,13 @@ function prepareAutoHeight(el: Element, params: EffectParams, ctx: PrepareContex
  * @complexity O(1) time; forces one layout read.
  * @overallScore 100
  */
-function sizeEndpoints(node: HTMLElement, previous: number, axis: 'width' | 'height'): { from: number; to: number } {
+function sizeEndpoints(node: HTMLElement, previous: number, axis: SizeAxis): { from: number; to: number } {
   // Removed rather than written, so the dimension reports what the stylesheet actually wants
   // rather than a stale inline value. `prepareAutoHeight` claims the property, which makes this
   // removal restorable.
   node.style.removeProperty(axis)
   const to = node.getBoundingClientRect()[axis]
-  return { from: previous, to }
+  return sizeBetween(previous, to)
 }
 
 /**
@@ -253,18 +265,18 @@ function animateSize(
   node: HTMLElement,
   endpoints: { from: number; to: number },
   timing: { duration: number; delay: number; easing: string | undefined },
-  axis: 'width' | 'height',
+  axis: SizeAxis,
 ): Animation | null {
   const animate = (node as HTMLElement & { animate?: Element['animate'] }).animate
   if (typeof animate !== 'function') return null
   const animation = animate.call(
     node,
-    [{ [axis]: `${endpoints.from}px` }, { [axis]: `${endpoints.to}px` }],
+    sizeKeyframes(axis, endpoints),
     // `fill: 'backwards'` only when there is a delay to fill, so the undelayed path stays exactly
     // as it was. It has to be there when there is one: by the time this runs the stylesheet has
     // already repainted at the destination size (see `sizeEndpoints`), so an unfilled delay
     // would show the panel already open for the wait and then snap shut to animate.
-    { ...timing, fill: timing.delay > 0 ? 'backwards' : 'none' },
+    { ...timing, fill: sizeFill(timing.delay) },
   )
   const scale = timeScaleOf(node)
   if (scale !== 1) animation.playbackRate = scale
@@ -300,13 +312,14 @@ function prepareIndicator(el: Element, params: EffectParams, ctx: PrepareContext
     // includes the in-flight FLIP (which starts inverted at the old spot), so a second `move()` during
     // a slide — a tab switch fires several attribute mutations — added the delta again and the bar
     // overshot further on every click. `offsetLeft` and the offset parent's box ignore transforms.
-    const origin = node.offsetParent instanceof Element
-      ? node.offsetParent.getBoundingClientRect().left + node.offsetParent.clientLeft + node.offsetLeft
-      : node.getBoundingClientRect().left - currentShift
-    const shift = box.left - origin
-    currentShift = shift
-    ctx.style.set('width', `${box.width}px`)
-    ctx.style.set('translate', `${shift}px 0`)
+    const parent = node.offsetParent instanceof Element
+      ? { left: node.offsetParent.getBoundingClientRect().left, clientLeft: node.offsetParent.clientLeft }
+      : null
+    const origin = indicatorOrigin(parent, node.offsetLeft, node.getBoundingClientRect().left, currentShift)
+    const placement = indicatorPlacement(box, origin)
+    currentShift = placement.shift
+    ctx.style.set('width', placement.width)
+    ctx.style.set('translate', placement.translate)
     // Held rather than dropped: the slide is a live Web Animation that outlives this call, and an
     // indicator that keeps travelling after the effect is torn down is writing to an element the
     // animator has already handed back. Tab switches also land faster than a 400ms slide finishes,
@@ -388,27 +401,21 @@ export const LAYOUT_PRIMITIVES: Primitive[] = [
   ), variantFor: flipVariant, cycle: cycleFlipContainer },
 
   { ...layoutPrimitive(
-    'auto-height',
-    // Only width hosts claim white-space and prevent text reflow while the box changes.
-    ['overflow'],
-    {
-      attribute: { type: 'text', default: 'data-open', cssProperty: '--kui-attribute' },
-      axis: { type: 'keyword', default: 'height', keywords: ['height', 'width'], cssProperty: '--kui-size-axis' },
-    },
+    AUTO_HEIGHT_DESCRIPTOR.id,
+    [...AUTO_HEIGHT_DESCRIPTOR.channels],
+    AUTO_HEIGHT_PARAMETERS,
     deferPrepare(prepareAutoHeight),
-  ), cycle: cycleAutoHeight, variantFor: (spec) => spec.params.axis === 'width'
-    ? { channels: ['width', 'white-space'], params: { ...spec.params, 'closed[width]': 'auto' },
-      schema: { 'closed[width]': { type: 'keyword', default: '0', keywords: ['0', 'auto'], cssProperty: '--kui-auto-height-closed' } } }
-    : { channels: ['height'] } },
+  ), cycle: cycleAutoHeight, variantFor: (spec) => {
+    const plan = autoHeightVariantPlan(spec.params.axis)
+    return plan.closed
+      ? { channels: plan.channels, params: { ...spec.params, 'closed[width]': 'auto' }, schema: AUTO_HEIGHT_CLOSED_SCHEMA }
+      : { channels: plan.channels }
+  } },
 
   layoutPrimitive(
-    'flip-indicator',
-    // The bar's landing spot (`translate`) and its `width`, matched to the selected tab.
-    ['translate', 'width'],
-    {
-      follow: { type: 'text', default: '', cssProperty: '--kui-follow' },
-      attribute: { type: 'text', default: 'aria-selected', cssProperty: '--kui-attribute' },
-    },
+    FLIP_INDICATOR_DESCRIPTOR.id,
+    [...FLIP_INDICATOR_DESCRIPTOR.channels],
+    INDICATOR_PARAMETERS,
     deferPrepare(prepareIndicator),
   ),
 ]
