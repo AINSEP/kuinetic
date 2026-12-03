@@ -51,8 +51,9 @@ PR #11's description carries the same log with CI run ids.
 | 32 | c862578 scroll progress/pinning -> shared/scroll/progress | local green |
 | 33 | 9d93e19 scrub/spy/snap -> shared/scroll/{scrub,navigation} | local green |
 | 34 | e891899 FLIP math + layout descriptors -> shared/layout/flip | local green |
-| 35 | d77ab70 size/auto-height/indicator/departure -> shared/layout/{size,indicator} | local green |
+| 35 | d77ab70 size/auto-height/indicator/departure -> shared/layout/{size,indicator} | local green (pushed early by its subagent after a stop hook; CI was green) |
+| 36 | 78f242b + 1ed4c1c pointer/magnetic -> shared/pointer | local green after a signed-zero test fix |
 
-Last finished: 35. Next: 36 (then up to 57, skipping 53).
-Problems: none open. Token use so far: ~3.98M of the 8M cap (subagents; estimate, one lost run unreported). The owner raised the cap from 5M to 7M, then to 8M.
+Last finished: 36. Next: 37 (then up to 57, skipping 53).
+Problems: none open. Token use so far: ~4.17M of the 8M cap (subagents; estimate, one lost run unreported). The owner raised the cap from 5M to 7M, then to 8M.
 Phase 2 (React Native) is cancelled for this session by the owner: no feat/native branch or PR. Stop after commit 57 with the final report.
