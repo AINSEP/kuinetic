@@ -1,6 +1,7 @@
 import type {
   Activation,
   Channel,
+  DeliveryMechanism,
   EffectParams,
   EffectPhase,
   InstanceControl,
@@ -329,39 +330,6 @@ export interface TransitionSegment {
   /** Same precedence as `duration`, for the easing curve. */
   easing?: string
 }
-
-/**
- * *How* a preset's motion reaches the element — the axis {@link EffectPhase} was mistaken for.
- *
- * `phase` answers **when** an effect holds a channel, and the `entrance|state` composition
- * exemption was built on it. Three of four auditors in the 2026-09-08 catalog review arrived
- * independently at the same correction: when is not the question that decides whether two effects
- * can coexist. *How each one's motion is delivered* is, because delivery decides which of them the
- * cascade lets win. Five mechanisms exist in this catalog:
- *
- * - **host transition / normal declaration** — sits in the cascade beneath a composed entrance, so
- *   a from-only keyframe resolves its missing endpoint against it. This is the one the exemption
- *   was actually reasoning about, and it is safe.
- * - **compiler-owned inline animation** — `compile.ts` writes `animation-name` and its longhands to
- *   `element.style`. Two of these on one channel replace each other by list order, which is what
- *   `channels.ts` already models.
- * - **stylesheet-owned host animation** — the motion is `[data-kui-fx~='name']:hover { animation: … }`
- *   in `src/css/*.css`, on the host box. **This is the one that needs declaring**, because an inline
- *   `animation-name` written by *any* composed neighbour outranks that author-rule shorthand
- *   outright, whatever channels either side claims. `fade-up, icon-spin` compiled with zero
- *   warnings and `icon-spin` could never run.
- * - **pseudo-element** — `::before`/`::after`. Inline style on the host cannot reach it, which is
- *   why `shine-sweep` and `beam-border` are unaffected and why `pseudo-before`/`sweep` model that
- *   box as a channel instead.
- * - **JS-driven** — the primitive writes inline style itself at runtime.
- *
- * Only the third has a name here, deliberately, and it is the same argument
- * `channels.ts`'s `CHANNEL_COMPOSITION` makes for being an allowlist with one member: a value the
- * compiler does not act on is documentation wearing a type's clothes. The other four are either
- * already modelled (inline animation is `renderer: 'css-keyframes'`; a pseudo-element box is a
- * channel) or need no rule at all, so naming them here would invite a declaration nothing reads.
- */
-export type DeliveryMechanism = 'stylesheet-animation'
 
 export interface Preset {
   name: string

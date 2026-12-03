@@ -1,13 +1,16 @@
 import type { EffectGate } from './breakpoints.js'
 import {
-  additiveChannels,
   additiveResolution,
   claimsOverlap,
   deliveryClobbers,
-  describeConflicts,
   findConflicts,
 } from './channels.js'
 import type { ChannelClaim } from './channels.js'
+import {
+  additivelyComposable as canBeAdditive,
+  derivePhase,
+  refusalWarning,
+} from '../shared/composition/decisions.js'
 import { declarationsFor, emptyTracks, pushTrack, pushTransitions } from './declarations.js'
 import type { AnimationTracks } from './declarations.js'
 import { resolveTimelineHead } from './element-config.js'
@@ -976,11 +979,12 @@ function refusePlayback(
  * @overallScore 100
  */
 function phaseOf(entry: Entry): EffectPhase | undefined {
-  if (entry.spec.repeat === 'infinite') return 'idle'
   const { preset } = entry.resolved
-  if (preset.phase) return preset.phase
-  if (preset.transitions?.length) return 'state'
-  return undefined
+  return derivePhase({
+    repeat: entry.spec.repeat,
+    declared: preset.phase,
+    transitions: !!preset.transitions?.length,
+  })
 }
 
 /**
@@ -995,7 +999,7 @@ function phaseOf(entry: Entry): EffectPhase | undefined {
  * - **It must compile exactly one keyframe block.** A variant naming several (the generic tween)
  *   splits its channels across them and records nowhere which block writes which, so there is no
  *   honest way to mark only the additive half.
- * - **Every channel it claims must be additive.** See `channels.ts`'s `additiveChannels`: one block
+ * - **Every channel it claims must be additive.** See `shared/composition/channels.ts`'s `additiveChannels`: one block
  *   writes all of the preset's channels, so rescuing `fade-up`'s `translate` this way would also
  *   add its `opacity` to the underlying 1 and delete the fade.
  *
@@ -1003,9 +1007,11 @@ function phaseOf(entry: Entry): EffectPhase | undefined {
  * @overallScore 100
  */
 function additivelyComposable(entry: Entry): boolean {
-  if (entry.resolved.primitive.renderer !== 'css-keyframes') return false
-  if (entry.variant?.keyframes) return false
-  return additiveChannels(channelsFor(entry))
+  return canBeAdditive({
+    renderer: entry.resolved.primitive.renderer,
+    variantKeyframes: !!entry.variant?.keyframes,
+    channels: channelsFor(entry),
+  })
 }
 
 /**
@@ -1089,14 +1095,7 @@ function resolveComposition(
    * those comments rejected. Whether a *destructive* diagnostic should outrank the silent default
    * is a separate question about the default itself, not about this call site.
    */
-  const kept = entries[0]!.spec.name
-  const dropped = entries.slice(1).map((entry) => `"${entry.spec.name}"`)
-  const loss = `Dropped ${dropped.join(', ')} — only "${kept}" will run.`
-  // Both diagnoses in one sentence when a list manages both, rather than two warnings for one
-  // refusal: the list is cut down once, so an author owed two reasons is owed them together.
-  // `describeConflicts` already joins its own with `; `, so this is the same separator one level up.
-  const diagnosis = [describeConflicts(conflicts), ...clobbers].filter(Boolean)
-  warnings.push(`cannot compose: ${diagnosis.join('; ')}. ${loss} ${remedy}`)
+  warnings.push(refusalWarning(entries.map((e) => e.spec.name), conflicts, clobbers, remedy))
   return [entries[0]!]
 }
 
