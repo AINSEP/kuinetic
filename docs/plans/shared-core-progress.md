@@ -40,7 +40,9 @@ PR #11's description carries the same log with CI run ids.
 | 21 | 79c0245 ambient -> shared/motion/ambient | local green |
 | 22 | 1001428 media tracks -> shared/motion/media | local green |
 | 23 | 78bcc35 media geometry -> shared/media | local green (first attempt lost to a container restart; redone) |
+| 24 | 1ffe978 feedback loops/notices -> shared/motion/feedback | local green |
+| 25 | 32ecf78 + a38685f bursts -> shared/motion/bursts | local green after a test-count fix |
 
-Last finished: 23. Next: 24 (then 20-57, skipping 53).
-Problems: none open. Token use so far: ~2.25M of the 7M cap (estimate; one lost run unreported) (subagents; owner raised it from 5M).
+Last finished: 25. Next: 26 (then 20-57, skipping 53).
+Problems: none open. Token use so far: ~2.6M of the 7M cap (estimate; one lost run unreported) (subagents; owner raised it from 5M).
 Phase 2 (React Native) is cancelled for this session by the owner: no feat/native branch or PR. Stop after commit 57 with the final report.
