@@ -14,6 +14,7 @@ import {
   SWIPEABLE_DESCRIPTOR,
 } from '../../shared/gesture/descriptors.js'
 import type { PrimitiveDescriptor } from '../../shared/motion/descriptors.js'
+import { magneticTarget } from '../../shared/pointer/magnetic.js'
 import { releasePlan, resist } from '../../shared/gesture/math.js'
 import { withTimingContract } from '../shared.js'
 import { announceSwipe } from '../swipe-event.js'
@@ -334,11 +335,9 @@ function prepareMagnetic(el: Element, params: EffectParams, ctx: PrepareContext)
 
   const onPointerMove = (event: PointerEvent): void => {
     const box = node.getBoundingClientRect()
-    const dx = event.clientX - (box.left + box.width / 2)
-    const dy = event.clientY - (box.top + box.height / 2)
-    const inRange = Math.hypot(dx, dy) < radius
-    runnerX.to(inRange ? dx * strength : 0)
-    runnerY.to(inRange ? dy * strength : 0)
+    const target = magneticTarget({ x: event.clientX, y: event.clientY }, box, radius, strength)
+    runnerX.to(target.x)
+    runnerY.to(target.y)
   }
 
   ctx.win.addEventListener('pointermove', onPointerMove as EventListener, { passive: true })

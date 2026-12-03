@@ -25,6 +25,19 @@ import { BEAM_PARAMS, BORDER_DRAW_PARAMS, COLOR_PARAMS, HOVER_TRANSITIONS, paral
 import { STATE_PRESETS, STATE_PRIMITIVES } from './interaction-states.js'
 import { REVEAL_PRESETS, REVEAL_PRIMITIVES } from './interaction-reveal.js'
 import { CURSOR_TRAIL } from './cursor-trail.js'
+import { cursorDotTarget } from '../../shared/pointer/cursor.js'
+import {
+  CURSOR_FOLLOW_DESCRIPTOR,
+  CURSOR_INVERT_DESCRIPTOR,
+  CURSOR_LABEL_DESCRIPTOR,
+  CURSOR_LAG_DESCRIPTOR,
+  POINTER_PRESET_DESCRIPTORS,
+  TILT_3D_DESCRIPTOR,
+  TILT_PARALLAX_DESCRIPTOR,
+} from '../../shared/pointer/descriptors.js'
+import type { PrimitiveDescriptor } from '../../shared/motion/descriptors.js'
+import { focusTiltAngles, layerOffset } from '../../shared/pointer/tilt.js'
+import { presetFromDescriptor } from './descriptor-bindings.js'
 
 /**
  * Hover and pointer effects (catalog section I).
@@ -308,32 +321,6 @@ export const CONTINUOUS_BORDER_PRESETS: Preset[] = [{ name: 'beam-border-auto', 
 
 // --- pointer-tracking family: real JS, continuous, reversible on leave ---
 
-const springParams: ParameterSchema = {
-  stiffness: {
-    type: 'number',
-    default: '260',
-    cssProperty: '--kui-stiffness',
-    finite: true,
-    minimum: 1,
-    maximum: 10_000,
-  },
-  damping: {
-    type: 'number',
-    default: '26',
-    cssProperty: '--kui-damping',
-    finite: true,
-    minimum: 0.1,
-    maximum: 1_000,
-  },
-  mass: {
-    type: 'number',
-    default: '1',
-    cssProperty: '--kui-mass',
-    finite: true,
-    minimum: 0.1,
-  },
-}
-
 function pointerPrimitive(
   id: string,
   channels: string[],
@@ -367,6 +354,10 @@ function pointerPrimitive(
       prepare,
     ),
   }
+}
+
+function pointerFromDescriptor(descriptor: PrimitiveDescriptor, prepare: NonNullable<Primitive['prepare']>): Primitive {
+  return pointerPrimitive(descriptor.id, [...descriptor.channels], descriptor.parameters, prepare)
 }
 
 /** Read the effect's own spring config from validated params, same shape as `gestures`' own. */
@@ -418,7 +409,8 @@ function prepareTilt3d(el: Element, params: EffectParams, ctx: PrepareContext): 
     writeAngles(0, 0, 400)
   }
   function onFocus(): void {
-    writeAngles(-maxAngle / 2, maxAngle / 2, 250)
+    const focus = focusTiltAngles(maxAngle)
+    writeAngles(focus.rotateX, focus.rotateY, 250)
   }
 
   node.addEventListener('pointermove', onMove, { passive: true })
@@ -450,7 +442,8 @@ function collectParallaxLayers(node: HTMLElement): ParallaxLayer[] {
 function writeParallaxLayers(layers: ParallaxLayer[], x: number, y: number, transitionMs: number): void {
   for (const layer of layers) {
     layer.ledger.set('transition', `translate ${transitionMs}ms ease-out`)
-    layer.ledger.set('translate', `${(x * layer.depth).toFixed(2)}px ${(y * layer.depth).toFixed(2)}px`)
+    const shifted = layerOffset({ x, y }, layer.depth)
+    layer.ledger.set('translate', `${shifted.x.toFixed(2)}px ${shifted.y.toFixed(2)}px`)
   }
 }
 
@@ -617,9 +610,9 @@ function prepareCursorDot(el: Element, params: EffectParams, ctx: PrepareContext
   function onMove(event: PointerEvent): void {
     show()
     const rect = over?.move(event)
-    const snap = rect && params.text('snap', 'pointer') === 'center'
-    runners.x.to(snap ? rect.left + rect.width / 2 : event.clientX)
-    runners.y.to(snap ? rect.top + rect.height / 2 : event.clientY)
+    const target = cursorDotTarget({ x: event.clientX, y: event.clientY }, rect, params.text('snap', 'pointer') === 'center')
+    runners.x.to(target.x)
+    runners.y.to(target.y)
   }
   function onFocus(event: Event): void {
     const rect = over?.move(event) ?? node.getBoundingClientRect()
@@ -711,24 +704,6 @@ function prepareSpotlight(el: Element, params: EffectParams, ctx: PrepareContext
   }
 }
 
-const tiltParams: ParameterSchema = {
-  maxAngle: { type: 'number', default: '14', cssProperty: '--kui-max-angle' },
-  perspective: { type: 'length', default: '800px', cssProperty: '--kui-perspective' },
-}
-
-const parallaxParams: ParameterSchema = {
-  strength: { type: 'number', default: '24', cssProperty: '--kui-strength' },
-}
-
-const cursorDotParams: ParameterSchema = {
-  ...springParams,
-  label: { type: 'text', default: '', cssProperty: '--kui-label' },
-  over: { type: 'text', default: '', cssProperty: '--kui-cursor-over' },
-  match: { type: 'keyword', default: 'none', keywords: ['none', 'rect', 'text'], cssProperty: '--kui-cursor-match' },
-  snap: { type: 'keyword', default: 'pointer', keywords: ['pointer', 'center'], cssProperty: '--kui-cursor-snap' },
-  'dot-class': { type: 'text', default: '', cssProperty: '--kui-cursor-class' },
-}
-
 const SPOTLIGHT_CONIC = 'conic-gradient(at var(--kui-x, 50%) var(--kui-y, 50%), var(--kui-spotlight-colors, var(--accent, #d2691e), transparent, var(--accent, #d2691e)))'
 // A veil over the whole box with a soft hole at the pointer: size and veil colour are the author's
 // to tune through `--kui-spotlight-size` and `--kui-spotlight-veil`.
@@ -741,15 +716,12 @@ const SPOTLIGHT_PAINT: Record<string, string | undefined> = {
 
 export const POINTER_PRIMITIVES: Primitive[] = [
   CURSOR_TRAIL,
-  // `skew` is the `transform` shorthand's channel, which is what `prepareTilt3d` writes (a
-  // perspective and two axis rotations) — never the `rotate` property — beside an inline
-  // `transition` for its settle.
-  pointerPrimitive('tilt-3d', ['skew', 'transition'], tiltParams, deferPrepare(prepareTilt3d)),
-  pointerPrimitive('tilt-parallax', ['translate'], parallaxParams, deferPrepare(prepareTiltParallax)),
-  pointerPrimitive('cursor-follow', ['translate'], cursorDotParams, deferPrepare(prepareCursorFollow)),
-  pointerPrimitive('cursor-lag', ['translate'], cursorDotParams, deferPrepare(prepareCursorLag)),
-  pointerPrimitive('cursor-label', ['translate'], cursorDotParams, deferPrepare(prepareCursorLabel)),
-  pointerPrimitive('cursor-invert', ['translate'], cursorDotParams, deferPrepare(prepareCursorInvert)),
+  pointerFromDescriptor(TILT_3D_DESCRIPTOR, deferPrepare(prepareTilt3d)),
+  pointerFromDescriptor(TILT_PARALLAX_DESCRIPTOR, deferPrepare(prepareTiltParallax)),
+  pointerFromDescriptor(CURSOR_FOLLOW_DESCRIPTOR, deferPrepare(prepareCursorFollow)),
+  pointerFromDescriptor(CURSOR_LAG_DESCRIPTOR, deferPrepare(prepareCursorLag)),
+  pointerFromDescriptor(CURSOR_LABEL_DESCRIPTOR, deferPrepare(prepareCursorLabel)),
+  pointerFromDescriptor(CURSOR_INVERT_DESCRIPTOR, deferPrepare(prepareCursorInvert)),
   // `pseudo-before`: the glow overlay is a `::before` rule in `interaction.css`, so this primitive
   // owns that box the same way the border family does. See `border-draw`'s comment in
   // `HOVER_PRIMITIVES` for what the token means and why it was added here in the same change.
@@ -787,16 +759,7 @@ function prepareCursorInvert(el: Element, params: EffectParams, ctx: PrepareCont
   return prepareCursorDot(el, params, ctx, 'kui-cursor-dot-invert')
 }
 
-export const POINTER_PRESETS: Preset[] = [
-  { name: 'cursor-trail', primitive: 'cursor-trail' },
-  { name: 'tilt-3d', primitive: 'tilt-3d' },
-  { name: 'tilt-parallax', primitive: 'tilt-parallax' },
-  { name: 'cursor-follow', primitive: 'cursor-follow', params: { stiffness: '300', damping: '30' } },
-  { name: 'cursor-lag', primitive: 'cursor-lag', params: { stiffness: '80', damping: '14' } },
-  { name: 'cursor-label', primitive: 'cursor-label', params: { stiffness: '260', damping: '26', label: 'View' } },
-  { name: 'cursor-spotlight', primitive: 'cursor-spotlight' },
-  { name: 'cursor-invert', primitive: 'cursor-invert', params: { stiffness: '260', damping: '26' } },
-]
+export const POINTER_PRESETS: Preset[] = POINTER_PRESET_DESCRIPTORS.map(presetFromDescriptor)
 
 export const INTERACTION_PRIMITIVES: Primitive[] = [
   ...HOVER_PRIMITIVES,

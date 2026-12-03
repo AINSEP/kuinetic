@@ -2,10 +2,11 @@ import { frameScheduler } from '../../core/element-size.js'
 import { continuousSetup, deferPrepare } from '../../core/instances.js'
 import { ABSOLUTE_BASIS, toPixels } from '../../core/js-params.js'
 import { resolveTarget } from '../../core/target.js'
-import { SUBTREE_CHANNEL } from '../../core/types.js'
 import type { Cleanup, EffectParams, Primitive } from '../../core/types.js'
 import type { PrepareContext } from '../../core/effect-context.js'
 import { withTimingContract } from '../shared.js'
+import { CURSOR_TRAIL_DESCRIPTOR } from '../../shared/pointer/descriptors.js'
+import { distanceSampler, hostLocalPoint } from '../../shared/pointer/cursor.js'
 import { supportsFineHover } from './interaction-shared.js'
 
 interface Point { x: number; y: number }
@@ -49,31 +50,6 @@ function trailEmitter(pool: HTMLImageElement[], ctx: PrepareContext): (point: Po
   }
 }
 
-function distanceSampler(spacing: number, emit: (point: Point) => void) {
-  let previous: Point | undefined
-  let remainder = 0
-  return {
-    reset() { previous = undefined; remainder = 0 },
-    move(point: Point) {
-      if (!previous) {
-        previous = point
-        emit(point)
-        return
-      }
-      const dx = point.x - previous.x
-      const dy = point.y - previous.y
-      const distance = Math.hypot(dx, dy)
-      const count = Math.min(4, Math.floor((distance + remainder) / spacing))
-      for (let i = 0; i < count; i++) {
-        const fraction = (spacing - remainder + i * spacing) / distance
-        emit({ x: previous.x + dx * fraction, y: previous.y + dy * fraction })
-      }
-      remainder = (remainder + distance) % spacing
-      previous = point
-    },
-  }
-}
-
 function prepareTrail(el: Element, params: EffectParams, ctx: PrepareContext): Cleanup | ReturnType<typeof continuousSetup> {
   if (!supportsFineHover(ctx.win)) return () => {}
   const sources = sourceImages(el, params, ctx)
@@ -100,8 +76,7 @@ function listenTrail(node: HTMLElement, pool: HTMLImageElement[], params: Effect
   const frame = frameScheduler(ctx.win, () => {
     if (!latest || ctx.doc.hidden) return
     rect ??= node.getBoundingClientRect()
-    sampler.move({ x: latest.x - rect.left + node.scrollLeft - node.clientLeft,
-      y: latest.y - rect.top + node.scrollTop - node.clientTop })
+    sampler.move(hostLocalPoint(latest, rect, node))
   })
   const reset = (): void => {
     frame.cancel()
@@ -130,18 +105,15 @@ function listenTrail(node: HTMLElement, pool: HTMLImageElement[], params: Effect
 }
 
 export const CURSOR_TRAIL: Primitive = {
-  id: 'cursor-trail',
+  id: CURSOR_TRAIL_DESCRIPTOR.id,
   renderer: 'javascript',
-  channels: ['position', 'isolation', SUBTREE_CHANNEL],
-  parameters: {
-    images: { type: 'text', default: '', cssProperty: '' },
-    spacing: { type: 'length', default: '60px', cssProperty: '' },
-  },
-  supportedTimelines: ['time', 'pointer'],
-  supportedActivations: ['load', 'manual'],
+  channels: [...CURSOR_TRAIL_DESCRIPTOR.channels],
+  parameters: CURSOR_TRAIL_DESCRIPTOR.parameters,
+  supportedTimelines: [...CURSOR_TRAIL_DESCRIPTOR.timelines!],
+  supportedActivations: [...CURSOR_TRAIL_DESCRIPTOR.activations!],
   defaultActivation: 'load',
-  reducedMotion: 'disable',
-  perfClass: 'continuous',
+  reducedMotion: CURSOR_TRAIL_DESCRIPTOR.reducedMotion!,
+  perfClass: CURSOR_TRAIL_DESCRIPTOR.perfClass!,
   prepare: withTimingContract('cursor-trail', {
     because: 'it samples pointer distance, so it has no fixed duration, delay or easing',
   }, deferPrepare(prepareTrail)),
