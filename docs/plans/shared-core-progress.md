@@ -54,7 +54,9 @@ PR #11's description carries the same log with CI run ids.
 | 35 | d77ab70 size/auto-height/indicator/departure -> shared/layout/{size,indicator} | local green (pushed early by its subagent after a stop hook; CI was green) |
 | 36 | 78f242b + 1ed4c1c pointer/magnetic -> shared/pointer | local green after a signed-zero test fix |
 | 37 | 8008e45 + 6fedce1 hover/states -> shared/motion/{hover,states} | local green after tests moved to file-based target lookup |
+| 38 | 0299f12 anchored/intent reveals -> shared/pointer/reveal | local green |
+| 39 | 5fc4db1 forms -> shared/forms | local green (CI re-run after a container restart) |
 
-Last finished: 37. Next: 38 (then up to 57, skipping 53).
-Problems: none open. Token use so far: ~4.42M of the 8M cap (subagents; estimate, one lost run unreported). The owner raised the cap from 5M to 7M, then to 8M.
+Last finished: 39. Next: 40 (then up to 57, skipping 53).
+Problems: none open. Token use so far: ~4.73M of the 8M cap (subagents; estimate, one lost run unreported). The owner raised the cap from 5M to 7M, then to 8M.
 Phase 2 (React Native) is cancelled for this session by the owner: no feat/native branch or PR. Stop after commit 57 with the final report.
