@@ -6,7 +6,24 @@ import { frameScheduler, watchElementSize } from '../../core/element-size.js'
 import { staggerRanks } from '../../core/stagger.js'
 import type { SetupResult } from '../../core/instances.js'
 import type { Registry } from '../../core/registry.js'
-import { cssPrimitive, TRIGGER_DELAY_PARAM } from './shared.js'
+import { TRIGGER_DELAY_PARAM } from './shared.js'
+import { presetFromDescriptor, primitiveFromDescriptor as fromDescriptor } from './descriptor-bindings.js'
+import {
+  REDACTION_REVEAL_DESCRIPTOR,
+  TEXT_3D_EXTRUDE_DESCRIPTOR,
+  TEXT_GRADIENT_SWEEP_DESCRIPTOR,
+  TEXT_MARQUEE_DESCRIPTOR,
+  TEXT_OUTLINE_FILL_DESCRIPTOR,
+  TEXT_PRESET_DESCRIPTORS,
+  TEXT_SHIMMER_DESCRIPTOR,
+  TEXT_SWEEP_DESCRIPTOR,
+  VAR_AXIS_DESCRIPTOR,
+  VAR_SLANT_DESCRIPTOR,
+  VAR_WEIGHT_DESCRIPTOR,
+  VAR_WIDTH_DESCRIPTOR,
+  gradientSweepVariant,
+  varAxisVariant,
+} from '../../shared/text/tracks.js'
 import {
   SCRAMBLE_CHARSETS,
   applyStaggerVars,
@@ -22,8 +39,6 @@ import {
   segmentGraphemes,
   splitRevealFinishMs,
   stepMsFor,
-  varAxisParams,
-  varAxisVariant,
 } from './text-shared.js'
 import type { SplitLayers, SplitUnit, TypeState } from './text-shared.js'
 import { prepareScatterTypewriter } from './typewriter-scatter.js'
@@ -40,79 +55,15 @@ import { prepareScatterTypewriter } from './typewriter-scatter.js'
  */
 
 // --- CSS-tier: gradients, sweeps, variable-font axes, marquee, redaction, extrude ---
-
-const fontWeightParams: ParameterSchema = {
-  from: { type: 'number', default: '100', cssProperty: '--kui-from-weight', minimum: 1, maximum: 1000 },
-  to: { type: 'number', default: '800', cssProperty: '--kui-to-weight', minimum: 1, maximum: 1000 },
-}
-
-const fontWidthParams: ParameterSchema = {
-  from: { type: 'percentage', default: '75%', cssProperty: '--kui-from-width' },
-  to: { type: 'percentage', default: '125%', cssProperty: '--kui-to-width' },
-}
-
-const fontSlantParams: ParameterSchema = {
-  from: { type: 'angle', default: '0deg', cssProperty: '--kui-from-slant' },
-  to: { type: 'angle', default: '10deg', cssProperty: '--kui-to-slant' },
-}
-
-const textSweepParams: ParameterSchema = {
-  color: { type: 'color', default: 'currentColor', cssProperty: '--kui-sweep-color' },
-}
-
-const extrudeParams: ParameterSchema = {
-  angle: { type: 'angle', default: '-20deg', cssProperty: '--kui-from-angle' },
-  distance: { type: 'length', default: '32px', cssProperty: '--kui-distance' },
-}
+//
+// What each of these is (channels, parameters, tracks, aliases) is `shared/text/tracks.ts`. The
+// notes below are about the web: what the stylesheet paints beside the keyframe, and `variantFor`.
 
 export const TEXT_CSS_PRIMITIVES: Primitive[] = [
-  // `color`, alongside `background`, for `text-shimmer` and `text-gradient-sweep` alike: each
-  // one's unconditional rule sets `-webkit-text-fill-color: transparent` so the `background-image`
-  // gradient shows through the glyphs (the standard gradient-text technique). That is a real claim
-  // on the glyph fill, the same physical property `text-outline-fill` animates on its own `color`
-  // channel below — without it the two look disjoint to the compiler (`background` vs
-  // `stroke`+`color`) and composing them would let whichever applied last silently win the glyph
-  // fill instead of being flagged as a conflict.
-  cssPrimitive('text-shimmer', [CHANNEL.background, CHANNEL.color], { reducedMotion: 'disable' }),
-  // Which is exactly what `text-sweep` must *not* claim. Of the three presets in that family only
-  // `gradient-sweep` goes near the fill: its rule sets `-webkit-text-fill-color: transparent` and
-  // its keyframe drives `background-position` across the clipped glyphs. `highlight-sweep` and
-  // `underline-draw` just paint a `background-image` — a highlight bar and a 2px underline, both
-  // animated through `background-size`, both leaving the glyph fill alone (see text.css). Claiming
-  // `color` for all three made the compiler reject compositions like
-  // `underline-draw, text-outline-fill` as a glyph-fill conflict even though they touch entirely
-  // disjoint properties, and a conflict check that cries wolf is one authors learn to ignore.
-  //
-  // The fix is a second primitive rather than a per-preset channel override, because a narrowing
-  // override is not a thing this library has. Channels are declared on the primitive; the only
-  // per-entry adjustment is `variantFor`, and `channelsFor` in compile.ts unions its result over
-  // the declaration, so a variant can only ever *widen* (see the note on `Primitive.variantFor` in
-  // core/types.ts). That direction is deliberate — widening keeps an under-claim from slipping past
-  // conflict detection — so expressing "these two presets claim less" would mean new machinery in
-  // core/channels.ts, to buy exactly what a second primitive already buys. Two presets writing a
-  // different property set than the third is not a parameter difference, which is all a preset is
-  // meant to express; it is what "different primitive" already means here.
-  {
-    ...cssPrimitive('text-gradient-sweep', [CHANNEL.background, CHANNEL.color], { parameters: {
-      ...textSweepParams,
-      fill: { type: 'keyword', default: 'false', keywords: ['true', 'false'], cssProperty: '--kui-sweep-fill' },
-    } }),
-    variantFor(spec) {
-      if (spec.params.fill !== 'true') return {}
-      const paint = 'linear-gradient(90deg, var(--kui-sweep-color, currentColor) 50%, color-mix(in srgb, var(--kui-sweep-color, currentColor) 20%, transparent) 50%)'
-      return { params: { ...spec.params, paint, 'fill-start': '100%', 'fill-end': '0%', 'fill-size': '200%' }, schema: {
-        paint: { type: 'keyword', default: paint, keywords: [paint], cssProperty: '--kui-sweep-paint' },
-        'fill-start': { type: 'percentage', default: '100%', cssProperty: '--kui-sweep-start' },
-        'fill-end': { type: 'percentage', default: '0%', cssProperty: '--kui-sweep-end' },
-        'fill-size': { type: 'percentage', default: '200%', cssProperty: '--kui-sweep-size' },
-      } }
-    },
-  },
-  cssPrimitive('text-sweep', [CHANNEL.background], { parameters: {
-    ...textSweepParams,
-    position: { type: 'percentage', default: '100%', cssProperty: '--kui-sweep-position' },
-  } }),
-  cssPrimitive('text-outline-fill', [CHANNEL.stroke, CHANNEL.color]),
+  fromDescriptor(TEXT_SHIMMER_DESCRIPTOR),
+  { ...fromDescriptor(TEXT_GRADIENT_SWEEP_DESCRIPTOR), variantFor: gradientSweepVariant },
+  fromDescriptor(TEXT_SWEEP_DESCRIPTOR),
+  fromDescriptor(TEXT_OUTLINE_FILL_DESCRIPTOR),
   /*
    * The three named axes stay, and stay implemented the way they are.
    *
@@ -138,9 +89,9 @@ export const TEXT_CSS_PRIMITIVES: Primitive[] = [
    * legacy spellings of the generic one; they are the correct implementation for the three axes CSS
    * modelled properly, and `var-axis` is for the axes it did not.
    */
-  cssPrimitive('var-weight', ['font'], { parameters: fontWeightParams }),
-  cssPrimitive('var-width', ['font'], { parameters: fontWidthParams }),
-  cssPrimitive('var-slant', ['font'], { parameters: fontSlantParams }),
+  fromDescriptor(VAR_WEIGHT_DESCRIPTOR),
+  fromDescriptor(VAR_WIDTH_DESCRIPTOR),
+  fromDescriptor(VAR_SLANT_DESCRIPTOR),
   /*
    * Channel `font`, the same as its three siblings, which is what stops `data-kui="var-weight,
    * var-axis"` compiling. That pair looks composable — two different CSS properties — and is not:
@@ -151,7 +102,7 @@ export const TEXT_CSS_PRIMITIVES: Primitive[] = [
    * `variantFor` is spread on rather than passed through `cssPrimitive`, whose options object
    * covers the shared timing/activation defaults only. Nothing else about this primitive differs.
    */
-  { ...cssPrimitive('var-axis', ['font'], { parameters: varAxisParams }), variantFor: varAxisVariant },
+  { ...fromDescriptor(VAR_AXIS_DESCRIPTOR), variantFor: varAxisVariant },
   /*
    * `defaultActivation: 'load'` for the same reason every ambient primitive declares it, and it
    * was missing here: a marquee is continuous motion, so `reducedMotion: 'disable'` is only half
@@ -172,49 +123,12 @@ export const TEXT_CSS_PRIMITIVES: Primitive[] = [
   // `marquee-scroll-linked` also pins `display: flex` so the two duplicated text spans it draws sit
   // side by side. Unrelated to `catalog/discrete.ts`'s show/hide use of the same channel — see that
   // channel's own doc comment in `test/support/channel-properties.ts`.
-  cssPrimitive('text-marquee', [CHANNEL.translate, 'discrete'], {
-    timelines: ['time', 'scroll'],
-    defaultActivation: 'load',
-    reducedMotion: 'disable',
-  }),
-  // `'discrete'` alongside `clip`: the unconditional rule also pins `display: inline-block` for
-  // sizing, same reasoning as `text-marquee` above.
-  cssPrimitive('redaction-reveal', [CHANNEL.clip, 'discrete']),
-  // `'text-shadow'` beside the two transform channels: the keyframe tweens `rotate`/`translate`,
-  // but the unconditional `[data-kui-fx~='text-3d-extrude']` rule in `text.css` also paints a
-  // six-layer `text-shadow` stack — the extrusion itself, and the loudest thing this effect does.
-  // It went undeclared from the day the effect landed because `text-shadow` was mapped under no
-  // channel in `test/support/channel-properties.ts`, so the static-rule invariant never looked at
-  // the property. Nothing else in the catalog writes `text-shadow` yet, which is the only reason
-  // this never surfaced as a real collision; the channel is what stops the second one from doing so.
-  // `'discrete'` for the same rule's `display: inline-block` sizing declaration.
-  cssPrimitive('text-3d-extrude', [CHANNEL.rotate, CHANNEL.translate, 'text-shadow', 'discrete'], {
-    parameters: extrudeParams,
-  }),
+  { ...fromDescriptor(TEXT_MARQUEE_DESCRIPTOR), defaultActivation: 'load' },
+  fromDescriptor(REDACTION_REVEAL_DESCRIPTOR),
+  fromDescriptor(TEXT_3D_EXTRUDE_DESCRIPTOR),
 ]
 
-export const TEXT_CSS_PRESETS: Preset[] = [
-  { name: 'gradient-shimmer', phase: 'idle', primitive: 'text-shimmer', keyframes: 'kui-gradient-shimmer' },
-  { name: 'gradient-sweep', primitive: 'text-gradient-sweep', keyframes: 'kui-gradient-sweep' },
-  {
-    name: 'highlight-sweep',
-    primitive: 'text-sweep',
-    keyframes: 'kui-highlight-sweep',
-    params: { color: 'gold' },
-  },
-  { name: 'underline-draw', primitive: 'text-sweep', keyframes: 'kui-underline-draw' },
-  { name: 'text-outline-fill', primitive: 'text-outline-fill', keyframes: 'kui-text-outline-fill' },
-  { name: 'var-weight', primitive: 'var-weight', keyframes: 'kui-var-weight' },
-  { name: 'var-width', primitive: 'var-width', keyframes: 'kui-var-width' },
-  { name: 'var-slant', primitive: 'var-slant', keyframes: 'kui-var-slant' },
-  { name: 'var-axis', primitive: 'var-axis', keyframes: 'kui-var-axis' },
-  { name: 'marquee', phase: 'idle', primitive: 'text-marquee', keyframes: 'kui-marquee' },
-  // Linear: scroll position is already the clock, so a curve would only make the strip run out of
-  // travel early and sit nearly still for the rest of the page.
-  { name: 'marquee-scroll-linked', primitive: 'text-marquee', keyframes: 'kui-marquee', params: { ease: 'linear' } },
-  { name: 'redaction-reveal', primitive: 'redaction-reveal', keyframes: 'kui-redaction-reveal' },
-  { name: 'text-3d-extrude', primitive: 'text-3d-extrude', keyframes: 'kui-text-3d-extrude', cloak: true },
-]
+export const TEXT_CSS_PRESETS: Preset[] = TEXT_PRESET_DESCRIPTORS.map(presetFromDescriptor)
 
 // --- JS-tier: segmentation, typing, scrambling, cycling ---
 
