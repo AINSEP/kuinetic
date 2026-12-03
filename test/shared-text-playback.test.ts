@@ -152,7 +152,7 @@ describe('naturalTypeDelay', () => {
   it('lengthens after sentence and clause punctuation', () => {
     expect(naturalTypeDelay(text, 3, 55)).toBe(99)
     expect(naturalTypeDelay(text, 4, 55)).toBeCloseTo(61.05)
-    expect(naturalTypeDelay(text, 11, 55)).toBe(165)
+    expect(naturalTypeDelay(text, 10, 55)).toBe(165)
     expect(naturalTypeDelay(text, 14, 55)).toBe(165)
   })
 
