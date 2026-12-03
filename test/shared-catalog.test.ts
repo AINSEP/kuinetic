@@ -216,8 +216,8 @@ describe('shared catalog — independent tiers', () => {
     expect(under(advancedGraph, 'src/shared/motion/')).toEqual(['src/shared/motion/descriptors.ts'])
     expect(under(advancedGraph, 'src/shared/shader/')).toEqual(['src/shared/shader/options.ts'])
     expect(under(advancedGraph, 'src/shared/geometry/three-d/model-descriptor.ts')).toEqual([])
-    expect(under(advancedGraph, 'src/shared/scene/').sort()).toEqual(['src/shared/scene/camera.ts', 'src/shared/scene/scenes.ts'])
-    expect(under(advancedGraph, 'src/shared/simulation/').sort()).toEqual([
+    expect(under(advancedGraph, 'src/shared/scene/').sort((a, b) => a.localeCompare(b))).toEqual(['src/shared/scene/camera.ts', 'src/shared/scene/scenes.ts'])
+    expect(under(advancedGraph, 'src/shared/simulation/').sort((a, b) => a.localeCompare(b))).toEqual([
       'src/shared/simulation/audio.ts', 'src/shared/simulation/fluid.ts', 'src/shared/simulation/particles.ts',
     ])
   })

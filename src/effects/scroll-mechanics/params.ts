@@ -1,1 +1,1 @@
-export { distanceParam, stickyParams } from '../../shared/scroll/parameters.js'
+export { stickyParams } from '../../shared/scroll/parameters.js'

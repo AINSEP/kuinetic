@@ -122,7 +122,7 @@ export const TRANSFORMS_PRIMITIVES: Primitive[] = [
     // An abstention, not a claim — this primitive never reads `Timeline` at all, the same reason
     // `background-media` spreads the same shared constant rather than naming `['time']` and
     // narrowing what a scrubbed neighbour on the same element may still request. See
-    // `TIMELINE_AGNOSTIC`'s own doc (`effects/shared.ts`).
+    // `TIMELINE_AGNOSTIC`'s own doc (`shared/timing/parameters.ts`).
     supportedTimelines: [...ROTATE_STATIC_DESCRIPTOR.timelines!],
     // Same three `background-media` supports, and for the same reason: `'load'` is the default so
     // an element already on screen at load, sitting in a background tab, or still zero-area does

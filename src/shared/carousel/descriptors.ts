@@ -12,7 +12,7 @@ export const DRAGGING_ATTR = 'data-kui-ring-dragging'
 
 export const WRAP_ATTR = 'data-kui-ring-wrap'
 
-const DEFAULT_DECK_EASE = 'cubic-bezier(0.22, 1, 0.36, 1)'
+export const DEFAULT_DECK_EASE = 'cubic-bezier(0.22, 1, 0.36, 1)'
 
 export const SPATIAL_DECK_CHANNELS: readonly string[] = [
   SUBTREE_CHANNEL,

@@ -218,8 +218,8 @@ export interface SequenceMember {
    *
    * True for every `css-keyframes` segment. For a JavaScript-rendered one it means the primitive
    * declares a `delay` parameter, which is the only compile-time signal that it honours one —
-   * `TRIGGER_DELAY_PARAM` in `effects/shared.ts` is what a primitive spreads in to say so. Of the
-   * 57 JS primitives, 12 declared it when this was written; task F is closing that gap, and this
+   * A primitive declares it by spreading `TRIGGER_DELAY_PARAM` from `shared/timing/parameters.ts`.
+   * Of the 57 JS primitives, 12 declared it when this was written; task F is closing that gap, and this
    * is deliberately a question about the schema rather than a hardcoded list, so a primitive that
    * gains `delay` becomes sequenceable without anything here changing.
    */

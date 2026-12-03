@@ -510,7 +510,7 @@ describe('the delay: spelling reaches JS-rendered effects', () => {
  * delay is meaningless and being told so is better than being obeyed.
  *
  * So: an effect that waits for a trigger must accept a delay from that trigger. There is exactly
- * one declaration of it — `TRIGGER_DELAY_PARAM` in `effects/shared.ts` — which CSS-rendered
+ * one declaration of it — `TRIGGER_DELAY_PARAM` in `shared/timing/parameters.ts` — which CSS-rendered
  * effects get for free through `COMMON` and JS-rendered ones spread into their own schema. That
  * leaves one way to regress: a new triggered primitive that never spreads it. This is the guard
  * for that, and it is the reason the entry is worth centralising rather than policing by hand.

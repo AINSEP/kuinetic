@@ -22,8 +22,6 @@ import { widgetPrimitive } from './shared.js'
  * it — see `bindAutoDrag`.
  */
 
-
-export { COMPARE_AXIS_ATTR } from '../shared/showcase/compare.js'
 /** Stamped only on a frame of three or more media: the number of dividers. Absent for a pair. */
 export { COMPARE_DIVIDERS_ATTR } from '../shared/showcase/compare.js'
 

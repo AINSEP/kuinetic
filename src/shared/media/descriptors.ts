@@ -185,7 +185,7 @@ export const BACKGROUND_MEDIA_DESCRIPTOR: JavascriptPrimitiveDescriptor = {
   // Not a claim to support four timelines — an abstention. A backdrop is not driven by progress
   // of any kind and this primitive never reads `Timeline`; the list exists only so that
   // `data-kui="background-media src:/hero.mp4, parallax"` plus a `timeline:view` survives
-  // `compile.ts`'s `intersect`. See `TIMELINE_AGNOSTIC` (`effects/shared.ts`), shared with the
+  // `compile.ts`'s `intersect`. See `TIMELINE_AGNOSTIC` (`../timing/parameters.ts`), shared with the
   // scroll-mechanics drivers, which abstain for the same reason.
   timelines: TIMELINE_AGNOSTIC,
   activations: ['load', 'enter', 'manual'],

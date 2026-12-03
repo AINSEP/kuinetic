@@ -1,9 +1,9 @@
 import type { PrepareContext } from '../../core/effect-context.js'
 import type { Cleanup } from '../../core/types.js'
-import { FOCAL_POINT_NAMES, focalPosition, isVideoSource, paintsOverlay } from '../../shared/media/background.js'
+import { focalPosition, isVideoSource, paintsOverlay } from '../../shared/media/background.js'
 import { bindVideoPlayback, playVideo } from './media-shared.js'
 
-export { FOCAL_POINT_NAMES, focalPosition, isVideoSource }
+export { focalPosition, isVideoSource }
 
 /**
  * DOM surgery behind `background-media` (catalog section G).

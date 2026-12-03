@@ -13,7 +13,7 @@ import type { JavascriptPrimitiveDescriptor } from '../shared/motion/descriptors
  * - `renderer: 'javascript'` — nothing here compiles to a `@keyframes` block; the DOM the widget
  *   builds and the states it toggles are the whole effect.
  * - `supportedTimelines: ['time']` — a widget runs on a clock, never on scroll/view/pointer
- *   progress. Narrower than `TIMELINE_AGNOSTIC` (`effects/shared.ts`), which abstains for
+ *   progress. Narrower than `TIMELINE_AGNOSTIC` (`shared/timing/parameters.ts`), which abstains for
  *   primitives that never read a `Timeline` at all; a widget primitive *could* be asked for one and
  *   the honest answer is "only time makes sense here".
  * - `supportedActivations: ['load']`, `defaultActivation: 'load'` — a widget must be wired up

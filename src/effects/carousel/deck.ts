@@ -1,4 +1,4 @@
-import { DRAGGING_ATTR, WRAP_ATTR } from '../../shared/carousel/descriptors.js'
+import { DEFAULT_DECK_EASE, DRAGGING_ATTR, WRAP_ATTR } from '../../shared/carousel/descriptors.js'
 import { ATTR } from '../../core/attrs.js'
 import type { Cleanup, EffectParams } from '../../core/types.js'
 import { deckLightbox } from '../../core/deck-viewer.js'
@@ -34,7 +34,7 @@ import { offsetWrapped, travelSign } from '../../shared/geometry/three-d/ring.js
  * make impossible. So the shape is a {@link DeckLayout} handed in, and the rest lives here once.
  */
 
-export { DECK_PARAMETERS, DRAGGING_ATTR, SPATIAL_DECK_CHANNELS, WRAP_ATTR } from '../../shared/carousel/descriptors.js'
+export { DRAGGING_ATTR, WRAP_ATTR } from '../../shared/carousel/descriptors.js'
 /**
  * Attribute this module owns on the host while frames — not the stylesheet — are moving the deck.
  *
