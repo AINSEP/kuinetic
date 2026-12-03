@@ -3,7 +3,13 @@ import { deferPrepare } from '../../core/instances.js'
 import type { Registry } from '../../core/registry.js'
 import { selectorBreadth } from '../../core/target.js'
 import type { Cleanup, EffectParams, Preset, Primitive } from '../../core/types.js'
-import { effectDelayMs, TRIGGER_DELAY_PARAM, withTimingContract } from '../shared.js'
+import {
+  VIEW_MORPH_DESCRIPTOR,
+  VIEW_SWAP_DESCRIPTOR,
+  VIEW_TRANSITION_PRESET_DESCRIPTORS,
+} from '../../shared/transitions/view.js'
+import { effectDelayMs, withTimingContract } from '../shared.js'
+import { presetFromDescriptor } from './descriptor-bindings.js'
 
 export const swapOwners = new WeakMap<Element, { version: number; cancel: () => void }>()
 
@@ -187,35 +193,18 @@ function prepareViewMorph(el: Element, params: EffectParams, ctx: PrepareContext
  * block, only the self-conflict a repeated `page-morph, page-morph` already correctly refuses.
  */
 const VIEW_MORPH: Primitive = {
-  id: 'view-morph',
+  id: VIEW_MORPH_DESCRIPTOR.id,
   renderer: 'javascript',
-  /**
-   * Named after the one property it writes, the way `transform-origin` is (`three-d/index.ts`).
-   * Deliberately *not* the same channel as `view-swap` below: a card that is both the thing you
-   * click and the thing that morphs is the headline use case, so `data-kui="page-morph,
-   * view-swap"` on one element has to compose.
-   */
-  channels: ['view-transition-name'],
-  parameters: {
-    name: { type: 'text', default: 'auto', cssProperty: '--kui-view-transition-name' },
-  },
-  supportedTimelines: ['time'],
-  /*
-   * No `enter`. The morph's start moment is a navigation or a `view-swap`, not this element
-   * scrolling into view — an `on:enter` here would leave every off-screen half of a pair unnamed,
-   * which is not a slower morph but no morph at all. `activation.ts` warns by name for it.
-   */
-  supportedActivations: ['load', 'manual'],
+  // Named after the one property it writes. Deliberately not `view-swap`'s channel: a card that is
+  // both the thing you click and the thing that morphs has to compose. Timelines, activations,
+  // perf class and the `disable` reduced-motion policy (with their reasons) live in the descriptor.
+  channels: [...VIEW_MORPH_DESCRIPTOR.channels],
+  parameters: VIEW_MORPH_DESCRIPTOR.parameters,
+  supportedTimelines: [...VIEW_MORPH_DESCRIPTOR.timelines!],
+  supportedActivations: [...VIEW_MORPH_DESCRIPTOR.activations!],
   defaultActivation: 'load',
-  perfClass: 'compositor',
-  /*
-   * `disable`, not `shorten`. A shared-element morph flies a card across the viewport, which is
-   * exactly the large-area travel a reduced-motion request is about — and unlike the discrete
-   * open/close family, refusing it strands nothing: an unnamed element simply is not part of the
-   * transition, so the page still navigates and still swaps, it just cuts. There is no state left
-   * half-applied and nothing for the author to work around.
-   */
-  reducedMotion: 'disable',
+  perfClass: VIEW_MORPH_DESCRIPTOR.perfClass!,
+  reducedMotion: VIEW_MORPH_DESCRIPTOR.reducedMotion!,
   prepare: withTimingContract(
     'view-morph',
     {
@@ -527,44 +516,19 @@ function prepareViewSwap(el: Element, params: EffectParams, ctx: PrepareContext)
  * before a second `view-transition-run` claimant ever exists, not retrofitted the day one does.
  */
 export const VIEW_SWAP: Primitive = {
-  id: 'view-swap',
-  /** Its own channel — see `view-morph`'s, above, for why the two are not the same one. */
-  channels: ['view-transition-run'],
+  id: VIEW_SWAP_DESCRIPTOR.id,
+  // Its own channel — see `view-morph`'s for why the two are not the same one.
+  channels: [...VIEW_SWAP_DESCRIPTOR.channels],
   renderer: 'javascript',
-  parameters: {
-    /*
-     * `controls:`, not `target:`. `target:` has one meaning across this library — relocate the
-     * effect onto an inner element, because the library owns the structure — and this parameter
-     * means the opposite: the effect stays on the control, and this names a *different* element
-     * somewhere else in the document whose state changes. Reusing the word would make
-     * `target:#panel` mean "move the click handler onto #panel", which is not what any author
-     * writing it would expect.
-     */
-    controls: { type: 'text', default: '', cssProperty: '--kui-view-swap-controls' },
-    attribute: { type: 'text', default: 'data-open', cssProperty: '--kui-view-swap-attribute' },
-    value: { type: 'text', default: '', cssProperty: '--kui-view-swap-value' },
-    values: { type: 'text', default: '', cssProperty: '--kui-view-swap-values' },
-    /*
-     * The view-transition *type* this swap runs under, which is what selects the motion in
-     * `view-transitions.css` — and the same word the author puts in their `@view-transition`
-     * rule for the cross-document half. One vocabulary for both halves is the point: `type:
-     * kui-page-slide` here and `types: kui-page-slide` there animate identically.
-     */
-    type: { type: 'text', default: '', cssProperty: '--kui-view-swap-type' },
-    ...TRIGGER_DELAY_PARAM,
-  },
-  supportedTimelines: ['time'],
-  supportedActivations: ['load', 'manual'],
+  // `controls:` and not `target:`, `type:` selecting the motion in `view-transitions.css`, and the
+  // `shorten` reduced-motion policy (the swap cuts rather than leaving a dead button) are all
+  // documented with the descriptor.
+  parameters: VIEW_SWAP_DESCRIPTOR.parameters,
+  supportedTimelines: [...VIEW_SWAP_DESCRIPTOR.timelines!],
+  supportedActivations: [...VIEW_SWAP_DESCRIPTOR.activations!],
   defaultActivation: 'load',
-  /* The update repaints the page and the browser re-lays it out to capture the new state. */
-  perfClass: 'layout',
-  /*
-   * `shorten`, and emphatically not `disable`. `disable` means `activate()` is never called, so
-   * the listener is never installed, so the panel this control opens never opens — a reduced-motion
-   * user would get a dead button. The reduction happens inside `runSwap` instead, which skips the
-   * transition and applies the state change directly: the page still works, it just cuts.
-   */
-  reducedMotion: 'shorten',
+  perfClass: VIEW_SWAP_DESCRIPTOR.perfClass!,
+  reducedMotion: VIEW_SWAP_DESCRIPTOR.reducedMotion!,
   prepare: withTimingContract(
     'view-swap',
     {
@@ -579,16 +543,9 @@ export const VIEW_SWAP: Primitive = {
 
 export const VIEW_TRANSITION_PRIMITIVES: Primitive[] = [VIEW_MORPH, VIEW_SWAP]
 
-export const VIEW_TRANSITION_PRESETS: Preset[] = [
-  /*
-   * `page-morph` has been documented as planned in `docs/catalog.md` §L since long before it
-   * existed, described there as "a View Transitions shared-element handoff; it degrades to
-   * page-fade where unsupported". That is exactly what this is, so it keeps the name rather than
-   * shipping a synonym beside a permanently-planned row.
-   */
-  { name: 'page-morph', primitive: 'view-morph' },
-  { name: 'view-swap', primitive: 'view-swap', phase: 'state' },
-]
+// `page-morph` keeps the name `docs/catalog.md` §L documented before it existed. Neither preset
+// needs more than the descriptor: `view-swap`'s `state` phase is its channel's only claim.
+export const VIEW_TRANSITION_PRESETS: Preset[] = VIEW_TRANSITION_PRESET_DESCRIPTORS.map(presetFromDescriptor)
 
 /**
  * Register the View Transitions family (catalog section L).

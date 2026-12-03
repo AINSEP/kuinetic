@@ -19,6 +19,7 @@ import { TEXT_TRACK_SETS } from '../../shared/text/tracks.js'
 import { NAV_TRACK_SETS } from '../../shared/motion/navigation.js'
 import { FORMS_TRACK_SETS } from '../../shared/forms/descriptors.js'
 import { LOGO_ASSEMBLE_DESCRIPTOR, SVG_DRAW_TRACK_SETS } from '../../shared/svg/draw.js'
+import { VIEW_TRANSITION_TRACKS } from '../../shared/transitions/view.js'
 import { generatedTweenBlocks } from '../tween/css.js'
 
 /**
@@ -60,16 +61,18 @@ function parameterCss(value: Extract<TrackValue, { param: string }>, parameters:
   return factors.length > 1 ? `calc(${factors.join(' * ')})` : gated
 }
 
-/** `from`/`to` verbatim; a percentage, or a list of them (one per line, as the stylesheets write it). */
+const pointCss = (point: number | 'from' | 'to'): string => (typeof point === 'number' ? `${point}%` : point)
+
+/** `from`/`to` verbatim; a percentage, or a list of points (one per line, as the stylesheets write it). */
 function selectorCss(at: TrackStop['at']): string {
   if (typeof at === 'string') return at
   if (typeof at === 'number') return `${at}%`
-  return at.map((percent) => `${percent}%`).join(',\n    ')
+  return at.map(pointCss).join(',\n    ')
 }
 
 /** A list of percentages on one line (`15%, 55%`), as `interaction.css` writes the shared stops. */
 function flatSelectorCss(at: TrackStop['at']): string {
-  return typeof at === 'object' ? at.map((percent) => `${percent}%`).join(', ') : selectorCss(at)
+  return typeof at === 'object' ? at.map(pointCss).join(', ') : selectorCss(at)
 }
 
 function stopCss(stop: TrackStop, parameters: ParameterSchema, selectorOf = selectorCss): string {
@@ -204,6 +207,19 @@ export function generatedKeyframeTargets(): Array<{ file: string; blocks: Record
         ...blocksOf(SVG_DRAW_TRACK_SETS.filter(({ primitive }) => primitive !== LOGO_ASSEMBLE_DESCRIPTOR), trackKeyframesCompactCss),
         ...blocksOf(SVG_DRAW_TRACK_SETS.filter(({ primitive }) => primitive === LOGO_ASSEMBLE_DESCRIPTOR), trackKeyframesCss),
       },
+    },
+    // Last again. `view-transitions.css` nests its keyframes inside `@supports`, two spaces deeper
+    // than every other stylesheet, so each block is indented to match (the splice re-anchors on
+    // that indent). Only the `@keyframes` are generated; the `::view-transition-*` rules stay
+    // hand-written. The sideways slide writes each stop on one line, the rest in the entrance shape.
+    {
+      file: 'src/css/view-transitions.css',
+      blocks: Object.fromEntries(
+        VIEW_TRANSITION_TRACKS.map((track) => {
+          const render = track.id.startsWith('kui-vt-slide-x') ? trackKeyframesCompactCss : trackKeyframesCss
+          return [track.id, render(track, {}).replaceAll('\n', '\n  ')] as const
+        }),
+      ),
     },
   ]
 }

@@ -65,10 +65,10 @@ export interface TrackDeclaration {
 export interface TrackStop {
   /**
    * `'from'` and `'to'` name the endpoints; a number is a percentage between them. A list shares
-   * one block between several percentages (`[0, 100]` is `0%, 100%`), the way a loop that returns
-   * to its start writes it.
+   * one block between several points (`[0, 100]` is `0%, 100%`, `['from', 'to']` is `from, to`),
+   * the way a loop that returns to its start writes it.
    */
-  readonly at: 'from' | 'to' | number | readonly number[]
+  readonly at: 'from' | 'to' | number | readonly (number | 'from' | 'to')[]
   readonly declarations: readonly TrackDeclaration[]
 }
 

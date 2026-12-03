@@ -317,9 +317,13 @@ function spliceKeyframeBlocks(file, blocks) {
   for (const [id, block] of Object.entries(blocks)) {
     const start = text.indexOf(`  @keyframes ${id} {`)
     if (start === -1) throw new Error(`${file} has no @keyframes ${id} block to generate in place`)
+    // A block nested deeper than the usual two spaces (`view-transitions.css`, inside `@supports`)
+    // is found past its indent, so the spaces before `start` are the extra nesting.
+    const extra = text.slice(text.lastIndexOf('\n', start) + 1, start)
     // A block either closes on its own line (`media.css`'s wipes) or on a later `\n  }` line.
     const lineEnd = text.indexOf('\n', start)
-    const end = text.slice(start, lineEnd).endsWith('}') ? lineEnd : text.indexOf('\n  }\n', start) + '\n  }'.length
+    const closer = `\n${extra}  }\n`
+    const end = text.slice(start, lineEnd).endsWith('}') ? lineEnd : text.indexOf(closer, start) + closer.length - 1
     text = text.slice(0, start) + block + text.slice(end)
   }
   writeFileSync(file, text)
