@@ -9,6 +9,7 @@ import { createAttributeLedger, createStyleLedger } from '../../core/owned-style
 import { createMeasureCache } from '../../core/scroll-scheduler.js'
 import { TIMELINE_AGNOSTIC, withTimingContract } from '../shared.js'
 import { createStepMarker } from '../step-marking.js'
+import { isPinHolding, normalizeStepCount, pinTop, stepIndexAt, trackTravelFor } from '../../shared/scroll/progress.js'
 import { AUTOPLAY_PARAM, HOVER_PARAM, PAUSE_PARAM } from '../auto-motion.js'
 import { startSnapAutoplay } from './snap-autoplay.js'
 import { queryScoped, resolveTarget, SCOPE_PARAM, scopeParam } from '../../core/target.js'
@@ -49,7 +50,7 @@ function installSticky(
   ctx.style.set('position', 'sticky')
   const offset = params.text('offset-top', 'var(--kui-pin-offset, 0px)')
   const step = params.text('step', '0')
-  ctx.style.set('top', step === '0' ? offset : `calc(${offset} + var(--kui-i, 0) * ${step})`)
+  ctx.style.set('top', pinTop(offset, step))
   const inserted = params.is('spacer') ? insertSpacer(node, params.text('distance'), ctx) : null
   return { spacer: inserted?.spacer ?? null, dispose: () => inserted?.remove() }
 }
@@ -164,7 +165,7 @@ function preparePin(el: Element, params: EffectParams, ctx: PrepareContext): Con
        * contract instead of a promise CSS can silently break: pinned only when the scroll range
        * says so *and* the browser is actually resolving `node` to `sticky`.
        */
-      const holding = progress > 0 && progress < 1 && domPosition(node) === 'sticky'
+      const holding = isPinHolding(progress, domPosition(node) === 'sticky')
       el.setAttribute('data-kui-pinned', holding ? 'true' : 'false')
     },
   )
@@ -223,7 +224,7 @@ function insertSpacer(
  * @overallScore 100
  */
 function prepareProgress(el: Element, params: EffectParams, ctx: PrepareContext): ContinuousSetup {
-  const steps = Math.max(0, Math.round(params.num('steps', 0)))
+  const steps = normalizeStepCount(params.num('steps', 0))
   /*
    * `target` names the step elements, and there is deliberately no default for it.
    *
@@ -250,7 +251,7 @@ function prepareProgress(el: Element, params: EffectParams, ctx: PrepareContext)
     if (output) output.write(progress)
     else writeProgress(ctx, progress)
     if (steps === 0) return
-    const index = Math.min(steps - 1, Math.floor(progress * steps))
+    const index = stepIndexAt(progress, steps)
     if (index === lastIndex) return
     lastIndex = index
     self.set('data-kui-step', String(index))
@@ -436,12 +437,8 @@ function prepareManagedTrack(
  * @overallScore 100
  */
 function trackTravel(node: HTMLElement, authored: string, doc: Document): number {
-  if (authored && authored !== 'auto') return toPixels(authored, ABSOLUTE_BASIS, 0)
-  // `auto` is the default, so this branch is the one that normally runs.
-  const selfOverflow = node.scrollWidth - node.clientWidth
-  if (selfOverflow > 0) return selfOverflow
-  const viewportWidth = node.parentElement?.clientWidth || doc.documentElement.clientWidth
-  return Math.max(0, node.scrollWidth - viewportWidth)
+  const containerWidth = node.parentElement?.clientWidth || doc.documentElement.clientWidth
+  return trackTravelFor(authored, node.scrollWidth, node.clientWidth, containerWidth)
 }
 
 /**
