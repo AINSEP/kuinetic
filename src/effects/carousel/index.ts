@@ -20,6 +20,11 @@ import type { DeckLayout, Face } from './deck.js'
 import { SPATIAL_STACK_PRIMITIVE, STACK_PRESETS } from './stack.js'
 import { SPATIAL_ROW_PRIMITIVE, ROW_PRESETS } from './row.js'
 import { repeatDirectImages } from './row-copies.js'
+import {
+  coverflowFace, faceAt, IDENTITY_MATRIX, isTurned, linearOf, multiply3, normaliseDegrees, RING_OWN_PARAMETERS,
+  RING_PRESET_DESCRIPTORS, ringFace, ringFacesCamera, ringPole, ringTilt, ringTravelSign, sphereFacesCamera,
+} from '../../shared/geometry/three-d/ring.js'
+import type { Matrix3 } from '../../shared/geometry/three-d/ring.js'
 
 export { snapPosition } from './deck.js'
 
@@ -82,9 +87,6 @@ export { snapPosition } from './deck.js'
  * walked the ancestors and so warned on every ring inside a clipped band — the arrangement the
  * catalog recommends for a ring that bleeds off the page — while the rows plainly rendered in 3D.
  */
-
-/** Half a turn away from the camera: past this the slot's own plane points backwards. */
-const QUARTER_TURN_DEG = 90
 
 /**
  * The grouping properties that flatten the host, each with the test for a flattening value.
@@ -160,93 +162,49 @@ function flatteningDeclaration(
   return null
 }
 
-/**
- * Whether a slot at this ring angle has its own plane turned away from the camera.
- *
- * Pure and exported so the rule is assertable without a DOM or a layout. The angle is the slot's
- * signed place on the ring in degrees, already including the live-step drift.
- *
- * `>=` rather than `>` at exactly a quarter turn: a slot edge-on to the camera has zero projected
- * width, so it can only ever swallow a click that was aimed at something else. Calling it "back" is
- * the answer that costs nothing and removes the boundary case from the hit-testing question.
- *
- * @param angleDeg - Signed degrees from the camera-facing position.
- * @returns `'back'` when the slot's face points away, `'front'` otherwise.
- * @complexity O(1) time and space.
- */
-export function faceAt(angleDeg: number): 'front' | 'back' {
-  return Math.abs(normaliseDegrees(angleDeg)) >= QUARTER_TURN_DEG ? 'back' : 'front'
-}
+export { faceAt, normaliseDegrees }
 
-/**
- * Bring an angle onto `(-180, 180]`, the range where "how far from facing me" is a magnitude.
- *
- * Without it a slot at `+350deg` — which is 10 degrees from front — reads as further from the
- * camera than one at `+100deg`, and the whole back half of a large ring is mislabelled.
- *
- * @complexity O(1) time and space.
- */
-export function normaliseDegrees(angleDeg: number): number {
-  const wrapped = ((angleDeg % 360) + 360) % 360
-  return wrapped > 180 ? wrapped - 360 : wrapped
-}
-
-const IDENTITY = [1, 0, 0, 0, 1, 0, 0, 0, 1] as const
-/** Resolved transform only; separate rotate:/scale: properties are outside this view's contract. */
-function linearOf(value: string): readonly number[] {
-  const v = value.slice(value.indexOf('(') + 1, -1).split(',').map(Number)
-  if (value.startsWith('matrix3d(')) return [0, 4, 8, 1, 5, 9, 2, 6, 10].map(i => v[i]!)
-  if (value.startsWith('matrix(')) return [v[0]!, v[2]!, 0, v[1]!, v[3]!, 0, 0, 0, 1]
-  return IDENTITY
-}
-function multiply(a: readonly number[], b: readonly number[]): number[] {
-  return Array.from({ length: 9 }, (_, i) => {
-    const row = i - i % 3, col = i % 3
-    return a[row]! * b[col]! + a[row + 1]! * b[col + 3]! + a[row + 2]! * b[col + 6]!
-  })
-}
 interface RingViewShape { arcDeg: number; tiltDeg: number; spherePitch?: () => number }
 /** One shared slot-parent chain, bounded by its 3D context; never measured in a spin frame. */
 function createRingView(el: Element, ctx: PrepareContext, { arcDeg, tiltDeg, spherePitch }: RingViewShape): NonNullable<DeckLayout['view']> {
-  const tilt = Math.min(80, Math.max(-80, -tiltDeg)) * Math.PI / 180
-  const c = Math.cos(tilt), s = Math.sin(tilt)
+  const tilt = ringTilt(tiltDeg) * Math.PI / 180
   const read = (node: Element): CSSStyleDeclaration | undefined => ctx.win.getComputedStyle?.(node)
   const preserves = (node: Element, style: CSSStyleDeclaration | undefined): boolean =>
     style?.transformStyle === 'preserve-3d' && !flatteningDeclaration(node, ctx)
-  let m: readonly number[] = IDENTITY, links = 0, turned = false, above: Element | null = null
+  let m: Matrix3 = IDENTITY_MATRIX, links = 0, turned = false, above: Element | null = null
   const measure = (nodes: readonly Element[]): void => {
-    m = IDENTITY
+    m = IDENTITY_MATRIX
     links = 0
     above = nodes[0]?.parentElement ?? null
     for (; above; above = above.parentElement, links++) {
       const style = read(above)
       if (!preserves(above, style)) break
-      m = multiply(linearOf(style!.transform), m)
+      m = multiply3(linearOf(style!.transform), m)
     }
-    turned = m.some((value, i) => Math.abs(value - IDENTITY[i]!) > 1e-10)
+    turned = isTurned(m)
   }
   const faceOf = (place: number, count: number, index: number): Face | undefined => {
     if (!turned && !spherePitch) return undefined // Preserve faceAt's exact edge-on boundary.
     const angle = place * arcDeg / count * Math.PI / 180
     if (spherePitch) {
-      const [x, y, z] = sphereNormal(angle, sphereLatitude(index, count) * Math.PI / 180, tilt + spherePitch() * Math.PI / 180)
-      return m[6]! * x + m[7]! * y + m[8]! * z > 1e-10 ? 'front' : 'back'
+      const normal = sphereNormal(angle, sphereLatitude(index, count) * Math.PI / 180, tilt + spherePitch() * Math.PI / 180)
+      return sphereFacesCamera(m, normal) ? 'front' : 'back'
     }
-    return m[6]! * Math.sin(angle) + (c * m[8]! - s * m[7]!) * Math.cos(angle) > 1e-10 ? 'front' : 'back'
+    return ringFacesCamera(m, tilt, angle) ? 'front' : 'back'
   }
   const travelSign = (): 1 | -1 | undefined => {
     if (links === 0) return undefined // No rendered context: keep the existing rect fallback.
-    const pole = (c * m[8]! - s * m[7]!) * m[0]! - (c * m[2]! - s * m[1]!) * m[6]!
-    if (Math.abs(pole) < 1e-10) return undefined
-    const inside = el.matches("[data-kui-fx~='carousel-3d-inside']") ? -1 : 1
+    const pole = ringPole(m, tilt)
+    if (pole === undefined) return undefined
+    const inside = el.matches("[data-kui-fx~='carousel-3d-inside']")
     // Compose the finished picture above the context, flattening depth at each flat boundary.
-    let picture: readonly number[] = IDENTITY
+    let picture: Matrix3 = IDENTITY_MATRIX
     for (let node = above; node; node = node.parentElement) {
       const style = read(node)
-      if (!preserves(node, style)) picture = multiply([1, 0, 0, 0, 1, 0, 0, 0, 0], picture)
-      picture = multiply(linearOf(style?.transform ?? ''), picture)
+      if (!preserves(node, style)) picture = multiply3([1, 0, 0, 0, 1, 0, 0, 0, 0], picture)
+      picture = multiply3(linearOf(style?.transform ?? ''), picture)
     }
-    return pole * arcDeg * inside * picture[0]! < 0 ? -1 : 1
+    return ringTravelSign(pole, arcDeg, inside, picture[0]!)
   }
   const watch = (refresh: () => void): Cleanup => {
     const frame = frameScheduler(ctx.win, refresh)
@@ -267,112 +225,7 @@ function createRingView(el: Element, ctx: PrepareContext, { arcDeg, tiltDeg, sph
   return { measure, faceOf, travelSign, watch }
 }
 
-const RING_PARAMETERS: ParameterSchema = {
-  ...DECK_PARAMETERS,
-  copies: { type: 'number', default: '1', cssProperty: '--kui-copies', integer: true, finite: true, minimum: 1 },
-  shape: { type: 'keyword', default: 'ring', keywords: ['ring', 'helix', 'sphere', 'coverflow'], cssProperty: '--kui-ring-shape' },
-  'drag-axis': { type: 'keyword', default: 'x', keywords: ['x', 'both'], cssProperty: '--kui-drag-axis' },
-  // `y` is a carousel turning about a vertical pole; `x` is a drum turning about a horizontal one,
-  // the next card waiting at the top — the shape for a tall, narrow screen.
-  axis: { type: 'keyword', default: 'y', keywords: ['y', 'x'], cssProperty: '--kui-ring-axis' },
-  rise: { type: 'length', default: '32px', cssProperty: '--kui-helix-rise' },
-  /*
-   * A real CSS `<angle>`, not a normalised scalar.
-   *
-   * A designer specifies fifteen degrees; nobody specifies 0.375 of an unstated maximum. A
-   * normalised knob also bakes taste into a coordinate — the maximum *is* an opinion about how much
-   * tilt is too much, expressed as a unit — and it cannot be typed in the spelling the rest of the
-   * attribute grammar uses (`0.05turn` is a legal angle and means something exact). Legibility is
-   * still bounded, but the bound is applied to the angle, in `carousel.css`, where it is one
-   * `clamp()` an author can see in devtools rather than a hidden rescale.
-   *
-   * Sign convention: **positive tilts the camera up and over the ring**, looking down at it. That
-   * is the opposite sign from the `rotateX()` it compiles to — see `carousel.css` for the
-   * derivation — and the inversion is deliberate: "18 degrees above" is the sentence a designer
-   * says, and it should not be spelled `-18deg` because of which way a matrix happens to turn.
-   */
-  tilt: { type: 'angle', default: '0deg', cssProperty: '--kui-tilt' },
-  /*
-   * How far the ring spreads. `360deg` is a full ring; anything less is a slice.
-   *
-   * This is the parameter the concave name exists around. From the centre of a *full* ring most of
-   * it is behind your head, so a 360-degree spread there is not a design choice but a way of hiding
-   * two thirds of the content — the inside name defaults to a slice for that reason.
-   */
-  arc: { type: 'angle', default: '360deg', cssProperty: '--kui-arc' },
-  /*
-   * The ring's radius, or unset for one derived from the content.
-   *
-   * Empty default, not a number, and for the same reason `step-progress`'s `steps` is empty:
-   * `readParams` fills every declared default in unconditionally, so an empty one is the only way
-   * to tell "the author said nothing" from "the author said 320px". Unset, `carousel.css` computes
-   * the circumradius of a regular polygon with this many sides and this much side length —
-   * `(width + gap) / (2 * tan(step / 2))` — which is the arrangement where neighbours just touch.
-   * Every consumer solving that by hand was the alternative, and they would all have solved it
-   * differently.
-   *
-   * The width half of that has to come from JavaScript: CSS can compute with a measurement but
-   * cannot take one. See `measureItem` in `deck.ts`.
-   *
-   * Authored or derived, a depth ring's radius is a ceiling: a ring that would push its page
-   * sideways is pulled in exactly as far as it has to be (`fit.ts`, `--kui-ring-fit`), and one that
-   * already fits — or sits inside an ancestor that clips it — keeps this radius to the pixel.
-   */
-  radius: { type: 'length', default: '', cssProperty: '--kui-radius' },
-  /** Breathing room between neighbours, spent by the derived radius above. */
-  gap: { type: 'length', default: '24px', cssProperty: '--kui-gap' },
-  /** Camera distance. Shorter is a wider lens: more foreshortening, more drama, more distortion. */
-  perspective: { type: 'length', default: '1600px', cssProperty: '--kui-perspective' },
-  /*
-   * How each slot is oriented on the ring.
-   *
-   * `radial` is the ring's natural state and needs nothing: a slot placed by
-   * `rotateY(θ) translateZ(R)` already faces outward along its own radius, which is why the live
-   * one faces you. It is what you want for a cover-flow, and it is what makes the far side of the
-   * ring read as the far side.
-   *
-   * `camera` counter-rotates each slot's child, or a bare image after its placement, so its content
-   * remains square to the viewer at every position.
-   * On a screen-plane ring, `inward` turns each slot's top edge toward the center.
-   */
-  facing: {
-    type: 'keyword',
-    default: 'radial',
-    cssProperty: '--kui-facing',
-    keywords: ['radial', 'camera', 'inward'],
-  },
-  /*
-   * Which plane the ring lies in: `depth` (the default — a carousel you look *at*, turning about a
-   * vertical pole) or `screen` (a clock face, turning about the axis that points at you).
-   *
-   * ## Why a parameter of this primitive, and not a new one
-   *
-   * A flat ring of cards around a centred word is the same object as the 3D ring seen from its
-   * pole: N slots, evenly spaced by `arc / count`, placed from `--kui-offset` and the shared drift,
-   * advanced by the same drag, keys, controls and `spin:`. Every number this primitive publishes
-   * means the same thing in both planes; only the three transform functions that turn a place into
-   * a position differ, and those live in `carousel.css` anyway. A second primitive would have
-   * duplicated the whole index to change one stylesheet rule and one face test.
-   *
-   * It is a parameter rather than only a name (unlike convex/concave, which differ in every
-   * default and so earned two names) because the runtime has to know it: a flat slot is never
-   * turned away from the viewer, so the quarter-turn face test that stops the back of a 3D ring
-   * swallowing clicks would, on a clock face, disable every card in the bottom half. The name that
-   * ships it, `carousel-orbit`, sets it; the stylesheet gates on the published attribute rather
-   * than the name, so `carousel-3d plane:screen` is equally honoured — same rule as `facing:`.
-   *
-   * `facing:` keeps its meaning here. `radial` turns each card with the ring, top edge outward like
-   * the numerals on a watch bezel; `camera` keeps every card upright. In the screen plane upright
-   * needs no child counter-rotation at all — the slot is *translated* to its place on the circle
-   * instead of rotated there — so it costs no extra markup, unlike the 3D billboard.
-   */
-  plane: {
-    type: 'keyword',
-    default: 'depth',
-    cssProperty: '--kui-ring-plane',
-    keywords: ['depth', 'screen'],
-  },
-}
+const RING_PARAMETERS: ParameterSchema = { ...DECK_PARAMETERS, ...RING_OWN_PARAMETERS }
 
 function ringShape(el: Element, params: EffectParams, ctx: PrepareContext): 'helix' | 'sphere' | undefined {
   const shape = (['helix', 'sphere'] as const).find(name => params.is('shape', name))
@@ -426,7 +279,7 @@ function ringFitAttachment(el: Element, params: EffectParams, ctx: PrepareContex
 function prepareSpatialRing(el: Element, params: EffectParams, ctx: PrepareContext): Cleanup {
   if (params.is('shape', 'coverflow')) return prepareSpatialDeck(el, params, ctx, {
     id: 'spatial-ring', label: 'carousel', measure: false, hostAttributes: { 'data-kui-ring-shape': 'coverflow' },
-    faceOf: place => Math.abs(place) < 1.5 ? 'front' : 'back',
+    faceOf: coverflowFace,
     repeat: originals => repeatDirectImages(el, originals, params.num('copies', 1), ctx.warn),
   })
   return prepareRingLayout(el, params, ctx)
@@ -442,8 +295,7 @@ function prepareRingLayout(el: Element, params: EffectParams, ctx: PrepareContex
   const tiltDeg = degreesOf(params.text('tilt', '0deg'), 0)
   const pitch = shape === 'sphere' && params.is('drag-axis', 'both') ? createSpherePitch(ctx, tiltDeg, arcDeg) : undefined
   const spherePitch = shape === 'sphere' ? () => pitch?.value() ?? 0 : undefined
-  const faceOf = (place: number, _offset: number, count: number): Face =>
-    plane === 'screen' ? 'front' : faceAt(place * (arcDeg / count))
+  const faceOf = (place: number, _offset: number, count: number): Face => ringFace(plane, place, arcDeg, count)
   const sets = params.num('copies', 1)
 
   return prepareSpatialDeck(el, params, ctx, {
@@ -643,70 +495,8 @@ export const CAROUSEL_PRIMITIVES: Primitive[] = [SPATIAL_RING_PRIMITIVE, SPATIAL
  * places the cards (no frame or timer in between), and the CSS-only two-second release still shows
  * them if the script never runs.
  */
-export const CAROUSEL_PRESETS: Preset[] = [
-  {
-    name: 'carousel-3d',
-    primitive: 'spatial-ring',
-    params: { tilt: '12deg' },
-    requiresOwnSubtree: true,
-    phase: 'idle',
-    cloak: true,
-  },
-  {
-    name: 'carousel-3d-high',
-    primitive: 'spatial-ring',
-    params: { tilt: '30deg', perspective: '1200px' },
-    requiresOwnSubtree: true,
-    phase: 'idle',
-    cloak: true,
-  },
-  {
-    name: 'carousel-3d-low',
-    primitive: 'spatial-ring',
-    params: { tilt: '-18deg', perspective: '1800px' },
-    requiresOwnSubtree: true,
-    phase: 'idle',
-    cloak: true,
-  },
-  /*
-   * The concave name. `arc:120deg` is the default the outside names cannot want and this one cannot
-   * do without: from the centre of a full ring, two thirds of the deck is behind the viewer.
-   *
-   * `facing:camera` too, because the reason to stand inside a ring is to read what is on it. A
-   * radial slot at the edge of a 120-degree slice is turned 60 degrees away from the camera, which
-   * is legible as a shape and not as text.
-   */
-  {
-    name: 'carousel-3d-inside',
-    primitive: 'spatial-ring',
-    params: { arc: '120deg', facing: 'camera', perspective: '900px' },
-    requiresOwnSubtree: true,
-    phase: 'idle',
-    cloak: true,
-  },
-  /*
-   * The flat ring: cards on a clock face around whatever sits in the middle of the host (a word, a
-   * logo — anything the `target:` does not name stays centred and off the ring). `plane:screen` is
-   * the whole difference; see the parameter's note for why that is a parameter of this primitive and
-   * not a new one.
-   *
-   * Named for what it does rather than which way it goes — `orbit` is the motion, and it has no
-   * direction to name (the directional-naming rule, "named by travel", is about entrances that
-   * *have* one; a ring's direction is the sign of `spin:`). Not `carousel-3d-*`, because it is not
-   * three-dimensional, and a name that promised depth would send people looking for a `tilt:`.
-   *
-   * `facing:camera` by default: upright cards read as a set of things; radially turned ones read as
-   * a dial, which is the less common ask and one keyword away.
-   */
-  {
-    name: 'carousel-orbit',
-    primitive: 'spatial-ring',
-    params: { plane: 'screen', facing: 'camera' },
-    requiresOwnSubtree: true,
-    phase: 'idle',
-    cloak: true,
-  },
-]
+export const CAROUSEL_PRESETS: Preset[] = RING_PRESET_DESCRIPTORS.map(({ name, primitive, params, requiresOwnSubtree, phase, cloak }) =>
+  ({ name, primitive, params: { ...params }, requiresOwnSubtree, phase, cloak }))
 
 /**
  * Register the spatial carousel.

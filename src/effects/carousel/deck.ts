@@ -19,6 +19,7 @@ import { distanceParam } from '../scroll-mechanics/params.js'
 import { claimDeckArrival, GLIDE_ATTR, recordDeckPoses } from './glide.js'
 import { RING_COPY_ATTR, ROW_COPY_ATTR } from './row-copies.js'
 import { snapPosition } from '../../shared/carousel/place.js'
+import { offsetWrapped, travelSign } from '../../shared/geometry/three-d/ring.js'
 
 /**
  * The spatial deck: the index, the continuous position, the controls, the grab and the auto-motion
@@ -116,46 +117,7 @@ export function commitWithoutTransition(win: Window, node: Element, write: () =>
   flag.restore()
 }
 
-/**
- * Which way a deck's cards travel across the screen as its position grows, as the sign a drag's
- * pixels are multiplied by: `1` when the next card sits to the right of the live one (so advancing
- * pulls the cards left, and a leftward drag advances), `-1` when it sits to the left.
- *
- * Read off the rendered geometry rather than off a name or a parameter, because no one parameter
- * owns it. Outside a ring (`translateZ(+r)`) the next card is on the right; from the centre of one
- * (`carousel-3d-inside`, `translateZ(-r)`) the same angle puts it on the left, and a drag that
- * ignored that moved the cards against the finger. A flat ring's next card is clockwise of twelve,
- * so right; a stack's is wherever `shift:` steps it. The one rule that is right for all of them is
- * "the card under the pointer follows the pointer", and that is a question about where the cards
- * are on screen.
- *
- * Pure and exported so the rule is assertable without a layout engine. `null` for a side that has
- * no card (a one-card deck) and a tie (a realm with no layout, where every box is at 0) both answer
- * `1`, the outside ring's long-standing direction.
- *
- * @param liveX - Screen x of the live card's centre.
- * @param nextX - Screen x of the next card's centre, or `null` if there is none.
- * @param previousX - Screen x of the previous card's centre, consulted only without a next card.
- * @complexity O(1) time and space.
- */
-export function travelSign(liveX: number, nextX: number | null, previousX: number | null): 1 | -1 {
-  if (nextX !== null) return nextX < liveX ? -1 : 1
-  if (previousX !== null) return previousX > liveX ? -1 : 1
-  return 1
-}
-
-/**
- * Whether a slot's offset moved further than any real step can: it wrapped round the deck.
- *
- * A step moves every offset by one place (a jump by at most half the deck, because offsets are
- * circular); only a re-numbering from one end to the other moves one by more than half. Pure and
- * exported so the threshold is assertable without a DOM.
- *
- * @complexity O(1) time and space.
- */
-export function offsetWrapped(previous: number, next: number, count: number): boolean {
-  return Math.abs(next - previous) > count / 2
-}
+export { offsetWrapped, travelSign }
 
 export { snapPosition }
 
