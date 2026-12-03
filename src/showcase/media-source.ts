@@ -20,5 +20,6 @@ export function resolveMediaSource(href: string): MediaSource | null {
   } catch {
     return null
   }
-  return mediaSourceOf(url, href)
+  return mediaSourceOf({ protocol: url.protocol, hostname: url.hostname, pathname: url.pathname,
+    query: (key) => url.searchParams.get(key) }, href)
 }

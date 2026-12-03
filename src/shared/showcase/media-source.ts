@@ -5,12 +5,12 @@ export interface MediaSource {
   aspect: 'wide' | 'tall'
 }
 
-/** A link already parsed by the host: no URL global lives in shared. `search` keeps its `?`. */
+/** A link already parsed by the host: no URL global lives in shared. `query` is the host's lookup of one query key. */
 export interface UrlParts {
   protocol: string
   hostname: string
   pathname: string
-  search: string
+  query: (key: string) => string | null
 }
 
 const YOUTUBE_ID = /^[\w-]{6,}$/
@@ -22,30 +22,10 @@ export function isYouTubeId(id: string | null | undefined): id is string {
   return !!id && YOUTUBE_ID.test(id)
 }
 
-/** The first `name` value of a query string, decoded as `URLSearchParams` does (`+` is a space). */
-export function queryValue(search: string, name: string): string | null {
-  for (const pair of search.replace(/^\?/, '').split('&')) {
-    const at = pair.indexOf('=')
-    const key = at < 0 ? pair : pair.slice(0, at)
-    if (decode(key) !== name) continue
-    return at < 0 ? '' : decode(pair.slice(at + 1))
-  }
-  return null
-}
-
-function decode(text: string): string {
-  const spaced = text.replace(/\+/g, ' ')
-  try {
-    return decodeURIComponent(spaced)
-  } catch {
-    return spaced
-  }
-}
-
-function youtube(search: string, parts: string[], shortHost: boolean): MediaSource | null {
+function youtube(query: UrlParts['query'], parts: string[], shortHost: boolean): MediaSource | null {
   let id: string | null | undefined
   if (shortHost) id = parts[0]
-  else if (parts[0] === 'watch') id = queryValue(search, 'v')
+  else if (parts[0] === 'watch') id = query('v')
   else if (parts[0] === 'shorts' || parts[0] === 'embed') id = parts[1]
   if (!isYouTubeId(id)) return null
   return { kind: 'youtube', embedUrl: `https://www.youtube-nocookie.com/embed/${id}?autoplay=1`,
@@ -68,8 +48,8 @@ export function mediaSourceOf(url: UrlParts, href: string): MediaSource | null {
   if (url.protocol !== 'https:' && url.protocol !== 'http:') return null
   const host = url.hostname.toLowerCase()
   const parts = url.pathname.split('/').filter(Boolean)
-  if (YOUTUBE_HOSTS.has(host)) return youtube(url.search, parts, false)
-  if (SHORT_HOSTS.has(host)) return youtube(url.search, parts, true)
+  if (YOUTUBE_HOSTS.has(host)) return youtube(url.query, parts, false)
+  if (SHORT_HOSTS.has(host)) return youtube(url.query, parts, true)
   if (VIMEO_HOSTS.has(host)) return vimeo(parts)
   if (/\.(mp4|webm|ogg)$/i.test(url.pathname)) return { kind: 'file', embedUrl: href, aspect: 'wide' }
   return null

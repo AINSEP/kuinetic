@@ -43,7 +43,7 @@ import {
   percentPosition,
   viewportClip,
 } from '../src/shared/showcase/lightbox-flight.js'
-import { isYouTubeId, mediaSourceOf, queryValue } from '../src/shared/showcase/media-source.js'
+import { isYouTubeId, mediaSourceOf } from '../src/shared/showcase/media-source.js'
 
 const box = (left: number, top: number, width: number, height: number) =>
   ({ left, top, width, height, right: left + width, bottom: top + height })
@@ -174,14 +174,15 @@ describe('media source providers', () => {
   })
 
   it('works over plain parts, with no URL global', () => {
-    const parts = { protocol: 'https:', hostname: 'youtu.be', pathname: `/${ID}`, search: '' }
+    const lookup = (search: string) => (key: string) => new URLSearchParams(search).get(key)
+    const parts = { protocol: 'https:', hostname: 'youtu.be', pathname: `/${ID}`, query: lookup('') }
     expect(mediaSourceOf(parts, 'ignored')).toEqual(youtube)
+    expect(mediaSourceOf({ ...parts, hostname: 'youtube.com', pathname: '/watch', query: lookup(`?v=${ID}`) }, 'ignored')).toEqual(youtube)
+    expect(mediaSourceOf({ ...parts, hostname: 'youtube.com', pathname: '/watch', query: lookup('') }, 'ignored')).toBeNull()
     expect(mediaSourceOf({ ...parts, protocol: 'file:' }, 'ignored')).toBeNull()
   })
 
-  it('reads query values like URLSearchParams and validates ids', () => {
-    expect([queryValue('', 'v'), queryValue('?v=a+b', 'v'), queryValue('v=%zz', 'v'), queryValue('a&v', 'v'), queryValue('a=1', 'v'), queryValue('?v=1&v=2', 'v'), queryValue('v=', 'v')])
-      .toEqual([null, 'a b', '%zz', '', null, '1', ''])
+  it('validates ids', () => {
     expect([null, undefined, '', 'abc12', 'abc123', 'a-b_c1'].map(isYouTubeId)).toEqual([false, false, false, false, true, true])
   })
 })
