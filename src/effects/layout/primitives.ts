@@ -5,11 +5,22 @@ import { effectDurationMs } from '../../core/js-params.js'
 import { timeScaleOf } from '../../core/time-scale.js'
 import { frameScheduler, watchElementSize } from '../../core/element-size.js'
 import { createFlipEngine, domMeasure, measureWithin, mutationWatcher, observeLayout, trackFlipRuns } from '../../core/flip.js'
-import type { Box, FlipSnapshot } from '../../core/flip.js'
+import type { FlipSnapshot } from '../../core/flip.js'
+import {
+  FLIP_CONTAINER_DESCRIPTOR,
+  FLIP_CONTAINER_PARAMETERS,
+  flipVariantPlan,
+  LAYOUT_TIMING_PARAMETERS,
+  rebaseBox,
+  sameChain,
+  scrollStableBox,
+  shuffledOrder,
+  sumScroll,
+} from '../../shared/layout/flip.js'
+import type { Box } from '../../shared/layout/flip.js'
 import { waapiEasingValue } from '../../core/easing.js'
-import { SUBTREE_CHANNEL } from '../../core/types.js'
 import type { Cleanup, EffectParams, EffectSpec, EffectVariant, ParameterSchema, Primitive } from '../../core/types.js'
-import { effectDelayMs, effectEasing, TRIGGER_DELAY_PARAM } from '../shared.js'
+import { effectDelayMs, effectEasing } from '../shared.js'
 
 /**
  * Layout-transition primitives.
@@ -22,23 +33,19 @@ import { effectDelayMs, effectEasing, TRIGGER_DELAY_PARAM } from '../shared.js'
  * mitigation is batching every read before any write, which `flip.ts` does.
  */
 
-const timing: ParameterSchema = {
-  duration: { type: 'time', default: '400ms', cssProperty: '--kui-duration' },
-  /*
-   * All three of these have a definite start moment even though they default to `on:load`: the
-   * children moved, the watched attribute flipped, the indicator's target changed. `'load'` here
-   * means "install the observer now", not "play now" — so "hold everything in place for 200ms,
-   * then move" is a coherent thing to ask for, and it is what a sequence needs in order to
-   * position a FLIP after something else.
-   *
-   * Spent as the Web Animations `delay` on the invert-to-identity keyframes (`core/flip.ts`) and
-   * on the height tween, both with `fill: 'backwards'`, so the wait is spent looking *un-moved*
-   * rather than looking finished. Symmetric, unlike the hover family's: a reorder has no
-   * "leaving" direction to treat differently.
-   */
-  ...TRIGGER_DELAY_PARAM,
-  ease: { type: 'easing', default: 'ease-out', cssProperty: '--kui-ease' },
-}
+/*
+ * All three of these have a definite start moment even though they default to `on:load`: the
+ * children moved, the watched attribute flipped, the indicator's target changed. `'load'` here
+ * means "install the observer now", not "play now" — so "hold everything in place for 200ms,
+ * then move" is a coherent thing to ask for, and it is what a sequence needs in order to
+ * position a FLIP after something else.
+ *
+ * Spent as the Web Animations `delay` on the invert-to-identity keyframes (`core/flip.ts`) and
+ * on the height tween, both with `fill: 'backwards'`, so the wait is spent looking *un-moved*
+ * rather than looking finished. Symmetric, unlike the hover family's: a reorder has no
+ * "leaving" direction to treat differently.
+ */
+const timing: ParameterSchema = LAYOUT_TIMING_PARAMETERS
 
 function layoutPrimitive(
   id: string,
@@ -76,13 +83,7 @@ function scrollChain(node: Element, win: Window): Element[] {
 }
 
 function scrolled(chain: Element[]): { x: number; y: number } {
-  let x = 0
-  let y = 0
-  for (const el of chain) {
-    x += el.scrollLeft
-    y += el.scrollTop
-  }
-  return { x, y }
+  return sumScroll(chain.map((el) => ({ x: el.scrollLeft, y: el.scrollTop })))
 }
 
 /** Preserve viewport movement except scrolling, converting old boxes when the scroll chain changes. */
@@ -94,21 +95,16 @@ function flipCoordinates(host: Element, win: Window): { measure(el: Element): Bo
   return {
     measure(el) {
       if (pinned && el !== host) return inHost(el)
-      const box = domMeasure(el)
-      const own = el === host ? { x: 0, y: 0 } : { x: host.scrollLeft, y: host.scrollTop }
-      return { ...box, x: box.x + batch.x + own.x, y: box.y + batch.y + own.y }
+      return scrollStableBox(domMeasure(el), batch, { x: host.scrollLeft, y: host.scrollTop }, el === host)
     },
     rebase(before) {
       const next = scrollChain(host, win)
-      const same = next.length === chain.length && next.every((el, i) => el === chain[i])
-      const from = same ? null : scrolled(chain)
+      const from = sameChain(next, chain) ? null : scrolled(chain)
       chain = next
       batch = scrolled(chain)
       if (!from) return before
       const boxes = new Map<Element, Box>()
-      for (const [el, box] of before.boxes) {
-        boxes.set(el, { ...box, x: box.x - from.x + batch.x, y: box.y - from.y + batch.y })
-      }
+      for (const [el, box] of before.boxes) boxes.set(el, rebaseBox(box, from, batch))
       return { boxes }
     },
   }
@@ -166,10 +162,8 @@ function prepareFlipContainer(el: Element, params: EffectParams, ctx: PrepareCon
 function flipVariant(spec: EffectSpec, warn: (message: string) => void): EffectVariant {
   const nested = spec.params.nested === 'true'
   const leaving = spec.params.leave === 'fade'
-  if (nested && leaving) warn('leave:fade requires direct children; remove nested:true to enable departures.')
-  let channels: string[] | undefined
-  if (nested) channels = ['transform-origin', SUBTREE_CHANNEL]
-  else if (leaving) channels = ['position', SUBTREE_CHANNEL]
+  const { channels, warning } = flipVariantPlan(nested, leaving)
+  if (warning) warn(warning)
   return {
     // A plain host claims nothing: no `channels` key at all, not an empty list.
     ...(channels ? { channels } : {}),
@@ -375,16 +369,8 @@ function watchAttribute(root: Element, attribute: string, onChange: () => void):
 function cycleFlipContainer(el: Element): void {
   const kids = Array.from(el.children)
   if (kids.length < 2) return
-  const order = kids.slice()
-  for (let i = order.length - 1; i > 0; i--) {
-    // eslint-disable-next-line sonarjs/pseudo-random -- a demo shuffle, not security or layout
-    const j = Math.floor(Math.random() * (i + 1))
-    const held = order[i] as Element
-    order[i] = order[j] as Element
-    order[j] = held
-  }
-  if (order.every((node, i) => node === kids[i])) order.push(order.shift() as Element)
-  for (const node of order) el.appendChild(node)
+  // `Math.random` on purpose: a demo shuffle, not security or layout.
+  for (const index of shuffledOrder(kids.length, Math.random)) el.appendChild(kids[index] as Element)
 }
 
 /** One `every:` step of `auto-height`: toggle the watched attribute (default `data-open`). Not undone by reset. */
@@ -395,19 +381,9 @@ function cycleAutoHeight(el: Element, params: EffectParams): void {
 
 export const LAYOUT_PRIMITIVES: Primitive[] = [
   { ...layoutPrimitive(
-    'flip-container',
-    ['translate', 'scale'],
-    {
-      attribute: { type: 'text', default: '', cssProperty: '--kui-flip-attribute' },
-      leave: { type: 'keyword', default: 'none', keywords: ['none', 'fade'], cssProperty: '--kui-flip-leave' },
-      nested: { type: 'keyword', default: 'false', keywords: ['true', 'false'], cssProperty: '--kui-flip-nested' },
-      scale: {
-        type: 'keyword',
-        default: 'false',
-        cssProperty: '--kui-flip-scale',
-        keywords: ['true', 'false'],
-      },
-    },
+    FLIP_CONTAINER_DESCRIPTOR.id,
+    [...FLIP_CONTAINER_DESCRIPTOR.channels],
+    FLIP_CONTAINER_PARAMETERS,
     deferPrepare(prepareFlipContainer),
   ), variantFor: flipVariant, cycle: cycleFlipContainer },
 
