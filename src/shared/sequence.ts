@@ -3,6 +3,7 @@ import { splitTopLevel } from './parse.js'
 import { timingProperty } from './naming.js'
 import { isInfiniteRepeat, playbackExpression } from './repeat.js'
 import { endOfPlaybackMs, timeMs } from './timing/sequence.js'
+import { defaultAnimationRange } from './scroll/ranges.js'
 import type { Timeline } from './types.js'
 
 /**
@@ -532,7 +533,7 @@ function timelineRefusal(timeline: Timeline): string {
   return (
     `at: compiles to an animation-delay, and a "${timeline}" timeline is driven by scroll position ` +
     `rather than a clock, so it ignores one — position a scroll-driven effect with timeline:${timeline} ` +
-    `range:'${timeline === 'scroll' ? '0% 100%' : 'entry 0% cover 60%'}'. ` +
+    `range:'${defaultAnimationRange(timeline)}'. ` +
     `The delay still applies where the browser has no scroll-driven animations and the ` +
     `effect degrades to a clock.`
   )

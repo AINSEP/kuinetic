@@ -1,9 +1,6 @@
-import { CHANNEL } from '../../core/types.js'
 import type { EffectSpec, EffectVariant, Preset, Primitive } from '../../core/types.js'
 import type { Registry } from '../../core/registry.js'
-import { cssPrimitive as css } from '../shared.js'
 import {
-  DISTANCE_PARAMETERS as distance,
   FADE_PRESETS,
   LOGICAL_PRESETS,
   REVEAL_ONCE,
@@ -13,6 +10,18 @@ import {
 import { BLUR_DESCRIPTOR, BLUR_PRESETS, COMBO_DESCRIPTORS, REVEAL_BLUR_DESCRIPTOR } from '../../shared/motion/filters.js'
 import { FLIP_DESCRIPTOR, FLIP_PRESETS, ROLL_DESCRIPTOR, ROTATE_DESCRIPTOR, ROTATE_PRESETS } from '../../shared/motion/rotation.js'
 import { CHARACTER_PRESETS, SCALE_DESCRIPTOR, SCALE_MOVE_DESCRIPTOR, ZOOM_PRESETS } from '../../shared/motion/scale.js'
+import {
+  DESATURATE_DESCRIPTOR,
+  PARALLAX_DESCRIPTOR,
+  PARALLAX_ROTATE_DESCRIPTOR,
+  PARALLAX_SCALE_DESCRIPTOR,
+  PROGRESS_DESCRIPTOR,
+  PROGRESS_STROKE_DESCRIPTOR,
+  SCROLL_FADE_DESCRIPTOR,
+  SCROLL_PRESET_DESCRIPTORS,
+  SKEW_DESCRIPTOR,
+  parallaxEndpoint,
+} from '../../shared/scroll/tracks.js'
 import { presetFromDescriptor, primitiveFromDescriptor } from './descriptor-bindings.js'
 import { installTileStage } from './media-shared.js'
 import { installTextStage } from './text-shared.js'
@@ -25,18 +34,14 @@ import { installTextStage } from './text-shared.js'
  * `primitives.ts`/`presets.ts` one directory up.
  */
 
-function parallaxEndpoint(
-  alias: 'scale' | 'angle',
-  spec: EffectSpec,
-  warn: (message: string) => void,
-): EffectVariant {
-  const legacy = spec.params[alias]
-  if (legacy === undefined) return {}
-  const params = { ...spec.params }
-  delete params[alias]
-  if (params.to === undefined) params.to = legacy
-  else if (params.to !== legacy) warn(`"${alias}:${legacy}" conflicts with "to:${params.to}" — to: wins`)
-  return { params }
+/** The web's `variantFor` over the shared fold of a legacy `scale:`/`angle:` into `to:`. */
+function parallaxVariant(alias: 'scale' | 'angle'): (spec: EffectSpec, warn: (message: string) => void) => EffectVariant {
+  return (spec, warn) => {
+    const folded = parallaxEndpoint(alias, spec.params)
+    if (!folded) return {}
+    if (folded.conflict) warn(folded.conflict)
+    return { params: folded.params }
+  }
 }
 
 export const PRIMITIVES: Primitive[] = [
@@ -75,101 +80,17 @@ export const PRIMITIVES: Primitive[] = [
   // --- scroll-linked ---------------------------------------------------------------------
   // These are progress-linked, not time-triggered: they reverse as the user scrolls back.
   // That is by design and is why `timeline:` is a different axis from `on:`.
-  // `distance.distance` only, not the whole `distance` object: `kui-parallax-y`/`-x` (scroll.css)
-  // write only `translate` — this primitive doesn't declare `CHANNEL.opacity`. Same dead-parameter
-  // shape as `scale-move`/`roll` above; `parallax-y`/`parallax-x`/`depth-layer` never read
-  // `--kui-from-opacity`.
-  css('parallax', [CHANNEL.translate], {
-    parameters: { distance: distance.distance },
-    timelines: ['view', 'scroll', 'pin'],
-    activations: ['manual'],
-    reducedMotion: 'disable',
-    perfClass: 'compositor',
-  }),
-
-  // `from` exists because the resting end was hardcoded (scale 1 / rotate 0deg), which fixed
-  // these to "grow slightly" and "tilt slightly" — a scroll-driven element that should sweep in
-  // from a quarter-size or from half a turn away had no way to say so. Same `--kui-from-*`
-  // properties the entrance primitives already use, so the two stay spellable the same way.
-  { ...css('parallax-scale', [CHANNEL.scale], {
-    parameters: {
-      to: { type: 'number', default: '1.2', cssProperty: '--kui-to-scale' },
-      from: { type: 'number', default: '1', cssProperty: '--kui-from-scale' },
-    },
-    timelines: ['view', 'scroll', 'pin'],
-    activations: ['manual'],
-    reducedMotion: 'disable',
-  }), variantFor: (spec, warn) => parallaxEndpoint('scale', spec, warn) },
-
-  { ...css('parallax-rotate', [CHANNEL.rotate], {
-    parameters: {
-      to: { type: 'angle', default: '12deg', cssProperty: '--kui-to-angle' },
-      from: { type: 'angle', default: '0deg', cssProperty: '--kui-from-angle' },
-    },
-    timelines: ['view', 'scroll', 'pin'],
-    activations: ['manual'],
-    reducedMotion: 'disable',
-  }), variantFor: (spec, warn) => parallaxEndpoint('angle', spec, warn) },
-
-  css('scroll-fade', [CHANNEL.opacity], {
-    // `'number|percentage'` for the reason `distance.opacity` above gives.
-    parameters: {
-      opacity: { type: 'number|percentage', default: '0', cssProperty: '--kui-from-opacity' },
-    },
-    timelines: ['view', 'scroll', 'pin'],
-    activations: ['manual'],
-    reducedMotion: 'disable',
-  }),
-
-  // `filter`, not `opacity` — it collides with `blur`, and declaring the real channel is what
-  // makes `channels.ts` say so instead of letting the two silently overwrite each other's
-  // `filter` declaration.
-  css('desaturate', [CHANNEL.filter], {
-    parameters: {
-      from: { type: 'percentage', default: '100%', cssProperty: '--kui-from-grayscale' },
-      to: { type: 'percentage', default: '0%', cssProperty: '--kui-to-grayscale' },
-    },
-    timelines: ['view', 'scroll', 'pin'],
-    activations: ['manual'],
-    reducedMotion: 'disable',
-    perfClass: 'paint',
-  }),
-
-  /*
-   * `transform`, not one of the independent transform properties, because CSS never shipped a
-   * standalone `skew:`. That is also why `skew` is its own channel rather than folded in with
-   * `rotate`: writing `transform` replaces the entire shorthand, so a skew composed with anything
-   * else that wrote `transform` would silently win. Nothing else in the catalog does — every other
-   * transform in the library goes through `translate`/`rotate`/`scale` — so the shorthand is free.
-   */
-  css('skew', [CHANNEL.skew], {
-    parameters: {
-      from: { type: 'angle', default: '8deg', cssProperty: '--kui-from-skew' },
-      to: { type: 'angle', default: '0deg', cssProperty: '--kui-to-skew' },
-    },
-    timelines: ['view', 'scroll', 'pin'],
-    activations: ['manual'],
-    reducedMotion: 'disable',
-  }),
-
-  // `'transform-origin'` alongside `scale`: `scroll-progress-bar`/`-y` pin the bar's growth edge
-  // with `transform-origin: left center` (scroll.css) — undeclared until channel-properties.ts
-  // gained an entry for it, which made the write structurally invisible to the static-rule check.
-  css('progress', [CHANNEL.scale, 'transform-origin'], {
-    timelines: ['scroll', 'view'],
-    activations: ['manual'],
-    reducedMotion: 'disable',
-  }),
-
-  // Separate primitive because it writes `stroke-dashoffset`, not `scale` — declaring the
-  // wrong channel would let it silently compose with an effect it actually collides with.
-  css('progress-stroke', [CHANNEL.stroke], {
-    parameters: { length: { type: 'number', default: '100', cssProperty: '--kui-path-length' } },
-    timelines: ['scroll', 'view'],
-    activations: ['manual'],
-    reducedMotion: 'disable',
-    perfClass: 'paint',
-  }),
+  // `parallax` takes `distance` only, not `opacity`: its tracks write only `translate`.
+  primitiveFromDescriptor(PARALLAX_DESCRIPTOR),
+  // `from` exists because the resting end was hardcoded (scale 1 / rotate 0deg); see
+  // `shared/scroll/tracks.ts`. `scale:`/`angle:` are the older spellings of `to:`.
+  { ...primitiveFromDescriptor(PARALLAX_SCALE_DESCRIPTOR), variantFor: parallaxVariant('scale') },
+  { ...primitiveFromDescriptor(PARALLAX_ROTATE_DESCRIPTOR), variantFor: parallaxVariant('angle') },
+  primitiveFromDescriptor(SCROLL_FADE_DESCRIPTOR),
+  primitiveFromDescriptor(DESATURATE_DESCRIPTOR),
+  primitiveFromDescriptor(SKEW_DESCRIPTOR),
+  primitiveFromDescriptor(PROGRESS_DESCRIPTOR),
+  primitiveFromDescriptor(PROGRESS_STROKE_DESCRIPTOR),
 ]
 
 /**
@@ -178,13 +99,6 @@ export const PRIMITIVES: Primitive[] = [
  * Adding a name in a later release costs one row here plus (sometimes) one keyframe block.
  */
 
-const p = (
-  name: string,
-  primitive: string,
-  keyframes: string,
-  params?: Record<string, string>,
-): Preset => ({ name, primitive, keyframes, ...(params ? { params } : {}) })
-
 /*
  * The `pIn`/`pOut` helpers that used to stand here moved to `presetsOf` in
  * `shared/motion/entrances.ts`: an entrance carries `cloak: true` and `phase: 'entrance'`, an exit
@@ -192,7 +106,7 @@ const p = (
  * `phase` is how it *ends* (an entrance's keyframes name no closing step, so `fill-mode: both`
  * hands the property back). The two coincide for every entrance/exit row, and
  * `test/composition-phase.test.ts` re-derives that from the shipped stylesheets on every run.
- * The ten scroll and parallax names below stay unphased.
+ * The eleven scroll and parallax names below stay unphased.
  */
 
 // --- A. Entrance & exit matrix — 48 names -------------------------------------------------
@@ -215,22 +129,10 @@ const CHARACTER: Preset[] = CHARACTER_PRESETS.map(presetFromDescriptor)
 
 // --- B. Scroll reveal & parallax — 10 names -----------------------------------------------
 
-const SCROLL: Preset[] = [
-  p('parallax-y', 'parallax', 'kui-parallax-y'),
-  p('parallax-x', 'parallax', 'kui-parallax-x'),
-  p('parallax-scale', 'parallax-scale', 'kui-parallax-scale'),
-  p('parallax-rotate', 'parallax-rotate', 'kui-parallax-rotate'),
-  p('depth-layer', 'parallax', 'kui-parallax-y', { distance: '200px' }),
-  p('scroll-fade', 'scroll-fade', 'kui-scroll-fade'),
-  p('scroll-desaturate', 'desaturate', 'kui-desaturate'),
-  p('scroll-skew', 'skew', 'kui-scroll-skew'),
-  p('scroll-progress-bar', 'progress', 'kui-progress-x'),
-  p('scroll-progress-bar-y', 'progress', 'kui-progress-y'),
-  p('scroll-progress-ring', 'progress-stroke', 'kui-progress-ring'),
-  // `reveal-repeat` was removed: it was byte-identical to `reveal-once`, and the activation
-  // binder unobserves after first entry, so a repeating reveal is not implementable yet.
-  presetFromDescriptor(REVEAL_ONCE),
-]
+// The eleven scroll-linked names and `reveal-once` (`shared/scroll/tracks.ts`). `reveal-repeat` was
+// removed: it was byte-identical to `reveal-once`, and the activation binder unobserves after first
+// entry, so a repeating reveal is not implementable yet.
+const SCROLL: Preset[] = [...SCROLL_PRESET_DESCRIPTORS.map(presetFromDescriptor), presetFromDescriptor(REVEAL_ONCE)]
 
 export const PRESETS: Preset[] = [
   ...FADE,

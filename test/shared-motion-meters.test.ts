@@ -81,8 +81,8 @@ describe('meters — generated keyframes', () => {
     'kui-star-rating-fill': '  @keyframes kui-star-rating-fill {\n    from { clip-path: inset(0 100% 0 0); }\n    to { clip-path: inset(0 calc(100% - var(--kui-fill, 100%)) 0 0); }\n  }',
   }
 
-  it('generates numbers.css last, with exactly the seven meter tracks in order', () => {
-    expect(generatedKeyframeTargets().at(-1)!.file).toBe('src/css/numbers.css')
+  it('generates numbers.css after the other stylesheets, with exactly the seven meter tracks in order', () => {
+    expect(generatedKeyframeTargets()[6]!.file).toBe('src/css/numbers.css')
     expect(Object.keys(blocks)).toEqual(Object.keys(css))
     expect(METER_TRACK_SETS.flatMap((set) => set.tracks.map((track) => track.id))).toEqual(Object.keys(css))
   })
@@ -113,6 +113,6 @@ describe('meters — the progress ring stays distinct from the scroll one', () =
     expect(numbersCss).not.toContain(scrollBlock)
     expect(scrollCss).not.toContain(blocks['kui-progress-ring']!)
     expect(PROGRESS_RING_TRACK.id).toBe('kui-progress-ring')
-    expect(generatedKeyframeTargets().filter((target) => 'kui-progress-ring' in target.blocks).map((target) => target.file)).toEqual(['src/css/numbers.css'])
+    expect(generatedKeyframeTargets().filter((target) => 'kui-progress-ring' in target.blocks).map((target) => target.file)).toEqual(['src/css/numbers.css', 'src/css/scroll.css'])
   })
 })

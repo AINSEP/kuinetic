@@ -11,6 +11,7 @@ import { MEDIA_TRACK_SETS } from '../../shared/motion/media.js'
 import { WIPE_TRACK_SETS } from '../../shared/motion/reveals.js'
 import { ROTATION_TRACK_SETS } from '../../shared/motion/rotation.js'
 import { SCALE_TRACK_SETS } from '../../shared/motion/scale.js'
+import { SCROLL_TRACK_SETS } from '../../shared/scroll/tracks.js'
 import { PLAYBACK_TRACK_SETS } from '../../shared/text/playback.js'
 import { SPLIT_TRACK_SETS } from '../../shared/text/reveal.js'
 import { TEXT_TRACK_SETS } from '../../shared/text/tracks.js'
@@ -166,5 +167,7 @@ export function generatedKeyframeTargets(): Array<{ file: string; blocks: Record
     { file: 'src/css/text.css', blocks: blocksOf([...TEXT_TRACK_SETS, ...SPLIT_TRACK_SETS, ...PLAYBACK_TRACK_SETS], trackKeyframesCss) },
     // Last, so no earlier index shifts. `numbers.css` writes each stop on one line.
     { file: 'src/css/numbers.css', blocks: blocksOf(METER_TRACK_SETS, trackKeyframesCompactCss) },
+    // Also last. `scroll.css` writes each stop across lines, the entrance shape.
+    { file: 'src/css/scroll.css', blocks: blocksOf(SCROLL_TRACK_SETS, trackKeyframesCss) },
   ]
 }
