@@ -17,11 +17,10 @@ import type { SpringConfig, SpringDeps } from '../../core/spring.js'
 import {
   ALL_TIMING_TOKENS,
   stylesheetTimingPrepare,
-  TRIGGER_DELAY_PARAM,
   withTimingContract,
 } from '../shared.js'
 import type { TimingContract, TimingToken } from '../shared.js'
-import { BEAM_PARAMS, BORDER_DRAW_PARAMS, COLOR_PARAMS, HOVER_TRANSITIONS, parallaxOffset, SHINE_PARAMS, STYLESHEET_ANIMATED_HOVERS, supportsFineHover, tiltAngles } from './interaction-shared.js'
+import { HOVER_TRANSITIONS, parallaxOffset, STYLESHEET_ANIMATED_HOVERS, supportsFineHover, tiltAngles } from './interaction-shared.js'
 import { STATE_PRESETS, STATE_PRIMITIVES } from './interaction-states.js'
 import { REVEAL_PRESETS, REVEAL_PRIMITIVES } from './interaction-reveal.js'
 import { CURSOR_TRAIL } from './cursor-trail.js'
@@ -36,6 +35,7 @@ import {
   TILT_PARALLAX_DESCRIPTOR,
 } from '../../shared/pointer/descriptors.js'
 import type { PrimitiveDescriptor } from '../../shared/motion/descriptors.js'
+import { CONTINUOUS_BORDER_DESCRIPTOR, HOVER_DESCRIPTORS } from '../../shared/motion/hover.js'
 import { focusTiltAngles, layerOffset } from '../../shared/pointer/tilt.js'
 import { presetFromDescriptor } from './descriptor-bindings.js'
 
@@ -66,18 +66,6 @@ import { presetFromDescriptor } from './descriptor-bindings.js'
 
 // --- discrete hover/focus family: CSS-driven, JS renderer only for registry bookkeeping ---
 
-const hoverTiming: ParameterSchema = {
-  duration: { type: 'time', default: '220ms', cssProperty: '--kui-duration' },
-  // A hover state has a start moment — the pointer arrives, or focus lands — so "wait 200ms
-  // before lifting" is a coherent request even though nothing here plays on a clock at load.
-  // interaction.css spends it as `transition-delay`/`animation-delay` on the `:hover` and
-  // `:focus-visible` rules *only*, never on the base rule, so it delays entering the state and
-  // never leaving it: an author asking for hover-intent does not also want the button to hang in
-  // the air for 200ms after the pointer has gone.
-  ...TRIGGER_DELAY_PARAM,
-  ease: { type: 'easing', default: 'ease-out', cssProperty: '--kui-ease' },
-}
-
 /**
  * The two members whose motion is a *continuous rotation*, which is linear by construction.
  *
@@ -107,129 +95,33 @@ const LINEAR_HOVER: HoverTiming = {
 /** Reason for the family's default contract; unreachable, since it honours all three. */
 const PINNED_REASON = 'interaction.css pins that value on this effect'
 
-const liftParams: ParameterSchema = {
-  distance: { type: 'length', default: '6px', cssProperty: '--kui-lift-distance' },
-}
-
-const popParams: ParameterSchema = {
-  scale: { type: 'number', default: '1.06', cssProperty: '--kui-pop-scale', finite: true, minimum: 0 },
-  press: { type: 'number', default: '1', cssProperty: '--kui-pop-press', finite: true, minimum: 0 },
-}
-
-/**
- * Keep the declared schema and the declared contract from drifting apart.
- *
- * A parameter that is *declared* but unread is the quiet half of the same defect this whole file
- * is fixing: `readParams` only warns about names the schema does not know, so leaving `ease` on
- * `icon-spin` — whose rule hardcodes `linear` — would advertise a knob and swallow it. Dropping
- * the declaration is what makes `icon-spin ease:back-out` say "unknown parameter", and the
- * contract below is what makes the positional `icon-spin 700ms 0ms back-out` say the same thing.
- * Nothing an existing page can write changes behaviour: the property those two never read is
- * still never read, it just now answers instead of shrugging.
- *
- * @complexity O(t) time and space in the token count — three, fixed.
- * @overallScore 100
- */
-function hoverTimingFor(honours: readonly TimingToken[]): ParameterSchema {
-  return Object.fromEntries(
-    Object.entries(hoverTiming).filter(([name]) => honours.includes(name as TimingToken)),
-  )
-}
-
-function hoverPrimitive(
-  id: string,
-  channels: string[],
-  extraParams: ParameterSchema = {},
-  timing: HoverTiming = { honours: ALL_TIMING_TOKENS, because: PINNED_REASON },
-): Primitive {
-  const honours = timing.honours
+function hoverPrimitive(descriptor: PrimitiveDescriptor, timing: HoverTiming): Primitive {
   return {
-    id,
+    id: descriptor.id,
     renderer: 'javascript' as Renderer,
-    channels,
-    parameters: { ...hoverTimingFor(honours), ...extraParams },
-    supportedTimelines: ['time'],
-    supportedActivations: ['load'],
+    channels: [...descriptor.channels],
+    parameters: descriptor.parameters,
+    supportedTimelines: [...descriptor.timelines!],
+    supportedActivations: [...descriptor.activations!],
     defaultActivation: 'load',
-    perfClass: 'compositor',
-    // Not 'disable': a translate/box-shadow/rotate hover micro-interaction at this scale is not a
-    // vestibular trigger the way parallax or continuous ambient motion is. The real motion lives in
-    // CSS transitions and `:hover`-scoped pseudo-element animations rather than this primitive's
-    // (here unused) compiled `animation-*` path, so the policy layer shortens it via the
-    // `transition-duration` and `::before`/`::after` rules in base.css.
-    reducedMotion: 'shorten',
-    // Not `inertInstance()` any more. The rule this primitive stands in for reads
-    // `--kui-<id>-duration`/`-delay`/`-ease`, and `resolveParams` only ever writes those from the
-    // `key:value` spelling — so `lift 400ms` reached nothing while `lift duration:400ms` worked.
-    // See `stylesheetTimingPrepare`.
-    prepare: stylesheetTimingPrepare(id, timing),
+    perfClass: descriptor.perfClass!,
+    // 'shorten', not 'disable': the real motion lives in CSS transitions and `:hover`-scoped
+    // pseudo-element rules, which the policy layer shortens via `base.css`.
+    reducedMotion: descriptor.reducedMotion!,
+    // Not `inertInstance()`: the rule reads `--kui-<id>-duration`/`-delay`/`-ease`, and
+    // `resolveParams` writes those only from the `key:value` spelling, so `lift 400ms` reached
+    // nothing. See `stylesheetTimingPrepare`.
+    prepare: stylesheetTimingPrepare(descriptor.id, timing),
   }
 }
 
-export const HOVER_PRIMITIVES: Primitive[] = [
-  hoverPrimitive('lift', ['translate'], liftParams),
-  hoverPrimitive('pop', ['scale'], popParams),
-  hoverPrimitive('lift-shadow', ['translate', 'shadow'], liftParams),
-  hoverPrimitive('shine-sweep', ['sweep'], SHINE_PARAMS),
-  // `'skew'`, not `'rotate'`: `@keyframes kui-split-flap` writes the `transform` *shorthand*
-  // (`perspective(...) translateZ(...) rotateX(...)`), not the standalone `rotate:` property —
-  // `perspective()` only affects an element's own depth from inside `transform`, so the flip has
-  // no other spelling. `skew` is this catalog's name for "claims the whole `transform` shorthand"
-  // (see `channel-properties.ts`); `scroll-skew`, `flip-face` and `flip-3d` are the other members.
-  // While this said `rotate`, `split-flap, scroll-skew` and `split-flap, card-flip-y` looked
-  // disjoint to the conflict detector and composed into a silent clobber of `transform`.
-  // `'discrete'` alongside `skew`: the unconditional rule also pins `display: inline-block` for
-  // sizing, the same reason `feedback-spin` declares it — unrelated to `catalog/discrete.ts`'s
-  // show/hide use of the same physical property, but `display` is tracked as one channel
-  // regardless of the value a primitive writes into it.
-  hoverPrimitive('split-flap', ['skew', 'discrete']),
-  /*
-   * `pseudo-before` is the ownership token for "this preset paints its own `::before`", the exact
-   * mirror of `feedback.ts`'s `sweep` for `::after` — read that primitive's comment for the full
-   * argument, which applies here word for word. `::before` is one physical box per host element, so
-   * two presets that both paint it cannot compose, and a shared channel is how the compiler is told
-   * to refuse the pair instead of letting the later rule in source order silently win the box.
-   *
-   * `border-draw` joined that box when its ring moved off `border-image` (see `interaction.css`),
-   * and choosing which box to move it *to* was the decision, not an implementation detail. The two
-   * candidates were not equally priced:
-   *
-   * - **`::after`** is painted by `shine-sweep` (this file), `underline-slide`/`underline-center`
-   *   (this file), and `ripple`/`confetti-burst` (`feedback.ts`). Landing there would newly refuse
-   *   five pairs, and three of them — `border-draw, shine-sweep`, `border-draw, ripple`,
-   *   `border-draw, confetti-burst` — are the ordinary furniture of a single button. A button that
-   *   draws its border on hover and ripples on click is not an exotic composition; it is the
-   *   default one.
-   * - **`::before`** is painted by `beam-border`/`beam-border-auto` (this file), `cursor-spotlight`
-   *   (this file), and `redaction-reveal` (`text.css`, another cluster's file). Two of those four
-   *   cost *nothing*: both beam presets already share `border-draw`'s `border` channel, so the
-   *   compiler has always refused them against it — a second ring on one box was never composable.
-   *   That leaves two genuinely new refusals, `border-draw, cursor-spotlight` and `border-draw,
-   *   redaction-reveal`, neither of which is a pattern anything in this repository writes.
-   *
-   * So `::before` costs two marginal pairs where `::after` costs three load-bearing ones, and the
-   * ring goes on `::before`. The channel is added to `beam-border`, `beam-border-auto` and
-   * `cursor-spotlight` in the same change rather than to `border-draw` alone, because a channel
-   * with one member refuses nothing: declaring it only on the new arrival would have documented the
-   * ownership without enforcing it, which is the failure mode the whole channel model exists to
-   * avoid. `redaction-reveal` is the one `::before` painter left out, for the mundane reason that
-   * `catalog/text.ts` belongs to another cluster in this change — so `border-draw +
-   * redaction-reveal` lands in `css-composition-invariants.test.ts`'s enumerated
-   * "known reachable collision" list rather than being refused. Adding `pseudo-before` there is the
-   * one-line follow-up that closes it.
-   *
-   * Net effect on that enumerated list: two entries leave it (`beam-border + cursor-spotlight`,
-   * `beam-border-auto + cursor-spotlight` are now refused outright) and one joins it.
-   */
-  hoverPrimitive('border-draw', ['border', 'pseudo-before'], BORDER_DRAW_PARAMS),
-  hoverPrimitive('border-glow', ['shadow'], COLOR_PARAMS.borderGlow),
-  hoverPrimitive('beam-border', ['border', 'pseudo-before'], BEAM_PARAMS, LINEAR_HOVER),
-  hoverPrimitive('underline-slide', ['scale'], COLOR_PARAMS.underlineSlide),
-  hoverPrimitive('underline-center', ['scale'], COLOR_PARAMS.underlineCenter),
-  hoverPrimitive('icon-wiggle', ['rotate']),
-  hoverPrimitive('icon-spin', ['rotate'], {}, LINEAR_HOVER),
-  hoverPrimitive('icon-bounce', ['translate']),
-]
+/**
+ * The hover family, from `shared/motion/hover.ts`. A descriptor with no `ease` is a continuous
+ * rotation (`beam-border`, `icon-spin`), so it honours two of the three tokens and says why.
+ */
+export const HOVER_PRIMITIVES: Primitive[] = HOVER_DESCRIPTORS.map((descriptor) =>
+  hoverPrimitive(descriptor, 'ease' in descriptor.parameters ? { honours: ALL_TIMING_TOKENS, because: PINNED_REASON } : LINEAR_HOVER),
+)
 
 /*
  * Phase comes from `transitions` and from nothing else — there is no `phase:` line here any more,
@@ -301,7 +193,7 @@ export const CONTINUOUS_BORDER_PRIMITIVES: Primitive[] = [
     // it is `animation: ... infinite` with no `:hover` gate, running from the moment the rule
     // lands — so there is nothing for a delay to be relative to; and it spins linear for the same
     // seam reason `icon-spin` does. `duration` still means something: one revolution.
-    parameters: { duration: hoverTiming.duration!, ...BEAM_PARAMS },
+    parameters: CONTINUOUS_BORDER_DESCRIPTOR.parameters,
     supportedTimelines: ['time'],
     supportedActivations: ['load'],
     defaultActivation: 'load',

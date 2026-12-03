@@ -4,6 +4,7 @@ import { BLUR_TRACK_SETS, MEDIA_FILTER_TRACK_SETS } from '../../shared/motion/fi
 import { BURST_TRACK_SETS } from '../../shared/motion/bursts.js'
 import { AMBIENT_TRACK_SETS } from '../../shared/motion/ambient.js'
 import { FEEDBACK_TRACK_SETS } from '../../shared/motion/feedback.js'
+import { HOVER_COMPACT_TRACK_SETS, SPLIT_FLAP_TRACK_SETS, TRAIL_TRACK_SETS } from '../../shared/motion/hover.js'
 import { LOOP_TRACK_SETS } from '../../shared/motion/loops.js'
 import { REVEAL_TRACKS, REVEAL_DESCRIPTOR } from '../../shared/motion/entrances.js'
 import { METER_TRACK_SETS } from '../../shared/motion/meters.js'
@@ -63,8 +64,13 @@ function selectorCss(at: TrackStop['at']): string {
   return at.map((percent) => `${percent}%`).join(',\n    ')
 }
 
-function stopCss(stop: TrackStop, parameters: ParameterSchema): string {
-  const selector = selectorCss(stop.at)
+/** A list of percentages on one line (`15%, 55%`), as `interaction.css` writes the shared stops. */
+function flatSelectorCss(at: TrackStop['at']): string {
+  return typeof at === 'object' ? at.map((percent) => `${percent}%`).join(', ') : selectorCss(at)
+}
+
+function stopCss(stop: TrackStop, parameters: ParameterSchema, selectorOf = selectorCss): string {
+  const selector = selectorOf(stop.at)
   const lines = stop.declarations.map(
     ({ property, values }) => `      ${property}: ${values.map((value) => valueCss(value, parameters)).join(' ')};`,
   )
@@ -82,6 +88,10 @@ export function trackKeyframesCss(track: TrackDescriptor, parameters: ParameterS
   const stops = track.stops.map((stop) => stopCss(stop, parameters))
   return `  @keyframes ${track.id} {\n${stops.join('\n')}\n  }`
 }
+
+/** {@link trackKeyframesCss} with a stop list kept on one line, the shape `interaction.css` writes. */
+const trackKeyframesFlatCss: typeof trackKeyframesCss = (track, parameters) =>
+  `  @keyframes ${track.id} {\n${track.stops.map((stop) => stopCss(stop, parameters, flatSelectorCss)).join('\n')}\n  }`
 
 /**
  * One track as the single-line `@keyframes` block `media.css` writes its wipes in:
@@ -108,7 +118,7 @@ export function trackKeyframesCompactCss(track: TrackDescriptor, parameters: Par
     const body = stop.declarations
       .map(({ property, values }) => `${property}: ${values.map((value) => valueCss(value, parameters)).join(' ')};`)
       .join(' ')
-    return `    ${selectorCss(stop.at)} { ${body} }`
+    return `    ${flatSelectorCss(stop.at)} { ${body} }`
   })
   return `  @keyframes ${track.id} {\n${stops.join('\n')}\n  }`
 }
@@ -169,5 +179,15 @@ export function generatedKeyframeTargets(): Array<{ file: string; blocks: Record
     { file: 'src/css/numbers.css', blocks: blocksOf(METER_TRACK_SETS, trackKeyframesCompactCss) },
     // Also last. `scroll.css` writes each stop across lines, the entrance shape.
     { file: 'src/css/scroll.css', blocks: blocksOf(SCROLL_TRACK_SETS, trackKeyframesCss) },
+    // Also last. `interaction.css` writes the icon family and the shine/beam one line per stop, the
+    // flap in the entrance shape, and the trail photo in it with a stop list on one line.
+    {
+      file: 'src/css/interaction.css',
+      blocks: {
+        ...blocksOf(HOVER_COMPACT_TRACK_SETS, trackKeyframesCompactCss),
+        ...blocksOf(SPLIT_FLAP_TRACK_SETS, trackKeyframesCss),
+        ...blocksOf(TRAIL_TRACK_SETS, trackKeyframesFlatCss),
+      },
+    },
   ]
 }
