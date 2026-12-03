@@ -18,9 +18,9 @@ import {
   odometerTokens,
   paddedDigits,
   resolveEasing,
-  tweenValue,
 } from './numbers-shared.js'
 import type { CountFormat, CountFormatOptions, CountLayers } from './numbers-shared.js'
+import { COUNT_STEP_MS, tweenStep, tweenTiming } from '../../shared/numbers/playback.js'
 import { prepareNumberTokens } from './number-tokens.js'
 
 /**
@@ -69,9 +69,7 @@ import { prepareNumberTokens } from './number-tokens.js'
 
 // --- JS-tier: count, count-odometer ---
 
-const COUNT_STEP_MS = 16
 /** Floor applied to a tween's duration under reduced motion — near-instant, never truly 0ms. */
-const REDUCED_MOTION_DURATION_MS = 1
 
 const countParams: ParameterSchema = {
   duration: { type: 'time', default: '1600ms', cssProperty: '--kui-duration' },
@@ -130,7 +128,7 @@ function countPrimitive(id: string, parameters: ParameterSchema, prepare: Primit
  * @overallScore 100
  */
 function tweenDurationMs(params: EffectParams, ctx: PrepareContext): number {
-  return ctx.reducedMotion ? REDUCED_MOTION_DURATION_MS : Math.max(0, effectDurationMs(params, 1600))
+  return tweenTiming(effectDurationMs(params, 1600), 0, ctx.reducedMotion).durationMs
 }
 
 export interface NumberTween {
@@ -159,7 +157,7 @@ function tweenTimingFor(
 ): Pick<NumberTween, 'durationMs' | 'delayMs' | 'staggerDelayMs' | 'easing'> {
   return {
     durationMs: tweenDurationMs(params, ctx),
-    delayMs: Math.max(0, effectDelayMs(params)),
+    delayMs: tweenTiming(0, effectDelayMs(params), false).delayMs,
     staggerDelayMs: () => parentStaggerDelayMs(ctx.targetHost ?? el, ctx.win),
     easing: resolveEasing(params.timing.easing, ctx.warn),
   }
@@ -200,11 +198,10 @@ function tweenNumber(ctx: PrepareContext, tween: NumberTween): TimedSetup {
     if (handle !== undefined) ctx.win.clearInterval(handle)
   }
   const tick = (): void => {
-    elapsed += COUNT_STEP_MS
-    const ratio = durationMs <= 0 ? 1 : Math.min(elapsed / durationMs, 1)
-    const done = ratio >= 1
-    onTick(tweenValue(easing(ratio), from, to), done)
-    if (done) {
+    const step = tweenStep(elapsed, { from, to, durationMs, easing })
+    elapsed = step.elapsedMs
+    onTick(step.value, step.done)
+    if (step.done) {
       stop()
       settle()
     }
