@@ -69,6 +69,32 @@ export default tseslint.config(
     },
   },
   {
+    // The catalog is the one shared module that gathers every family's descriptors, and the shared
+    // showcase family lives in `src/shared/showcase/`. The `**/showcase/**` glob above exists to keep
+    // the *web* `src/showcase` out; it cannot tell the two apart by path, so the catalog alone may
+    // name it. Every other restricted path still applies, and `shared-is-a-leaf` in
+    // `.dependency-cruiser.shared.cjs` checks the resolved target, not the spelling.
+    files: ['src/shared/catalog/**/*.ts'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              group: [
+                '**/core', '**/core/**', '**/effects', '**/effects/**',
+                '**/advanced', '**/advanced/**', '**/3d', '**/3d/**', '**/browser', '**/browser/**',
+                '**/notes', '**/notes/**', '**/react', '**/react/**', '**/native', '**/native/**',
+                'node:*',
+              ],
+              message: 'src/shared is a leaf: it may only import from src/shared.',
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
     files: ['test/**/*.{ts,tsx}', 'src/advanced/__tests__/**/*.ts'],
     rules: {
       'sonarjs/no-duplicate-string': 'off',

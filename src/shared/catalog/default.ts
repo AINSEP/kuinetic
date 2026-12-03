@@ -1,0 +1,292 @@
+import type { PresetDescriptor, PrimitiveDescriptor, TrackDescriptor } from '../motion/descriptors.js'
+import { FORMS_PRIMITIVE_DESCRIPTORS } from '../forms/descriptors.js'
+import { FLIP_FACE_DESCRIPTOR, PAGE_REVEAL_DESCRIPTOR, BAR_DESCRIPTOR, CARD_TOGGLE_DESCRIPTOR, WIPE_DESCRIPTOR as SCENE_WIPE_DESCRIPTOR } from '../geometry/three-d/scenes.js'
+import { DRAGGABLE_DESCRIPTOR, SWIPEABLE_DESCRIPTOR, PRESSABLE_DESCRIPTOR, MAGNETIC_DESCRIPTOR } from '../gesture/descriptors.js'
+import { FLIP_CONTAINER_DESCRIPTOR } from '../layout/flip.js'
+import { FLIP_INDICATOR_DESCRIPTOR } from '../layout/indicator.js'
+import { AUTO_HEIGHT_DESCRIPTOR } from '../layout/size.js'
+import { AMBIENT_GRADIENT_DESCRIPTOR, AMBIENT_GRADIENT_RING_DESCRIPTOR, AMBIENT_PULSE_DESCRIPTOR } from '../motion/ambient.js'
+import { BURST_PRIMITIVE_DESCRIPTORS } from '../motion/bursts.js'
+import { DISCRETE_PRIMITIVE_DESCRIPTORS } from '../motion/discrete.js'
+import { REVEAL_DESCRIPTOR } from '../motion/entrances.js'
+import { FEEDBACK_PRIMITIVE_DESCRIPTORS } from '../motion/feedback.js'
+import { BLUR_DESCRIPTOR, REVEAL_BLUR_DESCRIPTOR, MEDIA_FILTER_DESCRIPTOR, MEDIA_BLUR_UP_DESCRIPTOR } from '../motion/filters.js'
+import { HOVER_DESCRIPTORS, CONTINUOUS_BORDER_DESCRIPTOR } from '../motion/hover.js'
+import { AMBIENT_TINT_DESCRIPTOR, AMBIENT_FLOAT_DESCRIPTOR, AMBIENT_ORBIT_DESCRIPTOR } from '../motion/loops.js'
+import { GLASS_DESCRIPTOR } from '../motion/materials.js'
+import { MEDIA_MASK_DESCRIPTOR, KEN_BURNS_DESCRIPTOR, PARALLAX_FRAME_DESCRIPTOR, LIGHTBOX_DESCRIPTOR, MEDIA_TRACK_PRESETS } from '../motion/media.js'
+import { STROKE_SWEEP_DESCRIPTOR, METER_BAR_DESCRIPTOR, METER_SEGMENTS_DESCRIPTOR, METER_STARS_DESCRIPTOR } from '../motion/meters.js'
+import { NAV_CSS_PRIMITIVE_DESCRIPTORS, NAV_JS_PRIMITIVE_DESCRIPTORS } from '../motion/navigation.js'
+import { PRESS_DESCRIPTOR } from '../motion/press.js'
+import { WIPE_DESCRIPTOR } from '../motion/reveals.js'
+import { ROTATE_DESCRIPTOR, ROLL_DESCRIPTOR, FLIP_DESCRIPTOR } from '../motion/rotation.js'
+import { SCALE_DESCRIPTOR, SCALE_MOVE_DESCRIPTOR } from '../motion/scale.js'
+import { GROUP_DESCRIPTORS } from '../motion/states.js'
+import { ROTATE_STATIC_DESCRIPTOR } from '../motion/transforms.js'
+import { MOTION_PATH_DESCRIPTOR } from '../path/motion-path.js'
+import { CURSOR_FOLLOW_DESCRIPTOR, CURSOR_INVERT_DESCRIPTOR, CURSOR_LABEL_DESCRIPTOR, CURSOR_LAG_DESCRIPTOR, CURSOR_TRAIL_DESCRIPTOR, TILT_3D_DESCRIPTOR, TILT_PARALLAX_DESCRIPTOR, LABEL_SWAP_DESCRIPTOR, HOVER_INTENT_DESCRIPTOR, ANCHORED_PREVIEW_DESCRIPTOR, SEARCH_EXPAND_DESCRIPTOR } from '../pointer/descriptors.js'
+import { PARALLAX_DESCRIPTOR, PARALLAX_SCALE_DESCRIPTOR, PARALLAX_ROTATE_DESCRIPTOR, SCROLL_FADE_DESCRIPTOR, DESATURATE_DESCRIPTOR, SKEW_DESCRIPTOR, PROGRESS_DESCRIPTOR, PROGRESS_STROKE_DESCRIPTOR } from '../scroll/tracks.js'
+import { PATH_DRAW_DESCRIPTOR, SHAPE_FILL_DESCRIPTOR, BAR_GROW_DESCRIPTOR, LOGO_ASSEMBLE_DESCRIPTOR } from '../svg/draw.js'
+import { ICON_TOGGLE_DESCRIPTOR } from '../svg/icons.js'
+import { PATH_MORPH_DESCRIPTOR } from '../svg/morph.js'
+import { TEXT_PATH_DESCRIPTOR } from '../svg/text-path.js'
+import { TYPEWRITER_DESCRIPTOR, SCRAMBLE_TEXT_DESCRIPTOR, WORD_CYCLER_DESCRIPTOR } from '../text/playback.js'
+import { SPLIT_TEXT_DESCRIPTOR, SPLIT_TEXT_MOTION_DESCRIPTOR } from '../text/reveal.js'
+import { TEXT_PRIMITIVE_DESCRIPTORS } from '../text/tracks.js'
+import { CURTAIN_DESCRIPTOR } from '../transitions/curtain.js'
+import { PAUSE_SCOPE_DESCRIPTOR } from '../transitions/pause.js'
+import { SWITCHER_DESCRIPTOR } from '../transitions/switcher.js'
+import { VIEW_MORPH_DESCRIPTOR, VIEW_SWAP_DESCRIPTOR } from '../transitions/view.js'
+import { FORMS_PRESET_DESCRIPTORS } from '../forms/descriptors.js'
+import { RING_PRESET_DESCRIPTORS } from '../geometry/three-d/ring.js'
+import { THREE_D_PRESET_DESCRIPTORS } from '../geometry/three-d/scenes.js'
+import { GESTURE_PRESETS, MAGNETIC_PRESETS } from '../gesture/descriptors.js'
+import { FLIP_PRESETS } from '../layout/flip.js'
+import { AMBIENT_PRESET_DESCRIPTORS } from '../motion/ambient.js'
+import { BURST_PRESET_DESCRIPTORS } from '../motion/bursts.js'
+import { DISCRETE_PRESET_DESCRIPTORS } from '../motion/discrete.js'
+import { ENTRANCE_PRESET_DESCRIPTORS, FADE_PRESETS, SLIDE_PRESETS, LOGICAL_PRESETS, FADE_UP, REVEAL_ONCE } from '../motion/entrances.js'
+import { FEEDBACK_PRESET_DESCRIPTORS } from '../motion/feedback.js'
+import { BLUR_PRESETS, MEDIA_FILTER_PRESETS } from '../motion/filters.js'
+import { HOVER_PRESET_DESCRIPTORS } from '../motion/hover.js'
+import { LOOP_PRESETS } from '../motion/loops.js'
+import { GLASS_PRESET } from '../motion/materials.js'
+import { METER_PRESET_DESCRIPTORS } from '../motion/meters.js'
+import { NAV_CSS_PRESET_DESCRIPTORS, NAV_JS_PRESET_DESCRIPTORS } from '../motion/navigation.js'
+import { WIPE_PRESETS } from '../motion/reveals.js'
+import { FLIP_PRESETS as ROTATION_FLIP_PRESETS, ROTATE_PRESETS } from '../motion/rotation.js'
+import { ZOOM_PRESETS, CHARACTER_PRESETS } from '../motion/scale.js'
+import { STATE_PRESET_DESCRIPTORS } from '../motion/states.js'
+import { ROTATE_STATIC_PRESET } from '../motion/transforms.js'
+import { MOTION_PATH_PRESETS } from '../path/motion-path.js'
+import { POINTER_PRESET_DESCRIPTORS, REVEAL_PRESET_DESCRIPTORS } from '../pointer/descriptors.js'
+import { SCROLL_PRESET_DESCRIPTORS } from '../scroll/tracks.js'
+import { COMPARE_PRESET_DESCRIPTORS } from '../showcase/compare.js'
+import { DEVICE_FRAME_PRESET_DESCRIPTORS, HOTSPOTS_PRESET_DESCRIPTORS, SCROLL_STORY_PRESET_DESCRIPTORS, SLOW_MO_PRESET_DESCRIPTORS, YOUTUBE_PRESET_DESCRIPTORS } from '../showcase/controls.js'
+import { LIGHTBOX_PRESET_DESCRIPTORS } from '../showcase/lightbox.js'
+import { SLIDESHOW_PRESET_DESCRIPTORS } from '../showcase/slides.js'
+import { SVG_DRAW_PRESET_DESCRIPTORS } from '../svg/draw.js'
+import { PATH_MORPH_PRESET_DESCRIPTORS } from '../svg/morph.js'
+import { TEXT_PATH_PRESET_DESCRIPTORS } from '../svg/text-path.js'
+import { PLAYBACK_PRESET_DESCRIPTORS } from '../text/playback.js'
+import { SPLIT_PRESET_DESCRIPTORS } from '../text/reveal.js'
+import { TEXT_PRESET_DESCRIPTORS } from '../text/tracks.js'
+import { CURTAIN_PRESET_DESCRIPTORS } from '../transitions/curtain.js'
+import { PAUSE_SCOPE_PRESET_DESCRIPTORS } from '../transitions/pause.js'
+import { SWITCHER_PRESET_DESCRIPTORS } from '../transitions/switcher.js'
+import { VIEW_TRANSITION_PRESET_DESCRIPTORS } from '../transitions/view.js'
+import { FORMS_TRACK_SETS } from '../forms/descriptors.js'
+import { THREE_D_TRACK_SETS } from '../geometry/three-d/scenes.js'
+import { AMBIENT_TRACK_SETS } from '../motion/ambient.js'
+import { BURST_TRACK_SETS } from '../motion/bursts.js'
+import { FEEDBACK_TRACK_SETS } from '../motion/feedback.js'
+import { BLUR_TRACK_SETS, MEDIA_FILTER_TRACK_SETS } from '../motion/filters.js'
+import { HOVER_COMPACT_TRACK_SETS, SPLIT_FLAP_TRACK_SETS, TRAIL_TRACK_SETS } from '../motion/hover.js'
+import { LOOP_TRACK_SETS } from '../motion/loops.js'
+import { MEDIA_TRACK_SETS } from '../motion/media.js'
+import { METER_TRACK_SETS } from '../motion/meters.js'
+import { NAV_TRACK_SETS } from '../motion/navigation.js'
+import { WIPE_TRACK_SETS } from '../motion/reveals.js'
+import { ROTATION_TRACK_SETS } from '../motion/rotation.js'
+import { SCALE_TRACK_SETS } from '../motion/scale.js'
+import { SCROLL_TRACK_SETS } from '../scroll/tracks.js'
+import { SVG_DRAW_TRACK_SETS } from '../svg/draw.js'
+import { PLAYBACK_TRACK_SETS } from '../text/playback.js'
+import { SPLIT_TRACK_SETS } from '../text/reveal.js'
+import { TEXT_TRACK_SETS } from '../text/tracks.js'
+import { REVEAL_TRACKS } from '../motion/entrances.js'
+import { CURTAIN_TRACKS } from '../transitions/curtain.js'
+import { WARP_TRACKS } from '../showcase/slides.js'
+import { VIEW_TRANSITION_TRACKS } from '../transitions/view.js'
+import type { TierCatalog } from './tier.js'
+
+/**
+ * The shared descriptors of the default tier, gathered from the family modules that own them.
+ *
+ * Several modules list the same descriptor (a family list and its members, a primitive that two
+ * families play), so each kind is collected into a `Set` first: one descriptor appears once however
+ * many lists carry it.
+ */
+const flat = <T>(...items: readonly (T | readonly T[])[]): readonly T[] => [...new Set(items.flat() as T[])]
+
+const primitives: readonly PrimitiveDescriptor[] = flat<PrimitiveDescriptor>(
+  FORMS_PRIMITIVE_DESCRIPTORS,
+  FLIP_FACE_DESCRIPTOR,
+  PAGE_REVEAL_DESCRIPTOR,
+  BAR_DESCRIPTOR,
+  CARD_TOGGLE_DESCRIPTOR,
+  SCENE_WIPE_DESCRIPTOR,
+  DRAGGABLE_DESCRIPTOR,
+  SWIPEABLE_DESCRIPTOR,
+  PRESSABLE_DESCRIPTOR,
+  MAGNETIC_DESCRIPTOR,
+  FLIP_CONTAINER_DESCRIPTOR,
+  FLIP_INDICATOR_DESCRIPTOR,
+  AUTO_HEIGHT_DESCRIPTOR,
+  AMBIENT_GRADIENT_DESCRIPTOR,
+  AMBIENT_GRADIENT_RING_DESCRIPTOR,
+  AMBIENT_PULSE_DESCRIPTOR,
+  BURST_PRIMITIVE_DESCRIPTORS,
+  DISCRETE_PRIMITIVE_DESCRIPTORS,
+  REVEAL_DESCRIPTOR,
+  FEEDBACK_PRIMITIVE_DESCRIPTORS,
+  BLUR_DESCRIPTOR,
+  REVEAL_BLUR_DESCRIPTOR,
+  MEDIA_FILTER_DESCRIPTOR,
+  MEDIA_BLUR_UP_DESCRIPTOR,
+  HOVER_DESCRIPTORS,
+  CONTINUOUS_BORDER_DESCRIPTOR,
+  AMBIENT_TINT_DESCRIPTOR,
+  AMBIENT_FLOAT_DESCRIPTOR,
+  AMBIENT_ORBIT_DESCRIPTOR,
+  GLASS_DESCRIPTOR,
+  MEDIA_MASK_DESCRIPTOR,
+  KEN_BURNS_DESCRIPTOR,
+  PARALLAX_FRAME_DESCRIPTOR,
+  LIGHTBOX_DESCRIPTOR,
+  STROKE_SWEEP_DESCRIPTOR,
+  METER_BAR_DESCRIPTOR,
+  METER_SEGMENTS_DESCRIPTOR,
+  METER_STARS_DESCRIPTOR,
+  NAV_CSS_PRIMITIVE_DESCRIPTORS,
+  NAV_JS_PRIMITIVE_DESCRIPTORS,
+  PRESS_DESCRIPTOR,
+  WIPE_DESCRIPTOR,
+  ROTATE_DESCRIPTOR,
+  ROLL_DESCRIPTOR,
+  FLIP_DESCRIPTOR,
+  SCALE_DESCRIPTOR,
+  SCALE_MOVE_DESCRIPTOR,
+  GROUP_DESCRIPTORS,
+  ROTATE_STATIC_DESCRIPTOR,
+  MOTION_PATH_DESCRIPTOR,
+  CURSOR_FOLLOW_DESCRIPTOR,
+  CURSOR_INVERT_DESCRIPTOR,
+  CURSOR_LABEL_DESCRIPTOR,
+  CURSOR_LAG_DESCRIPTOR,
+  CURSOR_TRAIL_DESCRIPTOR,
+  TILT_3D_DESCRIPTOR,
+  TILT_PARALLAX_DESCRIPTOR,
+  LABEL_SWAP_DESCRIPTOR,
+  HOVER_INTENT_DESCRIPTOR,
+  ANCHORED_PREVIEW_DESCRIPTOR,
+  SEARCH_EXPAND_DESCRIPTOR,
+  PARALLAX_DESCRIPTOR,
+  PARALLAX_SCALE_DESCRIPTOR,
+  PARALLAX_ROTATE_DESCRIPTOR,
+  SCROLL_FADE_DESCRIPTOR,
+  DESATURATE_DESCRIPTOR,
+  SKEW_DESCRIPTOR,
+  PROGRESS_DESCRIPTOR,
+  PROGRESS_STROKE_DESCRIPTOR,
+  PATH_DRAW_DESCRIPTOR,
+  SHAPE_FILL_DESCRIPTOR,
+  BAR_GROW_DESCRIPTOR,
+  LOGO_ASSEMBLE_DESCRIPTOR,
+  ICON_TOGGLE_DESCRIPTOR,
+  PATH_MORPH_DESCRIPTOR,
+  TEXT_PATH_DESCRIPTOR,
+  TYPEWRITER_DESCRIPTOR,
+  SCRAMBLE_TEXT_DESCRIPTOR,
+  WORD_CYCLER_DESCRIPTOR,
+  SPLIT_TEXT_DESCRIPTOR,
+  SPLIT_TEXT_MOTION_DESCRIPTOR,
+  TEXT_PRIMITIVE_DESCRIPTORS,
+  CURTAIN_DESCRIPTOR,
+  PAUSE_SCOPE_DESCRIPTOR,
+  SWITCHER_DESCRIPTOR,
+  VIEW_MORPH_DESCRIPTOR,
+  VIEW_SWAP_DESCRIPTOR
+)
+
+const presets: readonly PresetDescriptor[] = flat<PresetDescriptor>(
+  FORMS_PRESET_DESCRIPTORS,
+  RING_PRESET_DESCRIPTORS,
+  THREE_D_PRESET_DESCRIPTORS,
+  GESTURE_PRESETS,
+  MAGNETIC_PRESETS,
+  FLIP_PRESETS,
+  AMBIENT_PRESET_DESCRIPTORS,
+  BURST_PRESET_DESCRIPTORS,
+  DISCRETE_PRESET_DESCRIPTORS,
+  ENTRANCE_PRESET_DESCRIPTORS,
+  FADE_PRESETS,
+  SLIDE_PRESETS,
+  LOGICAL_PRESETS,
+  FADE_UP,
+  REVEAL_ONCE,
+  FEEDBACK_PRESET_DESCRIPTORS,
+  BLUR_PRESETS,
+  MEDIA_FILTER_PRESETS,
+  HOVER_PRESET_DESCRIPTORS,
+  LOOP_PRESETS,
+  GLASS_PRESET,
+  Object.values(MEDIA_TRACK_PRESETS),
+  METER_PRESET_DESCRIPTORS,
+  NAV_CSS_PRESET_DESCRIPTORS,
+  NAV_JS_PRESET_DESCRIPTORS,
+  WIPE_PRESETS,
+  ROTATION_FLIP_PRESETS,
+  ROTATE_PRESETS,
+  ZOOM_PRESETS,
+  CHARACTER_PRESETS,
+  STATE_PRESET_DESCRIPTORS,
+  ROTATE_STATIC_PRESET,
+  MOTION_PATH_PRESETS,
+  POINTER_PRESET_DESCRIPTORS,
+  REVEAL_PRESET_DESCRIPTORS,
+  SCROLL_PRESET_DESCRIPTORS,
+  COMPARE_PRESET_DESCRIPTORS,
+  DEVICE_FRAME_PRESET_DESCRIPTORS,
+  HOTSPOTS_PRESET_DESCRIPTORS,
+  SCROLL_STORY_PRESET_DESCRIPTORS,
+  SLOW_MO_PRESET_DESCRIPTORS,
+  YOUTUBE_PRESET_DESCRIPTORS,
+  LIGHTBOX_PRESET_DESCRIPTORS,
+  SLIDESHOW_PRESET_DESCRIPTORS,
+  SVG_DRAW_PRESET_DESCRIPTORS,
+  PATH_MORPH_PRESET_DESCRIPTORS,
+  TEXT_PATH_PRESET_DESCRIPTORS,
+  PLAYBACK_PRESET_DESCRIPTORS,
+  SPLIT_PRESET_DESCRIPTORS,
+  TEXT_PRESET_DESCRIPTORS,
+  CURTAIN_PRESET_DESCRIPTORS,
+  PAUSE_SCOPE_PRESET_DESCRIPTORS,
+  SWITCHER_PRESET_DESCRIPTORS,
+  VIEW_TRANSITION_PRESET_DESCRIPTORS
+)
+
+const trackSets = [
+  FORMS_TRACK_SETS,
+  THREE_D_TRACK_SETS,
+  AMBIENT_TRACK_SETS,
+  BURST_TRACK_SETS,
+  FEEDBACK_TRACK_SETS,
+  BLUR_TRACK_SETS,
+  MEDIA_FILTER_TRACK_SETS,
+  HOVER_COMPACT_TRACK_SETS,
+  SPLIT_FLAP_TRACK_SETS,
+  TRAIL_TRACK_SETS,
+  LOOP_TRACK_SETS,
+  MEDIA_TRACK_SETS,
+  METER_TRACK_SETS,
+  NAV_TRACK_SETS,
+  WIPE_TRACK_SETS,
+  ROTATION_TRACK_SETS,
+  SCALE_TRACK_SETS,
+  SCROLL_TRACK_SETS,
+  SVG_DRAW_TRACK_SETS,
+  PLAYBACK_TRACK_SETS,
+  SPLIT_TRACK_SETS,
+  TEXT_TRACK_SETS
+].flat()
+
+const tracks: readonly TrackDescriptor[] = flat<TrackDescriptor>(
+  ...trackSets.map(({ tracks: own }) => own),
+  REVEAL_TRACKS,
+  CURTAIN_TRACKS,
+  WARP_TRACKS,
+  VIEW_TRANSITION_TRACKS
+)
+
+export const DEFAULT_TIER_CATALOG: TierCatalog = { primitives, presets, tracks }
