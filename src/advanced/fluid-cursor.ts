@@ -6,6 +6,7 @@
 import type { EffectInstance, EffectParams, PrepareContext, Preset, Primitive } from '../core/types.js'
 import type { Registry } from '../core/registry.js'
 import type { Animator } from '../core/animator.js'
+import { createFluidDrop, type FluidDrop, stepFluidDrop } from '../shared/simulation/fluid.js'
 import {
   type AdvancedEnv,
   type WindowLike,
@@ -22,16 +23,7 @@ import {
 
 export { clamp }
 
-export interface FluidDrop {
-  x: number
-  y: number
-  vx: number
-  vy: number
-  size: number
-  alpha: number
-  color: string
-  viscosity?: number
-}
+export { type FluidDrop, stepFluidDrop }
 
 export interface FluidTrailOptions {
   size?: number
@@ -42,15 +34,6 @@ export interface FluidTrailOptions {
 export interface FluidClient {
   options: FluidTrailOptions
   el?: Element
-}
-
-export function stepFluidDrop(drop: FluidDrop, friction: number): boolean {
-  drop.x += drop.vx
-  drop.y += drop.vy
-  drop.vx *= friction
-  drop.vy *= friction
-  drop.alpha *= 0.94
-  return drop.alpha < 0.02
 }
 
 /**
@@ -297,16 +280,13 @@ export class FluidTrail {
   spawnDrop(x: number, y: number, vx: number, vy: number, customOpts?: FluidTrailOptions): void {
     const activeOpts = customOpts ?? (this.activeClients.size === 0 ? this.options : this.getOptionsAt(x, y))
     if (!activeOpts) return
-    this.drops.push({
-      x,
-      y,
-      vx,
-      vy,
-      size: activeOpts.size ?? this.options.size ?? 28,
-      alpha: 0.8,
-      color: activeOpts.color ?? this.options.color ?? '#e4f222',
-      viscosity: activeOpts.viscosity ?? this.options.viscosity ?? 0.88,
-    })
+    this.drops.push(
+      createFluidDrop(x, y, vx, vy, {
+        size: activeOpts.size ?? this.options.size ?? 28,
+        color: activeOpts.color ?? this.options.color ?? '#e4f222',
+        viscosity: activeOpts.viscosity ?? this.options.viscosity ?? 0.88,
+      }),
+    )
   }
 
   startLoop(): void {
