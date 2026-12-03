@@ -6,9 +6,21 @@ import { continuousSetup, deferPrepare } from '../../core/instances.js'
 import type { SetupResult } from '../../core/instances.js'
 import type { Registry } from '../../core/registry.js'
 import { MEDIA_BLUR_UP_DESCRIPTOR, MEDIA_FILTER_DESCRIPTOR, MEDIA_FILTER_PRESETS } from '../../shared/motion/filters.js'
+import {
+  KEN_BURNS_DESCRIPTOR,
+  LIGHTBOX_DESCRIPTOR,
+  MASK_EDGE_IMAGE,
+  MASK_EDGE_SIZE,
+  MASK_LEFT_PARAMETERS,
+  MEDIA_MASK_DESCRIPTOR,
+  MEDIA_TRACK_PRESETS,
+  PARALLAX_FRAME_DESCRIPTOR,
+  overscanLength,
+  overscanScale,
+} from '../../shared/motion/media.js'
 import { WIPE_DESCRIPTOR, WIPE_PRESETS } from '../../shared/motion/reveals.js'
 import { presetFromDescriptor, primitiveFromDescriptor } from './descriptor-bindings.js'
-import { cssPrimitive, TIMELINE_AGNOSTIC, TRIGGER_DELAY_PARAM, withTimingContract } from './shared.js'
+import { TIMELINE_AGNOSTIC, TRIGGER_DELAY_PARAM, withTimingContract } from './shared.js'
 import {
   FOCAL_POINT_NAMES,
   focalPosition,
@@ -38,11 +50,6 @@ import { LINE_BOIL_PRIMITIVE } from './line-boil.js'
  * file as orchestration only.
  */
 
-const geometry = {
-  distance: { type: 'length', default: '24px', cssProperty: '--kui-distance' },
-  scale: { type: 'number', default: '1.12', cssProperty: '--kui-to-scale' },
-} as const
-
 function prepareParallaxOverscan(el: Element, params: EffectParams, ctx: PrepareContext) {
   const instance = { ...inertInstance(), setupOnly: true as const }
   const parent = el.parentElement
@@ -57,10 +64,7 @@ function prepareParallaxOverscan(el: Element, params: EffectParams, ctx: Prepare
     const height = img.offsetHeight
     if (!height) return
     const distance = ctx.win.getComputedStyle(img).getPropertyValue('--kui-distance').trim() || params.text('distance')
-    const length = distance.replace(/(^|[\s(,*/])([+-]?(?:\d+(?:\.\d+)?|\.\d+))%/g,
-      (_, prefix: string, percent: string) => `${prefix}${Number(percent) * height / 100}px`)
-    const slack = `max(${length}, calc(-1 * (${length})))`
-    ctx.style.set('scale', length === '0' ? 'none' : `calc(1 + 2 * tan(atan2(${slack}, ${height}px)))`)
+    ctx.style.set('scale', overscanScale(overscanLength(distance, height), height))
   }
   sync()
   const watch = watchElementSize(ctx.win, sync)
@@ -83,28 +87,25 @@ export const MEDIA_CSS_PRIMITIVES: Primitive[] = [
     },
   },
   {
-    ...cssPrimitive('media-mask', ['mask'], { perfClass: 'paint', parameters: {
-      direction: { type: 'keyword', default: 'right', keywords: ['right', 'left'], cssProperty: '--kui-mask-direction' },
-      edges: { type: 'length', default: '24px', cssProperty: '--kui-edge-width' },
-    }, timelines: ['time', 'view', 'scroll'] }),
+    ...primitiveFromDescriptor(MEDIA_MASK_DESCRIPTOR),
     variantFor(spec): EffectVariant {
       if (spec.params.edges !== undefined) {
-        const image = 'linear-gradient(90deg, transparent, #000 var(--kui-edge-start), #000 calc(100% - var(--kui-edge-end)), transparent)'
+        const image = MASK_EDGE_IMAGE
         return {
           keyframes: ['kui-scroll-edges'],
-          params: { ...spec.params, 'edge-image': image, 'edge-size': '100% 100%' },
+          params: { ...spec.params, 'edge-image': image, 'edge-size': MASK_EDGE_SIZE },
           schema: {
             'edge-image': { type: 'keyword', default: image, keywords: [image], cssProperty: '--kui-edge-image' },
-            'edge-size': { type: 'keyword', default: '100% 100%', keywords: ['100% 100%'], cssProperty: '--kui-edge-size' },
+            'edge-size': { type: 'keyword', default: MASK_EDGE_SIZE, keywords: [MASK_EDGE_SIZE], cssProperty: '--kui-edge-size' },
           },
         }
       }
       if (spec.params.direction !== 'left') return {}
-      return { params: { ...spec.params, 'mask-from': '0%', 'mask-to': '100%', 'mask-angle': '270deg' }, schema: {
-        'mask-from': { type: 'percentage', default: '0%', cssProperty: '--kui-mask-from' },
-        'mask-to': { type: 'percentage', default: '100%', cssProperty: '--kui-mask-to' },
-        'mask-angle': { type: 'angle', default: '270deg', cssProperty: '--kui-mask-angle' },
-      } }
+      const { 'mask-from': from, 'mask-to': to, 'mask-angle': angle } = MASK_LEFT_PARAMETERS
+      return {
+        params: { ...spec.params, 'mask-from': from.default, 'mask-to': to.default, 'mask-angle': angle.default },
+        schema: MASK_LEFT_PARAMETERS,
+      }
     },
   },
   // Not `reducedMotion: 'disable'` — that policy means "no finite duration would make sense,
@@ -118,9 +119,7 @@ export const MEDIA_CSS_PRIMITIVES: Primitive[] = [
   // there. `'disable'` here previously looked like the same missing-`--kui-fx-*-iterations` bug as
   // `marquee`/`gradient-shimmer`, but the actual defect was this policy — the default `'shorten'`
   // is correct, so no `--kui-fx-ken-burns-iterations` is needed at all.
-  cssPrimitive('media-ken-burns', [CHANNEL.translate, CHANNEL.scale], {
-    parameters: geometry,
-  }),
+  primitiveFromDescriptor(KEN_BURNS_DESCRIPTOR),
   { ...primitiveFromDescriptor(MEDIA_FILTER_DESCRIPTOR), defaultActivation: 'hover' },
   // `distance` only (`shared/motion/filters.ts`): `kui-blur-up` never reads `--kui-to-scale`.
   primitiveFromDescriptor(MEDIA_BLUR_UP_DESCRIPTOR),
@@ -142,28 +141,21 @@ export const MEDIA_CSS_PRIMITIVES: Primitive[] = [
   // timeline resolves to the `'native-timeline'` gate before activation is even consulted.
   // The keyframes translate by `distance`. Setup owns scale for overscan on eligible images.
   {
-    ...cssPrimitive('media-parallax-frame', [CHANNEL.translate, CHANNEL.scale], {
-      parameters: { distance: geometry.distance },
-      timelines: ['view', 'scroll'],
-      activations: ['manual'],
-      reducedMotion: 'disable',
-    }),
+    ...primitiveFromDescriptor(PARALLAX_FRAME_DESCRIPTOR),
     variantFor: () => ({ prepare: prepareParallaxOverscan }),
   },
   // `kui-lightbox-open` reads `--kui-from-scale` to grow from the authored scale to 1.
-  cssPrimitive('media-lightbox', [CHANNEL.opacity, CHANNEL.scale], {
-    parameters: { scale: { type: 'number', default: '0.92', cssProperty: '--kui-from-scale' } },
-  }),
+  primitiveFromDescriptor(LIGHTBOX_DESCRIPTOR),
 ]
 
 export const MEDIA_CSS_PRESETS: Preset[] = [
   ...WIPE_PRESETS.map(presetFromDescriptor),
-  { name: 'wipe-circle', primitive: 'media-wipe', keyframes: 'kui-wipe-circle', cloak: true },
-  { name: 'wipe-diagonal', primitive: 'media-wipe', keyframes: 'kui-wipe-diagonal', cloak: true },
-  { name: 'mask-reveal', primitive: 'media-mask', keyframes: 'kui-mask-reveal', cloak: true },
-  { name: 'curtain-reveal', primitive: 'media-wipe', keyframes: 'kui-curtain-reveal', cloak: true },
-  { name: 'ken-burns', primitive: 'media-ken-burns', keyframes: 'kui-ken-burns' },
-  { name: 'ken-burns-out', primitive: 'media-ken-burns', keyframes: 'kui-ken-burns-out' },
+  presetFromDescriptor(MEDIA_TRACK_PRESETS['wipe-circle']),
+  presetFromDescriptor(MEDIA_TRACK_PRESETS['wipe-diagonal']),
+  presetFromDescriptor(MEDIA_TRACK_PRESETS['mask-reveal']),
+  presetFromDescriptor(MEDIA_TRACK_PRESETS['curtain-reveal']),
+  presetFromDescriptor(MEDIA_TRACK_PRESETS['ken-burns']),
+  presetFromDescriptor(MEDIA_TRACK_PRESETS['ken-burns-out']),
   presetFromDescriptor(MEDIA_FILTER_PRESETS[0]!),
   /*
    * The three `media-filter` hovers below are deliberately **unphased**, and the reason is worth
@@ -208,11 +200,7 @@ export const MEDIA_CSS_PRESETS: Preset[] = [
    * the four phases, and should keep conflicting with any other primitive that claims the same
    * channel unconditionally, which is what "permanent" means here.
    */
-  {
-    name: 'image-parallax-frame',
-    primitive: 'media-parallax-frame',
-    keyframes: 'kui-image-parallax-frame',
-  },
+  presetFromDescriptor(MEDIA_TRACK_PRESETS['image-parallax-frame']),
   // `ken-burns`/`ken-burns-out`/`before-after-wipe`/`lightbox-open` are NOT touched here even though
   // they look like the three hovers above at a glance. All four close their keyframe block with an
   // explicit `to` (`kui-ken-burns`, `kui-ken-burns-out`, `kui-before-after-wipe`, `kui-lightbox-open`
@@ -222,8 +210,8 @@ export const MEDIA_CSS_PRESETS: Preset[] = [
   // are not yet in `test/composition-phase.test.ts`'s `excluded` list. That is a fact about a file
   // this task does not own; left for whoever does. `before-after-wipe` has since become `cloak: true`
   // itself (it starts from a collapsed clip, like the `wipe-*` above).
-  { name: 'before-after-wipe', primitive: 'media-wipe', keyframes: 'kui-before-after-wipe', cloak: true },
-  { name: 'lightbox-open', primitive: 'media-lightbox', keyframes: 'kui-lightbox-open' },
+  presetFromDescriptor(MEDIA_TRACK_PRESETS['before-after-wipe']),
+  presetFromDescriptor(MEDIA_TRACK_PRESETS['lightbox-open']),
 ]
 
 // --- JS-tier: slat-assemble ---

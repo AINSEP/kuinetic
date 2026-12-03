@@ -316,6 +316,15 @@ describe('generated keyframe targets', () => {
       'kui-duotone-hover',
       'kui-grayscale-hover',
       'kui-saturate-hover',
+      'kui-wipe-circle',
+      'kui-wipe-diagonal',
+      'kui-curtain-reveal',
+      'kui-before-after-wipe',
+      'kui-mask-reveal',
+      'kui-ken-burns',
+      'kui-ken-burns-out',
+      'kui-image-parallax-frame',
+      'kui-lightbox-open',
     ])
     for (const { file, blocks } of targets) {
       const css = read(file)

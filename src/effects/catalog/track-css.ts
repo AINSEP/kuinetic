@@ -4,6 +4,7 @@ import { BLUR_TRACK_SETS, MEDIA_FILTER_TRACK_SETS } from '../../shared/motion/fi
 import { AMBIENT_TRACK_SETS } from '../../shared/motion/ambient.js'
 import { LOOP_TRACK_SETS } from '../../shared/motion/loops.js'
 import { REVEAL_TRACKS, REVEAL_DESCRIPTOR } from '../../shared/motion/entrances.js'
+import { MEDIA_TRACK_SETS } from '../../shared/motion/media.js'
 import { WIPE_TRACK_SETS } from '../../shared/motion/reveals.js'
 import { ROTATION_TRACK_SETS } from '../../shared/motion/rotation.js'
 import { SCALE_TRACK_SETS } from '../../shared/motion/scale.js'
@@ -34,7 +35,12 @@ function gateProperty(cssProperty: string): string {
 
 function valueCss(value: TrackValue, parameters: ParameterSchema): string {
   if ('literal' in value) return value.literal
+  if ('list' in value) return value.list.map((item) => valueCss(item, parameters)).join(' ')
   if ('fn' in value) return `${value.fn}(${valueCss(value.arg, parameters)})`
+  return parameterCss(value, parameters)
+}
+
+function parameterCss(value: Extract<TrackValue, { param: string }>, parameters: ParameterSchema): string {
   const spec = parameters[value.param]
   if (!spec) throw new Error(`track reads unknown parameter "${value.param}"`)
   const read = `var(${spec.cssProperty}, ${value.fallback ?? spec.default})`
@@ -101,7 +107,16 @@ export function trackKeyframesCompactCss(track: TrackDescriptor, parameters: Par
 }
 
 /** Tracks `media.css` writes in the compact multi-line shape; every other media track is one line. */
-const COMPACT_MEDIA_TRACKS: ReadonlySet<string> = new Set(['kui-blur-up', 'kui-duotone-hover'])
+const COMPACT_MEDIA_TRACKS: ReadonlySet<string> = new Set([
+  'kui-blur-up',
+  'kui-duotone-hover',
+  'kui-wipe-diagonal',
+  'kui-mask-reveal',
+  'kui-ken-burns',
+  'kui-ken-burns-out',
+  'kui-image-parallax-frame',
+  'kui-lightbox-open',
+])
 
 const renderMediaTrack: typeof trackKeyframesCss = (track, parameters) =>
   (COMPACT_MEDIA_TRACKS.has(track.id) ? trackKeyframesCompactCss : trackKeyframesInlineCss)(track, parameters)
@@ -139,7 +154,7 @@ export function generatedKeyframeTargets(): Array<{ file: string; blocks: Record
   return [
     { file: 'src/css/entrance.css', blocks: generatedKeyframeBlocks() },
     { file: 'src/css/ambient.css', blocks: blocksOf([...LOOP_TRACK_SETS, ...AMBIENT_TRACK_SETS], trackKeyframesCss) },
-    { file: 'src/css/media.css', blocks: blocksOf([...WIPE_TRACK_SETS, ...MEDIA_FILTER_TRACK_SETS], renderMediaTrack) },
+    { file: 'src/css/media.css', blocks: blocksOf([...WIPE_TRACK_SETS, ...MEDIA_FILTER_TRACK_SETS, ...MEDIA_TRACK_SETS], renderMediaTrack) },
     { file: 'src/css/tween.css', blocks: generatedTweenBlocks() },
   ]
 }

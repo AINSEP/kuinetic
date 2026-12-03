@@ -33,6 +33,8 @@ export type TrackValue =
    * transform order (`perspective(...)` must come before the rotation it gives depth to).
    */
   | { readonly fn: string; readonly arg: TrackValue }
+  /** Several values written as one space-separated argument (`inset(0 <start>)`). */
+  | { readonly list: readonly TrackValue[] }
   | {
       readonly param: string
       /**
