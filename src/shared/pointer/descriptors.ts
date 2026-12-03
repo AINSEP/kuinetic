@@ -105,3 +105,117 @@ export const POINTER_PRESET_DESCRIPTORS: readonly PresetDescriptor[] = [
   { name: 'cursor-spotlight', primitive: 'cursor-spotlight' },
   { name: 'cursor-invert', primitive: 'cursor-invert', params: { stiffness: '260', damping: '26' } },
 ]
+
+/** Facts the four reveal families share: a time-driven, load-activated state that only shortens. */
+const REVEAL_SHARED = {
+  timelines: ['time'],
+  activations: ['load'],
+  reducedMotion: 'shorten',
+} as const
+
+export const LABEL_SWAP_PARAMETERS = {
+  stagger: { type: 'time', default: '0ms', cssProperty: '--kui-label-stagger' },
+  duration: { type: 'time', default: '320ms', cssProperty: '--kui-duration' },
+  delay: { type: 'time', default: '0ms', cssProperty: '--kui-delay' },
+  ease: { type: 'easing', default: 'ease-out', cssProperty: '--kui-ease' },
+  distance: { type: 'length|percentage', default: '100%', cssProperty: '--kui-label-swap-distance' },
+} as const satisfies ParameterSchema
+
+export const HOVER_INTENT_PARAMETERS = {
+  duration: { type: 'time', default: '160ms', cssProperty: '--kui-duration' },
+  delay: { type: 'time', default: '1000ms', cssProperty: '--kui-delay' },
+  ease: { type: 'easing', default: 'ease-out', cssProperty: '--kui-ease' },
+  distance: { type: 'length', default: '4px', cssProperty: '--kui-hover-intent-distance' },
+  color: { type: 'color', default: '#f4f4f0', cssProperty: '--kui-hover-intent-color' },
+  'bg-color': { type: 'color', default: '#111111', cssProperty: '--kui-hover-intent-bg-color' },
+  radius: { type: 'length', default: '12px', cssProperty: '--kui-hover-intent-radius' },
+  place: {
+    type: 'keyword',
+    default: 'top',
+    keywords: ['top', 'bottom', 'auto'],
+    cssProperty: '--kui-hover-intent-place',
+  },
+  tease: { type: 'time', default: '0ms', cssProperty: '--kui-hover-intent-tease' },
+  target: { type: 'text', default: '', cssProperty: '--kui-target' },
+} as const satisfies ParameterSchema
+
+export const ANCHORED_PREVIEW_PARAMETERS = {
+  duration: { type: 'time', default: '220ms', cssProperty: '--kui-duration' },
+  delay: { type: 'time', default: '0ms', cssProperty: '--kui-delay' },
+  ease: { type: 'easing', default: 'ease-out', cssProperty: '--kui-ease' },
+  distance: { type: 'length', default: '10px', cssProperty: '--kui-anchored-preview-distance' },
+  gap: { type: 'length', default: '10px', cssProperty: '--kui-anchored-preview-gap' },
+  scale: {
+    type: 'number',
+    default: '0.85',
+    cssProperty: '--kui-anchored-preview-scale',
+    finite: true,
+    minimum: 0,
+    maximum: 1,
+  },
+  color: { type: 'color', default: 'currentcolor', cssProperty: '--kui-anchored-preview-color' },
+  'bg-color': { type: 'color', default: 'transparent', cssProperty: '--kui-anchored-preview-bg-color' },
+  radius: { type: 'length', default: '0px', cssProperty: '--kui-anchored-preview-radius' },
+  place: {
+    type: 'keyword',
+    default: 'top',
+    keywords: ['top', 'bottom', 'left', 'right', 'auto'],
+    cssProperty: '--kui-anchored-preview-place',
+  },
+  tease: { type: 'time', default: '0ms', cssProperty: '--kui-anchored-preview-tease' },
+  target: { type: 'text', default: '', cssProperty: '--kui-target' },
+} as const satisfies ParameterSchema
+
+export const SEARCH_EXPAND_PARAMETERS = {
+  duration: { type: 'time', default: '260ms', cssProperty: '--kui-duration' },
+  delay: { type: 'time', default: '0ms', cssProperty: '--kui-delay' },
+  ease: { type: 'easing', default: 'ease-out', cssProperty: '--kui-ease' },
+  collapsed: { type: 'length|percentage', default: '2.5em', cssProperty: '--kui-search-expand-collapsed' },
+  width: { type: 'length|percentage', default: '240px', cssProperty: '--kui-search-expand-width' },
+} as const satisfies ParameterSchema
+
+export const LABEL_SWAP_DESCRIPTOR: PrimitiveDescriptor = {
+  id: 'label-swap',
+  channels: ['discrete', 'label-swap'],
+  parameters: LABEL_SWAP_PARAMETERS,
+  perfClass: 'compositor',
+  ...REVEAL_SHARED,
+}
+
+export const HOVER_INTENT_DESCRIPTOR: PrimitiveDescriptor = {
+  id: 'hover-intent',
+  channels: ['hint'],
+  parameters: HOVER_INTENT_PARAMETERS,
+  perfClass: 'compositor',
+  ...REVEAL_SHARED,
+}
+
+export const ANCHORED_PREVIEW_DESCRIPTOR: PrimitiveDescriptor = {
+  id: 'anchored-preview',
+  channels: ['preview'],
+  parameters: ANCHORED_PREVIEW_PARAMETERS,
+  perfClass: 'compositor',
+  ...REVEAL_SHARED,
+}
+
+/** `inline-size` transitions trigger reflow every frame, so this one is classified `layout`. */
+export const SEARCH_EXPAND_DESCRIPTOR: PrimitiveDescriptor = {
+  id: 'search-expand',
+  channels: ['expand', 'discrete', 'search-field'],
+  parameters: SEARCH_EXPAND_PARAMETERS,
+  perfClass: 'layout',
+  ...REVEAL_SHARED,
+}
+
+/** The nine reveal names, in catalog order. `phase: 'state'` is declared where no transition implies it. */
+export const REVEAL_PRESET_DESCRIPTORS: readonly PresetDescriptor[] = [
+  { name: 'masked-label-swap', phase: 'state', primitive: 'label-swap' },
+  { name: 'masked-label-swap-x', phase: 'state', primitive: 'label-swap' },
+  { name: 'masked-label-swap-diagonal', phase: 'state', primitive: 'label-swap' },
+  { name: 'hover-intent', phase: 'state', primitive: 'hover-intent' },
+  { name: 'anchored-preview', phase: 'state', primitive: 'anchored-preview' },
+  { name: 'anchored-preview-bottom', phase: 'state', primitive: 'anchored-preview', params: { place: 'bottom' } },
+  { name: 'anchored-preview-left', phase: 'state', primitive: 'anchored-preview', params: { place: 'left' } },
+  { name: 'anchored-preview-right', phase: 'state', primitive: 'anchored-preview', params: { place: 'right' } },
+  { name: 'search-expand', primitive: 'search-expand' },
+]

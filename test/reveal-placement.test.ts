@@ -11,7 +11,7 @@ import type { PrepareContext } from '../src/core/effect-context.js'
 import type { EffectInstance } from '../src/core/types.js'
 import { stripComments } from './support/css-scan.js'
 import { registerInteraction } from '../src/effects/catalog/interaction.js'
-import { chooseSide, shiftWithin } from '../src/effects/catalog/interaction-reveal.js'
+import { chooseSide, shiftWithin } from '../src/shared/pointer/reveal.js'
 
 /**
  * The tooltip knobs on `hover-intent` and `anchored-preview`: `color`, `bg-color`, `radius` and
