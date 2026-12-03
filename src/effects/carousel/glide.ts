@@ -1,6 +1,11 @@
 import type { Cleanup } from '../../core/types.js'
 import { timeScaleOf } from '../../core/time-scale.js'
+import {
+  asTransform, cameraOf, compose, IDENTITY, lengths, matrixOf, samePlace, scaleOf, translation,
+} from '../../shared/carousel/geometry.js'
+import type { Camera, Matrix } from '../../shared/carousel/geometry.js'
 import { ROW_COPY_ATTR } from './row-copies.js'
+
 
 /**
  * Changing a live deck's effect: the cards glide from where they are to where the new shape wants them.
@@ -51,56 +56,10 @@ import { ROW_COPY_ATTR } from './row-copies.js'
  * as a slide, so no deck picks one up.
  */
 
+export { matrixOf }
+
 /** Attribute on the host, from the start of the install until the last card lands. */
 export const GLIDE_ATTR = 'data-kui-deck-glide'
-
-/** A 4x4 matrix in column order, as `matrix3d()` spells it. */
-type Matrix = readonly number[]
-
-const IDENTITY: Matrix = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]
-
-function multiply(a: Matrix, b: Matrix): Matrix {
-  return Array.from({ length: 16 }, (_, i) => {
-    const column = i >> 2
-    const row = i & 3
-    return a[row]! * b[column * 4]! + a[row + 4]! * b[column * 4 + 1]! +
-      a[row + 8]! * b[column * 4 + 2]! + a[row + 12]! * b[column * 4 + 3]!
-  })
-}
-
-const compose = (...matrices: Matrix[]): Matrix => matrices.reduce(multiply, IDENTITY)
-
-const translation = (x: number, y: number, z = 0): Matrix => [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, y, z, 1]
-
-const scaling = (x: number, y: number): Matrix => [x, 0, 0, 0, 0, y, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]
-
-/** `perspective(d)`. Its inverse is `lens(-d)`. */
-const lens = (distance: number): Matrix => [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, -1 / distance, 0, 0, 0, 1]
-
-/**
- * A computed `transform` as a matrix: the browser only ever resolves one to these three spellings.
- *
- * @complexity O(1) time and space.
- */
-export function matrixOf(value: string): Matrix {
-  const numbers = value.slice(value.indexOf('(') + 1, -1).split(',').map(Number)
-  if (value.startsWith('matrix3d(')) return numbers
-  if (!value.startsWith('matrix(')) return IDENTITY
-  const [a, b, c, d, e, f] = numbers as [number, number, number, number, number, number]
-  return [a, b, 0, 0, c, d, 0, 0, 0, 0, 1, 0, e, f, 0, 1]
-}
-
-/** Computed `<x> <y> [<z>]` lengths or numbers, with anything missing as 0. */
-function lengths(value: string): [number, number, number] {
-  const [x, y, z] = value.split(' ').map(parseFloat)
-  return [x || 0, y || 0, z || 0]
-}
-
-/** Computed `scale`: `none`, one number, or per-axis numbers. */
-function scaleOf(value: string): [number, number] {
-  const [x, y] = value.split(' ').map(Number)
-  return x ? [x, y ?? x] : [1, 1]
-}
 
 /**
  * An element's layout position in page coordinates, with every transform ignored.
@@ -117,33 +76,22 @@ function layoutOf(node: HTMLElement): [number, number] {
   return [x, y]
 }
 
-/** What the host applies around its cards, and the undoing of it. */
-interface Camera { forward: Matrix; inverse: Matrix }
-
 /**
- * The host's `scale` (`shape:helix` and `shape:sphere` fit themselves with it) and `perspective`.
- *
- * Both inverted analytically rather than by a general matrix inverse: each factor has an exact one.
+ * The host's camera, measured: its `scale` (`shape:helix` and `shape:sphere` fit themselves with it)
+ * and `perspective`.
  *
  * @complexity O(d) time in the host's offset ancestors; one style read.
  */
-function cameraOf(host: HTMLElement, win: Window): Camera {
+function measureCamera(host: HTMLElement, win: Window): Camera {
   const style = win.getComputedStyle(host)
   const [left, top] = layoutOf(host)
   const [pivotX, pivotY] = lengths(style.getPropertyValue('transform-origin'))
   const [originX, originY] = lengths(style.getPropertyValue('perspective-origin'))
   const [scaleX, scaleY] = scaleOf(style.getPropertyValue('scale'))
-  const distance = parseFloat(style.getPropertyValue('perspective'))
-  const toPivot = translation(left + pivotX, top + pivotY)
-  const fromPivot = translation(-left - pivotX, -top - pivotY)
-  const toOrigin = translation(left + originX, top + originY)
-  const fromOrigin = translation(-left - originX, -top - originY)
-  return {
-    forward: compose(toPivot, scaling(scaleX, scaleY), fromPivot,
-      toOrigin, distance > 0 ? lens(distance) : IDENTITY, fromOrigin),
-    inverse: compose(toOrigin, distance > 0 ? lens(-distance) : IDENTITY, fromOrigin,
-      toPivot, scaling(1 / scaleX, 1 / scaleY), fromPivot),
-  }
+  return cameraOf({
+    left, top, pivotX, pivotY, originX, originY, scaleX, scaleY,
+    distance: parseFloat(style.getPropertyValue('perspective')),
+  })
 }
 
 /** Where a card's transform origin sits in page coordinates. */
@@ -191,17 +139,10 @@ function poseOf(node: HTMLElement, camera: Camera, clip: DOMRect | undefined, wi
   }
 }
 
-/** Sub-pixel and rounding differences are not a move, and animating them costs a compositor layer. */
-function samePlace(a: Matrix, b: Matrix): boolean {
-  return a.every((value, i) => Math.abs(value - b[i]!) < (i >= 12 && i < 15 ? 0.5 : 0.001))
-}
-
 /** Returned rather than discarded so the read is a value, the same shape as `commitStyle` in `deck.ts`. */
 function commitStyle(node: Element, win: Window): string {
   return win.getComputedStyle(node).getPropertyValue('transform')
 }
-
-const asTransform = (matrix: Matrix): string => `matrix3d(${matrix.join(',')})`
 
 interface Recording {
   poses: Map<Element, Pose>
@@ -226,7 +167,7 @@ const recordings = new WeakMap<Element, Recording>()
  */
 export function recordDeckPoses(host: HTMLElement, nodes: readonly Element[], win: Window): void {
   if (typeof host.animate !== 'function') return
-  const camera = cameraOf(host, win)
+  const camera = measureCamera(host, win)
   const clips = /clip|hidden|auto|scroll/.test(win.getComputedStyle(host).getPropertyValue('overflow-x'))
   const clip = clips ? host.getBoundingClientRect() : undefined
   const recording: Recording = { poses: new Map(), copies: new Map(), clipped: clips }
@@ -435,7 +376,7 @@ export function claimDeckArrival(host: HTMLElement): DeckArrival | undefined {
     // Commits the new transforms while the transition is held off, so that none can start one once
     // it is released. Needed even with no glide to play.
     for (const node of nodes) commitStyle(node, win)
-    const camera = cameraOf(host, win)
+    const camera = measureCamera(host, win)
     const running = timing.reducedMotion
       ? []
       : startGlide(sceneOf(host, camera, timing, win), recording, nodes, timing.durationMs)

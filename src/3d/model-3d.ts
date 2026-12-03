@@ -32,7 +32,10 @@ import { createStyleLedger } from '../core/owned-styles.js'
 import { queryScoped, resolveTarget } from '../core/target.js'
 import type { Registry } from '../core/registry.js'
 import type { Animator } from '../core/animator.js'
-import { clamp, degreesOf } from './angles.js'
+import {
+  MODEL_AXES, MODEL_LIGHT_RIGS, resolveModelSettings,
+} from '../shared/geometry/three-d/model.js'
+import type { LightRig, ModelAxis } from '../shared/geometry/three-d/model.js'
 import { warnClippingAncestor } from './flattening.js'
 import { detectWebGL } from './webgl.js'
 import { registerInto } from './register.js'
@@ -40,18 +43,10 @@ import { registerInto } from './register.js'
 /** The effect name, spelled once. It is the authoring contract — a rename breaks every page. */
 const EFFECT = 'model-3d'
 
-const AXES = ['x', 'y', 'z'] as const
-const LIGHT_RIGS = ['studio', 'key', 'rim', 'flat'] as const
+const AXES = MODEL_AXES
+const LIGHT_RIGS = MODEL_LIGHT_RIGS
 
-export type ModelAxis = (typeof AXES)[number]
-export type LightRig = (typeof LIGHT_RIGS)[number]
-
-/**
- * Past this the model is edge-on and the effect has silently become nothing, so the clamp is a
- * feature rather than a bounds check. Matches the carousel's own ±80deg (`src/css/carousel.css:77`)
- * — and, like the carousel, positive means the camera is **above, looking down**.
- */
-const MAX_TILT_DEG = 80
+export type { LightRig, ModelAxis }
 
 /**
  * Attribute stamped on the canvas this module inserts.
@@ -128,20 +123,6 @@ export interface ModelOptions {
 }
 
 /**
- * Read one authored keyword, falling back when it is not in the list.
- *
- * `readParams` has already rejected anything outside `keywords` and substituted the declared
- * default, so the fallback arm is reachable only through direct construction. It is still here
- * rather than a cast, because a cast would make an unchecked string a `ModelAxis` and the compiler
- * would stop asking.
- *
- * @complexity O(n) in the list's length — three or four entries.
- */
-function keywordOf<T extends string>(value: string, allowed: readonly T[], fallback: T): T {
-  return (allowed as readonly string[]).includes(value) ? (value as T) : fallback
-}
-
-/**
  * Which element the no-WebGL / reduced-motion path shows, and whether a poster survives beside it.
  *
  * `target:` wins over `poster:` when both resolve, and it is not a new rule — it is the call this
@@ -194,15 +175,17 @@ export function resolveModelOptions(
   params: EffectParams,
   ctx: PrepareContext,
 ): ModelOptions {
-  const src = params.text('src')
+  const settings = resolveModelSettings({
+    src: params.text('src'),
+    spin: params.text('spin'),
+    axis: params.text('axis'),
+    tilt: params.text('tilt'),
+    light: params.text('light'),
+  })
   return {
-    src,
-    spinDeg: degreesOf(params.text('spin'), 0),
-    axis: keywordOf(params.text('axis'), AXES, 'y'),
-    tiltDeg: clamp(degreesOf(params.text('tilt'), 0), -MAX_TILT_DEG, MAX_TILT_DEG),
-    light: keywordOf(params.text('light'), LIGHT_RIGS, 'studio'),
+    ...settings,
     ...resolveFallback(el, params, ctx),
-    render: Boolean(src) && !ctx.reducedMotion && detectWebGL(ctx.win),
+    render: Boolean(settings.src) && !ctx.reducedMotion && detectWebGL(ctx.win),
   }
 }
 
