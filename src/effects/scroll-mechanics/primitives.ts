@@ -10,6 +10,7 @@ import { createMeasureCache } from '../../core/scroll-scheduler.js'
 import { TIMELINE_AGNOSTIC, withTimingContract } from '../shared.js'
 import { createStepMarker } from '../step-marking.js'
 import { isPinHolding, normalizeStepCount, pinTop, stepIndexAt, trackTravelFor } from '../../shared/scroll/progress.js'
+import { frameIndexAt, frameSrc, mediaTimeAt, shouldSeek, srcFrameCount, targetFrameCount } from '../../shared/scroll/scrub.js'
 import { AUTOPLAY_PARAM, HOVER_PARAM, PAUSE_PARAM } from '../auto-motion.js'
 import { startSnapAutoplay } from './snap-autoplay.js'
 import { queryScoped, resolveTarget, SCOPE_PARAM, scopeParam } from '../../core/target.js'
@@ -546,12 +547,12 @@ function prepareTargetScrub(
    * `scroll-spy`'s own note calls out as pure waste. A list rendered after setup wants a re-run of
    * the effect, not a query on every scroll frame.
    */
-  const frames = Math.max(1, queryScoped(el, ctx, selector, scope).length)
+  const frames = targetFrameCount(queryScoped(el, ctx, selector, scope).length)
   let lastIndex: number | undefined
 
   const untrack = trackProgress(el, ctx, { distance: params.text('distance'), contentAnchor, stickyEl }, (progress) => {
     writeProgress(ctx, progress)
-    const index = Math.min(frames - 1, Math.floor(progress * frames))
+    const index = frameIndexAt(progress, frames)
     if (index === lastIndex) return
     lastIndex = index
     marker.mark(index)
@@ -575,7 +576,7 @@ function prepareSrcScrub(
   anchors: { contentAnchor?: Element; stickyEl?: Element },
 ): Cleanup {
   const { contentAnchor, stickyEl } = anchors
-  const frames = Math.max(1, Math.round(params.num('frames', 1)))
+  const frames = srcFrameCount(params.num('frames', 1))
   const pattern = mediaSrcPattern(params.text('src'), ctx)
   const media = el as HTMLMediaElement & HTMLImageElement
   let lastIndex = -1
@@ -585,7 +586,7 @@ function prepareSrcScrub(
 
   const untrack = trackProgress(el, ctx, { distance: params.text('distance'), contentAnchor, stickyEl }, (progress) => {
     writeProgress(ctx, progress)
-    const index = Math.min(frames - 1, Math.floor(progress * frames))
+    const index = frameIndexAt(progress, frames)
     if (!smooth && index === lastIndex) return
     lastIndex = index
     applyFrame(media, { index, frames, progress, pattern })
@@ -627,16 +628,15 @@ interface FrameWrite {
 function applyFrame(media: HTMLMediaElement & HTMLImageElement, write: FrameWrite): void {
   const { index, frames, progress, pattern } = write
   if (media.tagName === 'VIDEO') {
-    const duration = Number.isFinite(media.duration) ? media.duration : 0
-    const time = duration * progress
-    if (duration > 0 && media.currentTime !== time) media.currentTime = time
+    const time = mediaTimeAt(media.duration, progress)
+    if (shouldSeek(media.duration, time, media.currentTime)) media.currentTime = time
     return
   }
   // Only <img> is a safe `src` target for an author-supplied pattern. Anything else — an
   // <iframe> above all — navigates on `src` assignment, which a `javascript:` pattern would turn
   // into script execution the moment the first frame is written.
   if (media.tagName !== 'IMG') return
-  if (pattern) media.src = pattern.replace('{i}', String(index).padStart(String(frames).length, '0'))
+  if (pattern) media.src = frameSrc(pattern, index, frames)
 }
 
 /**
