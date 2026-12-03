@@ -4,6 +4,7 @@ import { continuousSetup, deferPrepare } from '../core/instances.js'
 import type { SetupResult } from '../core/instances.js'
 import { createAttributeLedger } from '../core/owned-styles.js'
 import { withTimingContract } from '../effects/shared.js'
+import { DEVICE_FRAME_KINDS, DEVICE_FRAME_PRESET_DESCRIPTORS } from '../shared/showcase/controls.js'
 import { widgetPrimitive } from './shared.js'
 
 /**
@@ -27,8 +28,6 @@ import { widgetPrimitive } from './shared.js'
  * That is also the whole reason this primitive is `renderer: 'javascript'` rather than
  * `'css-keyframes'`: there is no keyframe, and the stamp is the entire effect.
  */
-
-const DEVICE_FRAME_KINDS = ['browser', 'phone', 'tablet', 'laptop'] as const
 
 /**
  * `radius`'s unset sentinel — see `catalog/materials.ts`'s `UNSET` for the full argument. Each
@@ -99,6 +98,8 @@ export const DEVICE_FRAME_PRIMITIVE: Primitive = widgetPrimitive(
   ),
 )
 
-export const DEVICE_FRAME_PRESETS: Preset[] = [
-  { name: 'device-frame', primitive: 'device-frame', requiresOwnSubtree: true },
-]
+export const DEVICE_FRAME_PRESETS: Preset[] = DEVICE_FRAME_PRESET_DESCRIPTORS.map(({ name, primitive }) => ({
+  name,
+  primitive,
+  requiresOwnSubtree: true,
+}))

@@ -5,6 +5,7 @@ import type { SetupResult } from '../core/instances.js'
 import { createAttributeLedger, createStyleLedger } from '../core/owned-styles.js'
 import { queryScoped, resolveTarget, SCOPE_PARAM, scopeParam } from '../core/target.js'
 import { withTimingContract } from '../effects/shared.js'
+import { HOTSPOT_MARKERS, HOTSPOTS_PRESET_DESCRIPTORS, hotspotLabel, hotspotNoteSpot } from '../shared/showcase/controls.js'
 import { widgetPrimitive } from './shared.js'
 
 /**
@@ -15,8 +16,6 @@ import { widgetPrimitive } from './shared.js'
  * `popovertarget`. Uses CSS anchor positioning where supported (`position-area: top`), with
  * JS fallback on `toggle` events.
  */
-
-const HOTSPOT_MARKERS = ['number', 'dot'] as const
 
 const hotspotsParams: ParameterSchema = {
   target: {
@@ -42,9 +41,7 @@ let anchorCounter = 0
  */
 function resolveNoteLabel(note: Element, index: number, marker: string): string {
   const heading = note.querySelector('strong, h1, h2, h3, h4, h5, h6')
-  const text = heading?.textContent?.trim()
-  if (!text) return `Note ${index + 1}`
-  return marker === 'number' ? `${index + 1}: ${text}` : text
+  return hotspotLabel(heading?.textContent ?? undefined, index, marker)
 }
 
 function isPopoverOpen(note: HTMLElement, event: Event): boolean {
@@ -65,21 +62,14 @@ function setupFallbackPositioning(
   noteStyle: ReturnType<typeof createStyleLedger>,
 ): () => void {
   const viewport = note.ownerDocument.defaultView ?? window
-  const gap = 8
-  const clamp = (value: number, size: number, limit: number): number =>
-    Math.max(gap, Math.min(value, Math.max(gap, limit - size - gap)))
   const onToggle = (event: Event): void => {
     if (!isPopoverOpen(note, event)) return
-    const buttonRect = button.getBoundingClientRect()
-    const noteRect = note.getBoundingClientRect()
-    const above = buttonRect.top - noteRect.height - gap
-    const top = above >= gap ? above : buttonRect.bottom + gap
-    const center = buttonRect.left + buttonRect.width / 2
-    const left = center - noteRect.width / 2
+    const spot = hotspotNoteSpot(button.getBoundingClientRect(), note.getBoundingClientRect(),
+      { width: viewport.innerWidth, height: viewport.innerHeight })
     noteStyle.set('position', 'fixed')
     noteStyle.set('inset', 'auto')
-    noteStyle.set('top', `${clamp(top, noteRect.height, viewport.innerHeight)}px`)
-    noteStyle.set('left', `${clamp(left, noteRect.width, viewport.innerWidth)}px`)
+    noteStyle.set('top', `${spot.top}px`)
+    noteStyle.set('left', `${spot.left}px`)
     noteStyle.set('translate', '0 0')
     noteStyle.set('margin', '0')
   }
@@ -257,12 +247,10 @@ export const HOTSPOTS_PRIMITIVE: Primitive = widgetPrimitive(
   ),
 )
 
-export const HOTSPOTS_PRESETS: Preset[] = [
-  {
-    name: 'hotspots',
-    primitive: 'hotspots',
-    // The primitive's `target` selects notes, so the compiler does not use this flag to reject
-    // `target:`. The flag still records that this CSS reaches from the host into descendants.
-    requiresOwnSubtree: true,
-  },
-]
+export const HOTSPOTS_PRESETS: Preset[] = HOTSPOTS_PRESET_DESCRIPTORS.map(({ name, primitive }) => ({
+  name,
+  primitive,
+  // The primitive's `target` selects notes, so the compiler does not use this flag to reject
+  // `target:`. The flag still records that this CSS reaches from the host into descendants.
+  requiresOwnSubtree: true,
+}))

@@ -7,6 +7,7 @@ import type { SetupResult } from '../core/instances.js'
 import { createAttributeLedger } from '../core/owned-styles.js'
 import { queryScoped, resolveTarget, scopeParam, SCOPE_PARAM } from '../core/target.js'
 import type { Cleanup, EffectParams, ParameterSchema, Preset, Primitive } from '../core/types.js'
+import { galleryArrows, galleryCounter, galleryKeyMove, galleryOpening, galleryStep, LIGHTBOX_PRESET_DESCRIPTORS } from '../shared/showcase/lightbox.js'
 import { effectEasing, withTimingContract } from '../effects/shared.js'
 import { STEP_STATE_ATTR } from '../effects/step-marking.js'
 import { swipeStep } from '../effects/swipe-event.js'
@@ -272,17 +273,18 @@ function renderGallery(state: Viewer, focus: boolean): void {
     state.caption.hidden = item.caption === ''
     state.figure.replaceChildren(node, state.caption)
   }
-  state.counter.textContent = `${state.index + 1} of ${state.items.length}`
-  state.previous.disabled = !state.loop && state.index === 0
-  state.next.disabled = !state.loop && state.index === state.items.length - 1
+  state.counter.textContent = galleryCounter(state.index, state.items.length)
+  const arrows = galleryArrows(state.index, state.items.length, state.loop)
+  state.previous.disabled = arrows.previous
+  state.next.disabled = arrows.next
   if (focus) state.figure.focus()
 }
 
 /** Keyboard navigation moves focus to the figure; a Prev/Next button click leaves it on the button. */
 function moveGallery(state: Viewer, delta: number, focus: boolean): void {
-  const candidate = state.index + delta
-  if (!state.loop && (candidate < 0 || candidate >= state.items.length)) return
-  state.index = (candidate + state.items.length) % state.items.length
+  const next = galleryStep(state.index, delta, state.items.length, state.loop)
+  if (next === null) return
+  state.index = next
   renderGallery(state, focus)
 }
 
@@ -296,11 +298,9 @@ function galleryKey(state: Viewer, event: KeyboardEvent): void {
   if (state.items.length < 2) return
   // A focused native player owns its arrow and Home/End keys: they seek.
   if ((event.target as Element).closest('video')) return
-  if (event.key === 'ArrowLeft') moveGallery(state, -1, true)
-  else if (event.key === 'ArrowRight') moveGallery(state, 1, true)
-  else if (event.key === 'Home') { state.index = 0; renderGallery(state, true) }
-  else if (event.key === 'End') { state.index = state.items.length - 1; renderGallery(state, true) }
-  else return
+  const move = galleryKeyMove(event.key, state.index, state.items.length, state.loop)
+  if (!move) return
+  if (move.render) { state.index = move.index; renderGallery(state, true) }
   event.preventDefault()
 }
 
@@ -480,14 +480,9 @@ interface Wiring {
  * trigger itself is not an item, so its link navigates normally.
  */
 function openAt(triggers: Element[], trigger: Element, wiring: Wiring): boolean {
-  const items: LightboxItem[] = []
-  let initial = -1
-  for (const candidate of triggers) {
-    const item = itemFor(candidate, wiring.media, wiring.captionSource)
-    if (!item) continue
-    if (candidate === trigger) initial = items.length
-    items.push(item)
-  }
+  const candidates = triggers.map((candidate) => itemFor(candidate, wiring.media, wiring.captionSource))
+  const { kept, initial } = galleryOpening(candidates.map(Boolean), triggers.indexOf(trigger))
+  const items = kept.map((index) => candidates[index]!)
   if (initial < 0) {
     const href = trigger.getAttribute('href') ?? ''
     if (!wiring.warned.has(href)) wiring.ctx.warn(`${effectName(wiring.media)} cannot embed "${href}"; the link will navigate normally`)
@@ -693,8 +688,8 @@ export const LIGHTBOX_PRIMITIVE: Primitive = widgetPrimitive(
   withTimingContract('lightbox', { honours: ['duration', 'ease'], because: 'the dialog opens immediately, so it has no delay phase' }, deferPrepare(prepareLightbox)),
 )
 
-export const LIGHTBOX_PRESETS: Preset[] = [
-  { name: 'lightbox', primitive: 'lightbox', params: { media: 'image' } },
-  // A video row has never shown captions; `caption:figcaption` opts one in.
-  { name: 'video-lightbox', primitive: 'lightbox', params: { media: 'video', caption: 'none' } },
-]
+export const LIGHTBOX_PRESETS: Preset[] = LIGHTBOX_PRESET_DESCRIPTORS.map(({ name, primitive, params }) => ({
+  name,
+  primitive,
+  params: { ...params },
+}))

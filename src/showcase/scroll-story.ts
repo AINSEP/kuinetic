@@ -8,6 +8,7 @@ import type { EffectParams, ParameterSchema, Preset, Primitive } from '../core/t
 import { createSectionIndex } from '../effects/scroll-mechanics/section-index.js'
 import { withTimingContract } from '../effects/shared.js'
 import { createStepMarker } from '../effects/step-marking.js'
+import { SCROLL_STORY_PRESET_DESCRIPTORS, storyStep, storyVideoAction } from '../shared/showcase/controls.js'
 import { widgetPrimitive } from './shared.js'
 
 export const STORY_SIDE_ATTR = 'data-kui-story-side'
@@ -40,7 +41,7 @@ function syncVideos(media: Element[], activeIndex: number, hold: boolean): void 
   media.forEach((item, index) => {
     const video = findVideo(item)
     if (!video) return
-    if (index !== activeIndex || hold) {
+    if (storyVideoAction(index, activeIndex, hold) === 'pause') {
       video.pause()
       return
     }
@@ -180,7 +181,7 @@ function prepareScrollStory(
   const playback = createStoryPlayback(el, media, ctx)
   let currentStep = -1
   function applyStep(stepIndex: number): void {
-    const mapped = stepIndex === -1 ? 0 : stepIndex
+    const mapped = storyStep(stepIndex)
     if (mapped === currentStep) return
     currentStep = mapped
     hostAttrs.set('data-kui-step', String(mapped))
@@ -226,6 +227,9 @@ export const SCROLL_STORY_PRIMITIVE: Primitive = widgetPrimitive(
   ),
 )
 
-export const SCROLL_STORY_PRESETS: Preset[] = [
-  { name: 'scroll-story', primitive: 'scroll-story', phase: 'idle', requiresOwnSubtree: true },
-]
+export const SCROLL_STORY_PRESETS: Preset[] = SCROLL_STORY_PRESET_DESCRIPTORS.map(({ name, primitive, phase }) => ({
+  name,
+  primitive,
+  phase,
+  requiresOwnSubtree: true,
+}))
