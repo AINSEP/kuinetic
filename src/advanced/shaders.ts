@@ -21,6 +21,14 @@ import {
   PALETTE_SIZE, parseAngleRadians, parseColor as parseSharedColor, SHADER_MODES, SHADER_PARAMETERS,
   SHADERS_PRESETS, type ShaderParamAccessor,
 } from '../shared/shader/options.js'
+import {
+  computeMousePos as computeSharedMousePos, type ElementGeometry, type Inset, intersectBox,
+  resolveDrawBox as resolveSharedDrawBox,
+} from '../shared/shader/geometry.js'
+import {
+  backdropUniform, duotoneUniform, fieldBranchValues, fieldSamplingValues, fieldTextureValues,
+  maskUniformValues, progressUniform, timeUniform,
+} from '../shared/shader/uniforms.js'
 
 export {
   buildPalette, PALETTE_SIZE, parseAngleRadians, SHADER_MODES,
@@ -314,12 +322,6 @@ function resolveLocations(
   }
 }
 
-/** A zero half-extent is `shapeMask()`'s "no box measured" signal — see `SHAPE_MASK_GLSL`. */
-const NO_MASK_BOX: [number, number, number, number] = [0, 0, 0, 0]
-
-/** A zero alpha is the generative program's "no backdrop authored" test. */
-const NO_BACKDROP: [number, number, number, number] = [0, 0, 0, 0]
-
 /**
  * The element's own shape, uploaded unconditionally.
  *
@@ -333,10 +335,11 @@ function uploadMaskUniforms(
   locs: ShaderProgramLocations,
   opt: ShaderUniformOptions,
 ): void {
-  if (locs.u_maskBox) gl.uniform4fv(locs.u_maskBox, opt.maskBox ?? NO_MASK_BOX)
-  if (locs.u_maskRx) gl.uniform4fv(locs.u_maskRx, opt.maskRx ?? NO_MASK_BOX)
-  if (locs.u_maskRy) gl.uniform4fv(locs.u_maskRy, opt.maskRy ?? NO_MASK_BOX)
-  uploadFloat(gl, locs.u_maskAlpha, opt.maskAlpha ?? 1)
+  const mask = maskUniformValues(opt)
+  if (locs.u_maskBox) gl.uniform4fv(locs.u_maskBox, mask.maskBox)
+  if (locs.u_maskRx) gl.uniform4fv(locs.u_maskRx, mask.maskRx)
+  if (locs.u_maskRy) gl.uniform4fv(locs.u_maskRy, mask.maskRy)
+  uploadFloat(gl, locs.u_maskAlpha, mask.maskAlpha)
 }
 
 function uploadFloat(
@@ -373,10 +376,11 @@ function uploadFieldSamplingUniforms(
   locs: ShaderProgramLocations,
   opt: ShaderUniformOptions,
 ): void {
-  uploadFloat(gl, locs.u_seed, opt.seed ?? 0)
-  uploadFloat(gl, locs.u_scale, opt.scale ?? 1)
-  uploadFloat(gl, locs.u_warp, opt.warp ?? 0)
-  uploadFloat(gl, locs.u_noise, opt.noise ?? 0)
+  const v = fieldSamplingValues(opt)
+  uploadFloat(gl, locs.u_seed, v.seed)
+  uploadFloat(gl, locs.u_scale, v.scale)
+  uploadFloat(gl, locs.u_warp, v.warp)
+  uploadFloat(gl, locs.u_noise, v.noise)
 }
 
 /** How much texture the sampled field carries, and what colour it comes out. */
@@ -385,10 +389,11 @@ function uploadFieldTextureUniforms(
   locs: ShaderProgramLocations,
   opt: ShaderUniformOptions,
 ): void {
-  uploadFloat(gl, locs.u_grain, opt.grain ?? 0)
-  uploadFloat(gl, locs.u_hue, opt.hue ?? 0)
-  uploadInt(gl, locs.u_detail, opt.detail ?? 3)
-  uploadInt(gl, locs.u_bands, opt.bands ?? 0)
+  const v = fieldTextureValues(opt)
+  uploadFloat(gl, locs.u_grain, v.grain)
+  uploadFloat(gl, locs.u_hue, v.hue)
+  uploadInt(gl, locs.u_detail, v.detail)
+  uploadInt(gl, locs.u_bands, v.bands)
 }
 
 /**
@@ -404,10 +409,11 @@ function uploadFieldBranchUniforms(
   // Always uploaded, never left to the last instance that drew: `gradient` and `logo` share one
   // program, so a `gradient` that skipped this would inherit the stencil a `logo` beside it set
   // and sample a texture unit with nothing bound to it.
-  uploadInt(gl, locs.u_maskMode, opt.maskMode ?? 0)
-  uploadInt(gl, locs.u_hover, opt.hover ?? 0)
-  uploadFloat(gl, locs.u_angle, opt.angle ?? 0)
-  uploadInt(gl, locs.u_motion, opt.motion ?? 0)
+  const v = fieldBranchValues(opt)
+  uploadInt(gl, locs.u_maskMode, v.maskMode)
+  uploadInt(gl, locs.u_hover, v.hover)
+  uploadFloat(gl, locs.u_angle, v.angle)
+  uploadInt(gl, locs.u_motion, v.motion)
 }
 
 function uploadFieldUniforms(
@@ -422,7 +428,7 @@ function uploadFieldUniforms(
   // reason as everything above it: one shared program means a skipped uniform keeps whatever the
   // last instance to draw left in it, so a `logo` with a plate would hand that plate to the bare
   // `gradient` beside it. `NO_BACKDROP`'s zero alpha is the shader's own "unset" test.
-  if (locs.u_backdrop) gl.uniform4fv(locs.u_backdrop, opt.backdropRgba ?? NO_BACKDROP)
+  if (locs.u_backdrop) gl.uniform4fv(locs.u_backdrop, backdropUniform(opt.backdropRgba))
 }
 
 function uploadCoordUniforms(
@@ -442,13 +448,12 @@ export function uploadUniforms(
 ): void {
   const locs = resolveLocations(gl, progInfo)
   if (!locs) return
-  const timeVal = opt.time !== undefined ? opt.time * (opt.speed ?? 1) : undefined
-  uploadFloat(gl, locs.u_time, timeVal)
+  uploadFloat(gl, locs.u_time, timeUniform(opt.time, opt.speed))
   uploadFloat(gl, locs.u_strength, opt.strength)
   uploadFloat(gl, locs.u_frequency, opt.frequency)
   uploadFloat(gl, locs.u_chromatic, opt.chromatic)
   uploadFloat(gl, locs.u_iridescence, opt.iridescence)
-  uploadFloat(gl, locs.u_progress, opt.progress ?? -1.0)
+  uploadFloat(gl, locs.u_progress, progressUniform(opt.progress))
   // Always uploaded, never left to the program's initial state. The five programs are shared
   // between every instance on the page, so a uniform this instance skips keeps whatever the last
   // instance to draw with the same `mode` put there — an `audio:`-less shader would inherit a
@@ -478,7 +483,7 @@ export function uploadColorUniforms(
   if (!locs) return
   if (locs.u_tint && opt.tintRgba) gl.uniform4fv(locs.u_tint, opt.tintRgba)
   if (locs.u_blend && opt.blendMode !== undefined) gl.uniform1i(locs.u_blend, opt.blendMode)
-  if (locs.u_duotone) gl.uniform1f(locs.u_duotone, opt.isDuotone ? 1.0 : 0.0)
+  if (locs.u_duotone) gl.uniform1f(locs.u_duotone, duotoneUniform(opt.isDuotone))
   uploadDuotoneUniforms(gl, locs, opt)
   if (locs.u_colors && opt.palette) gl.uniform4fv(locs.u_colors, opt.palette)
   uploadInt(gl, locs.u_colorCount, opt.colorCount)
@@ -528,40 +533,7 @@ function getScissorEnv(win?: AnyWindow): { height: number; dpr: number } {
  * overlapping corner radii (each corner is clamped on its own instead).
  * ------------------------------------------------------------------------- */
 
-/** An axis-aligned box in viewport-relative CSS pixels. */
-export interface Inset { left: number; top: number; right: number; bottom: number }
-
-export interface ElementGeometry {
-  /** Border box. What the corner mask is measured against. */
-  border: Inset
-  /** Where the replaced content would be painted if nothing clipped it. */
-  paint: Inset
-  /** Content box narrowed by every clipping ancestor. */
-  clip: Inset
-  /** Border-box corner radii, `[x, y]` per corner in TL, TR, BR, BL order. */
-  radii: [number, number, number, number, number, number, number, number]
-  /**
-   * What the replica has to be painted at: the ancestors' opacities multiplied together, and the
-   * element's own on top of them.
-   *
-   * The host's own used to be left out, on the reasoning that `opacity` is this module's to write —
-   * but that confuses the property with the author's value for it. A `.hero { opacity: .25 }`
-   * carrying a shader had its original hidden by `hideBehindRenderer` and its replica drawn at 1,
-   * so the one element on the page that was meant to be a quarter visible was the only one at full
-   * strength. See {@link hostAlpha} for how the author's value survives being overwritten.
-   */
-  alpha: number
-  /**
-   * The host's own opacity alone, already folded into {@link alpha}.
-   *
-   * Handed back so a caller can cache it. `hideBehindRenderer` writes `opacity: 0` on the very
-   * element this is measured from, so from the second frame onwards a live read answers 0 — fold
-   * that in and the replica vanishes, which leaves the host hidden behind nothing at all. The
-   * instance therefore keeps the last value read while the element was still visible and passes it
-   * back in; see `measureElementGeometry`'s `hostAlpha` parameter.
-   */
-  hostAlpha?: number
-}
+export type { ElementGeometry }
 
 function numOr(raw: string | undefined | null, fallback = 0): number {
   const val = parseFloat(raw ?? '')
@@ -589,13 +561,6 @@ function cssStyleOf(el: Element, win: AnyWindow): CSSStyleDeclaration | null {
 
 function boxOf(rect: DOMRect): Inset {
   return { left: rect.left, top: rect.top, right: rect.left + rect.width, bottom: rect.top + rect.height }
-}
-
-function intersectBox(a: Inset, b: Inset): Inset {
-  return {
-    left: Math.max(a.left, b.left), top: Math.max(a.top, b.top),
-    right: Math.min(a.right, b.right), bottom: Math.min(a.bottom, b.bottom),
-  }
 }
 
 /** `box` pulled inward by `by`, whose four fields are edge thicknesses rather than coordinates. */
@@ -809,25 +774,6 @@ export interface ScissorResult {
   alpha: number
 }
 
-function maskUniformsOf(geom: ElementGeometry, canvasHeight: number, dpr: number): {
-  maskBox: [number, number, number, number]
-  maskRx: [number, number, number, number]
-  maskRy: [number, number, number, number]
-} {
-  const b = geom.border
-  const r = geom.radii
-  return {
-    maskBox: [
-      (b.left + b.right) * 0.5 * dpr,
-      canvasHeight - (b.top + b.bottom) * 0.5 * dpr,
-      (b.right - b.left) * 0.5 * dpr,
-      (b.bottom - b.top) * 0.5 * dpr,
-    ],
-    maskRx: [r[0] * dpr, r[2] * dpr, r[4] * dpr, r[6] * dpr],
-    maskRy: [r[1] * dpr, r[3] * dpr, r[5] * dpr, r[7] * dpr],
-  }
-}
-
 /**
  * Turn one element's CSS-pixel geometry into a scissor rect and the UV window over its texture.
  *
@@ -844,30 +790,8 @@ export function resolveDrawBox(
   canvas: HTMLCanvasElement,
   dpr: number,
 ): (ScissorResult & { sx: number; sy: number; sw: number; sh: number }) | null {
-  const paintW = geom.paint.right - geom.paint.left
-  const paintH = geom.paint.bottom - geom.paint.top
-  if (paintW <= 0 || paintH <= 0) return null
-  const view: Inset = { left: 0, top: 0, right: canvas.width / dpr, bottom: canvas.height / dpr }
-  const draw = intersectBox(intersectBox(geom.paint, geom.clip), view)
-  const drawW = draw.right - draw.left
-  const drawH = draw.bottom - draw.top
-  if (drawW <= 0 || drawH <= 0) return null
-
-  const sx = Math.round(draw.left * dpr)
-  const sy = Math.round(canvas.height - draw.bottom * dpr)
-  const sw = Math.min(canvas.width - sx, Math.round(drawW * dpr))
-  const sh = Math.min(canvas.height - sy, Math.round(drawH * dpr))
-  if (sw <= 0 || sh <= 0) return null
-
-  const b = geom.border
-  return {
-    sx, sy, sw, sh,
-    rect: { left: b.left, top: b.top, width: b.right - b.left, height: b.bottom - b.top } as DOMRect,
-    uvOrigin: [(draw.left - geom.paint.left) / paintW, (draw.top - geom.paint.top) / paintH],
-    uvScale: [drawW / paintW, drawH / paintH],
-    alpha: geom.alpha,
-    ...maskUniformsOf(geom, canvas.height, dpr),
-  }
+  return resolveSharedDrawBox(geom, canvas.width, canvas.height, dpr) as
+    (ScissorResult & { sx: number; sy: number; sw: number; sh: number }) | null
 }
 
 /**
@@ -942,13 +866,7 @@ function getProgram(info: ProgramLocations | WebGLProgram | null | undefined): W
  * @complexity O(1).
  */
 function computeMousePos(renderer: ShaderRendererLike, rect: DOMRect): { x: number; y: number } {
-  if (renderer.hasPointer === false) return { x: 0.5, y: 0.5 }
-  const mx = renderer.mouse.x - rect.left
-  const my = renderer.mouse.y - rect.top
-  return {
-    x: clamp(mx / rect.width, 0, 1),
-    y: clamp(my / rect.height, 0, 1),
-  }
+  return computeSharedMousePos(renderer.mouse, rect, renderer.hasPointer)
 }
 
 function bindQuadAttrib(
