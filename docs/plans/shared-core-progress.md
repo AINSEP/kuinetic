@@ -60,7 +60,9 @@ PR #11's description carries the same log with CI run ids.
 | 41 | f57fe2b SVG draw/charts -> shared/svg/draw | local green |
 | 42 | 5a749dc SVG morph/text-path/icons -> shared/svg | local green |
 | 43 | 36482da view transitions (trimmed) -> shared/transitions/view | local green |
+| 44 | 6194665 curtains/switcher/pause -> shared/transitions | local green |
+| 45 | db707c8 + 3a69755 showcase slides/compare -> shared/showcase | local green after a target-list test fix |
 
-Last finished: 43. Next: 44 (then up to 57, skipping 53).
-Problems: none open. Token use so far: ~5.28M of the 8M cap (subagents; estimate, one lost run unreported). The owner raised the cap from 5M to 7M, then to 8M.
+Last finished: 45. Next: 46 (then up to 57, skipping 53).
+Problems: none open. Token use so far: ~5.6M of the 8M cap (subagents; estimate, one lost run unreported). The owner raised the cap from 5M to 7M, then to 8M.
 Phase 2 (React Native) is cancelled for this session by the owner: no feat/native branch or PR. Stop after commit 57 with the final report.
