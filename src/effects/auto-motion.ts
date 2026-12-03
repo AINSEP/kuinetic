@@ -5,6 +5,7 @@ import { createAttributeLedger } from '../core/owned-styles.js'
 import type { AttributeLedger } from '../core/owned-styles.js'
 import { resolveTarget } from '../core/target.js'
 import type { Cleanup, EffectParams, ParamSpec } from '../core/types.js'
+import { PAUSE_PARAMETER } from '../shared/transitions/pause.js'
 import { bindControl, queryDeckControls } from './step-index.js'
 import type { ControlGroup } from './step-index.js'
 
@@ -60,7 +61,7 @@ export const AUTOPLAY_PARAM: ParamSpec = { type: 'time', default: '0s', cssPrope
  * on its own and runs past five seconds needs a way to stop it (WCAG 2.2.2); hover and keyboard
  * focus already pause, and this is the control for everyone else.
  */
-export const PAUSE_PARAM: ParamSpec = { type: 'text', default: '', cssProperty: '--kui-pause' }
+export const PAUSE_PARAM: ParamSpec = PAUSE_PARAMETER
 
 /*
  * What the pointer resting on the deck does to its own motion: `pause` (the default) holds it still,

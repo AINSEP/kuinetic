@@ -1,7 +1,7 @@
+import { PAUSE_SCOPE_ATTR } from '../shared/transitions/pause.js'
 import type { Cleanup } from './types.js'
 
-/** The ancestor marker a pause control writes on the container whose subtree it pauses. */
-export const PAUSE_SCOPE_ATTR = 'data-kui-paused'
+export { PAUSE_SCOPE_ATTR }
 
 /** Dispatched (bubbling) whenever a scope's paused state changes, so schedulers can re-evaluate. */
 export const PAUSE_SCOPE_EVENT = 'kui:pausescope'

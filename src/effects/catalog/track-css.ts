@@ -19,6 +19,7 @@ import { TEXT_TRACK_SETS } from '../../shared/text/tracks.js'
 import { NAV_TRACK_SETS } from '../../shared/motion/navigation.js'
 import { FORMS_TRACK_SETS } from '../../shared/forms/descriptors.js'
 import { LOGO_ASSEMBLE_DESCRIPTOR, SVG_DRAW_TRACK_SETS } from '../../shared/svg/draw.js'
+import { CURTAIN_TRACKS } from '../../shared/transitions/curtain.js'
 import { VIEW_TRANSITION_TRACKS } from '../../shared/transitions/view.js'
 import { generatedTweenBlocks } from '../tween/css.js'
 
@@ -220,6 +221,11 @@ export function generatedKeyframeTargets(): Array<{ file: string; blocks: Record
           return [track.id, render(track, {}).replaceAll('\n', '\n  ')] as const
         }),
       ),
+    },
+    // Last again. `curtains.css` writes each panel motion on one line, the shape `media.css` gives its wipes.
+    {
+      file: 'src/css/curtains.css',
+      blocks: Object.fromEntries(CURTAIN_TRACKS.map((track) => [track.id, trackKeyframesInlineCss(track, {})] as const)),
     },
   ]
 }
