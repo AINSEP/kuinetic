@@ -16,6 +16,7 @@
 import type { EffectInstance, EffectParams, PrepareContext, Preset, Primitive } from '../core/types.js'
 import type { Registry } from '../core/registry.js'
 import type { Animator } from '../core/animator.js'
+import { AUDIO_BANDS, parseAudioBand, type AudioBand } from '../shared/shader/options.js'
 import type { StyleLedger } from '../core/owned-styles.js'
 import {
   type AdvancedEnv, type AdvancedLedgers, type AnyWindow, type AnyDocument,
@@ -53,31 +54,16 @@ export const AUDIO_BAND_PROPERTIES = {
   mid: '--kui-audio-mid',
   treble: '--kui-audio-treble',
   level: '--kui-audio-level',
-} as const
+} as const satisfies Record<AudioBand, string>
 
-export type AudioBand = keyof typeof AUDIO_BAND_PROPERTIES
+export type { AudioBand }
 
-/** Band names, for a consumer's `keywords` list. */
-export const AUDIO_BANDS: readonly AudioBand[] = Object.keys(AUDIO_BAND_PROPERTIES) as AudioBand[]
+export { AUDIO_BANDS, parseAudioBand }
 
 function parseBandValue(raw: string | null | undefined): number | null {
   if (!raw) return null
   const val = parseFloat(raw)
   return Number.isFinite(val) ? clamp(val, 0, 1) : null
-}
-
-/**
- * The band an authored keyword names, or `null` for "no band" — including `off` and any word that
- * is not a band at all.
- *
- * `Object.hasOwn`, not `AUDIO_BANDS.includes`, for the same reason `readParams` uses it: a plain
- * property read answers for `__proto__`/`constructor` too, and would report those as bands whose
- * property is a function.
- */
-export function parseAudioBand(raw: string | null | undefined): AudioBand | null {
-  if (!raw) return null
-  const name = raw.trim()
-  return Object.hasOwn(AUDIO_BAND_PROPERTIES, name) ? (name as AudioBand) : null
 }
 
 /**
