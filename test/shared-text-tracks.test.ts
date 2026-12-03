@@ -12,6 +12,7 @@ import {
   varAxisParams,
   varAxisVariant,
 } from '../src/shared/text/tracks.js'
+import { SPLIT_TRACK_SETS } from '../src/shared/text/reveal.js'
 import { catalogRegistry } from './support/registry.js'
 
 const textCss = readFileSync(join(process.cwd(), 'src/css/text.css'), 'utf8')
@@ -276,7 +277,7 @@ describe('text styling — generated keyframes', () => {
 
   it('is the sixth target, appended after the earlier stylesheets', () => {
     expect(generatedKeyframeTargets()[5]!.file).toBe('src/css/text.css')
-    expect(Object.keys(target())).toEqual(expected.map(([id]) => id))
+    expect(Object.keys(target())).toEqual([...expected.map(([id]) => id), ...SPLIT_TRACK_SETS.flatMap(({ tracks }) => tracks.map(({ id }) => id))])
   })
 
   it.each(expected)('%s renders to exactly the bytes text.css ships', (id, css) => {
@@ -292,8 +293,8 @@ describe('text styling — generated keyframes', () => {
     expect(tracks).toEqual(expected.map(([, css]) => css))
   })
 
-  it('leaves the split, typewriter and caret keyframes hand-written', () => {
-    for (const id of ['kui-split-reveal-fade', 'kui-split-wave', 'kui-typewriter-scatter', 'kui-caret-blink']) {
+  it('leaves the typewriter and caret keyframes hand-written', () => {
+    for (const id of ['kui-typewriter-scatter', 'kui-caret-blink']) {
       expect(Object.keys(target())).not.toContain(id)
       expect(textCss).toContain(`@keyframes ${id} {`)
     }

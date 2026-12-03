@@ -10,6 +10,7 @@ import { MEDIA_TRACK_SETS } from '../../shared/motion/media.js'
 import { WIPE_TRACK_SETS } from '../../shared/motion/reveals.js'
 import { ROTATION_TRACK_SETS } from '../../shared/motion/rotation.js'
 import { SCALE_TRACK_SETS } from '../../shared/motion/scale.js'
+import { SPLIT_TRACK_SETS } from '../../shared/text/reveal.js'
 import { TEXT_TRACK_SETS } from '../../shared/text/tracks.js'
 import { generatedTweenBlocks } from '../tween/css.js'
 
@@ -160,6 +161,6 @@ export function generatedKeyframeTargets(): Array<{ file: string; blocks: Record
     { file: 'src/css/media.css', blocks: blocksOf([...WIPE_TRACK_SETS, ...MEDIA_FILTER_TRACK_SETS, ...MEDIA_TRACK_SETS], renderMediaTrack) },
     { file: 'src/css/tween.css', blocks: generatedTweenBlocks() },
     { file: 'src/css/feedback.css', blocks: blocksOf([...FEEDBACK_TRACK_SETS, ...BURST_TRACK_SETS], trackKeyframesCss) },
-    { file: 'src/css/text.css', blocks: blocksOf(TEXT_TRACK_SETS, trackKeyframesCss) },
+    { file: 'src/css/text.css', blocks: blocksOf([...TEXT_TRACK_SETS, ...SPLIT_TRACK_SETS], trackKeyframesCss) },
   ]
 }

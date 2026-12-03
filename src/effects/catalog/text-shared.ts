@@ -4,6 +4,13 @@ import { isPausedByScope, watchPauseScope } from '../../core/pause-scope.js'
 import type { SplitStage } from '../../core/registry.js'
 import type { Reporter } from '../../core/reporter.js'
 import type { Cleanup, EffectParams } from '../../core/types.js'
+import {
+  bucketByLine,
+  segmentGraphemes as segmentGraphemesWith,
+  segmentWords as segmentWordsWith,
+} from '../../shared/text/segments.js'
+import type { SegmenterFactory, WordToken } from '../../shared/text/segments.js'
+import { splitRevealFinishMs as finishMs } from '../../shared/text/reveal.js'
 import { captureChildren } from './subtree-capture.js'
 
 /** How `split-text` breaks a string into decorative pieces. */
@@ -145,36 +152,20 @@ function textNodes(container: Node, doc: Document): Text[] {
   return nodes
 }
 
+const intlSegmenter: SegmenterFactory = (granularity) => new Intl.Segmenter(undefined, { granularity })
+
 /**
- * Grapheme clusters, not UTF-16 code units — an emoji, a flag, or a base letter plus combining
- * mark stays one unit instead of being torn across two "characters".
+ * Grapheme clusters, not UTF-16 code units: an emoji, a flag, or a base letter plus combining mark
+ * stays one unit. The boundaries are `shared/text/segments.ts`; this binds the browser's segmenter.
  *
  * @complexity O(n) time in text length; O(n) space for the returned array.
- * @overallScore 100
  */
 export function segmentGraphemes(text: string): string[] {
-  const segmenter = new Intl.Segmenter(undefined, { granularity: 'grapheme' })
-  return Array.from(segmenter.segment(text), (entry) => entry.segment)
+  return segmentGraphemesWith(text, intlSegmenter)
 }
 
-interface WordToken {
-  text: string
-  isWord: boolean
-}
-
-/**
- * Word-like segments plus the whitespace/punctuation between them, via `Intl.Segmenter` — a naive
- * `split(' ')` mishandles scripts with no spaces and drops multi-space runs.
- *
- * @complexity O(n) time in text length; O(n) space.
- * @overallScore 100
- */
 function segmentWords(text: string): WordToken[] {
-  const segmenter = new Intl.Segmenter(undefined, { granularity: 'word' })
-  return Array.from(segmenter.segment(text), (entry) => ({
-    text: entry.segment,
-    isWord: entry.isWordLike === true,
-  }))
+  return segmentWordsWith(text, intlSegmenter)
 }
 
 /** Index a synthetic child for the `--kui-i` / `--kui-stagger` delay formula declared in text.css. */
@@ -252,11 +243,14 @@ export function naturalTypeDelay(graphemes: string[], count: number, step: numbe
  * @overallScore 100
  */
 export function splitRevealFinishMs(params: EffectParams, itemCount: number): number {
-  if (itemCount === 0) return 0
-  const durationMs = params.timing.durationMs ?? params.ms('duration', 500)
-  const delayMs = params.timing.delayMs ?? params.ms('delay', 0)
-  const staggerMs = params.ms('stagger', 30)
-  return delayMs + (itemCount - 1) * staggerMs + durationMs
+  return finishMs(
+    {
+      durationMs: params.timing.durationMs ?? params.ms('duration', 500),
+      delayMs: params.timing.delayMs ?? params.ms('delay', 0),
+      staggerMs: params.ms('stagger', 30),
+    },
+    itemCount,
+  )
 }
 
 export interface StepRunOptions {
@@ -418,8 +412,8 @@ function appendWordItem(state: WordSpanState, value: string): HTMLElement {
 }
 
 /** Route non-word graphemes to a neighboring word, an item, or bare whitespace. */
-function appendNonWordToken(state: WordSpanState, value: string, graphemes: Intl.Segmenter): void {
-  for (const { segment } of graphemes.segment(value)) {
+function appendNonWordToken(state: WordSpanState, value: string): void {
+  for (const segment of segmentGraphemes(value)) {
     if (segment.trim() === '') {
       if (state.leading) appendWordItem(state, state.leading)
       state.leading = ''
@@ -443,10 +437,9 @@ function appendNonWordToken(state: WordSpanState, value: string, graphemes: Intl
  */
 export function appendWordSpans(container: Element, doc: Document, text: string): HTMLElement[] {
   const state: WordSpanState = { container, doc, spans: [], preceding: null, leading: '' }
-  const graphemes = new Intl.Segmenter(undefined, { granularity: 'grapheme' })
   for (const token of segmentWords(text)) {
     if (!token.isWord) {
-      appendNonWordToken(state, token.text, graphemes)
+      appendNonWordToken(state, token.text)
       continue
     }
     state.preceding = appendWordItem(state, state.leading + token.text)
@@ -458,27 +451,16 @@ export function appendWordSpans(container: Element, doc: Document, text: string)
 
 /**
  * Group a container's just-inserted word spans by rendered line, using layout the browser has
- * already computed rather than re-deriving wrap points.
+ * already computed rather than re-deriving wrap points. Measuring is here; the grouping is shared.
  *
  * @complexity O(n) time in child node count; O(n) space for the buckets.
  * @overallScore 100
  */
-function bucketByLine(container: Element): Node[][] {
-  const buckets: Node[][] = []
-  let currentTop: number | null = null
-  for (const node of Array.from(container.childNodes)) {
-    if (node instanceof HTMLElement) {
-      const top = node.offsetTop
-      if (currentTop === null || Math.abs(top - currentTop) > 1) {
-        buckets.push([])
-        currentTop = top
-      }
-    } else if (buckets.length === 0) {
-      buckets.push([])
-    }
-    buckets.at(-1)!.push(node)
-  }
-  return buckets
+function bucketLines(container: Element): Node[][] {
+  const nodes = Array.from(container.childNodes)
+  // Every `offsetTop` is read before anything is grouped or written.
+  const tops = nodes.map((node) => (node instanceof HTMLElement ? node.offsetTop : null))
+  return bucketByLine(nodes, tops)
 }
 
 /**
@@ -492,7 +474,7 @@ function bucketByLine(container: Element): Node[][] {
  * @overallScore 100
  */
 function wrapMeasuredLines(container: Element, doc: Document): HTMLElement[] {
-  const buckets = bucketByLine(container)
+  const buckets = bucketLines(container)
   container.replaceChildren()
   return buckets.map((nodes, index) => {
     const line = doc.createElement('span')

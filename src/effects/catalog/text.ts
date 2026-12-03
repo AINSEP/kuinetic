@@ -5,6 +5,7 @@ import { continuousSetup, deferPrepare } from '../../core/instances.js'
 import { frameScheduler, watchElementSize } from '../../core/element-size.js'
 import { staggerRanks } from '../../core/stagger.js'
 import type { SetupResult } from '../../core/instances.js'
+import type { PrimitiveDescriptor } from '../../shared/motion/descriptors.js'
 import type { Registry } from '../../core/registry.js'
 import { TRIGGER_DELAY_PARAM } from './shared.js'
 import { presetFromDescriptor, primitiveFromDescriptor as fromDescriptor } from './descriptor-bindings.js'
@@ -41,6 +42,11 @@ import {
   stepMsFor,
 } from './text-shared.js'
 import type { SplitLayers, SplitUnit, TypeState } from './text-shared.js'
+import {
+  SPLIT_PRESET_DESCRIPTORS,
+  SPLIT_TEXT_DESCRIPTOR,
+  SPLIT_TEXT_MOTION_DESCRIPTOR,
+} from '../../shared/text/reveal.js'
 import { prepareScatterTypewriter } from './typewriter-scatter.js'
 
 /**
@@ -161,39 +167,16 @@ function jsTextPrimitive(id: string, channels: string[], options: JsTextPrimitiv
   }
 }
 
-const splitTiming: ParameterSchema = {
-  hold: { type: 'keyword', default: 'false', keywords: ['false', 'true'], cssProperty: '--kui-split-hold' },
-  duration: { type: 'time', default: '500ms', cssProperty: '--kui-duration' },
-  ...TRIGGER_DELAY_PARAM,
-  ease: { type: 'easing', default: 'ease-out', cssProperty: '--kui-ease' },
-  stagger: { type: 'time', default: '30ms', cssProperty: '--kui-stagger' },
-  unit: {
-    type: 'keyword',
-    default: 'chars',
-    cssProperty: '--kui-unit',
-    keywords: ['chars', 'words', 'lines'],
-  },
-  direction: {
-    type: 'keyword',
-    default: 'fade',
-    cssProperty: '--kui-direction',
-    keywords: ['fade', 'up', 'down', 'mask', 'rise-mask'],
-  },
-}
-
-const motionParams: ParameterSchema = {
-  stagger: { type: 'time', default: '40ms', cssProperty: '--kui-stagger' },
-  // `duration`/`ease` are deliberately *not* declared beside the delay: text.css pins both for
-  // wave and jitter on a higher-specificity `[data-kui-split-fx='wave'] .kui-split-item` rule, so
-  // declaring them would advertise two knobs that the stylesheet then overrides. `animation-delay`
-  // is the one the phase-start rule leaves alone, which is what lets `applyStaggerVars` honour it.
-  ...TRIGGER_DELAY_PARAM,
-  motion: {
-    type: 'keyword',
-    default: 'wave',
-    cssProperty: '--kui-motion',
-    keywords: ['wave', 'jitter'],
-  },
+/** A JS-tier primitive whose schema, channels and perf class are the shared descriptor's. */
+function jsFromDescriptor(
+  descriptor: PrimitiveDescriptor,
+  options: Pick<JsTextPrimitiveOptions, 'prepare' | 'repeatable'>,
+): Primitive {
+  return jsTextPrimitive(descriptor.id, [...descriptor.channels], {
+    parameters: descriptor.parameters,
+    ...(descriptor.perfClass ? { perfClass: descriptor.perfClass } : {}),
+    ...options,
+  })
 }
 
 const typewriterParams: ParameterSchema = {
@@ -781,18 +764,15 @@ function prepareScrambleCycle(el: Element, params: EffectParams, ctx: PrepareCon
 
 export const TEXT_JS_PRIMITIVES: Primitive[] = [
   // `'content'`: rewrites the element's DOM content, so two of these on one element must conflict.
-  jsTextPrimitive('split-text', [CHANNEL.opacity, CHANNEL.translate, CHANNEL.clip, 'content'], {
-    parameters: splitTiming,
+  jsFromDescriptor(SPLIT_TEXT_DESCRIPTOR, {
     // A timed reveal restores the markup on finish, so a replay starts clean (`hold` bails to a
     // continuous setup, which stops the loop after one run).
     repeatable: true,
     prepare: deferPrepare(prepareSplitText),
   }),
   // `'content'`: rewrites the element's DOM content, so two of these on one element must conflict.
-  jsTextPrimitive('split-text-motion', [CHANNEL.translate, CHANNEL.rotate, 'content'], {
-    parameters: motionParams,
+  jsFromDescriptor(SPLIT_TEXT_MOTION_DESCRIPTOR, {
     prepare: deferPrepare(prepareSplitMotion),
-    perfClass: 'continuous',
   }),
   // `'content'`: rewrites the element's DOM content, so two of these on one element must conflict.
   {
@@ -826,39 +806,10 @@ export const TEXT_JS_PRIMITIVES: Primitive[] = [
   }),
 ]
 
-/**
- * Per-unit gap between staggered pieces, overriding `splitTiming`'s single `30ms` default.
- *
- * One stagger cannot serve all three units. A stagger only *reads* as a stagger when the spread it
- * produces — `(itemCount - 1) × stagger` — is a real fraction of each item's own duration; below
- * that the pieces are all mid-fade at the same instant and the split is indistinguishable from one
- * plain fade of the whole block. Character counts are large enough that `30ms` clears that bar on
- * its own (a 40-character line spreads over 1170ms), but the same 30ms across 6 words spreads
- * 150ms, and across 3 lines just 60ms — which is why `split-words` and `split-lines` were reported
- * as "not animating" while `split-chars` looked fine. They were animating; there was nothing to
- * see. Bigger units are fewer, so each gap has to be proportionally larger to cover the same
- * ground.
- *
- * These are defaults, not fixed values: `split-words stagger:200ms` still wins, because
- * `js-effect-preparer` spreads the authored `spec.params` over the preset's.
- */
-const CHARS_STAGGER = '30ms'
-const WORDS_STAGGER = '90ms'
-const LINES_STAGGER = '160ms'
-
 export const TEXT_JS_PRESETS: Preset[] = [
-  // `cloak: true` on the three fades too: their from-state is the text *unsplit and invisible per
-  // piece*, installed by JS at start. Without the cloak the whole heading painted at rest for a
-  // frame, vanished, then faded in piece by piece (a flash on `on:load`).
-  { name: 'split-chars', primitive: 'split-text', params: { unit: 'chars', direction: 'fade', stagger: CHARS_STAGGER }, cloak: true },
-  { name: 'split-words', primitive: 'split-text', params: { unit: 'words', direction: 'fade', stagger: WORDS_STAGGER }, cloak: true },
-  { name: 'split-lines', primitive: 'split-text', params: { unit: 'lines', direction: 'fade', stagger: LINES_STAGGER }, cloak: true },
-  { name: 'text-reveal-up', primitive: 'split-text', params: { unit: 'words', direction: 'up', stagger: WORDS_STAGGER }, cloak: true },
-  { name: 'text-reveal-down', primitive: 'split-text', params: { unit: 'words', direction: 'down', stagger: WORDS_STAGGER }, cloak: true },
-  { name: 'text-reveal-mask', primitive: 'split-text', params: { unit: 'lines', direction: 'mask', stagger: LINES_STAGGER }, cloak: true },
-
-  { name: 'text-wave', primitive: 'split-text-motion', params: { motion: 'wave' } },
-  { name: 'text-jitter', primitive: 'split-text-motion', params: { motion: 'jitter' } },
+  // What each split-text name plays (unit, direction, per-unit stagger, cloak) is
+  // `shared/text/reveal.ts`.
+  ...SPLIT_PRESET_DESCRIPTORS.map(presetFromDescriptor),
 
   // Typewriter starts blank (the decorative layer is emptied and refilled grapheme by grapheme) and
   // scramble/decode/glitch start as noise — both differ from the static text, so both cloak.
