@@ -80,8 +80,8 @@ describe('bucketByLine', () => {
     expect(bucketByLine(['a', 'b'], [10, 15], 6)).toEqual([['a', 'b']])
   })
 
-  it('puts unmeasured items on the current line, and an unmeasured lead on a line of its own start', () => {
-    expect(bucketByLine(['s', 'a', 'sp', 'b'], [null, 0, null, 30])).toEqual([['s', 'a', 'sp'], ['b']])
+  it('puts unmeasured items on the current line, and an unmeasured lead on a line of its own before the first measured item', () => {
+    expect(bucketByLine(['s', 'a', 'sp', 'b'], [null, 0, null, 30])).toEqual([['s'], ['a', 'sp'], ['b']])
     expect(bucketByLine(['s1', 's2'], [null, null])).toEqual([['s1', 's2']])
   })
 
