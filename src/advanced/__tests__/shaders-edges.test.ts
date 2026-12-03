@@ -61,6 +61,22 @@ describe('parsing edges', () => {
     expect(factory).toHaveBeenCalled()
   })
 
+  it('resolves the default canvas lazily when extractShaderOptions is given no factory', () => {
+    const getContext = vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null)
+    try {
+      const params = {
+        text: (k: string, def?: string) => (k === 'color1' ? 'hsl(200 50% 50%)' : def ?? ''),
+        num: (_k: string, def?: number) => def ?? 0,
+      }
+      // `hsl()` is outside the shared parsers, so the host callback reaches the env's own canvas;
+      // with no 2D context the answer is opaque white rather than a throw.
+      expect(extractShaderOptions(params).c1Rgba).toEqual([1, 1, 1, 1])
+      expect(getContext).toHaveBeenCalled()
+    } finally {
+      getContext.mockRestore()
+    }
+  })
+
   it('answers zero for an angle too large to be a finite number', () => {
     // A 400-digit run matches the pattern and `parseFloat`s to Infinity; Infinity radians would
     // reach a uniform as-is.
