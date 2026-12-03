@@ -23,9 +23,17 @@ import {
   resolveEnv,
   styleOf,
 } from './base.js'
+import {
+  cameraScrollProgress,
+  computeLayerTransform,
+  parseDepth,
+  pointerTarget,
+  stageTiltFor,
+  stepTilt,
+} from '../shared/scene/camera.js'
 import { AUDIO_BANDS, parseAudioBand, readAudioBand, type AudioBand } from './audio.js'
 
-export { clamp }
+export { clamp, parseDepth, computeLayerTransform }
 
 export interface CameraLayer {
   element: HTMLElement
@@ -50,26 +58,6 @@ export interface CameraOptions {
  * camera as far as scrolling 10% further through the scene.
  */
 const AUDIO_PUSH_RATIO = 0.1
-
-/**
- * Parse depth value from CSS string.
- */
-export function parseDepth(str?: string | null): number {
-  if (!str) return 0
-  const num = parseFloat(str)
-  return Number.isNaN(num) ? 0 : num
-}
-
-/**
- * Pure 3D transform calculation for a single layer.
- */
-export function computeLayerTransform(depthZ: number, cameraZ: number, tiltX = 0, tiltY = 0): string {
-  const zOffset = depthZ + cameraZ * 0.5
-  if (tiltX || tiltY) {
-    return `translate3d(0, 0, ${zOffset}px) rotateX(${tiltX}deg) rotateY(${tiltY}deg)`
-  }
-  return `translate3d(0, 0, ${zOffset}px)`
-}
 
 export class CameraController {
   container: HTMLElement
@@ -216,9 +204,7 @@ export class CameraController {
     if (!this.container?.getBoundingClientRect) return
     const winHeight = this.window?.innerHeight ?? 800
     const rect = this.container.getBoundingClientRect()
-    const travel = winHeight + rect.height
-    const dist = winHeight - rect.top
-    const progress = travel > 0 ? clamp(dist / travel, 0, 1) : 0
+    const progress = cameraScrollProgress(winHeight, rect.top, rect.height)
     this.cameraZ = progress * (this.options.depth || 1000)
   }
 
@@ -270,24 +256,16 @@ export class CameraController {
     if (!this.options.mouseTilt) return
     const winWidth = this.window?.innerWidth ?? 1000
     const winHeight = this.window?.innerHeight ?? 800
-    const cx = winWidth * 0.5
-    const cy = winHeight * 0.5
-    this.mouse.targetX = (e.clientX - cx) / cx
-    this.mouse.targetY = (e.clientY - cy) / cy
+    this.mouse.targetX = pointerTarget(e.clientX, winWidth)
+    this.mouse.targetY = pointerTarget(e.clientY, winHeight)
     this.startLoop()
   }
 
   stepMouse(): boolean {
-    const dx = this.mouse.targetX - this.mouse.x
-    const dy = this.mouse.targetY - this.mouse.y
-    this.mouse.x += dx * 0.08
-    this.mouse.y += dy * 0.08
-    if (Math.abs(dx) < 0.001 && Math.abs(dy) < 0.001) {
-      this.mouse.x = this.mouse.targetX
-      this.mouse.y = this.mouse.targetY
-      return false
-    }
-    return true
+    const next = stepTilt(this.mouse)
+    this.mouse.x = next.x
+    this.mouse.y = next.y
+    return next.moving
   }
 
   startLoop(): void {
@@ -366,7 +344,8 @@ export class CameraController {
 
   render(): void {
     if (this.options.mouseTilt) {
-      this.renderStageTilt(this.mouse.y * -8, this.mouse.x * 8)
+      const tilt = stageTiltFor(this.mouse.x, this.mouse.y)
+      this.renderStageTilt(tilt.rotateX, tilt.rotateY)
     }
 
     // `audioLevel` is 0 for every scene that did not ask for a band, and `+ 0` leaves `cameraZ`

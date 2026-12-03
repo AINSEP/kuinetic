@@ -369,10 +369,6 @@ export function ownedDescendants<T extends Element>(
   return owned
 }
 
-export function lerp(start: number, end: number, progress: number): number {
-  return start + (end - start) * progress
-}
-
 export function defaultRaf(win: Window | WindowLike | null | undefined, fn: FrameRequestCallback): number | null {
   if (win && typeof win.requestAnimationFrame === 'function') {
     return win.requestAnimationFrame(fn)

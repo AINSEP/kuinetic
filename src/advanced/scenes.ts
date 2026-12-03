@@ -17,28 +17,23 @@ import {
   createEffectInstance,
   createInertInstance,
   isReducedMotion,
-  lerp,
   ownedDescendants,
   registerInto,
   resolveEnv,
   styleOf,
 } from './base.js'
+import {
+  buildStepTransforms,
+  lerp,
+  parseTransitionValue,
+  parseWindow,
+  stepLocalProgress,
+  type StepConfig,
+  type TransitionValue,
+} from '../shared/scene/scenes.js'
 
-export { clamp, lerp }
-
-export interface TransitionValue {
-  from: number
-  to: number
-  unit: string
-}
-
-export interface StepConfig {
-  range: [number, number]
-  opacity?: TransitionValue | null
-  x?: TransitionValue | null
-  y?: TransitionValue | null
-  scale?: TransitionValue | null
-}
+export { clamp, lerp, parseWindow, parseTransitionValue }
+export type { StepConfig, TransitionValue }
 
 export interface StepRecord {
   element: HTMLElement
@@ -63,120 +58,10 @@ export interface SceneOptions {
   duration?: number
 }
 
-/**
- * The core's own number spelling — `NUM` in `core/params.ts`, kept character-for-character.
- *
- * Repeated here rather than imported because this module reads a step's window off the *raw*
- * `data-kui` attribute rather than through the step's validated parameters (see
- * {@link parseChildStep}). Two grammars read the same text, so they have to agree: a value the
- * core accepts and this module cannot read would be validated and then silently ignored, which is
- * the failure mode the whole `from:`/`to:` split exists to remove.
- */
-const NUM = String.raw`-?(?:\d+(?:\.\d+)?|\.\d+)`
-
-/**
- * A step's progress window, as two independent parameters.
- *
- * Spelled `from:`/`to:` rather than the `at:0..0.4` this module used to accept, for three reasons
- * that all point the same way:
- *
- * - **`at:` is not this module's to take.** `core/parse.ts`'s `applyLifted` claims the key
- *   unconditionally, before any parameter schema is consulted and with no registry in scope, and
- *   hands it to `core/sequence.ts` as a *relative time position*. A registered `scene-step` that
- *   still spelled its window `at:0..0.4` would have traded the old "unknown effect" warning for
- *   `at:"0..0.4" is not a position` — a lecture telling the author to write `at:with`, which would
- *   break their scene.
- * - **`from:`/`to:` is what this repository already calls a pair.** It is one of the most common
- *   parameter names in the catalog (see `core/stagger-config.ts`, which routes its *own* group
- *   ordering to `order:` precisely so as not to collide with it).
- * - **Two numbers can be validated; one range string cannot.** `0..0.4` is none of the ten
- *   `ScalarParamType`s, so it could only ever be declared `text`, which validates nothing at all.
- *   Declared as two bounded `number` parameters, the core rejects `from:banana` and `to:5` before
- *   `prepare` ever runs, in a diagnostic that names the parameter.
- *
- * That last point is about *timing*, not about there being nowhere to complain — `PrepareContext`
- * does carry a diagnostic sink (`warn`, wired to the reporter in `core/js-effect-preparer.ts`),
- * and {@link prepareScene} uses it for the one fault only `prepare` can see. The division of
- * labour is: `core/params.ts` catches text that is not a number, because by the time `prepare`
- * runs the value has already been replaced by the declared default and the author's typo is gone;
- * `prepare` catches a window that is two perfectly valid numbers in the wrong order, which no
- * per-parameter schema can express.
- */
-const FROM_REGEX = new RegExp(String.raw`\bfrom:(${NUM})`)
-const TO_REGEX = new RegExp(String.raw`\bto:(${NUM})`)
 const OPACITY_REGEX = /\bopacity:([0-9.]+)->([0-9.]+)/
 const X_REGEX = /\bx:([+-]?[0-9.]+[a-z%]*)->([+-]?[0-9.]+[a-z%]*)/i
 const Y_REGEX = /\by:([+-]?[0-9.]+[a-z%]*)->([+-]?[0-9.]+[a-z%]*)/i
 const SCALE_REGEX = /\bscale:([0-9.]+)->([0-9.]+)/
-
-/**
- * Read a step's progress window off its raw `data-kui`.
- *
- * Each end defaults independently — `from:` to 0, `to:` to 1 — so `scene-step to:0.4` means "from
- * the start until 40%" and `scene-step from:0.6` means "from 60% to the end", with neither needing
- * the other spelled out. The single-string form this replaced could not express that: a range
- * missing one end was not a range at all, so the whole value fell back to the full `0..1` and the
- * author was told nothing.
- *
- * Unreadable text can no longer reach here. `from:` and `to:` are declared `number` parameters
- * bounded to 0..1 (see {@link SCENE_STEP_PARAMETERS}), so `core/params.ts` rejects anything else
- * and substitutes the declared default *with a warning naming the parameter*, before `prepare`
- * runs. {@link NUM} matching the core's own pattern is what keeps that true for this second read
- * of the same attribute.
- *
- * @param kui - The step element's raw `data-kui` text.
- * @returns `[start, end]`, each either an authored 0..1 value or its declared default.
- */
-export function parseWindow(kui: string): [number, number] {
-  return [readEnd(FROM_REGEX, kui, 0), readEnd(TO_REGEX, kui, 1)]
-}
-
-/**
- * One end of a step's window, or its default.
- *
- * Out of range falls back to the default rather than clamping into range, because *falling back to
- * the declared default is what `core/params.ts` already did to the same text* — `minimum`/`maximum`
- * on a `number` parameter reject, they do not clamp (`checkNumericConstraints`). Clamping here
- * would make the two readings of one attribute disagree: the core would hand `prepare` a `from` of
- * `0` for `from:5` while this scan gave the controller `1`, which is the silent divergence the
- * shared {@link NUM} spelling exists to prevent.
- *
- * @complexity O(n) time in the attribute's length; O(1) space.
- */
-function readEnd(pattern: RegExp, kui: string, fallback: number): number {
-  const match = pattern.exec(kui)
-  if (!match) return fallback
-  const value = parseFloat(match[1]!)
-  return value >= 0 && value <= 1 ? value : fallback
-}
-
-/**
- * Extract unit from CSS dimension string (e.g. '100px' -> 'px', '50%' -> '%').
- */
-function extractUnit(str: string): string {
-  let i = str.length - 1
-  while (i >= 0 && ((str[i]! >= 'a' && str[i]! <= 'z') || (str[i]! >= 'A' && str[i]! <= 'Z') || str[i] === '%')) {
-    i--
-  }
-  return str.slice(i + 1)
-}
-
-/**
- * Parse a transition expression like "0->1", "0->100px", or "40px->0px".
- */
-export function parseTransitionValue(str?: string | null): TransitionValue | null {
-  if (!str) return null
-  const arrowIdx = str.indexOf('->')
-  if (arrowIdx === -1) return null
-  const fromStr = str.slice(0, arrowIdx).trim()
-  const toStr = str.slice(arrowIdx + 2).trim()
-  const fromNum = parseFloat(fromStr)
-  const toNum = parseFloat(toStr)
-  if (Number.isNaN(fromNum) || Number.isNaN(toNum)) return null
-
-  const unit = extractUnit(fromStr) || extractUnit(toStr)
-  return { from: fromNum, to: toNum, unit }
-}
 
 /**
  * Parse a child element's `data-kui` attribute into scene step transitions.
@@ -198,23 +83,6 @@ export function parseChildStep(child: Element | null): StepConfig {
   const scale = scMatch ? parseTransitionValue(`${scMatch[1]}->${scMatch[2]}`) : null
 
   return { range, opacity, x, y, scale }
-}
-
-/**
- * Build transform CSS string from config and local progress.
- */
-function buildStepTransforms(cfg: StepConfig, localT: number): string {
-  const transforms: string[] = []
-  if (cfg.x) {
-    transforms.push(`translateX(${lerp(cfg.x.from, cfg.x.to, localT)}${cfg.x.unit})`)
-  }
-  if (cfg.y) {
-    transforms.push(`translateY(${lerp(cfg.y.from, cfg.y.to, localT)}${cfg.y.unit})`)
-  }
-  if (cfg.scale) {
-    transforms.push(`scale(${lerp(cfg.scale.from, cfg.scale.to, localT)})`)
-  }
-  return transforms.join(' ')
 }
 
 /**
@@ -388,7 +256,7 @@ export class SceneController {
     if (start >= end) return
     const style = styleOf(this.ledgers, el)
     if (!style) return
-    const localT = clamp((globalProgress - start) / (end - start), 0, 1)
+    const localT = stepLocalProgress(cfg.range, globalProgress)
 
     if (cfg.opacity) {
       style.set('opacity', String(lerp(cfg.opacity.from, cfg.opacity.to, localT)))
