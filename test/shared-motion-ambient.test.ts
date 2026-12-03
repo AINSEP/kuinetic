@@ -190,13 +190,13 @@ describe('ambient — exact CSS bytes', () => {
       tracks.map((track) => [track.id, trackKeyframesCss(track, primitive.parameters)] as const),
     )
     expect(Object.fromEntries(rendered)[id]).toBe(css)
-    expect(generatedKeyframeTargets()[1]!.blocks[id]).toBe(css)
+    expect(generatedKeyframeTargets().find((target) => target.file === 'src/css/ambient.css')!.blocks[id]).toBe(css)
     expect(ambientCss).toContain(`${css}\n`)
     expect(ambientCss.split(`@keyframes ${id} {`)).toHaveLength(2)
   })
 
   it('leaves the noise-overlay block commented out and the generated set free of it', () => {
     expect(ambientCss).toContain('@keyframes kui-noise-overlay {')
-    expect(Object.keys(generatedKeyframeTargets()[1]!.blocks)).not.toContain('kui-noise-overlay')
+    expect(Object.keys(generatedKeyframeTargets().find((target) => target.file === 'src/css/ambient.css')!.blocks)).not.toContain('kui-noise-overlay')
   })
 })

@@ -69,8 +69,8 @@ describe('loops — the four ambient names', () => {
 
   it('keeps bob a separate track from float, reading 8px where float reads 14px', () => {
     expect(LOOP_PRESETS.find((p) => p.name === 'float')!.track).not.toBe(LOOP_PRESETS.find((p) => p.name === 'bob')!.track)
-    expect(generatedKeyframeTargets()[1]!.blocks['kui-float']).toContain(`${GATE}, 14px))`)
-    expect(generatedKeyframeTargets()[1]!.blocks['kui-bob']).toContain(`${GATE}, 8px))`)
+    expect(generatedKeyframeTargets().find((target) => target.file === 'src/css/ambient.css')!.blocks['kui-float']).toContain(`${GATE}, 14px))`)
+    expect(generatedKeyframeTargets().find((target) => target.file === 'src/css/ambient.css')!.blocks['kui-bob']).toContain(`${GATE}, 8px))`)
   })
 
   it('registers the three primitives with the descriptor channels and parameters', () => {
@@ -145,7 +145,7 @@ describe('loops — exact CSS bytes', () => {
       tracks.map((track) => [track.id, trackKeyframesCss(track, primitive.parameters)] as const),
     )
     expect(Object.fromEntries(rendered)[id]).toBe(css)
-    expect(generatedKeyframeTargets()[1]!.blocks[id]).toBe(css)
+    expect(generatedKeyframeTargets().find((target) => target.file === 'src/css/ambient.css')!.blocks[id]).toBe(css)
     expect(ambientCss).toContain(`${css}\n`)
   })
 
@@ -173,7 +173,7 @@ describe('wipes — the four rectangular names', () => {
     expect(presetFromDescriptor(WIPE_PRESETS.find((preset) => preset.name === name)!)).toEqual(expected)
     expect(registry.resolve(name)!.preset).toEqual(expected)
     const css = `  @keyframes ${track} { from { clip-path: ${from}; } to { clip-path: ${to}; } }`
-    expect(generatedKeyframeTargets()[2]!.blocks[track]).toBe(css)
+    expect(generatedKeyframeTargets().find((target) => target.file === 'src/css/media.css')!.blocks[track]).toBe(css)
     expect(mediaCss).toContain(`${css}\n`)
   })
 
@@ -185,7 +185,7 @@ describe('wipes — the four rectangular names', () => {
         expect(properties, track.id).toEqual(['clip-path', 'clip-path'])
       }
     }
-    const blocks = generatedKeyframeTargets()[2]!.blocks
+    const blocks = generatedKeyframeTargets().find((target) => target.file === 'src/css/media.css')!.blocks
     const css = WIPE_TRACK_SETS.flatMap(({ tracks }) => tracks.map((track) => blocks[track.id])).join('\n')
     expect(css).not.toMatch(/\b(width|height|margin|padding|translate|scale|transform|position)\b/)
   })

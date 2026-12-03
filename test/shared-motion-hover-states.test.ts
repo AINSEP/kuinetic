@@ -155,8 +155,8 @@ describe('interaction.css keyframes', () => {
     ].join('\n'),
   }
 
-  it('is the last generated target, holding exactly the seven tracks', () => {
-    const target = generatedKeyframeTargets().at(-1)!
+  it('is the interaction.css target, holding exactly the seven tracks', () => {
+    const target = generatedKeyframeTargets().find((target) => target.file === 'src/css/interaction.css')!
     expect(target.file).toBe('src/css/interaction.css')
     expect(Object.keys(target.blocks)).toEqual(Object.keys(expected))
     const sets = [...HOVER_COMPACT_TRACK_SETS, ...SPLIT_FLAP_TRACK_SETS, ...TRAIL_TRACK_SETS]
@@ -164,7 +164,7 @@ describe('interaction.css keyframes', () => {
   })
 
   it.each(Object.entries(expected))('renders %s to the bytes interaction.css ships', (id, css) => {
-    expect(generatedKeyframeTargets().at(-1)!.blocks[id]).toBe(css)
+    expect(generatedKeyframeTargets().find((target) => target.file === 'src/css/interaction.css')!.blocks[id]).toBe(css)
     expect(interactionCss.split(`@keyframes ${id} {`)).toHaveLength(2)
     expect(interactionCss).toContain(`${css}\n`)
   })

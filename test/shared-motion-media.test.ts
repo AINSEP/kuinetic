@@ -22,7 +22,7 @@ import { catalogRegistry } from './support/registry.js'
 
 const mediaCss = readFileSync(join(process.cwd(), 'src/css/media.css'), 'utf8')
 const registry = catalogRegistry()
-const blocks = (): Record<string, string> => generatedKeyframeTargets()[2]!.blocks
+const blocks = (): Record<string, string> => generatedKeyframeTargets().find((target) => target.file === 'src/css/media.css')!.blocks
 
 const GATE = 'var(--kui-gate-distance, var(--kui-distance, 24px))'
 

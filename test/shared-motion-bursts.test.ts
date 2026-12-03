@@ -164,7 +164,7 @@ describe('bursts — exact CSS bytes', () => {
     ),
   }
 
-  const target = (): Record<string, string> => generatedKeyframeTargets()[4]!.blocks
+  const target = (): Record<string, string> => generatedKeyframeTargets().find((target) => target.file === 'src/css/feedback.css')!.blocks
 
   it('moves exactly these eight tracks, the confetti piece included', () => {
     const ids = BURST_TRACK_SETS.flatMap(({ tracks }) => tracks.map((track) => track.id))

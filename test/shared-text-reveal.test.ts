@@ -195,7 +195,7 @@ describe('split keyframes — generated in place', () => {
   }`],
   ]
 
-  const target = (): Record<string, string> => generatedKeyframeTargets()[5]!.blocks
+  const target = (): Record<string, string> => generatedKeyframeTargets().find((target) => target.file === 'src/css/text.css')!.blocks
 
   it('appends the seven tracks to the text.css target after the styling tracks, then the typing ones', () => {
     expect(Object.keys(target()).slice(-9, -2)).toEqual(expected.map(([id]) => id))

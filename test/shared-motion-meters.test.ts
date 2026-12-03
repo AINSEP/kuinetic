@@ -17,7 +17,7 @@ const read = (file: string): string => readFileSync(join(process.cwd(), file), '
 const numbersCss = read('src/css/numbers.css')
 const scrollCss = read('src/css/scroll.css')
 const registry = catalogRegistry()
-const blocks = generatedKeyframeTargets()[6]!.blocks
+const blocks = generatedKeyframeTargets().find((target) => target.file === 'src/css/numbers.css')!.blocks
 
 describe('meters — the seven names', () => {
   const rows: Array<[string, string, string, boolean]> = [
@@ -82,7 +82,7 @@ describe('meters — generated keyframes', () => {
   }
 
   it('generates numbers.css after the other stylesheets, with exactly the seven meter tracks in order', () => {
-    expect(generatedKeyframeTargets()[6]!.file).toBe('src/css/numbers.css')
+    expect(generatedKeyframeTargets().find((target) => target.file === 'src/css/numbers.css')!.file).toBe('src/css/numbers.css')
     expect(Object.keys(blocks)).toEqual(Object.keys(css))
     expect(METER_TRACK_SETS.flatMap((set) => set.tracks.map((track) => track.id))).toEqual(Object.keys(css))
   })

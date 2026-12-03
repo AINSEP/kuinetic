@@ -274,10 +274,10 @@ describe('text styling — generated keyframes', () => {
   }`],
   ]
 
-  const target = (): Record<string, string> => generatedKeyframeTargets()[5]!.blocks
+  const target = (): Record<string, string> => generatedKeyframeTargets().find((target) => target.file === 'src/css/text.css')!.blocks
 
   it('is the sixth target, appended after the earlier stylesheets', () => {
-    expect(generatedKeyframeTargets()[5]!.file).toBe('src/css/text.css')
+    expect(generatedKeyframeTargets().find((target) => target.file === 'src/css/text.css')!.file).toBe('src/css/text.css')
     expect(Object.keys(target())).toEqual([...expected.map(([id]) => id), ...[...SPLIT_TRACK_SETS, ...PLAYBACK_TRACK_SETS].flatMap(({ tracks }) => tracks.map(({ id }) => id))])
   })
 

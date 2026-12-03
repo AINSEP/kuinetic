@@ -333,7 +333,7 @@ describe('typewriter keyframes — generated in place', () => {
     }
   }`],
   ]
-  const target = (): Record<string, string> => generatedKeyframeTargets()[5]!.blocks
+  const target = (): Record<string, string> => generatedKeyframeTargets().find((target) => target.file === 'src/css/text.css')!.blocks
 
   it.each(expected)('%s renders to exactly the bytes text.css ships', (id, css) => {
     expect(target()[id]).toBe(css)

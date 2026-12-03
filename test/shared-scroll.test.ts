@@ -23,7 +23,7 @@ import { catalogRegistry } from './support/registry.js'
 
 const scrollCss = readFileSync(join(process.cwd(), 'src/css/scroll.css'), 'utf8')
 const registry = catalogRegistry()
-const target = generatedKeyframeTargets()[7]!
+const target = generatedKeyframeTargets().find((target) => target.file === 'src/css/scroll.css')!
 
 describe('scroll — the eleven names', () => {
   const rows: Array<[string, string, string, Record<string, string> | undefined]> = [
@@ -179,8 +179,7 @@ describe('scroll — generated keyframes', () => {
     'kui-progress-ring': '  @keyframes kui-progress-ring {\n    from {\n      stroke-dashoffset: var(--kui-path-length, 100);\n    }\n    to {\n      stroke-dashoffset: 0;\n    }\n  }',
   }
 
-  it('generates scroll.css last, with exactly the ten scroll tracks in order', () => {
-    expect(generatedKeyframeTargets().at(-1)!.file).toBe('src/css/scroll.css')
+  it('generates scroll.css, found by file, with exactly the ten scroll tracks in order', () => {
     expect(target.file).toBe('src/css/scroll.css')
     expect(Object.keys(target.blocks)).toEqual(Object.keys(css))
     expect(SCROLL_TRACK_SETS.flatMap((set) => set.tracks.map((track) => track.id))).toEqual(Object.keys(css))

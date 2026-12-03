@@ -109,7 +109,7 @@ describe('shared filter tracks — exact CSS bytes', () => {
   })
 
   it.each(Object.entries(media))('renders %s to the bytes media.css ships', (id, css) => {
-    expect(generatedKeyframeTargets()[2]!.blocks[id]).toBe(css)
+    expect(generatedKeyframeTargets().find((target) => target.file === 'src/css/media.css')!.blocks[id]).toBe(css)
     expect(mediaCss).toContain(`${css}\n`)
   })
 

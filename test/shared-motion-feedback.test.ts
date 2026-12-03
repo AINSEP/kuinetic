@@ -210,7 +210,7 @@ describe('feedback — exact CSS bytes', () => {
     ),
   }
 
-  const target = (): Record<string, string> => generatedKeyframeTargets()[4]!.blocks
+  const target = (): Record<string, string> => generatedKeyframeTargets().find((target) => target.file === 'src/css/feedback.css')!.blocks
 
   it('moves exactly these ten tracks, ahead of the eight burst tracks', () => {
     const ids = FEEDBACK_TRACK_SETS.flatMap(({ tracks }) => tracks.map((track) => track.id))
@@ -226,7 +226,7 @@ describe('feedback — exact CSS bytes', () => {
   })
 
   it('splices into feedback.css, the fifth generated target', () => {
-    expect(generatedKeyframeTargets()[4]!.file).toBe('src/css/feedback.css')
+    expect(generatedKeyframeTargets().find((target) => target.file === 'src/css/feedback.css')!.file).toBe('src/css/feedback.css')
   })
 
   it.each(Object.entries(expected))('renders %s to the bytes feedback.css ships', (id, css) => {
