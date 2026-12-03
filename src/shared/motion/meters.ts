@@ -17,7 +17,8 @@ import type { PresetDescriptor, PrimitiveDescriptor, TrackDescriptor, TrackSet }
 const dashLength = (fallback: string) =>
   `var(--kui-path-length, var(--kui-svg-path-length, ${fallback}))`
 
-const STROKE_DRAW = (id: string, fallback: string): TrackDescriptor => ({
+/** A stroke draw: dashoffset from the shape's length (or `fallback` units) down to zero. */
+export const strokeDrawTrack = (id: string, fallback: string): TrackDescriptor => ({
   id,
   stops: [
     { at: 'from', declarations: [{ property: 'stroke-dashoffset', values: [{ literal: dashLength(fallback) }] }] },
@@ -25,11 +26,11 @@ const STROKE_DRAW = (id: string, fallback: string): TrackDescriptor => ({
   ],
 })
 
-export const PROGRESS_RING_TRACK = STROKE_DRAW('kui-progress-ring', '100')
-export const GAUGE_SWEEP_TRACK = STROKE_DRAW('kui-gauge-sweep', '100')
-export const DONUT_SWEEP_TRACK = STROKE_DRAW('kui-donut-sweep', '100')
+export const PROGRESS_RING_TRACK = strokeDrawTrack('kui-progress-ring', '100')
+export const GAUGE_SWEEP_TRACK = strokeDrawTrack('kui-gauge-sweep', '100')
+export const DONUT_SWEEP_TRACK = strokeDrawTrack('kui-donut-sweep', '100')
 /** A sparkline is longer than a ring; its normalized length falls back to 1000, not 100. */
-export const SPARKLINE_DRAW_TRACK = STROKE_DRAW('kui-sparkline-draw', '1000')
+export const SPARKLINE_DRAW_TRACK = strokeDrawTrack('kui-sparkline-draw', '1000')
 
 /** `from` is the start scale of the bar; it had no knob before this parameter. */
 export const METER_BAR_PARAMETERS = {

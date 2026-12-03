@@ -18,6 +18,7 @@ import { SPLIT_TRACK_SETS } from '../../shared/text/reveal.js'
 import { TEXT_TRACK_SETS } from '../../shared/text/tracks.js'
 import { NAV_TRACK_SETS } from '../../shared/motion/navigation.js'
 import { FORMS_TRACK_SETS } from '../../shared/forms/descriptors.js'
+import { LOGO_ASSEMBLE_DESCRIPTOR, SVG_DRAW_TRACK_SETS } from '../../shared/svg/draw.js'
 import { generatedTweenBlocks } from '../tween/css.js'
 
 /**
@@ -195,5 +196,14 @@ export function generatedKeyframeTargets(): Array<{ file: string; blocks: Record
     { file: 'src/css/forms.css', blocks: blocksOf(FORMS_TRACK_SETS, trackKeyframesCss) },
     // Also last. `navigation.css` writes each stop across lines, the entrance shape.
     { file: 'src/css/navigation.css', blocks: blocksOf(NAV_TRACK_SETS, trackKeyframesCss) },
+    // Also last. `svg.css` writes the draws, fills and bar one line per stop, the logo build in the
+    // entrance shape.
+    {
+      file: 'src/css/svg.css',
+      blocks: {
+        ...blocksOf(SVG_DRAW_TRACK_SETS.filter(({ primitive }) => primitive !== LOGO_ASSEMBLE_DESCRIPTOR), trackKeyframesCompactCss),
+        ...blocksOf(SVG_DRAW_TRACK_SETS.filter(({ primitive }) => primitive === LOGO_ASSEMBLE_DESCRIPTOR), trackKeyframesCss),
+      },
+    },
   ]
 }

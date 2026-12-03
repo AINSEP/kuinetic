@@ -9,9 +9,22 @@ import type { Registry } from '../../core/registry.js'
 import { attributeChannel, CHANNEL, inertInstance, SUBTREE_CHANNEL } from '../../core/types.js'
 import type { Cleanup, EffectParams, Preset, Primitive } from '../../core/types.js'
 import { resolveEasing } from '../catalog/numbers-shared.js'
+import { presetFromDescriptor, primitiveFromDescriptor } from '../catalog/descriptor-bindings.js'
+import {
+  BAR_GROW_DESCRIPTOR,
+  LOGO_ASSEMBLE_DESCRIPTOR,
+  PATH_DRAW_DESCRIPTOR,
+  SHAPE_FILL_DESCRIPTOR,
+  SVG_DRAW_PRESET_DESCRIPTORS,
+  chartAreaPath,
+  chartBars,
+  chartLinePath,
+  chartPoints,
+  parseChartValues,
+  parseViewBox,
+} from '../../shared/svg/draw.js'
 import {
   ALL_TIMING_TOKENS,
-  cssPrimitive,
   stylesheetTimingPrepare,
   strokeGeometry,
   TRIGGER_DELAY_PARAM,
@@ -119,11 +132,7 @@ function prepareMorph(el: Element, params: EffectParams, ctx: PrepareContext): C
  * `length:` and `--kui-path-length` let authors keep their own dash units.
  */
 const PATH_DRAW_PRIMITIVE: Primitive = {
-  ...cssPrimitive('path-draw', [CHANNEL.stroke], {
-    parameters: {
-      length: { type: 'number', default: '100', cssProperty: '--kui-path-length', finite: true },
-    },
-  }),
+  ...primitiveFromDescriptor(PATH_DRAW_DESCRIPTOR),
   variantFor: (spec) => spec.name === 'gradient-stroke' ? {} : strokeGeometry,
 }
 
@@ -132,9 +141,7 @@ const PATH_DRAW_PRIMITIVE: Primitive = {
  * behind it without taking part in the animation.
  */
 const SHAPE_FILL_PRIMITIVE: Primitive = {
-  ...cssPrimitive('shape-fill', [CHANNEL.clip], {
-    parameters: { outline: { type: 'keyword', default: 'false', keywords: ['true', 'false'], cssProperty: '' } },
-  }),
+  ...primitiveFromDescriptor(SHAPE_FILL_DESCRIPTOR),
   variantFor: spec => spec.params.outline === 'true' ? {
     prepare(el, _params, ctx) {
       const namespace = 'http://www.w3.org/2000/svg'
@@ -162,20 +169,12 @@ const SHAPE_FILL_PRIMITIVE: Primitive = {
  * neutralizes; see that rule's comment for the on:enter fix this parameter doubles as.
  *
  * `'transform-origin'` alongside `scale`: the same rule pins `transform-origin: bottom center` so
- * the bar grows from its base rather than its centre — undeclared until `channel-properties.ts`
- * gained an entry for it, which made the write structurally invisible to the static-rule check the
- * same way `background`-shorthand writers were before that channel existed.
+ * the bar grows from its base rather than its centre (see `shared/svg/draw.ts`'s descriptor).
  */
-const BAR_GROW_PRIMITIVE: Primitive = cssPrimitive('bar-grow', [CHANNEL.scale, 'transform-origin'], {
-  parameters: { from: { type: 'number', default: '0', cssProperty: '--kui-bar-from' } },
-})
+const BAR_GROW_PRIMITIVE: Primitive = primitiveFromDescriptor(BAR_GROW_DESCRIPTOR)
 
 /** A mark assembling part by part — opacity, scale, and a slight turn, meant to be staggered. */
-const LOGO_BUILD_PRIMITIVE: Primitive = cssPrimitive('logo-assemble', [
-  CHANNEL.opacity,
-  CHANNEL.scale,
-  CHANNEL.rotate,
-])
+const LOGO_BUILD_PRIMITIVE: Primitive = primitiveFromDescriptor(LOGO_ASSEMBLE_DESCRIPTOR)
 
 /**
  * The icon toggles (`hamburger-to-x`, `play-to-pause`, `plus-to-minus`).
@@ -303,57 +302,45 @@ export const SVG_PRIMITIVES: Primitive[] = [
   ICON_TOGGLE_PRIMITIVE,
 ]
 
+const CHART_PARTS: Record<string, 'chart-bar' | 'chart-line' | 'chart-area'> = {
+  'chart-line-draw': 'chart-line',
+  'chart-area-fill': 'chart-area',
+  'chart-bar-grow': 'chart-bar',
+}
+
 function chartTargets(part: 'chart-bar' | 'chart-line' | 'chart-area'): NonNullable<Preset['generatedTargets']> {
   return {
     selector: `[${ATTR.part}="${part}"]`,
     mount(host, input, warn) {
       const namespace = 'http://www.w3.org/2000/svg'
-      const number = (value: string): number => {
-        const token = value.trim()
-        return token && !/[^0-9eE.+-]/.test(token) ? Number(token) : NaN
-      }
-      const box = (host.getAttribute('viewBox') ?? '').split(',').flatMap((part) => part.trim().split(/\s+/)).map(number)
-      const [left, top, width, height] = box as [number, number, number, number]
-      const baseline = top + height
-      const validBox = [
-        host.namespaceURI === namespace, host.localName === 'svg', box.length === 4,
-        width > 0, height > 0, [...box, left + width, baseline].every(Number.isFinite),
-      ].every(Boolean)
-      if (!validBox) {
+      const box = parseViewBox(host.getAttribute('viewBox') ?? '')
+      if (!box || host.namespaceURI !== namespace || host.localName !== 'svg') {
         warn(`${part} values: requires an SVG with a valid viewBox`)
         return []
       }
-      const values = input.split(',').map(number)
-      if (!values.every((value) => Number.isFinite(value) && value >= 0)) {
+      const values = parseChartValues(input)
+      if (!values) {
         warn(`${part} values: expected a quoted CSV of finite, nonnegative numbers`)
         return []
       }
 
-      const max = values.reduce((largest, value) => Math.max(largest, value), 0)
-      const slot = width / values.length
-      const barWidth = slot * 0.7
-      const points = values.map((value, i) => {
-        const h = max === 0 ? 0 : Number(((value / max) * (height * 0.9)).toPrecision(15))
-        return { x: left + (i + 0.5) * slot, y: baseline - h, h }
-      })
+      const points = chartPoints(box, values)
       const doc = host.ownerDocument
       let marks: SVGElement[]
       if (part === 'chart-bar') {
-        marks = points.map(({ x, y, h }) => {
+        marks = chartBars(box, points).map((bar) => {
           const rect = doc.createElementNS(namespace, 'rect')
-          rect.setAttribute('x', String(x - barWidth / 2))
-          rect.setAttribute('y', String(y))
-          rect.setAttribute('width', String(barWidth))
-          rect.setAttribute('height', String(h))
+          rect.setAttribute('x', String(bar.x))
+          rect.setAttribute('y', String(bar.y))
+          rect.setAttribute('width', String(bar.width))
+          rect.setAttribute('height', String(bar.height))
           rect.setAttribute('rx', '1')
           return rect
         })
       } else {
         const path = doc.createElementNS(namespace, 'path')
-        let d = points.map(({ x, y }, i) => `${i === 0 ? 'M' : 'L'}${x},${y}`).join(' ')
         if (part === 'chart-line') path.setAttribute('pathLength', '100')
-        else d += ` L${points.at(-1)!.x},${baseline} L${points[0]!.x},${baseline} Z`
-        path.setAttribute('d', d)
+        path.setAttribute('d', part === 'chart-line' ? chartLinePath(points) : chartAreaPath(box, points))
         marks = [path]
       }
       marks.forEach((mark) => mark.setAttribute(ATTR.part, part))
@@ -368,35 +355,13 @@ export const SVG_PRESETS: Preset[] = [
   { name: 'icon-morph', primitive: 'path-morph' },
   { name: 'blob-morph', primitive: 'path-morph', params: { duration: '800ms' } },
 
-  // Stroke draws. One keyframe block each rather than one shared block, matching the
-  // progress-ring/gauge-sweep/donut-sweep/sparkline-draw group in numbers.ts: identical bodies
-  // today, but each name is free to diverge and a consumer can restyle one without the others.
-  { name: 'draw-stroke', primitive: 'path-draw', keyframes: 'kui-draw-stroke', params: { duration: '800ms', ease: 'ease-in-out' }, cloak: true },
-  { name: 'draw-signature', primitive: 'path-draw', keyframes: 'kui-draw-signature', params: { duration: '1600ms', ease: 'ease-in-out' }, cloak: true },
-  { name: 'draw-underline', primitive: 'path-draw', keyframes: 'kui-draw-underline', params: { duration: '420ms' }, cloak: true },
-  { name: 'checkmark-draw', primitive: 'path-draw', keyframes: 'kui-checkmark-draw', params: { duration: '320ms' }, cloak: true },
-  { name: 'cross-draw', primitive: 'path-draw', keyframes: 'kui-cross-draw', params: { duration: '260ms' }, cloak: true },
-  { name: 'chart-line-draw', primitive: 'path-draw', keyframes: 'kui-chart-line-draw', params: { duration: '1200ms', ease: 'ease-in-out' }, cloak: true, generatedTargets: chartTargets('chart-line') },
-  { name: 'gradient-stroke', phase: 'idle', primitive: 'path-draw', keyframes: 'kui-gradient-stroke', params: { duration: '2400ms', ease: 'ease-in-out' } },
-
-  // Fills.
-  { name: 'heart-fill', primitive: 'shape-fill', keyframes: 'kui-heart-fill', params: { duration: '420ms' }, cloak: true },
-  { name: 'bookmark-fill', primitive: 'shape-fill', keyframes: 'kui-bookmark-fill', params: { duration: '360ms' }, cloak: true },
-  { name: 'chart-area-fill', primitive: 'shape-fill', keyframes: 'kui-chart-area-fill', params: { duration: '900ms' }, cloak: true, generatedTargets: chartTargets('chart-area') },
-  // `cloak: true`: `kui-chart-bar-grow`'s `from { scale: 1 0 }` (svg.css) is a zero-height box
-  // while paused, not just an invisible one — so it occupies no space in layout for the whole
-  // wait. Same defect `fold-panel` has, and the same fix shape: see svg.css's
-  // `[data-kui-fx~='chart-bar-grow'][data-kui-state='ready']` rule.
-  {
-    name: 'chart-bar-grow',
-    primitive: 'bar-grow',
-    keyframes: 'kui-chart-bar-grow',
-    params: { duration: '700ms', ease: 'back-out' },
-    cloak: true,
-    generatedTargets: chartTargets('chart-bar'),
-  },
-
-  { name: 'logo-build', primitive: 'logo-assemble', keyframes: 'kui-logo-build', params: { duration: '520ms', ease: 'back-out' }, cloak: true },
+  // Draws, fills, charts and the logo build: descriptors in `shared/svg/draw.ts`. Only the chart
+  // mounting, which builds SVG elements, is attached here.
+  ...SVG_DRAW_PRESET_DESCRIPTORS.map((descriptor): Preset => {
+    const preset = presetFromDescriptor(descriptor)
+    const part = CHART_PARTS[descriptor.name]
+    return part ? { ...preset, generatedTargets: chartTargets(part) } : preset
+  }),
 
   // Icon toggles — no `keyframes`, because their motion is a CSS transition in svg.css keyed off
   // aria state, not a compiled animation. Same shape as forms.ts's native-state presets.

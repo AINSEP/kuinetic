@@ -4,6 +4,7 @@ import { timingProperty } from '../core/registry.js'
 import { ALL_TIMING_TOKENS, declareTimingContract } from '../core/timing-contract.js'
 import type { TimingContract, TimingToken } from '../core/timing-contract.js'
 import { inertInstance } from '../core/types.js'
+import { authoredPathLength } from '../shared/svg/draw.js'
 import type {
   Activation,
   EffectParams,
@@ -290,8 +291,8 @@ export const strokeGeometry: EffectVariant = {
     const isGeometry = el.namespaceURI === 'http://www.w3.org/2000/svg' && el.matches('path, circle, ellipse, line, polyline, polygon, rect')
     if (isGeometry) {
       const authored = el.getAttribute('pathLength')
-      const length = Number(authored)
-      if (Number.isFinite(length) && length > 0) {
+      const length = authoredPathLength(authored)
+      if (length !== undefined) {
         ctx.style.set('--kui-svg-path-length', String(length))
         return { ...inertInstance(), setupOnly: true }
       }
