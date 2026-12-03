@@ -6,7 +6,7 @@ import { effectDurationMs } from '../../core/js-params.js'
 import { createAttributeLedger } from '../../core/owned-styles.js'
 import { createMorph } from '../../core/path-morph.js'
 import type { Registry } from '../../core/registry.js'
-import { attributeChannel, CHANNEL, inertInstance, SUBTREE_CHANNEL } from '../../core/types.js'
+import { CHANNEL, inertInstance } from '../../core/types.js'
 import type { Cleanup, EffectParams, Preset, Primitive } from '../../core/types.js'
 import { resolveEasing } from '../catalog/numbers-shared.js'
 import { presetFromDescriptor, primitiveFromDescriptor } from '../catalog/descriptor-bindings.js'
@@ -23,11 +23,13 @@ import {
   parseChartValues,
   parseViewBox,
 } from '../../shared/svg/draw.js'
+import { ICON_TOGGLE_DESCRIPTOR, ICON_TOGGLE_NAMES } from '../../shared/svg/icons.js'
+import { PATH_MORPH_DESCRIPTOR, PATH_MORPH_PRESET_DESCRIPTORS } from '../../shared/svg/morph.js'
+import { TEXT_PATH_PRESET_DESCRIPTORS } from '../../shared/svg/text-path.js'
 import {
   ALL_TIMING_TOKENS,
   stylesheetTimingPrepare,
   strokeGeometry,
-  TRIGGER_DELAY_PARAM,
 } from '../shared.js'
 import { withIconParts } from './icon-parts.js'
 import { prepareMorphLoop, resolveMorphDestination } from './morph-loop.js'
@@ -196,33 +198,19 @@ const LOGO_BUILD_PRIMITIVE: Primitive = primitiveFromDescriptor(LOGO_ASSEMBLE_DE
  * `animation-*` ones.
  */
 const ICON_TOGGLE_PRIMITIVE: Primitive = {
-  id: 'icon-toggle',
+  id: ICON_TOGGLE_DESCRIPTOR.id,
   renderer: 'javascript',
   // The subtree too: `icon-parts.ts` generates or stamps the host's bars, so a deck or widget
-  // beside it would have its children moved.
-  channels: [
-    CHANNEL.translate,
-    CHANNEL.rotate,
-    CHANNEL.scale,
-    CHANNEL.opacity,
-    CHANNEL.clip,
-    SUBTREE_CHANNEL,
-  ],
-  parameters: {
-    parts: { type: 'keyword', default: 'bars', keywords: ['bars', 'dots'], cssProperty: '--kui-icon-parts' },
-    toggle: { type: 'keyword', default: 'none', keywords: ['none', 'click'], cssProperty: '' },
-    duration: { type: 'time', default: '260ms', cssProperty: '--kui-duration' },
-    // The state flip is the start moment: `aria-expanded` goes true and the bars begin to move.
-    // svg.css spends this as a `transition-delay` on the *expanded* rules only, so it delays
-    // opening and never closing — see that file's comment, and `interaction.css`'s for why.
-    ...TRIGGER_DELAY_PARAM,
-    ease: { type: 'easing', default: 'ease-out', cssProperty: '--kui-ease' },
-  },
-  supportedTimelines: ['time'],
-  supportedActivations: ['load'],
+  // beside it would have its children moved. The parameters' timing notes live with the
+  // descriptor: the state flip is the start moment, and svg.css spends `delay` as a
+  // `transition-delay` on the *expanded* rules only, so it delays opening and never closing.
+  channels: [...ICON_TOGGLE_DESCRIPTOR.channels],
+  parameters: ICON_TOGGLE_DESCRIPTOR.parameters,
+  supportedTimelines: [...ICON_TOGGLE_DESCRIPTOR.timelines!],
+  supportedActivations: [...ICON_TOGGLE_DESCRIPTOR.activations!],
   defaultActivation: 'load',
-  perfClass: 'compositor',
-  reducedMotion: 'disable',
+  perfClass: ICON_TOGGLE_DESCRIPTOR.perfClass!,
+  reducedMotion: ICON_TOGGLE_DESCRIPTOR.reducedMotion!,
   prepare: withIconParts(
     stylesheetTimingPrepare('icon-toggle', {
       honours: ALL_TIMING_TOKENS,
@@ -234,29 +222,18 @@ const ICON_TOGGLE_PRIMITIVE: Primitive = {
 export const SVG_PRIMITIVES: Primitive[] = [
   TEXT_PATH_PRIMITIVE,
   {
-    id: 'path-morph',
+    id: PATH_MORPH_DESCRIPTOR.id,
     renderer: 'javascript',
     // `d` is its own channel: nothing else in the catalog writes path geometry, so a morph can
-    // safely compose with a fade or a rotation on the same element.
-    channels: ['path', attributeChannel('tabindex')],
-    parameters: {
-      from: { type: 'text', default: '', cssProperty: '--kui-path-from' },
-      to: { type: 'text', default: '', cssProperty: '--kui-path-to' },
-      loop: { type: 'keyword', default: 'false', keywords: ['true', 'false'], cssProperty: '--kui-path-loop' },
-      colors: { type: 'text', default: '', cssProperty: '--kui-path-colors' },
-      duration: { type: 'time', default: '300ms', cssProperty: '--kui-duration' },
-      // Both new, both no-ops at their defaults. The morph drives its own frames, so unlike the
-      // stylesheet-backed members of this file it honours them in JS — see `prepareMorph`.
-      // `linear`, not the catalog's usual `ease-out`: that is the curve this effect has always
-      // interpolated on, and adding a knob must not move a page that never asked for one.
-      ...TRIGGER_DELAY_PARAM,
-      ease: { type: 'easing', default: 'linear', cssProperty: '--kui-ease' },
-    },
-    supportedTimelines: ['time'],
-    supportedActivations: ['hover', 'focus', 'manual', 'load'],
+    // safely compose with a fade or a rotation on the same element. `ease` defaults to `linear`,
+    // the curve this effect has always interpolated on, so the knobs are no-ops at their defaults.
+    channels: [...PATH_MORPH_DESCRIPTOR.channels],
+    parameters: PATH_MORPH_DESCRIPTOR.parameters,
+    supportedTimelines: [...PATH_MORPH_DESCRIPTOR.timelines!],
+    supportedActivations: [...PATH_MORPH_DESCRIPTOR.activations!],
     defaultActivation: 'load',
-    perfClass: 'paint',
-    reducedMotion: 'disable',
+    perfClass: PATH_MORPH_DESCRIPTOR.perfClass!,
+    reducedMotion: PATH_MORPH_DESCRIPTOR.reducedMotion!,
     // No `withTimingContract` wrapper: this primitive honours all three tokens, so there is
     // nothing for one to warn about.
     prepare(el, params, ctx) {
@@ -351,9 +328,7 @@ function chartTargets(part: 'chart-bar' | 'chart-line' | 'chart-area'): NonNulla
 }
 
 export const SVG_PRESETS: Preset[] = [
-  { name: 'text-path', primitive: 'text-path' },
-  { name: 'icon-morph', primitive: 'path-morph' },
-  { name: 'blob-morph', primitive: 'path-morph', params: { duration: '800ms' } },
+  ...[...TEXT_PATH_PRESET_DESCRIPTORS, ...PATH_MORPH_PRESET_DESCRIPTORS].map(presetFromDescriptor),
 
   // Draws, fills, charts and the logo build: descriptors in `shared/svg/draw.ts`. Only the chart
   // mounting, which builds SVG elements, is attached here.
@@ -366,8 +341,8 @@ export const SVG_PRESETS: Preset[] = [
   // Icon toggles — no `keyframes`, because their motion is a CSS transition in svg.css keyed off
   // aria state, not a compiled animation. Same shape as forms.ts's native-state presets.
   // `requiresOwnSubtree: true` on all three: each moves its own authored or generated bars.
-  { name: 'hamburger-to-x', phase: 'state', primitive: 'icon-toggle', requiresOwnSubtree: true },
-  { name: 'play-to-pause', phase: 'state', primitive: 'icon-toggle', requiresOwnSubtree: true },
+  { name: ICON_TOGGLE_NAMES.hamburger, phase: 'state', primitive: ICON_TOGGLE_DESCRIPTOR.id, requiresOwnSubtree: true },
+  { name: ICON_TOGGLE_NAMES.play, phase: 'state', primitive: ICON_TOGGLE_DESCRIPTOR.id, requiresOwnSubtree: true },
   // Only `plus-to-minus` transitions on the shared `icon-toggle` primitive's host box — the other
   // two only move their `.kui-bar` children, a different box `transitions` deliberately does not
   // describe (see `Preset.transitions`'s own doc comment). Transcribed from svg.css's
@@ -376,8 +351,8 @@ export const SVG_PRESETS: Preset[] = [
   // hover family's five do. Still `requiresOwnSubtree`, for the same `.kui-bar` reason as its two
   // siblings above, on top of the host-box rotation `transitions` already describes.
   {
-    name: 'plus-to-minus',
-    primitive: 'icon-toggle',
+    name: ICON_TOGGLE_NAMES.plus,
+    primitive: ICON_TOGGLE_DESCRIPTOR.id,
     transitions: [{ property: 'rotate' }],
     requiresOwnSubtree: true,
   },

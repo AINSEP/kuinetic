@@ -2,6 +2,8 @@ import { ATTR } from '../../core/attrs.js'
 import { createAttributeLedger } from '../../core/owned-styles.js'
 import { inheritTimingContract } from '../../core/timing-contract.js'
 import type { Primitive } from '../../core/types.js'
+import { iconPose, iconSemantics } from '../../shared/svg/icons.js'
+import type { IconKind } from '../../shared/svg/icons.js'
 
 /**
  * Owned by phase 7b — the icon-toggle family's structural parts: a host with no authored
@@ -22,12 +24,16 @@ function isIconButton(el: Element): boolean {
   return el.namespaceURI === 'http://www.w3.org/1999/xhtml' && el.matches(ICON_BUTTON)
 }
 
+function iconKind(el: Element): IconKind {
+  if (el.matches(PLAY)) return 'play'
+  return el.matches(PLUS) ? 'plus' : 'hamburger'
+}
+
 function bindIconClick(el: Element, signal: AbortSignal): void {
   if (!isIconButton(el)) return
   const play = el.matches(PLAY)
-  const state = play ? 'aria-pressed' : 'aria-expanded'
-  const labels = play ? { off: 'Play', on: 'Pause' } : { off: 'Expand', on: 'Collapse' }
-  const changesLabel = play || el.matches(PLUS)
+  const kind = iconKind(el)
+  const { state } = iconSemantics(kind)
   const panelId = el.getAttribute('aria-controls')?.trim()
   const root = el.getRootNode() as Document | DocumentFragment
   const panel = !play && panelId ? root.getElementById?.(panelId) : null
@@ -35,10 +41,11 @@ function bindIconClick(el: Element, signal: AbortSignal): void {
   const panelAttrs = panel ? createAttributeLedger(panel) : undefined
 
   function update(on: boolean): void {
-    buttonAttrs.set(state, String(on))
-    if (changesLabel) buttonAttrs.set('aria-label', on ? labels.on : labels.off)
-    if (on) panelAttrs?.remove('hidden')
-    else panelAttrs?.set('hidden', '')
+    const pose = iconPose(kind, on)
+    buttonAttrs.set(state, pose.value)
+    if (pose.label !== undefined) buttonAttrs.set('aria-label', pose.label)
+    if (pose.panelHidden) panelAttrs?.set('hidden', '')
+    else panelAttrs?.remove('hidden')
   }
 
   update(el.getAttribute(state) === 'true')

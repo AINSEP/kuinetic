@@ -5,16 +5,22 @@ import { effectDurationMs } from '../../core/js-params.js'
 import { createAttributeLedger } from '../../core/owned-styles.js'
 import { isPausedByScope, watchPauseScope } from '../../core/pause-scope.js'
 import type { EffectParams, Primitive } from '../../core/types.js'
-import { attributeChannel, SUBTREE_CHANNEL } from '../../core/types.js'
+import { SUBTREE_CHANNEL } from '../../core/types.js'
+import {
+  curveLayout,
+  MAX_CURVED_TEXT,
+  parseOffsetRange,
+  startOffsetAt,
+  startOffsetValues,
+  TEXT_PATH_DESCRIPTOR,
+} from '../../shared/svg/text-path.js'
+import type { OffsetRange } from '../../shared/svg/text-path.js'
 import { timeScaleOf } from '../../core/time-scale.js'
 import { resolveEasing } from '../catalog/numbers-shared.js'
 import { captureChildren } from '../catalog/subtree-capture.js'
-import { TRIGGER_DELAY_PARAM } from '../shared.js'
-import { distanceParam } from '../scroll-mechanics/params.js'
 import { trackProgress } from '../scroll-mechanics/tracker.js'
 
 const SVG_NS = 'http://www.w3.org/2000/svg'
-const MAX_CURVED_TEXT = 16_384
 let curveId = 0
 
 // Native offset animations share the SVG's clock, even when their pause scopes differ.
@@ -78,20 +84,14 @@ function prepareTextPath(el: Element, params: EffectParams, ctx: PrepareContext)
   el.replaceChildren(sr, svg)
   let advance: number
   try {
-    const { x, y, width, height } = path.getBBox()
+    const bbox = path.getBBox()
     const length = path.getTotalLength()
     advance = text.getComputedTextLength()
-    const left = Math.min(0, x)
-    const top = Math.min(0, y)
-    const box = [left, top, Math.max(1, Math.max(0, x + width) - left), Math.max(1, Math.max(0, y + height) - top)]
-    const count = Math.ceil(length / advance) + 1
-    const measurable = [length, advance].every(size => size > 0 && Number.isFinite(size))
-    if (![measurable, box.every(Number.isFinite), count * unit.length <= MAX_CURVED_TEXT].every(Boolean)) {
-      throw new Error('Invalid or oversized curve metrics')
-    }
-    svg.setAttribute('viewBox', box.join(' '))
+    const layout = curveLayout(bbox, length, advance, unit.length)
+    if (!layout) throw new Error('Invalid or oversized curve metrics')
+    svg.setAttribute('viewBox', layout.box.join(' '))
     defs.append(path)
-    textPath.textContent = unit.repeat(count)
+    textPath.textContent = unit.repeat(layout.count)
     text.replaceChildren(textPath)
   } catch {
     restore()
@@ -102,27 +102,19 @@ function prepareTextPath(el: Element, params: EffectParams, ctx: PrepareContext)
 }
 
 function driveTextPath(el: Element, params: EffectParams, ctx: PrepareContext,
-  generated?: { from: number; to: number; unit: string; restore(): void }): SetupResult {
+  generated?: OffsetRange & { restore(): void }): SetupResult {
   if (el.localName !== 'textPath') {
     ctx.warn('text-path needs an SVG textPath element.')
     return () => {}
   }
-  let range: { from: number; to: number; unit: string } | undefined = generated
+  const range = generated ?? parseOffsetRange(params.text('from'), params.text('to'))
   if (!range) {
-    const from = params.text('from')
-    const to = params.text('to')
-    const unit = from.replace(/^[+-]?(?:\d*\.)?\d+/, '')
-    range = { from: parseFloat(from), to: parseFloat(to), unit }
-    if (!Number.isFinite(range.from) || !Number.isFinite(range.to) ||
-      unit !== to.replace(/^[+-]?(?:\d*\.)?\d+/, '')) {
-      ctx.warn('text-path from: and to: need numeric lengths with the same unit.')
-      return () => {}
-    }
+    ctx.warn('text-path from: and to: need numeric lengths with the same unit.')
+    return () => {}
   }
   const attributes = createAttributeLedger(el)
-  const { from, to, unit } = range
   const write = (progress: number): void => {
-    attributes.set('startOffset', `${from + (to - from) * progress}${unit}`)
+    attributes.set('startOffset', startOffsetAt(range, progress))
   }
   const restore = (): void => { attributes.restore(); generated?.restore() }
   if (ctx.reducedMotion) { write(1); return restore }
@@ -135,7 +127,7 @@ function driveTextPath(el: Element, params: EffectParams, ctx: PrepareContext,
 }
 
 function timedTextPath(el: Element, params: EffectParams, ctx: PrepareContext,
-  { write, restore, range }: { write(progress: number): void; restore(): void; range: { from: number; to: number; unit: string } }): SetupResult {
+  { write, restore, range }: { write(progress: number): void; restore(): void; range: OffsetRange }): SetupResult {
   const duration = effectDurationMs(params, 8000) / timeScaleOf(el)
   if (duration <= 0) { write(1); return restore }
   const animation = ctx.doc.createElementNS(SVG_NS, 'animate')
@@ -146,8 +138,7 @@ function timedTextPath(el: Element, params: EffectParams, ctx: PrepareContext,
   }
   const ease = resolveEasing(params.timing.easing ?? params.text('ease'), ctx.warn)
   animation.setAttribute('attributeName', 'startOffset')
-  animation.setAttribute('values', Array.from({ length: 33 }, (_, i) =>
-    `${range.from + (range.to - range.from) * ease(i / 32)}${range.unit}`).join(';'))
+  animation.setAttribute('values', startOffsetValues(range, ease).join(';'))
   animation.setAttribute('dur', `${duration}ms`)
   animation.setAttribute('begin', 'indefinite')
   animation.setAttribute('fill', 'freeze')
@@ -172,24 +163,15 @@ function timedTextPath(el: Element, params: EffectParams, ctx: PrepareContext,
 }
 
 export const TEXT_PATH_PRIMITIVE: Primitive = {
-  id: 'text-path',
+  id: TEXT_PATH_DESCRIPTOR.id,
   renderer: 'javascript',
-  channels: [attributeChannel('startOffset')],
-  parameters: {
-    curve: { type: 'path', default: '', cssProperty: '' },
-    from: { type: 'length', default: '0%', cssProperty: '--kui-text-path-from' },
-    to: { type: 'length', default: '100%', cssProperty: '--kui-text-path-to' },
-    duration: { type: 'time', default: '8s', cssProperty: '--kui-duration' },
-    ...TRIGGER_DELAY_PARAM,
-    ease: { type: 'easing', default: 'linear', cssProperty: '--kui-ease' },
-    loop: { type: 'keyword', default: 'false', keywords: ['true', 'false'], cssProperty: '--kui-text-path-loop' },
-    ...distanceParam,
-  },
-  supportedTimelines: ['time', 'scroll'],
-  supportedActivations: ['load', 'enter', 'manual', 'click'],
+  channels: [...TEXT_PATH_DESCRIPTOR.channels],
+  parameters: TEXT_PATH_DESCRIPTOR.parameters,
+  supportedTimelines: [...TEXT_PATH_DESCRIPTOR.timelines!],
+  supportedActivations: [...TEXT_PATH_DESCRIPTOR.activations!],
   defaultActivation: 'load',
-  perfClass: 'paint',
-  reducedMotion: 'shorten',
+  perfClass: TEXT_PATH_DESCRIPTOR.perfClass!,
+  reducedMotion: TEXT_PATH_DESCRIPTOR.reducedMotion!,
   prepare: deferPrepare(prepareTextPath),
   variantFor: spec => spec.params.curve ? { channels: [SUBTREE_CHANNEL] } : {},
 }
