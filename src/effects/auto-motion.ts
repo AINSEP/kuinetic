@@ -51,7 +51,7 @@ export function createHostPlayhead(ctx: PrepareContext): (paused: boolean) => vo
  * travel — and its two-second floor. Negative steps backwards. One declaration for every deck, so
  * the spelling and the default cannot drift between the spatial decks and the flat one.
  */
-export const AUTOPLAY_PARAM: ParamSpec = { type: 'time', default: '0s', cssProperty: '--kui-autoplay' }
+export { AUTOPLAY_PARAM } from '../shared/timing/parameters.js'
 
 /*
  * A control that pauses and resumes the deck's own motion, resolved like `next:`/`prev:`/`jump:`.
@@ -72,12 +72,7 @@ export const PAUSE_PARAM: ParamSpec = PAUSE_PARAMETER
  * hovering does, and `none` there means "nothing". Only the hover reason goes; keyboard focus, the
  * `pause:` control and reduced motion still stop the deck, so WCAG 2.2.2's "a way to pause" stands.
  */
-export const HOVER_PARAM: ParamSpec = {
-  type: 'keyword',
-  default: 'pause',
-  keywords: ['pause', 'none'],
-  cssProperty: '--kui-hover',
-}
+export { HOVER_PARAM } from '../shared/timing/parameters.js'
 
 /** What {@link createDeckMotion} needs from a deck. */
 export interface DeckMotionRequest {

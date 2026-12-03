@@ -3,6 +3,7 @@
  * kUInetic Shaders - Shared WebGL2 Shader System
  */
 
+import { javascriptFromDescriptor } from '../core/descriptor-bindings.js'
 import type { EffectInstance, EffectParams, PrepareContext, Primitive } from '../core/types.js'
 import type { Registry } from '../core/registry.js'
 import type { Animator } from '../core/animator.js'
@@ -18,7 +19,7 @@ import { createProgram, extractLocations, disposeGLResources, createGLTexture, t
 import { readAudioBand, type AudioBand } from './audio.js'
 import {
   buildPalette, extractShaderOptions as extractSharedShaderOptions,
-  PALETTE_SIZE, parseAngleRadians, parseColor as parseSharedColor, SHADER_MODES, SHADER_PARAMETERS,
+  PALETTE_SIZE, parseAngleRadians, parseColor as parseSharedColor, SHADER_MODES, SHADER_PARAMETERS, SHADERS_DESCRIPTOR,
   SHADERS_PRESETS, type ShaderParamAccessor,
 } from '../shared/shader/options.js'
 import {
@@ -2212,13 +2213,7 @@ export function prepareShaders(
   return createShaderInstance(info)
 }
 
-export const SHADERS_PRIMITIVE: Primitive = {
-  id: 'shaders', renderer: 'javascript', channels: ['opacity'],
-  parameters: SHADER_PARAMETERS, supportedTimelines: ['time', 'view', 'scroll'],
-  supportedActivations: ['load', 'enter', 'hover', 'click'],
-  defaultActivation: 'load', perfClass: 'continuous', reducedMotion: 'disable',
-  prepare: prepareShaders,
-}
+export const SHADERS_PRIMITIVE: Primitive = javascriptFromDescriptor(SHADERS_DESCRIPTOR, prepareShaders)
 
 export function registerShaders(target: unknown): Registry | Animator {
   return registerInto(target, SHADERS_PRIMITIVE, SHADERS_PRESETS, 'Shaders')

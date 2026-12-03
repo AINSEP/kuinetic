@@ -1,5 +1,6 @@
+import { TIME_SCALE_ATTR } from '../shared/timing/parameters.js'
 /** The ancestor marker read by library animation creation and the showcase speed control. */
-export const TIME_SCALE_ATTR = 'data-kui-time-scale'
+export { TIME_SCALE_ATTR } from '../shared/timing/parameters.js'
 
 /**
  * Read the nearest time scale, including a marker on the element itself.

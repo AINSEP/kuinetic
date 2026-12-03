@@ -3,6 +3,8 @@
  * kUInetic DOM Particle Dissolve & Mesh Emitter Module
  */
 
+import { javascriptFromDescriptor, presetFromDescriptor } from '../core/descriptor-bindings.js'
+import { PARTICLE_DESCRIPTOR, PARTICLE_PRESET_DESCRIPTORS } from '../shared/simulation/particles.js'
 import type { EffectInstance, EffectParams, PrepareContext, Preset, Primitive } from '../core/types.js'
 import type { Registry } from '../core/registry.js'
 import type { Animator } from '../core/animator.js'
@@ -318,30 +320,13 @@ export function prepareParticles(
   })
 }
 
-export const PARTICLE_PARAMETERS = {
-  count: { type: 'number' as const, default: '60', minimum: 10, maximum: 300, cssProperty: '--kui-particle-count' },
-  radius: { type: 'number' as const, default: '80', minimum: 20, maximum: 300, cssProperty: '--kui-particle-radius' },
-  color: { type: 'color' as const, default: '#e4f222', cssProperty: '--kui-particle-color' },
-}
+export { PARTICLE_PARAMETERS } from '../shared/simulation/particles.js'
 
 export const PARTICLE_PRIMITIVES: Primitive[] = [
-  {
-    id: 'particle-dissolve',
-    renderer: 'javascript',
-    channels: ['position'],
-    parameters: PARTICLE_PARAMETERS,
-    supportedTimelines: ['time'],
-    supportedActivations: ['hover', 'load'],
-    defaultActivation: 'hover',
-    perfClass: 'continuous',
-    reducedMotion: 'disable',
-    prepare: prepareParticles,
-  },
+  javascriptFromDescriptor(PARTICLE_DESCRIPTOR, prepareParticles),
 ]
 
-export const PARTICLE_PRESETS: Preset[] = [
-  { name: 'particle-dissolve', primitive: 'particle-dissolve' },
-]
+export const PARTICLE_PRESETS: Preset[] = PARTICLE_PRESET_DESCRIPTORS.map(presetFromDescriptor)
 
 export function registerParticles(target: unknown): Registry | Animator {
   return registerInto(target, PARTICLE_PRIMITIVES, PARTICLE_PRESETS, 'Particles')

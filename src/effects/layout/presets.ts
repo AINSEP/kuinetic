@@ -1,3 +1,5 @@
+import { TAB_INDICATOR_PRESET } from '../../shared/layout/indicator.js'
+import { ACCORDION_HEIGHT_PRESET } from '../../shared/layout/size.js'
 import type { Preset } from '../../core/types.js'
 import { FLIP_PRESETS } from '../../shared/layout/flip.js'
 import { presetFromDescriptor } from '../catalog/descriptor-bindings.js'
@@ -47,11 +49,6 @@ import { presetFromDescriptor } from '../catalog/descriptor-bindings.js'
 export const LAYOUT_PRESETS: Preset[] = [
   ...FLIP_PRESETS.map(presetFromDescriptor),
 
-  { name: 'accordion-height', primitive: 'auto-height' },
-  {
-    name: 'tab-indicator-slide',
-    primitive: 'flip-indicator',
-    params: { duration: '300ms' },
-    phase: 'state',
-  },
+  presetFromDescriptor(ACCORDION_HEIGHT_PRESET),
+  presetFromDescriptor(TAB_INDICATOR_PRESET),
 ]

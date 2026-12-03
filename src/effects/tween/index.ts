@@ -5,10 +5,11 @@ import type {
   ParameterSchema,
   Preset,
   Primitive,
-  Timeline,
 } from '../../core/types.js'
 import { inertInstance } from '../../core/types.js'
-import { cssPrimitive } from '../shared.js'
+import { presetFromDescriptor, primitiveFromDescriptor } from '../catalog/descriptor-bindings.js'
+import { TWEEN_DESCRIPTOR, TWEEN_FROM_DESCRIPTOR, TWEEN_ORIGINS, TWEEN_PRESET_DESCRIPTORS } from '../../shared/tween/descriptors.js'
+import type { PrimitiveDescriptor } from '../../shared/motion/descriptors.js'
 import { createJsInstance } from '../../core/instances.js'
 import { claimStyleValue } from '../../core/owned-styles.js'
 import { prepareToggle, toggleProperty } from './toggle.js'
@@ -53,15 +54,6 @@ import type { GroupWaypoints } from './waypoints.js'
  * Encoding direction in the name is also simply what this library already does — `fade-in`/
  * `fade-out`, `flip-in-x`/`flip-out-x`, 48 names in the entrance matrix built exactly this way.
  */
-
-/**
- * Same list as the entrance family (`catalog/core.ts`'s `ENTRANCE_TIMELINES`), and for the same
- * reason: a tween is a one-shot from A to B, which is meaningful whether the thing driving it is a
- * clock, the element's travel through the viewport, or a pinned scrub. Nothing here reads the
- * timeline — the whole mechanism is the compiled `animation-*` declaration.
- */
-const TWEEN_TIMELINES: Timeline[] = ['time', 'view', 'scroll', 'pin']
-const TWEEN_ORIGINS = ['top', 'right', 'bottom', 'left', 'center']
 
 /**
  * Warn when a `from` tween starts at zero scale.
@@ -219,25 +211,17 @@ function keyframesFor(
  * @complexity O(p) time and space in the shared schema's size.
  * @overallScore 100
  */
-function tweenPrimitive(id: string, direction: TweenDirection): Primitive {
+function tweenPrimitive(descriptor: PrimitiveDescriptor, direction: TweenDirection): Primitive {
   return {
-    ...cssPrimitive(id, [], {
-      timelines: TWEEN_TIMELINES,
-      parameters: {
-        ...TWEEN_SCHEMA,
-        origin: { type: 'keyword', default: '', keywords: TWEEN_ORIGINS, cssProperty: 'transform-origin' },
-        perspective: { type: 'length', default: '', cssProperty: '' },
-        toggle: { type: 'keyword', default: 'false', keywords: ['true', 'false'], cssProperty: '--kui-tween-toggle' },
-      },
-      perfClass: 'paint',
-    }),
+    ...primitiveFromDescriptor(descriptor),
     variantFor: (spec, warn) => buildVariant(direction, spec, warn),
   }
 }
 
+const [tween, tweenFrom] = TWEEN_PRESET_DESCRIPTORS
 export const TWEEN_PRIMITIVES: Primitive[] = [
-  tweenPrimitive('tween', 'to'),
-  tweenPrimitive('tween-from', 'from'),
+  tweenPrimitive(TWEEN_DESCRIPTOR, tween.tweenDirection),
+  tweenPrimitive(TWEEN_FROM_DESCRIPTOR, tweenFrom.tweenDirection),
 ]
 
 /**
@@ -285,10 +269,7 @@ export const TWEEN_PRIMITIVES: Primitive[] = [
  * warned about, so it stays undeclared and collides with everything, exactly as before this field
  * existed. See `test/catalog-phase-mechanics.test.ts` for what stays checked instead.
  */
-export const TWEEN_PRESETS: Preset[] = [
-  { name: 'tween', primitive: 'tween' },
-  { name: 'tween-from', primitive: 'tween-from', cloak: true },
-]
+export const TWEEN_PRESETS: Preset[] = TWEEN_PRESET_DESCRIPTORS.map(presetFromDescriptor)
 
 /**
  * Register the generic tween.

@@ -240,9 +240,13 @@ describe('press depth — scale and timing', () => {
     expect(primitive.parameters.ease).toMatchObject({ default: PRESS_TIMING.ease, cssProperty: '--kui-press-ease' })
   })
 
-  it('keeps the parameter order, with the shadow knobs still web-side', () => {
+  it('shares the registered shadow depth and color settings in parameter order', () => {
     expect(Object.keys(primitive.parameters)).toEqual(['duration', 'delay', 'ease', 'scale', 'depth', 'color'])
-    expect(Object.keys(PRESS_DESCRIPTOR.parameters)).toEqual(['scale'])
+    expect(Object.keys(PRESS_DESCRIPTOR.parameters)).toEqual(['scale', 'depth', 'color'])
+    expect(primitive.parameters.depth).toEqual({ type: 'length', default: '2px', cssProperty: '--kui-press-shadow-depth' })
+    expect(primitive.parameters.color).toEqual({ type: 'color', default: '', cssProperty: '--kui-press-shadow-color' })
+    expect(PRESS_DESCRIPTOR.parameters.depth).toEqual(primitive.parameters.depth)
+    expect(PRESS_DESCRIPTOR.parameters.color).toEqual(primitive.parameters.color)
   })
 
   it('leaves the other state families on their own duration and ease-out', () => {

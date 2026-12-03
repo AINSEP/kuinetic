@@ -1,3 +1,5 @@
+import { javascriptFromDescriptor } from '../../core/descriptor-bindings.js'
+import { SPATIAL_ROW_DESCRIPTOR, ROW_PRESET_DESCRIPTORS } from '../../shared/carousel/descriptors.js'
 import { watchElementSize } from '../../core/element-size.js'
 import type { SizeWatch } from '../../core/element-size.js'
 import { deferPrepare } from '../../core/instances.js'
@@ -6,7 +8,7 @@ import type { PrepareContext } from '../../core/effect-context.js'
 import { attributeChannel, CHANNEL } from '../../core/types.js'
 import type { EffectParams, Primitive, Preset } from '../../core/types.js'
 import { STEP_OFFSET_ATTR } from '../step-marking.js'
-import { commitWithoutTransition, DECK_PARAMETERS, DRAGGING_ATTR, prepareSpatialDeck, SPATIAL_DECK_CHANNELS, SPINNING_ATTR, WRAP_ATTR } from './deck.js'
+import { commitWithoutTransition, DRAGGING_ATTR, prepareSpatialDeck, SPINNING_ATTR } from './deck.js'
 import type { DeckLayout } from './deck.js'
 import { coverageRequired, loopCovers, recycleShift, rowGeometry, rowPositionAt, rowTarget, travelLimit, travelStart } from '../../shared/carousel/loop.js'
 import { createRowCopies, repeatDirectImages, ROW_COPY_ATTR, watchCopySources } from './row-copies.js'
@@ -327,32 +329,7 @@ function prepareRow(el: Element, params: EffectParams, ctx: PrepareContext) {
 const LINE_ONLY = ['rise', 'depth', 'yaw', 'perspective', 'attribute'] as const
 
 export const SPATIAL_ROW_PRIMITIVE: Primitive = {
-  id: 'spatial-row',
-  renderer: 'javascript',
-  channels: [
-    CHANNEL.skew,
-    'discrete',
-    ...SPATIAL_DECK_CHANNELS,
-    attributeChannel('data-kui-row-static'),
-    attributeChannel(WRAP_ATTR),
-  ],
-  parameters: {
-    ...Object.fromEntries(Object.entries(DECK_PARAMETERS).filter(([name]) => name !== 'travel')),
-    copies: { type: 'keyword', default: 'none', keywords: ['none', 'auto'], cssProperty: '--kui-copies' },
-    release: { type: 'keyword', default: 'snap', keywords: ['snap', 'free'], cssProperty: '--kui-release' },
-    shape: { type: 'keyword', default: 'row', keywords: ['row', 'line', 'panels'], cssProperty: '--kui-row-shape' },
-    rise: { type: 'length', default: '-36px', cssProperty: '--kui-line-rise' },
-    depth: { type: 'length', default: '70px', cssProperty: '--kui-line-depth' },
-    yaw: { type: 'angle', default: '-25deg', cssProperty: '--kui-line-yaw' },
-    perspective: { type: 'length', default: '1600px', cssProperty: '--kui-perspective' },
-    attribute: { type: 'text', default: '', cssProperty: '--kui-row-attribute' },
-  },
-  supportedTimelines: ['time', 'scroll'],
-  supportedActivations: ['load', 'enter', 'click', 'manual'],
-  defaultActivation: 'load',
-  perfClass: 'compositor',
-  reducedMotion: 'shorten',
-  prepare: deferPrepare(prepareRow),
+  ...javascriptFromDescriptor(SPATIAL_ROW_DESCRIPTOR, deferPrepare(prepareRow)),
   variantFor: (spec, warn) => {
     const line = spec.params.shape === 'line'
     if (!line && LINE_ONLY.some(name => spec.params[name])) warn(`carousel-loop ${LINE_ONLY.join(', ')} require shape:line; ignored.`)
@@ -364,12 +341,4 @@ export const SPATIAL_ROW_PRIMITIVE: Primitive = {
   },
 }
 
-export const ROW_PRESETS: Preset[] = [
-  {
-    name: 'carousel-loop',
-    primitive: 'spatial-row',
-    requiresOwnSubtree: true,
-    phase: 'idle',
-    cloak: true,
-  },
-]
+export const ROW_PRESETS: Preset[] = ROW_PRESET_DESCRIPTORS.map((preset) => ({ ...preset }))

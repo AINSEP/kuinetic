@@ -1,11 +1,10 @@
 import type { ParameterSchema } from '../types.js'
-import { SUBTREE_CHANNEL } from '../types.js'
+import { attributeChannel, SUBTREE_CHANNEL } from '../types.js'
 import type { PresetDescriptor, PrimitiveDescriptor } from '../motion/descriptors.js'
 
 /**
  * The pointer-driven catalog as data: `tilt-3d`, `tilt-parallax`, `cursor-trail` and the four
- * cursor-dot names. `cursor-spotlight` is listed among the presets but its primitive stays web,
- * because it paints through a stylesheet gradient chosen per variant. `magnetic` lives with the
+ * cursor-dot names, including the spotlight's supported gradient modes. `magnetic` lives with the
  * gesture family (`../gesture/descriptors.ts`).
  */
 
@@ -95,6 +94,19 @@ export const CURSOR_LABEL_DESCRIPTOR = cursorDotDescriptor('cursor-label')
 export const CURSOR_INVERT_DESCRIPTOR = cursorDotDescriptor('cursor-invert')
 
 /** The eight pointer names, in catalog order. */
+export const CURSOR_SPOTLIGHT_DESCRIPTOR: PrimitiveDescriptor = {
+  id: 'cursor-spotlight',
+  channels: ['spotlight', 'pseudo-before', 'position'],
+  parameters: {
+    gradient: { type: 'keyword', default: 'radial', keywords: ['radial', 'conic', 'flashlight'], cssProperty: '--kui-spotlight-gradient' },
+  },
+  timelines: ['time', 'pointer'],
+  activations: ['load', 'manual'],
+  defaultActivation: 'load',
+  perfClass: 'continuous',
+  reducedMotion: 'disable',
+}
+
 export const POINTER_PRESET_DESCRIPTORS: readonly PresetDescriptor[] = [
   { name: 'cursor-trail', primitive: 'cursor-trail' },
   { name: 'tilt-3d', primitive: 'tilt-3d' },
@@ -102,7 +114,7 @@ export const POINTER_PRESET_DESCRIPTORS: readonly PresetDescriptor[] = [
   { name: 'cursor-follow', primitive: 'cursor-follow', params: { stiffness: '300', damping: '30' } },
   { name: 'cursor-lag', primitive: 'cursor-lag', params: { stiffness: '80', damping: '14' } },
   { name: 'cursor-label', primitive: 'cursor-label', params: { stiffness: '260', damping: '26', label: 'View' } },
-  { name: 'cursor-spotlight', primitive: 'cursor-spotlight' },
+  { name: CURSOR_SPOTLIGHT_DESCRIPTOR.id, primitive: CURSOR_SPOTLIGHT_DESCRIPTOR.id },
   { name: 'cursor-invert', primitive: 'cursor-invert', params: { stiffness: '260', damping: '26' } },
 ]
 
@@ -182,9 +194,12 @@ export const LABEL_SWAP_DESCRIPTOR: PrimitiveDescriptor = {
   ...REVEAL_SHARED,
 }
 
+export const HINT_PLACEMENT = { attribute: 'data-kui-hint-place', tease: 'data-kui-hint-tease' } as const
+export const PREVIEW_PLACEMENT = { attribute: 'data-kui-preview-place', tease: 'data-kui-preview-tease' } as const
+
 export const HOVER_INTENT_DESCRIPTOR: PrimitiveDescriptor = {
   id: 'hover-intent',
-  channels: ['hint'],
+  channels: ['hint', attributeChannel(HINT_PLACEMENT.attribute), attributeChannel(HINT_PLACEMENT.tease)],
   parameters: HOVER_INTENT_PARAMETERS,
   perfClass: 'compositor',
   ...REVEAL_SHARED,
@@ -192,7 +207,7 @@ export const HOVER_INTENT_DESCRIPTOR: PrimitiveDescriptor = {
 
 export const ANCHORED_PREVIEW_DESCRIPTOR: PrimitiveDescriptor = {
   id: 'anchored-preview',
-  channels: ['preview'],
+  channels: ['preview', attributeChannel(PREVIEW_PLACEMENT.attribute), attributeChannel(PREVIEW_PLACEMENT.tease)],
   parameters: ANCHORED_PREVIEW_PARAMETERS,
   perfClass: 'compositor',
   ...REVEAL_SHARED,

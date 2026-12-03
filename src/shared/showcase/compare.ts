@@ -1,3 +1,6 @@
+import type { ParameterSchema } from '../types.js'
+import { attributeChannel, SUBTREE_CHANNEL } from '../types.js'
+import { widgetDescriptor } from './widget.js'
 import type { PresetDescriptor } from '../motion/descriptors.js'
 
 /**
@@ -85,3 +88,60 @@ export function nearestDivider(positions: readonly number[], percent: number): n
   }
   return best
 }
+
+const COMPARE_AXES = ['x', 'y'] as const
+
+export const COMPARE_AXIS_ATTR = 'data-kui-compare-axis'
+
+export const COMPARE_DIVIDERS_ATTR = 'data-kui-compare-dividers'
+
+const compareParams: ParameterSchema = {
+  position: {
+    type: 'percentage',
+    default: '50%',
+    cssProperty: '--kui-compare',
+  },
+  /*
+   * Where each divider of a three-or-more frame starts, as one quoted, space-separated list —
+   * `positions:'20% 45% 80%'` — because a comma would start a new step, not a new value. Default
+   * (empty) is an even split. `position:` stays the two-media spelling: it is a single percentage
+   * and every existing page relies on it validating as one.
+   */
+  positions: { type: 'text', default: '', cssProperty: '--kui-compare-positions' },
+  axis: {
+    type: 'keyword',
+    default: 'x',
+    cssProperty: '--kui-compare-axis',
+    keywords: [...COMPARE_AXES],
+  },
+  /*
+   * The auto-drag, in `background-media`'s words (`src/effects/catalog/media.ts`): `always` starts
+   * at load, `in-view` the first time the slider is on screen, `never` (default) not at all.
+   *
+   * Not `on:load` / `on:enter`, because the activation grammar already has a job here: it is what
+   * *builds* the slider, and a widget accepts only `on:load` (`src/showcase/shared.ts`) so the
+   * control exists before a keyboard user tabs to it. `on:enter` would defer the widget, not the
+   * motion — so the motion's start is its own parameter.
+   */
+  autoplay: {
+    type: 'keyword',
+    default: 'never',
+    cssProperty: '--kui-compare-autoplay',
+    keywords: ['never', 'in-view', 'always'],
+  },
+  /** One edge-to-edge sweep. The positional spelling (`compare 4s`) means the same thing. */
+  duration: { type: 'time', default: '3s', cssProperty: '--kui-compare-duration' },
+  /** Head toward 0% first instead of 100%. */
+  reverse: { type: 'keyword', default: 'false', cssProperty: '--kui-compare-reverse', keywords: ['true', 'false'] },
+  /** Sweep back and forth until someone takes the handle, instead of one pass. */
+  loop: { type: 'keyword', default: 'false', cssProperty: '--kui-compare-loop', keywords: ['true', 'false'] },
+}
+
+export const COMPARE_DESCRIPTOR = widgetDescriptor('compare', {
+  // The layers it stacks and the range, handle and surface it appends; the axis and divider
+  // markers it writes on the host. Not `clip`: its `clip-path` is on the after layer, never the
+  // host, so a `wipe-up` revealing the whole slider is not a fight over one property.
+  channels: [SUBTREE_CHANNEL, attributeChannel(COMPARE_AXIS_ATTR), attributeChannel(COMPARE_DIVIDERS_ATTR)],
+  parameters: compareParams,
+  perfClass: 'paint',
+})

@@ -1,3 +1,4 @@
+import { MOTION_PATH_TRACK_SETS } from '../../shared/path/motion-path.js'
 import type { ParameterSchema } from '../../core/types.js'
 import type { TrackDescriptor, TrackSet, TrackStop, TrackValue } from '../../shared/motion/descriptors.js'
 import { BLUR_TRACK_SETS, MEDIA_FILTER_TRACK_SETS } from '../../shared/motion/filters.js'
@@ -236,5 +237,6 @@ export function generatedKeyframeTargets(): Array<{ file: string; blocks: Record
     },
     // Last again. `three-d.css` writes each stop across lines, the entrance shape.
     { file: 'src/css/three-d.css', blocks: blocksOf(THREE_D_TRACK_SETS, trackKeyframesCss) },
+    { file: 'src/css/motion-path.css', blocks: blocksOf(MOTION_PATH_TRACK_SETS, trackKeyframesCss) },
   ]
 }

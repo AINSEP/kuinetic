@@ -1,3 +1,6 @@
+import type { JavascriptPrimitiveDescriptor } from '../motion/descriptors.js'
+import { CHANNEL } from '../types.js'
+
 /**
  * Line-boil cadence as numbers: how many drawings the ring holds, which one comes next, how often
  * it advances and how far the displacement map reaches. Timers, visibility and the SVG filter stay
@@ -25,4 +28,18 @@ export function boilScale(amount: number): number {
 /** One filter per setting, so every host with the same `amount` and `fps` repaints on one tick. */
 export function boilFilterId(amount: number, fps: number): string {
   return `kui-line-boil-${amount}-${fps}`
+}
+
+export const LINE_BOIL_DESCRIPTOR: JavascriptPrimitiveDescriptor = {
+  id: 'line-boil',
+  channels: [CHANNEL.filter],
+  parameters: {
+    amount: { type: 'number', default: '3', cssProperty: '', finite: true, minimum: 0, maximum: 40 },
+    fps: { type: 'number', default: '10', cssProperty: '', finite: true, minimum: 1, maximum: 30 },
+  },
+  timelines: ['time'],
+  activations: ['load', 'enter', 'manual'],
+  defaultActivation: 'load',
+  reducedMotion: 'disable',
+  perfClass: 'continuous',
 }

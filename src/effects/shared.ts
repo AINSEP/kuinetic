@@ -1,3 +1,4 @@
+import { CSS_TIMING_PARAMETERS } from '../shared/timing/parameters.js'
 import type { PrepareContext } from '../core/effect-context.js'
 import { deferredInstance } from '../core/instances.js'
 import { timingProperty } from '../core/registry.js'
@@ -39,9 +40,7 @@ import type {
  * `TIMING_REFUSALS` table names the primitives that genuinely have no start moment and must *not*
  * pick this up.
  */
-export const TRIGGER_DELAY_PARAM: ParameterSchema = {
-  delay: { type: 'time', default: '0ms', cssProperty: '--kui-delay' },
-}
+export { TRIGGER_DELAY_PARAM } from '../shared/timing/parameters.js'
 
 // Defined in core so `describe()` can read a primitive's contract without importing the catalog.
 export { ALL_TIMING_TOKENS } from '../core/timing-contract.js'
@@ -226,14 +225,7 @@ export function stylesheetTimingPrepare(
  * One shared array instance, like `ENTRANCE_TIMELINES` in `catalog/core.ts`. Every consumer
  * (`intersect`, `warnUnsupportedTimeline`) only reads it.
  */
-export const TIMELINE_AGNOSTIC: Timeline[] = ['time', 'view', 'scroll', 'pin']
-
-const COMMON: ParameterSchema = {
-  duration: { type: 'time', default: '600ms', cssProperty: '--kui-duration' },
-  ...TRIGGER_DELAY_PARAM,
-  ease: { type: 'easing', default: 'ease-out', cssProperty: '--kui-ease' },
-  stagger: { type: 'time', default: '0ms', cssProperty: '--kui-stagger' },
-}
+export { TIMELINE_AGNOSTIC } from '../shared/timing/parameters.js'
 
 export interface CssPrimitiveOptions {
   parameters?: ParameterSchema
@@ -269,7 +261,7 @@ export function cssPrimitive(
     id,
     renderer: 'css-keyframes',
     channels,
-    parameters: { ...COMMON, ...options.parameters },
+    parameters: { ...CSS_TIMING_PARAMETERS, ...options.parameters },
     supportedTimelines: options.timelines ?? ['time'],
     supportedActivations: options.activations ?? [
       'load',

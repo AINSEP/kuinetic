@@ -1,3 +1,4 @@
+import { CURSOR_SPOTLIGHT_DESCRIPTOR } from '../../shared/pointer/descriptors.js'
 import type {
   Cleanup,
   EffectParams,
@@ -619,11 +620,7 @@ export const POINTER_PRIMITIVES: Primitive[] = [
   // `HOVER_PRIMITIVES` for what the token means and why it was added here in the same change.
   // `position`: the `relative` it gives an unpositioned host so that overlay has an anchor.
   {
-    ...pointerPrimitive(
-      'cursor-spotlight', ['spotlight', 'pseudo-before', 'position'],
-      { gradient: { type: 'keyword', default: 'radial', keywords: ['radial', 'conic', 'flashlight'], cssProperty: '--kui-spotlight-gradient' } },
-      deferPrepare(prepareSpotlight),
-    ),
+    ...pointerFromDescriptor(CURSOR_SPOTLIGHT_DESCRIPTOR, deferPrepare(prepareSpotlight)),
     variantFor(spec) {
       const paint = SPOTLIGHT_PAINT[spec.params.gradient ?? '']
       if (paint === undefined) return {}

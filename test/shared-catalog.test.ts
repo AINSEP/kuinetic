@@ -1,9 +1,4 @@
-// Commit 57: the shared catalog, per tier, checked against what the web registers.
-//
-// The comparison reads `Registry`'s public surface and the catalog's data only (see
-// `support/catalog-parity.ts`), so it does not rely on the binding code that builds web rows from
-// descriptors. What the shared catalog does not describe is pinned as an explicit list of web-only
-// names: a row that moves into shared shrinks a list here, and a new web-only row grows one.
+// Compare the shared catalog with the public surface of each web registry.
 import { createHash } from 'node:crypto'
 import { existsSync, readFileSync } from 'node:fs'
 import { dirname, join, relative, resolve } from 'node:path'
@@ -12,6 +7,8 @@ import { register3D } from '../src/3d/index.js'
 import * as advancedEntry from '../src/advanced/index.js'
 import { registerAdvanced } from '../src/advanced/index.js'
 import * as core from '../src/core/index.js'
+import { compile } from '../src/core/compile.js'
+import { parse } from '../src/core/parse.js'
 import { describeEffect } from '../src/core/describe.js'
 import { Registry } from '../src/core/registry.js'
 import { generatedKeyframeTargets } from '../src/effects/catalog/track-css.js'
@@ -21,7 +18,7 @@ import * as root from '../src/index.js'
 import * as notes from '../src/notes/index.js'
 import * as react from '../src/react/index.js'
 import { ADVANCED_TIER_CATALOG, DEFAULT_TIER_CATALOG, THREE_D_TIER_CATALOG } from '../src/shared/catalog/index.js'
-import { tweenBlocks } from '../src/shared/tween/tracks.js'
+import { tweenBlocks, tweenKeyframesFor } from '../src/shared/tween/tracks.js'
 import { catalogDefaults } from './fixtures/catalog-defaults.js'
 import { compareTier, COMMON_PARAMETERS } from './support/catalog-parity.js'
 
@@ -63,139 +60,28 @@ describe('shared catalog — parity with the registered tiers', () => {
   }
 
   it('counts the names and primitives that have a shared descriptor', () => {
-    // The plan targets 346 shared preset descriptors. The current web-only gaps are listed below.
     const presets = Object.values(tiers).map(({ catalog }) => catalog.presets.length)
-    expect(presets).toEqual([279, 0, 16])
-    expect(presets.reduce((total, count) => total + count, 0)).toBe(295)
-    expect(Object.values(tiers).map(({ catalog }) => catalog.primitives.length)).toEqual([141, 0, 0])
+    expect(presets).toEqual([318, 1, 27])
+    expect(presets.reduce((total, count) => total + count, 0)).toBe(346)
+    expect(Object.values(tiers).map(({ catalog }) => catalog.primitives.length)).toEqual([172, 1, 8])
   })
 
-  it('lists the default-tier names that stay web-only', () => {
-    expect(reports.default.webOnlyNames).toEqual([
-      'accordion-height',
-      'background',
-      'bg',
-      'carousel-loop',
-      'carousel-stack',
-      'count-compact',
-      'count-currency',
-      'count-down',
-      'count-percent',
-      'count-up',
-      'hamburger-to-x',
-      'horizontal-scroll',
-      'image-flight',
-      'line-boil',
-      'number-formatting',
-      'odometer-roll',
-      'pin-section',
-      'pin-spacer',
-      'pin-until',
-      'play-to-pause',
-      'plus-to-minus',
-      'proximity-field',
-      'proximity-glow',
-      'scroll-progress',
-      'scroll-snap-x',
-      'scroll-snap-y',
-      'scroll-spy',
-      'scrollytelling-step',
-      'sequence-scrub',
-      'slat-assemble',
-      'smooth-scroll-to',
-      'stacking-cards',
-      'tab-indicator-slide',
-      'tween',
-      'tween-from',
-      'video',
-      'video-backdrop',
-      'video-hero',
-      'video-scrub',
-    ])
-  })
-
-  it('lists the default-tier primitives that stay web-only', () => {
-    expect(reports.default.webOnlyPrimitives).toEqual([
-      'background-media',
-      'spatial-ring',
-      'slideshow',
-      'spatial-row',
-      'spatial-stack',
-      'compare',
-      'count',
-      'cursor-spotlight',
-      'device-frame',
-      'horizontal-track',
-      'hotspots',
-      'image-flight',
-      'lightbox',
-      'line-boil',
-      'number-tokens',
-      'count-odometer',
-      'pin',
-      'proximity-field',
-      'proximity-glow',
-      'scroll-progress',
-      'scroll-snap',
-      'scroll-spy',
-      'scroll-story',
-      'media-scrub',
-      'slat-assemble',
-      'slow-mo',
-      'smooth-scroll',
-      'tween',
-      'tween-from',
-      'video',
-      'youtube',
-    ])
-  })
-
-  it('lists the 3D and advanced names and primitives that stay web-only', () => {
-    expect(reports.threeD.webOnlyNames).toEqual(['model-3d'])
-    expect(reports.threeD.webOnlyPrimitives).toEqual(['model-3d'])
-    expect(reports.advanced.webOnlyNames).toEqual([
-      'audio-mic',
-      'audio-reactive',
-      'audio-source',
-      'camera-layer',
-      'camera-scene',
-      'cursor-fluid',
-      'fluid-cursor',
-      'fluid-trail',
-      'particle-dissolve',
-      'scene',
-      'scene-step',
-    ])
-    expect(reports.advanced.webOnlyPrimitives).toEqual([
-      'audio-source',
-      'camera-layer',
-      'camera-scene',
-      'fluid-trail',
-      'shaders',
-      'particle-dissolve',
-      'scene',
-      'scene-step',
-    ])
-  })
-
-  it('names what the web adds to a descriptor: timing parameters, press options, extra channels', () => {
+  it('describes all registered names, primitives, non-timing parameters and channel claims', () => {
     expect(COMMON_PARAMETERS).toEqual(['delay', 'duration', 'ease', 'stagger'])
-    expect(reports.default.extraParameters).toEqual(['press.depth', 'press.color'])
-    expect(reports.default.extraChannels).toEqual([
-      'hover-intent: +attr:data-kui-hint-place',
-      'hover-intent: +attr:data-kui-hint-tease',
-      'anchored-preview: +attr:data-kui-preview-place',
-      'anchored-preview: +attr:data-kui-preview-tease',
-      'typewriter: +subtree',
-      'scramble-text: +subtree',
-      'word-cycler: +subtree',
-      'split-text: +subtree',
-      'split-text-motion: +subtree',
-    ])
+    for (const { webOnlyNames, webOnlyPrimitives, extraParameters, extraChannels } of Object.values(reports)) {
+      expect(webOnlyNames).toEqual([])
+      expect(webOnlyPrimitives).toEqual([])
+      expect(extraParameters).toEqual([])
+      expect(extraChannels).toEqual([])
+    }
   })
 })
 
-describe('shared catalog — alias targets and resolved defaults on main', () => {
+describe('shared catalog — alias targets and resolved defaults', () => {
+  it('covers the expected number of pinned registrations per tier', () => {
+    expect(Object.values(catalogDefaults).map((rows) => rows.length)).toEqual([91, 1, 27])
+  })
+
   for (const tier of ['default', 'threeD', 'advanced'] as const) {
     it.each(catalogDefaults[tier])(`${tier}: %s resolves to %s with its pinned defaults`, (name, primitive, defaults) => {
       const effect = describeEffect(tiers[tier].registry, name)!
@@ -206,20 +92,28 @@ describe('shared catalog — alias targets and resolved defaults on main', () =>
 })
 
 describe('shared catalog — keyframe tracks', () => {
-  it('gives a shared track to 158 of the 165 css-keyframes registrations', () => {
+  it('covers all 165 CSS-keyframes registrations with 163 fixed-track presets and two tweens', () => {
     const { registry } = tiers.default
     const css = registry.names().filter((name) => registry.resolve(name)!.primitive.renderer === 'css-keyframes')
     expect(css).toHaveLength(165)
-    expect(reports.default.untracked).toEqual([
-      'motion-path/kui-motion-travel',
-      'path-arc/kui-motion-travel',
-      'path-loop/kui-motion-travel',
-      'path-swoop/kui-motion-travel',
-      'path-wave/kui-motion-travel',
-      'tween/undefined',
-      'tween-from/undefined',
-    ])
-    expect(css.length - reports.default.untracked.length).toBe(158)
+    expect(reports.default.untracked).toEqual([])
+    expect(css.filter((name) => registry.resolve(name)!.preset.keyframes !== undefined)).toHaveLength(163)
+    expect(DEFAULT_TIER_CATALOG.presets.filter(({ tweenDirection }) => tweenDirection).map(({ name }) => name))
+      .toEqual(['tween', 'tween-from'])
+  })
+
+  it.each([
+    ['tween', 'to', 'kui-tween-to-opacity'],
+    ['tween-from', 'from', 'kui-tween-from-opacity'],
+  ] as const)('%s selects the registered scalar and waypoint tracks', (name, expectedDirection, scalarTrack) => {
+    const { catalog, registry } = tiers.default
+    const direction = catalog.presets.find((preset) => preset.name === name)!.tweenDirection!
+    expect(direction).toBe(expectedDirection)
+    const animationName = (args: string) => compile(parse(`${name} ${args}`), registry, 'time').declarations['animation-name']
+    expect(animationName('opacity:0.5')).toBe(scalarTrack)
+    expect(tweenKeyframesFor('opacity', direction, undefined)).toBe(scalarTrack)
+    expect(animationName("opacity:'0,0.5,1'")).toBe('kui-tween-keys3-opacity')
+    expect(tweenKeyframesFor('opacity', direction, 3)).toBe('kui-tween-keys3-opacity')
   })
 
   it('has bare shared tracks for presets the stylesheet binds to a keyframe itself', () => {
@@ -246,8 +140,8 @@ describe('shared catalog — keyframe tracks', () => {
   it('accounts for every generated block: a catalog track or a tween block, and nothing else', () => {
     const generated = generatedKeyframeTargets().flatMap(({ blocks }) => Object.keys(blocks))
     const expected = [...DEFAULT_TIER_CATALOG.tracks.map(({ id }) => id), ...tweenBlocks().map(({ id }) => id)]
-    expect(Object.values(tiers).map(({ catalog }) => catalog.tracks.length)).toEqual([179, 0, 0])
-    expect(generated).toHaveLength(251)
+    expect(Object.values(tiers).map(({ catalog }) => catalog.tracks.length)).toEqual([180, 0, 0])
+    expect(generated).toHaveLength(252)
     expect(new Set(generated)).toEqual(new Set(expected))
     expect(tweenBlocks()).toHaveLength(72)
   })
@@ -265,8 +159,8 @@ describe('shared catalog — CSS bytes', () => {
     })
   }
 
-  it('generates into 16 distinct stylesheets', () => {
-    expect(new Set(targets.map(({ file }) => file)).size).toBe(16)
+  it('generates into 17 distinct stylesheets', () => {
+    expect(new Set(targets.map(({ file }) => file)).size).toBe(17)
   })
 })
 
@@ -311,16 +205,21 @@ describe('shared catalog — independent tiers', () => {
   const advancedGraph = reachable('src/shared/catalog/advanced.ts')
 
   it('the default tier catalog reaches no 3D or advanced descriptor', () => {
-    for (const prefix of ['src/shared/shader/', 'src/shared/scene/', 'src/shared/simulation/', 'src/shared/geometry/three-d/model.ts']) {
+    for (const prefix of ['src/shared/shader/', 'src/shared/scene/', 'src/shared/simulation/', 'src/shared/geometry/three-d/model.ts', 'src/shared/geometry/three-d/model-descriptor.ts']) {
       expect(under(defaultGraph, prefix)).toEqual([])
     }
     expect(under(defaultGraph, 'src/shared/catalog/').sort((a, b) => a.localeCompare(b))).toEqual(['src/shared/catalog/default.ts', 'src/shared/catalog/tier.ts'])
   })
 
-  it('the advanced tier catalog reaches only the shader options and the shared descriptor types', () => {
+  it('the advanced tier catalog reaches the advanced families and the shared descriptor types', () => {
     expect(under(advancedGraph, 'src/shared/catalog/').sort((a, b) => a.localeCompare(b))).toEqual(['src/shared/catalog/advanced.ts', 'src/shared/catalog/tier.ts'])
     expect(under(advancedGraph, 'src/shared/motion/')).toEqual(['src/shared/motion/descriptors.ts'])
     expect(under(advancedGraph, 'src/shared/shader/')).toEqual(['src/shared/shader/options.ts'])
+    expect(under(advancedGraph, 'src/shared/geometry/three-d/model-descriptor.ts')).toEqual([])
+    expect(under(advancedGraph, 'src/shared/scene/').sort()).toEqual(['src/shared/scene/camera.ts', 'src/shared/scene/scenes.ts'])
+    expect(under(advancedGraph, 'src/shared/simulation/').sort()).toEqual([
+      'src/shared/simulation/audio.ts', 'src/shared/simulation/fluid.ts', 'src/shared/simulation/particles.ts',
+    ])
   })
 
   it('the web default entries reach no 3D or advanced module', () => {

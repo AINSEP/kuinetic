@@ -1,3 +1,4 @@
+import type { JavascriptPrimitiveDescriptor, PresetDescriptor } from '../motion/descriptors.js'
 /**
  * The fluid trail's drop: how one is created and how it advances a frame. The pointer, the canvas
  * and the frame loop stay with the host.
@@ -35,3 +36,22 @@ export function stepFluidDrop(drop: FluidDrop, friction: number): boolean {
   drop.alpha *= 0.94
   return drop.alpha < 0.02
 }
+
+export const FLUID_PARAMETERS = {
+  size: { type: 'number' as const, default: '28', minimum: 4, maximum: 120, cssProperty: '--kui-fluid-size' },
+  viscosity: { type: 'number' as const, default: '0.88', minimum: 0.1, maximum: 0.99, cssProperty: '--kui-fluid-viscosity' },
+  color: { type: 'color' as const, default: '#e4f222', cssProperty: '--kui-fluid-color' },
+}
+
+export const FLUID_DESCRIPTOR: JavascriptPrimitiveDescriptor = {
+  id: 'fluid-trail',
+  channels: [], parameters: FLUID_PARAMETERS,
+  timelines: ['time'], activations: ['load', 'hover'], defaultActivation: 'load',
+  perfClass: 'continuous', reducedMotion: 'disable',
+}
+
+export const FLUID_PRESET_DESCRIPTORS: readonly PresetDescriptor[] = [
+  { name: FLUID_DESCRIPTOR.id, primitive: FLUID_DESCRIPTOR.id },
+  { name: 'cursor-fluid', primitive: FLUID_DESCRIPTOR.id },
+  { name: 'fluid-cursor', primitive: FLUID_DESCRIPTOR.id },
+]

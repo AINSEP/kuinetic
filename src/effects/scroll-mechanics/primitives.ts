@@ -1,22 +1,22 @@
+import { javascriptFromDescriptor } from '../../core/descriptor-bindings.js'
+import type { JavascriptPrimitiveDescriptor } from '../../shared/motion/descriptors.js'
+import { PIN_DESCRIPTOR, SCROLL_PROGRESS_DESCRIPTOR, HORIZONTAL_TRACK_DESCRIPTOR, MEDIA_SCRUB_DESCRIPTOR, SCROLL_SPY_DESCRIPTOR, SMOOTH_SCROLL_DESCRIPTOR, SCROLL_SNAP_DESCRIPTOR } from '../../shared/scroll/mechanics.js'
 import type { PrepareContext } from '../../core/effect-context.js'
 import { continuousSetup, deferPrepare } from '../../core/instances.js'
 import type { ContinuousSetup } from '../../core/instances.js'
 import { toPixels, ABSOLUTE_BASIS } from '../../core/js-params.js'
 import { isSameOriginPath } from '../../core/params.js'
-import { attributeChannel, SUBTREE_CHANNEL } from '../../core/types.js'
-import type { Cleanup, EffectParams, ParameterSchema, Primitive } from '../../core/types.js'
+import type { Cleanup, EffectParams, Primitive } from '../../core/types.js'
 import { createAttributeLedger, createStyleLedger } from '../../core/owned-styles.js'
 import { createMeasureCache } from '../../core/scroll-scheduler.js'
-import { TIMELINE_AGNOSTIC, withTimingContract } from '../shared.js'
+import { withTimingContract } from '../shared.js'
 import { createStepMarker } from '../step-marking.js'
 import { isPinHolding, normalizeStepCount, pinTop, stepIndexAt, trackTravelFor } from '../../shared/scroll/progress.js'
 import { frameIndexAt, frameSrc, mediaTimeAt, shouldSeek, srcFrameCount, targetFrameCount } from '../../shared/scroll/scrub.js'
-import { AUTOPLAY_PARAM, HOVER_PARAM, PAUSE_PARAM } from '../auto-motion.js'
 import { startSnapAutoplay } from './snap-autoplay.js'
-import { queryScoped, resolveTarget, SCOPE_PARAM, scopeParam } from '../../core/target.js'
+import { queryScoped, resolveTarget, scopeParam } from '../../core/target.js'
 import type { TargetScope } from '../../core/target.js'
 import { prepareScrollSpy } from './scroll-spy.js'
-import { distanceParam, stickyParams } from './params.js'
 import { domPosition, trackProgress } from './tracker.js'
 import { smoothProgress, trackPageProgress } from './progress-output.js'
 
@@ -56,58 +56,17 @@ function installSticky(
   return { spacer: inserted?.spacer ?? null, dispose: () => inserted?.remove() }
 }
 
-/** One primitive's distinguishing fields; the rest are identical across the category. */
-interface ScrollSpec {
-  variantFor?: Primitive['variantFor']
-  id: string
-  channels: string[]
-  parameters: ParameterSchema
-  prepare: NonNullable<Primitive['prepare']>
-  perfClass?: Primitive['perfClass']
-}
-
-function scrollPrimitive(spec: ScrollSpec): Primitive {
-  const { id, channels, parameters, prepare, perfClass = 'compositor' } = spec
-  return {
-    id,
-    renderer: 'javascript',
-    channels,
-    parameters,
-    // Accepted, never read: these primitives read scroll position themselves and are never driven
-    // by an `animation-timeline`. The list exists so that composing the driver with the effects it
-    // drives — `data-kui="pin-section distance:200vh, parallax-rotate ... "` plus `timeline:pin` —
-    // survives `compile.ts`'s `intersect`. Without it the intersection empties, `style-plan.ts`
-    // refuses the timeline, and the scrub silently degrades to a one-shot. See `TIMELINE_AGNOSTIC`
-    // (`effects/shared.ts`) for why the name says abstention rather than support.
-    supportedTimelines: TIMELINE_AGNOSTIC,
-    supportedActivations: ['manual', 'load', 'enter'],
-    defaultActivation: 'load',
-    perfClass,
-    reducedMotion: 'disable',
-    variantFor: spec.variantFor,
-    /*
-     * The refusal side of `TIMELINE_AGNOSTIC` above, and for the same underlying reason: these
-     * primitives are driven by *where the page is*, not by a clock. A pin engages when its range
-     * enters the scrollport and disengages when it leaves; a scrub's frame is a pure function of
-     * progress. There is no instant an authored `delay` could be measured from, no span a
-     * `duration` could set, and no curve an `ease` could bend — so all three are refused rather
-     * than accepted and discarded.
-     *
-     * The `delay:` spelling already warned, because none of these declares the parameter and
-     * `readParams` rejects unknown names. The positional `pin-section 0ms 300ms` did not: it is
-     * lifted out to `params.timing` before the schema is ever consulted, so it reached a
-     * primitive that never reads it and vanished without a word. This is what closes that half.
-     */
-    prepare: withTimingContract(
-      id,
-      {
-        because:
-          'it is driven by scroll position rather than a clock, so it has no start moment and ' +
-          'no fixed span',
-      },
-      prepare,
-    ),
-  }
+function scrollPrimitive(
+  descriptor: JavascriptPrimitiveDescriptor,
+  prepare: NonNullable<Primitive['prepare']>,
+  variantFor?: Primitive['variantFor'],
+): Primitive {
+  const { prepare: setup, ...primitive } = javascriptFromDescriptor(descriptor, withTimingContract(
+    descriptor.id,
+    { because: 'it is driven by scroll position rather than a clock, so it has no start moment and no fixed span' },
+    prepare,
+  ))
+  return { ...primitive, variantFor, prepare: setup }
 }
 
 /** Write progress as a custom property so CSS can consume it without another JS hop. */
@@ -719,175 +678,19 @@ function installSnapContainer(axis: 'x' | 'y', ctx: PrepareContext): void {
 }
 
 export const SCROLL_PRIMITIVES: Primitive[] = [
-  scrollPrimitive({
-    id: 'pin',
-    // `position: sticky` and its `top` (`installSticky`): the host's position is what it holds. The
-    // spacer it can insert is a sibling, not a child, so the host's subtree is not claimed. And the
-    // `data-kui-pinned` flag it publishes while holding.
-    channels: ['position', 'progress', attributeChannel('data-kui-pinned')],
-    variantFor: (spec) => spec.name === 'stacking-cards' ? {
+  scrollPrimitive(PIN_DESCRIPTOR, deferPrepare(preparePin), (spec) => spec.name === 'stacking-cards' ? {
       schema: { step: { type: 'length', default: '0', cssProperty: '' } },
-    } : {},
-    parameters: {
-      ...distanceParam,
-      ...stickyParams,
-    },
-    prepare: deferPrepare(preparePin),
-    perfClass: 'layout',
-  }),
+    } : {}),
 
-  scrollPrimitive({
-    id: 'scroll-progress',
-    variantFor: spec => ({ reducedMotion: spec.params.smooth === 'true' ? 'shorten' : 'disable' }),
-    // `data-kui-step` beside `progress`: with `steps:` this publishes the same index attribute (and
-    // its `--kui-step` twin) a `carousel` does, so the two on one element would overwrite each
-    // other's step every frame. The claim is static, so it holds with `steps:0` too — a list can't
-    // be composed or refused per param value. One claim covers both writes: every primitive that
-    // writes the `--kui-step` index also writes the attribute, so a separate channel for the
-    // property could never change a decision.
-    channels: ['progress', attributeChannel('data-kui-step')],
-    parameters: {
-      ...distanceParam,
-      smooth: { type: 'keyword', default: 'false', keywords: ['true', 'false'], cssProperty: '--kui-smooth' },
-      page: { type: 'keyword', default: 'false', keywords: ['true', 'false'], cssProperty: '--kui-page' },
-      steps: { type: 'number', default: '0', cssProperty: '--kui-steps' },
-      // Same name, same shape and the same validation as scroll-spy's: one `target:` convention
-      // across the library rather than a second word for "the elements this effect marks".
-      target: { type: 'text', default: '', cssProperty: '--kui-target' },
-      // Which tree `target:` is searched in. Unset means this primitive's own historical answer —
-      // see `prepareProgress`. One declaration, shared: `effects/step-marking.ts`.
-      scope: SCOPE_PARAM,
-    },
-    prepare: deferPrepare(prepareProgress),
-  }),
+  scrollPrimitive(SCROLL_PROGRESS_DESCRIPTOR, deferPrepare(prepareProgress), spec => ({ reducedMotion: spec.params.smooth === 'true' ? 'shorten' : 'disable' })),
 
-  scrollPrimitive({
-    id: 'horizontal-track',
-    channels: ['translate', 'progress'],
-    parameters: {
-      ...distanceParam,
-      travel: { type: 'text', default: 'auto', cssProperty: '--kui-travel' },
-      // Same name, same shape and the same validation as scroll-spy's and media-scrub's: one
-      // `target:` convention across the library. Naming the row that moves is also what opts this
-      // primitive into owning the stage, the sticky window and the row's layout itself.
-      target: { type: 'text', default: '', cssProperty: '--kui-target' },
-      // Which tree `target:` is searched in. Unset means this primitive's own historical answer —
-      // see `prepareHorizontal`. One declaration, shared: `effects/step-marking.ts`.
-      scope: SCOPE_PARAM,
-      'offset-top': {
-        type: 'length',
-        default: 'var(--kui-pin-offset, 0px)',
-        cssProperty: '--kui-offset-top',
-      },
-    },
-    prepare: deferPrepare(prepareHorizontal),
-  }),
+  scrollPrimitive(HORIZONTAL_TRACK_DESCRIPTOR, deferPrepare(prepareHorizontal)),
 
-  scrollPrimitive({
-    id: 'media-scrub',
-    // `position`: it holds its host the way a pin does (`position: sticky` and its `top`).
-    channels: ['media', 'progress', 'position'],
-    parameters: {
-      ...distanceParam,
-      // A scrub is a hold, so it needs the same two knobs a pin does. Declaring them here is what
-      // lets `sequence-scrub` become one attribute with no wrapper at all.
-      ...stickyParams,
-      frames: { type: 'number', default: '1', cssProperty: '--kui-frames' },
-      src: { type: 'text', default: '', cssProperty: '--kui-src' },
-      // The preferred form. `frames:`/`src:` remain for sequences too long to author as tags.
-      target: { type: 'text', default: '', cssProperty: '--kui-target' },
-      // Which tree `target:` is searched in. Unset means this primitive's own historical answer —
-      // see `prepareMediaScrub`. One declaration, shared: `effects/step-marking.ts`.
-      scope: SCOPE_PARAM,
-    },
-    prepare: deferPrepare(prepareMediaScrub),
-    perfClass: 'paint',
-  }),
+  scrollPrimitive(MEDIA_SCRUB_DESCRIPTOR, deferPrepare(prepareMediaScrub)),
 
-  scrollPrimitive({
-    id: 'scroll-spy',
-    channels: [attributeChannel('data-kui-active')],
-    parameters: {
-      // `distance`: the per-section form only. `offset-top`: the container form only. Each is a
-      // no-op — warned, not silent — in the other; see `prepareScrollSpySingle` and
-      // `prepareScrollSpyContainer`.
-      ...distanceParam,
-      // Same name and meaning in both forms: the link(s) this instance marks. Per-section, the
-      // one link this section names; with `sections:`, every link `target:` matches, each paired
-      // to its own section by `href`. See `prepareScrollSpyContainer`.
-      target: { type: 'text', default: '', cssProperty: '--kui-target' },
-      // Which tree `target:` is searched in — and the one place in the library where the *same*
-      // declared parameter has two historical answers, because the two forms below resolve it
-      // differently on purpose: `'page'` per-section (the nav link is elsewhere by definition),
-      // `'self'` in the container form. Unset means "each form keeps its own"; see
-      // `prepareScrollSpySingle` and `prepareScrollSpyContainer`.
-      scope: SCOPE_PARAM,
-      // Presence, not value, selects the container form: authoring this at all switches
-      // `prepareScrollSpy` from one-section-per-instance to one-instance-on-the-shared-ancestor.
-      sections: { type: 'text', default: '', cssProperty: '--kui-sections' },
-      'offset-top': { type: 'length', default: '0px', cssProperty: '--kui-offset-top' },
-    },
-    prepare: deferPrepare(prepareScrollSpy),
-  }),
+  scrollPrimitive(SCROLL_SPY_DESCRIPTOR, deferPrepare(prepareScrollSpy)),
 
-  scrollPrimitive({
-    id: 'smooth-scroll',
-    /*
-     * Its own channel, not the `'layout'` bucket it used to share with `pin`, `stacking-cards` and
-     * `scroll-snap` (a bucket since split into the properties each writes). The channel model exists to stop two effects fighting over the same CSS
-     * property, and this one writes exactly `scroll-behavior` — a property that describes how a
-     * *user-or-script-initiated* scroll is performed, and that no other primitive touches.
-     *
-     * On `'layout'` it made a legitimate pairing impossible. Both `smooth-scroll` and
-     * `scroll-snap` have to sit on the document element to have any effect at all — neither
-     * `scroll-behavior` nor `scroll-snap-type` is propagated to the viewport from `<body>` — so
-     * "apply them to nested elements", the advice the conflict message gives, has no valid
-     * nesting to offer here. `data-kui="smooth-scroll-to, scroll-snap-y"` on `<html>` is the
-     * ordinary way to ask for smooth anchor jumps on a page that also snaps, and it was refused
-     * for a collision that cannot happen: the two write disjoint properties.
-     */
-    channels: ['scroll-behavior'],
-    parameters: {
-      behavior: { type: 'keyword', default: 'smooth', cssProperty: '--kui-scroll-behavior', keywords: ['smooth', 'auto'] },
-    },
-    prepare: deferPrepare(prepareSmoothScroll),
-    perfClass: 'layout',
-  }),
+  scrollPrimitive(SMOOTH_SCROLL_DESCRIPTOR, deferPrepare(prepareSmoothScroll)),
 
-  scrollPrimitive({
-    id: 'scroll-snap',
-    // `scroll-snap-type`, and with `target:` the container it makes of the host (`installSnapContainer`):
-    // `overflow`, and `display: flex` on the x axis — `discrete`'s property. A claim is static, so
-    // it holds without `target:` too. The subtree likewise: with no `target:` the host's children
-    // are the snap items, each given a `scroll-snap-align`.
-    channels: ['scroll-snap-type', 'overflow', 'discrete', SUBTREE_CHANNEL],
-    parameters: {
-      axis: { type: 'keyword', default: 'y', cssProperty: '--kui-axis', keywords: ['x', 'y'] },
-      strictness: {
-        type: 'keyword',
-        default: 'mandatory',
-        cssProperty: '--kui-snap-strictness',
-        keywords: ['mandatory', 'proximity'],
-      },
-      align: {
-        type: 'keyword',
-        default: 'start',
-        cssProperty: '--kui-snap-align',
-        keywords: ['start', 'center', 'end'],
-      },
-      // Names the snap items. Also what opts this primitive into owning the scroll container
-      // itself — see `installSnapContainer`. Without it, the direct children are the items and
-      // the page keeps its own `overflow`, exactly as before.
-      target: { type: 'text', default: '', cssProperty: '--kui-target' },
-      // Which tree `target:` is searched in. Unset means this primitive's own historical answer —
-      // see `prepareSnap`. One declaration, shared: `effects/step-marking.ts`.
-      scope: SCOPE_PARAM,
-      // Steps through the items on a timer; see `snap-autoplay.ts`.
-      autoplay: AUTOPLAY_PARAM,
-      pause: PAUSE_PARAM,
-      hover: HOVER_PARAM,
-    },
-    prepare: deferPrepare(prepareSnap),
-    perfClass: 'layout',
-  }),
+  scrollPrimitive(SCROLL_SNAP_DESCRIPTOR, deferPrepare(prepareSnap)),
 ]

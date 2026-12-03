@@ -1,4 +1,5 @@
 import type {
+  Activation,
   EffectPhase,
   NamedActivation,
   ParameterSchema,
@@ -6,6 +7,7 @@ import type {
   ReducedMotionPolicy,
   Timeline,
 } from '../types.js'
+import type { TweenDirection } from '../tween/model.js'
 
 /**
  * Host-free descriptions of the effect catalog.
@@ -97,8 +99,18 @@ export interface PrimitiveDescriptor {
   readonly parameters: ParameterSchema
   readonly timelines?: readonly Timeline[]
   readonly activations?: readonly NamedActivation[]
+  readonly defaultActivation?: Activation
   readonly reducedMotion?: ReducedMotionPolicy
   readonly perfClass?: PerfClass
+}
+
+/** A primitive whose host supplies its own renderer and lifecycle hooks. */
+export interface JavascriptPrimitiveDescriptor extends PrimitiveDescriptor {
+  readonly timelines: readonly Timeline[]
+  readonly activations: readonly NamedActivation[]
+  readonly defaultActivation: Activation
+  readonly reducedMotion: ReducedMotionPolicy
+  readonly perfClass: PerfClass
 }
 
 /**
@@ -111,10 +123,13 @@ export interface PresetDescriptor {
   readonly primitive: string
   /** The `TrackDescriptor.id` this preset plays. Absent for a preset driven by input, not a track. */
   readonly track?: string
+  /** Selects tracks from the shared tween vocabulary using the authored parameters. */
+  readonly tweenDirection?: TweenDirection
   readonly params?: Readonly<Record<string, string>>
   /** Starts from a state the visitor must not see before the runtime installs it. */
   readonly cloak?: boolean
   readonly phase?: EffectPhase
+  readonly requiresOwnSubtree?: boolean
   /**
    * Repeats forever. A fact about the preset, not the track: the web writes it as the
    * `--kui-fx-<name>-iterations` custom property the compiled declaration reads per name, so it

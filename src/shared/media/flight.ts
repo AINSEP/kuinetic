@@ -1,3 +1,6 @@
+import type { JavascriptPrimitiveDescriptor } from '../motion/descriptors.js'
+import { TRIGGER_DELAY_PARAM } from '../timing/parameters.js'
+
 /** The four numbers of a measured box that a flight reads. */
 export interface FlightRect {
   left: number
@@ -23,4 +26,22 @@ export function scaledFrames(from: FlightRect, to: FlightRect): FlightFrame[] {
     { translate: `${from.left - to.left}px ${from.top - to.top}px`, scale: `${from.width / to.width} ${from.height / to.height}` },
     { translate: '0px 0px', scale: '1 1' },
   ]
+}
+
+export const IMAGE_FLIGHT_DESCRIPTOR: JavascriptPrimitiveDescriptor = {
+  id: 'image-flight',
+  channels: ['image-flight:decoration'],
+  parameters: {
+    image: { type: 'text', default: 'img', cssProperty: '--kui-flight-image' },
+    destination: { type: 'text', default: '', cssProperty: '--kui-flight-destination' },
+    lift: { type: 'length', default: '60px', cssProperty: '--kui-flight-lift' },
+    duration: { type: 'time', default: '600ms', cssProperty: '--kui-duration' },
+    ease: { type: 'easing', default: 'ease-in-out', cssProperty: '--kui-ease' },
+    ...TRIGGER_DELAY_PARAM,
+  },
+  timelines: ['time'],
+  activations: ['click', 'manual', 'load'],
+  defaultActivation: 'click',
+  perfClass: 'layout',
+  reducedMotion: 'disable',
 }

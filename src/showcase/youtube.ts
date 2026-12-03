@@ -1,6 +1,6 @@
+import { YOUTUBE_DESCRIPTOR } from '../shared/showcase/controls.js'
 import { continuousSetup, deferPrepare } from '../core/instances.js'
 import type { SetupResult } from '../core/instances.js'
-import { SUBTREE_CHANNEL } from '../core/types.js'
 import type { EffectParams, PrepareContext, Preset } from '../core/types.js'
 import { withTimingContract } from '../effects/shared.js'
 import { isFlipFaceActive, trackFlipPlayer, untrackFlipPlayer } from '../effects/three-d/flip-parts.js'
@@ -66,18 +66,14 @@ function prepareYouTube(el: Element, params: EffectParams, { doc, warn }: Prepar
   })
 }
 
-export const YOUTUBE_PRIMITIVE = widgetPrimitive('youtube', {
-  channels: [SUBTREE_CHANNEL],
-  parameters: {
-    id: { type: 'text', default: '', cssProperty: '' },
-    title: { type: 'text', default: YOUTUBE_DEFAULT_TITLE, cssProperty: '' },
-  },
-  perfClass: 'layout',
-}, withTimingContract(
-  'youtube',
-  { because: 'the play button loads the video on click and the player owns its playback' },
-  deferPrepare(prepareYouTube),
-))
+export const YOUTUBE_PRIMITIVE = widgetPrimitive(
+  YOUTUBE_DESCRIPTOR,
+  withTimingContract(
+    'youtube',
+    { because: 'the play button loads the video on click and the player owns its playback' },
+    deferPrepare(prepareYouTube),
+  ),
+)
 
 export const YOUTUBE_PRESETS: Preset[] = YOUTUBE_PRESET_DESCRIPTORS.map(({ name, primitive }) => ({
   name,

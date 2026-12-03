@@ -1,4 +1,4 @@
-import type { PresetDescriptor } from '../motion/descriptors.js'
+import type { JavascriptPrimitiveDescriptor, PresetDescriptor } from '../motion/descriptors.js'
 import type { EffectParams } from '../types.js'
 
 /**
@@ -582,3 +582,14 @@ export const SHADERS_PRESETS: readonly PresetDescriptor[] = [
   { name: 'shader-logo', primitive: 'shaders', params: { mode: 'logo' } },
   { name: 'logo-gradient', primitive: 'shaders', params: { mode: 'logo', warp: '0.8', detail: '4', scale: '1.6', speed: '0.4' } },
 ]
+
+export const SHADERS_DESCRIPTOR: JavascriptPrimitiveDescriptor = {
+  id: 'shaders',
+  channels: ['opacity'],
+  parameters: SHADER_PARAMETERS,
+  timelines: ['time', 'view', 'scroll'],
+  activations: ['load', 'enter', 'hover', 'click'],
+  defaultActivation: 'load',
+  perfClass: 'continuous',
+  reducedMotion: 'disable',
+}

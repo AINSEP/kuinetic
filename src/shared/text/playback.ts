@@ -1,5 +1,5 @@
 import type { ParameterSchema } from '../types.js'
-import { CHANNEL } from '../types.js'
+import { CHANNEL, SUBTREE_CHANNEL } from '../types.js'
 import type { PresetDescriptor, PrimitiveDescriptor, TrackDeclaration, TrackDescriptor, TrackSet, TrackStop } from '../motion/descriptors.js'
 
 /**
@@ -49,20 +49,20 @@ export const wordCyclerParams: ParameterSchema = {
 /** `content` because each of these rewrites the element's DOM: two of them on one element must conflict. */
 export const TYPEWRITER_DESCRIPTOR: PrimitiveDescriptor = {
   id: 'typewriter',
-  channels: [CHANNEL.clip, 'content'],
+  channels: [CHANNEL.clip, 'content', SUBTREE_CHANNEL],
   parameters: typewriterParams,
   perfClass: 'continuous',
 }
 export const SCRAMBLE_TEXT_DESCRIPTOR: PrimitiveDescriptor = {
   id: 'scramble-text',
-  channels: ['content', 'min-width', 'min-height'],
+  channels: ['content', 'min-width', 'min-height', SUBTREE_CHANNEL],
   parameters: scrambleParams,
   perfClass: 'continuous',
 }
 /** `opacity` for the swap fade and `discrete` for the host rule's `display: inline-block`. */
 export const WORD_CYCLER_DESCRIPTOR: PrimitiveDescriptor = {
   id: 'word-cycler',
-  channels: ['content', CHANNEL.opacity, 'discrete'],
+  channels: ['content', CHANNEL.opacity, 'discrete', SUBTREE_CHANNEL],
   parameters: wordCyclerParams,
   perfClass: 'continuous',
 }

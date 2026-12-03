@@ -1,3 +1,6 @@
+import { SCOPE_PARAM } from '../target.js'
+import type { ParameterSchema } from '../types.js'
+import { widgetDescriptor } from './widget.js'
 import type { PresetDescriptor } from '../motion/descriptors.js'
 
 /**
@@ -69,3 +72,30 @@ export function galleryArrows(index: number, count: number, loop: boolean): { pr
 export function galleryCounter(index: number, count: number): string {
   return `${index + 1} of ${count}`
 }
+
+export const DEFAULT_DURATION_MS = 280
+
+export const DEFAULT_SCALE = '0.965'
+
+export const DEFAULT_EASE = 'cubic-bezier(0.22, 1, 0.36, 1)'
+
+const TRIGGERS_CHANNEL = 'lightbox:triggers'
+
+const paramsSchema: ParameterSchema = {
+  media: { type: 'keyword', default: 'image', cssProperty: '--kui-lightbox-media', keywords: ['image', 'video', 'mixed'] },
+  target: { type: 'text', default: '', cssProperty: '--kui-target' },
+  scope: SCOPE_PARAM,
+  scale: { type: 'number', default: DEFAULT_SCALE, cssProperty: '--kui-from-scale', finite: true, minimum: 0 },
+  duration: { type: 'time', default: `${DEFAULT_DURATION_MS}ms`, cssProperty: '--kui-lightbox-duration' },
+  ease: { type: 'easing', default: DEFAULT_EASE, cssProperty: '--kui-lightbox-ease' },
+  loop: { type: 'keyword', default: 'true', cssProperty: '--kui-lightbox-loop', keywords: ['true', 'false'] },
+  flight: { type: 'keyword', default: 'false', keywords: ['true', 'false'], cssProperty: '--kui-lightbox-flight' },
+  open: { type: 'keyword', default: '', keywords: ['wipe', 'pop'], cssProperty: '--kui-lightbox-open' },
+  aspect: { type: 'keyword', default: '', cssProperty: '--kui-lightbox-aspect', keywords: ['wide', 'tall', 'square'] },
+  caption: { type: 'keyword', default: 'figcaption', cssProperty: '--kui-lightbox-caption', keywords: ['figcaption', 'alt', 'title', 'none'] },
+  arrows: { type: 'keyword', default: 'bottom-right', cssProperty: '--kui-lightbox-arrows',
+    keywords: ['bottom-right', 'bottom-left', 'bottom', 'bottom-apart', 'top-right', 'top-left', 'sides'] },
+  'arrow-gap': { type: 'length', default: '', cssProperty: '--kui-lightbox-arrow-gap' },
+}
+
+export const LIGHTBOX_DESCRIPTOR = widgetDescriptor('lightbox', { channels: [TRIGGERS_CHANNEL], parameters: paramsSchema, perfClass: 'paint' })

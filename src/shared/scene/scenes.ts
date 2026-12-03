@@ -1,3 +1,4 @@
+import type { JavascriptPrimitiveDescriptor, PresetDescriptor } from '../motion/descriptors.js'
 import { progressBetween } from '../scroll/progress.js'
 
 /**
@@ -102,3 +103,61 @@ export function buildStepTransforms(cfg: StepConfig, localT: number): string {
   }
   return transforms.join(' ')
 }
+
+export const SCENE_PARAMETERS = {
+  progress: {
+    type: 'keyword' as const,
+    default: 'scroll',
+    keywords: ['scroll', 'time'],
+    cssProperty: '--kui-scene-progress',
+  },
+  duration: {
+    type: 'number' as const,
+    default: '1000',
+    minimum: 100,
+    maximum: 60000,
+    cssProperty: '--kui-scene-duration',
+  },
+}
+
+export const SCENE_STEP_PARAMETERS = {
+  from: { type: 'number' as const, default: '0', minimum: 0, maximum: 1, cssProperty: '--kui-scene-step-from' },
+  to: { type: 'number' as const, default: '1', minimum: 0, maximum: 1, cssProperty: '--kui-scene-step-to' },
+  opacity: { type: 'text' as const, default: '', cssProperty: '--kui-scene-step-opacity' },
+  x: { type: 'text' as const, default: '', cssProperty: '--kui-scene-step-x' },
+  y: { type: 'text' as const, default: '', cssProperty: '--kui-scene-step-y' },
+  scale: { type: 'text' as const, default: '', cssProperty: '--kui-scene-step-scale' },
+}
+
+export const SCENE_DESCRIPTOR: JavascriptPrimitiveDescriptor = {
+  id: 'scene',
+  channels: ['opacity', 'skew'],
+  parameters: SCENE_PARAMETERS,
+  timelines: ['scroll', 'time'],
+  activations: ['load', 'enter'],
+  defaultActivation: 'load',
+  perfClass: 'continuous',
+  // Still `disable`: it is what stops `openGate` activating the instance, which is precisely
+  // what makes the held last keyframe in `prepareScene` the only thing that runs.
+  reducedMotion: 'disable',
+}
+
+export const SCENE_STEP_DESCRIPTOR: JavascriptPrimitiveDescriptor = {
+  id: 'scene-step',
+  // The same pair the parent declares, and for the same reason: `updateElement` writes `opacity`
+  // and the `transform` *shorthand*, and per `core/types.ts`'s `CHANNEL` note anything writing
+  // the shorthand is on the `skew` channel whatever the transform is for. Not `translate`/`scale`
+  // — those are the independent transform properties, which this module never writes.
+  channels: ['opacity', 'skew'],
+  parameters: SCENE_STEP_PARAMETERS,
+  timelines: ['scroll', 'time'],
+  activations: ['load', 'enter'],
+  defaultActivation: 'load',
+  perfClass: 'dom-transform',
+  reducedMotion: 'disable',
+}
+
+export const SCENE_PRESET_DESCRIPTORS: readonly PresetDescriptor[] = [
+  { name: 'scene', primitive: 'scene' },
+  { name: SCENE_STEP_DESCRIPTOR.id, primitive: SCENE_STEP_DESCRIPTOR.id },
+]

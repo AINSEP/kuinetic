@@ -16,10 +16,10 @@
  * ```
  */
 
+import { javascriptFromDescriptor, presetFromDescriptor } from '../core/descriptor-bindings.js'
 import type {
   EffectInstance,
   EffectParams,
-  ParameterSchema,
   PrepareContext,
   Preset,
   Primitive,
@@ -32,19 +32,15 @@ import { createStyleLedger } from '../core/owned-styles.js'
 import { queryScoped, resolveTarget } from '../core/target.js'
 import type { Registry } from '../core/registry.js'
 import type { Animator } from '../core/animator.js'
-import {
-  MODEL_AXES, MODEL_LIGHT_RIGS, resolveModelSettings,
-} from '../shared/geometry/three-d/model.js'
+import { MODEL_3D_DESCRIPTOR, MODEL_3D_HOST_STYLE, MODEL_3D_PRESET } from '../shared/geometry/three-d/model-descriptor.js'
+import { resolveModelSettings } from '../shared/geometry/three-d/model.js'
 import type { LightRig, ModelAxis } from '../shared/geometry/three-d/model.js'
 import { warnClippingAncestor } from './flattening.js'
 import { detectWebGL } from './webgl.js'
 import { registerInto } from './register.js'
 
 /** The effect name, spelled once. It is the authoring contract — a rename breaks every page. */
-const EFFECT = 'model-3d'
-
-const AXES = MODEL_AXES
-const LIGHT_RIGS = MODEL_LIGHT_RIGS
+const EFFECT = MODEL_3D_DESCRIPTOR.id
 
 export type { LightRig, ModelAxis }
 
@@ -87,10 +83,7 @@ const CANVAS_STYLE =
  * anyone had written the canvas's own style. Its rule is what decides it: "declaring the property
  * you write is not optional here."
  */
-const HOST_STYLE: readonly [string, string][] = [
-  ['position', 'relative'],
-  ['isolation', 'isolate'],
-]
+const HOST_STYLE = MODEL_3D_HOST_STYLE
 
 /** How the fallback element is taken out of the layout while the render owns the box. */
 const HIDDEN = 'none'
@@ -402,36 +395,7 @@ export function prepareModel3D(
  * across the library (`advanced/audio.ts:828`, `scroll-mechanics/primitives.ts:727`) and, being
  * `text`, it is dropped before the stylesheet and can collide with nothing.
  */
-export const MODEL_3D_PARAMETERS: ParameterSchema = {
-  /**
-   * The glTF/GLB URL. `text` is correct and honest about itself: it validates nothing, is consumed
-   * only by JS, and `resolveParams` drops it before the stylesheet. A URL is the case that names.
-   */
-  src: { type: 'text', default: '', cssProperty: '--kui-model-src' },
-  /**
-   * **Total** turn across the element's scroll pass, not a rate: `spin:360deg` is one full turn
-   * from entering to leaving. A real CSS unit, so it obeys the standing rule that normalised
-   * scalar ranges are ruled out.
-   */
-  spin: { type: 'angle', default: '0deg', cssProperty: '--kui-model-spin' },
-  axis: { type: 'keyword', default: 'y', keywords: AXES, cssProperty: '--kui-model-axis' },
-  /** Camera elevation. Positive is above, looking down — the carousel's exact convention. */
-  tilt: { type: 'angle', default: '0deg', cssProperty: '--kui-model-tilt' },
-  /**
-   * Named rigs, not coordinates. A designer says "studio lighting"; nobody hand-places three
-   * lights in an HTML attribute.
-   */
-  light: {
-    type: 'keyword',
-    default: 'studio',
-    keywords: LIGHT_RIGS,
-    cssProperty: '--kui-model-light',
-  },
-  /** Names an element already inside the host to use as the fallback. The preferred spelling. */
-  target: { type: 'text', default: '', cssProperty: '--kui-target' },
-  /** Still-image URL, for an author with no element to point at. See {@link resolveFallback}. */
-  poster: { type: 'text', default: '', cssProperty: '--kui-model-poster' },
-}
+export { MODEL_3D_PARAMETERS } from '../shared/geometry/three-d/model-descriptor.js'
 
 /**
  * The primitive.
@@ -446,27 +410,11 @@ export const MODEL_3D_PARAMETERS: ParameterSchema = {
  * still image is therefore mounted in `prepare` precisely because nothing else runs — the same
  * arrangement `camera-scene` and `shaders` use.
  */
-export const MODEL_3D_PRIMITIVE: Primitive = {
-  id: EFFECT,
-  renderer: 'javascript',
-  channels: HOST_STYLE.map(([property]) => property),
-  parameters: MODEL_3D_PARAMETERS,
-  // `view` first, and it is the one that matches the spec: §1 defines `spin` as a *total* turn
-  // across the element's scroll pass — entering the viewport to leaving it — which is what a view
-  // timeline measures, not what a scroll timeline does. Provisional until something actually
-  // animates, and the renderer chunk owes honouring it; widening this list later is safe, but
-  // discovering that the doc and the declaration disagreed is not.
-  supportedTimelines: ['view', 'scroll', 'time'],
-  supportedActivations: ['load', 'enter'],
-  defaultActivation: 'load',
-  perfClass: 'continuous',
-  reducedMotion: 'disable',
-  prepare: prepareModel3D,
-}
+export const MODEL_3D_PRIMITIVE: Primitive = javascriptFromDescriptor(MODEL_3D_DESCRIPTOR, prepareModel3D)
 
 export const MODEL_3D_PRIMITIVES: Primitive[] = [MODEL_3D_PRIMITIVE]
 
-export const MODEL_3D_PRESETS: Preset[] = [{ name: EFFECT, primitive: EFFECT }]
+export const MODEL_3D_PRESETS: Preset[] = [presetFromDescriptor(MODEL_3D_PRESET)]
 
 /**
  * Register `model-3d` onto a `Registry`, an `Animator`, or anything carrying either shape.

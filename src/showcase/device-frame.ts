@@ -1,10 +1,10 @@
-import { attributeChannel } from '../core/types.js'
-import type { EffectParams, ParameterSchema, Preset, Primitive } from '../core/types.js'
+import { DEVICE_FRAME_DESCRIPTOR } from '../shared/showcase/controls.js'
+import type { EffectParams, Preset, Primitive } from '../core/types.js'
 import { continuousSetup, deferPrepare } from '../core/instances.js'
 import type { SetupResult } from '../core/instances.js'
 import { createAttributeLedger } from '../core/owned-styles.js'
 import { withTimingContract } from '../effects/shared.js'
-import { DEVICE_FRAME_KINDS, DEVICE_FRAME_PRESET_DESCRIPTORS } from '../shared/showcase/controls.js'
+import { DEVICE_FRAME_PRESET_DESCRIPTORS } from '../shared/showcase/controls.js'
 import { widgetPrimitive } from './shared.js'
 
 /**
@@ -36,26 +36,6 @@ import { widgetPrimitive } from './shared.js'
  * three's own look the moment an author left `radius:` unwritten. `screen-radius:` shares it for
  * the same reason: its resting value is derived per kind, per corner, in `showcase.css`.
  */
-const RADIUS_UNSET = ''
-
-const deviceFrameParams: ParameterSchema = {
-  kind: {
-    type: 'keyword',
-    default: 'browser',
-    // Declared even though no shipped rule reads this custom property back — `data-kui-device`
-    // carries the value CSS actually branches on. Every `ParamSpec` needs a `cssProperty`
-    // regardless of who consumes it (`core/types.ts`'s own note on the field), and JS primitives
-    // reading their own keyword straight from `EffectParams` rather than `var()` is the norm, not
-    // the exception — `scramble-text`'s `charset` is the field's own example of the shape.
-    cssProperty: '--kui-device-kind',
-    keywords: [...DEVICE_FRAME_KINDS],
-  },
-  color: { type: 'color', default: '#111', cssProperty: '--kui-device-color' },
-  radius: { type: 'length', default: RADIUS_UNSET, cssProperty: '--kui-device-radius' },
-  // Its own knob rather than a reading of `radius:`: the frame's corner and the screen's are two
-  // shapes, and the derived screen value already follows `radius:` when this is left unwritten.
-  'screen-radius': { type: 'length', default: RADIUS_UNSET, cssProperty: '--kui-device-screen-radius' },
-}
 
 /**
  * Stamp the frame kind once, synchronously, through an attribute ledger so teardown restores
@@ -74,20 +54,7 @@ function prepareDeviceFrame(el: Element, params: EffectParams): SetupResult {
 }
 
 export const DEVICE_FRAME_PRIMITIVE: Primitive = widgetPrimitive(
-  'device-frame',
-  {
-    // Exclusive ownership of the frame chrome. Its static box-model declarations are outside
-    // the channel-property audit, as they are for the existing catalog. The chrome also reaches
-    // into the direct media child (`object-fit: cover` etc.); that is a `requiresOwnSubtree`
-    // question, as with the other showcase widgets. The frame kind it stamps on the host is an
-    // attribute it writes, so it claims that too.
-    channels: ['frame', attributeChannel('data-kui-device')],
-    parameters: deviceFrameParams,
-    // `'layout'`: the bezel's `border`+`padding` are box-model properties added once, at
-    // activation, which is a real (if one-time) layout — not the "transform/opacity only" budget
-    // `'compositor'` promises, and not a repeated cost the way `'continuous'`/`'paint'` describe.
-    perfClass: 'layout',
-  },
+  DEVICE_FRAME_DESCRIPTOR,
   withTimingContract(
     'device-frame',
     {

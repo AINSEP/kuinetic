@@ -1,5 +1,5 @@
 import type { ParameterSchema } from '../types.js'
-import { CHANNEL } from '../types.js'
+import { CHANNEL, SUBTREE_CHANNEL } from '../types.js'
 import type { PresetDescriptor, PrimitiveDescriptor, TrackDeclaration, TrackDescriptor, TrackSet, TrackStop } from '../motion/descriptors.js'
 
 /**
@@ -42,12 +42,12 @@ export const splitMotionParams: ParameterSchema = {
 /** `content` because it rewrites the element's DOM: two of these on one element must conflict. */
 export const SPLIT_TEXT_DESCRIPTOR: PrimitiveDescriptor = {
   id: 'split-text',
-  channels: [CHANNEL.opacity, CHANNEL.translate, CHANNEL.clip, 'content'],
+  channels: [CHANNEL.opacity, CHANNEL.translate, CHANNEL.clip, 'content', SUBTREE_CHANNEL],
   parameters: splitTextParams,
 }
 export const SPLIT_TEXT_MOTION_DESCRIPTOR: PrimitiveDescriptor = {
   id: 'split-text-motion',
-  channels: [CHANNEL.translate, CHANNEL.rotate, 'content'],
+  channels: [CHANNEL.translate, CHANNEL.rotate, 'content', SUBTREE_CHANNEL],
   parameters: splitMotionParams,
   perfClass: 'continuous',
 }

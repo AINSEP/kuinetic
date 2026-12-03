@@ -1,4 +1,6 @@
-import type { Channel, ParameterSchema, PerfClass, Primitive } from '../core/types.js'
+import { javascriptFromDescriptor } from '../core/descriptor-bindings.js'
+import type { Primitive } from '../core/types.js'
+import type { JavascriptPrimitiveDescriptor } from '../shared/motion/descriptors.js'
 
 /**
  * The one shape every showcase widget shares.
@@ -31,31 +33,12 @@ import type { Channel, ParameterSchema, PerfClass, Primitive } from '../core/typ
  * widget and baking one reason in would misdescribe the others. Same division of labour
  * `src/effects/navigation/index.ts`'s `navPrimitive` already uses for its own small family.
  *
- * @param id - Primitive id, also the preset name for every showcase widget shipped so far.
- * @param spec - The three fields every widget answers differently: `channels` (CSS property
- *   groups this widget's CSS claims, see `core/channels.ts`), `parameters` (the widget's parameter
- *   schema), and `perfClass` (this widget's honest performance-budget class). Grouped into one
- *   object rather than three positional params so this factory stays under the four-parameter
- *   lint ceiling (`eslint.config.js`'s `max-params`) alongside `prepare`.
- * @param prepare - Fully wrapped setup: `withTimingContract(...)`-and/or-`deferPrepare(...)`.
- * @returns A complete `Primitive`.
- * @complexity O(1) time and space.
+ * @param descriptor - The widget's shared metadata.
+ * @param prepare - Fully wrapped setup.
  */
 export function widgetPrimitive(
-  id: string,
-  spec: { channels: Channel[]; parameters: ParameterSchema; perfClass: PerfClass },
+  descriptor: JavascriptPrimitiveDescriptor,
   prepare: NonNullable<Primitive['prepare']>,
 ): Primitive {
-  return {
-    id,
-    renderer: 'javascript',
-    channels: spec.channels,
-    parameters: spec.parameters,
-    supportedTimelines: ['time'],
-    supportedActivations: ['load'],
-    defaultActivation: 'load',
-    perfClass: spec.perfClass,
-    reducedMotion: 'shorten',
-    prepare,
-  }
+  return javascriptFromDescriptor(descriptor, prepare)
 }

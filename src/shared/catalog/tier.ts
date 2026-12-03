@@ -1,8 +1,8 @@
 import type { PresetDescriptor, PrimitiveDescriptor, TrackDescriptor } from '../motion/descriptors.js'
 
 /**
- * The host-free description of one tier of the catalog: every primitive, preset and keyframe track
- * that tier registers, as data. A second renderer can consume a tier without the web registry.
+ * The host-free primitives, presets and fixed keyframe tracks of one tier. Tween presets select
+ * tracks using their declared direction and the shared tween vocabulary.
  */
 export interface TierCatalog {
   readonly primitives: readonly PrimitiveDescriptor[]

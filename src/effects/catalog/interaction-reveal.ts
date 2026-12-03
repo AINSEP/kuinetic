@@ -1,10 +1,10 @@
+import { HINT_PLACEMENT, PREVIEW_PLACEMENT } from '../../shared/pointer/descriptors.js'
 import { ATTR } from '../../core/attrs.js'
 import type { PrepareContext } from '../../core/effect-context.js'
 import { frameScheduler } from '../../core/element-size.js'
 import { deferredInstance } from '../../core/instances.js'
 import { createAttributeLedger } from '../../core/owned-styles.js'
 import { queryScoped, resolveTarget } from '../../core/target.js'
-import { attributeChannel } from '../../core/types.js'
 import { appendSpansFor, hasInteractiveDescendant, installSplitLayers } from './text-shared.js'
 import type {
   Cleanup,
@@ -154,7 +154,6 @@ function revealPrimitive(
   } = {},
 ): Primitive {
   const { id, parameters, perfClass, reducedMotion, timelines, activations } = descriptor
-  const channels = [...descriptor.channels]
   const contract: TimingContract = {
     honours: ALL_TIMING_TOKENS,
     because: 'interaction.css pins that value on this effect',
@@ -163,9 +162,7 @@ function revealPrimitive(
     id,
     renderer: 'javascript' as Renderer,
     // A placed family publishes the resolved side, and a running tease, on its host.
-    channels: placed
-      ? [...channels, attributeChannel(placed.attribute), attributeChannel(placed.tease)]
-      : channels,
+    channels: [...descriptor.channels],
     parameters,
     supportedTimelines: [...timelines!],
     supportedActivations: [...activations!],
@@ -806,8 +803,7 @@ export const HOVER_INTENT_PRIMITIVES: Primitive[] = [
     placed: {
       name: 'hover-intent',
       marker: 'data-kui-hint',
-      attribute: 'data-kui-hint-place',
-      tease: 'data-kui-hint-tease',
+      ...HINT_PLACEMENT,
       shift: '--kui-hover-intent-shift',
       preferred: () => 'top',
     },
@@ -865,8 +861,7 @@ export const ANCHORED_PREVIEW_PRIMITIVES: Primitive[] = [
     placed: {
       name: 'anchored-preview',
       marker: 'data-kui-preview',
-      attribute: 'data-kui-preview-place',
-      tease: 'data-kui-preview-tease',
+      ...PREVIEW_PLACEMENT,
       shift: '--kui-anchored-preview-shift',
       preferred: previewSideOf,
     },

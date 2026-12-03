@@ -1,3 +1,5 @@
+import { javascriptFromDescriptor } from '../../core/descriptor-bindings.js'
+import { IMAGE_FLIGHT_DESCRIPTOR } from '../../shared/media/flight.js'
 import type { PrepareContext } from '../../core/effect-context.js'
 import { waapiEasingValue } from '../../core/easing.js'
 import { flyImage, flightImageReady } from '../../core/image-flight.js'
@@ -8,7 +10,7 @@ import type { SetupResult } from '../../core/instances.js'
 import type { EffectParams, Primitive } from '../../core/types.js'
 import { resolveTarget } from '../../core/target.js'
 import { createStyleLedger } from '../../core/owned-styles.js'
-import { effectDelayMs, effectEasing, TRIGGER_DELAY_PARAM } from '../shared.js'
+import { effectDelayMs, effectEasing } from '../shared.js'
 
 function flightTargets(el: Element, params: EffectParams, ctx: PrepareContext): { image: HTMLImageElement; destination: Element } | undefined {
   const imageSelector = resolveTarget(params.text('image'), ctx, 'image-flight image')
@@ -62,22 +64,6 @@ function prepareFlight(el: Element, params: EffectParams, ctx: PrepareContext): 
   return { cleanup, finished, finish() { run?.finish(); controller.abort(); observer.disconnect() } }
 }
 
-export const IMAGE_FLIGHT_PRIMITIVE: Primitive = {
-  id: 'image-flight',
-  renderer: 'javascript',
-  channels: ['image-flight:decoration'],
-  parameters: {
-    image: { type: 'text', default: 'img', cssProperty: '--kui-flight-image' },
-    destination: { type: 'text', default: '', cssProperty: '--kui-flight-destination' },
-    lift: { type: 'length', default: '60px', cssProperty: '--kui-flight-lift' },
-    duration: { type: 'time', default: '600ms', cssProperty: '--kui-duration' },
-    ease: { type: 'easing', default: 'ease-in-out', cssProperty: '--kui-ease' },
-    ...TRIGGER_DELAY_PARAM,
-  },
-  supportedTimelines: ['time'],
-  supportedActivations: ['click', 'manual', 'load'],
-  defaultActivation: 'click',
-  perfClass: 'layout',
-  reducedMotion: 'disable',
-  prepare: (el, params, ctx) => Object.assign(deferPrepare(prepareFlight)(el, params, ctx), { replaceOnActivate: true }),
-}
+export const IMAGE_FLIGHT_PRIMITIVE: Primitive = javascriptFromDescriptor(IMAGE_FLIGHT_DESCRIPTOR,
+  (el, params, ctx) => Object.assign(deferPrepare(prepareFlight)(el, params, ctx), { replaceOnActivate: true }),
+)

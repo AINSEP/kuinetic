@@ -23,7 +23,7 @@ import {
   parseChartValues,
   parseViewBox,
 } from '../../shared/svg/draw.js'
-import { ICON_TOGGLE_DESCRIPTOR, ICON_TOGGLE_NAMES } from '../../shared/svg/icons.js'
+import { ICON_TOGGLE_DESCRIPTOR, ICON_TOGGLE_PRESET_DESCRIPTORS } from '../../shared/svg/icons.js'
 import { PATH_MORPH_DESCRIPTOR, PATH_MORPH_PRESET_DESCRIPTORS } from '../../shared/svg/morph.js'
 import { TEXT_PATH_PRESET_DESCRIPTORS } from '../../shared/svg/text-path.js'
 import {
@@ -341,8 +341,8 @@ export const SVG_PRESETS: Preset[] = [
   // Icon toggles — no `keyframes`, because their motion is a CSS transition in svg.css keyed off
   // aria state, not a compiled animation. Same shape as forms.ts's native-state presets.
   // `requiresOwnSubtree: true` on all three: each moves its own authored or generated bars.
-  { name: ICON_TOGGLE_NAMES.hamburger, phase: 'state', primitive: ICON_TOGGLE_DESCRIPTOR.id, requiresOwnSubtree: true },
-  { name: ICON_TOGGLE_NAMES.play, phase: 'state', primitive: ICON_TOGGLE_DESCRIPTOR.id, requiresOwnSubtree: true },
+  { ...ICON_TOGGLE_PRESET_DESCRIPTORS.hamburger },
+  { ...ICON_TOGGLE_PRESET_DESCRIPTORS.play },
   // Only `plus-to-minus` transitions on the shared `icon-toggle` primitive's host box — the other
   // two only move their `.kui-bar` children, a different box `transitions` deliberately does not
   // describe (see `Preset.transitions`'s own doc comment). Transcribed from svg.css's
@@ -351,10 +351,10 @@ export const SVG_PRESETS: Preset[] = [
   // hover family's five do. Still `requiresOwnSubtree`, for the same `.kui-bar` reason as its two
   // siblings above, on top of the host-box rotation `transitions` already describes.
   {
-    name: ICON_TOGGLE_NAMES.plus,
-    primitive: ICON_TOGGLE_DESCRIPTOR.id,
+    name: ICON_TOGGLE_PRESET_DESCRIPTORS.plus.name,
+    primitive: ICON_TOGGLE_PRESET_DESCRIPTORS.plus.primitive,
     transitions: [{ property: 'rotate' }],
-    requiresOwnSubtree: true,
+    requiresOwnSubtree: ICON_TOGGLE_PRESET_DESCRIPTORS.plus.requiresOwnSubtree,
   },
 ]
 
