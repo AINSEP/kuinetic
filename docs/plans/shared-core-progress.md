@@ -68,7 +68,10 @@ PR #11's description carries the same log with CI run ids.
 | 49 | 191e203 ring fitting + spatial variants -> shared/geometry/three-d/fit | local green |
 | 50 | 5dba0a3 deck geometry + 3D model options -> shared/carousel/geometry, shared/geometry/three-d/model | local green |
 | 51 | 81be436 + dbf790b shader options -> shared/shader/options | local green after a coverage test |
+| 52 | f3b8b26 shader geometry + uniforms -> shared/shader | local green |
+| 53 | cut (plan) | - |
+| 54 | 7bccdb6 advanced scenes + camera -> shared/scene | local green |
 
-Last finished: 51. Next: 52 (53 cut) (then up to 57, skipping 53).
-Problems: none open. Token use so far: ~6.54M of the 8M cap (subagents; estimate, one lost run unreported). The owner raised the cap from 5M to 7M, then to 8M.
+Last finished: 54. Next: 55 (then up to 57, skipping 53).
+Problems: none open. Token use so far: ~6.75M of the 8M cap (subagents; estimate, one lost run unreported). The owner raised the cap from 5M to 7M, then to 8M.
 Phase 2 (React Native) is cancelled for this session by the owner: no feat/native branch or PR. Stop after commit 57 with the final report.
