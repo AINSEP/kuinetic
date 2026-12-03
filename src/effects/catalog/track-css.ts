@@ -1,6 +1,7 @@
 import type { ParameterSchema } from '../../core/types.js'
 import type { TrackDescriptor, TrackSet, TrackStop, TrackValue } from '../../shared/motion/descriptors.js'
 import { BLUR_TRACK_SETS, MEDIA_FILTER_TRACK_SETS } from '../../shared/motion/filters.js'
+import { BURST_TRACK_SETS } from '../../shared/motion/bursts.js'
 import { AMBIENT_TRACK_SETS } from '../../shared/motion/ambient.js'
 import { FEEDBACK_TRACK_SETS } from '../../shared/motion/feedback.js'
 import { LOOP_TRACK_SETS } from '../../shared/motion/loops.js'
@@ -157,6 +158,6 @@ export function generatedKeyframeTargets(): Array<{ file: string; blocks: Record
     { file: 'src/css/ambient.css', blocks: blocksOf([...LOOP_TRACK_SETS, ...AMBIENT_TRACK_SETS], trackKeyframesCss) },
     { file: 'src/css/media.css', blocks: blocksOf([...WIPE_TRACK_SETS, ...MEDIA_FILTER_TRACK_SETS, ...MEDIA_TRACK_SETS], renderMediaTrack) },
     { file: 'src/css/tween.css', blocks: generatedTweenBlocks() },
-    { file: 'src/css/feedback.css', blocks: blocksOf(FEEDBACK_TRACK_SETS, trackKeyframesCss) },
+    { file: 'src/css/feedback.css', blocks: blocksOf([...FEEDBACK_TRACK_SETS, ...BURST_TRACK_SETS], trackKeyframesCss) },
   ]
 }

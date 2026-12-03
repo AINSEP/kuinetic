@@ -1,12 +1,20 @@
-import { CHANNEL, SUBTREE_CHANNEL, inertInstance } from '../../core/types.js'
+import { SUBTREE_CHANNEL, inertInstance } from '../../core/types.js'
 import type { Preset, Primitive } from '../../core/types.js'
 import { timingProperty, type Registry } from '../../core/registry.js'
 import { cssEasingValue } from '../../core/easing.js'
 import { createCssInstance, createJsInstance } from '../../core/instances.js'
 import { createAttributeLedger, createStyleLedger } from '../../core/owned-styles.js'
 import { effectDelayMs } from '../shared.js'
-import { cssPrimitive } from './shared.js'
 import type { PrimitiveDescriptor } from '../../shared/motion/descriptors.js'
+import {
+  BURST_PRESET_DESCRIPTORS,
+  FEEDBACK_BURST_DESCRIPTOR,
+  FEEDBACK_CONFIRM_DESCRIPTOR,
+  FEEDBACK_HEART_BURST_DESCRIPTOR,
+  FEEDBACK_POP_DESCRIPTOR,
+  FEEDBACK_PULL_DESCRIPTOR,
+  FEEDBACK_RIPPLE_DESCRIPTOR,
+} from '../../shared/motion/bursts.js'
 import {
   FEEDBACK_DOT_PULSE_DESCRIPTOR,
   FEEDBACK_FADE_DESCRIPTOR,
@@ -21,121 +29,6 @@ import {
 import { presetFromDescriptor, primitiveFromDescriptor as fromDescriptor } from './descriptor-bindings.js'
 import { preparePointerWobble } from './wobble.js'
 import { prepareConfetti } from './confetti.js'
-
-const pop = {
-  duration: { type: 'time', default: '420ms', cssProperty: '--kui-duration' },
-  ease: { type: 'easing', default: 'back-out', cssProperty: '--kui-ease' },
-  scale: { type: 'number', default: '1.18', cssProperty: '--kui-pop-scale', finite: true, minimum: 1 },
-} as const
-
-/**
- * `ripple` paints its disc on `::after` now, so everything an author might retune about that disc
- * is exposed here rather than baked into the stylesheet.
- *
- * How far the disc grows is `extent`, and it used to be `spread`. That was unreachable, not merely
- * badly named: `parse.ts`'s `applyToken` consults the hoisted attribute-level keys before a
- * primitive's own parameters, and `spread` is one of them (the stagger budget), so
- * `data-kui="ripple spread:6"` set a stagger budget, left the disc at 4, and warned about neither.
- * The parameter compiled, validated, documented and did nothing for as long as it existed.
- *
- * Renaming it breaks no page, because no page could ever have used it — a value that never reached
- * `spec.params` never reached a stylesheet either. The one route that *did* work is untouched:
- * `--kui-ripple-scale` is unchanged, so a page setting the custom property directly keeps working.
- *
- * `extent` rather than `scale`, which would have paired more neatly with `startScale` below: `pop`
- * and `burst` in this same file already spell `scale:` for "how far the *element* grows", and a
- * `ripple scale:6` that meant something else entirely two primitives over is a worse trap than a
- * word that is merely new. `burst` reached for `fan` over `spread` for this same collision, so the
- * family already avoids the word.
- *
- * `test/reserved-parameter-keys.test.ts` is the guard that makes this class of bug loud: it writes
- * every declared parameter into a real attribute and fails if the value does not arrive.
- */
-const ripple = {
-  origin: { type: 'keyword', default: '', keywords: ['pointer'], cssProperty: '' },
-  duration: { type: 'time', default: '600ms', cssProperty: '--kui-duration' },
-  ease: { type: 'easing', default: 'ease-out', cssProperty: '--kui-ease' },
-  extent: { type: 'number', default: '4', cssProperty: '--kui-ripple-scale', finite: true, minimum: 1 },
-  // Empty default, the `ambient.ts` convention: unauthored means absent from the resolved output,
-  // so the stylesheet's own `currentColor` fallback stays in force and no existing page changes.
-  color: { type: 'color', default: '', cssProperty: '--kui-ripple-color' },
-  // How opaque the disc is at its brightest. `number|percentage` so `strength:60%` and
-  // `strength:0.6` both work and both land in `[0,1]` — `normalise` turns the percentage into the
-  // number before `maximum` bounds it, which is the whole reason that union type exists.
-  strength: {
-    type: 'number|percentage',
-    default: '0.6',
-    cssProperty: '--kui-ripple-opacity',
-    finite: true,
-    minimum: 0,
-    maximum: 1,
-  },
-  // Where the disc starts, as a fraction of the element it covers. Worth a knob because it is what
-  // separates a ripple that grows from a point from one that starts already covering the button.
-  startScale: { type: 'number', default: '0.2', cssProperty: '--kui-ripple-start', finite: true, minimum: 0 },
-} as const
-
-/**
- * `pop` plus the five particles `confetti-burst` throws — see the long comment over that preset's
- * rules in `feedback.css` for what each one moves.
- *
- * Every literal here is repeated as the `var()` fallback in the stylesheet, so an unauthored
- * element renders identically whether or not the compiler ever writes the custom property.
- *
- * Two shapes are deliberate and worth naming, because both look like mistakes:
- *
- * - **`fan`, not `spread`.** `spread:` is a hoisted attribute-level key (the stagger budget), and
- *   `parse.ts`'s `applyToken` checks `HOISTS` *before* `spec.params`, so a parameter by that name
- *   is unreachable from `data-kui` no matter what the primitive declares. `ripple` above had that
- *   exact bug and is now `extent`; this one was named around it from the start.
- *
- * - **Gradient particle count is fixed.** Five layers are five `radial-gradient`s written out in
- *   the stylesheet and five position pairs written out in the keyframe; CSS cannot generate an
- *   nth one from a number. `pieces:` selects a separate generated-child renderer instead.
- *   For these five gradients, colour, size, distance, fan and the
- *   timing knobs are the values that *can* change, so those are the values exposed.
- *
- * `heart-burst` used to share this object and ignore everything below `scale` — it has its own
- * primitive now (`feedback-heart-burst`, below) built on bare `pop`, so nothing here is exposed to
- * an effect that cannot act on it.
- */
-const burst = {
-  ...pop,
-  origin: { type: 'keyword', default: '', keywords: ['pointer', 'center'], cssProperty: '' },
-  pieces: { type: 'number', default: '0', cssProperty: '', finite: true, integer: true, minimum: 0, maximum: 96 },
-  // How far the furthest particle travels, defaulting to a *percentage* of the host rather than a
-  // fixed length. A background layer is clipped to the element that paints it, so a fixed `34px`
-  // would be almost entirely off-box on the 18px dot the demo page celebrates with and a timid
-  // twitch in the middle of a 400px card — the same number cannot be right for both. At `45%` the
-  // furthest particle lands just inside the edge whatever the host's size is. `length|percentage`
-  // rather than `length` so the declaration says a percentage is a supported reading here, not an
-  // accident of the unit list (see `ParamType` in core/types.ts); `distance:40px` still validates.
-  distance: { type: 'length|percentage', default: '45%', cssProperty: '--kui-confetti-distance' },
-  // Horizontal reach only, so the same `distance` covers a narrow fountain (`fan:0.3`) and a full
-  // circular pop (`fan:1.6`) without any particle changing how far it flies.
-  fan: { type: 'number', default: '1', cssProperty: '--kui-confetti-fan', finite: true, minimum: 0 },
-  size: { type: 'length', default: '6px', cssProperty: '--kui-confetti-size' },
-  // How far the particle box overhangs the host on every side. A background layer is clipped to
-  // the box that paints it, so this is what decides whether the burst can leave the button at all.
-  spill: { type: 'length', default: '24px', cssProperty: '--kui-confetti-spill' },
-  // Empty defaults, the same convention `ambient.ts` uses and for the same reason: unauthored
-  // means absent from the resolved output, so each gradient's own hardcoded fallback stays in
-  // force and no existing page changes colour.
-  color1: { type: 'color', default: '', cssProperty: '--kui-confetti-c1' },
-  color2: { type: 'color', default: '', cssProperty: '--kui-confetti-c2' },
-  color3: { type: 'color', default: '', cssProperty: '--kui-confetti-c3' },
-  color4: { type: 'color', default: '', cssProperty: '--kui-confetti-c4' },
-  color5: { type: 'color', default: '', cssProperty: '--kui-confetti-c5' },
-} as const
-
-const confirm = {
-  duration: { type: 'time', default: '1400ms', cssProperty: '--kui-duration' },
-  ease: { type: 'easing', default: 'linear', cssProperty: '--kui-ease' },
-} as const
-
-const pull = {
-  distance: { type: 'length', default: '36px', cssProperty: '--kui-pull-distance' },
-} as const
 
 /** A descriptor's primitive plus the one web fact it does not carry: when it plays by default. */
 const primitiveFromDescriptor = (descriptor: PrimitiveDescriptor, defaultActivation: Primitive['defaultActivation']): Primitive => ({
@@ -302,18 +195,12 @@ export const FEEDBACK_PRIMITIVES: Primitive[] = [
    * someone can touch `interaction.ts` and `channel-properties.ts` in the same change.
    */
   {
-    ...cssPrimitive('feedback-ripple', [CHANNEL.scale, CHANNEL.opacity, 'sweep'], {
-      parameters: ripple,
-      defaultActivation: 'click',
-    }),
+    ...primitiveFromDescriptor(FEEDBACK_RIPPLE_DESCRIPTOR, 'click'),
     variantFor: (spec) => spec.params.origin === 'pointer'
       ? { keyframes: [], prepare: prepareFeedbackOrigin('ripple'), channels: [SUBTREE_CHANNEL] }
       : {},
   },
-  cssPrimitive('feedback-pop', [CHANNEL.scale], {
-    parameters: pop,
-    defaultActivation: 'manual',
-  }),
+  primitiveFromDescriptor(FEEDBACK_POP_DESCRIPTOR, 'manual'),
   /**
    * `confetti-burst` only now. `heart-burst` used to share this primitive — same shared `burst`
    * keyframe family, same host `scale` pop — and inherited the `sweep` claim below along with it,
@@ -338,10 +225,7 @@ export const FEEDBACK_PRIMITIVES: Primitive[] = [
    * `color` is gone: only `heart-burst` ever painted it, and it left with `heart-burst`.
    */
   {
-    ...cssPrimitive('feedback-burst', [CHANNEL.scale, CHANNEL.opacity, CHANNEL.background, 'sweep'], {
-      parameters: burst,
-      defaultActivation: 'click',
-    }),
+    ...primitiveFromDescriptor(FEEDBACK_BURST_DESCRIPTOR, 'click'),
     variantFor(spec, warn) {
       const { origin } = spec.params
       if (origin === 'pointer' || origin === 'center') {
@@ -367,49 +251,14 @@ export const FEEDBACK_PRIMITIVES: Primitive[] = [
    * `--kui-confetti-*`), so exposing them here would just be a second copy of the dead-parameter
    * trap `ambient.ts` documents for a shared `to:` — a value that validates and does nothing.
    */
-  cssPrimitive('feedback-heart-burst', [CHANNEL.scale, CHANNEL.color], {
-    parameters: pop,
-    defaultActivation: 'click',
-  }),
-  cssPrimitive('feedback-confirm', [CHANNEL.opacity], {
-    parameters: confirm,
-    defaultActivation: 'click',
-  }),
-  cssPrimitive('feedback-pull', [CHANNEL.translate], {
-    parameters: pull,
-    defaultActivation: 'manual',
-  }),
+  primitiveFromDescriptor(FEEDBACK_HEART_BURST_DESCRIPTOR, 'click'),
+  primitiveFromDescriptor(FEEDBACK_CONFIRM_DESCRIPTOR, 'click'),
+  primitiveFromDescriptor(FEEDBACK_PULL_DESCRIPTOR, 'manual'),
 ]
 
 export const FEEDBACK_PRESETS: Preset[] = [
   ...FEEDBACK_PRESET_DESCRIPTORS.map(presetFromDescriptor),
-  { name: 'ripple', primitive: 'feedback-ripple', keyframes: 'kui-ripple' },
-  { name: 'badge-pop', primitive: 'feedback-pop', keyframes: 'kui-badge-pop' },
-  {
-    name: 'count-bump',
-    primitive: 'feedback-pop',
-    keyframes: 'kui-count-bump',
-    params: { duration: '280ms', scale: '1.3' },
-  },
-  {
-    name: 'heart-burst',
-    primitive: 'feedback-heart-burst',
-    keyframes: 'kui-heart-burst',
-    params: { duration: '700ms', scale: '1.4' },
-  },
-  {
-    name: 'confetti-burst',
-    primitive: 'feedback-burst',
-    keyframes: 'kui-confetti-burst',
-    params: { duration: '900ms', scale: '1.15' },
-  },
-  { name: 'copy-confirm', primitive: 'feedback-confirm', keyframes: 'kui-copy-confirm' },
-  {
-    name: 'pull-to-refresh',
-    primitive: 'feedback-pull',
-    keyframes: 'kui-pull-to-refresh',
-    params: { duration: '900ms', ease: 'ease-out' },
-  },
+  ...BURST_PRESET_DESCRIPTORS.map(presetFromDescriptor),
 ]
 
 /**

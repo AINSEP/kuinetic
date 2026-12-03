@@ -13,7 +13,7 @@ import { loop } from './loops.js'
 /**
  * The feedback loops and notices: `skeleton-shimmer`, `skeleton-to-content`, the three spinners,
  * `progress-indeterminate`, the two toasts, `shake-error` and `wobble`. The bursts (ripple,
- * badge bump, confetti, copy, pull-to-refresh) are not described here.
+ * badge bump, confetti, copy, pull-to-refresh) are in `bursts.ts`.
  *
  * The five loading indicators repeat forever and reuse `loop` from `loops.ts`; they also ship
  * `reducedMotion: 'disable'`, because an infinite loop shortened to 1ms strobes rather than stops.
@@ -202,7 +202,7 @@ export const WOBBLE_TRACK: TrackDescriptor = {
   ],
 }
 
-/** Every feedback track beyond the bursts, rendered against the primitive that plays it. */
+/** Every loop and notice track, rendered against the primitive that plays it. */
 export const FEEDBACK_TRACK_SETS: readonly TrackSet[] = [
   { primitive: FEEDBACK_SHIMMER_DESCRIPTOR, tracks: [SKELETON_SHIMMER_TRACK] },
   { primitive: FEEDBACK_FADE_DESCRIPTOR, tracks: [SKELETON_TO_CONTENT_TRACK] },

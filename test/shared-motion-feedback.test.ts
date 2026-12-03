@@ -30,7 +30,7 @@ describe('feedback — the ten loop and notice names', () => {
     ['wobble', 'feedback-wobble', 'kui-wobble', { duration: '600ms', ease: 'ease-in-out' }, false, '600ms'],
   ]
 
-  it('describes exactly these names in catalog order and registers them first, ahead of the bursts', () => {
+  it('describes exactly these names in catalog order and registers them first, ahead of the bursts (see shared-motion-bursts.test.ts)', () => {
     expect(FEEDBACK_PRESET_DESCRIPTORS.map((preset) => preset.name)).toEqual(rows.map(([name]) => name))
     expect(FEEDBACK_PRESETS.map((preset) => preset.name)).toEqual([
       ...rows.map(([name]) => name),
@@ -212,12 +212,15 @@ describe('feedback — exact CSS bytes', () => {
 
   const target = (): Record<string, string> => generatedKeyframeTargets()[4]!.blocks
 
-  it('moves exactly these eleven tracks, none of the bursts', () => {
+  it('moves exactly these eleven tracks, ahead of the eight burst tracks', () => {
     const ids = FEEDBACK_TRACK_SETS.flatMap(({ tracks }) => tracks.map((track) => track.id))
     expect(ids).toEqual(Object.keys(expected))
-    expect(Object.keys(target())).toEqual(Object.keys(expected))
+    expect(Object.keys(target()).slice(0, ids.length)).toEqual(Object.keys(expected))
+    expect(Object.keys(target())).toHaveLength(ids.length + 8)
+    // The bursts moved to `shared/motion/bursts.ts`; they stay out of this set, in the same stylesheet.
     for (const burst of ['kui-ripple', 'kui-badge-pop', 'kui-count-bump', 'kui-heart-burst', 'kui-confetti-burst', 'kui-confetti-piece', 'kui-copy-confirm', 'kui-pull-to-refresh']) {
       expect(ids).not.toContain(burst)
+      expect(Object.keys(target())).toContain(burst)
       expect(feedbackCss).toContain(`@keyframes ${burst} {`)
     }
   })
