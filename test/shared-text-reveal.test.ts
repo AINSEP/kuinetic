@@ -197,9 +197,10 @@ describe('split keyframes — generated in place', () => {
 
   const target = (): Record<string, string> => generatedKeyframeTargets()[5]!.blocks
 
-  it('appends the seven tracks to the text.css target after the styling tracks', () => {
-    expect(Object.keys(target()).slice(-7)).toEqual(expected.map(([id]) => id))
-    expect(Object.keys(target())).toHaveLength(19)
+  it('appends the seven tracks to the text.css target after the styling tracks, then the typing ones', () => {
+    expect(Object.keys(target()).slice(-9, -2)).toEqual(expected.map(([id]) => id))
+    expect(Object.keys(target()).slice(-2)).toEqual(['kui-typewriter-scatter', 'kui-caret-blink'])
+    expect(Object.keys(target())).toHaveLength(21)
   })
 
   it.each(expected)('%s renders to exactly the bytes text.css ships', (id, css) => {

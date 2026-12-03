@@ -223,14 +223,6 @@ export function stepMsFor(params: EffectParams, ticks: number, fallback: number)
   return Math.max(1, total / ticks)
 }
 
-/** Deterministic variation stays within .75–3 steps, with pauses after punctuation. */
-export function naturalTypeDelay(graphemes: string[], count: number, step: number): number {
-  const grapheme = graphemes[count - 1] ?? ''
-  if (/[.!?…]/u.test(grapheme)) return Math.max(1, step * 3)
-  if (/[,;:]/u.test(grapheme)) return Math.max(1, step * 1.8)
-  return Math.max(1, step * (.75 + (count * 7 % 5) * .12))
-}
-
 /**
  * Total time before every staggered `.kui-split-item` has finished its reveal keyframe: the last
  * item's `--kui-i * --kui-stagger` delay (text.css), plus its own duration. `prepareSplitText`
@@ -684,72 +676,6 @@ function wrapStructuredLines(container: Element, doc: Document, words: HTMLEleme
   return lines
 }
 
-export interface TypeState {
-  index: number
-  deleting: boolean
-}
-
-export interface TypeStep extends TypeState {
-  done: boolean
-}
-
-/**
- * Advance a typewriter one tick: typing forward, then — when looping — deleting back to zero
- * before typing again. Pure so the state machine is assertable without any timer or DOM.
- *
- * @param state - Current position and direction.
- * @param total - Grapheme count of the full string.
- * @param loop - Whether to reverse at the end instead of stopping.
- * @returns The next state, plus whether the effect has nothing left to do.
- * @complexity O(1) time and space.
- * @overallScore 100
- */
-export function nextTypeState(state: TypeState, total: number, loop: boolean): TypeStep {
-  if (!state.deleting) {
-    const index = state.index + 1
-    if (index < total) return { index, deleting: false, done: false }
-    return loop
-      ? { index: total, deleting: true, done: false }
-      : { index: total, deleting: false, done: true }
-  }
-  const index = state.index - 1
-  if (index > 0) return { index, deleting: true, done: false }
-  return { index: 0, deleting: false, done: false }
-}
-
-/** Charsets the scramble family cycles through while a character is still unresolved. */
-export const SCRAMBLE_CHARSETS: Record<string, string> = {
-  upper: 'ABCDEFGHIJKLMNOPQRSTUVWXYZ',
-  binary: '01',
-  symbols: '!<>-_\\/[]{}=+*^?#~',
-}
-
-/**
- * Render one frame of a scramble/decode/glitch resolve: graphemes before `resolved` show their
- * real value, the rest render as a random charset character. Whitespace is never scrambled, so
- * word boundaries stay legible mid-resolve.
- *
- * @param graphemes - The target text, already grapheme-segmented.
- * @param resolved - Count of graphemes (from the start) considered final.
- * @param charset - Characters to draw unresolved positions from.
- * @param random - Source of randomness, injected so the frame is reproducible in tests.
- * @param ranks - Optional per-grapheme resolve ranks; omitted keeps left-to-right resolution.
- * @complexity O(n) time and space in grapheme count.
- * @overallScore 100
- */
-// The optional fifth argument preserves the existing four-argument callers without a union API.
-// eslint-disable-next-line max-params
-export function scrambledFrame(
-  graphemes: string[],
-  resolved: number,
-  charset: string,
-  random: () => number,
-  ranks?: number[],
-): string {
-  return graphemes
-    .map((grapheme, index) => {
-      if ((ranks?.[index] ?? index) < resolved || grapheme.trim() === '') return grapheme
-      return charset[Math.floor(random() * charset.length)] ?? charset[0] ?? grapheme
-    })
-    .join('')
-}
+// The typing and scrambling state machines are `shared/text/playback.ts`; re-exported here so the
+// catalog and its tests keep one import site for the text helpers.
+export { nextTypeState, scrambledFrame } from '../../shared/text/playback.js'

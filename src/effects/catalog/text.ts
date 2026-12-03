@@ -1,4 +1,4 @@
-import { CHANNEL, SUBTREE_CHANNEL } from '../../core/types.js'
+import { SUBTREE_CHANNEL } from '../../core/types.js'
 import type { Cleanup, EffectParams, ParameterSchema, Preset, Primitive } from '../../core/types.js'
 import type { PrepareContext } from '../../core/effect-context.js'
 import { continuousSetup, deferPrepare } from '../../core/instances.js'
@@ -7,7 +7,6 @@ import { staggerRanks } from '../../core/stagger.js'
 import type { SetupResult } from '../../core/instances.js'
 import type { PrimitiveDescriptor } from '../../shared/motion/descriptors.js'
 import type { Registry } from '../../core/registry.js'
-import { TRIGGER_DELAY_PARAM } from './shared.js'
 import { presetFromDescriptor, primitiveFromDescriptor as fromDescriptor } from './descriptor-bindings.js'
 import {
   REDACTION_REVEAL_DESCRIPTOR,
@@ -26,27 +25,40 @@ import {
   varAxisVariant,
 } from '../../shared/text/tracks.js'
 import {
-  SCRAMBLE_CHARSETS,
   applyStaggerVars,
   applySplitMask,
   appendSpansFor,
   createStepRunner,
   hasInteractiveDescendant,
   installSplitLayers,
-  naturalTypeDelay,
-  nextTypeState,
   rewrapLineSpans,
-  scrambledFrame,
   segmentGraphemes,
   splitRevealFinishMs,
   stepMsFor,
 } from './text-shared.js'
-import type { SplitLayers, SplitUnit, TypeState } from './text-shared.js'
+import type { SplitLayers, SplitUnit } from './text-shared.js'
 import {
   SPLIT_PRESET_DESCRIPTORS,
   SPLIT_TEXT_DESCRIPTOR,
   SPLIT_TEXT_MOTION_DESCRIPTOR,
 } from '../../shared/text/reveal.js'
+import {
+  PLAYBACK_PRESET_DESCRIPTORS,
+  SCRAMBLE_CHARSETS,
+  SCRAMBLE_TEXT_DESCRIPTOR,
+  TYPEWRITER_DESCRIPTOR,
+  TYPEWRITER_SCATTER_CHANNELS,
+  WORD_CYCLER_DESCRIPTOR,
+  WORD_CYCLER_TRANSITION,
+  WORD_SWAP_MS,
+  naturalTypeDelay,
+  nextWordIndex,
+  scrambleCycleTick,
+  scrambleTick,
+  scrambledFrame,
+  typewriterTick,
+} from '../../shared/text/playback.js'
+import type { ScrambleCycleState, ScrambleState, TypewriterState } from '../../shared/text/playback.js'
 import { prepareScatterTypewriter } from './typewriter-scatter.js'
 
 /**
@@ -177,49 +189,6 @@ function jsFromDescriptor(
     ...(descriptor.perfClass ? { perfClass: descriptor.perfClass } : {}),
     ...options,
   })
-}
-
-const typewriterParams: ParameterSchema = {
-  rhythm: { type: 'keyword', default: 'fixed', keywords: ['fixed', 'natural'], cssProperty: '--kui-typewriter-rhythm' },
-  erase: { type: 'keyword', default: 'delete', keywords: ['delete', 'scatter'], cssProperty: '--kui-typewriter-erase' },
-  words: { type: 'text', default: '', cssProperty: '--kui-words' },
-  interval: { type: 'time', default: '1500ms', cssProperty: '--kui-interval' },
-  step: { type: 'time', default: '55ms', cssProperty: '--kui-step' },
-  loop: { type: 'keyword', default: 'false', cssProperty: '--kui-loop', keywords: ['true', 'false'] },
-  ...TRIGGER_DELAY_PARAM,
-}
-
-const scrambleParams: ParameterSchema = {
-  step: { type: 'time', default: '40ms', cssProperty: '--kui-step' },
-  // `duration` gets no such shared declaration: `stepMsFor` reads its authored-or-not distinction
-  // to decide between a whole-effect time and a per-tick `step:`, and a schema default would erase
-  // that distinction. A `0ms` delay default has no equivalent problem.
-  ...TRIGGER_DELAY_PARAM,
-  revealEvery: {
-    type: 'number',
-    default: '2',
-    cssProperty: '--kui-reveal-every',
-    minimum: 1,
-    integer: true,
-  },
-  charset: {
-    type: 'keyword',
-    default: 'upper',
-    cssProperty: '--kui-charset',
-    keywords: ['upper', 'binary', 'symbols'],
-  },
-}
-
-const wordCyclerParams: ParameterSchema = {
-  swap: { type: 'keyword', default: 'fade', keywords: ['fade', 'scramble'], cssProperty: '--kui-word-swap' },
-  from: { type: 'keyword', default: 'start', keywords: ['start', 'end', 'center', 'edges'], cssProperty: '--kui-resolve-order' },
-  step: { type: 'time', default: '40ms', cssProperty: '--kui-step' },
-  words: { type: 'text', default: '', cssProperty: '--kui-words' },
-  interval: { type: 'time', default: '2200ms', cssProperty: '--kui-interval' },
-  // Load-bearing here, not just for symmetry: a cycler has no authored `duration` — `interval:`
-  // paces it — so the positional "duration then delay" slot only reached a delay when the author
-  // wrote a throwaway first value, `word-cycler 0ms 300ms`.
-  ...TRIGGER_DELAY_PARAM,
 }
 
 /**
@@ -447,12 +416,12 @@ function prepareTypewriter(el: Element, params: EffectParams, ctx: PrepareContex
   const layers = installSplitLayers(el, el.ownerDocument)
   layers.decorative.classList.add('kui-typewriter')
   if (params.is('erase', 'scatter')) return prepareScatterTypewriter(layers, params, ctx, words)
-  let wordIndex = 0
-  let graphemes = segmentGraphemes(words[0] ?? layers.originalText)
-  let state: TypeState = { index: 0, deleting: false }
+  const wordGraphemes = (words.length > 0 ? words : [layers.originalText]).map((word) => segmentGraphemes(word))
+  const totals = wordGraphemes.map((graphemes) => graphemes.length)
+  let state: TypewriterState = { index: 0, deleting: false, wordIndex: 0, rest: 0 }
+  let graphemes = wordGraphemes[0]!
   const requestedStep = stepMsFor(params, graphemes.length, 55)
   const stepMs = words.length > 0 ? Math.max(1, requestedStep) : requestedStep
-  let rest = 0
   const render = (count: number): void => {
     layers.decorative.textContent = graphemes.slice(0, count).join('')
   }
@@ -472,15 +441,16 @@ function prepareTypewriter(el: Element, params: EffectParams, ctx: PrepareContex
       }
       : undefined,
     tick: () => {
-      if (rest > 0) { rest -= stepMs; return false }
-      if (state.deleting && state.index === 1 && words.length > 0) {
-        wordIndex = (wordIndex + 1) % words.length
-        graphemes = segmentGraphemes(words[wordIndex]!)
-      }
-      const step = nextTypeState(state, graphemes.length, loop)
-      state = step
-      if (words.length > 0 && step.deleting && step.index === graphemes.length) rest = params.ms('interval', 1500)
-      render(step.index)
+      const step = typewriterTick(state, {
+        totals,
+        hasWords: words.length > 0,
+        loop,
+        stepMs,
+        intervalMs: params.ms('interval', 1500),
+      })
+      state = step.state
+      graphemes = wordGraphemes[state.wordIndex]!
+      if (step.render) render(state.index)
       return step.done
     },
   })
@@ -544,10 +514,9 @@ function prepareScramble(el: Element, params: EffectParams, ctx: PrepareContext)
   const layers = installSplitLayers(el, el.ownerDocument)
   layers.decorative.classList.add('kui-scramble')
   const graphemes = segmentGraphemes(layers.originalText)
-  let resolved = 0
-  let ticks = 0
+  let progress: ScrambleState = { ticks: 0, resolved: 0 }
   const render = (): void => {
-    layers.decorative.textContent = scrambledFrame(graphemes, resolved, charset, Math.random)
+    layers.decorative.textContent = scrambledFrame(graphemes, progress.resolved, charset)
   }
   // Paint the fully-scrambled from-state before the delay rather than during it, the way
   // `animation-fill-mode: both` holds a CSS effect's first frame through its `animation-delay`.
@@ -569,10 +538,10 @@ function prepareScramble(el: Element, params: EffectParams, ctx: PrepareContext)
     delayMs: params.timing.delayMs ?? params.ms('delay', 0),
     stepMs: stepMsFor(params, totalTicks, Math.max(1, 700 / totalTicks)),
     tick: () => {
-      ticks++
-      if (ticks % revealEvery === 0) resolved++
+      const step = scrambleTick(progress, revealEvery, graphemes.length)
+      progress = step
       render()
-      const done = resolved >= graphemes.length
+      const done = step.done
       // Released on the same tick that paints the real text, so the box is never unpinned while a
       // random-width frame is still on screen. Restoring right after is what keeps the resolved
       // text from sitting permanently duplicated across the decorative and SR-only layers (see
@@ -604,7 +573,7 @@ function prepareScramble(el: Element, params: EffectParams, ctx: PrepareContext)
     finished: run.finished,
     finish: () => {
       run.stop()
-      resolved = graphemes.length
+      progress = { ...progress, resolved: graphemes.length }
       render()
       releaseSizeLock()
       layers.restore()
@@ -652,7 +621,7 @@ function prepareWordCycler(el: Element, params: EffectParams, ctx: PrepareContex
   if (params.text('swap', 'fade') === 'scramble') return prepareScrambleCycle(el, params, ctx, words)
 
   const layers = installSplitLayers(el, el.ownerDocument)
-  const swapMs = 150
+  const swapMs = WORD_SWAP_MS
   let index = 0
   // The `words.length === 0` guard just above means `words` is non-empty here.
   layers.decorative.textContent = words[0]!
@@ -686,8 +655,8 @@ function prepareWordCycler(el: Element, params: EffectParams, ctx: PrepareContex
       el.classList.add('kui-word-cycler-swap')
       const handle = ctx.win.setTimeout(() => {
         pendingSwaps.delete(handle)
-        index = (index + 1) % words.length
-        // Modulo by `words.length` (always >= 1, per the guard above) keeps `index` in bounds.
+        index = nextWordIndex(index, words.length)
+        // `words.length` is always >= 1 (guard above), so `index` stays in bounds.
         layers.decorative.textContent = words[index]!
         el.classList.remove('kui-word-cycler-swap')
       }, swapMs)
@@ -718,47 +687,38 @@ function prepareWordCycler(el: Element, params: EffectParams, ctx: PrepareContex
 function prepareScrambleCycle(el: Element, params: EffectParams, ctx: PrepareContext, words: string[]): SetupResult {
   const layers = installSplitLayers(el, el.ownerDocument)
   const order = params.text('from', 'start') as 'start' | 'end' | 'center' | 'edges'
-  let index = 0
-  let graphemes = segmentGraphemes(words[index]!)
-  let ranks = staggerRanks(graphemes.length, order)
-  let count = Math.max(...ranks) + 1
-  let resolved = 0
-  let outgoing = false
-  let rest = 0
+  // Segmentation and ranks are fixed per word, so they are worked out once, not on every swap.
+  const wordGraphemes = words.map((word) => segmentGraphemes(word))
+  const wordRanks = wordGraphemes.map((graphemes) => staggerRanks(graphemes.length, order))
+  const counts = wordRanks.map((ranks) => Math.max(...ranks) + 1)
+  let state: ScrambleCycleState = { index: 0, resolved: 0, outgoing: false, rest: 0 }
   const stepMs = Math.max(1, params.ms('step', 40))
   const render = (): void => {
-    const frameRanks = outgoing ? ranks.map((rank) => count - 1 - rank) : ranks
-    layers.decorative.textContent = scrambledFrame(graphemes, resolved, SCRAMBLE_CHARSETS.symbols!, Math.random, frameRanks)
+    const ranks = wordRanks[state.index]!
+    const frameRanks = state.outgoing ? ranks.map((rank) => counts[state.index]! - 1 - rank) : ranks
+    layers.decorative.textContent = scrambledFrame(
+      wordGraphemes[state.index]!,
+      state.resolved,
+      SCRAMBLE_CHARSETS.symbols!,
+      Math.random,
+      frameRanks,
+    )
   }
   render()
   const run = createStepRunner(ctx.win, {
     delayMs: params.timing.delayMs ?? params.ms('delay', 0),
     stepMs,
     tick: () => {
-      if (rest > 0) rest -= stepMs
-      else {
-        resolved += outgoing ? -1 : 1
-        if (outgoing && resolved < 0) {
-          index = (index + 1) % words.length
-          graphemes = segmentGraphemes(words[index]!)
-          ranks = staggerRanks(graphemes.length, order)
-          count = Math.max(...ranks) + 1
-          resolved = 0
-          outgoing = false
-        }
-        render()
-        if (!outgoing && resolved >= count) {
-          outgoing = true
-          rest = params.ms('interval', 2200)
-        }
-      }
+      const step = scrambleCycleTick(state, counts, stepMs, params.ms('interval', 2200))
+      state = step.state
+      if (step.render) render()
       return false
     },
   })
   return {
     cleanup: () => { run.stop(); layers.restore() },
     finished: run.finished,
-    finish: () => { run.stop(); layers.decorative.textContent = words[index]! },
+    finish: () => { run.stop(); layers.decorative.textContent = words[state.index]! },
   }
 }
 
@@ -774,36 +734,19 @@ export const TEXT_JS_PRIMITIVES: Primitive[] = [
   jsFromDescriptor(SPLIT_TEXT_MOTION_DESCRIPTOR, {
     prepare: deferPrepare(prepareSplitMotion),
   }),
-  // `'content'`: rewrites the element's DOM content, so two of these on one element must conflict.
+  // What each of these claims (channels, parameters, perf class) is `shared/text/playback.ts`.
   {
-    ...jsTextPrimitive('typewriter', [CHANNEL.clip, 'content'], {
-      parameters: typewriterParams,
-      repeatable: true,
-      prepare: deferPrepare(prepareTypewriter),
-      perfClass: 'continuous',
-    }),
+    ...jsFromDescriptor(TYPEWRITER_DESCRIPTOR, { repeatable: true, prepare: deferPrepare(prepareTypewriter) }),
     variantFor: spec => spec.params.erase === 'scatter'
-      ? { channels: [CHANNEL.translate, CHANNEL.rotate, CHANNEL.opacity] }
+      ? { channels: [...TYPEWRITER_SCATTER_CHANNELS] }
       : {},
   },
   // `min-width`/`min-height`: the rest box it pins while the glyphs churn (`prepareScramble`).
-  jsTextPrimitive('scramble-text', ['content', 'min-width', 'min-height'], {
-    parameters: scrambleParams,
-    repeatable: true,
-    prepare: deferPrepare(prepareScramble),
-    perfClass: 'continuous',
-  }),
-  // `CHANNEL.opacity` alongside `'content'`: the host rule's swap transition (text.css) fades
-  // `opacity`, which `content` alone does not cover — see this preset's own `transitions` below
-  // and text.css's `[data-kui-fx~='word-cycler']` rule. Undeclared before, this primitive's fade
-  // was invisible to `findConflicts`: composing it with any other opacity-channel effect looked
-  // disjoint to the compiler while both silently fought over the same fade. `'discrete'` for the
-  // same rule's `display: inline-block` sizing declaration — same reasoning as `text-marquee`.
-  jsTextPrimitive('word-cycler', ['content', CHANNEL.opacity, 'discrete'], {
-    parameters: wordCyclerParams,
-    prepare: deferPrepare(prepareWordCycler),
-    perfClass: 'continuous',
-  }),
+  jsFromDescriptor(SCRAMBLE_TEXT_DESCRIPTOR, { repeatable: true, prepare: deferPrepare(prepareScramble) }),
+  // `opacity` and `discrete` are declared so `findConflicts` sees the swap fade and the host rule's
+  // `display: inline-block` (text.css `[data-kui-fx~='word-cycler']`); undeclared, composing this
+  // with another opacity effect looked disjoint while both fought over the same fade.
+  jsFromDescriptor(WORD_CYCLER_DESCRIPTOR, { prepare: deferPrepare(prepareWordCycler) }),
 ]
 
 export const TEXT_JS_PRESETS: Preset[] = [
@@ -811,24 +754,12 @@ export const TEXT_JS_PRESETS: Preset[] = [
   // `shared/text/reveal.ts`.
   ...SPLIT_PRESET_DESCRIPTORS.map(presetFromDescriptor),
 
-  // Typewriter starts blank (the decorative layer is emptied and refilled grapheme by grapheme) and
-  // scramble/decode/glitch start as noise — both differ from the static text, so both cloak.
-  // text-wave/text-jitter above do not: their from-state is the text itself, already readable.
-  { name: 'typewriter', primitive: 'typewriter', params: { loop: 'false' }, cloak: true },
-  { name: 'typewriter-loop', primitive: 'typewriter', params: { loop: 'true' }, cloak: true },
-
-  { name: 'scramble', primitive: 'scramble-text', params: { charset: 'upper' }, cloak: true },
-  { name: 'decode', primitive: 'scramble-text', params: { charset: 'binary' }, cloak: true },
-  { name: 'glitch', primitive: 'scramble-text', params: { charset: 'symbols' }, cloak: true },
-
-  {
-    name: 'word-cycler',
-    primitive: 'word-cycler',
-    // Transcribed from text.css's own `transition: opacity 150ms ease-out` — a cycler paces
-    // itself off `interval:`, not a generated `--kui-word-cycler-duration`, so this is a literal
-    // the same way `header-shrink`'s three segments are.
-    transitions: [{ property: 'opacity', duration: '150ms', easing: 'ease-out' }],
-  },
+  // What each typing, scrambling and cycling name plays (and why they cloak) is
+  // `shared/text/playback.ts`.
+  ...PLAYBACK_PRESET_DESCRIPTORS.map((descriptor) => {
+    const preset = presetFromDescriptor(descriptor)
+    return descriptor.name === 'word-cycler' ? { ...preset, transitions: [{ ...WORD_CYCLER_TRANSITION }] } : preset
+  }),
 ]
 
 export const TEXT_PRIMITIVES: Primitive[] = [...TEXT_CSS_PRIMITIVES, ...TEXT_JS_PRIMITIVES]

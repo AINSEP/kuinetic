@@ -1,10 +1,9 @@
 import type { PrepareContext } from '../../core/effect-context.js'
 import type { SetupResult } from '../../core/instances.js'
 import type { EffectParams } from '../../core/types.js'
-import { createStepRunner, naturalTypeDelay, segmentGraphemes, stepMsFor } from './text-shared.js'
+import { SCATTER_MS, SCATTER_PROPERTIES, naturalTypeDelay, nextWordIndex, scatterOffset } from '../../shared/text/playback.js'
+import { createStepRunner, segmentGraphemes, stepMsFor } from './text-shared.js'
 import type { SplitLayers } from './text-shared.js'
-
-const SCATTER_MS = 400
 
 function appendLetter(container: HTMLElement, grapheme: string, index: number): void {
   const doc = container.ownerDocument
@@ -20,9 +19,10 @@ function appendLetter(container: HTMLElement, grapheme: string, index: number): 
   const letter = word.appendChild(doc.createElement('span'))
   letter.className = 'kui-typewriter-letter'
   letter.textContent = grapheme
-  letter.style.setProperty('--kui-scatter-x', `${((index * 17) % 11 - 5) * .35}em`)
-  letter.style.setProperty('--kui-scatter-y', `${((index * 7) % 9 - 4) * .45}em`)
-  letter.style.setProperty('--kui-scatter-rotate', `${((index * 29) % 13 - 6) * 9}deg`)
+  const offset = scatterOffset(index)
+  letter.style.setProperty(SCATTER_PROPERTIES.x, `${offset.x}em`)
+  letter.style.setProperty(SCATTER_PROPERTIES.y, `${offset.y}em`)
+  letter.style.setProperty(SCATTER_PROPERTIES.rotate, `${offset.rotate}deg`)
 }
 
 export function prepareScatterTypewriter(
@@ -43,7 +43,7 @@ export function prepareScatterTypewriter(
   const next = (): boolean => {
     decorative.replaceChildren()
     delete decorative.dataset.kuiTypewriterPhase
-    wordIndex = (wordIndex + 1) % Math.max(1, words.length)
+    wordIndex = nextWordIndex(wordIndex, words.length)
     graphemes = segmentGraphemes(words[wordIndex] ?? layers.originalText)
     count = 0
     action = type
