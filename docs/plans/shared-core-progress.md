@@ -46,7 +46,9 @@ PR #11's description carries the same log with CI run ids.
 | 27 | 79f258a + 32c29d7 text segments + split reveals -> shared/text/{segments,reveal} | local green after a test-expectation fix |
 | 28 | 98619ae + b56bd9c typewriter/scramble -> shared/text/playback | local green after a test-expectation fix |
 | 29 | 2f77c61 counters/odometers -> shared/numbers | local green |
+| 30 | a5b3ed2 meters -> shared/motion/meters | local green |
+| 31 | ed750dc scroll/view tracks + ranges -> shared/scroll | local green |
 
-Last finished: 29. Next: 30 (then 20-57, skipping 53).
-Problems: none open. Token use so far: ~3.3M of the 7M cap (estimate; one lost run unreported) (subagents; owner raised it from 5M).
+Last finished: 31. Next: 32 (then 20-57, skipping 53).
+Problems: none open. Token use so far: ~3.56M of the 7M cap (estimate; one lost run unreported) (subagents; owner raised it from 5M).
 Phase 2 (React Native) is cancelled for this session by the owner: no feat/native branch or PR. Stop after commit 57 with the final report.
