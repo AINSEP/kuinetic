@@ -13,6 +13,6 @@
     "types": ["vitest/globals"]
   },
   "include": ["src", "test"],
-  // React Native code has its own project (no DOM lib): src/native/tsconfig.json.
-  "exclude": ["src/native"]
+  // React Native code has its own projects (no DOM lib): src/native/tsconfig.json, test/native/tsconfig.json.
+  "exclude": ["src/native", "test/native"]
 }

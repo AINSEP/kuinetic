@@ -138,6 +138,12 @@ export default tseslint.config(
     },
   },
   {
+    // The jest-expo suite drives React through `react-test-renderer`, which React 19 marks
+    // deprecated but which RNGH 3's jest utilities and Reanimated's test helpers still target.
+    files: ['test/native/**/*.{ts,tsx}'],
+    rules: { 'sonarjs/deprecation': 'off' },
+  },
+  {
     // Plain Node scripts (build tooling, dev server, Playwright-driven verification) — not
     // library source, not bundled, not type-checked as part of the project. `projectService`
     // requires TS-project membership, which these `.mjs` files intentionally have none of (they

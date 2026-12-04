@@ -22,14 +22,9 @@
     // JS/TS-only import graph — not actually dead.
     "tailwindcss",
     "daisyui",
-    // The React Native peers, installed so `src/native` typechecks against the SDK 58 versions.
-    // The type-only entry does not import them yet (the runtime lands in a later native commit),
-    // and the example app under `examples/native` is outside knip's project.
-    "react-native",
-    "react-native-gesture-handler",
-    "react-native-reanimated",
-    "react-native-svg",
-    "react-native-worklets"
+    // Imported only by the example app under `examples/native` (outside knip's project) and the
+    // type-only `src/native` entry, so knip never sees a runtime import of it yet.
+    "react-native-svg"
   ],
   "ignoreUnresolved": [
     // `scripts/dev-server.mjs` spawns `npx esbuild src/index.ts ...` and `... src/css/index.css

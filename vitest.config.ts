@@ -1,4 +1,4 @@
-import { defineConfig } from 'vitest/config'
+import { configDefaults, defineConfig } from 'vitest/config'
 
 export default defineConfig({
   test: {
@@ -10,6 +10,8 @@ export default defineConfig({
     maxWorkers: process.env.CI ? undefined : 3,
     minWorkers: process.env.CI ? undefined : 1,
     include: ['test/**/*.test.{ts,tsx}', 'src/advanced/__tests__/**/*.test.ts'],
+    // `test/native/**` runs under jest-expo (jest.config.cjs), not here.
+    exclude: [...configDefaults.exclude, 'test/native/**'],
     coverage: {
       provider: 'v8',
       include: ['src/**/*.{ts,tsx,js}'],

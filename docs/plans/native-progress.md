@@ -17,14 +17,25 @@ at its top and the owner amendments at its bottom win over the plan body.
 | Plan # | Commit | SHA | CI (cloud) |
 |---:|---|---|---|
 | — | docs(plans): native plan | 61530ed | n/a |
-| 1 | feat(native): package subpath, peers and Expo SDK 58 example shell | (this commit) | `npm run ci` green: 8203 tests, 100% coverage, 1549/1549 browser checks |
+| 1 | feat(native): package subpath, peers and Expo SDK 58 example shell | 310c9ca | cloud `npm run ci` green (8203 tests, 100%, 1549/1549 browser); GH `ci` green |
+| 2 | ci(native): jest-expo contract suite and packed Metro export job | (this commit) | cloud `npm run ci` green; `npm run ci:native` green (2 jest tests, iOS 597 / Android 595 modules) |
 
 ## Next
 
-- Plan commit 2: required native CI (Jest 30 + jest-expo, Reanimated/RNGH mocks, isolated
-  tarball install of examples/native, `expo export` for iOS and Android, as a GitHub job), and a
-  native jest coverage gate on `src/native/**` (vitest excludes `src/native/**`; jest must grade it).
-  Commit 1 left the entry type-only, so commit 2/3 must prove Metro resolves `./native` at runtime.
+- Plan commit 3: declarations and `Kui` hosts — `Kui`, `Kui.Text`, `Kui.Provider`, a direct
+  shared object path for `normalizeFx` (no serialize-and-reparse; change it in src/shared with web
+  parity fixtures), `data-kui` precedence with a dev warning, diagnostics; string/object/array
+  equivalence incl. quoted values and hoists. test/native/entry.test.ts asserts the entry has no
+  value exports — replace it when `Kui` lands.
+
+## How to verify (cloud)
+
+- Web gate: `PLAYWRIGHT_BROWSERS_PATH=<shim> npm run ci` (see below).
+- Native: `npm run ci:native` = `test:native` (jest-expo, 100% gate on `src/native/**`) +
+  `verify:native` (npm pack → isolated copy of examples/native → npm install → tsc → `expo export`
+  ios + android, checks each source map includes `kuinetic/dist/native/native/index.js`).
+- GitHub: jobs `ci` (web) and `native`. Check with
+  `gh api repos/AINSEP/kuinetic/commits/<sha>/check-runs`.
 
 ## Environment notes (cloud)
 
@@ -38,13 +49,14 @@ at its top and the owner amendments at its bottom win over the plan body.
 
 ## Device verification pending
 
-- Commit 1: example shell only exported via Metro (iOS 596 modules, Android 594); not run on a
-  simulator or device.
+- Commit 1: example shell only exported via Metro; not run on a simulator or device.
+- Commit 2: RNGH ~3.3.0 pin against a real native build; a real pan gesture on iOS and Android
+  (jest only runs RNGH's mocked gesture controller).
 
 ## Open issues / decisions for the owner
 
 - vitest coverage excludes `src/native/**` (RN cannot run under vitest); native coverage moves to
-  the native jest job with its own 100% threshold (from commit 2).
+  the native jest job with its own 100% threshold (from commit 2). Root devDeps now include expo, jest, jest-expo for that job.
 - Native emit lands at `dist/native/native/index.js` (tsc keeps rootDir at `src` so the shared
   files sit beside it).
 
