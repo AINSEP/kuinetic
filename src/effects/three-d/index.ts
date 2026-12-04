@@ -24,6 +24,7 @@ import { supportsFineHover } from '../catalog/interaction-shared.js'
 import { prepareFlipParts } from './flip-parts.js'
 import type { FlipParts } from './flip-parts.js'
 import { cubeVariant } from './cube.js'
+import { cloneParameters } from '../../core/descriptor-bindings.js'
 
 /**
  * 3D, perspective, and page-transition effects — all CSS-rendered.
@@ -126,7 +127,7 @@ const CARD_TOGGLE_PRIMITIVE: Primitive = {
   id: CARD_TOGGLE_DESCRIPTOR.id,
   renderer: 'javascript',
   channels: [...CARD_TOGGLE_DESCRIPTOR.channels],
-  parameters: CARD_TOGGLE_DESCRIPTOR.parameters,
+  parameters: cloneParameters(CARD_TOGGLE_DESCRIPTOR.parameters),
   supportedTimelines: [...CARD_TOGGLE_DESCRIPTOR.timelines!],
   supportedActivations: [...CARD_TOGGLE_DESCRIPTOR.activations!],
   defaultActivation: 'load',

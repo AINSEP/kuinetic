@@ -12,6 +12,7 @@ import { bindControl, delegateControls } from '../step-index.js'
 import { queryControls, resolveTarget } from '../../core/target.js'
 import { withTimingContract } from '../shared.js'
 import { captureChildren } from './subtree-capture.js'
+import { cloneParameters } from '../../core/descriptor-bindings.js'
 
 function animationsOf(el: Element): Animation[] {
   const getAnimations = (el as Element & { getAnimations?: Element['getAnimations'] }).getAnimations
@@ -120,7 +121,7 @@ export const PAUSE_SCOPE_PRIMITIVE: Primitive = {
   id: PAUSE_SCOPE_DESCRIPTOR.id,
   renderer: 'javascript',
   channels: [...PAUSE_SCOPE_DESCRIPTOR.channels],
-  parameters: PAUSE_SCOPE_DESCRIPTOR.parameters,
+  parameters: cloneParameters(PAUSE_SCOPE_DESCRIPTOR.parameters),
   supportedTimelines: [...PAUSE_SCOPE_DESCRIPTOR.timelines!],
   supportedActivations: [...PAUSE_SCOPE_DESCRIPTOR.activations!],
   defaultActivation: 'load',

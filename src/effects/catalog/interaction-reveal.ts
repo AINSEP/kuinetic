@@ -41,6 +41,7 @@ import {
   type Side,
 } from '../../shared/pointer/reveal.js'
 import type { PresetDescriptor, PrimitiveDescriptor } from '../../shared/motion/descriptors.js'
+import { cloneParameters } from '../../core/descriptor-bindings.js'
 
 /**
  * The two *two-box* effects of catalog section I — `masked-label-swap` and `hover-intent`.
@@ -163,7 +164,7 @@ function revealPrimitive(
     renderer: 'javascript' as Renderer,
     // A placed family publishes the resolved side, and a running tease, on its host.
     channels: [...descriptor.channels],
-    parameters,
+    parameters: cloneParameters(parameters),
     supportedTimelines: [...timelines!],
     supportedActivations: [...activations!],
     defaultActivation: 'load',

@@ -16,6 +16,7 @@ import type {
   ReducedMotionPolicy,
   Timeline,
 } from '../core/types.js'
+import { cloneParameters } from '../core/descriptor-bindings.js'
 
 // Defined in core so `describe()` can read a primitive's contract without importing the catalog.
 export { ALL_TIMING_TOKENS } from '../core/timing-contract.js'
@@ -212,7 +213,7 @@ export function cssPrimitive(
     id,
     renderer: 'css-keyframes',
     channels,
-    parameters: { ...CSS_TIMING_PARAMETERS, ...options.parameters },
+    parameters: cloneParameters({ ...CSS_TIMING_PARAMETERS, ...options.parameters }),
     supportedTimelines: options.timelines ?? ['time'],
     supportedActivations: options.activations ?? [
       'load',

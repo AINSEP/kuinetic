@@ -24,6 +24,7 @@ import {
 } from '../../shared/motion/navigation.js'
 import type { PrimitiveDescriptor } from '../../shared/motion/descriptors.js'
 import { createAttributeLedger } from '../../core/owned-styles.js'
+import { cloneParameters } from '../../core/descriptor-bindings.js'
 
 /**
  * Navigation effects (catalog section M).
@@ -88,7 +89,7 @@ function navPrimitive(descriptor: PrimitiveDescriptor, prepare: NonNullable<Prim
     id: descriptor.id,
     renderer: 'javascript',
     channels: [...descriptor.channels],
-    parameters: { ...descriptor.parameters },
+    parameters: cloneParameters(descriptor.parameters),
     supportedTimelines: [...descriptor.timelines!],
     supportedActivations: [...descriptor.activations!],
     defaultActivation: 'load',

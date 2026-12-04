@@ -4,6 +4,7 @@ import { createStyleLedger } from '../../core/owned-styles.js'
 import type { EffectParams, Primitive, PrepareContext } from '../../core/types.js'
 import { boilFilterId, boilIntervalMs, boilScale, nextBoilSeed } from '../../shared/media/boil.js'
 import { withTimingContract } from '../shared.js'
+import { cloneParameters } from '../../core/descriptor-bindings.js'
 
 function svgNode(doc: Document, tag: string, attrs: Record<string, string>, ...children: Element[]): Element {
   const node = doc.createElementNS('http://www.w3.org/2000/svg', tag)
@@ -82,7 +83,7 @@ export const LINE_BOIL_PRIMITIVE: Primitive = {
   id,
   renderer: 'javascript',
   channels: [...channels],
-  parameters,
+  parameters: cloneParameters(parameters),
   supportedTimelines: [...timelines],
   supportedActivations: [...activations],
   defaultActivation,

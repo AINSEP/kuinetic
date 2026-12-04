@@ -6,6 +6,7 @@ import type { Registry } from '../../core/registry.js'
 import { ANGLE_UNSET, ROTATE_STATIC_DESCRIPTOR, ROTATE_STATIC_PRESET } from '../../shared/motion/transforms.js'
 import { presetFromDescriptor } from './descriptor-bindings.js'
 import { withTimingContract } from './shared.js'
+import { cloneParameters } from '../../core/descriptor-bindings.js'
 
 /**
  * Static transforms (catalog section R).
@@ -118,7 +119,7 @@ export const TRANSFORMS_PRIMITIVES: Primitive[] = [
     id: ROTATE_STATIC_DESCRIPTOR.id,
     renderer: 'javascript',
     channels: [...ROTATE_STATIC_DESCRIPTOR.channels],
-    parameters: ROTATE_STATIC_DESCRIPTOR.parameters,
+    parameters: cloneParameters(ROTATE_STATIC_DESCRIPTOR.parameters),
     // An abstention, not a claim — this primitive never reads `Timeline` at all, the same reason
     // `background-media` spreads the same shared constant rather than naming `['time']` and
     // narrowing what a scrubbed neighbour on the same element may still request. See

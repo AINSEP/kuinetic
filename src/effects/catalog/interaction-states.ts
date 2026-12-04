@@ -3,6 +3,7 @@ import { PRESS_DESCRIPTOR, PRESS_PRESET_NAME, PRESS_TIMING } from '../../shared/
 import { GROUP_DIM_DESCRIPTOR, GROUP_EXPAND_DESCRIPTOR } from '../../shared/motion/states.js'
 import { timingParameters } from '../../shared/motion/hover.js'
 import { ALL_TIMING_TOKENS, stylesheetTimingPrepare } from '../shared.js'
+import { cloneParameters } from '../../core/descriptor-bindings.js'
 
 /**
  * Stylesheet state effects of catalog section I: `press-depth`, `group-dim` and `group-expand`.
@@ -64,7 +65,7 @@ function statePrimitive(
     id,
     renderer: 'javascript' as Renderer,
     channels: [...channels],
-    parameters,
+    parameters: cloneParameters(parameters),
     supportedTimelines: ['time'],
     supportedActivations: ['load'],
     defaultActivation: 'load',

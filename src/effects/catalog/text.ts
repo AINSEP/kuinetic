@@ -59,6 +59,7 @@ import {
 } from '../../shared/text/playback.js'
 import type { ScrambleCycleState, ScrambleState, TypewriterState } from '../../shared/text/playback.js'
 import { prepareScatterTypewriter } from './typewriter-scatter.js'
+import { cloneParameters } from '../../core/descriptor-bindings.js'
 
 /**
  * Text and typography effects (catalog section D).
@@ -161,7 +162,7 @@ function jsTextPrimitive(id: string, channels: string[], options: JsTextPrimitiv
     id,
     renderer: 'javascript',
     channels,
-    parameters: options.parameters,
+    parameters: cloneParameters(options.parameters),
     supportedTimelines: ['time'],
     supportedActivations: ['load', 'enter', 'hover', 'focus', 'click', 'manual'],
     defaultActivation: 'enter',

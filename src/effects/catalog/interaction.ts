@@ -39,6 +39,7 @@ import type { PrimitiveDescriptor } from '../../shared/motion/descriptors.js'
 import { CONTINUOUS_BORDER_DESCRIPTOR, HOVER_DESCRIPTORS } from '../../shared/motion/hover.js'
 import { focusTiltAngles, layerOffset } from '../../shared/pointer/tilt.js'
 import { presetFromDescriptor } from './descriptor-bindings.js'
+import { cloneParameters } from '../../core/descriptor-bindings.js'
 
 /**
  * Hover and pointer effects (catalog section I).
@@ -101,7 +102,7 @@ function hoverPrimitive(descriptor: PrimitiveDescriptor, timing: HoverTiming): P
     id: descriptor.id,
     renderer: 'javascript' as Renderer,
     channels: [...descriptor.channels],
-    parameters: descriptor.parameters,
+    parameters: cloneParameters(descriptor.parameters),
     supportedTimelines: [...descriptor.timelines!],
     supportedActivations: [...descriptor.activations!],
     defaultActivation: 'load',
@@ -194,7 +195,7 @@ export const CONTINUOUS_BORDER_PRIMITIVES: Primitive[] = [
     // it is `animation: ... infinite` with no `:hover` gate, running from the moment the rule
     // lands — so there is nothing for a delay to be relative to; and it spins linear for the same
     // seam reason `icon-spin` does. `duration` still means something: one revolution.
-    parameters: CONTINUOUS_BORDER_DESCRIPTOR.parameters,
+    parameters: cloneParameters(CONTINUOUS_BORDER_DESCRIPTOR.parameters),
     supportedTimelines: ['time'],
     supportedActivations: ['load'],
     defaultActivation: 'load',
@@ -224,7 +225,7 @@ function pointerPrimitive(
     id,
     renderer: 'javascript' as Renderer,
     channels,
-    parameters,
+    parameters: cloneParameters(parameters),
     supportedTimelines: ['time', 'pointer'],
     supportedActivations: ['load', 'manual'],
     defaultActivation: 'load',

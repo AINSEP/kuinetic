@@ -34,6 +34,7 @@ import {
 import { withIconParts } from './icon-parts.js'
 import { prepareMorphLoop, resolveMorphDestination } from './morph-loop.js'
 import { TEXT_PATH_PRIMITIVE } from './text-path.js'
+import { cloneParameters } from '../../core/descriptor-bindings.js'
 
 function bindMorphInputs(el: Element, drive: (target: number) => void): Cleanup {
   const controller = new AbortController()
@@ -205,7 +206,7 @@ const ICON_TOGGLE_PRIMITIVE: Primitive = {
   // descriptor: the state flip is the start moment, and svg.css spends `delay` as a
   // `transition-delay` on the *expanded* rules only, so it delays opening and never closing.
   channels: [...ICON_TOGGLE_DESCRIPTOR.channels],
-  parameters: ICON_TOGGLE_DESCRIPTOR.parameters,
+  parameters: cloneParameters(ICON_TOGGLE_DESCRIPTOR.parameters),
   supportedTimelines: [...ICON_TOGGLE_DESCRIPTOR.timelines!],
   supportedActivations: [...ICON_TOGGLE_DESCRIPTOR.activations!],
   defaultActivation: 'load',
@@ -228,7 +229,7 @@ export const SVG_PRIMITIVES: Primitive[] = [
     // safely compose with a fade or a rotation on the same element. `ease` defaults to `linear`,
     // the curve this effect has always interpolated on, so the knobs are no-ops at their defaults.
     channels: [...PATH_MORPH_DESCRIPTOR.channels],
-    parameters: PATH_MORPH_DESCRIPTOR.parameters,
+    parameters: cloneParameters(PATH_MORPH_DESCRIPTOR.parameters),
     supportedTimelines: [...PATH_MORPH_DESCRIPTOR.timelines!],
     supportedActivations: [...PATH_MORPH_DESCRIPTOR.activations!],
     defaultActivation: 'load',

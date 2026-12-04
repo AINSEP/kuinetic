@@ -25,6 +25,7 @@ import {
 } from '../../shared/forms/descriptors.js'
 import type { PrimitiveDescriptor } from '../../shared/motion/descriptors.js'
 import { primitiveFromDescriptor } from '../catalog/descriptor-bindings.js'
+import { cloneParameters } from '../../core/descriptor-bindings.js'
 
 export { computeStrength, nextSubmitStage }
 
@@ -57,7 +58,7 @@ function jsPrimitiveFromDescriptor(descriptor: PrimitiveDescriptor, prepare: Pri
     id: descriptor.id,
     renderer: 'javascript',
     channels: [...descriptor.channels],
-    parameters: { ...descriptor.parameters },
+    parameters: cloneParameters(descriptor.parameters),
     supportedTimelines: [...descriptor.timelines!],
     supportedActivations: [...descriptor.activations!],
     defaultActivation: 'load',

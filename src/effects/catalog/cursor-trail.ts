@@ -8,6 +8,7 @@ import { withTimingContract } from '../shared.js'
 import { CURSOR_TRAIL_DESCRIPTOR } from '../../shared/pointer/descriptors.js'
 import { distanceSampler, hostLocalPoint } from '../../shared/pointer/cursor.js'
 import { supportsFineHover } from './interaction-shared.js'
+import { cloneParameters } from '../../core/descriptor-bindings.js'
 
 interface Point { x: number; y: number }
 
@@ -108,7 +109,7 @@ export const CURSOR_TRAIL: Primitive = {
   id: CURSOR_TRAIL_DESCRIPTOR.id,
   renderer: 'javascript',
   channels: [...CURSOR_TRAIL_DESCRIPTOR.channels],
-  parameters: CURSOR_TRAIL_DESCRIPTOR.parameters,
+  parameters: cloneParameters(CURSOR_TRAIL_DESCRIPTOR.parameters),
   supportedTimelines: [...CURSOR_TRAIL_DESCRIPTOR.timelines!],
   supportedActivations: [...CURSOR_TRAIL_DESCRIPTOR.activations!],
   defaultActivation: 'load',

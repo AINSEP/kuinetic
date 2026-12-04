@@ -17,6 +17,7 @@ import {
 } from '../../shared/transitions/switcher.js'
 import { presetFromDescriptor } from './descriptor-bindings.js'
 import { resolveSwapAttribute } from './view-transitions.js'
+import { cloneParameters } from '../../core/descriptor-bindings.js'
 
 type Choices = Map<HTMLButtonElement, ReturnType<typeof createAttributeLedger>>
 
@@ -134,7 +135,7 @@ function prepareSwitcher(el: Element, params: EffectParams, ctx: PrepareContext)
 
 const SWITCHER: Primitive = {
   id: SWITCHER_DESCRIPTOR.id, renderer: 'javascript', channels: [...SWITCHER_DESCRIPTOR.channels],
-  parameters: SWITCHER_DESCRIPTOR.parameters,
+  parameters: cloneParameters(SWITCHER_DESCRIPTOR.parameters),
   supportedTimelines: [...SWITCHER_DESCRIPTOR.timelines!], supportedActivations: [...SWITCHER_DESCRIPTOR.activations!], defaultActivation: 'load',
   reducedMotion: SWITCHER_DESCRIPTOR.reducedMotion!, perfClass: SWITCHER_DESCRIPTOR.perfClass!,
   prepare: withTimingContract('switcher', { because: 'it selects a declaration rather than animating' }, deferPrepare(prepareSwitcher)),

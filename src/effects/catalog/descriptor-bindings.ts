@@ -13,7 +13,8 @@ export { presetFromDescriptor } from '../../core/descriptor-bindings.js'
 /** A `css-keyframes` primitive from its descriptor. */
 export function primitiveFromDescriptor(descriptor: PrimitiveDescriptor): Primitive {
   return cssPrimitive(descriptor.id, [...descriptor.channels], {
-    parameters: descriptor.parameters,
+    parameters: descriptor.parameters, // `cssPrimitive` deep-copies it
+    // Each row gets its own copy of the timelines on purpose: rows must never propagate by mutation.
     ...(descriptor.timelines ? { timelines: [...descriptor.timelines] } : {}),
     ...(descriptor.activations ? { activations: [...descriptor.activations] } : {}),
     ...(descriptor.reducedMotion ? { reducedMotion: descriptor.reducedMotion } : {}),

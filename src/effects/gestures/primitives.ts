@@ -21,6 +21,7 @@ import { announceSwipe } from '../swipe-event.js'
 import type { TimingToken } from '../shared.js'
 import { dragOptions } from './drag-options.js'
 import { createAttributeLedger } from '../../core/owned-styles.js'
+import { cloneParameters } from '../../core/descriptor-bindings.js'
 
 /**
  * Gesture and physics primitives.
@@ -62,7 +63,7 @@ function gesturePrimitive(
     id,
     renderer: 'javascript',
     channels: [...channels],
-    parameters,
+    parameters: cloneParameters(parameters),
     supportedTimelines: [...timelines!],
     supportedActivations: [...activations!],
     defaultActivation: 'load',
