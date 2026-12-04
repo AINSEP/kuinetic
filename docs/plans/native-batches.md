@@ -12,6 +12,7 @@ Planned by Codex (gpt-6.2-sol, high) on 2026-12-04 at `79212d5`. Approved by Cla
   4. `audio-mic` stays registered as adapted for an app-supplied stream; missing input settles to silence with a dev report. No mic adapter.
   5. Green CI means "software complete, device verification pending". Never claim device behaviour.
 - Independent review after B09, then after every ~8 batches.
+- **Worklet directives (settled by Claude, 2026-12-04):** shared functions the UI thread calls carry an inline `'worklet'` directive in `src/shared` (precedent: `timing/playback.ts`, `path/arc-length.ts`). The directive string is inert on the web and ships in the web bundle on purpose. Do not move annotation to a build-time rewrite, and reviewers should not flag the web-bundle bytes it adds (CSS bytes, the compile fingerprint and export pins stay fixed).
 
 Planner(Direct): I propose **49 build batches for rows 11–57** on `feat/native` at `79212d5`. The plan builds on the existing parser, compiler, playhead, presence, lifecycle and cascade. It keeps projected and inside rings, non-GL scenes and app-supplied audio in scope. Commit 9, shader rendering and the TypeScript language-service plugin are cut. The largest early gap is that the compiler can accept a step that paints nothing. Close that gap before expanding the catalog, then add each family with a public-import example and observable contract tests. I inspected the checkout read-only and ran no tests.
 
