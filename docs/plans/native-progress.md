@@ -51,6 +51,7 @@ at its top and the owner amendments at its bottom win over the plan body.
 | B08-fix | Build the pan hook configuration without a spread in the workletized object | (pending) | GitHub CI pending |
 | B09 | UI-thread gesture release, swipe and long press with typed inputs and Gestures presets | (pending) | GitHub CI pending |
 | B10 | Keyed `Kui.Carousel`, slide and fade, accessible navigation, swipe and autoplay | (pending) | GitHub CI pending |
+| Review 1 | Review 1 fixes | (pending) | GitHub CI pending |
 
 ## Next
 
@@ -81,6 +82,13 @@ at its top and the owner amendments at its bottom win over the plan body.
   4.8.0, which needs Worklets 0.14 (ERESOLVE). Confirm the RNGH pin against a real build.
 
 ## Device verification pending
+
+- Review 1: On iOS and Android, scroll with a Reanimated handler and confirm the app's scroll
+  and drag callbacks fire alongside visibility updates. Scroll a horizontal list below the fold
+  into and out of view and check row activation and cadence.
+- Review 1: While editing an uncontrolled TextInput, add and remove `on:enter` and a gesture
+  declaration and check focus and draft retention. Verify a disabled Pressable suppresses holds,
+  including when disabled during a hold, and check bounded drag pickup and transform ordering.
 
 - B10 covers swipe response, offscreen autoplay holds, active-slide focus with VoiceOver and
   TalkBack, and RTL slide and swipe direction on iOS and Android.
