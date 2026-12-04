@@ -114,49 +114,56 @@ function thresholdWarning(config: Config, threshold: string): string | undefined
 }
 
 /** Drive the row's observed declaration from RN viewability when it is the nearest visibility source. */
-export function useRowVisibility({ active, spec, threshold = '0%', edge, playhead }: VisibilityOptions & { playhead: KuiController }): boolean {
+export function useRowVisibility({ active, spec, threshold = '0%', edge, playhead, onVisibility }: VisibilityOptions & { playhead: KuiController }): boolean {
   const context = useContext(RowContext)
   const viewport = useContext(KuiScrollContext)
   const row = context?.viewport === viewport ? context : null
   const { focused, reporter } = useContext(KuiContext)
+  const observed = spec !== undefined || onVisibility !== undefined
   const delivery = useMemo(() => ({
     inside: false, spent: false,
+    once: spec && isOneShot(spec) ? spec.names[0] : undefined,
     // Sibling hosts mounted together get the same entering edge, even if RN already reported it.
     retained: row?.list.fired.has(row.key),
   }), [row, spec, playhead])
 
   useEffect(() => {
-    if (!__DEV__ || !row || !spec) return
+    if (!__DEV__ || !row || !observed) return
     const message = thresholdWarning(row.config, threshold)
     if (message) reporter.warn(message)
-  }, [row, spec, threshold, reporter])
+  }, [row, observed, spec, threshold, reporter])
 
+  const observedRow = active && observed ? row : null
   useEffect(() => {
-    if (!row || !spec || !active || delivery.spent) return
-    const once = isOneShot(spec) ? spec.names[0] : undefined
+    if (!observedRow) return
+    const { once } = delivery
     if (once && delivery.retained) {
+      delivery.retained = false
       delivery.spent = true
       restorePlayhead(playhead)
-      return
     }
-    if (!focused) return
-    const { list, key } = row
+    if (!focused || (delivery.spent && !onVisibility)) return
+    const { list, key } = observedRow
     const read = () => {
-      if (!list.live.has(key)) return
-      const inside = list.visible.has(key)
-      if (inside === delivery.inside) return
+      const live = list.live.has(key)
+      const inside = live && list.visible.has(key)
+      onVisibility?.(inside)
+      if (!live || !spec || delivery.spent || inside === delivery.inside) return
       delivery.inside = inside
       const crossed = inside ? 'enter' : 'leave'
       if (once === crossed) {
         delivery.spent = true
         list.fired.add(key)
-        list.listeners.delete(read)
+        if (!onVisibility) list.listeners.delete(read)
       }
       edge(crossed)
     }
     list.listeners.add(read)
     read()
-    return () => { list.listeners.delete(read) }
-  }, [row, spec, active, focused, delivery, edge, playhead])
+    return () => {
+      list.listeners.delete(read)
+      onVisibility?.(false)
+    }
+  }, [observedRow, spec, focused, delivery, edge, playhead, onVisibility])
   return row !== null
 }

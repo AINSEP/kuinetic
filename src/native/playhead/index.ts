@@ -2,13 +2,12 @@ import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef } 
 import { useDerivedValue, useFrameCallback, useSharedValue } from 'react-native-reanimated'
 import type { FrameInfo, SharedValue } from 'react-native-reanimated'
 import { scheduleOnRN } from 'react-native-worklets'
-import { motionActive } from '../../shared/timing/cadence.js'
 import type { ReducedMotionPolicy } from '../../shared/types.js'
 import type { Reporter } from '../diagnostics.js'
 import type { KuiDeclaration } from '../context.js'
 import type { Core, Host, PlayheadState } from './controls.js'
 import { KuiContext } from '../context.js'
-import { useDevice } from '../device.js'
+import { deviceAllowsMotion, useDevice } from '../device.js'
 import { settleRun, transport, tuning } from './controls.js'
 import { buildPlan, normalizedProgress, sampleDeclaration } from './sample.js'
 import type { StepSample } from './sample.js'
@@ -53,12 +52,23 @@ export interface KuiController {
   readonly declaration: KuiDeclaration | undefined
 }
 
-const RESTORE = Symbol('restoreFinished')
-type NativeController = KuiController & { [RESTORE](): void }
+const INTERNAL = Symbol('nativePlayhead')
+type NativeController = KuiController & { [INTERNAL]: { restore(): void; state(): PlayheadState } }
 
 /** Reapply a retained row's finished pose without starting or completing a run. */
 export function restorePlayhead(playhead: KuiController): void {
-  (playhead as NativeController)[RESTORE]()
+  (playhead as NativeController)[INTERNAL].restore()
+}
+
+/** Read transport intent on JS, including controls queued for the UI thread. */
+export function cadenceState(playhead: KuiController): PlayheadState {
+  return (playhead as NativeController)[INTERNAL].state()
+}
+
+function transportState(host: Host): PlayheadState {
+  if (host.paused) return 'paused'
+  if (host.live) return 'running'
+  return host.done ? 'finished' : 'idle'
 }
 
 /** The JS-side bookkeeping, refreshed each render with the reporter and what the OS and screen say now. */
@@ -66,17 +76,14 @@ function useHost(reporter: Reporter, compiled: KuiDeclaration['compiled'] | unde
   const { focused } = useContext(KuiContext)
   const device = useDevice()
   const host = useRef<Host>({
-    runs: 0, listeners: new Set(), frame: undefined, reporter, held: false, live: false, done: false, reduce: undefined, delayMs,
+    runs: 0, listeners: new Set(), frame: undefined, reporter, held: false, live: false, paused: false, done: false, reduce: undefined, delayMs,
   }).current
   host.reporter = reporter
   host.delayMs = delayMs
   // Offscreen (an unfocused screen) and hidden (a backgrounded app) are shared's own pause reasons.
   // So is `held`, used here until the OS has said whether reduced motion is on: nothing plays
   // frames it might have to settle, and the policy applies once the answer lands.
-  host.held = !motionActive({
-    userPaused: false, hovered: false, focused: false, onscreen: focused, gesture: false, held: !device.reducedKnown,
-    viewing: false, scopePaused: false, hidden: !device.active,
-  })
+  host.held = !deviceAllowsMotion(device, focused)
   host.reduce = device.reducedMotion && compiled ? REDUCED_MS[compiled.reducedMotion] : undefined
   return host
 }
@@ -163,9 +170,9 @@ export function usePlayhead(declaration: KuiDeclaration | undefined, autoplay: b
   const controller = useMemo(
     (): NativeController => ({
       ...transport(core), ...tuning(core), elapsed, progress, state, samples, declaration,
-      [RESTORE]: () => settleRun(core, true, false),
+      [INTERNAL]: { restore: () => settleRun(core, true, false), state: () => transportState(host) },
     }),
-    [core, elapsed, progress, state, samples, declaration],
+    [core, elapsed, progress, state, samples, declaration, host],
   )
 
   useEffect(() => {

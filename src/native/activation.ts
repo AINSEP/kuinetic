@@ -85,6 +85,8 @@ export interface Director {
   edge(edge: Edge): void
   /** Start, or turn a reversing playhead around. */
   forward(): void
+  /** Restart in the forward direction from the beginning. */
+  restart(): void
   /** Play back out to the start. Returns `false`, doing nothing, when nothing has started and there is nothing to reverse. */
   backward(): boolean
 }
@@ -116,6 +118,10 @@ export function useDirector(declaration: KuiDeclaration | undefined, spec: Activ
     }
     return true
   }, [playhead])
+  const restart = useCallback(() => {
+    run.current = { started: true, forward: true }
+    playhead.restart()
+  }, [playhead])
 
   const reverse = useCallback(() => {
     backward()
@@ -125,5 +131,5 @@ export function useDirector(declaration: KuiDeclaration | undefined, spec: Activ
     if (hit(spec?.start, which)) applyToggleVerb(actions?.enter ?? 'play', target)
     else if (hit(spec?.end, which)) applyToggleVerb(actions?.leave ?? 'reverse', target)
   }, [spec, actions, playhead, forward, reverse])
-  return useMemo(() => ({ edge, forward, backward }), [edge, forward, backward])
+  return useMemo(() => ({ edge, forward, restart, backward }), [edge, forward, restart, backward])
 }

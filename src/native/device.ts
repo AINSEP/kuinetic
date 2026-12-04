@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react'
 import { AccessibilityInfo, AppState } from 'react-native'
+import { motionActive } from '../shared/timing/cadence.js'
 
 /** What the OS says right now: the reduced-motion preference and whether the app is in the foreground. */
 export interface DeviceState {
@@ -64,5 +65,17 @@ function subscribe(listener: () => void): () => void {
 
 /** The OS state, live. Every caller shares the one subscription. */
 export function useDevice(): DeviceState {
-  return useSyncExternalStore(subscribe, () => snapshot)
+  return useSyncExternalStore(subscribe, deviceSnapshot)
+}
+
+export function deviceSnapshot(): DeviceState {
+  return snapshot
+}
+
+/** The device and screen holds shared by timed playback and automatic cadence. */
+export function deviceAllowsMotion(device: DeviceState, onscreen: boolean): boolean {
+  return motionActive({
+    userPaused: false, hovered: false, focused: false, onscreen, gesture: false, held: !device.reducedKnown,
+    viewing: false, scopePaused: false, hidden: !device.active,
+  })
 }

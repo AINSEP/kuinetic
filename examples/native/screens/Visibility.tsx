@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Button, StyleSheet, Text, View } from 'react-native'
+import { Button, StyleSheet, Text, useWindowDimensions, View } from 'react-native'
 import { Kui } from 'kuinetic/native'
 
 export const title = 'Visibility'
@@ -36,12 +36,46 @@ function NestedScroll() {
   )
 }
 
+function BusyCadence() {
+  return (
+    <Kui.ScrollView contentContainerStyle={styles.content}>
+      <Text>The first tick starts a three-second fade. The next tick leaves it running.</Text>
+      <Kui style={styles.card} fx="fade-up 3s ease:linear on:manual every:2s">
+        <Text>Busy ticks</Text>
+      </Kui>
+    </Kui.ScrollView>
+  )
+}
+
+function OffscreenCadence() {
+  const { height } = useWindowDimensions()
+  return (
+    <Kui.ScrollView contentContainerStyle={styles.content}>
+      <Text>Scroll to the card to start cadence. Leave it offscreen, then return and wait for the next tick.</Text>
+      <View style={{ height }} />
+      <Kui style={styles.card} fx="fade-up 800ms on:manual every:2s">
+        <Text>Visible cadence</Text>
+      </Kui>
+      <View style={{ height }} />
+    </Kui.ScrollView>
+  )
+}
+
+const presets = [
+  { title: 'thresholds', Screen: Thresholds },
+  { title: 'nested scroll', Screen: NestedScroll },
+  { title: 'busy cadence', Screen: BusyCadence },
+  { title: 'offscreen cadence', Screen: OffscreenCadence },
+] as const
+
 export default function Visibility() {
-  const [nested, setNested] = useState(false)
+  const [index, setIndex] = useState(0)
+  const next = (index + 1) % presets.length
+  const { Screen } = presets[index]!
   return (
     <View style={styles.screen}>
-      <Button title={nested ? 'Show thresholds' : 'Show nested scroll'} onPress={() => setNested(!nested)} />
-      {nested ? <NestedScroll /> : <Thresholds />}
+      <Button title={`Show ${presets[next]!.title}`} onPress={() => setIndex(next)} />
+      <Screen />
     </View>
   )
 }

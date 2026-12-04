@@ -40,10 +40,11 @@ at its top and the owner amendments at its bottom win over the plan body.
 | B02 | Screen and nearest-scroll visibility, `Kui.ScrollView` and Visibility example | (pending) | GitHub CI pending |
 | B03 | `Kui.FlatList` row viewability, once-fired key retention and Lists example | (pending) | GitHub CI pending |
 | B02-fix | Cancel pending visibility frames and preserve `Kui.Pressable` callback styles | (pending) | GitHub CI pending |
+| B04 | Visible cadence, busy-tick handling and automatic playback holds | (pending) | GitHub CI pending |
 
 ## Next
 
-- B04 (plan commit 12) adds cadence and automatic playback holds using the existing visibility and lifecycle inputs.
+- B05 (plan commit 13) adds tween channels, waypoints and toggles.
 - Next independent review: after B09 (covering plan rows 10–17).
 - Cascade notes (commit 10): group = direct Kui/Kui.Text/Kui.Pressable children with a
   declaration and no `motion`, ranked in render order (src/native/cascade.tsx); nested groups
@@ -71,6 +72,7 @@ at its top and the owner amendments at its bottom win over the plan body.
 
 ## Device verification pending
 
+- B04: Verify timer throttling, inactive transitions and motion resuming after a long hold on iOS and Android.
 - B02-fix: On iOS and Android, switch away from the Visibility screen during scroll and verify
   that callback styles respond to presses while visibility measures the Pressable itself.
 - B03 covers actual row recycling on iOS and Android, native item visibility thresholds, and

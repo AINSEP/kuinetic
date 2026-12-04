@@ -7,6 +7,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler'
 import { normalizeFx } from '../shared/fx.js'
 import type { Fx } from '../shared/fx.js'
 import { KuiDelayContext, markHost, useCascade } from './cascade.js'
+import { cadencePeriod, useCadence } from './cadence.js'
 import { activationOf, observedActivation, startsOnMount, useDirector } from './activation.js'
 import type { Director, Edge } from './activation.js'
 import { compileDeclaration } from './compile/index.js'
@@ -164,28 +165,37 @@ function usePresence(present: boolean, onExited: (() => void) | undefined, playh
 const SCROLL_LAYOUT = { flexGrow: 1, flexShrink: 1 }
 
 type VisibilityOptions = Parameters<typeof useRowVisibility>[0]
-type HostLayout = { style?: StyleLike; onLayout?: ViewProps['onLayout']; scroll: boolean; gone: boolean }
+type HostLayout = { style?: StyleLike; onLayout?: ViewProps['onLayout']; scroll: boolean }
 
 function useHostLayout<Ref>(
-  ref: ForwardedRef<Ref>, { style, onLayout, scroll, gone }: HostLayout, options: VisibilityOptions,
+  ref: ForwardedRef<Ref>, { style, onLayout, scroll }: HostLayout, options: VisibilityOptions,
 ) {
-  const active = options.active && !gone
-  const inRow = useRowVisibility({ ...options, active })
-  const spec = inRow ? undefined : options.spec
-  const observed = spec !== undefined
+  const inRow = useRowVisibility(options)
+  const observation = inRow ? { ...options, spec: undefined, onVisibility: undefined } : options
+  const observed = Boolean(observation.spec ?? observation.onVisibility)
   const layers = observed && typeof style !== 'function' ? visibilityStyles(style) : undefined
   const box = useRef<ViewRef>(null)
   // A Pressable style callback keeps its layout on the Pressable. It has no animated style renderer.
   const measurePaint = observed && !layers
   const paint = useMeasureRef(ref)
   const measureNode = measurePaint ? paint.node as RefObject<Measurable | null> : box
-  const dirty = useVisibility(measureNode, { ...options, active, spec })
+  const dirty = useVisibility(measureNode, observation)
   if (layers) return {
     box: { ref: box, style: scroll ? [SCROLL_LAYOUT, layers.outer] : layers.outer, onLayout: tap(dirty, onLayout) },
     ref, style: layers.inner, props: { onLayout: undefined },
   }
   if (measurePaint) return { ref: paint.attach, style, props: { onLayout: tap(dirty, onLayout), collapsable: false } }
   return { ref, style, props: {} }
+}
+
+function useHostCadence(declaration: KuiDeclaration | undefined, bound: ReturnType<typeof useBoundDeclaration>) {
+  const every = declaration?.parsed.every
+  const cadence = useMemo(() => cadencePeriod(every), [every])
+  useWarnings(cadence.warnings)
+  const canRender = bound && cadence.period > 0 && bound.steps.some((step) => step.support === 'supported')
+  const period = canRender ? cadence.period : 0
+  const [onscreen, setOnscreen] = useState(false)
+  return { period, onscreen, onVisibility: period > 0 ? setOnscreen : undefined, finite: (bound?.spanMs ?? 0) > 0 }
 }
 
 function host<Ref, Props extends KuiDeclarationProps>(
@@ -197,16 +207,19 @@ function host<Ref, Props extends KuiDeclarationProps>(
     const declaration = useDeclaration(fx, dataKui, motion)
     const { style: authoredStyle, onLayout } = rest as { style?: StyleLike; onLayout?: ViewProps['onLayout'] }
     const bound = useBoundDeclaration(declaration, kind, parts, typeof authoredStyle === 'function')
+    const { period, onscreen, onVisibility, finite } = useHostCadence(declaration, bound)
     const spec = useMemo(() => activationOf(declaration), [declaration])
     const mountedPresent = useRef(present).current // absent at mount: nothing plays until it enters
     const { delay, children } = useCascade(declaration, (rest as { children?: ReactNode }).children)
-    const own = usePlayhead(motion ? undefined : declaration, !motion && mountedPresent && startsOnMount(spec), delay)
+    const own = usePlayhead(motion ? undefined : declaration, mountedPresent && startsOnMount(spec), delay)
     const playhead = motion ?? own
     const director = useDirector(declaration, spec, playhead)
     const gone = usePresence(present, onExited, playhead, director)
-    const layout = useHostLayout(ref, { style: authoredStyle, onLayout, scroll: kind === 'scroll', gone }, {
-      active: present, spec: observedActivation(spec), threshold: declaration?.parsed.threshold, edge: director.edge, playhead,
+    const active = present && !gone
+    const layout = useHostLayout(ref, { style: authoredStyle, onLayout, scroll: kind === 'scroll' }, {
+      active, spec: observedActivation(spec), threshold: declaration?.parsed.threshold, edge: director.edge, playhead, onVisibility,
     })
+    useCadence({ active, period, onscreen, finite, playhead, director })
     const style = useHostStyle(bound, layout.style, playhead)
     const props = { ...rest, ...layout.props, children, style } as Omit<Props, keyof KuiDeclarationProps>
     const node = render(props, layout.ref, director.edge)

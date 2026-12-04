@@ -147,20 +147,21 @@ export interface VisibilityOptions {
   spec: ActivationSpec | undefined
   threshold: string | undefined
   edge: Director['edge']
+  onVisibility?: (inside: boolean) => void
 }
 
 /** Keep the last edge while unfocused, and remeasure on refocus before delivering anything. */
-export function useVisibility(node: RefObject<Measurable | null>, { active, spec, threshold, edge }: VisibilityOptions) {
+export function useVisibility(node: RefObject<Measurable | null>, { active, spec, threshold, edge, onVisibility }: VisibilityOptions) {
   const { focused } = useContext(KuiContext)
   const viewport = useContext(KuiScrollContext)
   const watching = useRef<Observation>(undefined)
   const delivery = useMemo(() => {
-    if (!spec) return undefined
-    return { inside: false, spent: false, once: isOneShot(spec) ? spec.names[0] : undefined, ratio: toThresholdRatio(threshold ?? '0%') }
-  }, [spec, threshold, edge])
+    if (!spec && !onVisibility) return undefined
+    return { inside: false, spent: false, once: spec && isOneShot(spec) ? spec.names[0] : undefined, ratio: toThresholdRatio(threshold ?? '0%') }
+  }, [spec, threshold, edge, onVisibility])
 
   useLayoutEffect(() => {
-    if (!delivery || !active || !focused || delivery.spent) return
+    if (!delivery || !active || !focused || (delivery.spent && !onVisibility)) return
     const observation: Observation = { node, viewport, version: 0, read }
     const release = watch(observation)
     watching.current = observation
@@ -169,21 +170,25 @@ export function useVisibility(node: RefObject<Measurable | null>, { active, spec
       const overlap = intersection(box, clip)
       const area = overlap.width * overlap.height
       const inside = area > 0 && area >= box.width * box.height * state.ratio
-      if (inside === state.inside) return
+      onVisibility?.(inside)
+      if (!spec || state.spent || inside === state.inside) return
       state.inside = inside
       const crossed = inside ? 'enter' : 'leave'
       if (state.once === crossed) {
         state.spent = true
-        watching.current = undefined
-        release()
+        if (!onVisibility) {
+          watching.current = undefined
+          release()
+        }
       }
       edge(crossed)
     }
     return () => {
       watching.current = undefined
       release()
+      onVisibility?.(false)
     }
-  }, [active, delivery, edge, focused, node, viewport])
+  }, [active, delivery, edge, focused, node, viewport, spec, onVisibility])
 
   return useCallback(() => {
     if (watching.current) invalidate(watching.current)

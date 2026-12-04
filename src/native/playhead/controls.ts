@@ -17,6 +17,8 @@ export interface Host {
   held: boolean
   /** A run is going (started and not paused, finished or cancelled), so releasing a hold restarts the frame loop. */
   live: boolean
+  /** Explicit pause, independent of whether the device is holding the run. */
+  paused: boolean
   /** The current run has completed (or settled), so a settle that follows it must not complete again. */
   done: boolean
   /** Reduced motion: `settle` jumps to the end; a number runs the whole declaration in that many ms. */
@@ -75,6 +77,7 @@ function rewinds({ host, frame, elapsed, state, direction }: Core, begin: () => 
         state.value = 'idle'
       })
       host.live = false
+      host.paused = false
       frame.setActive(false)
     },
     reverse() {
@@ -101,6 +104,7 @@ export function transport(core: Core): Transport {
   }
   return {
     play() {
+      host.paused = false
       if (host.reduce === 'settle') return settleRun(core)
       const id = begin()
       const lead = -host.delayMs
@@ -122,9 +126,11 @@ export function transport(core: Core): Transport {
         if (state.value === 'running') state.value = 'paused'
       })
       host.live = false
+      host.paused = true
       frame.setActive(false)
     },
     restart() {
+      host.paused = false
       if (host.reduce === 'settle') return settleRun(core, true)
       const id = begin()
       const lead = -host.delayMs
@@ -157,6 +163,7 @@ export function tuning({ plan, host, elapsed, state, speed }: Core): Tuning {
         return
       }
       const to = Math.min(Math.max(at, 0), 1) * span
+      if (!host.live) host.paused = true
       scheduleOnUI(() => {
         'worklet'
         elapsed.value = to
