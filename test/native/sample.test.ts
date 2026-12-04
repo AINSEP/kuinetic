@@ -52,7 +52,7 @@ describe('sampler timing', () => {
   it('keeps a step that cannot run at 0 and an empty plan at span 0', () => {
     const plan = planOf('fade-up 400ms ease:linear, focus-ring 300ms at:with')
     expect(at(plan, 200)).toEqual([[0.5, 'active'], [0, 'before']])
-    expect(buildPlan(undefined, () => {})).toEqual({ steps: [], spanMs: 0 })
+    expect(buildPlan(undefined, () => {})).toEqual({ steps: [], spanMs: 0, restMs: 0 })
   })
 })
 

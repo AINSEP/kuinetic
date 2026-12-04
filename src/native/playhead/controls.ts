@@ -13,6 +13,14 @@ export interface Host {
   listeners: Set<() => void>
   frame: FrameCallback | undefined
   reporter: Reporter
+  /** The app is backgrounded or the screen unfocused: the frame loop stays off and `play` only arms it. */
+  held: boolean
+  /** A run is going (started and not paused, finished or cancelled), so releasing a hold restarts the frame loop. */
+  live: boolean
+  /** The current run has completed (or settled), so a settle that follows it must not complete again. */
+  done: boolean
+  /** Reduced motion: `settle` jumps to the end; a number runs the whole declaration in that many ms. */
+  reduce: 'settle' | number | undefined
 }
 
 /** What the controls act on: the UI-thread shared values and the JS-side host. */
@@ -21,6 +29,7 @@ export interface Core {
   host: Host
   frame: FrameCallback
   elapsed: SharedValue<number>
+  boost: SharedValue<number>
   state: SharedValue<PlayheadState>
   speed: SharedValue<number>
   direction: SharedValue<number>
@@ -30,15 +39,66 @@ export interface Core {
 type Transport = Pick<KuiController, 'play' | 'pause' | 'restart' | 'cancel' | 'reverse'>
 type Tuning = Pick<KuiController, 'rate' | 'seek' | 'onComplete'>
 
+/**
+ * Reduced motion's `disable`: jump to the end the playhead is heading for (the start, when
+ * reversing) and complete at once. A loop rests where its finite steps end.
+ */
+export function settleRun({ plan, host, frame, elapsed, state, direction, runId }: Core, forward = false): void {
+  host.runs += 1
+  const id = host.runs
+  host.done = true
+  host.live = false
+  const rest = plan.restMs
+  scheduleOnUI(() => {
+    'worklet'
+    runId.value = id
+    if (forward) direction.value = 1
+    elapsed.value = direction.value > 0 ? rest : 0
+    state.value = 'finished'
+  })
+  frame.setActive(false)
+  for (const listener of [...host.listeners]) listener()
+}
+
+/** Cancel and reverse. */
+function rewinds({ host, frame, elapsed, state, direction }: Core, begin: () => number): Pick<KuiController, 'cancel' | 'reverse'> {
+  return {
+    cancel() {
+      begin()
+      scheduleOnUI(() => {
+        'worklet'
+        direction.value = 1
+        elapsed.value = 0
+        state.value = 'idle'
+      })
+      host.live = false
+      frame.setActive(false)
+    },
+    reverse() {
+      scheduleOnUI(() => {
+        'worklet'
+        direction.value = -direction.value
+      })
+    },
+  }
+}
+
 /** Each control mutates the shared values in a UI-thread worklet, so it never reads them from JS. */
-export function transport({ plan, host, frame, elapsed, state, direction, runId }: Core): Transport {
+export function transport(core: Core): Transport {
+  const { plan, host, frame, elapsed, state, direction, runId } = core
   const span = plan.spanMs
   const begin = () => {
     host.runs += 1
+    host.done = false
     return host.runs
+  }
+  const start = () => {
+    host.live = true
+    if (!host.held) frame.setActive(true)
   }
   return {
     play() {
+      if (host.reduce === 'settle') return settleRun(core)
       const id = begin()
       scheduleOnUI(() => {
         'worklet'
@@ -49,16 +109,18 @@ export function transport({ plan, host, frame, elapsed, state, direction, runId 
         if (span !== null && (forward ? elapsed.value >= span : elapsed.value <= 0)) elapsed.value = forward ? 0 : span
         state.value = 'running'
       })
-      frame.setActive(true)
+      start()
     },
     pause() {
       scheduleOnUI(() => {
         'worklet'
         if (state.value === 'running') state.value = 'paused'
       })
+      host.live = false
       frame.setActive(false)
     },
     restart() {
+      if (host.reduce === 'settle') return settleRun(core, true)
       const id = begin()
       scheduleOnUI(() => {
         'worklet'
@@ -67,24 +129,9 @@ export function transport({ plan, host, frame, elapsed, state, direction, runId 
         state.value = 'running'
         runId.value = id
       })
-      frame.setActive(true)
+      start()
     },
-    cancel() {
-      begin()
-      scheduleOnUI(() => {
-        'worklet'
-        direction.value = 1
-        elapsed.value = 0
-        state.value = 'idle'
-      })
-      frame.setActive(false)
-    },
-    reverse() {
-      scheduleOnUI(() => {
-        'worklet'
-        direction.value = -direction.value
-      })
-    },
+    ...rewinds(core, begin),
   }
 }
 

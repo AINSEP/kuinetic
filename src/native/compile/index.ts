@@ -1,4 +1,5 @@
-import type { ParsedValue, Timeline } from '../../shared/types.js'
+import type { ParsedValue, ReducedMotionPolicy, Timeline } from '../../shared/types.js'
+import { loopPolicy, resolvedPolicy, strictestPolicy } from '../../shared/reduced-motion.js'
 import { unsupported } from './capabilities.js'
 import { resolveEffects } from './resolve.js'
 import { compose, sequence } from './schedule.js'
@@ -65,7 +66,12 @@ export function compileDeclaration(parsed: ParsedValue): CompiledDeclaration {
       target: null,
     }
   }))
+  const folded = scheduled.reduce(
+    (policy, step, i) => (steps[i]!.support !== 'supported' ? policy : strictestPolicy(policy, loopPolicy(step.effect.primitive.reducedMotion ?? 'shorten', step.repeat))),
+    'shorten' as ReducedMotionPolicy,
+  )
+  const reducedMotion = resolvedPolicy(folded, parsed.rm, diagnostics)
   const live = steps.filter((step) => step.support === 'supported')
   const spanMs = live.some((step) => step.endMs === null) ? null : Math.max(0, ...live.map((step) => step.endMs!))
-  return { steps, spanMs, diagnostics }
+  return { steps, spanMs, reducedMotion, diagnostics }
 }

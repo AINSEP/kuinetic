@@ -27,14 +27,17 @@ at its top and the owner amendments at its bottom win over the plan body.
 | 5b | feat(native): UI-thread playhead with transport controls | 3bbba29 | cloud `npm run ci` + `ci:native` green (71 jest) |
 | 5c | feat(native): useKui controller and motion prop | 5f63d4d | cloud `npm run ci` + `ci:native` green (75 jest) |
 | 6 | feat(native): Kui.Pressable, press/focus activation and presence | e4c5df0 | cloud `npm run ci` + `ci:native` green (91 jest) |
-| 7a | refactor(shared): move the reduced-motion policy fold into shared | (this commit) | cloud `npm run ci` green (8259, 100%, 1549/1549); `ci:native` green (91 jest) |
+| 7a | refactor(shared): move the reduced-motion policy fold into shared | d38ad58 | cloud `npm run ci` + `ci:native` green (91 jest) |
+| 7b | feat(native): reduced motion and app lifecycle | (this commit) | cloud `npm run ci` green (8259, 100%, 1549/1549); `ci:native` green (106 jest, 100%, iOS+Android). ~550 lines (half one test file), slightly over budget |
 
 ## Next
 
-- Plan commit 7: reduced motion and app lifecycle. Subscribe to the OS reduced-motion preference
-  (AccessibilityInfo) and provider focus/app state (AppState) in `Kui.Provider`; resolve through
-  the shared reduced-motion policy and `rm:`. Checks: live changes, pending completion, loops,
-  resume, usable final states. Activation lives in src/native/activation.ts (`useDirector`).
+- Plan commit 8: basic track renderer. Map shared fade, slide, zoom, rotate, character and
+  static tracks (src/shared/motion/* TrackDescriptor stops) to ordered native style channels
+  (opacity, transform translate/scale/rotate) via `useAnimatedStyle` reading the playhead's
+  `samples` (KuiPlayheadContext). Checks: base styles, pivots (transform-origin), omitted
+  endpoints, RTL. Also: render a settled infinite step at its natural style (state `finished`,
+  progress undefined); crossfade's visual fade; exit-phase steps for `present={false}`.
 - After plan commit 8: spawn an independent reviewer over commits 1–8 (see "How to work").
 
 ## How to verify (cloud)
@@ -58,6 +61,10 @@ at its top and the owner amendments at its bottom win over the plan body.
 
 ## Device verification pending
 
+- Commit 7: real OS reduce-motion toggling (iOS + Android), background/foreground frame-loop
+  resume and iOS `inactive`, `focused` driven by react-navigation `useIsFocused()`, a possible
+  brief flash before the async initial reduce-motion read resolves.
+
 - Commit 6: real RN Pressable press/release/cancel sequencing; VoiceOver/TalkBack `activate`
   delivery (possible double fire with onPress on iOS); TV/keyboard focus/blur;
   `createAnimatedComponent(Pressable)` on both platforms; JS-thread reads of playhead shared values
@@ -73,6 +80,11 @@ at its top and the owner amendments at its bottom win over the plan body.
   (jest only runs RNGH's mocked gesture controller).
 
 ## Open issues / decisions for the owner
+
+- Reduced motion on native: the OS subscription is global (hosts outside a Provider still honour
+  it); `disable` settles to the final state, `shorten` compresses the run to ~1ms and `crossfade`
+  to 200ms (native constants mirroring base.css; shared has policy names but no durations).
+  App `inactive` pauses too. `Kui.Provider` takes `focused` (e.g. from useIsFocused).
 
 - Native-only `on:` aliases (src/native/activation.ts): `press` = finger down (pointerdown),
   `release` = finger up (pointerup; also cancel), `tap` = completed press (click). Web does not

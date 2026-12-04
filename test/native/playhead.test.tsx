@@ -60,7 +60,7 @@ function mount(fx: string | undefined, reporter?: Reporter, autoplay = false): {
     return null
   }
   let tree!: ReactTestRenderer
-  const element: ReactElement = reporter ? <KuiContext.Provider value={{ reporter }}><Probe /></KuiContext.Provider> : <Probe />
+  const element: ReactElement = reporter ? <KuiContext.Provider value={{ reporter, focused: true }}><Probe /></KuiContext.Provider> : <Probe />
   act(() => {
     tree = create(element)
   })

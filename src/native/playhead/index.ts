@@ -2,17 +2,27 @@ import { useCallback, useContext, useEffect, useMemo, useRef } from 'react'
 import { useDerivedValue, useFrameCallback, useSharedValue } from 'react-native-reanimated'
 import type { FrameInfo, SharedValue } from 'react-native-reanimated'
 import { scheduleOnRN } from 'react-native-worklets'
+import { motionActive } from '../../shared/timing/cadence.js'
+import type { ReducedMotionPolicy } from '../../shared/types.js'
+import type { Reporter } from '../diagnostics.js'
 import type { KuiDeclaration } from '../context.js'
-import type { PlayheadState } from './controls.js'
+import type { Core, Host, PlayheadState } from './controls.js'
 import { KuiContext } from '../context.js'
-import { transport, tuning } from './controls.js'
-import type { Host } from './controls.js'
+import { useDevice } from '../device.js'
+import { settleRun, transport, tuning } from './controls.js'
 import { buildPlan, normalizedProgress, sampleDeclaration } from './sample.js'
 import type { StepSample } from './sample.js'
 
 export type { StepSample } from './sample.js'
 export type { PlayheadState } from './controls.js'
 
+
+/**
+ * What reduced motion does to the playhead. `disable` settles (jump to the end, complete once);
+ * `shorten` runs the whole declaration in 1ms, like web's `animation-duration: 1ms`; `crossfade`
+ * in 200ms, the length of web's `kui-in` fade. The fade itself is a style, left to row 8.
+ */
+const REDUCED_MS: Readonly<Record<ReducedMotionPolicy, 'settle' | number>> = { disable: 'settle', shorten: 1, crossfade: 200 }
 
 /**
  * Controls and readouts for one declaration, returned by `useKui` and attached with
@@ -43,6 +53,41 @@ export interface KuiController {
   readonly declaration: KuiDeclaration | undefined
 }
 
+/** The JS-side bookkeeping, refreshed each render with the reporter and what the OS and screen say now. */
+function useHost(reporter: Reporter, compiled: KuiDeclaration['compiled'] | undefined): Host {
+  const { focused } = useContext(KuiContext)
+  const device = useDevice()
+  const host = useRef<Host>({
+    runs: 0, listeners: new Set(), frame: undefined, reporter, held: false, live: false, done: false, reduce: undefined,
+  }).current
+  host.reporter = reporter
+  // Offscreen (an unfocused screen) and hidden (a backgrounded app) are shared's own pause reasons.
+  host.held = !motionActive({
+    userPaused: false, hovered: false, focused: false, onscreen: focused, gesture: false, held: false,
+    viewing: false, scopePaused: false, hidden: !device.active,
+  })
+  host.reduce = device.reducedMotion && compiled ? REDUCED_MS[compiled.reducedMotion] : undefined
+  return host
+}
+
+/**
+ * What the OS does to a running playhead. Reduced motion, live: a compressed run speeds up (or
+ * back down); `disable` settles whatever is pending, once; turning it off replays nothing. Runs
+ * after the autoplay effect, which has already settled a host that mounts reduced. Lifecycle: a
+ * hold stops the frame loop (elapsed stays); lifting it resumes from there.
+ */
+function useDeviceEffects(host: Host, boost: SharedValue<number>, core: Core): void {
+  useEffect(() => {
+    const target = host.reduce
+    boost.value = typeof target === 'number' && core.plan.spanMs ? Math.max(1, core.plan.spanMs / target) : 1
+    if (target === 'settle' && !host.done) settleRun(core)
+  }, [host.reduce, boost, core, host])
+  useEffect(() => {
+    if (host.held) host.frame!.setActive(false)
+    else if (host.live) host.frame!.setActive(true)
+  }, [host.held, host])
+}
+
 /**
  * The playhead for a declaration: shared values on the UI thread, a frame callback that advances
  * them while running, and the controls. `autoplay` plays on mount (and again when the declaration
@@ -60,12 +105,14 @@ export function usePlayhead(declaration: KuiDeclaration | undefined, autoplay: b
   const speed = useSharedValue(1)
   const direction = useSharedValue(1)
   const runId = useSharedValue(0)
-  const host = useRef<Host>({ runs: 0, listeners: new Set(), frame: undefined, reporter }).current
-  host.reporter = reporter
+  const boost = useSharedValue(1)
+  const host = useHost(reporter, compiled)
 
   // Runs on the JS thread when a run ends. A restart or cancel since then makes `id` stale.
   const finish = useCallback((id: number) => {
     if (id !== host.runs) return
+    host.done = true
+    host.live = false
     host.frame!.setActive(false)
     for (const listener of [...host.listeners]) listener()
   }, [host])
@@ -74,7 +121,7 @@ export function usePlayhead(declaration: KuiDeclaration | undefined, autoplay: b
     'worklet'
     if (state.value !== 'running') return
     const forward = direction.value > 0
-    const next = elapsed.value + (info.timeSincePreviousFrame ?? 0) * speed.value * direction.value
+    const next = elapsed.value + (info.timeSincePreviousFrame ?? 0) * speed.value * boost.value * direction.value
     const edge = forward ? plan.spanMs : 0
     const done = edge !== null && (forward ? next >= edge : next <= edge)
     elapsed.value = done ? edge : next
@@ -82,16 +129,20 @@ export function usePlayhead(declaration: KuiDeclaration | undefined, autoplay: b
       state.value = 'finished'
       scheduleOnRN(finish, runId.value)
     }
-  }, [plan, finish, elapsed, state, speed, direction, runId]), false)
+  }, [plan, finish, elapsed, state, speed, boost, direction, runId]), false)
   host.frame = frame
 
   const progress = useDerivedValue(() => normalizedProgress(plan.spanMs, elapsed.value))
   const samples = useDerivedValue(() => sampleDeclaration(plan, elapsed.value))
 
-  const controller = useMemo((): KuiController => {
-    const core = { plan, host, frame, elapsed, state, speed, direction, runId }
-    return { ...transport(core), ...tuning(core), elapsed, progress, state, samples, declaration }
-  }, [plan, host, frame, elapsed, progress, state, samples, speed, direction, runId, declaration])
+  const core = useMemo(
+    () => ({ plan, host, frame, elapsed, boost, state, speed, direction, runId }),
+    [plan, host, frame, elapsed, boost, state, speed, direction, runId],
+  )
+  const controller = useMemo(
+    (): KuiController => ({ ...transport(core), ...tuning(core), elapsed, progress, state, samples, declaration }),
+    [core, elapsed, progress, state, samples, declaration],
+  )
 
   useEffect(() => {
     if (__DEV__) for (const message of warnings) reporter.warn(message)
@@ -100,6 +151,7 @@ export function usePlayhead(declaration: KuiDeclaration | undefined, autoplay: b
     controller.cancel()
     if (autoplay && declaration) controller.play()
   }, [controller, autoplay, declaration])
+  useDeviceEffects(host, boost, core)
   // Detach: stop the frame callback and drop completion listeners.
   useEffect(() => () => {
     host.runs += 1

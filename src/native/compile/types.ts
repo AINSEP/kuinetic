@@ -1,4 +1,4 @@
-import type { EffectPhase } from '../../shared/types.js'
+import type { EffectPhase, ReducedMotionPolicy } from '../../shared/types.js'
 
 /**
  * The compiler's output: plain numbers, strings, arrays and objects only, so a worklet playhead
@@ -49,6 +49,8 @@ export interface CompiledDeclaration {
   steps: CompiledStep[]
   /** Whole declaration, in ms; `null` when any supported step loops forever. */
   spanMs: number | null
+  /** The element-wide reduced-motion policy: the strictest of the live steps' (a loop counts as `disable`), then `rm:`. */
+  reducedMotion: ReducedMotionPolicy
   /** Developer messages for everything the compiler refused, dropped or cannot run natively. */
   diagnostics: string[]
 }

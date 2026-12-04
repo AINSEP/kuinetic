@@ -11,6 +11,7 @@ import type { Director, Edge } from './activation.js'
 import { compileDeclaration } from './compile/index.js'
 import { KuiCompiledContext, KuiContext, KuiDeclarationContext, KuiPlayheadContext } from './context.js'
 import type { KuiDeclaration } from './context.js'
+import { useDevice } from './device.js'
 import { consoleReporter, diagnose } from './diagnostics.js'
 import type { Reporter } from './diagnostics.js'
 import { usePlayhead } from './playhead/index.js'
@@ -45,6 +46,11 @@ export type KuiTextProps = ComponentProps<typeof Animated.Text> & KuiDeclaration
 export interface KuiProviderProps extends ComponentProps<typeof GestureHandlerRootView> {
   /** Receives every diagnostic. Defaults to `console.warn` with a `kuinetic:` prefix. */
   reporter?: Reporter
+  /**
+   * Whether the screen is focused (react-navigation's `useIsFocused()`); React Native has no
+   * built-in for it. Unfocused, motion pauses and autoplay waits. Defaults to `true`.
+   */
+  focused?: boolean
 }
 
 /** A value-based key: strings as they are, objects by structure, so an inline literal is stable. */
@@ -197,8 +203,9 @@ const KuiPressable = host<ViewRef, KuiPressableProps>('Kui.Pressable', (props, r
 })
 
 /** Wraps an app in `GestureHandlerRootView` and provides the native context. */
-function KuiProvider({ reporter, style, ...rest }: Readonly<KuiProviderProps>) {
-  const value = useMemo(() => ({ reporter: reporter ?? consoleReporter }), [reporter])
+function KuiProvider({ reporter, focused = true, style, ...rest }: Readonly<KuiProviderProps>) {
+  useDevice() // keeps the OS subscription for the app's lifetime, so it is not torn down between screens
+  const value = useMemo(() => ({ reporter: reporter ?? consoleReporter, focused }), [reporter, focused])
   return (
     <KuiContext.Provider value={value}>
       <GestureHandlerRootView style={style ?? { flex: 1 }} {...rest} />

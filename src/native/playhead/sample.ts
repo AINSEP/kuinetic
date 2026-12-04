@@ -34,6 +34,8 @@ export interface Plan {
   steps: PlanStep[]
   /** Whole declaration in ms; `null` when it never ends. */
   spanMs: number | null
+  /** Where reduced motion settles: the end of every step that ends (all of them, for a finite plan). */
+  restMs: number
 }
 
 export type StepPhase = 'before' | 'active' | 'after'
@@ -79,7 +81,8 @@ export function buildPlan(compiled: CompiledDeclaration | undefined, warn: (mess
     },
     curve: curveOf(step.ease, warn),
   }))
-  return { steps, spanMs: compiled ? compiled.spanMs : 0 }
+  const ends = steps.flatMap((step) => (step.live && step.endMs !== null ? [step.endMs] : []))
+  return { steps, spanMs: compiled ? compiled.spanMs : 0, restMs: Math.max(0, ...ends) }
 }
 
 function applyCurve(curve: Curve, t: number): number {
