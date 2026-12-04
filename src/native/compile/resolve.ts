@@ -10,6 +10,7 @@ import { cascadeTime, timeMs } from '../../shared/timing/sequence.js'
 import { readTween } from '../../shared/tween/model.js'
 import type { TweenDirection, TweenRead } from '../../shared/tween/model.js'
 import type { EffectSpec, ParameterSchema, Timeline } from '../../shared/types.js'
+import { splitMotion } from '../text/split.js'
 
 /** One spec, resolved against the shared catalogs and ready to sequence. */
 export interface ResolvedEffect {
@@ -147,6 +148,7 @@ function resolveOne(raw: EffectSpec, found: Found, timeline: Timeline): Resolved
     durationMs: timeMs(spec.duration ?? authoredTime('duration') ?? '') ?? 0,
     ease: spec.easing ?? params.ease ?? CSS_TIMING_PARAMETERS.ease!.default,
     ...playbackOf(spec, { ...found, keyframed }, timeline, warn),
+    ...(found.primitive.id === 'split-text-motion' && splitMotion(params)),
   }
 }
 

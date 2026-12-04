@@ -52,6 +52,7 @@ at its top and the owner amendments at its bottom win over the plan body.
 | B09 | UI-thread gesture release, swipe and long press with typed inputs and Gestures presets | (pending) | GitHub CI pending |
 | B10 | Keyed `Kui.Carousel`, slide and fade, accessible navigation, swipe and autoplay | (pending) | GitHub CI pending |
 | Review 1 | Review 1 fixes | (pending) | GitHub CI pending |
+| B17 | Text splitting, measured line reveals and Text example | (pending) | GitHub CI pending |
 
 ## Next
 
@@ -82,6 +83,9 @@ at its top and the owner amendments at its bottom win over the plan body.
   4.8.0, which needs Worklets 0.14 (ERESOLVE). Confirm the RNGH pin against a real build.
 
 ## Device verification pending
+
+- B17: In Text on iOS and Android, verify shaping and ligatures, bidirectional order and wrapping,
+  clipping and line metrics, Dynamic Type changes, and a single complete VoiceOver/TalkBack label.
 
 - Review 1: On iOS and Android, scroll with a Reanimated handler and confirm the app's scroll
   and drag callbacks fire alongside visibility updates. Scroll a horizontal list below the fold

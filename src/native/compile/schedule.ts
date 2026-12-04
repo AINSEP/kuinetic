@@ -26,14 +26,15 @@ export interface Scheduled {
   dropped: boolean
 }
 
-function memberOf(effect: ResolvedEffect, repeat: string | undefined): SequenceMember {
+function memberOf(effect: ResolvedEffect, repeat: string | undefined, duration: number | undefined): SequenceMember {
   const { spec, primitive } = effect
+  const measured = duration === undefined ? spec.duration : `${duration}ms`
   return {
     name: spec.name,
     primitiveId: primitive.id,
     at: spec.at,
     delay: spec.delay,
-    duration: primitive.id === PRESSABLE_DESCRIPTOR.id ? '0ms' : spec.duration,
+    duration: primitive.id === PRESSABLE_DESCRIPTOR.id ? '0ms' : measured,
     cascadeDelay: effect.cascadeDelay,
     cascadeDuration: effect.cascadeDuration,
     repeat,
@@ -48,16 +49,17 @@ function memberOf(effect: ResolvedEffect, repeat: string | undefined): SequenceM
  */
 export function sequence(
   resolved: Map<number, ResolvedEffect>, timeline: Timeline, warn: (message: string) => void,
+  durations?: readonly (number | null)[],
 ): Scheduled[] {
   const entries = [...resolved]
   const repeats = entries.map(([, effect]) =>
     memberRepeat(effect.repeat, effect.keyframed, effect.preset?.phase === 'idle'))
-  const members = entries.map(([, effect], i) => memberOf(effect, repeats[i]))
+  const members = entries.map(([, effect], i) => memberOf(effect, repeats[i], durations?.[i] ?? undefined))
   const steps = resolveSequence(members, timeline, warn)
   return entries.map(([index, effect], i) => {
     const startMs = steps[i]!.delayMs
     const count = repeatCount(repeats[i]) ?? 1
-    const duration = effect.primitive.id === PRESSABLE_DESCRIPTOR.id ? 0 : effect.durationMs
+    const duration = effect.primitive.id === PRESSABLE_DESCRIPTOR.id ? 0 : durations?.[i] ?? effect.durationMs
     const span = Math.max(0, playbackSpanMs(duration, count, effect.repeatDelayMs))
     return {
       index, effect, member: members[i]!, step: steps[i]!, repeat: repeats[i], startMs, dropped: false,

@@ -26,7 +26,7 @@ import type { PanState } from './gesture/pan.js'
 import type { KuiInputs } from './gesture/release.js'
 import { usePathTravel } from './path/travel.js'
 import { usePlayhead, usePlayheadBinding } from './playhead/index.js'
-import type { HostKind, KuiParts } from './renderers.js'
+import type { Attachment, HostKind, KuiParts } from './renderers.js'
 import { ViewableFlatList, useRowVisibility } from './scroll/FlatList.js'
 import type { ViewableFlatListProps } from './scroll/FlatList.js'
 import { MeasuredScrollView } from './scroll/ScrollView.js'
@@ -34,6 +34,8 @@ import type { ScrollRef } from './scroll/ScrollView.js'
 import { useHostStyle } from './style.js'
 import type { StyleLike } from './style.js'
 import type { KuiController } from './playhead/index.js'
+import { TextHost } from './text/index.js'
+import type { LineLayout } from './text/index.js'
 import { useMeasureRef, useVisibility, visibilityStyles } from './visibility.js'
 import type { Measurable } from './visibility.js'
 
@@ -138,14 +140,22 @@ function useDeclaration(
   return declaration
 }
 
-function useBoundDeclaration(declaration: KuiDeclaration | undefined, kind: HostKind, parts: KuiParts | undefined, authored: StyleLike) {
+function useBoundDeclaration(declaration: KuiDeclaration | undefined, host: Pick<Attachment, 'kind' | 'parts'>,
+  authored: StyleLike, { text, textLines }: Pick<Attachment, 'text' | 'textLines'>) {
+  const { kind, parts } = host
   const prepared = useMemo(() => declaration && (declaration.prepared ?? prepareDeclaration(declaration.parsed)), [declaration])
   const bound = useMemo(() => prepared?.bind({
     kind, parts, styleFunction: typeof authored === 'function',
-    style: typeof authored !== 'function' ? authored : undefined,
-  }), [prepared, kind, parts, authored])
+    style: typeof authored !== 'function' ? authored : undefined, text, textLines,
+  }), [prepared, kind, parts, authored, text, textLines])
   useWarnings(bound?.diagnostics)
   return bound
+}
+
+function useTextBinding(kind: HostKind, children: ReactNode) {
+  const [lines, onLines] = useState<LineLayout>()
+  const text = kind === 'text' && typeof children === 'string' ? children : undefined
+  return { text, textLines: lines?.text === text ? lines?.count : undefined, onLines }
 }
 
 /** Retention for `present`: stays mounted while the exit plays, then `gone`; re-entry resumes forward. */
@@ -255,7 +265,7 @@ function host<Ref, Props extends KuiDeclarationProps>(
   name: string,
   kind: HostKind,
   render: (props: Omit<Props, keyof KuiDeclarationProps>, ref: ForwardedRef<Ref>, edge: (edge: Edge) => void,
-    runtime: { inputs: Props['inputs']; active: boolean }) => ReactElement,
+    runtime: { inputs: Props['inputs']; active: boolean; onLines: (layout: LineLayout | undefined) => void }) => ReactElement,
 ) {
   const gestureHost = kind === 'view' || kind === 'pressable'
   const fallback = kind === 'carousel' ? 'carousel' : undefined
@@ -265,15 +275,18 @@ function host<Ref, Props extends KuiDeclarationProps>(
     const { style: authoredStyle, onLayout, disabled } = rest as {
       style?: StyleLike; onLayout?: ViewProps['onLayout']; disabled?: boolean | null
     }
-    const bound = useBoundDeclaration(declaration, kind, parts, authoredStyle)
+    const contentText = (rest as { children?: ReactNode }).children
+    const text = useTextBinding(kind, contentText)
+    const bound = useBoundDeclaration(declaration, { kind, parts }, authoredStyle, text)
     const { period, onscreen, onVisibility, finite } = useHostCadence(declaration, bound)
     const toggle = pressableToggle(kind, bound)
     const { spec, threshold } = useMemo(() => ({
       spec: activationOf(declaration, toggle), threshold: declaration?.parsed.threshold,
     }), [declaration, toggle])
     const mountedPresent = useRef(present).current // absent at mount: nothing plays until it enters
-    const { delay, children } = useCascade(declaration, (rest as { children?: ReactNode }).children)
-    const own = usePlayhead(motion ? undefined : declaration, mountedPresent && mountPlayback(spec), delay, motion ? undefined : bound)
+    const { delay, children } = useCascade(declaration, contentText)
+    const local = motion ? {} : { declaration, bound }
+    const own = usePlayhead(local.declaration, mountedPresent && mountPlayback(spec), delay, local.bound)
     usePlayheadBinding(motion, bound)
     const playhead = motion ?? own
     const director = useDirector(declaration, spec, playhead, toggle)
@@ -286,8 +299,8 @@ function host<Ref, Props extends KuiDeclarationProps>(
     })
     useCadence({ active, period, onscreen, finite, playhead, director })
     const style = useHostStyle(bound, layout.style, playhead, { paths: travel.paths, pan })
-    const props = { ...rest, ...layout.props, children, style } as Omit<Props, keyof KuiDeclarationProps>
-    const node = render(props, layout.ref, director.edge, { inputs, active })
+    const props = { ...rest, ...layout.props, children: text.text ?? children, style } as Omit<Props, keyof KuiDeclarationProps>
+    const node = render(props, layout.ref, director.edge, { inputs, active, onLines: text.onLines })
     const content = useHostContent(gestureHost, node, layout, {
       ...gestures, active: active && !disabled, inputs, testID: (rest as ViewProps).testID,
     })
@@ -311,8 +324,8 @@ const KuiView = host<ViewRef, KuiProps>('Kui', 'view', (props, ref) => (
   <Animated.View {...props} ref={ref} />
 ))
 
-const KuiText = host<TextRef, KuiTextProps>('Kui.Text', 'text', (props, ref) => (
-  <Animated.Text {...props} ref={ref} />
+const KuiText = host<TextRef, KuiTextProps>('Kui.Text', 'text', (props, ref, _edge, { onLines }) => (
+  <TextHost {...props} ref={ref} onLines={onLines} />
 ))
 
 const KuiScrollView = host<ScrollRef, KuiScrollViewProps>('Kui.ScrollView', 'scroll', (props, ref) => (
@@ -325,8 +338,8 @@ const KuiFlatList = host<FlatList<unknown>, KuiFlatListProps<unknown>>('Kui.Flat
 )) as KuiFlatListComponent
 
 type KuiCarouselComponent = <Item>(props: KuiCarouselProps<Item> & RefAttributes<ViewRef>) => ReactNode
-const KuiCarousel = host<ViewRef, KuiCarouselProps<unknown>>('Kui.Carousel', 'carousel', (props, ref, edge, runtime) => (
-  <Carousel {...props} {...runtime} edge={edge} hostRef={ref} />
+const KuiCarousel = host<ViewRef, KuiCarouselProps<unknown>>('Kui.Carousel', 'carousel', (props, ref, edge, { inputs, active }) => (
+  <Carousel {...props} inputs={inputs} active={active} edge={edge} hostRef={ref} />
 )) as KuiCarouselComponent
 
 /** Calls the host's edge, then the app's own handler. */
