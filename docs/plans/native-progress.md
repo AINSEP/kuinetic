@@ -21,16 +21,18 @@ at its top and the owner amendments at its bottom win over the plan body.
 | 2 | ci(native): jest-expo contract suite and packed Metro export job | bb8beaa | cloud `npm run ci` + `ci:native` green; GH `ci` + `native` green |
 | 3a | feat(shared): direct object path for normalizeFx | 58f707f | cloud `npm run ci` green; GH `ci` + `native` green |
 | 3b | feat(native): Kui, Kui.Text and Kui.Provider hosts | 80dc37b | cloud `npm run ci` + `ci:native` green; GH `ci` + `native` green |
-| 4a | feat(native): resolve and sequence declarations through shared | (this commit) | cloud `npm run ci` green (8259, 100%, 1549/1549); `ci:native` green (30 jest, 100%) |
+| 4a | feat(native): resolve and sequence declarations through shared | 0c8308c | cloud `npm run ci` + `ci:native` green (30 jest); GH `native` green |
+| 4b | feat(native): channel composition, native capabilities and host wiring | (this commit) | cloud `npm run ci` green (8259, 100%, 1549/1549); `ci:native` green (46 jest, 100%, iOS+Android) |
 
 ## Next
 
-- Plan commit 4b (patch ready at scratchpad/commit4b.patch if the session survives; otherwise
-  redo): compose/claims, capabilities, bind, Kui wiring. Plan commit 4: Read the resolved `ParsedValue` from
-  `KuiDeclarationContext` (src/native/context.tsx), consume shared schemas, timing, capabilities
-  and channel claims (src/shared/timing, src/shared/composition, src/shared/motion descriptors);
-  resolve before sequencing, bind targets afterwards. Check conflicts, disjoint writes,
-  unsupported steps (reported by effect and parameter through the native reporter).
+- Plan commit 5: playhead and `useKui`. Read the plain-data `CompiledDeclaration` from
+  `KuiCompiledContext` (src/native/context.tsx; built by src/native/compile). One Reanimated
+  UI-thread playhead per controlled declaration (no CSS-animation routing — commit 9 is cut).
+  Controls: play, pause, restart, cancel, reverse, rate, finite `seek(0..1)`, progress/state,
+  completion, detach; unbounded runs get playback controls and undefined normalized seek. Use
+  shared `sampleElapsed`/`gapRemap` for repeat gaps and yoyo. Checks: signed offsets, gaps,
+  reverse, yoyo, interrupted playback.
 
 ## How to verify (cloud)
 
@@ -58,6 +60,12 @@ at its top and the owner amendments at its bottom win over the plan body.
   (jest only runs RNGH's mocked gesture controller).
 
 ## Open issues / decisions for the owner
+
+- Composition gaps vs web (commit 4b): native hands off channels with shared `startsAfter` like
+  web `recordHandoff`, but does not emit web's "disjoint playback but share the keyframe input"
+  warning (it needs core-only `keyframeInputs`), passes no stagger to `startsAfter` yet (no
+  cascade-step tracking until commit 10), skips `deliveryClobbers`, and does not model tween
+  variant channels (commit 13). Param validation is merged only; value checks come with row 8.
 
 - Native diagnostics use a tiny native `Reporter { warn }` (src/native/diagnostics.ts) with the
   web reporter's shape, since `src/core` is off-limits to native. Unknown-effect check uses the

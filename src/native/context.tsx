@@ -1,5 +1,6 @@
 import { createContext } from 'react'
 import type { ParsedValue } from '../shared/types.js'
+import type { CompiledDeclaration } from './compile/index.js'
 import { consoleReporter } from './diagnostics.js'
 import type { Reporter } from './diagnostics.js'
 
@@ -16,3 +17,6 @@ export const KuiContext = createContext<KuiContextValue>({ reporter: consoleRepo
  * commits). `undefined` when the node has no `fx`.
  */
 export const KuiDeclarationContext = createContext<ParsedValue | undefined>(undefined)
+
+/** The compiled form of that declaration (steps, absolute timing, support), for the playhead in commit 5. */
+export const KuiCompiledContext = createContext<CompiledDeclaration | undefined>(undefined)

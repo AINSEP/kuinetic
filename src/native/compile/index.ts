@@ -1,10 +1,12 @@
 import type { ParsedValue, Timeline } from '../../shared/types.js'
+import { unsupported } from './capabilities.js'
 import { resolveEffects } from './resolve.js'
-import { sequence } from './schedule.js'
+import { compose, sequence } from './schedule.js'
 import type { Scheduled } from './schedule.js'
 import type { CompiledDeclaration, CompiledStep } from './types.js'
 
 export type { CompiledDeclaration } from './types.js'
+export { NATIVE_CHANNELS } from './capabilities.js'
 
 /** The tracks' plain-data summary: which properties each writes and which ends it leaves open. */
 function describeTracks({ tracks }: Scheduled['effect']): CompiledStep['tracks'] {
@@ -20,17 +22,29 @@ function describeTracks({ tracks }: Scheduled['effect']): CompiledStep['tracks']
 }
 
 /**
- * Compile a parsed declaration: resolve each spec through the shared catalogs, then sequence the
- * whole declaration. Pure and serializable. Unknown effects are skipped; `diagnose` already
- * reports them.
+ * Bind targets, after resolve, sequence and compose. Every supported step lands on the host today;
+ * keyed parts add their own bindings here later.
+ */
+function bind(steps: CompiledStep[]): CompiledStep[] {
+  return steps.map((step) => (step.support === 'supported' ? { ...step, target: { kind: 'host' } } : step))
+}
+
+/**
+ * Compile a parsed declaration: resolve each spec through the shared catalogs, sequence the whole
+ * declaration, check channel claims, classify native support, then bind targets. Pure and
+ * serializable. Unknown effects are skipped; `diagnose` already reports them.
  */
 export function compileDeclaration(parsed: ParsedValue): CompiledDeclaration {
   const diagnostics: string[] = []
   const warn = (message: string) => diagnostics.push(message)
   const timeline = (parsed.timeline ?? 'time') as Timeline
 
-  const steps = sequence(resolveEffects(parsed.specs, timeline, warn), timeline, warn).map((step): CompiledStep => {
+  const scheduled = compose(sequence(resolveEffects(parsed.specs, timeline, warn), timeline, warn), timeline, warn)
+  const steps = bind(scheduled.map((step): CompiledStep => {
     const { effect } = step
+    const problems = step.dropped ? [] : unsupported(effect)
+    diagnostics.push(...problems)
+    const support = problems.length > 0 ? 'unsupported' : 'supported'
     return {
       index: step.index,
       effect: effect.spec.name,
@@ -46,8 +60,12 @@ export function compileDeclaration(parsed: ParsedValue): CompiledDeclaration {
       repeat: step.repeat === 'infinite' ? 'infinite' : Number(step.repeat ?? 1),
       repeatDelayMs: effect.repeatDelayMs,
       yoyo: effect.yoyo,
+      ...(step.composite && { composite: step.composite }),
+      support: step.dropped ? 'dropped' : support,
+      target: null,
     }
-  })
-  const spanMs = steps.some((step) => step.endMs === null) ? null : Math.max(0, ...steps.map((step) => step.endMs!))
+  }))
+  const live = steps.filter((step) => step.support === 'supported')
+  const spanMs = live.some((step) => step.endMs === null) ? null : Math.max(0, ...live.map((step) => step.endMs!))
   return { steps, spanMs, diagnostics }
 }

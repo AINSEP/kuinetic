@@ -14,6 +14,11 @@ export interface CompiledTrack {
   to: 'declared' | 'omitted'
 }
 
+/** Where a step's motion lands. Keyed parts join `host` in a later commit. */
+export type CompiledTarget = { kind: 'host' }
+
+export type StepSupport = 'supported' | 'unsupported' | 'dropped'
+
 export interface CompiledStep {
   /** Index of the spec in the authored declaration (unknown effects keep their index, absent here). */
   index: number
@@ -33,12 +38,17 @@ export interface CompiledStep {
   repeat: number | 'infinite'
   repeatDelayMs: number
   yoyo: boolean
+  /** Set when shared's additive resolution rescued a channel clash. */
+  composite?: 'add'
+  support: StepSupport
+  /** Absent until bound; only a supported step has one. */
+  target: CompiledTarget | null
 }
 
 export interface CompiledDeclaration {
   steps: CompiledStep[]
-  /** Whole declaration, in ms; `null` when any step loops forever. */
+  /** Whole declaration, in ms; `null` when any supported step loops forever. */
   spanMs: number | null
-  /** Developer messages from resolving and sequencing. */
+  /** Developer messages for everything the compiler refused, dropped or cannot run natively. */
   diagnostics: string[]
 }

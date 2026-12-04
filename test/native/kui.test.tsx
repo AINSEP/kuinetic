@@ -6,7 +6,8 @@ import type { ReactTestRenderer } from 'react-test-renderer'
 import { GestureHandlerRootView } from 'react-native-gesture-handler'
 import { Kui } from '../../src/native/index'
 import type { Reporter } from '../../src/native/index'
-import { KuiContext, KuiDeclarationContext } from '../../src/native/context'
+import { KuiCompiledContext, KuiContext, KuiDeclarationContext } from '../../src/native/context'
+import type { CompiledDeclaration } from '../../src/native/compile/index'
 import * as shared from '../../src/shared/fx'
 import type { Fx } from '../../src/shared/fx'
 import type { ParsedValue } from '../../src/shared/types'
@@ -200,5 +201,42 @@ describe('Kui hosts', () => {
     expect(tree.root.findByType(GestureHandlerRootView).props.style).toEqual({ flex: 1 })
     const styled = render(<Kui.Provider style={{ height: 3 }} />)
     expect(styled.root.findByType(GestureHandlerRootView).props.style).toEqual({ height: 3 })
+  })
+})
+
+describe('Kui compile wiring', () => {
+  function compiled(fx: Fx, reporter: Reporter) {
+    let seen: CompiledDeclaration | undefined
+    const Probe = () => {
+      seen = useContext(KuiCompiledContext)
+      return null
+    }
+    render(
+      <Kui.Provider reporter={reporter}>
+        <Kui fx={fx}><Probe /></Kui>
+      </Kui.Provider>,
+    )
+    return seen
+  }
+
+  it('exposes the compiled declaration and reports its diagnostics once', () => {
+    const reporter = collector()
+    const result = compiled('fade-up 400ms, zoom-in 250ms at:with, blur-in target:".card"', reporter)
+    expect(result?.steps.map((s) => [s.effect, s.startMs, s.support])).toEqual([
+      ['fade-up', 0, 'supported'],
+      ['zoom-in', 0, 'supported'],
+      ['blur-in', 0, 'unsupported'],
+    ])
+    expect(reporter.messages.filter((m) => m.includes('"target"'))).toHaveLength(1)
+  })
+
+  it('has no compiled declaration without fx', () => {
+    let seen: CompiledDeclaration | undefined = {} as CompiledDeclaration
+    const Probe = () => {
+      seen = useContext(KuiCompiledContext)
+      return null
+    }
+    render(<Kui><Probe /></Kui>)
+    expect(seen).toBeUndefined()
   })
 })

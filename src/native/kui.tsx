@@ -6,7 +6,9 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler'
 import { normalizeFx } from '../shared/fx.js'
 import type { Fx } from '../shared/fx.js'
 import type { ParsedValue } from '../shared/types.js'
-import { KuiContext, KuiDeclarationContext } from './context.js'
+import { compileDeclaration } from './compile/index.js'
+import type { CompiledDeclaration } from './compile/index.js'
+import { KuiCompiledContext, KuiContext, KuiDeclarationContext } from './context.js'
 import { consoleReporter, diagnose } from './diagnostics.js'
 import type { Reporter } from './diagnostics.js'
 
@@ -34,31 +36,39 @@ function keyOf(fx: Fx): string {
 }
 
 /**
- * Resolves `data-kui` over `fx` through `normalizeFx`, once per distinct value (not per render),
- * and reports the declaration's diagnostics in dev, each message once per mount.
+ * Resolves `data-kui` over `fx` through `normalizeFx` and compiles it, once per distinct value (not
+ * per render), and reports the declaration's and the compiler's diagnostics in dev, each message
+ * once per mount.
  */
-function useDeclaration(fx: Fx | undefined, dataKui: Fx | undefined): ParsedValue | undefined {
+function useDeclaration(
+  fx: Fx | undefined, dataKui: Fx | undefined,
+): { parsed: ParsedValue; compiled: CompiledDeclaration } | undefined {
   const { reporter } = useContext(KuiContext)
   const chosen = dataKui ?? fx
   const key = chosen === undefined ? undefined : keyOf(chosen)
-  const cache = useRef<{ key: string; parsed: ParsedValue }>(undefined)
+  const cache = useRef<{ key: string; parsed: ParsedValue; compiled: CompiledDeclaration }>(undefined)
   if (key === undefined) cache.current = undefined
-  else if (cache.current?.key !== key) cache.current = { key, parsed: normalizeFx(chosen!) }
-  const parsed = cache.current?.parsed
+  else if (cache.current?.key !== key) {
+    const parsed = normalizeFx(chosen!)
+    cache.current = { key, parsed, compiled: compileDeclaration(parsed) }
+  }
+  const declaration = cache.current
+  const parsed = declaration?.parsed
+  const compiled = declaration?.compiled
   const both = fx !== undefined && dataKui !== undefined
 
   const reported = useRef(new Set<string>())
   useEffect(() => {
     if (!__DEV__ || !parsed) return
-    const messages = diagnose(parsed)
+    const messages = [...diagnose(parsed), ...compiled!.diagnostics]
     if (both) messages.unshift('both `fx` and `data-kui` are set: `data-kui` wins')
     for (const message of messages) {
       if (reported.current.has(message)) continue
       reported.current.add(message)
       reporter.warn(message)
     }
-  }, [parsed, both, reporter])
-  return parsed
+  }, [parsed, compiled, both, reporter])
+  return declaration
 }
 
 function host<Ref, Props extends KuiDeclarationProps>(
@@ -66,10 +76,12 @@ function host<Ref, Props extends KuiDeclarationProps>(
   render: (props: Omit<Props, keyof KuiDeclarationProps>, ref: ForwardedRef<Ref>) => ReactElement,
 ) {
   const Component = forwardRef<Ref, Props>(({ fx, 'data-kui': dataKui, ...rest }, ref) => {
-    const parsed = useDeclaration(fx, dataKui)
+    const declaration = useDeclaration(fx, dataKui)
     return (
-      <KuiDeclarationContext.Provider value={parsed}>
-        {render(rest as Omit<Props, keyof KuiDeclarationProps>, ref)}
+      <KuiDeclarationContext.Provider value={declaration?.parsed}>
+        <KuiCompiledContext.Provider value={declaration?.compiled}>
+          {render(rest as Omit<Props, keyof KuiDeclarationProps>, ref)}
+        </KuiCompiledContext.Provider>
       </KuiDeclarationContext.Provider>
     )
   })
