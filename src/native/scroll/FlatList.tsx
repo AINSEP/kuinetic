@@ -1,0 +1,162 @@
+import { createContext, createElement, forwardRef, isValidElement, useCallback, useContext, useEffect, useInsertionEffect, useMemo, useRef, useState } from 'react'
+import type { ComponentType, ReactNode } from 'react'
+import { FlatList } from 'react-native'
+import type { FlatListProps, ListRenderItemInfo } from 'react-native'
+import Animated from 'react-native-reanimated'
+import { isOneShot, toThresholdRatio } from '../../shared/activation.js'
+import { KuiContext, KuiScrollContext } from '../context.js'
+import { restorePlayhead } from '../playhead/index.js'
+import type { KuiController } from '../playhead/index.js'
+import type { ScrollViewport, VisibilityOptions } from '../visibility.js'
+
+// Animated.FlatList substitutes its own cell renderer. Keep the native CellRendererComponent prop.
+// eslint-disable-next-line sonarjs/deprecation
+const AnimatedList = Animated.createAnimatedComponent(FlatList<unknown>)
+
+export interface ViewableFlatListProps<Item> extends FlatListProps<Item> {
+  /** Return the same unique key for an item even when its index changes. */
+  keyExtractor: (item: Item, index: number) => string
+  /** Fixed for the list's lifetime. Defaults to an item visibility threshold of 0%. */
+  viewabilityConfig?: FlatListProps<Item>['viewabilityConfig']
+}
+
+type Config = NonNullable<FlatListProps<unknown>['viewabilityConfig']>
+
+interface ListVisibility {
+  live: Set<string>
+  visible: Set<string>
+  fired: Set<string>
+  listeners: Set<() => void>
+}
+
+interface Row {
+  key: string
+  list: ListVisibility
+  config: Config
+  viewport: ScrollViewport | null
+}
+
+const RowContext = createContext<Row | null>(null)
+
+function keysOf<T>(data: FlatListProps<T>['data'], keyExtractor: (item: T, index: number) => string): Set<string> {
+  return new Set(Array.from(data ?? [], keyExtractor))
+}
+
+function initialConfig(config: Config | undefined): Config {
+  if (config?.viewAreaCoveragePercentThreshold !== undefined) return { ...config }
+  return { ...config, itemVisiblePercentThreshold: config?.itemVisiblePercentThreshold ?? 0 }
+}
+
+export const ViewableFlatList = forwardRef<FlatList<unknown>, ViewableFlatListProps<unknown>>(function ViewableFlatList({
+  data, keyExtractor, renderItem, ListItemComponent, onViewableItemsChanged, viewabilityConfig, viewabilityConfigCallbackPairs, ...props
+}, ref) {
+  const viewport = useContext(KuiScrollContext)
+  const [config] = useState(() => initialConfig(viewabilityConfig))
+  const live = useMemo(() => keysOf(data, keyExtractor), [data, keyExtractor])
+  const [list] = useState<ListVisibility>(() => ({ live, visible: new Set(), fired: new Set(), listeners: new Set() }))
+  const appCallback = useRef(onViewableItemsChanged)
+  // RN can report viewability from componentDidUpdate, before ancestor layout effects.
+  useInsertionEffect(() => {
+    appCallback.current = onViewableItemsChanged
+  }, [onViewableItemsChanged])
+  useInsertionEffect(() => {
+    list.live = live
+    for (const key of list.fired) if (!live.has(key)) list.fired.delete(key)
+    for (const key of list.visible) if (!live.has(key)) list.visible.delete(key)
+  }, [list, live])
+
+  const viewability = useCallback<NonNullable<FlatListProps<unknown>['onViewableItemsChanged']>>((info) => {
+    list.visible = new Set(info.viewableItems.map(({ key }) => key).filter((key) => list.live.has(key)))
+    list.listeners.forEach((read) => read())
+    appCallback.current?.(info)
+  }, [list])
+  const [pairs] = useState(() => viewabilityConfigCallbackPairs && [
+    { viewabilityConfig: config, onViewableItemsChanged: viewability }, ...viewabilityConfigCallbackPairs,
+  ])
+  const renderRow = useCallback((info: ListRenderItemInfo<unknown>) => {
+    const key = keyExtractor(info.item, info.index)
+    let child: ReactNode
+    if (isValidElement(ListItemComponent)) child = ListItemComponent
+    else if (ListItemComponent) child = createElement(ListItemComponent as ComponentType<ListRenderItemInfo<unknown>>, info)
+    else child = renderItem?.(info)
+    return <ListRow key={key} rowKey={key} list={list} config={config} viewport={viewport}>{child}</ListRow>
+  }, [keyExtractor, ListItemComponent, renderItem, list, config, viewport])
+
+  return (
+    <AnimatedList
+      {...props}
+      ref={ref}
+      data={data}
+      keyExtractor={keyExtractor}
+      renderItem={renderRow}
+      viewabilityConfig={config}
+      onViewableItemsChanged={pairs ? undefined : viewability}
+      viewabilityConfigCallbackPairs={pairs}
+    />
+  )
+})
+
+function ListRow({ rowKey, list, config, viewport, children }: Omit<Row, 'key'> & {
+  rowKey: string
+  children: ReactNode
+}) {
+  const row = useMemo(() => ({ key: rowKey, list, config, viewport }), [rowKey, list, config, viewport])
+  return <RowContext.Provider value={row}>{children}</RowContext.Provider>
+}
+
+function thresholdWarning(config: Config, threshold: string): string | undefined {
+  const coverage = config.viewAreaCoveragePercentThreshold ?? 0
+  if (coverage !== 0) return 'Kui.FlatList row visibility requires an itemVisiblePercentThreshold to match the row threshold'
+  const percent = config.itemVisiblePercentThreshold ?? 0
+  if (Math.abs(toThresholdRatio(threshold) - percent / 100) > Number.EPSILON) {
+    return `Kui.FlatList row threshold "${threshold}" differs from the list's ${percent}% item visibility threshold`
+  }
+}
+
+/** Drive the row's observed declaration from RN viewability when it is the nearest visibility source. */
+export function useRowVisibility({ active, spec, threshold = '0%', edge, playhead }: VisibilityOptions & { playhead: KuiController }): boolean {
+  const context = useContext(RowContext)
+  const viewport = useContext(KuiScrollContext)
+  const row = context?.viewport === viewport ? context : null
+  const { focused, reporter } = useContext(KuiContext)
+  const delivery = useMemo(() => ({
+    inside: false, spent: false,
+    // Sibling hosts mounted together get the same entering edge, even if RN already reported it.
+    retained: row?.list.fired.has(row.key),
+  }), [row, spec, playhead])
+
+  useEffect(() => {
+    if (!__DEV__ || !row || !spec) return
+    const message = thresholdWarning(row.config, threshold)
+    if (message) reporter.warn(message)
+  }, [row, spec, threshold, reporter])
+
+  useEffect(() => {
+    if (!row || !spec || !active || delivery.spent) return
+    const once = isOneShot(spec) ? spec.names[0] : undefined
+    if (once && delivery.retained) {
+      delivery.spent = true
+      restorePlayhead(playhead)
+      return
+    }
+    if (!focused) return
+    const { list, key } = row
+    const read = () => {
+      if (!list.live.has(key)) return
+      const inside = list.visible.has(key)
+      if (inside === delivery.inside) return
+      delivery.inside = inside
+      const crossed = inside ? 'enter' : 'leave'
+      if (once === crossed) {
+        delivery.spent = true
+        list.fired.add(key)
+        list.listeners.delete(read)
+      }
+      edge(crossed)
+    }
+    list.listeners.add(read)
+    read()
+    return () => { list.listeners.delete(read) }
+  }, [row, spec, active, focused, delivery, edge, playhead])
+  return row !== null
+}

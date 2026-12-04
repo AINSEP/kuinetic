@@ -15,7 +15,7 @@ export interface ScrollViewport {
 }
 
 /** Keep the measured node current and forward each native ref attachment. */
-export function useMeasureRef<T extends Measurable>(ref: Ref<T>) {
+export function useMeasureRef<T>(ref: Ref<T>) {
   const node = useRef<T>(null)
   const attach = useCallback((value: T | null) => {
     node.current = value
@@ -132,7 +132,7 @@ function flush(): void {
   }
 }
 
-interface VisibilityOptions {
+export interface VisibilityOptions {
   active: boolean
   spec: ActivationSpec | undefined
   threshold: string | undefined

@@ -1,4 +1,4 @@
-import { useCallback, useContext, useEffect, useMemo, useRef } from 'react'
+import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import { useDerivedValue, useFrameCallback, useSharedValue } from 'react-native-reanimated'
 import type { FrameInfo, SharedValue } from 'react-native-reanimated'
 import { scheduleOnRN } from 'react-native-worklets'
@@ -53,6 +53,14 @@ export interface KuiController {
   readonly declaration: KuiDeclaration | undefined
 }
 
+const RESTORE = Symbol('restoreFinished')
+type NativeController = KuiController & { [RESTORE](): void }
+
+/** Reapply a retained row's finished pose without starting or completing a run. */
+export function restorePlayhead(playhead: KuiController): void {
+  (playhead as NativeController)[RESTORE]()
+}
+
 /** The JS-side bookkeeping, refreshed each render with the reporter and what the OS and screen say now. */
 function useHost(reporter: Reporter, compiled: KuiDeclaration['compiled'] | undefined, delayMs: number): Host {
   const { focused } = useContext(KuiContext)
@@ -89,6 +97,14 @@ function useDeviceEffects(host: Host, boost: SharedValue<number>, core: Core): v
     if (host.held) host.frame!.setActive(false)
     else if (host.live) host.frame!.setActive(true)
   }, [host.held, host])
+}
+
+function useInitialPlayback(controller: KuiController, autoplay: boolean): void {
+  // Initialize before a row attaches its controller and reads cached viewability in an effect.
+  useLayoutEffect(() => controller.cancel(), [controller, autoplay])
+  useEffect(() => {
+    if (autoplay && controller.declaration) controller.play()
+  }, [controller, autoplay])
 }
 
 /**
@@ -145,17 +161,17 @@ export function usePlayhead(declaration: KuiDeclaration | undefined, autoplay: b
     [plan, host, frame, elapsed, boost, state, speed, direction, runId],
   )
   const controller = useMemo(
-    (): KuiController => ({ ...transport(core), ...tuning(core), elapsed, progress, state, samples, declaration }),
+    (): NativeController => ({
+      ...transport(core), ...tuning(core), elapsed, progress, state, samples, declaration,
+      [RESTORE]: () => settleRun(core, true, false),
+    }),
     [core, elapsed, progress, state, samples, declaration],
   )
 
   useEffect(() => {
     if (__DEV__) for (const message of warnings) reporter.warn(message)
   }, [warnings, reporter])
-  useEffect(() => {
-    controller.cancel()
-    if (autoplay && declaration) controller.play()
-  }, [controller, autoplay, declaration])
+  useInitialPlayback(controller, autoplay)
   useDeviceEffects(host, boost, core)
   // Detach: stop the frame callback and drop completion listeners.
   useEffect(() => () => {

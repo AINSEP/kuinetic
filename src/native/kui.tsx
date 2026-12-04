@@ -1,7 +1,7 @@
 import { forwardRef, useContext, useEffect, useMemo, useRef, useState } from 'react'
-import type { ComponentProps, ComponentRef, ForwardedRef, ForwardRefExoticComponent, ReactElement, ReactNode, RefAttributes } from 'react'
+import type { ComponentProps, ComponentRef, ForwardedRef, ForwardRefExoticComponent, ReactElement, ReactNode, RefAttributes, RefObject } from 'react'
 import { Pressable, View } from 'react-native'
-import type { ScrollView, Text, ViewProps } from 'react-native'
+import type { FlatList, ScrollView, Text, ViewProps } from 'react-native'
 import Animated from 'react-native-reanimated'
 import { GestureHandlerRootView } from 'react-native-gesture-handler'
 import { normalizeFx } from '../shared/fx.js'
@@ -18,6 +18,8 @@ import type { Reporter } from './diagnostics.js'
 import { usePlayhead } from './playhead/index.js'
 import { bindRenderers } from './renderers.js'
 import type { HostKind, KuiParts } from './renderers.js'
+import { ViewableFlatList, useRowVisibility } from './scroll/FlatList.js'
+import type { ViewableFlatListProps } from './scroll/FlatList.js'
 import { MeasuredScrollView } from './scroll/ScrollView.js'
 import type { ScrollRef } from './scroll/ScrollView.js'
 import { useHostStyle } from './style.js'
@@ -55,6 +57,7 @@ export type KuiProps = ComponentProps<typeof Animated.View> & KuiDeclarationProp
 export type KuiPressableProps = ComponentProps<typeof Pressable> & KuiDeclarationProps
 export type KuiTextProps = ComponentProps<typeof Animated.Text> & KuiDeclarationProps
 export type KuiScrollViewProps = ComponentProps<typeof ScrollView> & KuiDeclarationProps
+export type KuiFlatListProps<Item> = ViewableFlatListProps<Item> & KuiDeclarationProps
 export interface KuiProviderProps extends ComponentProps<typeof GestureHandlerRootView> {
   /** Receives every diagnostic. Defaults to `console.warn` with a `kuinetic:` prefix. */
   reporter?: Reporter
@@ -160,19 +163,23 @@ function usePresence(present: boolean, onExited: (() => void) | undefined, playh
 
 const SCROLL_LAYOUT = { flexGrow: 1, flexShrink: 1 }
 
-type VisibilityOptions = Parameters<typeof useVisibility>[1]
+type VisibilityOptions = Parameters<typeof useRowVisibility>[0]
 type HostLayout = { style?: StyleLike; onLayout?: ViewProps['onLayout']; scroll: boolean; gone: boolean }
 
-function useHostLayout<Ref extends Measurable>(
+function useHostLayout<Ref>(
   ref: ForwardedRef<Ref>, { style, onLayout, scroll, gone }: HostLayout, options: VisibilityOptions,
 ) {
-  const observed = options.spec !== undefined
+  const active = options.active && !gone
+  const inRow = useRowVisibility({ ...options, active })
+  const spec = inRow ? undefined : options.spec
+  const observed = spec !== undefined
   const layers = observed && typeof style !== 'function' ? visibilityStyles(style) : undefined
   const box = useRef<ViewRef>(null)
   // A Pressable style callback keeps its layout on the Pressable. It has no animated style renderer.
   const measurePaint = observed && !layers
   const paint = useMeasureRef(ref)
-  const dirty = useVisibility(measurePaint ? paint.node : box, { ...options, active: options.active && !gone })
+  const measureNode = measurePaint ? paint.node as RefObject<Measurable | null> : box
+  const dirty = useVisibility(measureNode, { ...options, active, spec })
   if (layers) return {
     box: { ref: box, style: scroll ? [SCROLL_LAYOUT, layers.outer] : layers.outer, onLayout: tap(dirty, onLayout) },
     ref, style: layers.inner, props: { onLayout: undefined },
@@ -181,7 +188,7 @@ function useHostLayout<Ref extends Measurable>(
   return { ref, style, props: {} }
 }
 
-function host<Ref extends Measurable, Props extends KuiDeclarationProps>(
+function host<Ref, Props extends KuiDeclarationProps>(
   name: string,
   kind: HostKind,
   render: (props: Omit<Props, keyof KuiDeclarationProps>, ref: ForwardedRef<Ref>, edge: (edge: Edge) => void) => ReactElement,
@@ -198,7 +205,7 @@ function host<Ref extends Measurable, Props extends KuiDeclarationProps>(
     const director = useDirector(declaration, spec, playhead)
     const gone = usePresence(present, onExited, playhead, director)
     const layout = useHostLayout(ref, { style: authoredStyle, onLayout, scroll: kind === 'scroll', gone }, {
-      active: present, spec: observedActivation(spec), threshold: declaration?.parsed.threshold, edge: director.edge,
+      active: present, spec: observedActivation(spec), threshold: declaration?.parsed.threshold, edge: director.edge, playhead,
     })
     const style = useHostStyle(bound, layout.style, playhead)
     const props = { ...rest, ...layout.props, children, style } as Omit<Props, keyof KuiDeclarationProps>
@@ -235,6 +242,11 @@ const KuiText = host<TextRef, KuiTextProps>('Kui.Text', 'text', (props, ref) => 
 const KuiScrollView = host<ScrollRef, KuiScrollViewProps>('Kui.ScrollView', 'scroll', (props, ref) => (
   <MeasuredScrollView {...props} ref={ref} />
 ))
+
+type KuiFlatListComponent = <Item>(props: KuiFlatListProps<Item> & RefAttributes<FlatList<Item>>) => ReactNode
+const KuiFlatList = host<FlatList<unknown>, KuiFlatListProps<unknown>>('Kui.FlatList', 'scroll', (props, ref) => (
+  <ViewableFlatList {...props} ref={ref} />
+)) as KuiFlatListComponent
 
 /** Calls the host's edge, then the app's own handler. */
 function tap<E>(edge: () => void, user?: ((event: E) => void) | null) {
@@ -276,8 +288,9 @@ export const Kui: ForwardRefExoticComponent<KuiProps & RefAttributes<ViewRef>> &
   Text: ForwardRefExoticComponent<KuiTextProps & RefAttributes<TextRef>>
   Pressable: ForwardRefExoticComponent<KuiPressableProps & RefAttributes<ViewRef>>
   ScrollView: ForwardRefExoticComponent<KuiScrollViewProps & RefAttributes<ScrollRef>>
+  FlatList: KuiFlatListComponent
   Provider: typeof KuiProvider
-} = Object.assign(KuiView, { Text: KuiText, Pressable: KuiPressable, ScrollView: KuiScrollView, Provider: KuiProvider })
+} = Object.assign(KuiView, { Text: KuiText, Pressable: KuiPressable, ScrollView: KuiScrollView, FlatList: KuiFlatList, Provider: KuiProvider })
 
 /**
  * Compiles `fx` (a string, one step object or an array of steps) and returns the controller to

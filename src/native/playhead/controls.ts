@@ -43,14 +43,15 @@ type Tuning = Pick<KuiController, 'rate' | 'seek' | 'onComplete'>
 
 /**
  * Reduced motion's `disable`: jump to the end the playhead is heading for (the start, when
- * reversing) and complete at once. A loop rests where its finite steps end.
+ * reversing) and complete at once. A loop rests where its finite steps end. A recycled row
+ * uses the full finite span and settles silently.
  */
-export function settleRun({ plan, host, frame, elapsed, state, direction, runId }: Core, forward = false): void {
+export function settleRun({ plan, host, frame, elapsed, state, direction, runId }: Core, forward = false, notify = true): void {
   host.runs += 1
   const id = host.runs
   host.done = true
   host.live = false
-  const rest = plan.restMs
+  const rest = notify ? plan.restMs : plan.spanMs ?? plan.restMs
   scheduleOnUI(() => {
     'worklet'
     runId.value = id
@@ -59,7 +60,7 @@ export function settleRun({ plan, host, frame, elapsed, state, direction, runId 
     state.value = 'finished'
   })
   frame.setActive(false)
-  for (const listener of [...host.listeners]) listener()
+  if (notify) for (const listener of [...host.listeners]) listener()
 }
 
 /** Cancel and reverse. */
