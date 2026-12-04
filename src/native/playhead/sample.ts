@@ -1,0 +1,114 @@
+import { springEasingSamples } from '../../shared/easing.js'
+import { resolveEasing } from '../../shared/numbers/playback.js'
+import { sampleElapsed } from '../../shared/timing/playback.js'
+import type { PlaybackShape } from '../../shared/timing/playback.js'
+import type { CompiledDeclaration } from '../compile/index.js'
+
+/**
+ * The playhead's sampler. `buildPlan` runs once on the JS thread and turns a compiled declaration
+ * into plain data (numbers, booleans, arrays); `sampleDeclaration` is a worklet that reads only
+ * that data, so the UI thread never calls a closure. Row 8 maps the samples to styles.
+ */
+
+/** An easing as data: a lookup table (bezier, keyword, spring stops) or a `steps()` staircase. */
+export interface Curve {
+  /** Evenly spaced stops from 0 to 1; interpolated linearly. */
+  table: number[]
+  /** `steps(n)` count; 0 means use `table`. */
+  steps: number
+  /** `steps(n, start)`: jump at the start of each interval instead of the end. */
+  start: boolean
+}
+
+export interface PlanStep {
+  /** Only a supported step runs; the rest rest at 0, `before`. */
+  live: boolean
+  startMs: number
+  /** Absolute end; `null` for `repeat:infinite`. */
+  endMs: number | null
+  shape: PlaybackShape
+  curve: Curve
+}
+
+export interface Plan {
+  steps: PlanStep[]
+  /** Whole declaration in ms; `null` when it never ends. */
+  spanMs: number | null
+}
+
+export type StepPhase = 'before' | 'active' | 'after'
+
+/** One step at one instant: eased local progress, 0 to 1 (a spring or back curve may overshoot). */
+export interface StepSample {
+  progress: number
+  state: StepPhase
+}
+
+const TABLE_STOPS = 64
+const STEPS = /^steps\(\s*(\d+)\s*(?:,\s*(jump-start|start|jump-end|end)\s*)?\)$/
+
+/** `steps(n[, start|end])`, `step-start` and `step-end` as a staircase; `undefined` for anything else. */
+function stairs(ease: string): Curve | undefined {
+  if (ease === 'step-start' || ease === 'step-end') return { table: [0, 1], steps: 1, start: ease === 'step-start' }
+  const match = STEPS.exec(ease)
+  const count = Number(match?.[1])
+  return count > 0 ? { table: [0, 1], steps: count, start: match![2]?.endsWith('start') === true } : undefined
+}
+
+/** An authored easing as a `Curve`. Anything shared cannot evaluate falls back with a `warn`. */
+export function curveOf(ease: string, warn: (message: string) => void): Curve {
+  const staircase = stairs(ease)
+  if (staircase) return staircase
+  const spring = springEasingSamples(ease === 'spring' ? 'spring()' : ease)
+  if (spring) return { table: spring, steps: 0, start: false }
+  const evaluate = resolveEasing(ease, warn)
+  return { table: Array.from({ length: TABLE_STOPS + 1 }, (_, i) => evaluate(i / TABLE_STOPS)), steps: 0, start: false }
+}
+
+/** Compile-time data for the sampler. Messages for easings shared cannot evaluate go to `warn`. */
+export function buildPlan(compiled: CompiledDeclaration | undefined, warn: (message: string) => void): Plan {
+  const steps = (compiled?.steps ?? []).map((step): PlanStep => ({
+    live: step.support === 'supported',
+    startMs: step.startMs,
+    endMs: step.endMs,
+    shape: {
+      durationMs: step.durationMs,
+      count: step.repeat === 'infinite' ? Infinity : step.repeat,
+      gapMs: step.repeatDelayMs,
+      yoyo: step.yoyo,
+    },
+    curve: curveOf(step.ease, warn),
+  }))
+  return { steps, spanMs: compiled ? compiled.spanMs : 0 }
+}
+
+function applyCurve(curve: Curve, t: number): number {
+  'worklet'
+  if (curve.steps > 0) {
+    if (t >= 1) return 1
+    return (curve.start ? Math.ceil(t * curve.steps) : Math.floor(t * curve.steps)) / curve.steps
+  }
+  const { table } = curve
+  const at = Math.min(Math.max(t, 0), 1) * (table.length - 1)
+  const i = Math.min(Math.floor(at), table.length - 2)
+  return table[i]! + (table[i + 1]! - table[i]!) * (at - i)
+}
+
+/**
+ * One step at global `elapsedMs`: signed offsets are in `startMs`, repeat gaps and yoyo come from
+ * shared's `sampleElapsed`, then the step's easing is applied to the directed progress (as CSS
+ * does). Before the step starts, and for a step that cannot run, progress is 0.
+ */
+export function sampleStep(step: PlanStep, elapsedMs: number): StepSample {
+  'worklet'
+  const local = elapsedMs - step.startMs
+  if (!step.live || local < 0) return { progress: 0, state: 'before' }
+  const progress = applyCurve(step.curve, sampleElapsed(step.shape, local).progress)
+  return { progress, state: step.endMs !== null && elapsedMs >= step.endMs ? 'after' : 'active' }
+}
+
+/** Every step of the plan, in compiled order. */
+export function sampleDeclaration(plan: Plan, elapsedMs: number): StepSample[] {
+  'worklet'
+  return plan.steps.map((step) => sampleStep(step, elapsedMs))
+}

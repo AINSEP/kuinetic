@@ -22,11 +22,13 @@ at its top and the owner amendments at its bottom win over the plan body.
 | 3a | feat(shared): direct object path for normalizeFx | 58f707f | cloud `npm run ci` green; GH `ci` + `native` green |
 | 3b | feat(native): Kui, Kui.Text and Kui.Provider hosts | 80dc37b | cloud `npm run ci` + `ci:native` green; GH `ci` + `native` green |
 | 4a | feat(native): resolve and sequence declarations through shared | 0c8308c | cloud `npm run ci` + `ci:native` green (30 jest); GH `native` green |
-| 4b | feat(native): channel composition, native capabilities and host wiring | (this commit) | cloud `npm run ci` green (8259, 100%, 1549/1549); `ci:native` green (46 jest, 100%, iOS+Android) |
+| 4b | feat(native): channel composition, native capabilities and host wiring | da3eb5a | cloud `npm run ci` + `ci:native` green (46 jest) |
+| 5a | feat(native): worklet sampler for compiled declarations | (this commit) | cloud `npm run ci` green (8259, 100%, 1549/1549); `ci:native` green (56 jest, 100%) |
 
 ## Next
 
-- Plan commit 5: playhead and `useKui`. Read the plain-data `CompiledDeclaration` from
+- Plan commit 5b/5c: playhead core (useFrameCallback elapsed clock, transport controls), then
+  `useKui` + `motion` prop + exports. Plan commit 5: playhead and `useKui`. Read the plain-data `CompiledDeclaration` from
   `KuiCompiledContext` (src/native/context.tsx; built by src/native/compile). One Reanimated
   UI-thread playhead per controlled declaration (no CSS-animation routing — commit 9 is cut).
   Controls: play, pause, restart, cancel, reverse, rate, finite `seek(0..1)`, progress/state,
