@@ -144,8 +144,8 @@ export function useKuiStyle(
   const dir = inlineDirection()
   const crossfade = useDevice().reducedMotion && compiled?.reducedMotion === 'crossfade'
   const input = useMemo(() => ({ crossfade, steps, base: JSON.parse(key) as StyleBase, dir }), [crossfade, steps, key, dir])
-  const { samples, state, progress } = playhead
-  return useAnimatedStyle(() => styleAt(input, samples.value, state.value === 'finished', progress.value), [input])
+  const { samples, state, progress } = playhead // explicit deps below switch off Reanimated's closure deps, so the shared values are listed
+  return useAnimatedStyle(() => styleAt(input, samples.value, state.value === 'finished', progress.value), [input, samples, state, progress])
 }
 
 /** A host's `style` prop: an object, an array, or (on a `Pressable`) a function of its state. */

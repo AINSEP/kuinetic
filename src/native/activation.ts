@@ -59,6 +59,10 @@ export function instanceControl(playhead: KuiController, reverse: () => void): I
   }
 }
 
+/** Whether the playhead has anything to reverse: it has moved off 0, or a run is going (or paused). */
+const hasStarted = (playhead: KuiController) =>
+  playhead.elapsed.value > 0 || ['running', 'paused'].includes(playhead.state.value)
+
 const hit = (trigger: ActivationTrigger | undefined, edge: Edge) =>
   trigger?.kind === 'events' && trigger.types.some((type) => EDGE_EVENTS[edge].includes(type))
 
@@ -67,8 +71,8 @@ export interface Director {
   edge(edge: Edge): void
   /** Start, or turn a reversing playhead around. */
   forward(): void
-  /** Play back out to the start. A no-op until something has started. */
-  backward(): void
+  /** Play back out to the start. Returns `false`, doing nothing, when nothing has started and there is nothing to reverse. */
+  backward(): boolean
 }
 
 /** Drives one playhead from native edges, with shared's pair and toggle-verb semantics. */
@@ -90,21 +94,22 @@ export function useDirector(declaration: KuiDeclaration | undefined, spec: Activ
     playhead.play()
   }, [playhead])
   const backward = useCallback(() => {
-    if (!run.current.started || !run.current.forward) return
-    run.current.forward = false
-    playhead.reverse()
-    playhead.play()
+    if (!run.current.started && !hasStarted(playhead)) return false
+    if (run.current.forward) {
+      run.current.forward = false
+      playhead.reverse()
+      playhead.play()
+    }
+    return true
   }, [playhead])
 
+  const reverse = useCallback(() => {
+    backward()
+  }, [backward])
   const edge = useCallback((which: Edge) => {
-    const target = {
-      started: run.current.started,
-      controls: [instanceControl(playhead, backward)],
-      activate: forward,
-      reverse: backward,
-    }
+    const target = { started: run.current.started, controls: [instanceControl(playhead, reverse)], activate: forward, reverse }
     if (hit(spec?.start, which)) applyToggleVerb(actions?.enter ?? 'play', target)
     else if (hit(spec?.end, which)) applyToggleVerb(actions?.leave ?? 'reverse', target)
-  }, [spec, actions, playhead, forward, backward])
+  }, [spec, actions, playhead, forward, reverse])
   return useMemo(() => ({ edge, forward, backward }), [edge, forward, backward])
 }

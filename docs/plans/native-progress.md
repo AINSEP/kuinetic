@@ -31,7 +31,8 @@ at its top and the owner amendments at its bottom win over the plan body.
 | 7b | feat(native): reduced motion and app lifecycle | 696ea1e | cloud `npm run ci` green (8259, 100%, 1549/1549); `ci:native` green (106 jest, 100%, iOS+Android). ~550 lines (half one test file), slightly over budget |
 | 8a | feat(native): convert shared tracks to native style tracks | 0f79302 | cloud `npm run ci` + `ci:native` green (121 jest) |
 | 8b | feat(native): paint style tracks from the playhead on every host | 83214f8 | cloud `npm run ci` + `ci:native` green (135 jest) |
-| 8c | feat(native): reduced-motion crossfade on native hosts | (this commit) | cloud `npm run ci` green (8259, 100%, 1549/1549); `ci:native` green (136 jest, 100%, iOS+Android) |
+| 8c | feat(native): reduced-motion crossfade on native hosts | 7257388 | cloud `npm run ci` green (8259, 100%, 1549/1549); `ci:native` green (136 jest, 100%, iOS+Android) |
+| review 1–8 | fix(native): review fixes for press accessibility, waiting hosts, presence and controller swaps | (this commit) | cloud `npm run ci` green (8259, 100%, 1549/1549); `ci:native` green (139 jest, 100%, iOS+Android) |
 
 ## Next
 

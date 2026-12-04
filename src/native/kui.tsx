@@ -113,7 +113,7 @@ function useDeclaration(
 
 /** Retention for `present`: stays mounted while the exit plays, then `gone`; re-entry resumes forward. */
 function usePresence(present: boolean, onExited: (() => void) | undefined, playhead: KuiController, director: Director): boolean {
-  const [gone, setGone] = useState(false)
+  const [gone, setGone] = useState(!present)
   const exiting = useRef(false)
   const last = useRef(present)
   const exited = useRef(onExited)
@@ -133,10 +133,9 @@ function usePresence(present: boolean, onExited: (() => void) | undefined, playh
       exiting.current = false
       setGone(false)
       director.forward()
-    } else if (playhead.declaration === undefined || playhead.elapsed.value <= 0) leave()
-    else {
+    } else {
       exiting.current = true
-      director.backward()
+      if (!director.backward()) leave() // nothing has played, so there is nothing to reverse
     }
   }, [present])
   return gone
@@ -149,7 +148,8 @@ function host<Ref, Props extends KuiDeclarationProps>(
   const Component = forwardRef<Ref, Props>(({ fx, 'data-kui': dataKui, motion, present = true, onExited, ...rest }, ref) => {
     const declaration = useDeclaration(fx, dataKui, motion)
     const spec = useMemo(() => resolveNativeActivation(declaration?.parsed.activation), [declaration])
-    const own = usePlayhead(motion ? undefined : declaration, !motion && startsOnMount(spec))
+    const mountedPresent = useRef(present).current // absent at mount: nothing plays until it enters
+    const own = usePlayhead(motion ? undefined : declaration, !motion && mountedPresent && startsOnMount(spec))
     const playhead = motion ?? own
     const director = useDirector(declaration, spec, playhead)
     const gone = usePresence(present, onExited, playhead, director)
@@ -184,12 +184,11 @@ function tap<E>(edge: () => void, user?: ((event: E) => void) | null) {
   }
 }
 
-/** An `Animated` `Pressable` host: press, release or cancel, accessibility activation, focus and blur drive `on:`. */
+/** An `Animated` `Pressable` host: press, release or cancel, focus and blur drive `on:`. */
 const KuiPressable = host<ViewRef, KuiPressableProps>('Kui.Pressable', (props, ref, edge) => {
-  const { onPressIn, onPressOut, onPress, onFocus, onBlur, onAccessibilityAction, accessibilityActions, ...rest } = props
+  const { onPressIn, onPressOut, onPress, onFocus, onBlur, ...rest } = props
   return (
     <AnimatedPressable
-      accessibilityActions={accessibilityActions?.some((a) => a.name === 'activate') ? accessibilityActions : [{ name: 'activate' }, ...(accessibilityActions ?? [])]}
       {...rest}
       ref={ref}
       onPressIn={tap(() => edge('pressIn'), onPressIn)}
@@ -197,10 +196,6 @@ const KuiPressable = host<ViewRef, KuiPressableProps>('Kui.Pressable', (props, r
       onPress={tap(() => edge('press'), onPress)}
       onFocus={tap(() => edge('focus'), onFocus)}
       onBlur={tap(() => edge('blur'), onBlur)}
-      onAccessibilityAction={(event) => {
-        if (event.nativeEvent.actionName === 'activate') edge('press')
-        onAccessibilityAction?.(event)
-      }}
     />
   )
 })

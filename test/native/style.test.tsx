@@ -3,7 +3,10 @@ import { act, create } from 'react-test-renderer'
 import type { ReactTestRenderer } from 'react-test-renderer'
 import * as worklets from 'react-native-worklets'
 import * as reanimated from 'react-native-reanimated'
+import { useLayoutEffect } from 'react'
 import { Kui } from '../../src/native/index'
+import { usePlayhead } from '../../src/native/playhead/index'
+import type { KuiController } from '../../src/native/playhead/index'
 import type { KuiProps } from '../../src/native/index'
 import { compileDeclaration } from '../../src/native/compile/index'
 import { styleAt, styleSet } from '../../src/native/style'
@@ -212,5 +215,34 @@ describe('reduced motion crossfade', () => {
     advance(100)
     expect(style(tree)).toEqual({ opacity: 0.8, transform: [{ rotate: '3deg' }] })
     expect(styleAt({ crossfade: true, steps: [], base: { opacity: 1, transform: [] }, dir: 1 }, [], false)).toEqual({ opacity: 1 })
+  })
+})
+
+describe('controller swap', () => {
+  it('repaints from the new controller when the declaration object stays the same', () => {
+    const parsed = normalizeFx(`fade-up 1000ms ${LINEAR}`)
+    const declaration = { parsed, compiled: compileDeclaration(parsed) }
+    const ctl: KuiController[] = []
+    const Pair = ({ use }: { use: 0 | 1 }) => {
+      const a = usePlayhead(declaration, false)
+      const b = usePlayhead(declaration, false)
+      useLayoutEffect(() => {
+        ctl[0] = a
+        ctl[1] = b
+      })
+      return <Kui testID="host" motion={use === 0 ? a : b} />
+    }
+    let tree!: ReactTestRenderer
+    act(() => {
+      tree = create(<Pair use={0} />)
+    })
+    trees.push(tree)
+    act(() => {
+      ctl[0]!.seek(0.5)
+      ctl[1]!.seek(1)
+    })
+    expect(host(tree)).toHaveAnimatedStyle({ opacity: 0.5 })
+    act(() => tree.update(<Pair use={1} />))
+    expect(host(tree)).toHaveAnimatedStyle({ opacity: 1 })
   })
 })

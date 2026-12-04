@@ -72,7 +72,7 @@ function useHost(reporter: Reporter, compiled: KuiDeclaration['compiled'] | unde
 
 /**
  * What the OS does to a running playhead. Reduced motion, live: a compressed run speeds up (or
- * back down); `disable` settles whatever is pending, once; turning it off replays nothing. Runs
+ * back down); `disable` settles a run that is going, once (a host still waiting for its trigger stays idle until `play()`); turning it off replays nothing. Runs
  * after the autoplay effect, which has already settled a host that mounts reduced. Lifecycle: a
  * hold stops the frame loop (elapsed stays); lifting it resumes from there.
  */
@@ -80,7 +80,7 @@ function useDeviceEffects(host: Host, boost: SharedValue<number>, core: Core): v
   useEffect(() => {
     const target = host.reduce
     boost.value = typeof target === 'number' && core.plan.spanMs ? Math.max(1, core.plan.spanMs / target) : 1
-    if (target === 'settle' && !host.done) settleRun(core)
+    if (target === 'settle' && host.live) settleRun(core)
   }, [host.reduce, boost, core, host])
   useEffect(() => {
     if (host.held) host.frame!.setActive(false)

@@ -159,7 +159,9 @@ describe('reduced motion', () => {
   it('settles a controller-driven host when play() is called, not at progress 0', async () => {
     os.reduced = true
     const h = await mount('fade-up 1000ms rm:disable', { autoplay: false })
-    expect(at(h.c())).toEqual(['finished', 1000]) // settled by the preference itself
+    expect([...at(h.c()), h.done.mock.calls.length]).toEqual(['idle', 0, 0]) // the preference alone settles nothing
+    h.c().play()
+    expect(at(h.c())).toEqual(['finished', 1000])
     h.c().cancel()
     h.c().play()
     expect(at(h.c())).toEqual(['finished', 1000])
@@ -200,10 +202,12 @@ describe('reduced motion', () => {
     expect([...at(h.c()), h.done.mock.calls.length]).toEqual(['finished', 1000, 1])
   })
 
-  it('settles an idle host that has not started (an entrance waiting on its trigger)', async () => {
+  it('leaves an idle host that is waiting on its trigger alone, then settles it when played', async () => {
     const h = await mount('fade-up 1000ms rm:disable', { autoplay: false })
     expect(at(h.c())).toEqual(['idle', 0])
     await setReduced(true)
+    expect([...at(h.c()), h.done.mock.calls.length]).toEqual(['idle', 0, 0])
+    act(() => h.c().play())
     expect([...at(h.c()), h.done.mock.calls.length]).toEqual(['finished', 1000, 1])
   })
 

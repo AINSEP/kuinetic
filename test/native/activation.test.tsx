@@ -2,7 +2,7 @@ import { useContext } from 'react'
 import { act, create } from 'react-test-renderer'
 import type { ReactTestRenderer } from 'react-test-renderer'
 import * as worklets from 'react-native-worklets'
-import { Kui } from '../../src/native/index'
+import { Kui, useKui } from '../../src/native/index'
 import type { KuiController } from '../../src/native/index'
 import { instanceControl, resolveNativeActivation, startsOnMount } from '../../src/native/activation'
 import { KuiPlayheadContext } from '../../src/native/context'
@@ -34,9 +34,9 @@ beforeEach(() => {
 })
 afterEach(() => jest.restoreAllMocks())
 
-function advance(ms: number) {
+function advance(ms: number, which = -1) {
   if (!mockFrames.active) return
-  const cb = mockFrames.cbs.at(-1)!
+  const cb = mockFrames.cbs.at(which)!
   if (mockFrames.first) {
     mockFrames.first = false
     cb({ timestamp: 0, timeSinceFirstFrame: 0, timeSincePreviousFrame: null })
@@ -44,7 +44,7 @@ function advance(ms: number) {
   act(() => cb({ timestamp: 0, timeSinceFirstFrame: 0, timeSincePreviousFrame: ms }))
 }
 
-const seen: { c?: KuiController } = {}
+const seen: { c?: KuiController; ctl?: KuiController } = {}
 const Probe = () => {
   seen.c = useContext(KuiPlayheadContext)
   return null
@@ -124,6 +124,17 @@ describe('Kui hosts and on:', () => {
     act(() => tree.unmount())
   })
 
+  it('a second release while already reversing leaves the reverse running', () => {
+    const tree = render(<Kui.Pressable fx={`${FX} on:press/release`}><Probe /></Kui.Pressable>)
+    fire(tree, 'onPressIn', {})
+    advance(400)
+    fire(tree, 'onPressOut', {})
+    fire(tree, 'onPressOut', {})
+    advance(100)
+    expect(snapshot()).toEqual(['running', 300])
+    act(() => tree.unmount())
+  })
+
   it('a cancelled press (press-out without press) settles back like a release', () => {
     const tree = render(<Kui.Pressable fx={`${FX} on:press/release`}><Probe /></Kui.Pressable>)
     fire(tree, 'onPressOut', {}) // nothing started: ignored
@@ -150,29 +161,21 @@ describe('Kui hosts and on:', () => {
     act(() => tree.unmount())
   })
 
-  it('accessibility activate triggers the press edge and still reaches the user handler', () => {
-    const actions: string[] = []
-    const tree = render(
-      <Kui.Pressable fx={`${FX} on:click`} onAccessibilityAction={(e) => actions.push(e.nativeEvent.actionName)}><Probe /></Kui.Pressable>,
-    )
-    expect(pressable(tree).props.accessibilityActions).toEqual([{ name: 'activate' }])
-    fire(tree, 'onAccessibilityAction', { nativeEvent: { actionName: 'magicTap' } })
-    expect(snapshot()).toEqual(['idle', 0])
-    fire(tree, 'onAccessibilityAction', { nativeEvent: { actionName: 'activate' } })
+  it('injects no accessibility action, so TalkBack\'s click reaches onPress; the app\'s own actions pass through', () => {
+    const handled: string[] = []
+    const onAccessibilityAction = (e: { nativeEvent: { actionName: string } }) => handled.push(e.nativeEvent.actionName)
+    const plain = render(<Kui.Pressable fx={`${FX} on:tap`}><Probe /></Kui.Pressable>)
+    expect(pressable(plain).props.accessibilityActions).toBeUndefined()
+    expect(pressable(plain).props.onAccessibilityAction).toBeUndefined()
+    fire(plain, 'onPress', {}) // what RN synthesizes for an accessibility click
     expect(seen.c!.state.value).toBe('running')
-    expect(actions).toEqual(['magicTap', 'activate'])
-    act(() => tree.unmount())
-  })
-
-  it('keeps declared accessibility actions, including a declared activate', () => {
+    act(() => plain.unmount())
     const custom = [{ name: 'activate', label: 'Open' }, { name: 'more' }]
-    const tree = render(<Kui.Pressable fx={`${FX} on:click`} accessibilityActions={custom} />)
-    expect(pressable(tree).props.accessibilityActions).toBe(custom)
-    fire(tree, 'onAccessibilityAction', { nativeEvent: { actionName: 'activate' } })
-    const extra = render(<Kui.Pressable fx={FX} accessibilityActions={[{ name: 'more' }]} />)
-    expect(pressable(extra).props.accessibilityActions).toEqual([{ name: 'activate' }, { name: 'more' }])
-    act(() => tree.unmount())
-    act(() => extra.unmount())
+    const own = render(<Kui.Pressable fx={FX} accessibilityActions={custom} onAccessibilityAction={onAccessibilityAction} />)
+    expect(pressable(own).props.accessibilityActions).toBe(custom)
+    fire(own, 'onAccessibilityAction', { nativeEvent: { actionName: 'more' } })
+    expect(handled).toEqual(['more'])
+    act(() => own.unmount())
   })
 
   it('focus and blur drive a focus/blur pair; hover waits on its focusin half', () => {
@@ -274,6 +277,37 @@ describe('present', () => {
     act(() => pending.update(<Kui fx={`${FX} on:press`} present={false}><Probe /></Kui>))
     expect(pending.root.findAllByType(Probe).length).toBe(0)
     act(() => pending.unmount())
+  })
+
+  it('absent at mount renders nothing and plays nothing; entering later plays forward from 0', () => {
+    const { tree, exited, set } = mountPresence(false)
+    expect([mounted(tree), mockFrames.active, exited.mock.calls.length]).toEqual([0, false, 0])
+    set(true)
+    expect(mounted(tree)).toBe(1)
+    advance(300)
+    expect(snapshot()).toEqual(['running', 300])
+    act(() => tree.unmount())
+  })
+
+  it('a useKui controller that was played then exits, instead of staying mounted forever', () => {
+    const exited = jest.fn()
+    const Host = ({ present }: { present: boolean }) => {
+      const c = useKui(`${FX} on:tap`)
+      seen.ctl = c
+      return <Kui motion={c} present={present} onExited={exited}><Probe /></Kui>
+    }
+    const tree = render(<Host present />)
+    act(() => seen.ctl!.play())
+    advance(100, 0)
+    act(() => tree.update(<Host present={false} />))
+    expect(tree.root.findAllByType(Probe).length).toBe(1)
+    advance(300, 0)
+    expect([tree.root.findAllByType(Probe).length, exited.mock.calls.length]).toEqual([0, 1])
+    act(() => tree.unmount())
+    const idle = render(<Host present />) // never played: nothing to reverse
+    act(() => idle.update(<Host present={false} />))
+    expect([idle.root.findAllByType(Probe).length, exited.mock.calls.length]).toEqual([0, 2])
+    act(() => idle.unmount())
   })
 
   it('works on Kui.Pressable too, and a finished forward run does not end an unrelated exit', () => {
