@@ -252,3 +252,9 @@ it('honors an authored activation that uses a different edge from tap', () => {
   advance(500)
   expect(node).toHaveAnimatedStyle({ opacity: 0.5 })
 })
+
+it('starts an omitted scale-x endpoint from the last authored scale slot', () => {
+  const view = controlled('tween scale-x:2', { transform: [{ scaleX: 1.5 }, { scale: 2 }] })
+  view.seek(0)
+  expect(view.node).toHaveAnimatedStyle({ transform: [{ scaleX: 1.5 }, { scaleX: 2 }, { scaleY: 2 }] })
+})

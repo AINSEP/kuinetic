@@ -118,10 +118,12 @@ export function prepareTween(effect: ResolvedEffect): { track: StyleTrack; chann
   }
 }
 
-function baseValue(track: StyleChannelTrack, flat: Record<string, unknown>, transforms: Record<string, unknown>) {
+function baseValue(track: StyleChannelTrack, flat: Record<string, unknown>, transforms: Record<string, unknown>[]) {
   const { channel } = track
-  const axis = channel === 'scaleX' || channel === 'scaleY' ? transforms.scale : undefined
-  const raw = flat[channel] ?? transforms[channel] ?? axis
+  const scaleAxis = channel === 'scaleX' || channel === 'scaleY'
+  // The painter walks backwards and splits the first uniform scale it meets for any open axis.
+  const slot = transforms.find((entry) => Object.hasOwn(entry, channel) || (scaleAxis && Object.hasOwn(entry, 'scale')))
+  const raw = slot?.[channel] ?? slot?.scale ?? flat[channel]
   if (raw === undefined) return { value: { value: REST[channel], unit: track.unit } }
   if (typeof raw !== 'number' && typeof raw !== 'string') return { why: 'the host style is not static' }
   return nativeValue(KEY_BY_SLOT[channel] as Key, raw)
@@ -130,7 +132,7 @@ function baseValue(track: StyleChannelTrack, flat: Record<string, unknown>, tran
 /** Bind the untouched end of each scalar tween to this host. A controller can attach to different bases. */
 export function bindTweenStyle(track: StyleTrack, style: StyleProp<object>, problems: string[]): StyleTrack {
   const flat = StyleSheet.flatten(style) as Record<string, unknown> | undefined ?? {}
-  const transforms: Record<string, unknown> = Object.assign({}, ...(Array.isArray(flat.transform) ? flat.transform : []))
+  const transforms: Record<string, unknown>[] = Array.isArray(flat.transform) ? [...flat.transform].reverse() : []
   const channels = track.channels.map((channel) => {
     if (channel.stops.length > 1) return channel
     const authored = channel.stops[0]!

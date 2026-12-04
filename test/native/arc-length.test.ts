@@ -75,3 +75,10 @@ describe('native SVG path geometry', () => {
     expect(captures.filter((value) => typeof value !== 'function' || !value.name.startsWith('cov_'))).toEqual([])
   })
 })
+
+it('seeks the asymmetric 100 by 10 elliptical arc by distance', () => {
+  const table = preparePathGeometry('M100 0 A100 10 0 0 1 0 10', { warn: jest.fn() })!
+  // Independent integration of sqrt((100 sin(t))² + (10 cos(t))²) over [0, π/2].
+  expect(table.length).toBeCloseTo(101.599, 2)
+  expect(sampleArcLength(table, 0.5).x).toBeCloseTo(50.77, 1)
+})
