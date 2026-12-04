@@ -1,6 +1,7 @@
 import type { ParsedValue, ReducedMotionPolicy, Timeline } from '../../shared/types.js'
 import { loopPolicy, resolvedPolicy, strictestPolicy } from '../../shared/reduced-motion.js'
 import { unsupported } from './capabilities.js'
+import { styleTrackOf } from './styles.js'
 import { resolveEffects } from './resolve.js'
 import { compose, sequence } from './schedule.js'
 import type { Scheduled } from './schedule.js'
@@ -20,6 +21,12 @@ function describeTracks({ tracks }: Scheduled['effect']): CompiledStep['tracks']
       to: ends.has('to') || ends.has(100) ? 'declared' : 'omitted',
     }
   })
+}
+
+/** Why native cannot run an effect: a channel with no mapping is reported once, by the channel; value problems only after that passes. */
+function refusals(effect: Scheduled['effect'], styleProblems: string[]): string[] {
+  const blocked = unsupported(effect)
+  return blocked.length > 0 ? blocked : styleProblems
 }
 
 /**
@@ -43,7 +50,8 @@ export function compileDeclaration(parsed: ParsedValue): CompiledDeclaration {
   const scheduled = compose(sequence(resolveEffects(parsed.specs, timeline, warn), timeline, warn), timeline, warn)
   const steps = bind(scheduled.map((step): CompiledStep => {
     const { effect } = step
-    const problems = step.dropped ? [] : unsupported(effect)
+    const { track, problems: styleProblems } = styleTrackOf(effect)
+    const problems = step.dropped ? [] : refusals(effect, styleProblems)
     diagnostics.push(...problems)
     const support = problems.length > 0 ? 'unsupported' : 'supported'
     return {
@@ -63,6 +71,7 @@ export function compileDeclaration(parsed: ParsedValue): CompiledDeclaration {
       yoyo: effect.yoyo,
       ...(step.composite && { composite: step.composite }),
       support: step.dropped ? 'dropped' : support,
+      style: support === 'supported' ? track : { channels: [] },
       target: null,
     }
   }))

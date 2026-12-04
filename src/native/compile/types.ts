@@ -14,6 +14,32 @@ export interface CompiledTrack {
   to: 'declared' | 'omitted'
 }
 
+/** The native style channels a step writes. */
+export type StyleChannel = 'opacity' | 'translateX' | 'translateY' | 'scale' | 'rotate'
+
+/** One point of a channel: `at` is 0 to 1 along the step. A stop the track omits is absent, so the host's own value fills it. */
+export interface StyleStop {
+  at: number
+  value: number
+  /** The value follows the inline direction: the renderer multiplies it by -1 under right-to-left. */
+  inline?: true
+}
+
+export interface StyleChannelTrack {
+  channel: StyleChannel
+  /** `px` or `%` for translation, `deg` for rotation, none for opacity and scale. */
+  unit: 'px' | '%' | 'deg' | ''
+  /** Sorted by `at`; each end is present only when the descriptor declares it. */
+  stops: StyleStop[]
+}
+
+/** What a step paints on its host: ordered channels and an optional pivot. */
+export interface StyleTrack {
+  channels: StyleChannelTrack[]
+  /** A `transformOrigin` the effect pins (`right-angle` rotation turns about the top-left corner). */
+  origin?: string
+}
+
 /** Where a step's motion lands. Keyed parts join `host` in a later commit. */
 export type CompiledTarget = { kind: 'host' }
 
@@ -41,6 +67,8 @@ export interface CompiledStep {
   /** Set when shared's additive resolution rescued a channel clash. */
   composite?: 'add'
   support: StepSupport
+  /** What the step paints; empty channels for a step that cannot run. */
+  style: StyleTrack
   /** Absent until bound; only a supported step has one. */
   target: CompiledTarget | null
 }
