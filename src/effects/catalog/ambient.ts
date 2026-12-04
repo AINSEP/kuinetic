@@ -11,7 +11,7 @@ import { cssPrimitive } from './shared.js'
 // descendant carrying either of those. Prefixed, the palette reaches only rules that opt into it.
 //
 // Each ambient rule still falls back to the bare `--kui-cN` behind the prefixed name, so a page that
-// hand-sets `--kui-c1` to tint an ambient effect (demo/motif-blueprint.html does) keeps working. The
+// hand-sets `--kui-c1` to tint an ambient effect keeps working. The
 // library no longer writes those names itself, which is what closed the leak.
 //
 // Empty defaults, the same convention as `beam-border`'s `color:` (interaction.ts): unauthored means

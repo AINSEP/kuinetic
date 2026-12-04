@@ -234,7 +234,7 @@ async function findCollapsedText(page, knownSelectors) {
  * Check D in the page: at scroll 0 the first heading must not sit under the page's sticky or fixed
  * header. Pages start with their header over the top of the document, so a hero that lost its top
  * padding slides the title beneath it. Visual rects, 1px of tolerance. Returns `applies: false` when
- * the page has no such header (only `motif-blueprint.html` today), which the caller counts.
+ * the page has no such header, which the caller counts.
  */
 async function measureHeaderOverlap(page, file) {
   return page.evaluate(
@@ -549,8 +549,8 @@ export async function run({ browser, ARTIFACT_DIR }) {
     // Without this, a selector typo that finds no header anywhere would pass every page as "n/a".
     if (!only) {
       check(
-        'check D found a sticky/fixed header on at least 16 pages',
-        pagesWithHeader.size >= 16,
+        'check D found a sticky/fixed header on at least 14 pages',
+        pagesWithHeader.size >= 14,
         `found on ${pagesWithHeader.size}: missing ${pages.filter((p) => !pagesWithHeader.has(p.file)).map((p) => p.file).join(', ') || 'none'}`,
       )
     }

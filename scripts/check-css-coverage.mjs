@@ -51,10 +51,6 @@ const ALLOWLIST = new Map([
   // <figure class="pin-section-figure"> is a semantic wrapper around .pin-section-media; the
   // actual layout/sizing rules live on .pin-section-stage/.pin-section-card/.pin-section-media.
   ['pin-section-figure', 'scroll.html — semantic <figure> wrapper, styled entirely via its children'],
-  // The three-line headline's first line (.l1) needs no per-line nudge; .l2 and .l3 each carry the
-  // one `margin-inline-start` override that makes their glyphs optically align under .l1. Same
-  // shape as .flip-front above: the default case is the one with nothing to override.
-  ['l1', 'motif-kinetic.html — first headline line; .l2/.l3 carry the only per-line overrides'],
   // On every `.demo-hero` page, `.hero-copy` needs `max-width: 46rem` of its own (each such page
   // repeats that one rule in its own <style> block — see demo/reveals.html:38 and its siblings).
   // index-old.html does not use `.demo-hero` at all; its hero is `.hero {
@@ -91,7 +87,7 @@ function classSelectorsIn(css) {
   // Tailwind/daisyUI's own scheme), and the class-selector scan below can't tell a layer path
   // segment from a real selector — `.l1`/`.l2`/`.l3` would otherwise read as "covered" on any page
   // that merely links tailwind.css, whether or not that page's own CSS defines them. Found via
-  // demo/motif-kinetic.html's `.l1`, which had no rule anywhere and was masked exactly this way.
+  // a (since removed) motif page's `.l1`, which had no rule anywhere and was masked exactly this way.
   // `[^{;]*` (not `\s+[\w.,\s-]+`) on purpose: a negated class has one quantifier with nothing else
   // in the pattern able to match the same character, so there is no split to backtrack over — an
   // adjacent `\s+` next to a class that also contains `\s` is what `sonarjs/slow-regex` flagged
