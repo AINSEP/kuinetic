@@ -131,6 +131,15 @@ describe('channel claims', () => {
     expect(compile('fade-up 400ms 0ms, slide-up 300ms 0ms').steps[1]!.support).toBe('dropped')
   })
 
+  it("hands off only when the later step's own cascade step is no smaller (shared's stagger argument)", () => {
+    const steps = (second: string) =>
+      compile(`fade-up 400ms 0ms target:".a" cascade:50ms, slide-up 300ms 500ms target:".a" cascade:${second}`).steps.map((s) => s.support)
+    expect(steps('50ms')).not.toContain('dropped')
+    expect(steps('20ms')).toEqual(['unsupported', 'dropped'])
+    expect(steps('var(--gap)')).toEqual(['unsupported', 'dropped']) // differing steps it cannot read prove nothing
+    expect(compile('fade-up 400ms 0ms target:".a", slide-up 300ms 500ms target:".a" cascade:20ms').steps[1]!.support).toBe('dropped') // one side unstaggered
+  })
+
   it('does not hand off to a step with no keyframe track, and ignores a viewport-gated pair', () => {
     expect(compile('fade-up 400ms, focus-ring 300ms at:with').steps.map((s) => s.support)).toEqual(['supported', 'unsupported'])
     expect(compile('fade-up 400ms below:md, slide-up 400ms above:md at:with').diagnostics).toEqual([])

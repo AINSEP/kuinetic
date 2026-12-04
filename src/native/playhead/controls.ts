@@ -21,6 +21,8 @@ export interface Host {
   done: boolean
   /** Reduced motion: `settle` jumps to the end; a number runs the whole declaration in that many ms. */
   reduce: 'settle' | number | undefined
+  /** Lead-in (ms) a run starting from 0 waits before the declaration begins: the parent cascade's offset. */
+  delayMs: number
 }
 
 /** What the controls act on: the UI-thread shared values and the JS-side host. */
@@ -100,13 +102,15 @@ export function transport(core: Core): Transport {
     play() {
       if (host.reduce === 'settle') return settleRun(core)
       const id = begin()
+      const lead = -host.delayMs
       scheduleOnUI(() => {
         'worklet'
         runId.value = id
         if (state.value === 'running') return
         const forward = direction.value > 0
-        // Resuming at the edge it was heading for starts over from the other end.
-        if (span !== null && (forward ? elapsed.value >= span : elapsed.value <= 0)) elapsed.value = forward ? 0 : span
+        // Resuming at the edge it was heading for starts over from the other end; a fresh run waits its lead-in.
+        if (span !== null && (forward ? elapsed.value >= span : elapsed.value <= 0)) elapsed.value = forward ? lead : span
+        else if (forward && state.value === 'idle') elapsed.value = lead
         state.value = 'running'
       })
       start()
@@ -122,10 +126,11 @@ export function transport(core: Core): Transport {
     restart() {
       if (host.reduce === 'settle') return settleRun(core, true)
       const id = begin()
+      const lead = -host.delayMs
       scheduleOnUI(() => {
         'worklet'
         direction.value = 1
-        elapsed.value = 0
+        elapsed.value = lead
         state.value = 'running'
         runId.value = id
       })

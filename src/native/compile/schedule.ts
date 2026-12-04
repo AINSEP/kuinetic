@@ -1,6 +1,7 @@
 import { additiveResolution, claimsOverlap, findConflicts } from '../../shared/composition/channels.js'
 import type { ChannelClaim } from '../../shared/composition/channels.js'
 import { additivelyComposable, derivePhase, refusalWarning } from '../../shared/composition/decisions.js'
+import { isSafeCssValue } from '../../shared/params.js'
 import { repeatCount } from '../../shared/repeat.js'
 import { resolveSequence, startsAfter } from '../../shared/sequence.js'
 import type { SequenceMember, SequenceStep } from '../../shared/sequence.js'
@@ -64,6 +65,12 @@ export function sequence(
   })
 }
 
+/** A step's window for `startsAfter`: a keyframed step's own `cascade:` is its per-rank step, like the web's `trackCascadeStep`. */
+function windowOf(step: Scheduled) {
+  const cascade = step.effect.spec.hoists?.cascade
+  return { step: step.step, member: step.member, stagger: step.effect.keyframed && cascade !== undefined && isSafeCssValue(cascade) ? cascade : undefined }
+}
+
 /**
  * Record which claims hand a channel over: the same rule as the web's `resolveHandoffs`. Two
  * keyframed steps sharing a channel hand off when shared's `startsAfter` says one starts no
@@ -76,8 +83,9 @@ function recordHandoffs(steps: Scheduled[], claims: ChannelClaim[]): void {
       const [a, b] = [claims[j]!, claims[i]!]
       if (!first.effect.keyframed || !second.effect.keyframed || !claimsOverlap(a, b)) continue
       if (!a.channels.some((channel) => b.channels.includes(channel))) continue
-      const forward = startsAfter(first, second)
-      if (!forward && !startsAfter(second, first)) continue
+      const [early, late] = [windowOf(first), windowOf(second)]
+      const forward = startsAfter(early, late)
+      if (!forward && !startsAfter(late, early)) continue
       const [before, after] = forward ? [a, b] : [b, a]
       after.follows ??= new Set()
       after.follows.add(before)

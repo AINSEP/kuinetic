@@ -54,13 +54,14 @@ export interface KuiController {
 }
 
 /** The JS-side bookkeeping, refreshed each render with the reporter and what the OS and screen say now. */
-function useHost(reporter: Reporter, compiled: KuiDeclaration['compiled'] | undefined): Host {
+function useHost(reporter: Reporter, compiled: KuiDeclaration['compiled'] | undefined, delayMs: number): Host {
   const { focused } = useContext(KuiContext)
   const device = useDevice()
   const host = useRef<Host>({
-    runs: 0, listeners: new Set(), frame: undefined, reporter, held: false, live: false, done: false, reduce: undefined,
+    runs: 0, listeners: new Set(), frame: undefined, reporter, held: false, live: false, done: false, reduce: undefined, delayMs,
   }).current
   host.reporter = reporter
+  host.delayMs = delayMs
   // Offscreen (an unfocused screen) and hidden (a backgrounded app) are shared's own pause reasons.
   // So is `held`, used here until the OS has said whether reduced motion is on: nothing plays
   // frames it might have to settle, and the policy applies once the answer lands.
@@ -93,9 +94,11 @@ function useDeviceEffects(host: Host, boost: SharedValue<number>, core: Core): v
 /**
  * The playhead for a declaration: shared values on the UI thread, a frame callback that advances
  * them while running, and the controls. `autoplay` plays on mount (and again when the declaration
- * changes); a host with `motion` leaves that to its controller.
+ * changes); a host with `motion` leaves that to its controller. `delayMs` is a lead-in before the
+ * playhead reaches 0 (a parent cascade's offset): read when a run starts, so a changed delay never
+ * replays a host that already ran.
  */
-export function usePlayhead(declaration: KuiDeclaration | undefined, autoplay: boolean): KuiController {
+export function usePlayhead(declaration: KuiDeclaration | undefined, autoplay: boolean, delayMs = 0): KuiController {
   const { reporter } = useContext(KuiContext)
   const compiled = declaration?.compiled
   const { plan, warnings } = useMemo(() => {
@@ -108,7 +111,7 @@ export function usePlayhead(declaration: KuiDeclaration | undefined, autoplay: b
   const direction = useSharedValue(1)
   const runId = useSharedValue(0)
   const boost = useSharedValue(1)
-  const host = useHost(reporter, compiled)
+  const host = useHost(reporter, compiled, delayMs)
 
   // Runs on the JS thread when a run ends. A restart or cancel since then makes `id` stale.
   const finish = useCallback((id: number) => {
@@ -134,8 +137,8 @@ export function usePlayhead(declaration: KuiDeclaration | undefined, autoplay: b
   }, [plan, finish, elapsed, state, speed, boost, direction, runId]), false)
   host.frame = frame
 
-  const progress = useDerivedValue(() => normalizedProgress(plan.spanMs, elapsed.value))
-  const samples = useDerivedValue(() => sampleDeclaration(plan, elapsed.value))
+  const progress = useDerivedValue(() => normalizedProgress(plan.spanMs, Math.max(0, elapsed.value)))
+  const samples = useDerivedValue(() => sampleDeclaration(plan, Math.max(0, elapsed.value)))
 
   const core = useMemo(
     () => ({ plan, host, frame, elapsed, boost, state, speed, direction, runId }),

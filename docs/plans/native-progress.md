@@ -33,15 +33,22 @@ at its top and the owner amendments at its bottom win over the plan body.
 | 8b | feat(native): paint style tracks from the playhead on every host | 83214f8 | cloud `npm run ci` + `ci:native` green (135 jest) |
 | 8c | feat(native): reduced-motion crossfade on native hosts | 7257388 | cloud `npm run ci` green (8259, 100%, 1549/1549); `ci:native` green (136 jest, 100%, iOS+Android) |
 | review 1–8 | fix(native): review fixes for press accessibility, waiting hosts, presence and controller swaps | 1138c95 | cloud `npm run ci` + `ci:native` green (139 jest) |
-| review 1–8 | fix(native): web-matching reduced-motion disable, cold-start hold, worklet checks | (this commit) | cloud `npm run ci` green (8259, 100%, 1549/1549); `ci:native` green (145 jest, 100%, iOS+Android) |
+| review 1–8 | fix(native): web-matching reduced-motion disable, cold-start hold, worklet checks | 9427431 | cloud `npm run ci` + `ci:native` green (145 jest) |
+| 9 | (cut by the review overrides: no CSS-animation routing) | — | — |
+| 10 | feat(native): parent cascade staggers keyed Kui children | (this commit) | cloud `npm run ci` green (8259, 100%, 1549/1549); `ci:native` green (155 jest, 100%, iOS+Android) |
 
 ## Next
 
-- Plan commit 10
-  (commit 9 is cut): parent cascade — shared rank math for keyed Kui children (spread, order, grid
-  cols, along-axis ranks); checks: reorder, removals, resize, nested groups. Note: `cascade:` in
-  compile today only feeds cascadeDelay/cascadeDuration into resolveSequence; nothing staggers
-  children yet. `startsAfter` gets no stagger argument until then.
+- Plan commit 11: screen and scroll visibility. `Kui.ScrollView` and a batched measurement pass;
+  `on:enter` measures the stable outer box against the screen and the NEAREST library scroll
+  viewport (owner amendment); a 0% threshold needs positive overlap. Checks: initial entry,
+  zero-area hosts, nearest viewport, content resize, focus changes. Hosts with `on:enter` wait
+  today (src/native/activation.ts `startsOnMount`); deliver the edge through `useDirector`.
+- Next independent review: after plan commit 17 (covering 10–17).
+- Cascade notes (commit 10): group = direct Kui/Kui.Text/Kui.Pressable children with a
+  declaration and no `motion`, ranked in render order (src/native/cascade.tsx); nested groups
+  add the outer beat (web `indexNestedStagger`); `cols:auto` and `along:` without `cols:` are
+  reported (need measurement) — revisit with layout in commit 11/19; exits are not staggered.
 
 ## How to verify (cloud)
 
@@ -63,6 +70,9 @@ at its top and the owner amendments at its bottom win over the plan body.
   4.8.0, which needs Worklets 0.14 (ERESOLVE). Confirm the RNGH pin against a real build.
 
 ## Device verification pending
+
+- Commit 10: Fabric child ordering and stagger timing under real UI-thread frames; `shorten`
+  compression of the stagger lead-in.
 
 - Commit 8: Fabric transform composition order, `transformOrigin`, percent `translate`, RTL on a
   real I18nManager, the Animated style update path on the UI thread (jest runs the JS mapper).

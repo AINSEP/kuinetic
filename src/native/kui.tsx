@@ -1,11 +1,12 @@
 import { forwardRef, useContext, useEffect, useMemo, useRef, useState } from 'react'
-import type { ComponentProps, ComponentRef, ForwardedRef, ForwardRefExoticComponent, ReactElement, RefAttributes } from 'react'
+import type { ComponentProps, ComponentRef, ForwardedRef, ForwardRefExoticComponent, ReactElement, ReactNode, RefAttributes } from 'react'
 import { Pressable } from 'react-native'
 import type { Text, View } from 'react-native'
 import Animated from 'react-native-reanimated'
 import { GestureHandlerRootView } from 'react-native-gesture-handler'
 import { normalizeFx } from '../shared/fx.js'
 import type { Fx } from '../shared/fx.js'
+import { KuiDelayContext, markHost, useCascade } from './cascade.js'
 import { resolveNativeActivation, startsOnMount, useDirector } from './activation.js'
 import type { Director, Edge } from './activation.js'
 import { compileDeclaration } from './compile/index.js'
@@ -149,7 +150,8 @@ function host<Ref, Props extends KuiDeclarationProps>(
     const declaration = useDeclaration(fx, dataKui, motion)
     const spec = useMemo(() => resolveNativeActivation(declaration?.parsed.activation), [declaration])
     const mountedPresent = useRef(present).current // absent at mount: nothing plays until it enters
-    const own = usePlayhead(motion ? undefined : declaration, !motion && mountedPresent && startsOnMount(spec))
+    const { delay, children } = useCascade(declaration, (rest as { children?: ReactNode }).children)
+    const own = usePlayhead(motion ? undefined : declaration, !motion && mountedPresent && startsOnMount(spec), delay)
     const playhead = motion ?? own
     const director = useDirector(declaration, spec, playhead)
     const gone = usePresence(present, onExited, playhead, director)
@@ -158,14 +160,16 @@ function host<Ref, Props extends KuiDeclarationProps>(
       <KuiDeclarationContext.Provider value={declaration?.parsed}>
         <KuiCompiledContext.Provider value={declaration?.compiled}>
           <KuiPlayheadContext.Provider value={playhead}>
-            {gone ? null : render({ ...rest, style } as Omit<Props, keyof KuiDeclarationProps>, ref, director.edge)}
+            <KuiDelayContext.Provider value={undefined}>
+              {gone ? null : render({ ...rest, children, style } as Omit<Props, keyof KuiDeclarationProps>, ref, director.edge)}
+            </KuiDelayContext.Provider>
           </KuiPlayheadContext.Provider>
         </KuiCompiledContext.Provider>
       </KuiDeclarationContext.Provider>
     )
   })
   Component.displayName = name
-  return Component
+  return markHost(Component)
 }
 
 const KuiView = host<ViewRef, KuiProps>('Kui', (props, ref) => (
