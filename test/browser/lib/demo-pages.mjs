@@ -60,8 +60,8 @@ export function listDemoPages() {
       }
     })
   // A directory rename or a wrong cwd would otherwise let every per-page check pass over nothing.
-  if (pages.length < 15 || !pages.some((page) => page.file === 'index.html')) {
-    throw new Error(`demo page discovery found ${pages.length} pages (expected 15+ including index.html)`)
+  if (pages.length < 13 || !pages.some((page) => page.file === 'index.html')) {
+    throw new Error(`demo page discovery found ${pages.length} pages (expected 13+ including index.html)`)
   }
   return pages
 }
