@@ -20,11 +20,13 @@ at its top and the owner amendments at its bottom win over the plan body.
 | 1 | feat(native): package subpath, peers and Expo SDK 58 example shell | 310c9ca | cloud `npm run ci` green (8203 tests, 100%, 1549/1549 browser); GH `ci` green |
 | 2 | ci(native): jest-expo contract suite and packed Metro export job | bb8beaa | cloud `npm run ci` + `ci:native` green; GH `ci` + `native` green |
 | 3a | feat(shared): direct object path for normalizeFx | 58f707f | cloud `npm run ci` green; GH `ci` + `native` green |
-| 3b | feat(native): Kui, Kui.Text and Kui.Provider hosts | (this commit) | cloud `npm run ci` green (8259, 100%, 1549/1549); `ci:native` green (15 jest, 100%, iOS+Android export) |
+| 3b | feat(native): Kui, Kui.Text and Kui.Provider hosts | 80dc37b | cloud `npm run ci` + `ci:native` green; GH `ci` + `native` green |
+| 4a | feat(native): resolve and sequence declarations through shared | (this commit) | cloud `npm run ci` green (8259, 100%, 1549/1549); `ci:native` green (30 jest, 100%) |
 
 ## Next
 
-- Plan commit 4: compiler and composition. Read the resolved `ParsedValue` from
+- Plan commit 4b (patch ready at scratchpad/commit4b.patch if the session survives; otherwise
+  redo): compose/claims, capabilities, bind, Kui wiring. Plan commit 4: Read the resolved `ParsedValue` from
   `KuiDeclarationContext` (src/native/context.tsx), consume shared schemas, timing, capabilities
   and channel claims (src/shared/timing, src/shared/composition, src/shared/motion descriptors);
   resolve before sequencing, bind targets afterwards. Check conflicts, disjoint writes,
