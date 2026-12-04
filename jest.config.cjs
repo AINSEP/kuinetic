@@ -12,6 +12,6 @@ module.exports = {
   testMatch: ['<rootDir>/test/native/**/*.test.{ts,tsx}'],
   setupFiles: ['<rootDir>/test/native/setup-worklets.ts', 'react-native-gesture-handler/jestSetup'],
   setupFilesAfterEnv: ['<rootDir>/test/native/setup.ts'],
-  collectCoverageFrom: ['src/native/**/*.{ts,tsx}', '!src/native/**/*.d.ts'],
+  collectCoverageFrom: ['src/native/**/*.{ts,tsx}', '!src/native/**/*.d.ts', '!src/native/path/vendor/**'],
   coverageThreshold: { global: { branches: 100, functions: 100, lines: 100, statements: 100 } },
 }

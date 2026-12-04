@@ -16,6 +16,7 @@
     "src/browser/boot.ts"
   ],
   "project": ["src/**/*.{ts,tsx}", "src/**/*.css", "scripts/**/*.mjs"],
+  "ignore": ["src/native/path/vendor/**"],
   "ignoreExportsUsedInFile": true,
   "ignoreDependencies": [
     // Consumed via CSS `@import`/`@plugin` in demo/tailwind-entry.css, invisible to knip's

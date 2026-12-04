@@ -19,7 +19,7 @@ import { execFileSync } from 'node:child_process'
 import { cpSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 
 const root = fileURLToPath(new URL('..', import.meta.url))
 const work = mkdtempSync(join(tmpdir(), 'kuinetic-native-'))
@@ -32,7 +32,14 @@ try {
     cwd: root,
     encoding: 'utf8',
   })
-  const tarball = join(work, JSON.parse(packOut)[0].filename)
+  const [packed] = JSON.parse(packOut)
+  const tarball = join(work, packed.filename)
+  const pathEmit = 'dist/native/native/path'
+  const packedPaths = new Set(packed.files.map((file) => file.path))
+  for (const file of ['svg-path-properties.js', 'svg-path-properties.d.ts', 'LICENSE.svg-path-properties', 'README.md']) {
+    const path = `${pathEmit}/vendor/${file}`
+    if (!packedPaths.has(path)) throw new Error(`native vendor file missing from the tarball: ${path}`)
+  }
 
   const app = join(work, 'app')
   cpSync(join(root, 'examples/native'), app, {
@@ -45,6 +52,8 @@ try {
   writeFileSync(pkgPath, `${JSON.stringify(pkg, null, 2)}\n`)
 
   run('npm', ['install', '--no-audit', '--no-fund'], app)
+  // B06's adapter is private and does not enter the Expo bundle until path travel is wired.
+  await import(pathToFileURL(join(app, 'node_modules/kuinetic', pathEmit, 'geometry.js')).href)
   run('npx', ['tsc', '--noEmit'], app)
 
   for (const platform of ['ios', 'android']) {

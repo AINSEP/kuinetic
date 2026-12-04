@@ -43,10 +43,11 @@ at its top and the owner amendments at its bottom win over the plan body.
 | B04 | Visible cadence, busy-tick handling and automatic playback holds | (pending) | GitHub CI pending |
 | B05 | Tween channels, waypoints, per-group easing, tap toggle and Tween example | (pending) | GitHub CI pending |
 | B04-fix | Start and replay cadence at positive zero when there is no cascade delay | (pending) | GitHub CI pending |
+| B06 | Bounded arc-length tables and private SVG geometry dependency | (pending) | GitHub CI pending |
 
 ## Next
 
-- B06 (plan commit 14) adds arc-length tables and the private SVG geometry dependency.
+- B07 (plan commit 15) adds native path travel, the SVG guide and the Path example.
 - Next independent review: after B09 (covering plan rows 10–17).
 - Cascade notes (commit 10): group = direct Kui/Kui.Text/Kui.Pressable children with a
   declaration and no `motion`, ranked in render order (src/native/cascade.tsx); nested groups
@@ -73,6 +74,8 @@ at its top and the owner amendments at its bottom win over the plan body.
   4.8.0, which needs Worklets 0.14 (ERESOLVE). Confirm the RNGH pin against a real build.
 
 ## Device verification pending
+
+- B06: In B07, verify UI-thread path painting and SVG guide alignment on iOS and Android.
 
 - B05: Verify projected depth and native transform ordering on iOS and Android. Verify SVG filter
   ordering with the SVG delivery in B35.

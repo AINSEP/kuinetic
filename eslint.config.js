@@ -158,7 +158,7 @@ export default tseslint.config(
     // inlined livereload snippet, and every `page.evaluate`/`page.$eval` callback in the
     // Playwright-driven scripts — those callbacks are serialised and run inside the browser page,
     // not Node, even though they live in the same file).
-    files: ['scripts/**/*.mjs'],
+    files: ['scripts/**/*.mjs', 'eslint.config.js', 'jest.config.cjs'],
     languageOptions: {
       globals: { ...globals.node, ...globals.browser },
       parserOptions: { projectService: false, project: false },
@@ -178,6 +178,6 @@ export default tseslint.config(
     // otherwise pull it in as TS-project-checked source; it's plain-Node Playwright suites on the
     // same footing as `scripts/`, just not in scope for this pass. Keep it ignored rather than
     // silently mis-parsed.
-    ignores: ['node_modules', 'dist', 'test/browser/**', 'examples/**'],
+    ignores: ['node_modules', 'dist', 'test/browser/**', 'examples/**', 'src/native/path/vendor/**'],
   },
 )
