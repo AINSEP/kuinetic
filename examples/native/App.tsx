@@ -1,8 +1,8 @@
 import { useEffect } from 'react'
 import { StatusBar } from 'expo-status-bar'
 import { StyleSheet, Text } from 'react-native'
-// The public path, as an app installed from npm would write it. Static content for now: the
-// playhead runs (`useKui`), and styles follow in a later commit.
+// The public path, as an app installed from npm would write it. `fade-up` fades the screen in
+// while it rises 24px, painted by the host's animated style.
 import { Kui, useKui } from 'kuinetic/native'
 
 export default function App() {

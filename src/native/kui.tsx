@@ -15,6 +15,8 @@ import { useDevice } from './device.js'
 import { consoleReporter, diagnose } from './diagnostics.js'
 import type { Reporter } from './diagnostics.js'
 import { usePlayhead } from './playhead/index.js'
+import { useHostStyle } from './style.js'
+import type { StyleLike } from './style.js'
 import type { KuiController } from './playhead/index.js'
 
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable)
@@ -151,11 +153,12 @@ function host<Ref, Props extends KuiDeclarationProps>(
     const playhead = motion ?? own
     const director = useDirector(declaration, spec, playhead)
     const gone = usePresence(present, onExited, playhead, director)
+    const style = useHostStyle(declaration?.compiled, (rest as { style?: StyleLike }).style, playhead)
     return (
       <KuiDeclarationContext.Provider value={declaration?.parsed}>
         <KuiCompiledContext.Provider value={declaration?.compiled}>
           <KuiPlayheadContext.Provider value={playhead}>
-            {gone ? null : render(rest as Omit<Props, keyof KuiDeclarationProps>, ref, director.edge)}
+            {gone ? null : render({ ...rest, style } as Omit<Props, keyof KuiDeclarationProps>, ref, director.edge)}
           </KuiPlayheadContext.Provider>
         </KuiCompiledContext.Provider>
       </KuiDeclarationContext.Provider>

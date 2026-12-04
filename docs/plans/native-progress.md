@@ -29,12 +29,13 @@ at its top and the owner amendments at its bottom win over the plan body.
 | 6 | feat(native): Kui.Pressable, press/focus activation and presence | e4c5df0 | cloud `npm run ci` + `ci:native` green (91 jest) |
 | 7a | refactor(shared): move the reduced-motion policy fold into shared | d38ad58 | cloud `npm run ci` + `ci:native` green (91 jest) |
 | 7b | feat(native): reduced motion and app lifecycle | 696ea1e | cloud `npm run ci` green (8259, 100%, 1549/1549); `ci:native` green (106 jest, 100%, iOS+Android). ~550 lines (half one test file), slightly over budget |
-| 8a | feat(native): convert shared tracks to native style tracks | (this commit) | cloud `npm run ci` green (8259, 100%, 1549/1549); `ci:native` green (121 jest, 100%) |
+| 8a | feat(native): convert shared tracks to native style tracks | 0f79302 | cloud `npm run ci` + `ci:native` green (121 jest) |
+| 8b | feat(native): paint style tracks from the playhead on every host | (this commit) | cloud `npm run ci` green (8259, 100%, 1549/1549); `ci:native` green (135 jest, 100%, iOS+Android) |
 
 ## Next
 
-- Plan commit 8b/8c (patches in scratchpad if the session survives; else redo): animated-style
-  worklet + host wiring, then reduced-motion crossfade. Plan commit 8: basic track renderer. Map shared fade, slide, zoom, rotate, character and
+- Plan commit 8c (patch in scratchpad if the session survives; else redo): reduced-motion
+  crossfade visual. Plan commit 8: basic track renderer. Map shared fade, slide, zoom, rotate, character and
   static tracks (src/shared/motion/* TrackDescriptor stops) to ordered native style channels
   (opacity, transform translate/scale/rotate) via `useAnimatedStyle` reading the playhead's
   `samples` (KuiPlayheadContext). Checks: base styles, pivots (transform-origin), omitted
