@@ -26,6 +26,16 @@ const deck = {
   grab: 'true', target: '', controls: 'none', next: '', prev: '', jump: '', pause: '', hover: 'pause',
   spin: '0s', autoplay: '0s', timer: 'false', lightbox: 'false', scope: '',
 }
+// Resolved at 93d8ec3 (src/shared/geometry/three-d/ring.ts RING_PRESET_DESCRIPTORS over the spatial-ring schema).
+const ring = {
+  ...deck, travel: '220', copies: '1', shape: 'ring', 'drag-axis': 'x', axis: 'y', rise: '32px', tilt: '12deg',
+  arc: '360deg', radius: '', gap: '24px', perspective: '1600px', facing: 'radial', plane: 'depth',
+}
+// 93d8ec3: src/shared/showcase/slides.ts SLIDESHOW_PRESET_DESCRIPTORS over the slideshow schema.
+const slideshow = {
+  target: '', scope: '', next: '', prev: '', jump: '', controls: 'auto', autoplay: '0s', hover: 'pause', transition: 'fade',
+  swipe: 'true', mute: '', media: 'none', duration: '500ms', 'enter-delay': '0ms', ease: 'ease',
+}
 const pin = { distance: '100vh', 'offset-top': 'var(--kui-pin-offset, 0px)', spacer: 'false' }
 const progress = { distance: '100vh', smooth: 'false', page: 'false', steps: '0', target: '', scope: '' }
 const scrub = { ...pin, frames: '1', src: '', target: '', scope: '' }
@@ -96,6 +106,10 @@ const defaultPins: CatalogPin[] = [
     ...deck, travel: '220', copies: '1', shape: 'ring', 'drag-axis': 'x', axis: 'y', rise: '32px', tilt: '12deg',
     arc: '360deg', radius: '', gap: '24px', perspective: '1600px', facing: 'radial', plane: 'depth',
   }],
+  ['carousel-3d-high', 'spatial-ring', { ...ring, tilt: '30deg', perspective: '1200px' }],
+  ['carousel-3d-low', 'spatial-ring', { ...ring, tilt: '-18deg', perspective: '1800px' }],
+  ['carousel-3d-inside', 'spatial-ring', { ...ring, tilt: '0deg', arc: '120deg', facing: 'camera', perspective: '900px' }],
+  ['carousel-orbit', 'spatial-ring', { ...ring, tilt: '0deg', facing: 'camera', plane: 'screen' }],
   ['count-compact', 'count', { ...count, to: '128400', format: 'compact' }],
   ['count-currency', 'count', { ...count, to: '4820', format: 'currency' }],
   ['count-down', 'count', { ...count, from: '100', to: '0' }],
@@ -146,6 +160,13 @@ const defaultPins: CatalogPin[] = [
   ['carousel-fade', 'slideshow', {
     target: '', scope: '', next: '', prev: '', jump: '', controls: 'auto', autoplay: '0s', hover: 'pause', transition: 'fade',
     swipe: 'true', mute: '', media: 'none', duration: '500ms', 'enter-delay': '0ms', ease: 'ease',
+  }],
+  ['carousel-slide', 'slideshow', { ...slideshow, transition: 'slide' }],
+  ['carousel-warp', 'slideshow', { ...slideshow, transition: 'warp', duration: '1200ms', ease: 'cubic-bezier(0.7, 0, 0.2, 1)' }],
+  ['video-hero-slideshow', 'slideshow', { ...slideshow, transition: 'fade', autoplay: '7s', controls: 'dots' }],
+  ['video-lightbox', 'lightbox', {
+    media: 'video', target: '', scope: '', scale: '0.965', duration: '280ms', ease: 'cubic-bezier(0.22, 1, 0.36, 1)',
+    loop: 'true', flight: 'false', open: '', aspect: '', caption: 'none', arrows: 'bottom-right', 'arrow-gap': '',
   }],
   ['slow-mo', 'slow-mo', { rate: '0.25', controls: 'button' }],
   ['youtube', 'youtube', { id: '', title: 'YouTube video' }],

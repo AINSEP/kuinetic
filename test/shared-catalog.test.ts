@@ -19,6 +19,7 @@ import * as notes from '../src/notes/index.js'
 import * as react from '../src/react/index.js'
 import { ADVANCED_TIER_CATALOG, DEFAULT_TIER_CATALOG, THREE_D_TIER_CATALOG } from '../src/shared/catalog/index.js'
 import { tweenBlocks, tweenKeyframesFor } from '../src/shared/tween/tracks.js'
+import { catalogBounds } from './fixtures/catalog-bounds.js'
 import { catalogDefaults } from './fixtures/catalog-defaults.js'
 import { compareTier, COMMON_PARAMETERS } from './support/catalog-parity.js'
 
@@ -79,7 +80,7 @@ describe('shared catalog — parity with the registered tiers', () => {
 
 describe('shared catalog — alias targets and resolved defaults', () => {
   it('covers the expected number of pinned registrations per tier', () => {
-    expect(Object.values(catalogDefaults).map((rows) => rows.length)).toEqual([91, 1, 27])
+    expect(Object.values(catalogDefaults).map((rows) => rows.length)).toEqual([99, 1, 27])
   })
 
   for (const tier of ['default', 'threeD', 'advanced'] as const) {
@@ -89,6 +90,33 @@ describe('shared catalog — alias targets and resolved defaults', () => {
       expect(Object.fromEntries(effect.params.map((param) => [param.name, param.default]))).toEqual(defaults)
     })
   }
+})
+
+describe('shared catalog — validation bounds', () => {
+  // Bounds as literals from the pre-change registries (fixtures/catalog-bounds.ts), not from the shared descriptors.
+  const BOUNDS = ['minimum', 'maximum', 'integer', 'finite'] as const
+  const registeredBounds = (registry: Registry) => {
+    const found: Record<string, Record<string, unknown>> = {}
+    for (const id of new Set(registry.names().map((name) => registry.resolve(name)!.preset.primitive))) {
+      for (const [key, spec] of Object.entries(registry.getPrimitive(id)!.parameters)) {
+        const bounds = Object.fromEntries(BOUNDS.filter((field) => spec[field] !== undefined).map((field) => [field, spec[field]]))
+        if (Object.keys(bounds).length > 0) found[`${id}.${key}`] = bounds
+      }
+    }
+    return found
+  }
+
+  for (const tier of ['default', 'threeD', 'advanced'] as const) {
+    it(`${tier}: every parameter bound matches the pinned literal, and nothing else is bounded`, () => {
+      expect(registeredBounds(tiers[tier].registry)).toEqual(catalogBounds[tier])
+    })
+  }
+
+  it('registers audio-source.smoothing with bounds 0..0.99', () => {
+    // Read off the live registry, against literals from 93d8ec3's web row, not off the fixture.
+    const smoothing = tiers.advanced.registry.getPrimitive('audio-source')!.parameters.smoothing!
+    expect(smoothing).toMatchObject({ default: '0.8', minimum: 0, maximum: 0.99 })
+  })
 })
 
 describe('shared catalog — keyframe tracks', () => {
