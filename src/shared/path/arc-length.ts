@@ -32,19 +32,22 @@ export function buildArcLengthTable(segments: readonly ArcSegment[]): ArcLengthT
   const drawable = segments.filter((segment) => segment.length !== 0)
   const extraSamples = MAX_SAMPLES - 2 * drawable.length
   const length = drawable.reduce((total, segment) => total + segment.length, 0)
-  if (extraSamples < 0 || !Number.isFinite(length) || length <= 0) return undefined
+  if (extraSamples < 0 || !Number.isFinite(length) || length <= 0 || drawable.some((segment) => segment.length < 0)) {
+    return undefined
+  }
 
   const samples: ArcSample[] = []
   let offset = 0
   for (const segment of drawable) {
-    if (segment.length < 0) return undefined
     const budget = Math.floor((segment.length / length) * extraSamples)
     const intervals = Math.min(Math.max(1, Math.ceil(segment.length / SAMPLE_SPACING)), budget + 1)
     for (let index = 0; index <= intervals; index++) {
-      const distance = (index / intervals) * segment.length
-      const { x, y, angle } = segment.sample(distance)
+      const distance = offset + (index / intervals) * segment.length
+      // Match the stored distance after cumulative rounding, while preserving the endpoint.
+      const localDistance = index === intervals ? segment.length : Math.min(segment.length, distance - offset)
+      const { x, y, angle } = segment.sample(localDistance)
       if (![x, y, angle].every(Number.isFinite)) return undefined
-      samples.push({ distance: offset + distance, x, y, angle })
+      samples.push({ distance, x, y, angle })
     }
     offset += segment.length
   }

@@ -38,6 +38,22 @@ describe('arc-length table', () => {
     expect(sampleArcLength(table, 0)).toEqual({ x: 0, y: 0, angle: 0 })
   })
 
+  it('keeps interpolation aligned to the cumulative distance on a returning segment', () => {
+    const table = buildArcLengthTable([{
+      length: 10, sample: (distance) => ({ x: 0, y: distance, angle: 90 }),
+    }, {
+      length: 10, sample: (distance) => ({ x: 0, y: 10 - distance, angle: -90 }),
+    }])!
+    expect(sampleArcLength(table, 0.75)).toEqual({ x: 0, y: 5, angle: -90 })
+  })
+
+  it('samples the true endpoint when a large cumulative distance rounds up', () => {
+    const table = buildArcLengthTable([{ ...line, length: 2 ** 53 }, {
+      length: 3, sample: (distance) => ({ x: 0, y: distance, angle: 90 }),
+    }])!
+    expect(sampleArcLength(table, 1)).toEqual({ x: 0, y: 3, angle: 90 })
+  })
+
   it('reserves two endpoints per segment within the sample cap', () => {
     expect(buildArcLengthTable(Array(512).fill(line))?.samples).toHaveLength(1024)
     expect(buildArcLengthTable(Array(513).fill(line))).toBeUndefined()

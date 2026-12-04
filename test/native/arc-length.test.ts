@@ -68,10 +68,10 @@ describe('native SVG path geometry', () => {
   it('compiles the sampler as a worklet with no geometry dependency in its closure', () => {
     const worklet = sampleArcLength as typeof sampleArcLength & {
       __workletHash: number
-      __closure: Record<string, unknown>
+      __closure?: readonly unknown[]
     }
     expect(typeof worklet.__workletHash).toBe('number')
-    const captures = Object.values(worklet.__closure)
+    const captures = worklet.__closure ?? []
     expect(captures.filter((value) => typeof value !== 'function' || !value.name.startsWith('cov_'))).toEqual([])
   })
 })

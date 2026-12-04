@@ -45,10 +45,11 @@ at its top and the owner amendments at its bottom win over the plan body.
 | B04-fix | Start and replay cadence at positive zero when there is no cascade delay | (pending) | GitHub CI pending |
 | B06 | Bounded arc-length tables and private SVG geometry dependency | (pending) | GitHub CI pending |
 | B07 | Path travel, fitted SVG guide and Path example | (pending) | GitHub CI pending |
+| B06-fix | Align arc-length interpolation with cumulative distances and accept omitted empty Worklets closures | (pending) | GitHub CI pending |
 
 ## Next
 
-- B08 (plan commit 16) adds pan, bounds and detents.
+- B08 (plan commit 16) is next after B06-fix clears CI. It adds pan, bounds and detents.
 - Next independent review: after B09 (covering plan rows 10–17).
 - Cascade notes (commit 10): group = direct Kui/Kui.Text/Kui.Pressable children with a
   declaration and no `motion`, ranked in render order (src/native/cascade.tsx); nested groups
@@ -76,6 +77,8 @@ at its top and the owner amendments at its bottom win over the plan body.
 
 ## Device verification pending
 
+- B06-fix: In the Path example on iOS and Android, seek and reverse a closed route to verify
+  UI-thread position and tangent through the return leg.
 - B07: Verify SVG guide alignment after layout and resize, anchor pivots, and path transform
   ordering with ordinary transforms on iOS and Android.
 - B06: In B07, verify UI-thread path painting and SVG guide alignment on iOS and Android.

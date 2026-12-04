@@ -109,6 +109,15 @@ it('faces against travel for rotate:reverse, including a descending range', () =
   expectOffset(view, 52.5, -10, '180deg')
 })
 
+it('paints the midpoint and tangent of a closepath through the controller', () => {
+  const view = mount('motion-path 1000ms linear path:"M0 0 L0 0 V10 Z" anchor:center rotate:auto')
+  view.layout()
+  view.seek(0.75)
+  expect(getAnimatedStyle(view.mover()).transform).toEqual([
+    { translateX: -10 }, { translateY: -5 }, { rotate: '-90deg' },
+  ])
+})
+
 it.each([
   [undefined, 40, -10], ['bottom right', 20, -10], ['5px 75%', 40, -20], [[5, '75%', 0], 40, -20],
 ] as const)('preserves the path anchor with authored transformOrigin %j', (origin, x, y) => {
