@@ -2,10 +2,11 @@
  * `kuinetic/native`: the React Native entry.
  *
  * `Kui` hosts a declaration (`fx` / `data-kui`: a string, one step object or an array of steps);
- * `Kui.Text` is its text twin and `Kui.Provider` the app root. Compile and playback land in later
- * commits, so a host resolves and validates its declaration but does not animate yet.
+ * `Kui.Text` is its text twin and `Kui.Provider` the app root. A host plays its declaration on one playhead; `useKui(fx)` returns a controller
+ * (play, pause, seek, reverse, ...) to attach with `motion`. Styles follow in a later commit.
  */
 export type { EffectName, Fx, FxStep } from '../shared/fx.js'
-export { Kui } from './kui.js'
+export { Kui, useKui } from './kui.js'
+export type { KuiController, PlayheadState, StepSample } from './playhead/index.js'
 export type { KuiDeclarationProps, KuiProps, KuiProviderProps, KuiTextProps } from './kui.js'
 export type { Reporter } from './diagnostics.js'

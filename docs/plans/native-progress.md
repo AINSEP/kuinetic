@@ -24,17 +24,17 @@ at its top and the owner amendments at its bottom win over the plan body.
 | 4a | feat(native): resolve and sequence declarations through shared | 0c8308c | cloud `npm run ci` + `ci:native` green (30 jest); GH `native` green |
 | 4b | feat(native): channel composition, native capabilities and host wiring | da3eb5a | cloud `npm run ci` + `ci:native` green (46 jest) |
 | 5a | feat(native): worklet sampler for compiled declarations | 5026f62 | cloud `npm run ci` + `ci:native` green (56 jest) |
-| 5b | feat(native): UI-thread playhead with transport controls | (this commit) | cloud `npm run ci` green (8259, 100%, 1549/1549); `ci:native` green (71 jest, 100%) |
+| 5b | feat(native): UI-thread playhead with transport controls | 3bbba29 | cloud `npm run ci` + `ci:native` green (71 jest) |
+| 5c | feat(native): useKui controller and motion prop | (this commit) | cloud `npm run ci` green (8259, 100%, 1549/1549); `ci:native` green (75 jest, 100%, iOS+Android) |
 
 ## Next
 
-- Plan commit 5c: `useKui` + `motion` prop + exports + example. Plan commit 5: playhead and `useKui`. Read the plain-data `CompiledDeclaration` from
-  `KuiCompiledContext` (src/native/context.tsx; built by src/native/compile). One Reanimated
-  UI-thread playhead per controlled declaration (no CSS-animation routing — commit 9 is cut).
-  Controls: play, pause, restart, cancel, reverse, rate, finite `seek(0..1)`, progress/state,
-  completion, detach; unbounded runs get playback controls and undefined normalized seek. Use
-  shared `sampleElapsed`/`gapRemap` for repeat gaps and yoyo. Checks: signed offsets, gaps,
-  reverse, yoyo, interrupted playback.
+- Plan commit 6: press, focus and presence. `Kui.Pressable`, activation aliases (shared
+  src/shared/activation.ts), pair edges, controlled exit retention from the declaration (`present`
+  prop). Checks: release, cancel, accessibility activation, re-entry. Playhead per host is in
+  `KuiPlayheadContext` (src/native/playhead); hosts without `motion` autoplay on mount today —
+  activation (`on:`) must gate that autoplay instead.
+- After plan commit 8: spawn an independent reviewer over commits 1–8 (see "How to work").
 
 ## How to verify (cloud)
 
@@ -57,11 +57,23 @@ at its top and the owner amendments at its bottom win over the plan body.
 
 ## Device verification pending
 
+- Commit 5: the real UI-thread frame loop (useFrameCallback timing, scheduleOnUI/scheduleOnRN
+  hops), worklet capture of the plain-data plan, the `'worklet'` directive on shared
+  `sampleElapsed`/`playbackSpanMs` under the Babel plugin, frame-callback stop/start on
+  pause/finish/unmount. Jest stubs useFrameCallback and calls the frame directly.
+
 - Commit 1: example shell only exported via Metro; not run on a simulator or device.
 - Commit 2: RNGH ~3.3.0 pin against a real native build; a real pan gesture on iOS and Android
   (jest only runs RNGH's mocked gesture controller).
 
 ## Open issues / decisions for the owner
+
+- `useKui` starts idle at 0 and needs `play()`; hosts without `motion` autoplay on mount (until
+  activation lands in commit 6/11). With `motion` set, the controller owns the declaration and
+  `fx`/`data-kui` on that host are ignored with a dev warning. Completion is an `onComplete`
+  listener (a playhead can finish many times), not a promise.
+- Native parses `steps(n[, start|end])`, `step-start`, `step-end` itself (shared has no evaluator);
+  `linear(...)`, `jump-none`, `jump-both`, `bounce` fall back through shared's warning.
 
 - Composition gaps vs web (commit 4b): native hands off channels with shared `startsAfter` like
   web `recordHandoff`, but does not emit web's "disjoint playback but share the keyframe input"

@@ -1,4 +1,5 @@
 import { createContext } from 'react'
+import type { KuiController } from './playhead/index.js'
 import type { ParsedValue } from '../shared/types.js'
 import type { CompiledDeclaration } from './compile/index.js'
 import { consoleReporter } from './diagnostics.js'
@@ -26,3 +27,6 @@ export interface KuiDeclaration {
   parsed: ParsedValue
   compiled: CompiledDeclaration
 }
+
+/** The playhead driving this host (its own, or the `motion` controller it was given), for the style layers. */
+export const KuiPlayheadContext = createContext<KuiController | undefined>(undefined)

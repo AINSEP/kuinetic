@@ -1,13 +1,16 @@
+import { useEffect } from 'react'
 import { StatusBar } from 'expo-status-bar'
 import { StyleSheet, Text } from 'react-native'
-// The public path, as an app installed from npm would write it. Static content for now: a `Kui`
-// resolves and validates its declaration, and playback arrives in a later commit.
-import { Kui } from 'kuinetic/native'
+// The public path, as an app installed from npm would write it. Static content for now: the
+// playhead runs (`useKui`), and styles follow in a later commit.
+import { Kui, useKui } from 'kuinetic/native'
 
 export default function App() {
+  const motion = useKui('fade-up 400ms')
+  useEffect(() => motion.play(), [motion])
   return (
     <Kui.Provider>
-      <Kui fx="fade-up 400ms" style={styles.container}>
+      <Kui motion={motion} style={styles.container}>
         <Text>kuinetic/native smoke screen</Text>
         <StatusBar style="auto" />
       </Kui>
