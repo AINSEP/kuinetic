@@ -1,14 +1,16 @@
 import { useCallback, useEffect, useMemo, useRef } from 'react'
 import { PAIR_SEPARATOR, resolveActivationSpec } from '../shared/activation.js'
 import type { ActivationSpec, ActivationTrigger } from '../shared/activation.js'
+import { REVEAL_ONCE } from '../shared/motion/entrances.js'
 import { applyToggleVerb, parseToggleActions } from '../shared/toggle-actions.js'
 import type { ToggleActions } from '../shared/toggle-actions.js'
 import type { InstanceControl } from '../shared/types.js'
 import type { KuiDeclaration } from './context.js'
 import type { KuiController } from './playhead/index.js'
 
-/** What a native host can deliver: Pressable's press, release (or cancel), accessibility activation, focus and blur. */
-export type Edge = 'pressIn' | 'pressOut' | 'press' | 'focus' | 'blur'
+type InputEdge = 'pressIn' | 'pressOut' | 'press' | 'focus' | 'blur'
+type VisibilityEdge = 'enter' | 'leave'
+export type Edge = InputEdge | VisibilityEdge
 
 /**
  * The shared (web) event names each native edge stands for, so shared's own vocabulary decides what
@@ -16,7 +18,7 @@ export type Edge = 'pressIn' | 'pressOut' | 'press' | 'focus' | 'blur'
  * React Native reports a cancelled press (finger slid away) as `onPressOut` without `onPress`, so
  * release and cancel are the same edge here.
  */
-const EDGE_EVENTS: Readonly<Record<Edge, readonly string[]>> = {
+const EDGE_EVENTS: Readonly<Record<InputEdge, readonly string[]>> = {
   pressIn: ['pointerdown', 'mousedown', 'touchstart'],
   pressOut: ['pointerup', 'mouseup', 'touchend', 'pointercancel', 'touchcancel'],
   press: ['click'],
@@ -34,9 +36,19 @@ export function resolveNativeActivation(on: string | undefined): ActivationSpec 
   return resolveActivationSpec(aliased.join(PAIR_SEPARATOR))
 }
 
+export function activationOf(declaration: KuiDeclaration | undefined): ActivationSpec | undefined {
+  const parsed = declaration?.parsed
+  const on = parsed?.activation ?? (parsed?.specs.some(({ name }) => name === REVEAL_ONCE.name) ? 'enter' : undefined)
+  return resolveNativeActivation(on)
+}
+
+export function observedActivation(spec: ActivationSpec | undefined): ActivationSpec | undefined {
+  if (spec?.start.kind === 'observed' || spec?.end?.kind === 'observed') return spec
+}
+
 /**
  * Whether the declaration plays on mount: with no `on:`, or `on:load`. Everything else waits for
- * its edge (`enter` for the visibility commit, `manual` for the controller).
+ * its edge (`manual` waits for the controller).
  */
 export function startsOnMount(spec: ActivationSpec | undefined): boolean {
   return spec === undefined || spec.start.kind === 'immediate'
@@ -63,8 +75,10 @@ export function instanceControl(playhead: KuiController, reverse: () => void): I
 const hasStarted = (playhead: KuiController) =>
   playhead.elapsed.value > 0 || ['running', 'paused'].includes(playhead.state.value)
 
-const hit = (trigger: ActivationTrigger | undefined, edge: Edge) =>
-  trigger?.kind === 'events' && trigger.types.some((type) => EDGE_EVENTS[edge].includes(type))
+function hit(trigger: ActivationTrigger | undefined, edge: Edge) {
+  if (edge === 'enter' || edge === 'leave') return trigger?.kind === 'observed' && trigger.when === edge
+  return trigger?.kind === 'events' && trigger.types.some((type) => EDGE_EVENTS[edge].includes(type))
+}
 
 export interface Director {
   /** Deliver a native edge: the start half plays, the end half of a pair reverses (or the `actions:` verbs run). */

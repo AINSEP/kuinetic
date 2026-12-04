@@ -1,13 +1,13 @@
 import { forwardRef, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import type { ComponentProps, ComponentRef, ForwardedRef, ForwardRefExoticComponent, ReactElement, ReactNode, RefAttributes } from 'react'
-import { Pressable } from 'react-native'
-import type { Text, View } from 'react-native'
+import { Pressable, View } from 'react-native'
+import type { ScrollView, Text, ViewProps } from 'react-native'
 import Animated from 'react-native-reanimated'
 import { GestureHandlerRootView } from 'react-native-gesture-handler'
 import { normalizeFx } from '../shared/fx.js'
 import type { Fx } from '../shared/fx.js'
 import { KuiDelayContext, markHost, useCascade } from './cascade.js'
-import { resolveNativeActivation, startsOnMount, useDirector } from './activation.js'
+import { activationOf, observedActivation, startsOnMount, useDirector } from './activation.js'
 import type { Director, Edge } from './activation.js'
 import { compileDeclaration } from './compile/index.js'
 import { KuiCompiledContext, KuiContext, KuiDeclarationContext, KuiPlayheadContext } from './context.js'
@@ -18,9 +18,13 @@ import type { Reporter } from './diagnostics.js'
 import { usePlayhead } from './playhead/index.js'
 import { bindRenderers } from './renderers.js'
 import type { HostKind, KuiParts } from './renderers.js'
+import { MeasuredScrollView } from './scroll/ScrollView.js'
+import type { ScrollRef } from './scroll/ScrollView.js'
 import { useHostStyle } from './style.js'
 import type { StyleLike } from './style.js'
 import type { KuiController } from './playhead/index.js'
+import { useMeasureRef, useVisibility, visibilityStyles } from './visibility.js'
+import type { Measurable } from './visibility.js'
 
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable)
 
@@ -50,6 +54,7 @@ export interface KuiDeclarationProps {
 export type KuiProps = ComponentProps<typeof Animated.View> & KuiDeclarationProps
 export type KuiPressableProps = ComponentProps<typeof Pressable> & KuiDeclarationProps
 export type KuiTextProps = ComponentProps<typeof Animated.Text> & KuiDeclarationProps
+export type KuiScrollViewProps = ComponentProps<typeof ScrollView> & KuiDeclarationProps
 export interface KuiProviderProps extends ComponentProps<typeof GestureHandlerRootView> {
   /** Receives every diagnostic. Defaults to `console.warn` with a `kuinetic:` prefix. */
   reporter?: Reporter
@@ -153,29 +158,62 @@ function usePresence(present: boolean, onExited: (() => void) | undefined, playh
   return gone
 }
 
-function host<Ref, Props extends KuiDeclarationProps>(
+const SCROLL_LAYOUT = { flexGrow: 1, flexShrink: 1 }
+
+type VisibilityOptions = Parameters<typeof useVisibility>[1]
+type HostLayout = { style?: StyleLike; onLayout?: ViewProps['onLayout']; scroll: boolean; gone: boolean }
+
+function useHostLayout<Ref extends Measurable>(
+  ref: ForwardedRef<Ref>, { style, onLayout, scroll, gone }: HostLayout, options: VisibilityOptions,
+) {
+  const observed = options.spec !== undefined
+  const layers = observed && typeof style !== 'function' ? visibilityStyles(style) : undefined
+  const box = useRef<ViewRef>(null)
+  // A Pressable style callback keeps its layout on the Pressable. It has no animated style renderer.
+  const measurePaint = observed && !layers
+  const paint = useMeasureRef(ref)
+  const dirty = useVisibility(measurePaint ? paint.node : box, { ...options, active: options.active && !gone })
+  if (layers) return {
+    box: { ref: box, style: scroll ? [SCROLL_LAYOUT, layers.outer] : layers.outer, onLayout: tap(dirty, onLayout) },
+    ref, style: layers.inner, props: { onLayout: undefined },
+  }
+  if (measurePaint) return { ref: paint.attach, style, props: { onLayout: tap(dirty, onLayout), collapsable: false } }
+  return { ref, style, props: {} }
+}
+
+function host<Ref extends Measurable, Props extends KuiDeclarationProps>(
   name: string,
   kind: HostKind,
   render: (props: Omit<Props, keyof KuiDeclarationProps>, ref: ForwardedRef<Ref>, edge: (edge: Edge) => void) => ReactElement,
 ) {
   const Component = forwardRef<Ref, Props>(({ fx, 'data-kui': dataKui, motion, parts, present = true, onExited, ...rest }, ref) => {
     const declaration = useDeclaration(fx, dataKui, motion)
-    const authoredStyle = (rest as { style?: StyleLike }).style
+    const { style: authoredStyle, onLayout } = rest as { style?: StyleLike; onLayout?: ViewProps['onLayout'] }
     const bound = useBoundDeclaration(declaration, kind, parts, typeof authoredStyle === 'function')
-    const spec = useMemo(() => resolveNativeActivation(declaration?.parsed.activation), [declaration])
+    const spec = useMemo(() => activationOf(declaration), [declaration])
     const mountedPresent = useRef(present).current // absent at mount: nothing plays until it enters
     const { delay, children } = useCascade(declaration, (rest as { children?: ReactNode }).children)
     const own = usePlayhead(motion ? undefined : declaration, !motion && mountedPresent && startsOnMount(spec), delay)
     const playhead = motion ?? own
     const director = useDirector(declaration, spec, playhead)
     const gone = usePresence(present, onExited, playhead, director)
-    const style = useHostStyle(bound, authoredStyle, playhead)
+    const layout = useHostLayout(ref, { style: authoredStyle, onLayout, scroll: kind === 'scroll', gone }, {
+      active: present, spec: observedActivation(spec), threshold: declaration?.parsed.threshold, edge: director.edge,
+    })
+    const style = useHostStyle(bound, layout.style, playhead)
+    const props = { ...rest, ...layout.props, children, style } as Omit<Props, keyof KuiDeclarationProps>
+    const node = render(props, layout.ref, director.edge)
+    const content = layout.box ? (
+      <View ref={layout.box.ref} style={layout.box.style} onLayout={layout.box.onLayout} collapsable={false} pointerEvents="box-none">
+        {node}
+      </View>
+    ) : node
     return (
       <KuiDeclarationContext.Provider value={declaration?.parsed}>
         <KuiCompiledContext.Provider value={bound}>
           <KuiPlayheadContext.Provider value={playhead}>
             <KuiDelayContext.Provider value={undefined}>
-              {gone ? null : render({ ...rest, children, style } as Omit<Props, keyof KuiDeclarationProps>, ref, director.edge)}
+              {gone ? null : content}
             </KuiDelayContext.Provider>
           </KuiPlayheadContext.Provider>
         </KuiCompiledContext.Provider>
@@ -192,6 +230,10 @@ const KuiView = host<ViewRef, KuiProps>('Kui', 'view', (props, ref) => (
 
 const KuiText = host<TextRef, KuiTextProps>('Kui.Text', 'text', (props, ref) => (
   <Animated.Text {...props} ref={ref} />
+))
+
+const KuiScrollView = host<ScrollRef, KuiScrollViewProps>('Kui.ScrollView', 'scroll', (props, ref) => (
+  <MeasuredScrollView {...props} ref={ref} />
 ))
 
 /** Calls the host's edge, then the app's own handler. */
@@ -233,8 +275,9 @@ function KuiProvider({ reporter, focused = true, style, ...rest }: Readonly<KuiP
 export const Kui: ForwardRefExoticComponent<KuiProps & RefAttributes<ViewRef>> & {
   Text: ForwardRefExoticComponent<KuiTextProps & RefAttributes<TextRef>>
   Pressable: ForwardRefExoticComponent<KuiPressableProps & RefAttributes<ViewRef>>
+  ScrollView: ForwardRefExoticComponent<KuiScrollViewProps & RefAttributes<ScrollRef>>
   Provider: typeof KuiProvider
-} = Object.assign(KuiView, { Text: KuiText, Pressable: KuiPressable, Provider: KuiProvider })
+} = Object.assign(KuiView, { Text: KuiText, Pressable: KuiPressable, ScrollView: KuiScrollView, Provider: KuiProvider })
 
 /**
  * Compiles `fx` (a string, one step object or an array of steps) and returns the controller to

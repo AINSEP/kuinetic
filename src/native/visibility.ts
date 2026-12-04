@@ -1,0 +1,206 @@
+import { useCallback, useContext, useLayoutEffect, useMemo, useRef } from 'react'
+import type { Ref, RefObject } from 'react'
+import { Dimensions, StyleSheet } from 'react-native'
+import type { LayoutRectangle, StyleProp, ViewStyle } from 'react-native'
+import { isOneShot } from '../shared/activation.js'
+import type { ActivationSpec } from '../shared/activation.js'
+import { decimalNumber } from '../shared/params.js'
+import { clamp01 } from '../shared/scroll/progress.js'
+import type { Director } from './activation.js'
+import { KuiContext, KuiScrollContext } from './context.js'
+
+export type Measurable = { measureInWindow(callback: (x: number, y: number, width: number, height: number) => void): void }
+
+export interface ScrollViewport {
+  node: RefObject<Measurable | null>
+  parent: ScrollViewport | null
+}
+
+/** Keep the measured node current and forward each native ref attachment. */
+export function useMeasureRef<T extends Measurable>(ref: Ref<T>) {
+  const node = useRef<T>(null)
+  const attach = useCallback((value: T | null) => {
+    node.current = value
+    if (typeof ref !== 'function') {
+      if (ref) ref.current = value
+      return
+    }
+    const cleanup = ref(value)
+    if (typeof cleanup === 'function') return () => {
+      node.current = null
+      cleanup()
+    }
+  }, [ref])
+  return { node, attach }
+}
+
+/** `50%` and `0.5` both mean half the host's area. */
+export function thresholdRatio(raw = '0%'): number {
+  const value = raw.trim()
+  const percent = value.endsWith('%')
+  return clamp01(Number(percent ? decimalNumber(value.slice(0, -1), -2) : decimalNumber(value)))
+}
+
+function intersection(a: LayoutRectangle, b: LayoutRectangle): LayoutRectangle {
+  const x = Math.max(a.x, b.x)
+  const y = Math.max(a.y, b.y)
+  return {
+    x, y,
+    width: Math.max(0, Math.min(a.x + a.width, b.x + b.width) - x),
+    height: Math.max(0, Math.min(a.y + a.height, b.y + b.height) - y),
+  }
+}
+
+function measure(node: Measurable, read: (box: LayoutRectangle) => void): void {
+  node.measureInWindow((x, y, width, height) => read({ x, y, width, height }))
+}
+
+interface Observation {
+  node: RefObject<Measurable | null>
+  viewport: ScrollViewport | null
+  read: (box: LayoutRectangle, clip: LayoutRectangle) => void
+  version: number
+}
+
+const observations = new Set<Observation>()
+const dirty = new Set<Observation>()
+let queued = false
+let windowSubscription: ReturnType<typeof Dimensions.addEventListener> | undefined
+
+function invalidate(observation: Observation): void {
+  dirty.add(observation)
+  if (queued) return
+  queued = true
+  globalThis.requestAnimationFrame(flush)
+}
+
+function invalidateWindow(): void {
+  for (const observation of observations) invalidate(observation)
+}
+
+/** Ancestor scrolling moves nested viewports too. Only the nearest viewport clips a host. */
+export function invalidateViewport(viewport: ScrollViewport): void {
+  for (const observation of observations) {
+    for (let ancestor = observation.viewport; ancestor; ancestor = ancestor.parent) {
+      if (ancestor !== viewport) continue
+      invalidate(observation)
+      break
+    }
+  }
+}
+
+function watch(observation: Observation): () => void {
+  observations.add(observation)
+  windowSubscription ??= Dimensions.addEventListener('change', invalidateWindow)
+  invalidate(observation)
+  return () => {
+    if (!observations.delete(observation)) return
+    dirty.delete(observation)
+    if (observations.size > 0) return
+    windowSubscription!.remove()
+    windowSubscription = undefined
+  }
+}
+
+function measureHost(observation: Observation): (clip: LayoutRectangle) => void {
+  const version = ++observation.version
+  const node = observation.node.current
+  const current = () => observations.has(observation) && observation.version === version && observation.node.current === node
+  return (clip) => {
+    if (!node || !current()) return
+    measure(node, (box) => {
+      if (current()) observation.read(box, clip)
+    })
+  }
+}
+
+/** Read each dirty host and each of its scroll viewports at most once per frame. */
+function flush(): void {
+  queued = false
+  const groups = new Map<ScrollViewport | null, ReturnType<typeof measureHost>[]>()
+  for (const observation of dirty) {
+    const key = observation.viewport
+    const group = groups.get(key) ?? []
+    group.push(measureHost(observation))
+    groups.set(key, group)
+  }
+  dirty.clear()
+  const { width, height } = Dimensions.get('window')
+  const screen = { x: 0, y: 0, width, height }
+  for (const [viewport, group] of groups) {
+    if (!viewport) {
+      group.forEach((read) => read(screen))
+      continue
+    }
+    const node = viewport.node.current
+    if (node) measure(node, (box) => {
+      if (viewport.node.current !== node) return
+      const clip = intersection(screen, box)
+      group.forEach((read) => read(clip))
+    })
+  }
+}
+
+interface VisibilityOptions {
+  active: boolean
+  spec: ActivationSpec | undefined
+  threshold: string | undefined
+  edge: Director['edge']
+}
+
+/** Keep the last edge while unfocused, and remeasure on refocus before delivering anything. */
+export function useVisibility(node: RefObject<Measurable | null>, { active, spec, threshold, edge }: VisibilityOptions) {
+  const { focused } = useContext(KuiContext)
+  const viewport = useContext(KuiScrollContext)
+  const watching = useRef<Observation>(undefined)
+  const delivery = useMemo(() => {
+    if (!spec) return undefined
+    return { inside: false, spent: false, once: isOneShot(spec) ? spec.names[0] : undefined, ratio: thresholdRatio(threshold) }
+  }, [spec, threshold, edge])
+
+  useLayoutEffect(() => {
+    if (!delivery || !active || !focused || delivery.spent) return
+    const observation: Observation = { node, viewport, version: 0, read }
+    const release = watch(observation)
+    watching.current = observation
+    function read(box: LayoutRectangle, clip: LayoutRectangle) {
+      const state = delivery!
+      const overlap = intersection(box, clip)
+      const area = overlap.width * overlap.height
+      const inside = area > 0 && area >= box.width * box.height * state.ratio
+      if (inside === state.inside) return
+      state.inside = inside
+      const crossed = inside ? 'enter' : 'leave'
+      if (state.once === crossed) {
+        state.spent = true
+        watching.current = undefined
+        release()
+      }
+      edge(crossed)
+    }
+    return () => {
+      watching.current = undefined
+      release()
+    }
+  }, [active, delivery, edge, focused, node, viewport])
+
+  return useCallback(() => {
+    if (watching.current) invalidate(watching.current)
+  }, [])
+}
+
+// Parent-facing layout belongs on the stable box. Content layout and paint stay on the host.
+const OUTER_STYLE = new Set([
+  'alignSelf', 'aspectRatio', 'display', 'position', 'width', 'height', 'minWidth', 'maxWidth', 'minHeight', 'maxHeight',
+  'top', 'right', 'bottom', 'left', 'start', 'end', 'flex', 'flexBasis', 'flexGrow', 'flexShrink', 'zIndex',
+])
+
+export function visibilityStyles(authored: StyleProp<object>) {
+  const outer: Record<string, unknown> = {}
+  const inner: Record<string, unknown> = { flexGrow: 1, flexShrink: 1 }
+  for (const [key, value] of Object.entries(StyleSheet.flatten(authored) ?? {})) {
+    const layer = OUTER_STYLE.has(key) || key.startsWith('margin') || key.startsWith('inset') ? outer : inner
+    layer[key] = value
+  }
+  return { outer: outer as ViewStyle, inner: inner as ViewStyle }
+}

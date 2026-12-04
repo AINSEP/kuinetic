@@ -3,12 +3,13 @@
  *
  * `Kui` hosts a declaration (`fx` / `data-kui`: a string, one step object or an array of steps);
  * `Kui.Text` is its text twin, `Kui.Pressable` a pressable one (press, release, focus and accessibility
- * activation drive `on:`) and `Kui.Provider` the app root. `present` retains a host while its exit plays. A host plays its declaration on one playhead; `useKui(fx)` returns a controller
+ * activation drive `on:`), `Kui.ScrollView` supplies a viewport and `Kui.Provider` the app root.
+ * `present` retains a host while its exit plays. A host plays its declaration on one playhead; `useKui(fx)` returns a controller
  * (play, pause, seek, reverse, ...) to attach with `motion`. Renderer families can use named `parts`.
  */
 export type { EffectName, Fx, FxStep } from '../shared/fx.js'
 export { Kui, useKui } from './kui.js'
 export type { KuiController, PlayheadState, StepSample } from './playhead/index.js'
-export type { KuiDeclarationProps, KuiPressableProps, KuiProps, KuiProviderProps, KuiTextProps } from './kui.js'
+export type { KuiDeclarationProps, KuiPressableProps, KuiProps, KuiProviderProps, KuiScrollViewProps, KuiTextProps } from './kui.js'
 export type { Reporter } from './diagnostics.js'
 export type { KuiParts } from './renderers.js'

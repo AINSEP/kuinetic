@@ -5,7 +5,7 @@ import type { ResolvedEffect } from './compile/resolve.js'
 import { styleTrackOf } from './compile/styles.js'
 import type { CompiledDeclaration, RendererName, StyleTrack } from './compile/types.js'
 
-export type HostKind = 'view' | 'text' | 'pressable'
+export type HostKind = 'view' | 'text' | 'pressable' | 'scroll'
 export type KuiParts = Readonly<Record<string, ReactNode>>
 
 interface Attachment {
@@ -24,7 +24,7 @@ interface Renderer extends Requirements {
 }
 
 const RENDERERS: Readonly<Record<RendererName, Renderer>> = {
-  style: { hosts: ['view', 'text', 'pressable'], parts: [], prepare: styleTrackOf },
+  style: { hosts: ['view', 'text', 'pressable', 'scroll'], parts: [], prepare: styleTrackOf },
 }
 
 const EMPTY_STYLE: StyleTrack = { channels: [] }

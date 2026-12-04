@@ -37,14 +37,12 @@ at its top and the owner amendments at its bottom win over the plan body.
 | 9 | (cut by the review overrides: no CSS-animation routing) | — | — |
 | 10 | feat(native): parent cascade staggers keyed Kui children | (this commit) | cloud `npm run ci` green (8259, 100%, 1549/1549); `ci:native` green (155 jest, 100%, iOS+Android) |
 | B01 | Renderer binding, parameter validation and Basics example | (pending) | GitHub CI pending |
+| B02 | Screen and nearest-scroll visibility, `Kui.ScrollView` and Visibility example | (pending) | GitHub CI pending |
 
 ## Next
 
-- B02 (plan commit 11): screen and nearest-scroll visibility. `Kui.ScrollView` and a batched measurement pass;
-  `on:enter` measures the stable outer box against the screen and the NEAREST library scroll
-  viewport (owner amendment); a 0% threshold needs positive overlap. Checks: initial entry,
-  zero-area hosts, nearest viewport, content resize, focus changes. Hosts with `on:enter` wait
-  today (src/native/activation.ts `startsOnMount`); deliver the edge through `useDirector`.
+- B03 (plan commit 12) adds `Kui.FlatList` row viewability and once-fired key retention.
+  Reuse B02's threshold conversion and activation director.
 - Next independent review: after B09 (covering plan rows 10–17).
 - Cascade notes (commit 10): group = direct Kui/Kui.Text/Kui.Pressable children with a
   declaration and no `motion`, ranked in render order (src/native/cascade.tsx); nested groups
@@ -72,6 +70,8 @@ at its top and the owner amendments at its bottom win over the plan body.
 
 ## Device verification pending
 
+- B02 covers Fabric window coordinates for stable boxes and scroll viewports on iOS and Android,
+  rotation, clipping in nested scrollers and measurement lag during scrolling.
 - B01: Native host binding, ref forwarding and Fabric wrapper behavior on iOS and Android.
 
 - Commit 10: Fabric child ordering and stagger timing under real UI-thread frames; `shorten`

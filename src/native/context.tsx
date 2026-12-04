@@ -4,8 +4,9 @@ import type { ParsedValue } from '../shared/types.js'
 import type { CompiledDeclaration } from './compile/index.js'
 import { consoleReporter } from './diagnostics.js'
 import type { Reporter } from './diagnostics.js'
+import type { ScrollViewport } from './visibility.js'
 
-/** App-wide native context. Later commits add viewport here; OS reduced motion and app state live in `device.ts`. */
+/** App-wide native context. OS reduced motion and app state live in `device.ts`. */
 export interface KuiContextValue {
   readonly reporter: Reporter
   /** Whether the screen the app is showing is focused; `false` pauses motion like a background app. */
@@ -14,6 +15,9 @@ export interface KuiContextValue {
 
 /** What `Kui` sees outside a `Kui.Provider`. */
 export const KuiContext = createContext<KuiContextValue>({ reporter: consoleReporter, focused: true })
+
+/** The nearest library scroll viewport, if any. */
+export const KuiScrollContext = createContext<ScrollViewport | null>(null)
 
 /**
  * The declaration a `Kui` resolved, for the layers below it (compile and playback land in later
