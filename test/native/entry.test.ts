@@ -6,6 +6,7 @@ describe('kuinetic/native source entry', () => {
     expect(Object.keys(entry).filter((key) => key !== 'default')).toEqual(['Kui', 'useKui'])
     expect(entry.Kui.displayName).toBe('Kui')
     expect(entry.Kui.Text.displayName).toBe('Kui.Text')
+    expect(entry.Kui.Pressable.displayName).toBe('Kui.Pressable')
     expect(typeof entry.Kui.Provider).toBe('function')
     expect(typeof entry.useKui).toBe('function')
   })

@@ -1,10 +1,13 @@
-import { forwardRef, useContext, useEffect, useMemo, useRef } from 'react'
+import { forwardRef, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import type { ComponentProps, ComponentRef, ForwardedRef, ForwardRefExoticComponent, ReactElement, RefAttributes } from 'react'
+import { Pressable } from 'react-native'
 import type { Text, View } from 'react-native'
 import Animated from 'react-native-reanimated'
 import { GestureHandlerRootView } from 'react-native-gesture-handler'
 import { normalizeFx } from '../shared/fx.js'
 import type { Fx } from '../shared/fx.js'
+import { resolveNativeActivation, startsOnMount, useDirector } from './activation.js'
+import type { Director, Edge } from './activation.js'
 import { compileDeclaration } from './compile/index.js'
 import { KuiCompiledContext, KuiContext, KuiDeclarationContext, KuiPlayheadContext } from './context.js'
 import type { KuiDeclaration } from './context.js'
@@ -12,6 +15,8 @@ import { consoleReporter, diagnose } from './diagnostics.js'
 import type { Reporter } from './diagnostics.js'
 import { usePlayhead } from './playhead/index.js'
 import type { KuiController } from './playhead/index.js'
+
+const AnimatedPressable = Animated.createAnimatedComponent(Pressable)
 
 type ViewRef = ComponentRef<typeof View>
 type TextRef = ComponentRef<typeof Text>
@@ -24,9 +29,18 @@ export interface KuiDeclarationProps {
   'data-kui'?: Fx
   /** A `useKui` controller. It owns the declaration and the playback; `fx` / `data-kui` beside it are ignored with a dev warning. */
   motion?: KuiController
+  /**
+   * Runtime state, not description. While `false` the host stays mounted and plays its exit (the
+   * entrance in reverse), then renders nothing and calls `onExited`. Turning it back `true`, even
+   * mid-exit, plays forward again from where it is.
+   */
+  present?: boolean
+  /** Called once an exit has finished and the host's content is gone. */
+  onExited?: () => void
 }
 
 export type KuiProps = ComponentProps<typeof Animated.View> & KuiDeclarationProps
+export type KuiPressableProps = ComponentProps<typeof Pressable> & KuiDeclarationProps
 export type KuiTextProps = ComponentProps<typeof Animated.Text> & KuiDeclarationProps
 export interface KuiProviderProps extends ComponentProps<typeof GestureHandlerRootView> {
   /** Receives every diagnostic. Defaults to `console.warn` with a `kuinetic:` prefix. */
@@ -89,18 +103,53 @@ function useDeclaration(
   return declaration
 }
 
+/** Retention for `present`: stays mounted while the exit plays, then `gone`; re-entry resumes forward. */
+function usePresence(present: boolean, onExited: (() => void) | undefined, playhead: KuiController, director: Director): boolean {
+  const [gone, setGone] = useState(false)
+  const exiting = useRef(false)
+  const last = useRef(present)
+  const exited = useRef(onExited)
+  exited.current = onExited
+  const leave = () => {
+    exiting.current = false
+    setGone(true)
+    exited.current?.()
+  }
+  useEffect(() => playhead.onComplete(() => {
+    if (exiting.current) leave()
+  }), [playhead])
+  useEffect(() => {
+    if (present === last.current) return
+    last.current = present
+    if (present) {
+      exiting.current = false
+      setGone(false)
+      director.forward()
+    } else if (playhead.declaration === undefined || playhead.elapsed.value <= 0) leave()
+    else {
+      exiting.current = true
+      director.backward()
+    }
+  }, [present])
+  return gone
+}
+
 function host<Ref, Props extends KuiDeclarationProps>(
   name: string,
-  render: (props: Omit<Props, keyof KuiDeclarationProps>, ref: ForwardedRef<Ref>) => ReactElement,
+  render: (props: Omit<Props, keyof KuiDeclarationProps>, ref: ForwardedRef<Ref>, edge: (edge: Edge) => void) => ReactElement,
 ) {
-  const Component = forwardRef<Ref, Props>(({ fx, 'data-kui': dataKui, motion, ...rest }, ref) => {
+  const Component = forwardRef<Ref, Props>(({ fx, 'data-kui': dataKui, motion, present = true, onExited, ...rest }, ref) => {
     const declaration = useDeclaration(fx, dataKui, motion)
-    const own = usePlayhead(motion ? undefined : declaration, !motion)
+    const spec = useMemo(() => resolveNativeActivation(declaration?.parsed.activation), [declaration])
+    const own = usePlayhead(motion ? undefined : declaration, !motion && startsOnMount(spec))
+    const playhead = motion ?? own
+    const director = useDirector(declaration, spec, playhead)
+    const gone = usePresence(present, onExited, playhead, director)
     return (
       <KuiDeclarationContext.Provider value={declaration?.parsed}>
         <KuiCompiledContext.Provider value={declaration?.compiled}>
-          <KuiPlayheadContext.Provider value={motion ?? own}>
-            {render(rest as Omit<Props, keyof KuiDeclarationProps>, ref)}
+          <KuiPlayheadContext.Provider value={playhead}>
+            {gone ? null : render(rest as Omit<Props, keyof KuiDeclarationProps>, ref, director.edge)}
           </KuiPlayheadContext.Provider>
         </KuiCompiledContext.Provider>
       </KuiDeclarationContext.Provider>
@@ -118,6 +167,35 @@ const KuiText = host<TextRef, KuiTextProps>('Kui.Text', (props, ref) => (
   <Animated.Text {...props} ref={ref} />
 ))
 
+/** Calls the host's edge, then the app's own handler. */
+function tap<E>(edge: () => void, user?: ((event: E) => void) | null) {
+  return (event: E) => {
+    edge()
+    user?.(event)
+  }
+}
+
+/** An `Animated` `Pressable` host: press, release or cancel, accessibility activation, focus and blur drive `on:`. */
+const KuiPressable = host<ViewRef, KuiPressableProps>('Kui.Pressable', (props, ref, edge) => {
+  const { onPressIn, onPressOut, onPress, onFocus, onBlur, onAccessibilityAction, accessibilityActions, ...rest } = props
+  return (
+    <AnimatedPressable
+      accessibilityActions={accessibilityActions?.some((a) => a.name === 'activate') ? accessibilityActions : [{ name: 'activate' }, ...(accessibilityActions ?? [])]}
+      {...rest}
+      ref={ref}
+      onPressIn={tap(() => edge('pressIn'), onPressIn)}
+      onPressOut={tap(() => edge('pressOut'), onPressOut)}
+      onPress={tap(() => edge('press'), onPress)}
+      onFocus={tap(() => edge('focus'), onFocus)}
+      onBlur={tap(() => edge('blur'), onBlur)}
+      onAccessibilityAction={(event) => {
+        if (event.nativeEvent.actionName === 'activate') edge('press')
+        onAccessibilityAction?.(event)
+      }}
+    />
+  )
+})
+
 /** Wraps an app in `GestureHandlerRootView` and provides the native context. */
 function KuiProvider({ reporter, style, ...rest }: Readonly<KuiProviderProps>) {
   const value = useMemo(() => ({ reporter: reporter ?? consoleReporter }), [reporter])
@@ -131,8 +209,9 @@ function KuiProvider({ reporter, style, ...rest }: Readonly<KuiProviderProps>) {
 /** A `Animated.View` that animates from `fx` (or `data-kui`). */
 export const Kui: ForwardRefExoticComponent<KuiProps & RefAttributes<ViewRef>> & {
   Text: ForwardRefExoticComponent<KuiTextProps & RefAttributes<TextRef>>
+  Pressable: ForwardRefExoticComponent<KuiPressableProps & RefAttributes<ViewRef>>
   Provider: typeof KuiProvider
-} = Object.assign(KuiView, { Text: KuiText, Provider: KuiProvider })
+} = Object.assign(KuiView, { Text: KuiText, Pressable: KuiPressable, Provider: KuiProvider })
 
 /**
  * Compiles `fx` (a string, one step object or an array of steps) and returns the controller to

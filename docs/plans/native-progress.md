@@ -25,15 +25,15 @@ at its top and the owner amendments at its bottom win over the plan body.
 | 4b | feat(native): channel composition, native capabilities and host wiring | da3eb5a | cloud `npm run ci` + `ci:native` green (46 jest) |
 | 5a | feat(native): worklet sampler for compiled declarations | 5026f62 | cloud `npm run ci` + `ci:native` green (56 jest) |
 | 5b | feat(native): UI-thread playhead with transport controls | 3bbba29 | cloud `npm run ci` + `ci:native` green (71 jest) |
-| 5c | feat(native): useKui controller and motion prop | (this commit) | cloud `npm run ci` green (8259, 100%, 1549/1549); `ci:native` green (75 jest, 100%, iOS+Android) |
+| 5c | feat(native): useKui controller and motion prop | 5f63d4d | cloud `npm run ci` + `ci:native` green (75 jest) |
+| 6 | feat(native): Kui.Pressable, press/focus activation and presence | (this commit) | cloud `npm run ci` green (8259, 100%, 1549/1549); `ci:native` green (91 jest, 100%, iOS+Android) |
 
 ## Next
 
-- Plan commit 6: press, focus and presence. `Kui.Pressable`, activation aliases (shared
-  src/shared/activation.ts), pair edges, controlled exit retention from the declaration (`present`
-  prop). Checks: release, cancel, accessibility activation, re-entry. Playhead per host is in
-  `KuiPlayheadContext` (src/native/playhead); hosts without `motion` autoplay on mount today —
-  activation (`on:`) must gate that autoplay instead.
+- Plan commit 7: reduced motion and app lifecycle. Subscribe to the OS reduced-motion preference
+  (AccessibilityInfo) and provider focus/app state (AppState) in `Kui.Provider`; resolve through
+  the shared reduced-motion policy and `rm:`. Checks: live changes, pending completion, loops,
+  resume, usable final states. Activation lives in src/native/activation.ts (`useDirector`).
 - After plan commit 8: spawn an independent reviewer over commits 1–8 (see "How to work").
 
 ## How to verify (cloud)
@@ -57,6 +57,11 @@ at its top and the owner amendments at its bottom win over the plan body.
 
 ## Device verification pending
 
+- Commit 6: real RN Pressable press/release/cancel sequencing; VoiceOver/TalkBack `activate`
+  delivery (possible double fire with onPress on iOS); TV/keyboard focus/blur;
+  `createAnimatedComponent(Pressable)` on both platforms; JS-thread reads of playhead shared values
+  in presence/instanceControl.
+
 - Commit 5: the real UI-thread frame loop (useFrameCallback timing, scheduleOnUI/scheduleOnRN
   hops), worklet capture of the plain-data plan, the `'worklet'` directive on shared
   `sampleElapsed`/`playbackSpanMs` under the Babel plugin, frame-callback stop/start on
@@ -67,6 +72,13 @@ at its top and the owner amendments at its bottom win over the plan body.
   (jest only runs RNGH's mocked gesture controller).
 
 ## Open issues / decisions for the owner
+
+- Native-only `on:` aliases (src/native/activation.ts): `press` = finger down (pointerdown),
+  `release` = finger up (pointerup; also cancel), `tap` = completed press (click). Web does not
+  know these names, so `on:press` would warn on web. Shared names (`click`, `focus`, `hover`...)
+  work on both.
+- `present={false}` exits by reversing the playhead (exit-phase / `-out` steps are not singled out
+  yet; revisit with styles in commit 8). Activation (`on:`) also drives `motion`-controlled hosts.
 
 - `useKui` starts idle at 0 and needs `play()`; hosts without `motion` autoplay on mount (until
   activation lands in commit 6/11). With `motion` set, the controller owns the declaration and

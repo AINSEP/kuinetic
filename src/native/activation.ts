@@ -1,0 +1,110 @@
+import { useCallback, useEffect, useMemo, useRef } from 'react'
+import { PAIR_SEPARATOR, resolveActivationSpec } from '../shared/activation.js'
+import type { ActivationSpec, ActivationTrigger } from '../shared/activation.js'
+import { applyToggleVerb, parseToggleActions } from '../shared/toggle-actions.js'
+import type { ToggleActions } from '../shared/toggle-actions.js'
+import type { InstanceControl } from '../shared/types.js'
+import type { KuiDeclaration } from './context.js'
+import type { KuiController } from './playhead/index.js'
+
+/** What a native host can deliver: Pressable's press, release (or cancel), accessibility activation, focus and blur. */
+export type Edge = 'pressIn' | 'pressOut' | 'press' | 'focus' | 'blur'
+
+/**
+ * The shared (web) event names each native edge stands for, so shared's own vocabulary decides what
+ * an authored `on:` means: `click` is a completed press, `hover` reaches focus through its `focusin`.
+ * React Native reports a cancelled press (finger slid away) as `onPressOut` without `onPress`, so
+ * release and cancel are the same edge here.
+ */
+const EDGE_EVENTS: Readonly<Record<Edge, readonly string[]>> = {
+  pressIn: ['pointerdown', 'mousedown', 'touchstart'],
+  pressOut: ['pointerup', 'mouseup', 'touchend', 'pointercancel', 'touchcancel'],
+  press: ['click'],
+  focus: ['focusin', 'focus'],
+  blur: ['focusout', 'blur'],
+}
+
+/** Native spellings that are not shared names: `press` is the finger going down, `release` coming up, `tap` a completed press. */
+const ALIASES: Readonly<Record<string, string>> = { press: 'pointerdown', release: 'pointerup', tap: 'click' }
+
+/** Resolves an authored `on:` through the aliases and then shared; `undefined` when there is none. */
+export function resolveNativeActivation(on: string | undefined): ActivationSpec | undefined {
+  if (on === undefined) return undefined
+  const aliased = on.split(PAIR_SEPARATOR).map((name) => (Object.hasOwn(ALIASES, name) ? ALIASES[name]! : name))
+  return resolveActivationSpec(aliased.join(PAIR_SEPARATOR))
+}
+
+/**
+ * Whether the declaration plays on mount: with no `on:`, or `on:load`. Everything else waits for
+ * its edge (`enter` for the visibility commit, `manual` for the controller).
+ */
+export function startsOnMount(spec: ActivationSpec | undefined): boolean {
+  return spec === undefined || spec.start.kind === 'immediate'
+}
+
+/** A shared `InstanceControl` over one playhead, so shared's toggle verbs drive it. */
+export function instanceControl(playhead: KuiController, reverse: () => void): InstanceControl {
+  return {
+    pause: () => playhead.pause(),
+    resume: () => playhead.play(),
+    reverse,
+    seek: (progress) => playhead.seek(progress),
+    rate: (speed) => playhead.rate(speed),
+    get progress() {
+      return playhead.progress.value ?? 0
+    },
+    get playState() {
+      return playhead.state.value
+    },
+  }
+}
+
+const hit = (trigger: ActivationTrigger | undefined, edge: Edge) =>
+  trigger?.kind === 'events' && trigger.types.some((type) => EDGE_EVENTS[edge].includes(type))
+
+export interface Director {
+  /** Deliver a native edge: the start half plays, the end half of a pair reverses (or the `actions:` verbs run). */
+  edge(edge: Edge): void
+  /** Start, or turn a reversing playhead around. */
+  forward(): void
+  /** Play back out to the start. A no-op until something has started. */
+  backward(): void
+}
+
+/** Drives one playhead from native edges, with shared's pair and toggle-verb semantics. */
+export function useDirector(declaration: KuiDeclaration | undefined, spec: ActivationSpec | undefined, playhead: KuiController): Director {
+  const actions = useMemo(
+    (): ToggleActions | undefined =>
+      declaration?.parsed.actions === undefined ? undefined : parseToggleActions(declaration.parsed.actions),
+    [declaration],
+  )
+  const run = useRef({ started: false, forward: true })
+  // A new playhead starts over; one that autoplays on mount has already started.
+  useEffect(() => {
+    run.current = { started: declaration !== undefined && startsOnMount(spec), forward: true }
+  }, [playhead, declaration, spec])
+
+  const forward = useCallback(() => {
+    if (!run.current.forward) playhead.reverse()
+    run.current = { started: true, forward: true }
+    playhead.play()
+  }, [playhead])
+  const backward = useCallback(() => {
+    if (!run.current.started || !run.current.forward) return
+    run.current.forward = false
+    playhead.reverse()
+    playhead.play()
+  }, [playhead])
+
+  const edge = useCallback((which: Edge) => {
+    const target = {
+      started: run.current.started,
+      controls: [instanceControl(playhead, backward)],
+      activate: forward,
+      reverse: backward,
+    }
+    if (hit(spec?.start, which)) applyToggleVerb(actions?.enter ?? 'play', target)
+    else if (hit(spec?.end, which)) applyToggleVerb(actions?.leave ?? 'reverse', target)
+  }, [spec, actions, playhead, forward, backward])
+  return useMemo(() => ({ edge, forward, backward }), [edge, forward, backward])
+}
