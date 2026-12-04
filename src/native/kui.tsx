@@ -31,6 +31,7 @@ import { ViewableFlatList, useRowVisibility } from './scroll/FlatList.js'
 import type { ViewableFlatListProps } from './scroll/FlatList.js'
 import { MeasuredScrollView } from './scroll/ScrollView.js'
 import type { ScrollRef } from './scroll/ScrollView.js'
+import { flipCardBinding, flipCardChildren } from './spatial/index.js'
 import { useHostStyle } from './style.js'
 import type { StyleLike } from './style.js'
 import type { KuiController } from './playhead/index.js'
@@ -266,11 +267,13 @@ function host<Ref, Props extends KuiDeclarationProps>(
       style?: StyleLike; onLayout?: ViewProps['onLayout']; disabled?: boolean | null
     }
     const bound = useBoundDeclaration(declaration, kind, parts, authoredStyle)
+    const flip = flipCardBinding(bound)
     const { period, onscreen, onVisibility, finite } = useHostCadence(declaration, bound)
     const toggle = pressableToggle(kind, bound)
+    const hasFlip = Boolean(flip)
     const { spec, threshold } = useMemo(() => ({
-      spec: activationOf(declaration, toggle), threshold: declaration?.parsed.threshold,
-    }), [declaration, toggle])
+      spec: activationOf(declaration, toggle, hasFlip ? 'manual' : undefined), threshold: declaration?.parsed.threshold,
+    }), [declaration, toggle, hasFlip])
     const mountedPresent = useRef(present).current // absent at mount: nothing plays until it enters
     const { delay, children } = useCascade(declaration, (rest as { children?: ReactNode }).children)
     const own = usePlayhead(motion ? undefined : declaration, mountedPresent && mountPlayback(spec), delay, motion ? undefined : bound)
@@ -286,7 +289,9 @@ function host<Ref, Props extends KuiDeclarationProps>(
     })
     useCadence({ active, period, onscreen, finite, playhead, director })
     const style = useHostStyle(bound, layout.style, playhead, { paths: travel.paths, pan })
-    const props = { ...rest, ...layout.props, children, style } as Omit<Props, keyof KuiDeclarationProps>
+    const props = { ...rest, ...layout.props, style,
+      ...flipCardChildren(flip, { parts, playhead, director, active, children }),
+    } as Omit<Props, keyof KuiDeclarationProps>
     const node = render(props, layout.ref, director.edge, { inputs, active })
     const content = useHostContent(gestureHost, node, layout, {
       ...gestures, active: active && !disabled, inputs, testID: (rest as ViewProps).testID,

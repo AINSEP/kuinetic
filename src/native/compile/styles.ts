@@ -75,7 +75,7 @@ function words(text: string): string[] {
 }
 
 /** A parameter's text: authored, then the preset's, then the track's own fallback; else the merged value. */
-function paramText(value: Extract<TrackValue, { param: string }>, effect: ResolvedEffect): string | undefined {
+export function paramText(value: Extract<TrackValue, { param: string }>, effect: ResolvedEffect): string | undefined {
   if (value.fallback === undefined) return effect.params[value.param]
   return effect.spec.params[value.param] ?? effect.preset?.params?.[value.param] ?? value.fallback
 }

@@ -55,7 +55,10 @@ export interface KuiController {
 
 const INTERNAL = Symbol('nativePlayhead')
 type NativeController = KuiController & {
-  [INTERNAL]: { restore(): void; state(): PlayheadState; attach(mask: string): () => void }
+  [INTERNAL]: {
+    restore(): void; state(): PlayheadState; attach(mask: string): () => void
+    forward(): boolean; direction: SharedValue<number>
+  }
 }
 
 /** Keep one transport for all attached hosts, including steps only some of them can paint. */
@@ -76,6 +79,14 @@ export function cadenceState(playhead: KuiController): PlayheadState {
   return (playhead as NativeController)[INTERNAL].state()
 }
 
+export function playbackForward(playhead: KuiController): boolean {
+  return (playhead as NativeController)[INTERNAL].forward()
+}
+
+export function playbackDirection(playhead: KuiController): SharedValue<number> {
+  return (playhead as NativeController)[INTERNAL].direction
+}
+
 function transportState(host: Host): PlayheadState {
   if (host.paused) return 'paused'
   if (host.live) return 'running'
@@ -87,7 +98,7 @@ function useHost(reporter: Reporter, compiled: CompiledDeclaration | undefined, 
   const { focused } = useContext(KuiContext)
   const device = useDevice()
   const host = useRef<Host>({
-    plan, runs: 0, listeners: new Set(), frame: undefined, reporter, held: false, live: false, paused: false, done: false, reduce: undefined, delayMs,
+    plan, runs: 0, listeners: new Set(), frame: undefined, reporter, held: false, live: false, paused: false, done: false, forward: true, reduce: undefined, delayMs,
   }).current
   host.plan = plan
   host.reporter = reporter
@@ -208,9 +219,10 @@ export function usePlayhead(declaration: KuiDeclaration | undefined, autoplay: b
   const controller = useMemo(
     (): NativeController => ({
       ...transport(core), ...tuning(core), elapsed, progress, state, samples, declaration,
-      [INTERNAL]: { restore: () => settleRun(core, true, false), state: () => transportState(host), attach },
+      [INTERNAL]: { restore: () => settleRun(core, true, false), state: () => transportState(host), attach,
+        forward: () => host.forward, direction },
     }),
-    [core, elapsed, progress, state, samples, declaration, host, attach],
+    [core, elapsed, progress, state, samples, declaration, host, attach, direction],
   )
 
   useEffect(() => {
