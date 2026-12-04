@@ -7,6 +7,8 @@ import { SCROLL_PROGRESS_RING_TRACK } from '../../shared/scroll/tracks.js'
 import { resolveRepeatGap } from '../../shared/timing/playback.js'
 import { CSS_TIMING_PARAMETERS } from '../../shared/timing/parameters.js'
 import { cascadeTime, timeMs } from '../../shared/timing/sequence.js'
+import { readTween } from '../../shared/tween/model.js'
+import type { TweenDirection, TweenRead } from '../../shared/tween/model.js'
 import type { EffectSpec, ParameterSchema, Timeline } from '../../shared/types.js'
 
 /** One spec, resolved against the shared catalogs and ready to sequence. */
@@ -17,6 +19,7 @@ export interface ResolvedEffect {
   tracks: TrackDescriptor[]
   /** Whether the effect plays a keyframe track (the web's `css-keyframes` renderer, natively a playhead track). */
   keyframed: boolean
+  tween?: TweenRead & { direction: TweenDirection }
   params: Record<string, string>
   /** The readable duration/delay the cascade lands on: authored key, preset override, schema default. */
   cascadeDuration: string | undefined
@@ -78,8 +81,8 @@ function schemaOf(primitive: PrimitiveDescriptor, keyframed: boolean): Parameter
 type Found = NonNullable<ReturnType<typeof find>>
 
 /** Sanitised repeat, repeat gap and yoyo, through shared's playback rules. */
-function playbackOf(spec: EffectSpec, found: Found, timeline: Timeline, warn: (message: string) => void) {
-  const keyframed = found.tracks.length > 0
+function playbackOf(spec: EffectSpec, found: Found & { keyframed: boolean }, timeline: Timeline, warn: (message: string) => void) {
+  const { keyframed } = found
   const playback = resolvePlayback({
     name: spec.name, renderer: keyframed ? 'css-keyframes' : 'javascript', cloak: found.preset?.cloak,
     timeline, repeat: spec.repeat, yoyo: spec.yoyo,
@@ -113,23 +116,29 @@ function validatedParams(spec: EffectSpec, schema: ParameterSchema, warn: (messa
   return params
 }
 
+function readEffectTween(raw: EffectSpec, found: Found, warn: (message: string) => void): ResolvedEffect['tween'] {
+  const direction = found.preset?.tweenDirection
+  return direction && { ...readTween(direction, raw.params, (message) => warn(`"${raw.name}": ${message}`)), direction }
+}
+
 function resolveOne(raw: EffectSpec, found: Found, timeline: Timeline): ResolvedEffect {
-  const keyframed = found.tracks.length > 0
-  const schema = schemaOf(found.primitive, keyframed)
   const diagnostics: string[] = []
   const warn = (message: string) => diagnostics.push(message)
-  const spec = { ...raw, params: validatedParams(raw, schema, warn) }
+  const tween = readEffectTween(raw, found, warn)
+  const keyframed = found.tracks.length > 0 || tween !== undefined
+  const schema = schemaOf(found.primitive, keyframed)
+  const spec = { ...raw, params: validatedParams(tween ? { ...raw, params: tween.params } : raw, schema, warn) }
   const defaults = Object.fromEntries(Object.entries(schema).map(([key, param]) => [key, param.default]))
   const params = { ...defaults, ...found.preset?.params, ...spec.params }
   const authoredTime = (key: 'duration' | 'delay') =>
     cascadeTime([spec.params[key], found.preset?.params?.[key], schema[key]?.default])
   return {
-    spec, ...found, keyframed, params, diagnostics,
+    spec, ...found, keyframed, tween, params, diagnostics,
     cascadeDuration: authoredTime('duration'),
     cascadeDelay: authoredTime('delay'),
     durationMs: timeMs(spec.duration ?? authoredTime('duration') ?? '') ?? 0,
     ease: spec.easing ?? params.ease ?? CSS_TIMING_PARAMETERS.ease!.default,
-    ...playbackOf(spec, found, timeline, warn),
+    ...playbackOf(spec, { ...found, keyframed }, timeline, warn),
   }
 }
 

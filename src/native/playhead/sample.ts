@@ -28,6 +28,7 @@ export interface PlanStep {
   endMs: number | null
   shape: PlaybackShape
   curve: Curve
+  groups?: { curve: Curve; intervals: number }[]
 }
 
 export interface Plan {
@@ -44,6 +45,7 @@ export type StepPhase = 'before' | 'active' | 'after'
 export interface StepSample {
   progress: number
   state: StepPhase
+  groups?: [interval: number, progress: number][]
 }
 
 const TABLE_STOPS = 64
@@ -70,18 +72,23 @@ export function curveOf(ease: string, warn: (message: string) => void): Curve {
 
 /** Compile-time data for the sampler. Messages for easings shared cannot evaluate go to `warn`. */
 export function buildPlan(compiled: CompiledDeclaration | undefined, warn: (message: string) => void): Plan {
-  const steps = (compiled?.steps ?? []).map((step): PlanStep => ({
-    live: step.support === 'supported',
-    startMs: step.startMs,
-    endMs: step.endMs,
-    shape: {
-      durationMs: step.durationMs,
-      count: step.repeat === 'infinite' ? Infinity : step.repeat,
-      gapMs: step.repeatDelayMs,
-      yoyo: step.yoyo,
-    },
-    curve: step.support === 'supported' ? curveOf(step.ease, warn) : LINEAR_CURVE,
-  }))
+  const steps = (compiled?.steps ?? []).map((step): PlanStep => {
+    const live = step.support === 'supported'
+    const curve = live ? curveOf(step.ease, warn) : LINEAR_CURVE
+    return {
+      live, startMs: step.startMs, endMs: step.endMs,
+      shape: {
+        durationMs: step.durationMs,
+        count: step.repeat === 'infinite' ? Infinity : step.repeat,
+        gapMs: step.repeatDelayMs,
+        yoyo: step.yoyo,
+      },
+      curve,
+      groups: step.style.tween?.groups.map(({ ease, intervals }) => ({
+        curve: ease === step.ease ? curve : curveOf(ease, warn), intervals,
+      })),
+    }
+  })
   const ends = steps.flatMap((step) => (step.live && step.endMs !== null ? [step.endMs] : []))
   return { steps, spanMs: compiled ? compiled.spanMs : 0, restMs: Math.max(0, ...ends) }
 }
@@ -98,6 +105,14 @@ function applyCurve(curve: Curve, t: number): number {
   return table[i]! + (table[i + 1]! - table[i]!) * (at - i)
 }
 
+/** CSS applies easing inside each waypoint interval. Keep the interval even if a curve overshoots. */
+function groupSample(curve: Curve, intervals: number, progress: number): [number, number] {
+  'worklet'
+  const offset = progress * intervals
+  const index = Math.min(Math.floor(offset), intervals - 1)
+  return [index, applyCurve(curve, offset - index)]
+}
+
 /**
  * One step at global `elapsedMs`: signed offsets are in `startMs`, repeat gaps and yoyo come from
  * shared's `sampleElapsed`, then the step's easing is applied to the directed progress (as CSS
@@ -107,8 +122,11 @@ export function sampleStep(step: PlanStep, elapsedMs: number): StepSample {
   'worklet'
   const local = elapsedMs - step.startMs
   if (!step.live || local < 0) return { progress: 0, state: 'before' }
-  const progress = applyCurve(step.curve, sampleElapsed(step.shape, local).progress)
-  return { progress, state: step.endMs !== null && elapsedMs >= step.endMs ? 'after' : 'active' }
+  const directed = sampleElapsed(step.shape, local).progress
+  const progress = applyCurve(step.curve, directed)
+  const state = step.endMs !== null && elapsedMs >= step.endMs ? 'after' : 'active'
+  return step.groups ? { progress, state, groups: step.groups.map(({ curve, intervals }) => groupSample(curve, intervals, directed)) }
+    : { progress, state }
 }
 
 /** Every step of the plan, in compiled order. */

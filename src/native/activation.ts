@@ -36,9 +36,10 @@ export function resolveNativeActivation(on: string | undefined): ActivationSpec 
   return resolveActivationSpec(aliased.join(PAIR_SEPARATOR))
 }
 
-export function activationOf(declaration: KuiDeclaration | undefined): ActivationSpec | undefined {
+export function activationOf(declaration: KuiDeclaration | undefined, toggle: boolean): ActivationSpec | undefined {
   const parsed = declaration?.parsed
-  const on = parsed?.activation ?? (parsed?.specs.some(({ name }) => name === REVEAL_ONCE.name) ? 'enter' : undefined)
+  const on = parsed?.activation ?? (toggle ? 'tap' : undefined)
+    ?? (parsed?.specs.some(({ name }) => name === REVEAL_ONCE.name) ? 'enter' : undefined)
   return resolveNativeActivation(on)
 }
 
@@ -80,6 +81,10 @@ function hit(trigger: ActivationTrigger | undefined, edge: Edge) {
   return trigger?.kind === 'events' && trigger.types.some((type) => EDGE_EVENTS[edge].includes(type))
 }
 
+function startVerb(toggle: boolean, edge: Edge, run: { started: boolean; forward: boolean }): 'play' | 'reverse' {
+  return toggle && edge === 'press' && run.forward && run.started ? 'reverse' : 'play'
+}
+
 export interface Director {
   /** Deliver a native edge: the start half plays, the end half of a pair reverses (or the `actions:` verbs run). */
   edge(edge: Edge): void
@@ -92,7 +97,7 @@ export interface Director {
 }
 
 /** Drives one playhead from native edges, with shared's pair and toggle-verb semantics. */
-export function useDirector(declaration: KuiDeclaration | undefined, spec: ActivationSpec | undefined, playhead: KuiController): Director {
+export function useDirector(declaration: KuiDeclaration | undefined, spec: ActivationSpec | undefined, playhead: KuiController, toggle = false): Director {
   const actions = useMemo(
     (): ToggleActions | undefined =>
       declaration?.parsed.actions === undefined ? undefined : parseToggleActions(declaration.parsed.actions),
@@ -128,8 +133,8 @@ export function useDirector(declaration: KuiDeclaration | undefined, spec: Activ
   }, [backward])
   const edge = useCallback((which: Edge) => {
     const target = { started: run.current.started, controls: [instanceControl(playhead, reverse)], activate: forward, reverse }
-    if (hit(spec?.start, which)) applyToggleVerb(actions?.enter ?? 'play', target)
+    if (hit(spec?.start, which)) applyToggleVerb(actions?.enter ?? startVerb(toggle, which, run.current), target)
     else if (hit(spec?.end, which)) applyToggleVerb(actions?.leave ?? 'reverse', target)
-  }, [spec, actions, playhead, forward, reverse])
+  }, [spec, actions, playhead, forward, reverse, toggle])
   return useMemo(() => ({ edge, forward, restart, backward }), [edge, forward, restart, backward])
 }

@@ -15,7 +15,8 @@ export interface CompiledTrack {
 }
 
 /** The native style channels a step writes. */
-export type StyleChannel = 'opacity' | 'translateX' | 'translateY' | 'scale' | 'rotate'
+export type StyleChannel = 'opacity' | 'translateX' | 'translateY' | 'translateZ' | 'scale' | 'scaleX' | 'scaleY'
+  | 'rotate' | 'color' | 'backgroundColor' | 'borderRadius'
 
 /** One point of a channel: `at` is 0 to 1 along the step. A stop the track omits is absent, so the host's own value fills it. */
 export interface StyleStop {
@@ -27,10 +28,11 @@ export interface StyleStop {
 
 export interface StyleChannelTrack {
   channel: StyleChannel
-  /** `px` or `%` for translation, `deg` for rotation, none for opacity and scale. */
-  unit: 'px' | '%' | 'deg' | ''
+  unit: 'px' | '%' | 'deg' | '' | 'color'
   /** Sorted by `at`; each end is present only when the descriptor declares it. */
   stops: StyleStop[]
+  /** Index of the tween group's easing and interval count. */
+  group?: number
 }
 
 /** What a step paints on its host: ordered channels and an optional pivot. */
@@ -38,6 +40,11 @@ export interface StyleTrack {
   channels: StyleChannelTrack[]
   /** A `transformOrigin` the effect pins (`right-angle` rotation turns about the top-left corner). */
   origin?: string
+  tween?: {
+    groups: { ease: string; intervals: number }[]
+    toggle: boolean
+    perspective: number
+  }
 }
 
 /** Where a step's motion lands. Keyed parts join `host` in a later commit. */

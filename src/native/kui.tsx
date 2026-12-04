@@ -126,8 +126,11 @@ function useDeclaration(
   return declaration
 }
 
-function useBoundDeclaration(declaration: KuiDeclaration | undefined, kind: HostKind, parts: KuiParts | undefined, styleFunction: boolean) {
-  const bound = useMemo(() => declaration && bindRenderers(declaration.compiled, { kind, parts, styleFunction }), [declaration, kind, parts, styleFunction])
+function useBoundDeclaration(declaration: KuiDeclaration | undefined, kind: HostKind, parts: KuiParts | undefined, authored: StyleLike) {
+  const bound = useMemo(() => declaration && bindRenderers(declaration.compiled, {
+    kind, parts, styleFunction: typeof authored === 'function',
+    style: typeof authored !== 'function' ? authored : undefined,
+  }), [declaration, kind, parts, authored])
   useWarnings(bound?.diagnostics)
   return bound?.compiled
 }
@@ -198,6 +201,10 @@ function useHostCadence(declaration: KuiDeclaration | undefined, bound: ReturnTy
   return { period, onscreen, onVisibility: period > 0 ? setOnscreen : undefined, finite: (bound?.spanMs ?? 0) > 0 }
 }
 
+function pressableToggle(kind: HostKind, bound: ReturnType<typeof useBoundDeclaration>): boolean {
+  return kind === 'pressable' && Boolean(bound?.steps.some((step) => step.style.tween?.toggle))
+}
+
 function host<Ref, Props extends KuiDeclarationProps>(
   name: string,
   kind: HostKind,
@@ -206,14 +213,15 @@ function host<Ref, Props extends KuiDeclarationProps>(
   const Component = forwardRef<Ref, Props>(({ fx, 'data-kui': dataKui, motion, parts, present = true, onExited, ...rest }, ref) => {
     const declaration = useDeclaration(fx, dataKui, motion)
     const { style: authoredStyle, onLayout } = rest as { style?: StyleLike; onLayout?: ViewProps['onLayout'] }
-    const bound = useBoundDeclaration(declaration, kind, parts, typeof authoredStyle === 'function')
+    const bound = useBoundDeclaration(declaration, kind, parts, authoredStyle)
     const { period, onscreen, onVisibility, finite } = useHostCadence(declaration, bound)
-    const spec = useMemo(() => activationOf(declaration), [declaration])
+    const toggle = pressableToggle(kind, bound)
+    const spec = useMemo(() => activationOf(declaration, toggle), [declaration, toggle])
     const mountedPresent = useRef(present).current // absent at mount: nothing plays until it enters
     const { delay, children } = useCascade(declaration, (rest as { children?: ReactNode }).children)
     const own = usePlayhead(motion ? undefined : declaration, mountedPresent && startsOnMount(spec), delay)
     const playhead = motion ?? own
-    const director = useDirector(declaration, spec, playhead)
+    const director = useDirector(declaration, spec, playhead, toggle)
     const gone = usePresence(present, onExited, playhead, director)
     const active = present && !gone
     const layout = useHostLayout(ref, { style: authoredStyle, onLayout, scroll: kind === 'scroll' }, {

@@ -1,8 +1,10 @@
 import { Children } from 'react'
 import type { ReactNode } from 'react'
+import type { StyleProp } from 'react-native'
 import { browserOnlyValues } from './compile/capabilities.js'
 import type { ResolvedEffect } from './compile/resolve.js'
 import { styleTrackOf } from './compile/styles.js'
+import { bindTweenStyle, prepareTween } from './compile/tween.js'
 import type { CompiledDeclaration, RendererName, StyleTrack } from './compile/types.js'
 
 export type HostKind = 'view' | 'text' | 'pressable' | 'scroll'
@@ -12,6 +14,7 @@ interface Attachment {
   kind: HostKind
   parts: KuiParts | undefined
   styleFunction: boolean
+  style?: StyleProp<object>
 }
 
 interface Requirements {
@@ -41,10 +44,18 @@ function refuse(problems: string[]) {
   return { renderer: null, style: EMPTY_STYLE, channels: [], problems }
 }
 
-/** The current dispatch handles shared style tracks and the explicit static-rotate primitive. */
+function prepareTweenRenderer(effect: ResolvedEffect) {
+  const { track, channels, problems } = prepareTween(effect)
+  if (problems.length > 0) return refuse(problems)
+  if (track.channels.length === 0) return refuse([`"${effect.spec.name}": no tween properties to animate`])
+  return { renderer: 'style' as const, style: track, channels, problems }
+}
+
+/** Route tween variants, shared style tracks and static rotation into the style renderer. */
 export function prepareRenderer(effect: ResolvedEffect) {
   const browserOnly = browserOnlyValues(effect)
   if (browserOnly.length > 0) return refuse(browserOnly)
+  if (effect.tween) return prepareTweenRenderer(effect)
   if (!effect.keyframed && effect.primitive.id !== 'rotate-static') {
     return refuse([`"${effect.spec.name}": unsupported on native (no renderer)`])
   }
@@ -72,8 +83,14 @@ export function bindRenderers(compiled: CompiledDeclaration, host: Attachment) {
       return step
     }
     const problem = attachmentProblem(RENDERERS[step.renderer], host)
-    if (!problem) return { ...step, target: { kind: 'host' as const } }
-    diagnostics.push(`"${step.effect}": ${problem}`)
+    const problems = problem ? [problem] : []
+    let style = step.style
+    if (!problem && style.tween) {
+      if (host.kind !== 'text' && style.channels.some(({ channel }) => channel === 'color')) problems.push('parameter "color" requires Kui.Text')
+      style = bindTweenStyle(style, host.style, problems)
+    }
+    if (problems.length === 0) return { ...step, style, target: { kind: 'host' as const } }
+    diagnostics.push(...problems.map((message) => `"${step.effect}": ${message}`))
     return { ...step, support: 'unsupported' as const, renderer: null, style: EMPTY_STYLE, channels: [] }
   })
   return { compiled: { ...compiled, steps }, diagnostics }

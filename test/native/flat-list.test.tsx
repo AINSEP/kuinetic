@@ -236,6 +236,24 @@ it('delivers the last native viewability on focus and reverses a pair once per e
   expect(reporter.warn).not.toHaveBeenCalled()
 })
 
+it.each([{ waitForInteraction: true }, { viewAreaCoveragePercentThreshold: 0 }])(
+  'compares rows to 0%% when the list omits its item threshold (%j)', (viewabilityConfig) => {
+    const reporter = { warn: jest.fn() }
+    mount(
+      <Kui.Provider reporter={reporter}>
+        <Kui.FlatList data={[A]} keyExtractor={KEY} viewabilityConfig={viewabilityConfig} renderItem={() => (
+          <View>
+            <Kui fx={`${FX} threshold:15%`} />
+            <Kui fx={`${FX} threshold:0%`} />
+          </View>
+        )} />
+      </Kui.Provider>,
+    )
+    // A config with neither threshold is normalized; explicit zero viewport coverage reaches the row fallback.
+    expect(reporter.warn.mock.calls).toEqual([['Kui.FlatList row threshold "15%" differs from the list\'s 0% item visibility threshold']])
+  },
+)
+
 it('sends a cached entering edge to all hosts that mount in a newly viewable row', () => {
   const scene = (show: boolean) => <Kui.FlatList data={[A]} keyExtractor={KEY} renderItem={() => show ? (
     <View>

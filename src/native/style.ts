@@ -1,7 +1,7 @@
 import { useMemo } from 'react'
 import { I18nManager, StyleSheet } from 'react-native'
 import type { StyleProp } from 'react-native'
-import { useAnimatedStyle } from 'react-native-reanimated'
+import { interpolateColor, useAnimatedStyle } from 'react-native-reanimated'
 import type { CompiledDeclaration } from './compile/index.js'
 import { REST } from './compile/styles.js'
 import type { StyleChannel, StyleChannelTrack, StyleTrack } from './compile/types.js'
@@ -77,7 +77,25 @@ export interface StyleInput {
   dir: number
 }
 
-type Running = Partial<Record<StyleChannel, { value: number; unit: string }>>
+interface RunningValue {
+  value: number | string
+  unit: string
+  tween: boolean
+}
+type Running = Partial<Record<StyleChannel, RunningValue>>
+
+/** Tween intervals already have both endpoints when bound. */
+function tweenValue(channel: StyleChannelTrack, sample: StepSample, perspective: number): RunningValue {
+  'worklet'
+  const [interval, progress] = sample.groups?.[channel.group!] ?? [0, 0]
+  const from = channel.stops[interval]!.value
+  const to = channel.stops[interval + 1]!.value
+  const value = from + (to - from) * progress
+  // Project one flat host, clamping one point in front of the camera plane.
+  const projected = channel.channel === 'translateZ' ? perspective / Math.max(1, perspective - value) : value
+  const output = channel.unit === 'color' ? interpolateColor(progress, [0, 1], [from, to], 'RGB', { gamma: 1 }) : projected
+  return { value: output, unit: channel.unit, tween: true }
+}
 
 /** One live step's channels folded into `values`. A step not yet started holds its from-values unless an earlier step already holds the channel. */
 function applyStep({ additive, track }: StyleStep, sample: StepSample, { base, dir }: StyleInput, values: Running): void {
@@ -85,23 +103,56 @@ function applyStep({ additive, track }: StyleStep, sample: StepSample, { base, d
   for (const channel of track.channels) {
     const running = values[channel.channel]
     if (sample.state === 'before' && running) continue
+    if (channel.group !== undefined) {
+      values[channel.channel] = tweenValue(channel, sample, track.tween!.perspective)
+      continue
+    }
     const rest = channel.channel === 'opacity' ? base.opacity : REST[channel.channel]
     const value = valueAt(channel, sample.progress, additive ? REST[channel.channel] : rest, dir)
-    values[channel.channel] = { value: fold(running?.value, value, additive), unit: channel.unit }
+    values[channel.channel] = { value: fold(running?.value as number | undefined, value, additive), unit: channel.unit, tween: false }
   }
 }
 
-/** The transform entries: translate, rotate, scale (CSS's order for the individual properties), then the author's own. */
+function styleEntry(key: StyleChannel, { value, unit }: RunningValue): Record<string, number | string> {
+  'worklet'
+  return { [key]: unit === '%' || unit === 'deg' ? `${value}${unit}` : value }
+}
+
+/** Replace the last authored entry for a tweened axis in place, matching the base style lookup. */
+function authoredTransforms(values: Running, transform: object[]): object[] {
+  'worklet'
+  return [...transform].reverse().flatMap((entry) => {
+    const key = Object.keys(entry)[0] as StyleChannel
+    const tween = values[key]
+    if (tween?.tween) {
+      delete values[key]
+      return [styleEntry(key, tween)]
+    }
+    if (key === 'scale' && (values.scaleX?.tween || values.scaleY?.tween)) {
+      const { scale } = entry as { scale: number }
+      return (['scaleY', 'scaleX'] as const).map((axis) => {
+        const value = values[axis]
+        if (!value?.tween) return { [axis]: scale }
+        delete values[axis]
+        return styleEntry(axis, value)
+      })
+    }
+    return [entry]
+  }).reverse()
+}
+
+/** Project first, then translate, rotate and scale in CSS individual-property order. */
 function transformOf(values: Running, base: StyleBase): object[] {
   'worklet'
+  const remaining = { ...values }
+  const authored = authoredTransforms(remaining, base.transform)
   const out: object[] = []
-  for (const c of ['translateX', 'translateY'] as const) {
-    const v = values[c]
-    if (v) out.push({ [c]: v.unit === '%' ? `${v.value}%` : v.value })
+  if (values.translateZ) out.push({ scale: values.translateZ.value })
+  for (const channel of ['translateX', 'translateY', 'rotate', 'scale', 'scaleX', 'scaleY'] as const) {
+    const value = remaining[channel]
+    if (value) out.push(styleEntry(channel, value))
   }
-  if (values.rotate) out.push({ rotate: `${values.rotate.value}deg` })
-  if (values.scale) out.push({ scale: values.scale.value })
-  return [...out, ...base.transform]
+  return [...out, ...authored]
 }
 
 /** The host's own style under reduced motion: opacity scaled by the run's progress for `crossfade`, whole for `disable`; its own transform untouched. */
@@ -109,6 +160,19 @@ function reducedAt({ opacity, transform }: StyleBase, reduced: 'crossfade' | 'di
   'worklet'
   const shown = reduced === 'disable' ? 1 : Math.min(Math.max(progress ?? 1, 0), 1)
   return { opacity: opacity * shown, ...(transform.length > 0 && { transform }) }
+}
+
+function paintOf(values: Running, transform: object[], origin: string | undefined): Record<string, unknown> {
+  'worklet'
+  const style: Record<string, unknown> = {
+    ...(transform.length > 0 && { transform }),
+    ...(origin && { transformOrigin: origin }),
+  }
+  for (const channel of ['opacity', 'color', 'backgroundColor', 'borderRadius'] as const) {
+    const value = values[channel]
+    if (value) Object.assign(style, styleEntry(channel, value))
+  }
+  return style
 }
 
 /**
@@ -129,12 +193,7 @@ export function styleAt(input: StyleInput, samples: StepSample[], settled: boole
     origin = live.track.origin ?? origin
     applyStep(live, sample, input, values)
   }
-  const transform = transformOf(values, input.base)
-  return {
-    ...(values.opacity && { opacity: values.opacity.value }),
-    ...(transform.length > 0 && { transform }),
-    ...(origin && { transformOrigin: origin }),
-  }
+  return paintOf(values, transformOf(values, input.base), origin)
 }
 
 /** The animated style for a host: `style` is the author's, `samples` and `state` the playhead's shared values. */

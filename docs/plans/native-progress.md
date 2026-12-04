@@ -41,10 +41,11 @@ at its top and the owner amendments at its bottom win over the plan body.
 | B03 | `Kui.FlatList` row viewability, once-fired key retention and Lists example | (pending) | GitHub CI pending |
 | B02-fix | Cancel pending visibility frames and preserve `Kui.Pressable` callback styles | (pending) | GitHub CI pending |
 | B04 | Visible cadence, busy-tick handling and automatic playback holds | (pending) | GitHub CI pending |
+| B05 | Tween channels, waypoints, per-group easing, tap toggle and Tween example | (pending) | GitHub CI pending |
 
 ## Next
 
-- B05 (plan commit 13) adds tween channels, waypoints and toggles.
+- B06 (plan commit 14) adds arc-length tables and the private SVG geometry dependency.
 - Next independent review: after B09 (covering plan rows 10–17).
 - Cascade notes (commit 10): group = direct Kui/Kui.Text/Kui.Pressable children with a
   declaration and no `motion`, ranked in render order (src/native/cascade.tsx); nested groups
@@ -71,6 +72,9 @@ at its top and the owner amendments at its bottom win over the plan body.
   4.8.0, which needs Worklets 0.14 (ERESOLVE). Confirm the RNGH pin against a real build.
 
 ## Device verification pending
+
+- B05: Verify projected depth and native transform ordering on iOS and Android. Verify SVG filter
+  ordering with the SVG delivery in B35.
 
 - B04: Verify timer throttling, inactive transitions and motion resuming after a long hold on iOS and Android.
 - B02-fix: On iOS and Android, switch away from the Visibility screen during scroll and verify

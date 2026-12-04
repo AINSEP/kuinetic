@@ -108,7 +108,7 @@ export function compose(steps: Paintable[], timeline: Timeline, warn: (message: 
     phase: step.phase,
     additive: additivelyComposable({
       renderer: step.effect.keyframed ? 'css-keyframes' : 'javascript',
-      variantKeyframes: false,
+      variantKeyframes: step.effect.tween !== undefined,
       channels: step.channels,
     }),
   }))

@@ -13,7 +13,7 @@ import type { StyleChannel, StyleChannelTrack, StyleStop, StyleTrack } from './t
  * has no mapping here and is reported, which makes the step unsupported.
  */
 
-type Kind = 'length' | 'angle' | 'number'
+export type Kind = 'length' | 'angle' | 'number'
 type Unit = StyleChannelTrack['unit']
 
 /** The channels a CSS property writes, in value order, and the kind of number each takes. */
@@ -25,9 +25,12 @@ const PROPERTIES: Readonly<Record<string, { channels: readonly StyleChannel[]; k
 }
 
 /** What `none` means per channel: the value that changes nothing. */
-export const REST: Readonly<Record<StyleChannel, number>> = { opacity: 1, translateX: 0, translateY: 0, scale: 1, rotate: 0 }
+export const REST: Readonly<Record<StyleChannel, number>> = {
+  opacity: 1, translateX: 0, translateY: 0, translateZ: 0, scale: 1, scaleX: 1, scaleY: 1, rotate: 0,
+  color: 0x000000ff, backgroundColor: 0, borderRadius: 0,
+}
 
-interface Quantity {
+export interface Quantity {
   value: number
   unit: Unit
 }
@@ -47,7 +50,7 @@ type Result<T> = { value: T } | { why: string }
 const NUMBER = /^[+-]?(?:\d+(?:\.\d+)?|\.\d+)(?:e[+-]?\d+)?/i
 
 /** A CSS number with its unit in the channel's unit, or the reason native cannot use it. */
-function quantity(text: string, kind: Kind): Result<Quantity> {
+export function quantity(text: string, kind: Kind): Result<Quantity> {
   const trimmed = text.trim()
   const lead = NUMBER.exec(trimmed)?.[0]
   if (lead === undefined) {
