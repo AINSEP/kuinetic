@@ -103,7 +103,9 @@ export default tseslint.config(
     rules: {
       'no-restricted-globals': [
         'error',
-        ...Object.keys(globals.browser).map((name) => ({
+        ...Object.keys(globals.browser)
+          .filter((name) => name !== 'console') // React Native provides `console`.
+          .map((name) => ({
           name,
           message: 'src/native has no DOM: use React Native APIs, or take what you need as a parameter.',
         })),
@@ -116,7 +118,7 @@ export default tseslint.config(
               group: [
                 '**/core', '**/core/**', '**/effects', '**/effects/**', '**/showcase', '**/showcase/**',
                 '**/advanced', '**/advanced/**', '**/3d', '**/3d/**', '**/browser', '**/browser/**',
-                '**/notes', '**/notes/**', '**/react', '**/react/**', 'react-dom', 'react-dom/**',
+                '**/notes', '**/notes/**', '../react', '../react/**', 'react-dom', 'react-dom/**',
                 'node:*',
               ],
               message: 'src/native may only import from src/shared and the React Native libraries.',

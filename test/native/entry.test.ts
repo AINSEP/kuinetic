@@ -1,11 +1,11 @@
 import * as entry from '../../src/native/index'
 
 describe('kuinetic/native source entry', () => {
-  it('imports under jest-expo without a DOM', () => {
+  it('imports under jest-expo without a DOM and exports Kui with its statics', () => {
     expect(typeof (globalThis as { document?: unknown }).document).toBe('undefined')
-    // Type-only today (`export type`): the runtime module has no value exports yet (babel's
-    // interop adds only `default`). When `Kui`/`useKui` land this fails on purpose and is
-    // replaced by their tests.
-    expect(Object.keys(entry).filter((key) => key !== 'default')).toEqual([])
+    expect(Object.keys(entry).filter((key) => key !== 'default')).toEqual(['Kui'])
+    expect(entry.Kui.displayName).toBe('Kui')
+    expect(entry.Kui.Text.displayName).toBe('Kui.Text')
+    expect(typeof entry.Kui.Provider).toBe('function')
   })
 })

@@ -1,0 +1,18 @@
+import { createContext } from 'react'
+import type { ParsedValue } from '../shared/types.js'
+import { consoleReporter } from './diagnostics.js'
+import type { Reporter } from './diagnostics.js'
+
+/** App-wide native context. Later commits add viewport, focus and reduced motion here. */
+export interface KuiContextValue {
+  readonly reporter: Reporter
+}
+
+/** What `Kui` sees outside a `Kui.Provider`. */
+export const KuiContext = createContext<KuiContextValue>({ reporter: consoleReporter })
+
+/**
+ * The declaration a `Kui` resolved, for the layers below it (compile and playback land in later
+ * commits). `undefined` when the node has no `fx`.
+ */
+export const KuiDeclarationContext = createContext<ParsedValue | undefined>(undefined)

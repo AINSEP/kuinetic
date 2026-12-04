@@ -7,6 +7,8 @@ module.exports = {
   rootDir: '.',
   // Reanimated 4 / Worklets 0.13 resolve their web-flavoured JS-only runtime under jest.
   resolver: require.resolve('react-native-reanimated/jest/resolver'),
+  // Source imports keep their `.js` specifiers (as Metro and the emit need); jest resolves the .ts/.tsx.
+  moduleNameMapper: { '^(\\.{1,2}/.*)\\.js$': '$1' },
   testMatch: ['<rootDir>/test/native/**/*.test.{ts,tsx}'],
   setupFiles: ['<rootDir>/test/native/setup-worklets.ts', 'react-native-gesture-handler/jestSetup'],
   setupFilesAfterEnv: ['<rootDir>/test/native/setup.ts'],

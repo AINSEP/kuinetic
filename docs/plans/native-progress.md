@@ -19,15 +19,16 @@ at its top and the owner amendments at its bottom win over the plan body.
 | — | docs(plans): native plan | 61530ed | n/a |
 | 1 | feat(native): package subpath, peers and Expo SDK 58 example shell | 310c9ca | cloud `npm run ci` green (8203 tests, 100%, 1549/1549 browser); GH `ci` green |
 | 2 | ci(native): jest-expo contract suite and packed Metro export job | bb8beaa | cloud `npm run ci` + `ci:native` green; GH `ci` + `native` green |
-| 3a | feat(shared): direct object path for normalizeFx | (this commit) | cloud `npm run ci` green (8259 tests, 100%, 1549/1549 browser); jest green |
+| 3a | feat(shared): direct object path for normalizeFx | 58f707f | cloud `npm run ci` green; GH `ci` + `native` green |
+| 3b | feat(native): Kui, Kui.Text and Kui.Provider hosts | (this commit) | cloud `npm run ci` green (8259, 100%, 1549/1549); `ci:native` green (15 jest, 100%, iOS+Android export) |
 
 ## Next
 
-- Plan commit 3b: `Kui` hosts — `Kui`, `Kui.Text`, `Kui.Provider` consuming `normalizeFx`
-  (3a gave it a direct object path: `parseSegments(segmentParts(...))`, parity-tested in
-  test/fx-direct.test.ts against `parse(fxToSource(...))`), `data-kui` precedence with a dev warning, diagnostics; string/object/array
-  equivalence incl. quoted values and hoists. test/native/entry.test.ts asserts the entry has no
-  value exports — replace it when `Kui` lands.
+- Plan commit 4: compiler and composition. Read the resolved `ParsedValue` from
+  `KuiDeclarationContext` (src/native/context.tsx), consume shared schemas, timing, capabilities
+  and channel claims (src/shared/timing, src/shared/composition, src/shared/motion descriptors);
+  resolve before sequencing, bind targets afterwards. Check conflicts, disjoint writes,
+  unsupported steps (reported by effect and parameter through the native reporter).
 
 ## How to verify (cloud)
 
@@ -55,6 +56,11 @@ at its top and the owner amendments at its bottom win over the plan body.
   (jest only runs RNGH's mocked gesture controller).
 
 ## Open issues / decisions for the owner
+
+- Native diagnostics use a tiny native `Reporter { warn }` (src/native/diagnostics.ts) with the
+  web reporter's shape, since `src/core` is off-limits to native. Unknown-effect check uses the
+  shared tier catalogs (all 286 typed `EffectName`s are known); custom registrations would warn
+  until a native registry exists. `Kui.Provider`'s reporter replaces, not chains, a parent's.
 
 - vitest coverage excludes `src/native/**` (RN cannot run under vitest); native coverage moves to
   the native jest job with its own 100% threshold (from commit 2). Root devDeps now include expo, jest, jest-expo for that job.
