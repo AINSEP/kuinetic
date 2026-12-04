@@ -8,8 +8,9 @@ import { Kui, useKui } from '../../src/native/index'
 import type { KuiController, KuiScrollViewProps } from '../../src/native/index'
 import { resolveNativeActivation } from '../../src/native/activation'
 import { KuiPlayheadContext, KuiScrollContext } from '../../src/native/context'
-import { thresholdRatio, useVisibility } from '../../src/native/visibility'
+import { useVisibility } from '../../src/native/visibility'
 import type { Measurable } from '../../src/native/visibility'
+import { toThresholdRatio } from '../../src/shared/activation'
 
 const mockFrames: Array<(info: object) => void> = []
 jest.mock('react-native-reanimated', () => {
@@ -110,7 +111,7 @@ const scrollBox = (tree: ReactTestRenderer, id: string) => tree.root.findAllByTy
 const layout = (tree: ReactTestRenderer) => act(() => stableBox(tree).props.onLayout(layoutEvent))
 
 it('converts ratios and percentages and clamps invalid, negative and oversized thresholds', () => {
-  expect([undefined, '50%', '.5', '-10%', '200%', 'invalid'].map(thresholdRatio)).toEqual([0, 0.5, 0.5, 0, 1, 0])
+  expect(['50%', '.5', '-10%', '200%', 'invalid'].map(toThresholdRatio)).toEqual([0.5, 0.5, 0, 1, 0])
 })
 
 it('requires positive area at 0%, coalesces layouts, and spends a one-shot entrance', () => {
@@ -147,9 +148,9 @@ it('requires positive area at 0%, coalesces layouts, and spends a one-shot entra
   expect(remove).toHaveBeenCalledTimes(1)
 })
 
-it('first enters at 50%, reverses only once on leave, and resumes forward on re-entry', () => {
+it.each(['50%', '.5'])('first enters at %s, reverses only once on leave, and resumes forward on re-entry', (threshold) => {
   boxes.set('host', [50, 10, 100, 20])
-  const tree = mount(<Kui testID="host" fx={`${PAIR} threshold:50%`}><Probe /></Kui>)
+  const tree = mount(<Kui testID="host" fx={`${PAIR} threshold:${threshold}`}><Probe /></Kui>)
   expect(state()).toBe('idle')
   flush()
   expect(state()).toBe('running')

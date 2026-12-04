@@ -2,10 +2,8 @@ import { useCallback, useContext, useLayoutEffect, useMemo, useRef } from 'react
 import type { Ref, RefObject } from 'react'
 import { Dimensions, StyleSheet } from 'react-native'
 import type { LayoutRectangle, StyleProp, ViewStyle } from 'react-native'
-import { isOneShot } from '../shared/activation.js'
+import { isOneShot, toThresholdRatio } from '../shared/activation.js'
 import type { ActivationSpec } from '../shared/activation.js'
-import { decimalNumber } from '../shared/params.js'
-import { clamp01 } from '../shared/scroll/progress.js'
 import type { Director } from './activation.js'
 import { KuiContext, KuiScrollContext } from './context.js'
 
@@ -32,13 +30,6 @@ export function useMeasureRef<T extends Measurable>(ref: Ref<T>) {
     }
   }, [ref])
   return { node, attach }
-}
-
-/** `50%` and `0.5` both mean half the host's area. */
-export function thresholdRatio(raw = '0%'): number {
-  const value = raw.trim()
-  const percent = value.endsWith('%')
-  return clamp01(Number(percent ? decimalNumber(value.slice(0, -1), -2) : decimalNumber(value)))
 }
 
 function intersection(a: LayoutRectangle, b: LayoutRectangle): LayoutRectangle {
@@ -155,7 +146,7 @@ export function useVisibility(node: RefObject<Measurable | null>, { active, spec
   const watching = useRef<Observation>(undefined)
   const delivery = useMemo(() => {
     if (!spec) return undefined
-    return { inside: false, spent: false, once: isOneShot(spec) ? spec.names[0] : undefined, ratio: thresholdRatio(threshold) }
+    return { inside: false, spent: false, once: isOneShot(spec) ? spec.names[0] : undefined, ratio: toThresholdRatio(threshold ?? '0%') }
   }, [spec, threshold, edge])
 
   useLayoutEffect(() => {

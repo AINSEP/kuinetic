@@ -5,6 +5,7 @@ import {
   isOneShot,
   resolveActivationSpec,
   suggestActivation,
+  toThresholdRatio,
 } from '../shared/activation.js'
 import type { ActivationSpec, ActivationTrigger } from '../shared/activation.js'
 
@@ -512,27 +513,6 @@ function observedSides(sides: Side[]): ObservedSides | undefined {
     else observed.onLeave = side.run
   }
   return found ? observed : undefined
-}
-
-/**
- * Convert an IntersectionObserver threshold from `"30%"` or `"0.3"` into a clamped ratio.
- *
- * Lives here rather than with the rest of the attribute reading in `element-config.ts`, where it
- * used to sit: the binder above is its only caller, and leaving it there would have made
- * `activation.ts` and `element-config.ts` import each other — a cycle, once `validateActivation`
- * moved into this file. `.dependency-cruiser.cjs` forbids those for a reason, and the honest fix
- * is that a threshold is activation machinery, not element configuration.
- *
- * @param raw - Authored threshold value.
- * @returns A ratio in [0, 1]; unparseable input yields 0 rather than throwing.
- * @complexity O(1) time, O(1) space.
- * @overallScore 100
- */
-export function toThresholdRatio(raw: string): number {
-  const value = Number.parseFloat(raw)
-  if (Number.isNaN(value)) return 0
-  const ratio = raw.includes('%') ? value / 100 : value
-  return Math.min(1, Math.max(0, ratio))
 }
 
 function defaultObserverFactory(): ActivationBinderOptions['createObserver'] {

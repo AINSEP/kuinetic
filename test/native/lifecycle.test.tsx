@@ -129,9 +129,21 @@ describe('compiled reduced-motion policy', () => {
     expect(policy('fade-up repeat:infinite')).toBe('disable')
     expect(policy('fade-up 400ms, orbit at:with')).toBe('disable')
     expect(policy('shine-sweep')).toBe('shorten') // unsupported on native: its policy is not counted
-    const weak = compileDeclaration(normalizeFx('parallax rm:shorten'))
+    const weak = compileDeclaration(normalizeFx('parallax-y rm:shorten timeline:view'))
+    expect(weak.steps[0]?.support).toBe('supported')
     expect(weak.reducedMotion).toBe('disable')
     expect(weak.diagnostics.some((m) => m.includes('"rm:shorten" is weaker'))).toBe(true)
+  })
+
+  it('excludes trackless primitives and dropped steps from the policy fold', () => {
+    const trackless = compileDeclaration(normalizeFx('parallax rm:shorten'))
+    expect(trackless.steps[0]).toMatchObject({ support: 'unsupported', bindingProblems: ['"parallax": unsupported on native (no renderer)'] })
+    expect(trackless.reducedMotion).toBe('shorten')
+    expect(trackless.diagnostics).toEqual([])
+
+    const conflict = compileDeclaration(normalizeFx('fade-up 400ms, parallax-y 400ms at:with'))
+    expect(conflict.steps.map((step) => step.support)).toEqual(['supported', 'dropped'])
+    expect(conflict.reducedMotion).toBe('shorten')
   })
 })
 

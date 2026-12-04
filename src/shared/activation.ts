@@ -266,6 +266,14 @@ export function isOneShot(spec: ActivationSpec): boolean {
   return spec.end === undefined && spec.start.kind === 'observed'
 }
 
+/** Convert an authored visibility threshold (`"30%"` or `"0.3"`) into a ratio in [0, 1]. */
+export function toThresholdRatio(raw: string): number {
+  const value = Number.parseFloat(raw)
+  if (Number.isNaN(value)) return 0
+  const ratio = raw.includes('%') ? value / 100 : value
+  return Math.min(1, Math.max(0, ratio))
+}
+
 /**
  * The named activations, any one of which authorises `name` against a primitive's declared
  * `supportedActivations`. See `SUPPORT_PROXIES`.
