@@ -22,6 +22,7 @@ import {
   strictestPolicy,
 } from './host-facts.js'
 import type { ActivationSupportClaim } from './activation.js'
+import { loopPolicy } from '../shared/reduced-motion.js'
 import { assignOnce } from './parse.js'
 import { isSafeCssValue, resolveParams } from './params.js'
 import type { Registry, ResolvedEffect } from './registry.js'
@@ -892,7 +893,7 @@ function refuseContainerGate(entry: Entry, warnings: string[]): Entry {
  */
 function entryPolicy(entry: Entry): ReducedMotionPolicy {
   const declared = entry.variant?.reducedMotion ?? entry.resolved.primitive.reducedMotion
-  return entry.spec.repeat === 'infinite' ? strictestPolicy(declared, 'disable') : declared
+  return loopPolicy(declared, entry.spec.repeat)
 }
 
 /**

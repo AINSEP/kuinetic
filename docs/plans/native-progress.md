@@ -26,7 +26,8 @@ at its top and the owner amendments at its bottom win over the plan body.
 | 5a | feat(native): worklet sampler for compiled declarations | 5026f62 | cloud `npm run ci` + `ci:native` green (56 jest) |
 | 5b | feat(native): UI-thread playhead with transport controls | 3bbba29 | cloud `npm run ci` + `ci:native` green (71 jest) |
 | 5c | feat(native): useKui controller and motion prop | 5f63d4d | cloud `npm run ci` + `ci:native` green (75 jest) |
-| 6 | feat(native): Kui.Pressable, press/focus activation and presence | (this commit) | cloud `npm run ci` green (8259, 100%, 1549/1549); `ci:native` green (91 jest, 100%, iOS+Android) |
+| 6 | feat(native): Kui.Pressable, press/focus activation and presence | e4c5df0 | cloud `npm run ci` + `ci:native` green (91 jest) |
+| 7a | refactor(shared): move the reduced-motion policy fold into shared | (this commit) | cloud `npm run ci` green (8259, 100%, 1549/1549); `ci:native` green (91 jest) |
 
 ## Next
 
