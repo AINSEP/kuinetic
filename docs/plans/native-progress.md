@@ -47,10 +47,11 @@ at its top and the owner amendments at its bottom win over the plan body.
 | B07 | Path travel, fitted SVG guide and Path example | (pending) | GitHub CI pending |
 | B06-fix | Align arc-length interpolation with cumulative distances and accept omitted empty Worklets closures | (pending) | GitHub CI pending |
 | B08-rework | UI-thread pan, bounds, axis locking, wrapping, detents and Gestures example with shared worklet directives | (pending) | GitHub CI pending |
+| B07-fix | Assert path anchor offsets and the fitted SVG guide matrix in Jest | (pending) | GitHub CI pending |
 
 ## Next
 
-- B09 (plan commit 17) is next after B08-rework clears CI. It adds release physics, swipe and long press.
+- B09 (plan commit 17) is next after B07-fix and B08-rework clear CI. It adds release physics, swipe and long press.
 - Next independent review: after B09 (covering plan rows 10–17).
 - Cascade notes (commit 10): group = direct Kui/Kui.Text/Kui.Pressable children with a
   declaration and no `motion`, ranked in render order (src/native/cascade.tsx); nested groups
@@ -78,6 +79,7 @@ at its top and the owner amendments at its bottom win over the plan body.
 
 ## Device verification pending
 
+- B07-fix: On iOS and Android, verify that a 90° path rotation keeps the mover centered with the default pivot, and that the translated SVG guide stays aligned after resize.
 - B08-rework: On iOS and Android, verify UI-thread pan with RNGH/Fabric gesture attachment,
   translated hit targets and hit slop. In Gestures, check horizontal drag versus vertical scroll,
   native scroll cancellation, pickup after a canceled drag, and bounds updates during parent resize.

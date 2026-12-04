@@ -1,7 +1,7 @@
 import { View } from 'react-native'
 import type { LayoutRectangle, ViewStyle } from 'react-native'
 import * as reanimated from 'react-native-reanimated'
-import { G, Path } from 'react-native-svg'
+import { Path, RNSVGGroup } from 'react-native-svg'
 import { act, create } from 'react-test-renderer'
 import type { ReactTestInstance, ReactTestRenderer } from 'react-test-renderer'
 import * as worklets from 'react-native-worklets'
@@ -64,7 +64,8 @@ function mount(fx: string, props: KuiProps = {}) {
 }
 
 function expectOffset(view: ReturnType<typeof mount>, x: number, y: number, rotate: string) {
-  const transform = getAnimatedStyle(view.mover()).transform as [{ translateX: number }, { translateY: number }, { rotate: string }]
+  // getAnimatedStyle throws when an authored inline style value is undefined.
+  const transform = view.mover().props.jestAnimatedStyle.value.transform as [{ translateX: number }, { translateY: number }, { rotate: string }]
   expect(transform[0].translateX).toBeCloseTo(x)
   expect(transform[1].translateY).toBeCloseTo(y)
   expect(transform[2]).toEqual({ rotate })
@@ -165,7 +166,8 @@ it('fits the mover and guide together and rebuilds once per changed fitted path'
   triggerLayout(overlay, initial)
   expect(overlay.props.pointerEvents).toBe('none')
   expect(overlay.props.accessibilityElementsHidden).toBe(true)
-  expect(view.tree.root.findByType(G).props.transform).toBe('translate(35 45)')
+  // Svg inserts an outer group. The inner native group receives the guide's matrix.
+  expect(overlay.findAllByType(RNSVGGroup).at(-1)?.props.matrix).toEqual([1, 0, 0, 1, 35, 45])
   expect(coordinates()).toEqual([-25, -35, 175, 165])
   view.seek(0.5)
   expectOffset(view, 65, 55, '0deg')
