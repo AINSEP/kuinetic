@@ -1,4 +1,5 @@
-import { compileDeclaration, NATIVE_CHANNELS } from '../../src/native/compile/index'
+import { NATIVE_CHANNELS } from '../../src/native/compile/capabilities'
+import { compileDeclaration } from '../../src/native/compile/index'
 import type { CompiledDeclaration } from '../../src/native/compile/index'
 import { normalizeFx } from '../../src/shared/fx'
 

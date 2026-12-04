@@ -8,7 +8,6 @@ import type { Scheduled } from './schedule.js'
 import type { CompiledDeclaration, CompiledStep } from './types.js'
 
 export type { CompiledDeclaration } from './types.js'
-export { NATIVE_CHANNELS } from './capabilities.js'
 
 /** The tracks' plain-data summary: which properties each writes and which ends it leaves open. */
 function describeTracks({ tracks }: Scheduled['effect']): CompiledStep['tracks'] {

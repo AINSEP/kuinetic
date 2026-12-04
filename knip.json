@@ -22,8 +22,8 @@
     // JS/TS-only import graph — not actually dead.
     "tailwindcss",
     "daisyui",
-    // Imported only by the example app under `examples/native` (outside knip's project) and the
-    // type-only `src/native` entry, so knip never sees a runtime import of it yet.
+    // Imported only by the example app under `examples/native` (outside knip's project); no
+    // `src/native` module imports it yet, so knip never sees a runtime import of it.
     "react-native-svg"
   ],
   "ignoreUnresolved": [

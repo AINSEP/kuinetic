@@ -7,6 +7,8 @@ import * as worklets from 'react-native-worklets'
 import { compileDeclaration } from '../../src/native/compile/index'
 import type { KuiDeclaration } from '../../src/native/context'
 import { Kui } from '../../src/native/kui'
+import { useDevice } from '../../src/native/device'
+import type { DeviceState } from '../../src/native/device'
 import { usePlayhead } from '../../src/native/playhead/index'
 import type { KuiController } from '../../src/native/playhead/index'
 import { normalizeFx } from '../../src/shared/fx'
@@ -111,6 +113,11 @@ async function mount(fx: string, options: { focused?: boolean; provider?: boolea
     tree,
     focus: (next: boolean) => act(() => tree.update(element(next))),
   }
+}
+/** Hands the shared OS snapshot out, as a second subscriber. */
+const Device = ({ out }: { out: (state: DeviceState) => void }) => {
+  out(useDevice())
+  return null
 }
 const at = (c: KuiController) => [c.state.value, c.elapsed.value]
 
@@ -219,9 +226,45 @@ describe('reduced motion', () => {
     let resolve!: (reduced: boolean) => void
     jest.spyOn(AccessibilityInfo, 'isReduceMotionEnabled').mockImplementation(() => new Promise((r) => { resolve = r }))
     const late = await mount('fade-up 1000ms rm:disable', { provider: false })
+    let device!: DeviceState
+    let probe!: ReactTestRenderer
+    await act(async () => {
+      probe = create(<Device out={(d) => { device = d }} />)
+    })
+    trees.push(probe)
     await setReduced(true)
-    await act(async () => resolve(false))
+    expect(device.reducedMotion).toBe(true)
+    await act(async () => resolve(false)) // the stale initial read lands after the event: it must not win
+    expect([device.reducedMotion, device.reducedKnown]).toEqual([true, true])
     expect(at(late.c())).toEqual(['finished', 1000])
+  })
+
+  describe('cold start, before the OS has answered', () => {
+    let answer!: (reduced: boolean) => void
+    const coldMount = async (fx: string) => {
+      jest.spyOn(AccessibilityInfo, 'isReduceMotionEnabled').mockImplementation(() => new Promise((r) => { answer = r }))
+      return mount(fx, { provider: false })
+    }
+    it('holds autoplay while the preference is unknown', async () => {
+      const h = await coldMount(FINITE)
+      expect(mockFrames.active).toBe(false)
+      advance(500)
+      expect(at(h.c())).toEqual(['running', 0])
+    })
+    it('answers reduced: settles without having run, completing once', async () => {
+      const h = await coldMount('fade-up 1000ms rm:disable')
+      advance(500)
+      expect(at(h.c())).toEqual(['running', 0]) // armed, but no frame has run
+      await act(async () => answer(true))
+      expect([...at(h.c()), mockFrames.active, h.done.mock.calls.length]).toEqual(['finished', 1000, false, 1])
+    })
+    it('answers not reduced: plays from 0', async () => {
+      const h = await coldMount(FINITE)
+      await act(async () => answer(false))
+      expect(mockFrames.active).toBe(true)
+      advance(100)
+      expect(at(h.c())).toEqual(['running', 100])
+    })
   })
 })
 

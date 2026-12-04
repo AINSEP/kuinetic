@@ -62,8 +62,10 @@ function useHost(reporter: Reporter, compiled: KuiDeclaration['compiled'] | unde
   }).current
   host.reporter = reporter
   // Offscreen (an unfocused screen) and hidden (a backgrounded app) are shared's own pause reasons.
+  // So is `held`, used here until the OS has said whether reduced motion is on: nothing plays
+  // frames it might have to settle, and the policy applies once the answer lands.
   host.held = !motionActive({
-    userPaused: false, hovered: false, focused: false, onscreen: focused, gesture: false, held: false,
+    userPaused: false, hovered: false, focused: false, onscreen: focused, gesture: false, held: !device.reducedKnown,
     viewing: false, scopePaused: false, hidden: !device.active,
   })
   host.reduce = device.reducedMotion && compiled ? REDUCED_MS[compiled.reducedMotion] : undefined

@@ -1,4 +1,5 @@
 import type { TrackDeclaration, TrackValue } from '../../shared/motion/descriptors.js'
+import { CSS_EXPRESSION } from './capabilities.js'
 import type { ResolvedEffect } from './resolve.js'
 import type { StyleChannel, StyleChannelTrack, StyleStop, StyleTrack } from './types.js'
 
@@ -24,7 +25,7 @@ const PROPERTIES: Readonly<Record<string, { channels: readonly StyleChannel[]; k
 }
 
 /** What `none` means per channel: the value that changes nothing. */
-const REST: Readonly<Record<StyleChannel, number>> = { opacity: 1, translateX: 0, translateY: 0, scale: 1, rotate: 0 }
+export const REST: Readonly<Record<StyleChannel, number>> = { opacity: 1, translateX: 0, translateY: 0, scale: 1, rotate: 0 }
 
 interface Quantity {
   value: number
@@ -43,7 +44,6 @@ const UNITS: Readonly<Record<Kind, Readonly<Record<string, (n: number) => Quanti
 /** A value, or the reason there is none. */
 type Result<T> = { value: T } | { why: string }
 
-const CSS_EXPRESSION = /\b(?:var|calc|env|min|max|clamp)\(/i
 const NUMBER = /^[+-]?(?:\d+(?:\.\d+)?|\.\d+)(?:e[+-]?\d+)?/i
 
 /** A CSS number with its unit in the channel's unit, or the reason native cannot use it. */

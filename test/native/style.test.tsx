@@ -1,9 +1,10 @@
-import { AccessibilityInfo, I18nManager, View } from 'react-native'
+import { I18nManager, View } from 'react-native'
 import { act, create } from 'react-test-renderer'
 import type { ReactTestRenderer } from 'react-test-renderer'
 import * as worklets from 'react-native-worklets'
 import * as reanimated from 'react-native-reanimated'
 import { useLayoutEffect } from 'react'
+import { answerOs } from './os'
 import { Kui } from '../../src/native/index'
 import { usePlayhead } from '../../src/native/playhead/index'
 import type { KuiController } from '../../src/native/playhead/index'
@@ -204,7 +205,7 @@ describe('settled loops and styles on other hosts', () => {
 // Last: it flips the shared OS reduced-motion snapshot, which later hosts would read back asynchronously.
 describe('reduced motion crossfade', () => {
   it('fades the host in over the run and moves nothing', async () => {
-    jest.spyOn(AccessibilityInfo, 'isReduceMotionEnabled').mockResolvedValue(true)
+    answerOs(true)
     let tree!: ReactTestRenderer
     await act(async () => {
       tree = create(<Kui testID="host" fx={`fade-up 1000ms ${LINEAR} rm:crossfade`} style={{ opacity: 0.8, transform: [{ rotate: '3deg' }] }} />)
@@ -214,7 +215,27 @@ describe('reduced motion crossfade', () => {
     expect(style(tree)).toEqual({ opacity: 0.4, transform: [{ rotate: '3deg' }] })
     advance(100)
     expect(style(tree)).toEqual({ opacity: 0.8, transform: [{ rotate: '3deg' }] })
-    expect(styleAt({ crossfade: true, steps: [], base: { opacity: 1, transform: [] }, dir: 1 }, [], false)).toEqual({ opacity: 1 })
+    expect(styleAt({ reduced: 'crossfade', steps: [], base: { opacity: 1, transform: [] }, dir: 1 }, [], false)).toEqual({ opacity: 1 })
+  })
+})
+
+describe('reduced motion disable', () => {
+  it('paints the host\'s own style for the steps, not their end values', async () => {
+    answerOs(true)
+    const paint = async (fx: string, extra: object = {}) => {
+      let tree!: ReactTestRenderer
+      await act(async () => {
+        tree = create(<Kui testID="host" fx={fx} {...extra} />)
+      })
+      trees.push(tree)
+      advance(50)
+      return tree
+    }
+    expect(style(await paint('fade-out 1000ms rm:disable'))).toEqual({ opacity: 1 })
+    expect(style(await paint('fade-out 1000ms rm:disable', { style: { opacity: 0.6 } }))).toEqual({ opacity: 0.6 })
+    expect(style(await paint('zoom-out 1000ms rm:disable', { style: { transform: [{ rotate: '3deg' }] } }))).toEqual({ opacity: 1, transform: [{ rotate: '3deg' }] })
+    expect(style(await paint('rotate-static angle:15deg rm:disable'))).toEqual({ opacity: 1 })
+    expect(style(await paint('slide-up 1000ms rm:disable'))).toEqual({ opacity: 1 })
   })
 })
 

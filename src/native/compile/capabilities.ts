@@ -21,7 +21,7 @@ export const NATIVE_CHANNELS: Readonly<Record<string, boolean>> = {
 }
 
 /** `var()`, `calc()` and friends: values only a browser can evaluate. */
-const CSS_EXPRESSION = /\b(?:var|calc|env|min|max|clamp)\(/i
+export const CSS_EXPRESSION = /\b(?:var|calc|env|min|max|clamp)\(/i
 
 /**
  * What stops an effect running on native, one message per cause, naming the effect and the

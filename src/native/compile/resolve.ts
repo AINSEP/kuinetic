@@ -26,7 +26,7 @@ export interface ResolvedEffect {
   yoyo: boolean
 }
 
-interface Lookup {
+export interface Lookup {
   presets: Map<string, PresetDescriptor>
   primitives: Map<string, PrimitiveDescriptor>
   tracks: Map<string, TrackDescriptor>
@@ -34,8 +34,8 @@ interface Lookup {
 
 let lookup: Lookup | undefined
 
-/** The three tier catalogs, indexed once on first use. */
-function catalogs(): Lookup {
+/** The three tier catalogs, indexed once on first use (diagnostics reads the same index). */
+export function catalogs(): Lookup {
   if (lookup) return lookup
   const tiers = [DEFAULT_TIER_CATALOG, ADVANCED_TIER_CATALOG, THREE_D_TIER_CATALOG]
   const index = <T>(rows: readonly T[], key: (row: T) => string) => new Map(rows.map((row) => [key(row), row]))

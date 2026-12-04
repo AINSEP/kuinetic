@@ -32,11 +32,12 @@ at its top and the owner amendments at its bottom win over the plan body.
 | 8a | feat(native): convert shared tracks to native style tracks | 0f79302 | cloud `npm run ci` + `ci:native` green (121 jest) |
 | 8b | feat(native): paint style tracks from the playhead on every host | 83214f8 | cloud `npm run ci` + `ci:native` green (135 jest) |
 | 8c | feat(native): reduced-motion crossfade on native hosts | 7257388 | cloud `npm run ci` green (8259, 100%, 1549/1549); `ci:native` green (136 jest, 100%, iOS+Android) |
-| review 1–8 | fix(native): review fixes for press accessibility, waiting hosts, presence and controller swaps | (this commit) | cloud `npm run ci` green (8259, 100%, 1549/1549); `ci:native` green (139 jest, 100%, iOS+Android) |
+| review 1–8 | fix(native): review fixes for press accessibility, waiting hosts, presence and controller swaps | 1138c95 | cloud `npm run ci` + `ci:native` green (139 jest) |
+| review 1–8 | fix(native): web-matching reduced-motion disable, cold-start hold, worklet checks | (this commit) | cloud `npm run ci` green (8259, 100%, 1549/1549); `ci:native` green (145 jest, 100%, iOS+Android) |
 
 ## Next
 
-- Independent review of plan commits 1–8 (310c9ca..HEAD), fix anything real, then plan commit 10
+- Plan commit 10
   (commit 9 is cut): parent cascade — shared rank math for keyed Kui children (spread, order, grid
   cols, along-axis ranks); checks: reorder, removals, resize, nested groups. Note: `cascade:` in
   compile today only feeds cascadeDelay/cascadeDuration into resolveSequence; nothing staggers
@@ -85,6 +86,18 @@ at its top and the owner amendments at its bottom win over the plan body.
   (jest only runs RNGH's mocked gesture controller).
 
 ## Open issues / decisions for the owner
+
+- Left from the review of 1–8 (not fixed, by choice or pending a decision):
+  - Easing drift: CSS `linear(...)` and `steps(n, jump-none|jump-both)` fall back to ease-out with
+    a warning on native; `shorten` compresses delays into the 1ms run (web: delay 0, 1ms
+    duration); native's loop rule also counts a preset's own `infinite` (stricter than web);
+    an additive step not yet started is skipped (web fill-both would add its from-value).
+  - The `react` peer range still allows ^18 (shared with web); RN 0.86+ needs React 19.
+  - test/native/gesture.test.tsx is RNGH-mocked; a real gesture is device-pending.
+  - iOS `inactive` pauses motion (Control Center, permission alerts). `Kui.Provider` `focused`
+    is app-wide; `useKui` called above the Provider does not see it.
+  - `normalizeFx` throws during render for an unwritable object step (same as web `fxToSource`).
+  - Under `disable`, a run paused when the OS flips to reduced motion settles on the next play().
 
 - Commit 8 renderer: `Kui.Pressable` with a `style` *function* cannot be animated (Reanimated
   tracks object/array styles only) — passed through with a dev warning. Easing is applied once per

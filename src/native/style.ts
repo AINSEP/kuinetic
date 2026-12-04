@@ -3,6 +3,7 @@ import { I18nManager, StyleSheet } from 'react-native'
 import type { StyleProp } from 'react-native'
 import { useAnimatedStyle } from 'react-native-reanimated'
 import type { CompiledDeclaration } from './compile/index.js'
+import { REST } from './compile/styles.js'
 import type { StyleChannel, StyleChannelTrack, StyleTrack } from './compile/types.js'
 import { KuiContext } from './context.js'
 import { useDevice } from './device.js'
@@ -29,8 +30,6 @@ export interface StyleBase {
   opacity: number
   transform: object[]
 }
-
-const REST: Readonly<Record<StyleChannel, number>> = { opacity: 1, translateX: 0, translateY: 0, scale: 1, rotate: 0 }
 
 /** The live steps of a compiled declaration that paint something. */
 export function styleSet(compiled: CompiledDeclaration | undefined): StyleStep[] {
@@ -68,8 +67,12 @@ function fold(running: number | undefined, value: number, additive: boolean): nu
 }
 
 export interface StyleInput {
-  /** Reduced-motion `crossfade`: the steps' own motion is replaced by an opacity fade over the whole run. */
-  crossfade?: boolean
+  /**
+   * Reduced motion under OS preference. `crossfade`: the steps' own motion is replaced by an opacity
+   * fade over the whole run. `disable`: web's `[data-kui-rm='disable']` forces opacity, translate,
+   * scale and rotate back to none, so the host paints its own style.
+   */
+  reduced?: 'crossfade' | 'disable'
   steps: StyleStep[]
   base: StyleBase
   dir: number
@@ -102,21 +105,23 @@ function transformOf(values: Running, base: StyleBase): object[] {
   return [...out, ...base.transform]
 }
 
-/** Reduced-motion `crossfade`: the host's own opacity scaled by the run's progress, its own transform untouched. */
-function crossfadeAt({ opacity, transform }: StyleBase, progress: number | undefined): Record<string, unknown> {
+/** The host's own style under reduced motion: opacity scaled by the run's progress for `crossfade`, whole for `disable`; its own transform untouched. */
+function reducedAt({ opacity, transform }: StyleBase, reduced: 'crossfade' | 'disable', progress: number | undefined): Record<string, unknown> {
   'worklet'
-  return { opacity: opacity * Math.min(Math.max(progress ?? 1, 0), 1), ...(transform.length > 0 && { transform }) }
+  const shown = reduced === 'disable' ? 1 : Math.min(Math.max(progress ?? 1, 0), 1)
+  return { opacity: opacity * shown, ...(transform.length > 0 && { transform }) }
 }
 
 /**
  * The style at one instant. Steps apply in compiled order, so a later step on a channel wins.
  * Omitted ends rest at the host's base style. A loop on a settled playhead paints nothing, so the
  * host shows its own style. Under `crossfade` the opacity rises from 0 with the playhead's
- * progress (web's `kui-in` fade) and nothing else moves.
+ * progress (web's `kui-in` fade) and nothing else moves. Under `disable` the steps paint nothing:
+ * the host shows its own style, web's `animation: none` with the forced channels at rest.
  */
 export function styleAt(input: StyleInput, samples: StepSample[], settled: boolean, progress?: number): Record<string, unknown> {
   'worklet'
-  if (input.crossfade) return crossfadeAt(input.base, progress)
+  if (input.reduced) return reducedAt(input.base, input.reduced, progress)
   const values: Running = {}
   let origin: string | undefined
   for (const live of input.steps) {
@@ -142,8 +147,10 @@ export function useKuiStyle(
   const base = baseOf(style)
   const key = JSON.stringify(base)
   const dir = inlineDirection()
-  const crossfade = useDevice().reducedMotion && compiled?.reducedMotion === 'crossfade'
-  const input = useMemo(() => ({ crossfade, steps, base: JSON.parse(key) as StyleBase, dir }), [crossfade, steps, key, dir])
+  const { reducedMotion } = useDevice()
+  const policy = reducedMotion ? compiled?.reducedMotion : undefined
+  const reduced = policy === 'crossfade' || policy === 'disable' ? policy : undefined
+  const input = useMemo(() => ({ reduced, steps, base: JSON.parse(key) as StyleBase, dir }), [reduced, steps, key, dir])
   const { samples, state, progress } = playhead // explicit deps below switch off Reanimated's closure deps, so the shared values are listed
   return useAnimatedStyle(() => styleAt(input, samples.value, state.value === 'finished', progress.value), [input, samples, state, progress])
 }

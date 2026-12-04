@@ -9,9 +9,9 @@
  * What it proves: the tarball installs with the SDK 58 peer set, `kuinetic/native` types resolve
  * from the installed package, and Metro resolves `kuinetic/native` through the `exports` map and
  * bundles the emitted worklet-aware JS for both platforms.
- * What it does not prove: anything at runtime on a device or simulator. The entry is type-only
- * today, so the bundled module is empty; gesture and animation behaviour is covered only by the
- * mocked jest suite. Device verification is pending.
+ * What it does not prove: anything at runtime on a device or simulator. The bundled module is only
+ * checked to be included; gesture and animation behaviour is covered only by the mocked jest
+ * suite. Device verification is pending.
  *
  *   "verify:native": "npm run build:dist && node scripts/verify-native.mjs"
  */

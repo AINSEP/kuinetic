@@ -1,4 +1,4 @@
-import { ADVANCED_TIER_CATALOG, DEFAULT_TIER_CATALOG, THREE_D_TIER_CATALOG } from '../shared/catalog/index.js'
+import { catalogs } from './compile/resolve.js'
 import type { ParsedValue } from '../shared/types.js'
 
 /** Where native diagnostics go. Same shape as the web reporter's `warn`. */
@@ -17,12 +17,8 @@ let known: ReadonlySet<string> | undefined
 
 /** Every effect name the shared catalogs declare: primitive ids and preset names. Built on first use. */
 function knownEffects(): ReadonlySet<string> {
-  known ??= new Set(
-    [DEFAULT_TIER_CATALOG, ADVANCED_TIER_CATALOG, THREE_D_TIER_CATALOG].flatMap((tier) => [
-      ...tier.primitives.map((primitive) => primitive.id),
-      ...tier.presets.map((preset) => preset.name),
-    ]),
-  )
+  const { presets, primitives } = catalogs()
+  known ??= new Set([...primitives.keys(), ...presets.keys()])
   return known
 }
 

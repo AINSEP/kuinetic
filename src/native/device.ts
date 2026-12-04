@@ -4,6 +4,8 @@ import { AccessibilityInfo, AppState } from 'react-native'
 /** What the OS says right now: the reduced-motion preference and whether the app is in the foreground. */
 export interface DeviceState {
   reducedMotion: boolean
+  /** False until the OS has answered once (the first read or a change event): `reducedMotion` is a guess before that. */
+  reducedKnown: boolean
   active: boolean
 }
 
@@ -13,7 +15,8 @@ export interface DeviceState {
  * outside a `Kui.Provider` still honours reduced motion: ignoring it silently would be an
  * accessibility failure, not a default.
  */
-let snapshot: DeviceState = { reducedMotion: false, active: true }
+const UNKNOWN: DeviceState = { reducedMotion: false, reducedKnown: false, active: true }
+let snapshot = UNKNOWN
 const listeners = new Set<() => void>()
 let detach: (() => void) | undefined
 
@@ -21,7 +24,7 @@ const foreground = (state: string | null | undefined) => state !== 'background' 
 
 function update(patch: Partial<DeviceState>) {
   const next = { ...snapshot, ...patch }
-  if (next.reducedMotion === snapshot.reducedMotion && next.active === snapshot.active) return
+  if (next.reducedMotion === snapshot.reducedMotion && next.reducedKnown === snapshot.reducedKnown && next.active === snapshot.active) return
   snapshot = next
   for (const listener of [...listeners]) listener()
 }
@@ -32,11 +35,11 @@ function attach(): () => void {
   update({ active: foreground(AppState.currentState) })
   // The initial read is async; a change event that lands first is newer and wins.
   void AccessibilityInfo.isReduceMotionEnabled().then((reduced) => {
-    if (live && !heard) update({ reducedMotion: reduced })
+    if (live && !heard) update({ reducedMotion: reduced, reducedKnown: true })
   })
   const motion = AccessibilityInfo.addEventListener('reduceMotionChanged', (reduced) => {
     heard = true
-    update({ reducedMotion: reduced })
+    update({ reducedMotion: reduced, reducedKnown: true })
   })
   const app = AppState.addEventListener('change', (state) => update({ active: foreground(state) }))
   return () => {
@@ -54,7 +57,7 @@ function subscribe(listener: () => void): () => void {
     if (listeners.size === 0) {
       detach!()
       detach = undefined
-      snapshot = { reducedMotion: false, active: true } // unknown again until the next subscriber reads it
+      snapshot = UNKNOWN // unknown again until the next subscriber reads it
     }
   }
 }
