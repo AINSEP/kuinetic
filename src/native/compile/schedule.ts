@@ -93,21 +93,23 @@ function recordHandoffs(steps: Scheduled[], claims: ChannelClaim[]): void {
   })
 }
 
+type Paintable = Scheduled & { channels: string[] }
+
 /**
  * Check channel clashes the way the web does: handoffs, then `findConflicts`, then
  * `additiveResolution`, else the list is cut down to its first effect.
  */
-export function compose(steps: Scheduled[], timeline: Timeline, warn: (message: string) => void): Scheduled[] {
+export function compose(steps: Paintable[], timeline: Timeline, warn: (message: string) => void): Paintable[] {
   if (steps.length <= 1) return steps
   const claims: ChannelClaim[] = steps.map((step) => ({
     name: step.effect.spec.name,
-    channels: [...step.effect.primitive.channels],
+    channels: step.channels,
     gate: step.effect.spec.gate,
     phase: step.phase,
     additive: additivelyComposable({
       renderer: step.effect.keyframed ? 'css-keyframes' : 'javascript',
       variantKeyframes: false,
-      channels: step.effect.primitive.channels,
+      channels: step.channels,
     }),
   }))
   if (timeline === 'time') recordHandoffs(steps, claims)

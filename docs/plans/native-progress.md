@@ -36,15 +36,16 @@ at its top and the owner amendments at its bottom win over the plan body.
 | review 1–8 | fix(native): web-matching reduced-motion disable, cold-start hold, worklet checks | 9427431 | cloud `npm run ci` + `ci:native` green (145 jest) |
 | 9 | (cut by the review overrides: no CSS-animation routing) | — | — |
 | 10 | feat(native): parent cascade staggers keyed Kui children | (this commit) | cloud `npm run ci` green (8259, 100%, 1549/1549); `ci:native` green (155 jest, 100%, iOS+Android) |
+| B01 | Renderer binding, parameter validation and Basics example | (pending) | GitHub CI pending |
 
 ## Next
 
-- Plan commit 11: screen and scroll visibility. `Kui.ScrollView` and a batched measurement pass;
+- B02 (plan commit 11): screen and nearest-scroll visibility. `Kui.ScrollView` and a batched measurement pass;
   `on:enter` measures the stable outer box against the screen and the NEAREST library scroll
   viewport (owner amendment); a 0% threshold needs positive overlap. Checks: initial entry,
   zero-area hosts, nearest viewport, content resize, focus changes. Hosts with `on:enter` wait
   today (src/native/activation.ts `startsOnMount`); deliver the edge through `useDirector`.
-- Next independent review: after plan commit 17 (covering 10–17).
+- Next independent review: after B09 (covering plan rows 10–17).
 - Cascade notes (commit 10): group = direct Kui/Kui.Text/Kui.Pressable children with a
   declaration and no `motion`, ranked in render order (src/native/cascade.tsx); nested groups
   add the outer beat (web `indexNestedStagger`); `cols:auto` and `along:` without `cols:` are
@@ -70,6 +71,8 @@ at its top and the owner amendments at its bottom win over the plan body.
   4.8.0, which needs Worklets 0.14 (ERESOLVE). Confirm the RNGH pin against a real build.
 
 ## Device verification pending
+
+- B01: Native host binding, ref forwarding and Fabric wrapper behavior on iOS and Android.
 
 - Commit 10: Fabric child ordering and stagger timing under real UI-thread frames; `shorten`
   compression of the stagger lead-in.
@@ -136,11 +139,9 @@ at its top and the owner amendments at its bottom win over the plan body.
 - Native parses `steps(n[, start|end])`, `step-start`, `step-end` itself (shared has no evaluator);
   `linear(...)`, `jump-none`, `jump-both`, `bounce` fall back through shared's warning.
 
-- Composition gaps vs web (commit 4b): native hands off channels with shared `startsAfter` like
-  web `recordHandoff`, but does not emit web's "disjoint playback but share the keyframe input"
-  warning (it needs core-only `keyframeInputs`), passes no stagger to `startsAfter` yet (no
-  cascade-step tracking until commit 10), skips `deliveryClobbers`, and does not model tween
-  variant channels (commit 13). Param validation is merged only; value checks come with row 8.
+- Native composition (B01) uses renderer outputs as channel claims and shared `startsAfter` for
+  timed handoffs, including scoped stagger. Unsupported steps still supply authored timing for
+  sequencing. CSS delivery conflicts stay on web. Tween variant channels arrive in B05.
 
 - Native diagnostics use a tiny native `Reporter { warn }` (src/native/diagnostics.ts) with the
   web reporter's shape, since `src/core` is off-limits to native. Unknown-effect check uses the

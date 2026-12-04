@@ -1,6 +1,6 @@
 import { createRef, useContext } from 'react'
 import type { ReactElement } from 'react'
-import { Text } from 'react-native'
+import { Text, View } from 'react-native'
 import { act, create } from 'react-test-renderer'
 import type { ReactTestRenderer } from 'react-test-renderer'
 import { GestureHandlerRootView } from 'react-native-gesture-handler'
@@ -185,6 +185,12 @@ describe('Kui hosts', () => {
     expect(ref.current).not.toBeNull()
   })
 
+  it('keeps renderer parts off the native host props', () => {
+    const tree = render(<Kui testID="box" parts={{ overlay: <Text>Overlay</Text> }} />)
+    expect(tree.root.findByType(View).props).not.toHaveProperty('parts')
+    expect(tree.root.findByType(View).props.testID).toBe('box')
+  })
+
   it('Provider renders GestureHandlerRootView, flex 1 unless overridden, and provides the reporter', () => {
     const reporter = collector()
     let got: Reporter | undefined
@@ -222,10 +228,10 @@ describe('Kui compile wiring', () => {
   it('exposes the compiled declaration and reports its diagnostics once', () => {
     const reporter = collector()
     const result = compiled('fade-up 400ms, zoom-in 250ms at:with, blur-in target:".card"', reporter)
-    expect(result?.steps.map((s) => [s.effect, s.startMs, s.support])).toEqual([
-      ['fade-up', 0, 'supported'],
-      ['zoom-in', 0, 'supported'],
-      ['blur-in', 0, 'unsupported'],
+    expect(result?.steps.map((s) => [s.effect, s.startMs, s.support, s.target])).toEqual([
+      ['fade-up', 0, 'supported', { kind: 'host' }],
+      ['zoom-in', 0, 'supported', { kind: 'host' }],
+      ['blur-in', 0, 'unsupported', null],
     ])
     expect(reporter.messages.filter((m) => m.includes('"target"'))).toHaveLength(1)
   })

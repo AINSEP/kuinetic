@@ -1,11 +1,10 @@
-import { useContext, useEffect, useMemo } from 'react'
+import { useMemo } from 'react'
 import { I18nManager, StyleSheet } from 'react-native'
 import type { StyleProp } from 'react-native'
 import { useAnimatedStyle } from 'react-native-reanimated'
 import type { CompiledDeclaration } from './compile/index.js'
 import { REST } from './compile/styles.js'
 import type { StyleChannel, StyleChannelTrack, StyleTrack } from './compile/types.js'
-import { KuiContext } from './context.js'
 import { useDevice } from './device.js'
 import type { StepSample } from './playhead/sample.js'
 
@@ -33,7 +32,7 @@ export interface StyleBase {
 
 /** The live steps of a compiled declaration that paint something. */
 export function styleSet(compiled: CompiledDeclaration | undefined): StyleStep[] {
-  return (compiled?.steps ?? []).flatMap((step, i) => (step.support === 'supported' && (step.style.channels.length > 0 || step.style.origin)
+  return (compiled?.steps ?? []).flatMap((step, i) => (step.renderer === 'style' && (step.style.channels.length > 0 || step.style.origin)
     ? [{ step: i, infinite: step.repeat === 'infinite', additive: step.composite === 'add', track: step.style }]
     : []))
 }
@@ -148,7 +147,7 @@ export function useKuiStyle(
   const key = JSON.stringify(base)
   const dir = inlineDirection()
   const { reducedMotion } = useDevice()
-  const policy = reducedMotion ? compiled?.reducedMotion : undefined
+  const policy = reducedMotion && steps.length > 0 ? compiled!.reducedMotion : undefined
   const reduced = policy === 'crossfade' || policy === 'disable' ? policy : undefined
   const input = useMemo(() => ({ reduced, steps, base: JSON.parse(key) as StyleBase, dir }), [reduced, steps, key, dir])
   const { samples, state, progress } = playhead // explicit deps below switch off Reanimated's closure deps, so the shared values are listed
@@ -158,23 +157,15 @@ export function useKuiStyle(
 /** A host's `style` prop: an object, an array, or (on a `Pressable`) a function of its state. */
 export type StyleLike = StyleProp<object> | ((state: never) => object)
 
-const FUNCTION_STYLE = '`style` is a function: Reanimated cannot read an animated style out of it, so this host\'s motion is not painted. Pass an object or array style.'
-
 /**
- * The `style` a host renders: the author's, then the animated style after it. A style function
- * stays as it is (Reanimated tracks animated styles only in object and array styles), with a dev
- * warning when the host has a declaration to paint.
+ * The host style: authored style followed by animated style. Pressable style callbacks pass through.
  */
 export function useHostStyle(
   compiled: CompiledDeclaration | undefined, authored: StyleLike,
   playhead: Parameters<typeof useKuiStyle>[2],
 ): unknown {
-  const { reporter } = useContext(KuiContext)
   const isFunction = typeof authored === 'function'
   const animated = useKuiStyle(compiled, isFunction ? undefined : authored, playhead)
-  useEffect(() => {
-    if (__DEV__ && isFunction && compiled) reporter.warn(FUNCTION_STYLE)
-  }, [isFunction, compiled, reporter])
   const merged = isFunction ? authored : [authored, animated]
   return merged
 }

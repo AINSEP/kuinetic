@@ -16,6 +16,8 @@ import { useDevice } from './device.js'
 import { consoleReporter, diagnose } from './diagnostics.js'
 import type { Reporter } from './diagnostics.js'
 import { usePlayhead } from './playhead/index.js'
+import { bindRenderers } from './renderers.js'
+import type { HostKind, KuiParts } from './renderers.js'
 import { useHostStyle } from './style.js'
 import type { StyleLike } from './style.js'
 import type { KuiController } from './playhead/index.js'
@@ -25,7 +27,7 @@ const AnimatedPressable = Animated.createAnimatedComponent(Pressable)
 type ViewRef = ComponentRef<typeof View>
 type TextRef = ComponentRef<typeof Text>
 
-/** The declaration props shared by `Kui` and `Kui.Text`. */
+/** The declaration and runtime props shared by the native hosts. */
 export interface KuiDeclarationProps {
   /** A `data-kui` string, one step object or an array of steps. */
   fx?: Fx
@@ -33,6 +35,8 @@ export interface KuiDeclarationProps {
   'data-kui'?: Fx
   /** A `useKui` controller. It owns the declaration and the playback; `fx` / `data-kui` beside it are ignored with a dev warning. */
   motion?: KuiController
+  /** Named React content for effects that render into parts. */
+  parts?: KuiParts
   /**
    * Runtime state, not description. While `false` the host stays mounted and plays its exit (the
    * entrance in reverse), then renders nothing and calls `onExited`. Turning it back `true`, even
@@ -86,30 +90,37 @@ function useCompiled(chosen: Fx | undefined): KuiDeclaration | undefined {
   return cache.current
 }
 
-/**
- * Resolves `data-kui` over `fx` through `useCompiled` and reports the declaration's and the
- * compiler's diagnostics in dev, each message once per mount. With a `motion` controller the controller's declaration is used as it is (it
- * reported its own diagnostics) and `fx` / `data-kui` are ignored with one warning.
- */
-function useDeclaration(
-  fx: Fx | undefined, dataKui: Fx | undefined, motion?: KuiController,
-): KuiDeclaration | undefined {
+/** Report each development diagnostic once per mount. */
+function useWarnings(messages: readonly string[] | undefined): void {
   const { reporter } = useContext(KuiContext)
-  const own = useCompiled(motion ? undefined : dataKui ?? fx)
-  const declaration = motion ? motion.declaration : own
-  const both = fx !== undefined && dataKui !== undefined
-  const shadowed = motion !== undefined && (fx !== undefined || dataKui !== undefined)
-
   const reported = useRef(new Set<string>())
   useEffect(() => {
-    if (!__DEV__) return
-    for (const message of messagesFor(declaration, motion !== undefined, both, shadowed)) {
+    if (!__DEV__ || !messages) return
+    for (const message of messages) {
       if (reported.current.has(message)) continue
       reported.current.add(message)
       reporter.warn(message)
     }
-  }, [declaration, motion, both, shadowed, reporter])
+  }, [messages, reporter])
+}
+
+/** Resolve declaration precedence and report host-independent diagnostics. */
+function useDeclaration(
+  fx: Fx | undefined, dataKui: Fx | undefined, motion?: KuiController,
+): KuiDeclaration | undefined {
+  const own = useCompiled(motion ? undefined : dataKui ?? fx)
+  const declaration = motion ? motion.declaration : own
+  const both = fx !== undefined && dataKui !== undefined
+  const shadowed = motion !== undefined && (fx !== undefined || dataKui !== undefined)
+  const messages = useMemo(() => messagesFor(declaration, motion !== undefined, both, shadowed), [declaration, motion, both, shadowed])
+  useWarnings(messages)
   return declaration
+}
+
+function useBoundDeclaration(declaration: KuiDeclaration | undefined, kind: HostKind, parts: KuiParts | undefined, styleFunction: boolean) {
+  const bound = useMemo(() => declaration && bindRenderers(declaration.compiled, { kind, parts, styleFunction }), [declaration, kind, parts, styleFunction])
+  useWarnings(bound?.diagnostics)
+  return bound?.compiled
 }
 
 /** Retention for `present`: stays mounted while the exit plays, then `gone`; re-entry resumes forward. */
@@ -144,10 +155,13 @@ function usePresence(present: boolean, onExited: (() => void) | undefined, playh
 
 function host<Ref, Props extends KuiDeclarationProps>(
   name: string,
+  kind: HostKind,
   render: (props: Omit<Props, keyof KuiDeclarationProps>, ref: ForwardedRef<Ref>, edge: (edge: Edge) => void) => ReactElement,
 ) {
-  const Component = forwardRef<Ref, Props>(({ fx, 'data-kui': dataKui, motion, present = true, onExited, ...rest }, ref) => {
+  const Component = forwardRef<Ref, Props>(({ fx, 'data-kui': dataKui, motion, parts, present = true, onExited, ...rest }, ref) => {
     const declaration = useDeclaration(fx, dataKui, motion)
+    const authoredStyle = (rest as { style?: StyleLike }).style
+    const bound = useBoundDeclaration(declaration, kind, parts, typeof authoredStyle === 'function')
     const spec = useMemo(() => resolveNativeActivation(declaration?.parsed.activation), [declaration])
     const mountedPresent = useRef(present).current // absent at mount: nothing plays until it enters
     const { delay, children } = useCascade(declaration, (rest as { children?: ReactNode }).children)
@@ -155,10 +169,10 @@ function host<Ref, Props extends KuiDeclarationProps>(
     const playhead = motion ?? own
     const director = useDirector(declaration, spec, playhead)
     const gone = usePresence(present, onExited, playhead, director)
-    const style = useHostStyle(declaration?.compiled, (rest as { style?: StyleLike }).style, playhead)
+    const style = useHostStyle(bound, authoredStyle, playhead)
     return (
       <KuiDeclarationContext.Provider value={declaration?.parsed}>
-        <KuiCompiledContext.Provider value={declaration?.compiled}>
+        <KuiCompiledContext.Provider value={bound}>
           <KuiPlayheadContext.Provider value={playhead}>
             <KuiDelayContext.Provider value={undefined}>
               {gone ? null : render({ ...rest, children, style } as Omit<Props, keyof KuiDeclarationProps>, ref, director.edge)}
@@ -172,11 +186,11 @@ function host<Ref, Props extends KuiDeclarationProps>(
   return markHost(Component)
 }
 
-const KuiView = host<ViewRef, KuiProps>('Kui', (props, ref) => (
+const KuiView = host<ViewRef, KuiProps>('Kui', 'view', (props, ref) => (
   <Animated.View {...props} ref={ref} />
 ))
 
-const KuiText = host<TextRef, KuiTextProps>('Kui.Text', (props, ref) => (
+const KuiText = host<TextRef, KuiTextProps>('Kui.Text', 'text', (props, ref) => (
   <Animated.Text {...props} ref={ref} />
 ))
 
@@ -189,7 +203,7 @@ function tap<E>(edge: () => void, user?: ((event: E) => void) | null) {
 }
 
 /** An `Animated` `Pressable` host: press, release or cancel, focus and blur drive `on:`. */
-const KuiPressable = host<ViewRef, KuiPressableProps>('Kui.Pressable', (props, ref, edge) => {
+const KuiPressable = host<ViewRef, KuiPressableProps>('Kui.Pressable', 'pressable', (props, ref, edge) => {
   const { onPressIn, onPressOut, onPress, onFocus, onBlur, ...rest } = props
   return (
     <AnimatedPressable

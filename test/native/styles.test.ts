@@ -112,22 +112,27 @@ describe('entrances', () => {
 describe('values native cannot map', () => {
   it('reports an unsupported unit with the effect and parameter, and the step does not run', () => {
     const result = compile('fade-up distance:2rem')
-    expect(result.diagnostics).toEqual(['"fade-up": parameter "distance" value "2rem" has unit "rem", which native cannot convert here (in "translate")'])
+    expect(result.steps[0]!.bindingProblems).toEqual(['"fade-up": parameter "distance" value "2rem" has unit "rem", which native cannot convert here (in "translate")'])
     expect(result.steps[0]).toMatchObject({ support: 'unsupported', style: { channels: [] }, target: null })
   })
 
-  it('reports a value that is not a number, and an angle on a length', () => {
-    expect(compile('fade-up distance:abc').diagnostics.length).toBeGreaterThan(0)
-    expect(compile('rotate-in angle:12px').diagnostics).toEqual(['"rotate-in": parameter "angle" value "12px" has unit "px", which native cannot convert here (in "rotate")'])
+  it('uses the schema fallback for malformed values', () => {
+    const result = compile('rotate-in angle:12px')
+    expect(result.diagnostics).toEqual(['"rotate-in": parameter "angle": not a valid angle — got "12px", using default "-8deg"'])
+    expect(result.steps[0]).toMatchObject({ support: 'supported', params: { angle: '-8deg' } })
+    expect(stops('fade-up distance:abc', 'translateY')).toEqual([[0, 24]])
+    expect(stops('rotate-in angle:12px', 'rotate')).toEqual([[0, -8]])
+    expect(styleTrackOf(fake([declare('translate', { literal: 'abc' })])).problems)
+      .toEqual(['"x": value "abc" is not a number native can use (in "translate")'])
   })
 
   it('names CSS expressions that arrive through a track literal', () => {
-    expect(compile('wobble').diagnostics[0]).toMatch(/is a CSS expression, which native cannot evaluate/)
+    expect(compile('wobble').steps[0]!.bindingProblems[0]).toMatch(/is a CSS expression, which native cannot evaluate/)
   })
 
   it('reports a property, a value list and a value count with no mapping', () => {
     const reasons = (effect: ResolvedEffect) => styleTrackOf(effect).problems
-    expect(compile('flip-in-x').diagnostics).toEqual(['"flip-in-x": property "transform" has no native style mapping yet'])
+    expect(compile('flip-in-x').steps[0]!.bindingProblems).toEqual(['"flip-in-x": property "transform" has no native style mapping yet'])
     expect(reasons(fake([declare('scale', { literal: '1 1 1 1' })]))).toEqual(['"x": property "scale" with 4 values has no native style mapping yet'])
     expect(reasons(fake([declare('opacity', { list: [] })]))).toEqual(['"x": a transform function or value list (in "opacity")'])
     expect(reasons(fake([declare('opacity', { param: 'missing' })]))).toEqual(['"x": parameter "missing" is not defined (in "opacity")'])

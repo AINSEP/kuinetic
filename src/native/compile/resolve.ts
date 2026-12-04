@@ -1,6 +1,9 @@
 import { ADVANCED_TIER_CATALOG, DEFAULT_TIER_CATALOG, THREE_D_TIER_CATALOG } from '../../shared/catalog/index.js'
 import type { PresetDescriptor, PrimitiveDescriptor, TrackDescriptor } from '../../shared/motion/descriptors.js'
+import { PROGRESS_RING_TRACK } from '../../shared/motion/meters.js'
+import { validate } from '../../shared/params.js'
 import { resolvePlayback } from '../../shared/repeat.js'
+import { SCROLL_PROGRESS_RING_TRACK } from '../../shared/scroll/tracks.js'
 import { resolveRepeatGap } from '../../shared/timing/playback.js'
 import { CSS_TIMING_PARAMETERS } from '../../shared/timing/parameters.js'
 import { cascadeTime, timeMs } from '../../shared/timing/sequence.js'
@@ -24,6 +27,7 @@ export interface ResolvedEffect {
   repeat: string | undefined
   repeatDelayMs: number
   yoyo: boolean
+  diagnostics: string[]
 }
 
 export interface Lookup {
@@ -47,6 +51,12 @@ export function catalogs(): Lookup {
   return lookup
 }
 
+// The two presets deliberately reuse a CSS keyframe name in different stylesheets.
+const TRACK_BY_PRESET = new Map([
+  ['progress-ring', PROGRESS_RING_TRACK],
+  ['scroll-progress-ring', SCROLL_PROGRESS_RING_TRACK],
+])
+
 /**
  * Preset (or bare primitive id) to primitive to tracks. `undefined` for a name the catalogs do not
  * know, which `diagnose` has already reported.
@@ -56,7 +66,7 @@ function find(name: string): Pick<ResolvedEffect, 'preset' | 'primitive' | 'trac
   const preset = presets.get(name)
   const primitive = primitives.get(preset?.primitive ?? name)
   if (!primitive) return undefined
-  const track = preset?.track === undefined ? undefined : tracks.get(preset.track)
+  const track = TRACK_BY_PRESET.get(name) ?? (preset?.track === undefined ? undefined : tracks.get(preset.track))
   return { preset, primitive, tracks: track ? [track] : [] }
 }
 
@@ -82,15 +92,39 @@ function playbackOf(spec: EffectSpec, found: Found, timeline: Timeline, warn: (m
   return { repeat, repeatDelayMs: gap.repeatDelay ?? 0, yoyo: playback.yoyo === true }
 }
 
-function resolveOne(spec: EffectSpec, found: Found, timeline: Timeline, warn: (message: string) => void): ResolvedEffect {
+/** Keep named values in parameter form, including the schema fallback for a rejected value. */
+function validatedParams(spec: EffectSpec, schema: ParameterSchema, warn: (message: string) => void): Record<string, string> {
+  const params: Record<string, string> = {}
+  for (const [key, raw] of Object.entries(spec.params)) {
+    const param = Object.hasOwn(schema, key) ? schema[key] : undefined
+    if (key === 'target' && !param) {
+      params[key] = raw // shared grammar also uses this for a CSS target selector
+      continue
+    }
+    if (!param) {
+      const keys = Object.keys(schema).join(', ') || 'none'
+      warn(`"${spec.name}": unknown parameter "${key}" (known: ${keys})`)
+      continue
+    }
+    const result = validate(raw, param)
+    params[key] = result.value
+    if (!result.ok) warn(`"${spec.name}": parameter "${key}": ${result.reason} — got "${raw}", using default "${param.default}"`)
+  }
+  return params
+}
+
+function resolveOne(raw: EffectSpec, found: Found, timeline: Timeline): ResolvedEffect {
   const keyframed = found.tracks.length > 0
   const schema = schemaOf(found.primitive, keyframed)
+  const diagnostics: string[] = []
+  const warn = (message: string) => diagnostics.push(message)
+  const spec = { ...raw, params: validatedParams(raw, schema, warn) }
   const defaults = Object.fromEntries(Object.entries(schema).map(([key, param]) => [key, param.default]))
   const params = { ...defaults, ...found.preset?.params, ...spec.params }
   const authoredTime = (key: 'duration' | 'delay') =>
     cascadeTime([spec.params[key], found.preset?.params?.[key], schema[key]?.default])
   return {
-    spec, ...found, keyframed, params,
+    spec, ...found, keyframed, params, diagnostics,
     cascadeDuration: authoredTime('duration'),
     cascadeDelay: authoredTime('delay'),
     durationMs: timeMs(spec.duration ?? authoredTime('duration') ?? '') ?? 0,
@@ -104,12 +138,12 @@ function resolveOne(spec: EffectSpec, found: Found, timeline: Timeline, warn: (m
  * rest keep their authored index.
  */
 export function resolveEffects(
-  specs: readonly EffectSpec[], timeline: Timeline, warn: (message: string) => void,
+  specs: readonly EffectSpec[], timeline: Timeline,
 ): Map<number, ResolvedEffect> {
   const out = new Map<number, ResolvedEffect>()
   for (const [index, spec] of specs.entries()) {
     const found = find(spec.name)
-    if (found) out.set(index, resolveOne(spec, found, timeline, warn))
+    if (found) out.set(index, resolveOne(spec, found, timeline))
   }
   return out
 }

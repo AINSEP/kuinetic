@@ -1,7 +1,6 @@
 import type { ParsedValue, ReducedMotionPolicy, Timeline } from '../../shared/types.js'
 import { loopPolicy, resolvedPolicy, strictestPolicy } from '../../shared/reduced-motion.js'
-import { unsupported } from './capabilities.js'
-import { styleTrackOf } from './styles.js'
+import { prepareRenderer } from '../renderers.js'
 import { resolveEffects } from './resolve.js'
 import { compose, sequence } from './schedule.js'
 import type { Scheduled } from './schedule.js'
@@ -22,58 +21,50 @@ function describeTracks({ tracks }: Scheduled['effect']): CompiledStep['tracks']
   })
 }
 
-/** Why native cannot run an effect: a channel with no mapping is reported once, by the channel; value problems only after that passes. */
-function refusals(effect: Scheduled['effect'], styleProblems: string[]): string[] {
-  const blocked = unsupported(effect)
-  return blocked.length > 0 ? blocked : styleProblems
+function compileStep(step: Scheduled, output: ReturnType<typeof prepareRenderer>, diagnostics: string[]): CompiledStep {
+  const { effect, dropped } = step
+  const rendered = dropped ? { renderer: null, channels: [], problems: [], style: { channels: [] } } : output
+  const available = rendered.renderer === null ? 'unsupported' : 'supported'
+  if (!dropped) diagnostics.push(...effect.diagnostics)
+  return {
+    index: step.index,
+    effect: effect.spec.name,
+    primitive: effect.primitive.id,
+    tracks: describeTracks(effect),
+    channels: rendered.channels,
+    ...(step.phase && { phase: step.phase }),
+    params: effect.params,
+    startMs: step.startMs,
+    durationMs: effect.durationMs,
+    endMs: step.endMs,
+    ease: effect.ease,
+    repeat: step.repeat === 'infinite' ? 'infinite' : Number(step.repeat ?? 1),
+    repeatDelayMs: effect.repeatDelayMs,
+    yoyo: effect.yoyo,
+    ...(step.composite && { composite: step.composite }),
+    support: dropped ? 'dropped' : available,
+    renderer: rendered.renderer,
+    bindingProblems: rendered.problems,
+    style: rendered.style,
+    target: null,
+  }
 }
 
 /**
- * Bind targets, after resolve, sequence and compose. Every supported step lands on the host today;
- * keyed parts add their own bindings here later.
- */
-function bind(steps: CompiledStep[]): CompiledStep[] {
-  return steps.map((step) => (step.support === 'supported' ? { ...step, target: { kind: 'host' } } : step))
-}
-
-/**
- * Compile a parsed declaration: resolve each spec through the shared catalogs, sequence the whole
- * declaration, check channel claims, classify native support, then bind targets. Pure and
- * serializable. Unknown effects are skipped; `diagnose` already reports them.
+ * Sequence the full declaration, then compose the outputs native renderers can prepare.
+ * The resulting plan is serializable. Its targets are set when a host attaches.
  */
 export function compileDeclaration(parsed: ParsedValue): CompiledDeclaration {
   const diagnostics: string[] = []
   const warn = (message: string) => diagnostics.push(message)
   const timeline = (parsed.timeline ?? 'time') as Timeline
 
-  const scheduled = compose(sequence(resolveEffects(parsed.specs, timeline, warn), timeline, warn), timeline, warn)
-  const steps = bind(scheduled.map((step): CompiledStep => {
-    const { effect } = step
-    const { track, problems: styleProblems } = styleTrackOf(effect)
-    const problems = step.dropped ? [] : refusals(effect, styleProblems)
-    diagnostics.push(...problems)
-    const support = problems.length > 0 ? 'unsupported' : 'supported'
-    return {
-      index: step.index,
-      effect: effect.spec.name,
-      primitive: effect.primitive.id,
-      tracks: describeTracks(effect),
-      channels: [...effect.primitive.channels],
-      ...(step.phase && { phase: step.phase }),
-      params: effect.params,
-      startMs: step.startMs,
-      durationMs: effect.durationMs,
-      endMs: step.endMs,
-      ease: effect.ease,
-      repeat: step.repeat === 'infinite' ? 'infinite' : Number(step.repeat ?? 1),
-      repeatDelayMs: effect.repeatDelayMs,
-      yoyo: effect.yoyo,
-      ...(step.composite && { composite: step.composite }),
-      support: step.dropped ? 'dropped' : support,
-      style: support === 'supported' ? track : { channels: [] },
-      target: null,
-    }
-  }))
+  const scheduled = sequence(resolveEffects(parsed.specs, timeline), timeline, warn)
+  const outputs = scheduled.map((step) => prepareRenderer(step.effect))
+  const paintable = scheduled.flatMap((step, i) =>
+    outputs[i]!.renderer === null ? [] : [{ ...step, channels: outputs[i]!.channels }])
+  const composed = new Map(compose(paintable, timeline, warn).map((step) => [step.index, step]))
+  const steps = scheduled.map((step, i) => compileStep(composed.get(step.index) ?? step, outputs[i]!, diagnostics))
   const folded = scheduled.reduce(
     (policy, step, i) => (steps[i]!.support !== 'supported' ? policy : strictestPolicy(policy, loopPolicy(step.effect.primitive.reducedMotion ?? 'shorten', step.repeat))),
     'shorten' as ReducedMotionPolicy,

@@ -1,23 +1,44 @@
-import { useEffect } from 'react'
+/// <reference types="expo/types" />
+
+import { useState } from 'react'
+import type { ComponentType } from 'react'
 import { StatusBar } from 'expo-status-bar'
-import { StyleSheet, Text } from 'react-native'
-// The public path, as an app installed from npm would write it. `fade-up` fades the screen in
-// while it rises 24px, painted by the host's animated style.
-import { Kui, useKui } from 'kuinetic/native'
+import { Button, ScrollView, StyleSheet, Text, View } from 'react-native'
+import { Kui } from 'kuinetic/native'
+
+interface Screen {
+  title: string
+  default: ComponentType
+}
+
+const modules = require.context('./screens', false, /\.tsx$/)
+const screens = modules.keys().sort().map((key) => ({ key, screen: modules<Screen>(key) }))
 
 export default function App() {
-  const motion = useKui('fade-up 400ms')
-  useEffect(() => motion.play(), [motion])
+  const [screen, setScreen] = useState<Screen>()
+  const Screen = screen?.default
   return (
     <Kui.Provider>
-      <Kui motion={motion} style={styles.container}>
-        <Text>kuinetic/native smoke screen</Text>
-        <StatusBar style="auto" />
-      </Kui>
+      <StatusBar style="auto" />
+      {screen && Screen ? (
+        <View style={styles.screen}>
+          <Button title="All examples" onPress={() => setScreen(undefined)} />
+          <Text accessibilityRole="header" style={styles.title}>{screen.title}</Text>
+          <Screen />
+        </View>
+      ) : (
+        <ScrollView contentContainerStyle={styles.menu}>
+          <Text accessibilityRole="header" style={styles.title}>kUInetic Native</Text>
+          {screens.map(({ key, screen: entry }) =>
+            <Button key={key} title={entry.title} onPress={() => setScreen(entry)} />)}
+        </ScrollView>
+      )}
     </Kui.Provider>
   )
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  menu: { flexGrow: 1, justifyContent: 'center', padding: 24, gap: 16 },
+  screen: { flex: 1, padding: 24, paddingTop: 48, gap: 16 },
+  title: { fontSize: 28, fontWeight: 'bold' },
 })

@@ -43,6 +43,8 @@ export interface StyleTrack {
 /** Where a step's motion lands. Keyed parts join `host` in a later commit. */
 export type CompiledTarget = { kind: 'host' }
 
+export type RendererName = 'style'
+
 export type StepSupport = 'supported' | 'unsupported' | 'dropped'
 
 export interface CompiledStep {
@@ -67,9 +69,12 @@ export interface CompiledStep {
   /** Set when shared's additive resolution rescued a channel clash. */
   composite?: 'add'
   support: StepSupport
+  renderer: RendererName | null
+  /** Native renderer refusals, reported by the attached host. */
+  bindingProblems: string[]
   /** What the step paints; empty channels for a step that cannot run. */
   style: StyleTrack
-  /** Absent until bound; only a supported step has one. */
+  /** Only set on the attached host's copy of the step. */
   target: CompiledTarget | null
 }
 

@@ -48,6 +48,7 @@ export interface StepSample {
 
 const TABLE_STOPS = 64
 const STEPS = /^steps\(\s*(\d+)\s*(?:,\s*(jump-start|start|jump-end|end)\s*)?\)$/
+const LINEAR_CURVE: Curve = { table: [0, 1], steps: 0, start: false }
 
 /** `steps(n[, start|end])`, `step-start` and `step-end` as a staircase; `undefined` for anything else. */
 function stairs(ease: string): Curve | undefined {
@@ -79,7 +80,7 @@ export function buildPlan(compiled: CompiledDeclaration | undefined, warn: (mess
       gapMs: step.repeatDelayMs,
       yoyo: step.yoyo,
     },
-    curve: curveOf(step.ease, warn),
+    curve: step.support === 'supported' ? curveOf(step.ease, warn) : LINEAR_CURVE,
   }))
   const ends = steps.flatMap((step) => (step.live && step.endMs !== null ? [step.endMs] : []))
   return { steps, spanMs: compiled ? compiled.spanMs : 0, restMs: Math.max(0, ...ends) }
