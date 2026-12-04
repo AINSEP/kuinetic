@@ -143,7 +143,7 @@
   /* `video` alongside `img` since the reference became a moving one. Both are laid out by their own
      intrinsic ratio — no fixed height, no `object-fit: cover` — for the same reason the parallax
      section states out loud: nothing on this page is cropped to a box someone picked. */
-  .showcase-media img,
+  .showcase-media img:not(.kui-youtube-poster),
   .showcase-media video { display: block; width: 100%; max-width: 1200px; height: auto; }
   /* Both faces are YouTube Shorts, so the card is 9:16 — the shape the source was actually shot in.
      It has been 4/3 (to fit WoodNest's 1200x900 poster) and 16/9 (when both faces became ordinary
