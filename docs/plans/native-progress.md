@@ -48,6 +48,7 @@ at its top and the owner amendments at its bottom win over the plan body.
 | B06-fix | Align arc-length interpolation with cumulative distances and accept omitted empty Worklets closures | (pending) | GitHub CI pending |
 | B08-rework | UI-thread pan, bounds, axis locking, wrapping, detents and Gestures example with shared worklet directives | (pending) | GitHub CI pending |
 | B07-fix | Assert path anchor offsets and the fitted SVG guide matrix in Jest | (pending) | GitHub CI pending |
+| B08-fix | Build the pan hook configuration without a spread in the workletized object | (pending) | GitHub CI pending |
 
 ## Next
 
@@ -83,6 +84,7 @@ at its top and the owner amendments at its bottom win over the plan body.
 - B08-rework: On iOS and Android, verify UI-thread pan with RNGH/Fabric gesture attachment,
   translated hit targets and hit slop. In Gestures, check horizontal drag versus vertical scroll,
   native scroll cancellation, pickup after a canceled drag, and bounds updates during parent resize.
+- B08-fix: On iOS and Android, confirm the pan callbacks run on the UI thread in the Gestures example.
 - B06-fix: In the Path example on iOS and Android, seek and reverse a closed route to verify
   UI-thread position and tangent through the return leg.
 - B07: Verify SVG guide alignment after layout and resize, anchor pivots, and path transform

@@ -46,8 +46,7 @@ export function PanGesture({ options, range, state, active, testID, children }: 
     })
   }, [range, state])
 
-  const pan = usePanGesture({
-    ...directionConfig(options.axis, viewport),
+  const config: PanGestureConfig = {
     testID,
     enabled: active && (!options.bounded || range !== undefined),
     onActivate: () => {
@@ -64,6 +63,9 @@ export function PanGesture({ options, range, state, active, testID, children }: 
       const current = state.value
       if (current.pickup) state.value = settlePan(current, options.detents, range)
     },
-  })
+  }
+  // The Worklets plugin rejects spreads in gesture hook config literals.
+  Object.assign(config, directionConfig(options.axis, viewport))
+  const pan = usePanGesture(config)
   return <GestureDetector gesture={pan}>{children}</GestureDetector>
 }

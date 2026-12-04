@@ -11,6 +11,14 @@ import { Kui, useKui } from '../../src/native/index'
 import type { KuiProps } from '../../src/native/index'
 import { movePan, REST_PAN } from '../../src/native/gesture/pan'
 
+jest.mock('react-native-reanimated', () => {
+  const { useRef } = jest.requireActual('react')
+  return {
+    __esModule: true, ...jest.requireActual('react-native-reanimated'),
+    useFrameCallback: () => useRef({ isActive: false, callbackId: 0, setActive: () => undefined }).current,
+  }
+})
+
 const trees: ReactTestRenderer[] = []
 const { getAnimatedStyle } = reanimated as unknown as { getAnimatedStyle(component: object): Record<string, unknown> }
 beforeEach(() => {
@@ -59,6 +67,10 @@ it('paints only x, keeps rotation and authored transforms, and snaps to the near
   const view = mount(mover({ fx: 'drag-x detents:"0 100", rotate-static angle:30deg', style: { transform: [{ scale: 2 }] }, onLayout }))
   view.host(box)
   expect(onLayout).toHaveBeenCalledWith({ nativeEvent: { layout: box } })
+  const { onActivate, onUpdate, onFinalize } = gesture().config
+  for (const callback of [onActivate, onUpdate, onFinalize]) {
+    expect(callback).toHaveProperty('__workletHash', expect.any(Number))
+  }
   const pan = controller()
   pickUp(pan)
   move(pan, 60, 20)

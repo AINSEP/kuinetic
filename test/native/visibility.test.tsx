@@ -244,6 +244,9 @@ it('observes changes from scroll content, the window and provider focus, preserv
     </Kui.Provider>
   )
   const tree = mount(scene(false))
+  // Drain RNGH's gesture-attachment frame before checking the visibility queue.
+  flush()
+  expect(reads).toEqual([])
   const scroll = scrollBox(tree, 'scroll')
   expect(scroll.props).toMatchObject({ horizontal: true, scrollEventThrottle: 32 })
   expect(ref.current).toBe(scroll.instance)
