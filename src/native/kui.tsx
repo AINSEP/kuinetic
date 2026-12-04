@@ -20,6 +20,7 @@ import type { KuiDeclaration } from './context.js'
 import { useDevice } from './device.js'
 import { consoleReporter, diagnose } from './diagnostics.js'
 import type { Reporter } from './diagnostics.js'
+import { formChildren, formRuntime } from './forms/index.js'
 import { HostGestures } from './gesture/index.js'
 import { panRange, REST_PAN } from './gesture/pan.js'
 import type { PanState } from './gesture/pan.js'
@@ -52,7 +53,7 @@ export interface KuiDeclarationProps {
   motion?: KuiController
   /** Named React content for effects that render into parts. */
   parts?: KuiParts
-  /** Callbacks for gesture results on this host. Gesture options belong in the declaration. */
+  /** Controlled host data and callbacks. Effect options belong in the declaration. */
   inputs?: KuiInputs
   /**
    * Runtime state, not description. While `false` the host stays mounted and plays its exit (the
@@ -271,9 +272,10 @@ function host<Ref, Props extends KuiDeclarationProps>(
     const { spec, threshold } = useMemo(() => ({
       spec: activationOf(declaration, toggle), threshold: declaration?.parsed.threshold,
     }), [declaration, toggle])
+    const autoplay = mountPlayback(spec)
     const mountedPresent = useRef(present).current // absent at mount: nothing plays until it enters
     const { delay, children } = useCascade(declaration, (rest as { children?: ReactNode }).children)
-    const own = usePlayhead(motion ? undefined : declaration, mountedPresent && mountPlayback(spec), delay, motion ? undefined : bound)
+    const own = usePlayhead(motion ? undefined : declaration, mountedPresent && autoplay, delay, motion ? undefined : bound)
     usePlayheadBinding(motion, bound)
     const playhead = motion ?? own
     const director = useDirector(declaration, spec, playhead, toggle)
@@ -285,8 +287,9 @@ function host<Ref, Props extends KuiDeclarationProps>(
       active, spec: observedActivation(spec), threshold, edge: director.edge, playhead, onVisibility,
     })
     useCadence({ active, period, onscreen, finite, playhead, director })
-    const style = useHostStyle(bound, layout.style, playhead, { paths: travel.paths, pan })
-    const props = { ...rest, ...layout.props, children, style } as Omit<Props, keyof KuiDeclarationProps>
+    const form = formRuntime(bound, playhead, { inputs, parts, motion, autoplay })
+    const style = useHostStyle(bound, layout.style, playhead, { paths: travel.paths, pan, invalid: form.invalid })
+    const props = { ...rest, ...layout.props, ...formChildren(children, form.fields, gestureHost), style } as Omit<Props, keyof KuiDeclarationProps>
     const node = render(props, layout.ref, director.edge, { inputs, active })
     const content = useHostContent(gestureHost, node, layout, {
       ...gestures, active: active && !disabled, inputs, testID: (rest as ViewProps).testID,

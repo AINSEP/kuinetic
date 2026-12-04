@@ -11,6 +11,7 @@ import { DRAGGABLE_DESCRIPTOR, PRESSABLE_DESCRIPTOR, SWIPEABLE_DESCRIPTOR } from
 import type { Axis } from '../shared/gesture/math.js'
 import type { Timeline } from '../shared/types.js'
 import { MOTION_PATH_DESCRIPTOR } from '../shared/path/motion-path.js'
+import { formParts, prepareField } from './forms/index.js'
 import { preparePan } from './gesture/pan.js'
 import { prepareTravel } from './path/travel.js'
 
@@ -35,6 +36,7 @@ const RENDERERS: Readonly<Record<RendererName, Requirements>> = {
   swipe: { hosts: ['view', 'pressable'], parts: [] },
   hold: { hosts: ['view', 'pressable'], parts: [] },
   carousel: { hosts: ['carousel'], parts: [] },
+  form: { hosts: ['view', 'pressable'], parts: [] },
 }
 
 const EMPTY_STYLE: StyleTrack = { channels: [] }
@@ -115,7 +117,7 @@ export function prepareRenderer(effect: ResolvedEffect) {
   const gesture = prepareGestureRenderer(effect)
   if (gesture) return gesture
   if (effect.tween) return prepareTweenRenderer(effect)
-  return prepareStyleRenderer(effect)
+  return prepareField(effect) ?? prepareStyleRenderer(effect)
 }
 
 /** Bind the renderer to the host before it can claim channels. */
@@ -123,16 +125,21 @@ export function bindRenderer(step: CompiledStep, host: Attachment, timeline: Tim
   diagnostics.push(...step.bindingProblems)
   if (step.renderer === null) return step
   const inputOnly = step.renderer === 'swipe' || step.renderer === 'hold'
-  const problem = attachmentProblem(RENDERERS[step.renderer], inputOnly ? { ...host, styleFunction: false } : host)
+  const problem = attachmentProblem(requirementsOf(step.renderer, step.effect), inputOnly ? { ...host, styleFunction: false } : host)
   const problems = problem ? [problem] : []
-  const style = problem ? step.style : bindStyle(step.style, host, timeline, problems)
+  const style = problem ? step.style : bindStyle(step, host, timeline, problems)
   if (problems.length === 0) return { ...step, style, target: { kind: 'host' } }
   diagnostics.push(...problems.map((message) => `"${step.effect}": ${message}`))
   return withoutRenderer(step, 'unsupported')
 }
 
-function bindStyle(style: StyleTrack, host: Attachment, timeline: Timeline, problems: string[]): StyleTrack {
-  if (style.path && timeline !== 'time') problems.push(`timeline:${timeline} has no native driver`)
+function requirementsOf(renderer: RendererName, effect: string): Requirements {
+  const requirements = RENDERERS[renderer]
+  return renderer === 'form' ? { ...requirements, parts: formParts(effect) } : requirements
+}
+
+function bindStyle({ style, renderer }: CompiledStep, host: Attachment, timeline: Timeline, problems: string[]): StyleTrack {
+  if ((style.path || renderer === 'form') && timeline !== 'time') problems.push(`timeline:${timeline} has no native driver`)
   if (!style.tween) return style
   if (host.kind !== 'text' && style.channels.some(({ channel }) => channel === 'color')) problems.push('parameter "color" requires Kui.Text')
   return bindTweenStyle(style, host.style, problems)

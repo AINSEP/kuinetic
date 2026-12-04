@@ -15,3 +15,4 @@ export type { KuiCarouselProps, KuiDeclarationProps, KuiFlatListProps, KuiPressa
 export type { Reporter } from './diagnostics.js'
 export type { KuiParts } from './renderers.js'
 export type { KuiInputs } from './gesture/release.js'
+export type { FormInputs } from './forms/index.js'
