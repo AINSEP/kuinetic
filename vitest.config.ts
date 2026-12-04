@@ -28,6 +28,9 @@ export default defineConfig({
         // can colocate its suite, and `coverage.include`'s `src/**` sweeps them up.
         // Grading a test file's own functions measures nothing.
         'src/**/__tests__/**',
+        // React Native code cannot run under vitest (no RN runtime in Node). Its coverage is
+        // enforced by the native jest job instead.
+        'src/native/**',
       ],
       reporter: ['text', 'html', 'lcov'],
       thresholds: {

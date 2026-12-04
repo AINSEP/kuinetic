@@ -17,7 +17,8 @@
  *   "verify:pack": "npm run build:dist && node scripts/verify-pack.mjs"
  */
 import { execFileSync } from 'node:child_process'
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
+import { dirname, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { JSDOM } from 'jsdom'
 
@@ -150,6 +151,34 @@ try {
   }
 } catch (error) {
   fail(`an ESM entry point failed to import: ${error.stack ?? error}`)
+}
+
+// --- 4b. `kuinetic/native` is checked on disk, never evaluated ------------------------------
+// Its runtime imports React Native, Reanimated and friends, which cannot load in plain Node, so
+// section 4 deliberately leaves it out. What can go wrong without evaluating it is a dangling
+// path: the separate tsc emit keeps `.js` specifiers for Metro, so every relative import in the
+// emitted JS and declarations has to land on a file that is really in `dist/native`.
+function walk(dir) {
+  return readdirSync(dir, { withFileTypes: true }).flatMap((entry) =>
+    entry.isDirectory() ? walk(`${dir}/${entry.name}`) : [`${dir}/${entry.name}`],
+  )
+}
+const nativeDir = `${root}dist/native`
+const nativeFiles = existsSync(nativeDir) ? walk(nativeDir).filter((f) => /\.(js|d\.ts)$/.test(f)) : []
+if (nativeFiles.length === 0) fail('dist/native has no emitted .js/.d.ts files')
+let nativeDangling = 0
+for (const file of nativeFiles) {
+  const specifiers = readFileSync(file, 'utf8').matchAll(/\bfrom ['"](\.{1,2}\/[^'"]+)['"]/g)
+  for (const [, specifier] of specifiers) {
+    const target = resolve(dirname(file), specifier.replace(/\.js$/, ''))
+    if (!existsSync(`${target}.js`) || !existsSync(`${target}.d.ts`)) {
+      fail(`${file.slice(root.length)} imports "${specifier}", which is not emitted in dist/native`)
+      nativeDangling++
+    }
+  }
+}
+if (nativeFiles.length > 0 && nativeDangling === 0) {
+  ok(`dist/native: ${nativeFiles.length} emitted files, every relative import resolves (not evaluated: needs React Native)`)
 }
 
 // --- 5. the unpkg/jsdelivr IIFE actually evaluates in a real <script> tag -----------------

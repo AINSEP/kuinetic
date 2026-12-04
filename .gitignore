@@ -32,3 +32,9 @@ test/browser/baselines/
 .artifacts/visual-diff-report.html
 .vercel
 demo/kuinetic.js.map
+
+# The Expo example installs from a packed tarball in its own job, never from the root `npm ci`.
+examples/native/node_modules/
+examples/native/.expo/
+examples/native/package-lock.json
+examples/native/dist/

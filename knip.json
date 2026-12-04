@@ -9,6 +9,7 @@
     "src/advanced/index.ts",
     "src/shared/index.ts",
     "src/react/index.ts",
+    "src/native/index.ts",
     // Reached only by `scripts/build-tiers.mjs`, which bundles it on its own and appends it to the
     // browser IIFEs. Nothing under `src/` imports it — that is the whole point, and what keeps the
     // self-start out of the ESM output — so without this line knip reads it as a dead file.
@@ -20,7 +21,15 @@
     // Consumed via CSS `@import`/`@plugin` in demo/tailwind-entry.css, invisible to knip's
     // JS/TS-only import graph — not actually dead.
     "tailwindcss",
-    "daisyui"
+    "daisyui",
+    // The React Native peers, installed so `src/native` typechecks against the SDK 58 versions.
+    // The type-only entry does not import them yet (the runtime lands in a later native commit),
+    // and the example app under `examples/native` is outside knip's project.
+    "react-native",
+    "react-native-gesture-handler",
+    "react-native-reanimated",
+    "react-native-svg",
+    "react-native-worklets"
   ],
   "ignoreUnresolved": [
     // `scripts/dev-server.mjs` spawns `npx esbuild src/index.ts ...` and `... src/css/index.css

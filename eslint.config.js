@@ -95,6 +95,38 @@ export default tseslint.config(
     },
   },
   {
+    // `src/native` is the React Native host. It consumes `src/shared` and the RN libraries and
+    // nothing else: no web runtime (`core`, `effects`, `browser`, `react`, ...), and no DOM global,
+    // since a native app has none. `src/native/tsconfig.json` rejects DOM types too, and
+    // dependency-cruiser's `native-only-shared-and-rn` rule checks the resolved target.
+    files: ['src/native/**/*.{ts,tsx}'],
+    rules: {
+      'no-restricted-globals': [
+        'error',
+        ...Object.keys(globals.browser).map((name) => ({
+          name,
+          message: 'src/native has no DOM: use React Native APIs, or take what you need as a parameter.',
+        })),
+      ],
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              group: [
+                '**/core', '**/core/**', '**/effects', '**/effects/**', '**/showcase', '**/showcase/**',
+                '**/advanced', '**/advanced/**', '**/3d', '**/3d/**', '**/browser', '**/browser/**',
+                '**/notes', '**/notes/**', '**/react', '**/react/**', 'react-dom', 'react-dom/**',
+                'node:*',
+              ],
+              message: 'src/native may only import from src/shared and the React Native libraries.',
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
     files: ['test/**/*.{ts,tsx}', 'src/advanced/__tests__/**/*.ts'],
     rules: {
       'sonarjs/no-duplicate-string': 'off',
@@ -138,6 +170,6 @@ export default tseslint.config(
     // otherwise pull it in as TS-project-checked source; it's plain-Node Playwright suites on the
     // same footing as `scripts/`, just not in scope for this pass. Keep it ignored rather than
     // silently mis-parsed.
-    ignores: ['node_modules', 'dist', 'test/browser/**'],
+    ignores: ['node_modules', 'dist', 'test/browser/**', 'examples/**'],
   },
 )

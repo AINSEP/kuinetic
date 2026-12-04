@@ -53,6 +53,15 @@ module.exports = {
       from: { path: '^src/(core|effects/(?!index\\.ts))' },
       to: { path: '^src/showcase' },
     },
+    {
+      name: 'native-only-shared-and-rn',
+      severity: 'error',
+      comment:
+        'src/native is the React Native host: it consumes src/shared and the RN libraries. Reaching ' +
+        'into the web runtime (core, effects, browser, react, ...) would drag DOM code into Metro.',
+      from: { path: '^src/native/' },
+      to: { path: '^src/', pathNot: '^src/(native|shared)/' },
+    },
   ],
   options: {
     // `false` resolves the graph the way `tsc` actually emits it: `import type` (erased by
