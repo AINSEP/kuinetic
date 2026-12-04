@@ -62,6 +62,7 @@ export function velocityFrom(samples: Sample[]): { vx: number; vy: number } {
  * @overallScore 100
  */
 export function swipeDirection(vector: GestureVector, minVelocity: number): Direction | null {
+  'worklet'
   const { vx, vy } = vector
   if (Math.abs(vx) < minVelocity && Math.abs(vy) < minVelocity) return null
   if (Math.abs(vx) >= Math.abs(vy)) return vx > 0 ? 'right' : 'left'
@@ -90,6 +91,7 @@ export function dominantAxis(vector: Pick<GestureVector, 'dx' | 'dy'>): 'x' | 'y
  * rather than inheriting the speed of a pointer that never actually lifted.
  */
 export function endVector(vector: GestureVector, cancelled: boolean, cancelVelocity: boolean): GestureVector {
+  'worklet'
   return cancelled && cancelVelocity ? { ...vector, vx: 0, vy: 0 } : vector
 }
 
@@ -150,6 +152,7 @@ export function releasePlan(
   vector: GestureVector,
   mode: ReleaseMode,
 ): { x: ReleaseAxis; y: ReleaseAxis } {
+  'worklet'
   const carry = mode.inertia ? mode.momentum : 0
   const aim = (axis: 'x' | 'y', velocity: number): ReleaseAxis => ({
     velocity: mode.inertia ? velocity : 0,

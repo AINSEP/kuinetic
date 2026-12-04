@@ -4,7 +4,9 @@ import { usePlayhead } from '../../src/native/playhead/index'
 import { styleAt } from '../../src/native/style'
 import { compileDeclaration } from '../../src/native/compile/index'
 import { movePan, panTransform, settlePan } from '../../src/native/gesture/pan'
+import { releasePan } from '../../src/native/gesture/release'
 import { normalizeFx } from '../../src/shared/fx'
+import { swipeDirection } from '../../src/shared/gesture/math'
 import { playbackSpanMs, sampleElapsed } from '../../src/shared/timing/playback'
 
 const mockFrame: { cb?: (info: object) => void } = {}
@@ -58,11 +60,12 @@ describe('worklet directives', () => {
     expect(typeof (mockFrame.cb as Worklet).__workletHash).toBe('number')
   })
 
-  it('keeps the native pan math and all reachable shared functions on the UI thread', () => {
-    const all = reachable([movePan, panTransform, settlePan] as Worklet[])
+  it('keeps pan, swipe and spring math and all reachable shared functions on the UI thread', () => {
+    const all = reachable([movePan, panTransform, settlePan, releasePan, swipeDirection] as Worklet[])
     expect([...all.keys()]).toEqual(expect.arrayContaining([
       'applyAxis', 'clampTo', 'displayOffset', 'dominantAxis', 'movePan', 'nearestStop', 'panTransform',
       'project', 'resist', 'rubberBand', 'settlePan',
+      'animateRelease', 'endVector', 'finishRelease', 'isSettled', 'releasePan', 'releasePlan', 'stepSpring', 'swipeDirection',
     ]))
     for (const [name, fn] of all) expect([name, typeof fn.__workletHash]).toEqual([name, 'number'])
   })

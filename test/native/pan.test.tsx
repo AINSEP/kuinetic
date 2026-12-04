@@ -67,8 +67,8 @@ it('paints only x, keeps rotation and authored transforms, and snaps to the near
   const view = mount(mover({ fx: 'drag-x detents:"0 100", rotate-static angle:30deg', style: { transform: [{ scale: 2 }] }, onLayout }))
   view.host(box)
   expect(onLayout).toHaveBeenCalledWith({ nativeEvent: { layout: box } })
-  const { onActivate, onUpdate, onFinalize } = gesture().config
-  for (const callback of [onActivate, onUpdate, onFinalize]) {
+  const { onActivate, onUpdate, onDeactivate } = gesture().config
+  for (const callback of [onActivate, onUpdate, onDeactivate]) {
     expect(callback).toHaveProperty('__workletHash', expect.any(Number))
   }
   const pan = controller()
@@ -175,17 +175,14 @@ it('mirrors the arbitration for a y drag inside a horizontal scroller', () => {
   expect(gesture().gestureRelations.blocksHandlers).toHaveLength(1)
 })
 
-it('warns for malformed drag parameters, unsupported hosts and release-only variants', () => {
+it('warns for malformed drag parameters and unsupported hosts', () => {
   const view = mount(<View>
     {mover({ fx: 'drag-x detents:"0 bad" wrap:-1 limits:.box' })}
     <Kui.Text fx="drag" />
-    <Kui fx="throwable" />
-    <Kui fx="snap-back" />
   </View>)
   expect(view.reporter.warn.mock.calls.flat()).toEqual(expect.arrayContaining([
     '"drag-x": detents needs space-separated pixel numbers', '"drag-x": wrap needs one or two positive pixel periods',
     '"drag-x": limits only supports "parent" on native', '"drag": no renderer for the "text" host',
-    '"throwable": unsupported on native (no gesture release renderer)', '"snap-back": unsupported on native (no gesture release renderer)',
   ]))
   const pan = controller()
   pickUp(pan)
@@ -197,5 +194,6 @@ it('warns for malformed drag parameters, unsupported hosts and release-only vari
 it('ignores a late update after ownership has ended', () => {
   expect(movePan(REST_PAN, { dx: 50, dy: 20, vx: 0, vy: 0 }, {
     axis: 'both', dominant: false, bounded: false, bounds: 0, resistance: 0.55, periods: { x: 0, y: 0 }, detents: [],
+    release: undefined,
   }, undefined)).toEqual({ axis: 'both', offset: { x: 0, y: 0 } })
 })

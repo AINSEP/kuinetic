@@ -6,7 +6,8 @@ import type { ResolvedEffect } from './compile/resolve.js'
 import { styleTrackOf } from './compile/styles.js'
 import { bindTweenStyle, prepareTween } from './compile/tween.js'
 import type { CompiledDeclaration, RendererName, StyleTrack } from './compile/types.js'
-import { DRAGGABLE_DESCRIPTOR } from '../shared/gesture/descriptors.js'
+import { DRAGGABLE_DESCRIPTOR, PRESSABLE_DESCRIPTOR, SWIPEABLE_DESCRIPTOR } from '../shared/gesture/descriptors.js'
+import type { Axis } from '../shared/gesture/math.js'
 import { MOTION_PATH_DESCRIPTOR } from '../shared/path/motion-path.js'
 import { preparePan } from './gesture/pan.js'
 import { prepareTravel } from './path/travel.js'
@@ -29,6 +30,8 @@ interface Requirements {
 const RENDERERS: Readonly<Record<RendererName, Requirements>> = {
   style: { hosts: ['view', 'text', 'pressable', 'scroll'], parts: [] },
   pan: { hosts: ['view', 'pressable'], parts: [] },
+  swipe: { hosts: ['view', 'pressable'], parts: [] },
+  hold: { hosts: ['view', 'pressable'], parts: [] },
 }
 
 const EMPTY_STYLE: StyleTrack = { channels: [] }
@@ -59,12 +62,24 @@ function preparePathRenderer(effect: ResolvedEffect) {
 }
 
 function preparePanRenderer(effect: ResolvedEffect) {
-  if (effect.params.inertia === 'true' || effect.params.return !== 'false') {
-    return refuse([`"${effect.spec.name}": unsupported on native (no gesture release renderer)`])
-  }
   const { pan, problems } = preparePan(effect.params)
   return { renderer: 'pan' as const, style: { channels: [], pan }, channels: ['translate'],
     problems: problems.map((message) => `"${effect.spec.name}": ${message}`) }
+}
+
+function prepareGestureRenderer(effect: ResolvedEffect) {
+  switch (effect.primitive.id) {
+    case DRAGGABLE_DESCRIPTOR.id:
+      return preparePanRenderer(effect)
+    case SWIPEABLE_DESCRIPTOR.id:
+      return {
+        renderer: 'swipe' as const,
+        style: { channels: [], swipe: { axis: effect.params.axis as Axis, velocity: Number(effect.params.velocity) } },
+        channels: [...SWIPEABLE_DESCRIPTOR.channels], problems: [],
+      }
+    case PRESSABLE_DESCRIPTOR.id:
+      return { renderer: 'hold' as const, style: EMPTY_STYLE, channels: [...PRESSABLE_DESCRIPTOR.channels], problems: [] }
+  }
 }
 
 function prepareStyleRenderer(effect: ResolvedEffect) {
@@ -88,7 +103,8 @@ export function prepareRenderer(effect: ResolvedEffect) {
   const browserOnly = browserOnlyValues(effect)
   if (browserOnly.length > 0) return refuse(browserOnly)
   if (effect.primitive.id === MOTION_PATH_DESCRIPTOR.id) return preparePathRenderer(effect)
-  if (effect.primitive.id === DRAGGABLE_DESCRIPTOR.id) return preparePanRenderer(effect)
+  const gesture = prepareGestureRenderer(effect)
+  if (gesture) return gesture
   if (effect.tween) return prepareTweenRenderer(effect)
   return prepareStyleRenderer(effect)
 }
@@ -102,7 +118,8 @@ export function bindRenderers(compiled: CompiledDeclaration, host: Attachment) {
   const steps = compiled.steps.map((step) => {
     diagnostics.push(...step.bindingProblems)
     if (step.renderer === null) return step
-    const problem = attachmentProblem(RENDERERS[step.renderer], host)
+    const inputOnly = step.renderer === 'swipe' || step.renderer === 'hold'
+    const problem = attachmentProblem(RENDERERS[step.renderer], inputOnly ? { ...host, styleFunction: false } : host)
     const problems = problem ? [problem] : []
     let style = step.style
     if (!problem && style.tween) {

@@ -2,6 +2,8 @@ import { clampTo, measureRange, nearestStop, parseDetents, parsePeriods, project
 import type { DragAxis, DragPoint, DragRange } from '../../shared/gesture/drag.js'
 import { applyAxis, dominantAxis, resist } from '../../shared/gesture/math.js'
 import type { Axis, GestureVector } from '../../shared/gesture/math.js'
+import { springConfigFrom } from '../../shared/spring.js'
+import type { SpringConfig } from '../../shared/spring.js'
 import type { LayoutRectangle } from 'react-native'
 
 export interface PanOptions {
@@ -12,6 +14,17 @@ export interface PanOptions {
   resistance: number
   periods: DragPoint
   detents: number[]
+  release: { returns: boolean; inertia: boolean; momentum: number; spring: SpringConfig } | undefined
+}
+
+function releaseOptions(params: Record<string, string>): PanOptions['release'] {
+  const returns = params.return === 'true'
+  const inertia = params.inertia === 'true' && params.return !== 'edge'
+  if (!returns && !inertia && params.return !== 'edge') return
+  return {
+    returns, inertia, momentum: Number(params.momentum),
+    spring: springConfigFrom((name) => Number(params[name])),
+  }
 }
 
 export function preparePan(params: Record<string, string>) {
@@ -23,9 +36,11 @@ export function preparePan(params: Record<string, string>) {
   if (params.limits && params.limits !== 'parent') problems.push('limits only supports "parent" on native')
   // Use the positive limit at zero tension so the shared projection stays finite on the edge.
   const resistance = Math.max(Number.EPSILON, Number(params.resistance))
+  if (params.return === 'edge' && params.limits !== 'parent') problems.push('return:edge needs limits:parent')
   const pan: PanOptions = {
     axis: params.axis as Axis, dominant: params.lock === 'dominant', bounded: params.limits === 'parent',
     bounds: Number(params.bounds), resistance, periods, detents: validStops ? stops : [],
+    release: releaseOptions(params),
   }
   return { pan, problems }
 }
@@ -45,6 +60,7 @@ export interface PanState {
   offset: DragPoint
   pickup?: DragPoint
   axis: Axis
+  target?: DragPoint
 }
 
 export const REST_PAN: PanState = { offset: { x: 0, y: 0 }, axis: 'both' }

@@ -14,3 +14,4 @@ export type { KuiController, PlayheadState, StepSample } from './playhead/index.
 export type { KuiDeclarationProps, KuiFlatListProps, KuiPressableProps, KuiProps, KuiProviderProps, KuiScrollViewProps, KuiTextProps } from './kui.js'
 export type { Reporter } from './diagnostics.js'
 export type { KuiParts } from './renderers.js'
+export type { KuiInputs } from './gesture/release.js'

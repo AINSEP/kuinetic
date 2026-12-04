@@ -64,6 +64,7 @@ export function stepSpring(
   config: SpringConfig,
   dt: number,
 ): SpringState {
+  'worklet'
   let { value, velocity } = state
   let remaining = Math.min(Math.max(dt, 0), MAX_STEP)
 
@@ -88,6 +89,7 @@ export function stepSpring(
  * @overallScore 100
  */
 export function isSettled(state: SpringState, target: number, config: SpringConfig): boolean {
+  'worklet'
   return (
     Math.abs(state.velocity) < config.restVelocity &&
     Math.abs(state.value - target) < config.restDisplacement

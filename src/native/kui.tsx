@@ -16,9 +16,10 @@ import type { KuiDeclaration } from './context.js'
 import { useDevice } from './device.js'
 import { consoleReporter, diagnose } from './diagnostics.js'
 import type { Reporter } from './diagnostics.js'
-import { PanGesture } from './gesture/index.js'
+import { HostGestures } from './gesture/index.js'
 import { panRange, REST_PAN } from './gesture/pan.js'
 import type { PanState } from './gesture/pan.js'
+import type { KuiInputs } from './gesture/release.js'
 import { usePathTravel } from './path/travel.js'
 import { usePlayhead } from './playhead/index.js'
 import { bindRenderers } from './renderers.js'
@@ -48,6 +49,8 @@ export interface KuiDeclarationProps {
   motion?: KuiController
   /** Named React content for effects that render into parts. */
   parts?: KuiParts
+  /** Callbacks for gesture results on this host. Gesture options belong in the declaration. */
+  inputs?: KuiInputs
   /**
    * Runtime state, not description. While `false` the host stays mounted and plays its exit (the
    * entrance in reverse), then renders nothing and calls `onExited`. Turning it back `true`, even
@@ -211,13 +214,16 @@ function pressableToggle(kind: HostKind, bound: ReturnType<typeof useBoundDeclar
 
 function useEffectLayers(bound: ReturnType<typeof useBoundDeclaration>, onLayout: ViewProps['onLayout']) {
   const options = bound?.steps.find((step) => step.renderer === 'pan')?.style.pan
+  const swipe = bound?.steps.find((step) => step.renderer === 'swipe')?.style.swipe
+  const hold = bound?.steps.find((step) => step.renderer === 'hold')?.durationMs
   const state = useSharedValue<PanState>(REST_PAN)
   const travel = usePathTravel(bound, onLayout, options?.bounded === true)
   const { node, parent } = travel
   const range = useMemo(() => options?.bounded && node && parent ? panRange(node, parent, options.axis) : undefined,
     [options, node, parent])
   const pan = useMemo(() => options && { options, range, state }, [options, range, state])
-  return { travel, pan }
+  const gestures = [options, swipe, hold].some((value) => value !== undefined) ? { options, swipe, hold, range, state } : undefined
+  return { travel, pan, gestures }
 }
 
 function host<Ref, Props extends KuiDeclarationProps>(
@@ -225,7 +231,7 @@ function host<Ref, Props extends KuiDeclarationProps>(
   kind: HostKind,
   render: (props: Omit<Props, keyof KuiDeclarationProps>, ref: ForwardedRef<Ref>, edge: (edge: Edge) => void) => ReactElement,
 ) {
-  const Component = forwardRef<Ref, Props>(({ fx, 'data-kui': dataKui, motion, parts, present = true, onExited, ...rest }, ref) => {
+  const Component = forwardRef<Ref, Props>(({ fx, 'data-kui': dataKui, motion, parts, inputs, present = true, onExited, ...rest }, ref) => {
     const declaration = useDeclaration(fx, dataKui, motion)
     const { style: authoredStyle, onLayout } = rest as { style?: StyleLike; onLayout?: ViewProps['onLayout'] }
     const bound = useBoundDeclaration(declaration, kind, parts, authoredStyle)
@@ -241,7 +247,7 @@ function host<Ref, Props extends KuiDeclarationProps>(
     const director = useDirector(declaration, spec, playhead, toggle)
     const gone = usePresence(present, onExited, playhead, director)
     const active = present && !gone
-    const { travel, pan } = useEffectLayers(bound, onLayout)
+    const { travel, pan, gestures } = useEffectLayers(bound, onLayout)
     useWarnings(travel.warnings)
     const layout = useHostLayout(ref, { style: authoredStyle, onLayout: travel.onLayout, scroll: kind === 'scroll', stable: pan !== undefined }, {
       active, spec: observedActivation(spec), threshold, edge: director.edge, playhead, onVisibility,
@@ -250,7 +256,9 @@ function host<Ref, Props extends KuiDeclarationProps>(
     const style = useHostStyle(bound, layout.style, playhead, { paths: travel.paths, pan })
     const props = { ...rest, ...layout.props, children, style } as Omit<Props, keyof KuiDeclarationProps>
     const node = render(props, layout.ref, director.edge)
-    const paint = pan ? <PanGesture {...pan} active={active} testID={(rest as ViewProps).testID}>{node}</PanGesture> : node
+    const paint = gestures ? (
+      <HostGestures {...gestures} active={active} inputs={inputs} testID={(rest as ViewProps).testID}>{node}</HostGestures>
+    ) : node
     const content = layout.box ? (
       <View ref={layout.box.ref} style={layout.box.style} onLayout={layout.box.onLayout} collapsable={false} pointerEvents="box-none">
         {paint}

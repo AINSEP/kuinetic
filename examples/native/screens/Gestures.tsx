@@ -4,15 +4,19 @@ import { Kui } from 'kuinetic/native'
 
 export const title = 'Gestures'
 
-const presets = ['Bounded', 'Wrapping', 'Nested'] as const
+const presets = ['Bounded', 'Wrapping', 'Nested', 'Release', 'Re-grab', 'Swipe', 'Long press'] as const
 
 export default function Gestures() {
   const [preset, setPreset] = useState<(typeof presets)[number]>('Bounded')
   const [narrow, setNarrow] = useState(false)
+  const [result, setResult] = useState('')
   return (
     <View style={styles.screen}>
       <View style={styles.controls}>
-        {presets.map((name) => <Button key={name} title={name} disabled={name === preset} onPress={() => setPreset(name)} />)}
+        {presets.map((name) => <Button key={name} title={name} disabled={name === preset} onPress={() => {
+          setPreset(name)
+          setResult('')
+        }} />)}
       </View>
       {preset === 'Bounded' && <>
         <View style={[styles.stage, { width: narrow ? 148 : 240 }]}>
@@ -37,6 +41,28 @@ export default function Gestures() {
           <Text>End of scroll area</Text>
         </Kui.ScrollView>
       )}
+      {preset === 'Release' && <>
+        <Text>Pull each handle and let it spring back.</Text>
+        <Kui fx="elastic-pull axis:x" style={styles.handle}><Text>Elastic</Text></Kui>
+        <Kui fx="rubber-band axis:x" style={styles.handle}><Text>Rubber</Text></Kui>
+        <Kui fx="snap-back axis:x" style={styles.handle}><Text>Snap back</Text></Kui>
+      </>}
+      {preset === 'Re-grab' && <>
+        <Text>Flick the handle, then catch it while it moves.</Text>
+        <View style={styles.stage}>
+          <Kui fx="throwable axis:x limits:parent" style={styles.handle}
+            inputs={{ onGestureComplete: () => setResult('Settled') }}><Text>Throw</Text></Kui>
+        </View>
+      </>}
+      {preset === 'Swipe' && (
+        <Kui fx="swipe-x velocity:300" style={styles.stage}
+          inputs={{ onSwipe: (direction) => setResult(direction) }}><Text>Swipe left or right</Text></Kui>
+      )}
+      {preset === 'Long press' && (
+        <Kui.Pressable fx="long-press 650ms" style={styles.stage}
+          inputs={{ onLongPress: () => setResult('Hold complete') }}><Text>Hold for 650 ms</Text></Kui.Pressable>
+      )}
+      {result && <Text accessibilityLiveRegion="polite">{result}</Text>}
     </View>
   )
 }
