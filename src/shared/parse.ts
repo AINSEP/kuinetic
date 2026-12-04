@@ -171,12 +171,20 @@ function splitPair(token: string): [string, string] | null {
     if (char === '(') depth++
     else if (char === ')') depth = Math.max(0, depth - 1)
     else if (char === ':' && depth === 0) {
-      const key = token.slice(0, i).trim()
-      const value = unquote(token.slice(i + 1).trim())
-      return key && (value || key === 'split' || key === 'values') ? [key, value] : null
+      return readPair(token.slice(0, i).trim(), token.slice(i + 1).trim())
     }
   }
   return null
+}
+
+/**
+ * The pair rule once the colon is found: the value loses its quotes, and an empty value is no pair
+ * (except for `split:`/`values:`, where empty is meaningful). Shared by the string tokenizer and
+ * the direct object path, which has the key and the text after the colon without a colon to find.
+ */
+function readPair(key: string, rawValue: string): [string, string] | null {
+  const value = unquote(rawValue)
+  return key && (value || key === 'split' || key === 'values') ? [key, value] : null
 }
 
 /**
@@ -257,6 +265,12 @@ function classify(token: string): Token {
   return { kind: 'unknown', value: token }
 }
 
+/** Classify a `key:value` the way {@link classify} would have read `` `${key}:${rawValue}` ``. */
+function classifyPair(key: string, rawValue: string): Token {
+  const pair = readPair(key, rawValue)
+  return pair ? { kind: 'pair', key: pair[0], value: pair[1] } : { kind: 'unknown', value: `${key}:${rawValue}` }
+}
+
 function isEasing(token: string): boolean {
   if (EASING_KEYWORDS.has(token)) return true
   return EASING_FUNCTIONS.some((fn) => token.startsWith(fn) && token.endsWith(')'))
@@ -298,7 +312,41 @@ function parseSegment(segment: string, result: ParsedValue): EffectSpec | null {
     result.warnings.push(`effect name expected, got "${name}"`)
     return null
   }
+  return buildSpec(name, tokens.map(classify), segment, result)
+}
 
+/** One token of a segment that never was text: a bare token verbatim, or `[key, text after the colon]`. */
+export type SegmentToken = string | readonly [key: string, value: string]
+
+/** One effect segment already split into its parts, plus the text diagnostics quote for it. */
+export interface DirectSegment {
+  /** What a warning shows between its quotes: the segment as the string grammar would spell it. */
+  label: string
+  name: string
+  tokens: readonly SegmentToken[]
+}
+
+/**
+ * Parse segments that arrive as parts rather than as text, with the string path's validation,
+ * normalisation and warning order, minus the tokenizer — which has nothing left to do.
+ *
+ * @param segments - Effect segments, in order.
+ * @returns The same value `parse` gives for the segments joined as attribute text.
+ * @complexity O(t) time in the total token count; O(e) space in the segment count.
+ * @overallScore 100
+ */
+export function parseSegments(segments: readonly DirectSegment[]): ParsedValue {
+  const result: ParsedValue = { specs: [], warnings: [] }
+  for (const { label, name, tokens } of segments) {
+    const classified = tokens.map((token) =>
+      typeof token === 'string' ? classify(token) : classifyPair(token[0], token[1]),
+    )
+    result.specs.push(buildSpec(name, classified, label, result))
+  }
+  return result
+}
+
+function buildSpec(name: string, tokens: Token[], segment: string, result: ParsedValue): EffectSpec {
   const spec: EffectSpec = { name, params: {} }
   let timeCount = 0
 
@@ -309,8 +357,7 @@ function parseSegment(segment: string, result: ParsedValue): EffectSpec | null {
   // declaring primitive or an unknown name, where there is no group to scope them to (D-B).
   const sink: ParsedValue | null = hasGroupTarget(tokens) ? { specs: [], warnings: [] } : null
 
-  for (const raw of tokens) {
-    const token = classify(raw)
+  for (const token of tokens) {
     if (token.kind === 'time') timeCount = applyTime(spec, token.value, timeCount, result.warnings)
     else applyToken(token, spec, { segment, result, sink })
   }
@@ -346,11 +393,12 @@ function attachSegmentHoists(spec: EffectSpec, sink: ParsedValue | null, result:
 }
 
 /** Whether a segment provisionally targets a selector or generated pieces. */
-function hasGroupTarget(tokens: string[]): boolean {
-  return tokens.some((token) => {
-    const pair = splitPair(token)
-    return pair?.[0] === 'target' || (pair?.[0] === 'split' && ['chars', 'words', 'tiles'].includes(pair[1]))
-  })
+function hasGroupTarget(tokens: Token[]): boolean {
+  return tokens.some(
+    (token) =>
+      token.kind === 'pair' &&
+      (token.key === 'target' || (token.key === 'split' && ['chars', 'words', 'tiles'].includes(token.value))),
+  )
 }
 
 /**

@@ -18,13 +18,14 @@ at its top and the owner amendments at its bottom win over the plan body.
 |---:|---|---|---|
 | — | docs(plans): native plan | 61530ed | n/a |
 | 1 | feat(native): package subpath, peers and Expo SDK 58 example shell | 310c9ca | cloud `npm run ci` green (8203 tests, 100%, 1549/1549 browser); GH `ci` green |
-| 2 | ci(native): jest-expo contract suite and packed Metro export job | (this commit) | cloud `npm run ci` green; `npm run ci:native` green (2 jest tests, iOS 597 / Android 595 modules) |
+| 2 | ci(native): jest-expo contract suite and packed Metro export job | bb8beaa | cloud `npm run ci` + `ci:native` green; GH `ci` + `native` green |
+| 3a | feat(shared): direct object path for normalizeFx | (this commit) | cloud `npm run ci` green (8259 tests, 100%, 1549/1549 browser); jest green |
 
 ## Next
 
-- Plan commit 3: declarations and `Kui` hosts — `Kui`, `Kui.Text`, `Kui.Provider`, a direct
-  shared object path for `normalizeFx` (no serialize-and-reparse; change it in src/shared with web
-  parity fixtures), `data-kui` precedence with a dev warning, diagnostics; string/object/array
+- Plan commit 3b: `Kui` hosts — `Kui`, `Kui.Text`, `Kui.Provider` consuming `normalizeFx`
+  (3a gave it a direct object path: `parseSegments(segmentParts(...))`, parity-tested in
+  test/fx-direct.test.ts against `parse(fxToSource(...))`), `data-kui` precedence with a dev warning, diagnostics; string/object/array
   equivalence incl. quoted values and hoists. test/native/entry.test.ts asserts the entry has no
   value exports — replace it when `Kui` lands.
 
