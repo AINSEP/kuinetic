@@ -1,4 +1,5 @@
 import type { EffectPhase, ReducedMotionPolicy } from '../../shared/types.js'
+import type { PathTrack } from '../path/travel.js'
 
 /**
  * The compiler's output: plain numbers, strings, arrays and objects only, so a worklet playhead
@@ -40,6 +41,7 @@ export interface StyleTrack {
   channels: StyleChannelTrack[]
   /** A `transformOrigin` the effect pins (`right-angle` rotation turns about the top-left corner). */
   origin?: string
+  path?: PathTrack
   tween?: {
     groups: { ease: string; intervals: number }[]
     toggle: boolean

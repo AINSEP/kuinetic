@@ -74,3 +74,42 @@ export function sampleArcLength({ length, samples }: ArcLengthTable, progress: n
     angle: (from.angle + turn * fraction + 540) % 360 - 180,
   }
 }
+
+export interface PathTravel {
+  from: number
+  to: number
+  anchor: readonly [number, number]
+  rotate: number | 'auto' | 'reverse'
+}
+
+interface TravelBox {
+  width: number
+  height: number
+  pivotX: number
+  pivotY: number
+}
+
+/** Auto faces the direction of travel (including a descending range or backwards playback).
+ * Reverse faces the opposite way. A fixed angle is independent of playback direction.
+ * Translate in the host's existing pivot space so rotation leaves the anchor on the path.
+ */
+export function samplePathTravel(
+  table: ArcLengthTable, { from, to, anchor, rotate }: PathTravel, box: TravelBox,
+  { progress, direction }: { progress: number; direction: number },
+): PathPose {
+  'worklet'
+  const span = to - from
+  const pose = sampleArcLength(table, from + span * progress)
+  const backwards = (rotate === 'reverse') !== (span * direction < 0)
+  const angle = typeof rotate === 'number' ? rotate : pose.angle + 180 * Number(backwards)
+  const radians = angle * Math.PI / 180
+  const cos = Math.cos(radians)
+  const sin = Math.sin(radians)
+  const dx = box.pivotX - box.width * anchor[0]
+  const dy = box.pivotY - box.height * anchor[1]
+  return {
+    x: pose.x - box.pivotX + cos * dx - sin * dy,
+    y: pose.y - box.pivotY + sin * dx + cos * dy,
+    angle,
+  }
+}

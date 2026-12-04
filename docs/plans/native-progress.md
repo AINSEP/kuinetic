@@ -44,10 +44,11 @@ at its top and the owner amendments at its bottom win over the plan body.
 | B05 | Tween channels, waypoints, per-group easing, tap toggle and Tween example | (pending) | GitHub CI pending |
 | B04-fix | Start and replay cadence at positive zero when there is no cascade delay | (pending) | GitHub CI pending |
 | B06 | Bounded arc-length tables and private SVG geometry dependency | (pending) | GitHub CI pending |
+| B07 | Path travel, fitted SVG guide and Path example | (pending) | GitHub CI pending |
 
 ## Next
 
-- B07 (plan commit 15) adds native path travel, the SVG guide and the Path example.
+- B08 (plan commit 16) adds pan, bounds and detents.
 - Next independent review: after B09 (covering plan rows 10–17).
 - Cascade notes (commit 10): group = direct Kui/Kui.Text/Kui.Pressable children with a
   declaration and no `motion`, ranked in render order (src/native/cascade.tsx); nested groups
@@ -75,6 +76,8 @@ at its top and the owner amendments at its bottom win over the plan body.
 
 ## Device verification pending
 
+- B07: Verify SVG guide alignment after layout and resize, anchor pivots, and path transform
+  ordering with ordinary transforms on iOS and Android.
 - B06: In B07, verify UI-thread path painting and SVG guide alignment on iOS and Android.
 
 - B05: Verify projected depth and native transform ordering on iOS and Android. Verify SVG filter

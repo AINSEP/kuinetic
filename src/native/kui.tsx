@@ -16,6 +16,7 @@ import type { KuiDeclaration } from './context.js'
 import { useDevice } from './device.js'
 import { consoleReporter, diagnose } from './diagnostics.js'
 import type { Reporter } from './diagnostics.js'
+import { usePathTravel } from './path/travel.js'
 import { usePlayhead } from './playhead/index.js'
 import { bindRenderers } from './renderers.js'
 import type { HostKind, KuiParts } from './renderers.js'
@@ -188,7 +189,7 @@ function useHostLayout<Ref>(
     ref, style: layers.inner, props: { onLayout: undefined },
   }
   if (measurePaint) return { ref: paint.attach, style, props: { onLayout: tap(dirty, onLayout), collapsable: false } }
-  return { ref, style, props: {} }
+  return { ref, style, props: { onLayout } }
 }
 
 function useHostCadence(declaration: KuiDeclaration | undefined, bound: ReturnType<typeof useBoundDeclaration>) {
@@ -224,11 +225,13 @@ function host<Ref, Props extends KuiDeclarationProps>(
     const director = useDirector(declaration, spec, playhead, toggle)
     const gone = usePresence(present, onExited, playhead, director)
     const active = present && !gone
-    const layout = useHostLayout(ref, { style: authoredStyle, onLayout, scroll: kind === 'scroll' }, {
+    const travel = usePathTravel(bound, onLayout)
+    useWarnings(travel.warnings)
+    const layout = useHostLayout(ref, { style: authoredStyle, onLayout: travel.onLayout, scroll: kind === 'scroll' }, {
       active, spec: observedActivation(spec), threshold: declaration?.parsed.threshold, edge: director.edge, playhead, onVisibility,
     })
     useCadence({ active, period, onscreen, finite, playhead, director })
-    const style = useHostStyle(bound, layout.style, playhead)
+    const style = useHostStyle(bound, layout.style, playhead, travel.paths)
     const props = { ...rest, ...layout.props, children, style } as Omit<Props, keyof KuiDeclarationProps>
     const node = render(props, layout.ref, director.edge)
     const content = layout.box ? (
@@ -241,7 +244,7 @@ function host<Ref, Props extends KuiDeclarationProps>(
         <KuiCompiledContext.Provider value={bound}>
           <KuiPlayheadContext.Provider value={playhead}>
             <KuiDelayContext.Provider value={undefined}>
-              {gone ? null : content}
+              {gone ? null : <>{travel.overlay}{content}</>}
             </KuiDelayContext.Provider>
           </KuiPlayheadContext.Provider>
         </KuiCompiledContext.Provider>

@@ -36,7 +36,8 @@ describe('worklet directives', () => {
     const all = reachable([sampleDeclaration, sampleStep, normalizedProgress, styleAt, sampleElapsed, playbackSpanMs] as Worklet[])
     expect([...all.keys()]).toEqual(expect.arrayContaining([
       'applyCurve', 'applyStep', 'authoredTransforms', 'fold', 'groupSample', 'normalizedProgress',
-      'paintOf', 'playbackSpanMs', 'reducedAt', 'sampleDeclaration', 'sampleElapsed', 'sampleStep', 'styleAt', 'styleEntry', 'transformOf',
+      'nextPath', 'paintOf', 'pathTransform', 'pivotOffset', 'playbackSpanMs', 'reducedAt', 'sampleArcLength',
+      'sampleDeclaration', 'sampleElapsed', 'samplePathTravel', 'sampleStep', 'styleAt', 'styleEntry', 'transformOf',
       'tweenValue', 'valueAt',
     ]))
     for (const [name, fn] of all) expect([name, typeof fn.__workletHash]).toEqual([name, 'number'])

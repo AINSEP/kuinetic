@@ -6,6 +6,8 @@ import type { ResolvedEffect } from './compile/resolve.js'
 import { styleTrackOf } from './compile/styles.js'
 import { bindTweenStyle, prepareTween } from './compile/tween.js'
 import type { CompiledDeclaration, RendererName, StyleTrack } from './compile/types.js'
+import { MOTION_PATH_DESCRIPTOR } from '../shared/path/motion-path.js'
+import { prepareTravel } from './path/travel.js'
 
 export type HostKind = 'view' | 'text' | 'pressable' | 'scroll'
 export type KuiParts = Readonly<Record<string, ReactNode>>
@@ -51,10 +53,17 @@ function prepareTweenRenderer(effect: ResolvedEffect) {
   return { renderer: 'style' as const, style: track, channels, problems }
 }
 
-/** Route tween variants, shared style tracks and static rotation into the style renderer. */
+function preparePathRenderer(effect: ResolvedEffect) {
+  const path = prepareTravel(effect.params)
+  if (!path) return refuse([`"${effect.spec.name}": viewbox expects four finite numbers with positive width and height`])
+  return { renderer: 'style' as const, style: { channels: [], path }, channels: [...MOTION_PATH_DESCRIPTOR.channels], problems: [] }
+}
+
+/** Route path travel, tween variants and shared style tracks into the style renderer. */
 export function prepareRenderer(effect: ResolvedEffect) {
   const browserOnly = browserOnlyValues(effect)
   if (browserOnly.length > 0) return refuse(browserOnly)
+  if (effect.primitive.id === MOTION_PATH_DESCRIPTOR.id) return preparePathRenderer(effect)
   if (effect.tween) return prepareTweenRenderer(effect)
   if (!effect.keyframed && effect.primitive.id !== 'rotate-static') {
     return refuse([`"${effect.spec.name}": unsupported on native (no renderer)`])

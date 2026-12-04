@@ -28,6 +28,7 @@ export interface PlanStep {
   endMs: number | null
   shape: PlaybackShape
   curve: Curve
+  path: boolean
   groups?: { curve: Curve; intervals: number }[]
 }
 
@@ -46,6 +47,8 @@ export interface StepSample {
   progress: number
   state: StepPhase
   groups?: [interval: number, progress: number][]
+  /** Path steps carry the transport direction multiplied by the yoyo direction. */
+  direction?: number
 }
 
 const TABLE_STOPS = 64
@@ -84,6 +87,7 @@ export function buildPlan(compiled: CompiledDeclaration | undefined, warn: (mess
         yoyo: step.yoyo,
       },
       curve,
+      path: step.style.path !== undefined,
       groups: step.style.tween?.groups.map(({ ease, intervals }) => ({
         curve: ease === step.ease ? curve : curveOf(ease, warn), intervals,
       })),
@@ -118,21 +122,22 @@ function groupSample(curve: Curve, intervals: number, progress: number): [number
  * shared's `sampleElapsed`, then the step's easing is applied to the directed progress (as CSS
  * does). Before the step starts, and for a step that cannot run, progress is 0.
  */
-export function sampleStep(step: PlanStep, elapsedMs: number): StepSample {
+export function sampleStep(step: PlanStep, elapsedMs: number, direction: number): StepSample {
   'worklet'
   const local = elapsedMs - step.startMs
-  if (!step.live || local < 0) return { progress: 0, state: 'before' }
-  const directed = sampleElapsed(step.shape, local).progress
+  if (!step.live || local < 0) return step.path ? { progress: 0, state: 'before', direction } : { progress: 0, state: 'before' }
+  const { progress: directed, iteration } = sampleElapsed(step.shape, local)
   const progress = applyCurve(step.curve, directed)
   const state = step.endMs !== null && elapsedMs >= step.endMs ? 'after' : 'active'
+  if (step.path) return { progress, state, direction: step.shape.yoyo && iteration % 2 === 1 ? -direction : direction }
   return step.groups ? { progress, state, groups: step.groups.map(({ curve, intervals }) => groupSample(curve, intervals, directed)) }
     : { progress, state }
 }
 
 /** Every step of the plan, in compiled order. */
-export function sampleDeclaration(plan: Plan, elapsedMs: number): StepSample[] {
+export function sampleDeclaration(plan: Plan, elapsedMs: number, direction = 1): StepSample[] {
   'worklet'
-  return plan.steps.map((step) => sampleStep(step, elapsedMs))
+  return plan.steps.map((step) => sampleStep(step, elapsedMs, direction))
 }
 
 /** `elapsed` over the whole span, 0 to 1; `undefined` when it never ends, 0 for an empty plan. */

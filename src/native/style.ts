@@ -1,18 +1,20 @@
 import { useMemo } from 'react'
 import { I18nManager, StyleSheet } from 'react-native'
-import type { StyleProp } from 'react-native'
+import type { StyleProp, ViewStyle } from 'react-native'
 import { interpolateColor, useAnimatedStyle } from 'react-native-reanimated'
 import type { CompiledDeclaration } from './compile/index.js'
 import { REST } from './compile/styles.js'
 import type { StyleChannel, StyleChannelTrack, StyleTrack } from './compile/types.js'
 import { useDevice } from './device.js'
+import { pathTransform } from './path/travel.js'
+import type { PaintedPath } from './path/travel.js'
 import type { StepSample } from './playhead/sample.js'
 
 /**
  * The style renderer. `styleSet` runs once on the JS thread and keeps each live step's style track
  * with what the worklet needs to compose it; `styleAt` is the worklet that turns the playhead's
- * per-step samples into one RN style. Channels compose in CSS's order for the individual transform
- * properties (translate, then rotate, then scale), ahead of the author's own `transform` entries.
+ * per-step samples into one RN style. Path offset comes first, followed by the individual
+ * transform properties (translate, rotate, scale) and the author's own `transform` entries.
  */
 
 /** One live step: where its sample sits in the playhead, and how it composes. */
@@ -28,19 +30,22 @@ export interface StyleStep {
 export interface StyleBase {
   opacity: number
   transform: object[]
+  origin?: ViewStyle['transformOrigin']
 }
 
 /** The live steps of a compiled declaration that paint something. */
 export function styleSet(compiled: CompiledDeclaration | undefined): StyleStep[] {
-  return (compiled?.steps ?? []).flatMap((step, i) => (step.renderer === 'style' && (step.style.channels.length > 0 || step.style.origin)
+  return (compiled?.steps ?? []).flatMap((step, i) => (step.renderer === 'style' && (step.style.channels.length > 0 || step.style.origin || step.style.path)
     ? [{ step: i, infinite: step.repeat === 'infinite', additive: step.composite === 'add', track: step.style }]
     : []))
 }
 
 /** What a host's `style` prop owes the renderer: its opacity and its transform entries. */
 export function baseOf(style: StyleProp<object>): StyleBase {
-  const flat = StyleSheet.flatten(style) as { opacity?: number; transform?: object[] } | undefined
-  return { opacity: flat?.opacity ?? 1, transform: Array.isArray(flat?.transform) ? flat.transform : [] }
+  const flat = StyleSheet.flatten(style) as ViewStyle | undefined
+  const pivot = flat?.transformOrigin
+  const origin = typeof pivot === 'string' || Array.isArray(pivot) ? pivot : undefined
+  return { opacity: flat?.opacity ?? 1, transform: Array.isArray(flat?.transform) ? flat.transform : [], origin }
 }
 
 /** The inline direction: +1 left-to-right, -1 right-to-left. */
@@ -75,6 +80,7 @@ export interface StyleInput {
   steps: StyleStep[]
   base: StyleBase
   dir: number
+  paths?: (PaintedPath | undefined)[]
 }
 
 interface RunningValue {
@@ -175,6 +181,12 @@ function paintOf(values: Running, transform: object[], origin: string | undefine
   return style
 }
 
+/** The first path supplies the initial pose. Later paths take over when they start. */
+function nextPath(current: { path: PaintedPath; sample: StepSample } | undefined, path: PaintedPath | undefined, sample: StepSample) {
+  'worklet'
+  return path && (!current || sample.state !== 'before') ? { path, sample } : current
+}
+
 /**
  * The style at one instant. Steps apply in compiled order, so a later step on a channel wins.
  * Omitted ends rest at the host's base style. A loop on a settled playhead paints nothing, so the
@@ -187,19 +199,24 @@ export function styleAt(input: StyleInput, samples: StepSample[], settled: boole
   if (input.reduced) return reducedAt(input.base, input.reduced, progress)
   const values: Running = {}
   let origin: string | undefined
+  let path: ReturnType<typeof nextPath>
   for (const live of input.steps) {
     const sample = samples[live.step]
     if (!sample || (settled && live.infinite)) continue
     origin = live.track.origin ?? origin
+    path = nextPath(path, input.paths?.[live.step], sample)
     applyStep(live, sample, input, values)
   }
-  return paintOf(values, transformOf(values, input.base), origin)
+  const transform = transformOf(values, input.base)
+  if (path) transform.unshift(...pathTransform(path.path, path.sample, origin ?? input.base.origin))
+  return paintOf(values, transform, origin)
 }
 
 /** The animated style for a host: `style` is the author's, `samples` and `state` the playhead's shared values. */
 export function useKuiStyle(
   compiled: CompiledDeclaration | undefined, style: StyleProp<object>,
   playhead: { samples: { value: StepSample[] }; state: { value: string }; progress: { value: number | undefined } },
+  paths: StyleInput['paths'],
 ) {
   const steps = useMemo(() => styleSet(compiled), [compiled])
   const base = baseOf(style)
@@ -208,7 +225,7 @@ export function useKuiStyle(
   const { reducedMotion } = useDevice()
   const policy = reducedMotion && steps.length > 0 ? compiled!.reducedMotion : undefined
   const reduced = policy === 'crossfade' || policy === 'disable' ? policy : undefined
-  const input = useMemo(() => ({ reduced, steps, base: JSON.parse(key) as StyleBase, dir }), [reduced, steps, key, dir])
+  const input = useMemo(() => ({ reduced, steps, base: JSON.parse(key) as StyleBase, dir, paths }), [reduced, steps, key, dir, paths])
   const { samples, state, progress } = playhead // explicit deps below switch off Reanimated's closure deps, so the shared values are listed
   return useAnimatedStyle(() => styleAt(input, samples.value, state.value === 'finished', progress.value), [input, samples, state, progress])
 }
@@ -221,10 +238,10 @@ export type StyleLike = StyleProp<object> | ((state: never) => object)
  */
 export function useHostStyle(
   compiled: CompiledDeclaration | undefined, authored: StyleLike,
-  playhead: Parameters<typeof useKuiStyle>[2],
+  playhead: Parameters<typeof useKuiStyle>[2], paths: StyleInput['paths'],
 ): unknown {
   const isFunction = typeof authored === 'function'
-  const animated = useKuiStyle(compiled, isFunction ? undefined : authored, playhead)
+  const animated = useKuiStyle(compiled, isFunction ? undefined : authored, playhead, paths)
   const merged = isFunction ? authored : [authored, animated]
   return merged
 }

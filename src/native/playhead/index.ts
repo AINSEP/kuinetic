@@ -161,7 +161,7 @@ export function usePlayhead(declaration: KuiDeclaration | undefined, autoplay: b
   host.frame = frame
 
   const progress = useDerivedValue(() => normalizedProgress(plan.spanMs, Math.max(0, elapsed.value)))
-  const samples = useDerivedValue(() => sampleDeclaration(plan, Math.max(0, elapsed.value)))
+  const samples = useDerivedValue(() => sampleDeclaration(plan, Math.max(0, elapsed.value), direction.value))
 
   const core = useMemo(
     () => ({ plan, host, frame, elapsed, boost, state, speed, direction, runId }),

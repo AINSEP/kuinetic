@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { buildArcLengthTable, sampleArcLength } from '../src/shared/path/arc-length.js'
+import { buildArcLengthTable, sampleArcLength, samplePathTravel } from '../src/shared/path/arc-length.js'
+import type { PathTravel } from '../src/shared/path/arc-length.js'
 
 const line = { length: 10, sample: (distance: number) => ({ x: distance, y: 0, angle: 0 }) }
 
@@ -50,5 +51,24 @@ describe('arc-length table', () => {
       length: 10,
       sample: () => ({ x: 0, y: 0, angle: Number.NaN }),
     }])).toBeUndefined()
+  })
+})
+
+describe('path travel', () => {
+  const table = buildArcLengthTable([{ ...line, length: 100 }])!
+  const travel: PathTravel = { anchor: [0.5, 0.5], from: 0.25, to: 0.75, rotate: 'auto' }
+  const box = { width: 20, height: 20, pivotX: 10, pivotY: 10 }
+
+  it('keeps a centered anchor on the authored span in both directions', () => {
+    expect(samplePathTravel(table, travel, box, { progress: 0, direction: 1 })).toEqual({ x: 15, y: -10, angle: 0 })
+    expect(samplePathTravel(table, travel, box, { progress: 0.5, direction: -1 })).toEqual({ x: 40, y: -10, angle: 180 })
+    expect(samplePathTravel(table, travel, box, { progress: 1, direction: 1 })).toEqual({ x: 65, y: -10, angle: 0 })
+  })
+
+  it('compensates for the transform pivot when a fixed turn has a corner anchor', () => {
+    const pose = samplePathTravel(table, { ...travel, anchor: [0, 0], rotate: 90 }, box, { progress: 0.5, direction: -1 })
+    expect(pose.x).toBeCloseTo(30)
+    expect(pose.y).toBeCloseTo(0)
+    expect(pose.angle).toBe(90)
   })
 })
