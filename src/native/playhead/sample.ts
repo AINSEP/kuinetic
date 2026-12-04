@@ -112,3 +112,10 @@ export function sampleDeclaration(plan: Plan, elapsedMs: number): StepSample[] {
   'worklet'
   return plan.steps.map((step) => sampleStep(step, elapsedMs))
 }
+
+/** `elapsed` over the whole span, 0 to 1; `undefined` when it never ends, 0 for an empty plan. */
+export function normalizedProgress(spanMs: number | null, elapsedMs: number): number | undefined {
+  'worklet'
+  if (spanMs === null) return undefined
+  return spanMs > 0 ? Math.min(elapsedMs / spanMs, 1) : 0
+}

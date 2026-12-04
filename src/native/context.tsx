@@ -20,3 +20,9 @@ export const KuiDeclarationContext = createContext<ParsedValue | undefined>(unde
 
 /** The compiled form of that declaration (steps, absolute timing, support), for the playhead in commit 5. */
 export const KuiCompiledContext = createContext<CompiledDeclaration | undefined>(undefined)
+
+/** A resolved declaration: what the author wrote and what the compiler made of it. */
+export interface KuiDeclaration {
+  parsed: ParsedValue
+  compiled: CompiledDeclaration
+}
