@@ -39,6 +39,7 @@ at its top and the owner amendments at its bottom win over the plan body.
 | B01 | Renderer binding, parameter validation and Basics example | (pending) | GitHub CI pending |
 | B02 | Screen and nearest-scroll visibility, `Kui.ScrollView` and Visibility example | (pending) | GitHub CI pending |
 | B03 | `Kui.FlatList` row viewability, once-fired key retention and Lists example | (pending) | GitHub CI pending |
+| B02-fix | Cancel pending visibility frames and preserve `Kui.Pressable` callback styles | (pending) | GitHub CI pending |
 
 ## Next
 
@@ -70,6 +71,8 @@ at its top and the owner amendments at its bottom win over the plan body.
 
 ## Device verification pending
 
+- B02-fix: On iOS and Android, switch away from the Visibility screen during scroll and verify
+  that callback styles respond to presses while visibility measures the Pressable itself.
 - B03 covers actual row recycling on iOS and Android, native item visibility thresholds, and
   viewability timing during fast scroll.
 - B02 covers Fabric window coordinates for stable boxes and scroll viewports on iOS and Android,
@@ -115,7 +118,8 @@ at its top and the owner amendments at its bottom win over the plan body.
   - Under `disable`, a run paused when the OS flips to reduced motion settles on the next play().
 
 - Commit 8 renderer: `Kui.Pressable` with a `style` *function* cannot be animated (Reanimated
-  tracks object/array styles only) — passed through with a dev warning. Easing is applied once per
+  tracks object/array styles only) — sent directly to React Native's Pressable with a dev warning
+  when an effect needs to paint styles. Easing is applied once per
   step, so multi-stop loop tracks are approximate (CSS eases per keyframe interval). Percent
   translates use RN `'25%'` (host size). Flips, two-value `scale`, `calc()/var()` literals and
   properties beyond opacity/translate/scale/rotate are reported unsupported for now.

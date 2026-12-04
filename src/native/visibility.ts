@@ -55,14 +55,20 @@ interface Observation {
 
 const observations = new Set<Observation>()
 const dirty = new Set<Observation>()
-let queued = false
+let pendingFrame: { id: number } | undefined
 let windowSubscription: ReturnType<typeof Dimensions.addEventListener> | undefined
 
 function invalidate(observation: Observation): void {
   dirty.add(observation)
-  if (queued) return
-  queued = true
-  globalThis.requestAnimationFrame(flush)
+  if (pendingFrame) return
+  const frame = {
+    id: globalThis.requestAnimationFrame(() => {
+      if (pendingFrame !== frame) return
+      pendingFrame = undefined
+      flush()
+    }),
+  }
+  pendingFrame = frame
 }
 
 function invalidateWindow(): void {
@@ -87,6 +93,11 @@ function watch(observation: Observation): () => void {
   return () => {
     if (!observations.delete(observation)) return
     dirty.delete(observation)
+    if (dirty.size === 0 && pendingFrame) {
+      const { id } = pendingFrame
+      pendingFrame = undefined
+      globalThis.cancelAnimationFrame(id)
+    }
     if (observations.size > 0) return
     windowSubscription!.remove()
     windowSubscription = undefined
@@ -107,7 +118,6 @@ function measureHost(observation: Observation): (clip: LayoutRectangle) => void 
 
 /** Read each dirty host and each of its scroll viewports at most once per frame. */
 function flush(): void {
-  queued = false
   const groups = new Map<ScrollViewport | null, ReturnType<typeof measureHost>[]>()
   for (const observation of dirty) {
     const key = observation.viewport

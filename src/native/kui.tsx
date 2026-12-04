@@ -256,11 +256,13 @@ function tap<E>(edge: () => void, user?: ((event: E) => void) | null) {
   }
 }
 
-/** An `Animated` `Pressable` host: press, release or cancel, focus and blur drive `on:`. */
+/** A `Pressable` host where press, release or cancel, focus and blur drive `on:`. */
 const KuiPressable = host<ViewRef, KuiPressableProps>('Kui.Pressable', 'pressable', (props, ref, edge) => {
   const { onPressIn, onPressOut, onPress, onFocus, onBlur, ...rest } = props
+  // Reanimated wraps style callbacks in an array, so Pressable would never call them.
+  const PressableHost = typeof rest.style === 'function' ? Pressable : AnimatedPressable
   return (
-    <AnimatedPressable
+    <PressableHost
       {...rest}
       ref={ref}
       onPressIn={tap(() => edge('pressIn'), onPressIn)}

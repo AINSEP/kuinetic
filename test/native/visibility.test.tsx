@@ -30,7 +30,8 @@ type MockHost = Measurable & { props: { testID?: string; children?: ReactElement
 const viewMock = (View as unknown as { prototype: MockHost }).prototype
 const scrollMock = (ScrollView as unknown as { prototype: MockHost }).prototype
 const trees: ReactTestRenderer[] = []
-const frames: Array<(time: number) => void> = []
+const frames = new Map<number, (time: number) => void>()
+let nextFrame = 0
 const boxes = new Map<string, Rect>()
 const postponed = new Map<string, () => void>()
 const asyncReads = new Set<string>()
@@ -57,7 +58,14 @@ beforeEach(() => {
   reads.length = 0
   mockFrames.length = 0
   remove.mockClear()
-  jest.spyOn(globalThis, 'requestAnimationFrame').mockImplementation((frame) => frames.push(frame))
+  jest.spyOn(globalThis, 'requestAnimationFrame').mockImplementation((frame) => {
+    const id = nextFrame++
+    frames.set(id, frame)
+    return id
+  })
+  jest.spyOn(globalThis, 'cancelAnimationFrame').mockImplementation((id) => {
+    if (id !== undefined && id !== null) frames.delete(id)
+  })
   jest.spyOn(Dimensions, 'get').mockReturnValue(dimensions)
   jest.spyOn(Dimensions, 'addEventListener').mockImplementation((_, listener) => {
     resize = listener
@@ -85,7 +93,9 @@ function mount(element: ReactElement) {
 }
 
 function flush() {
-  act(() => frames.splice(0).forEach((frame) => frame(0)))
+  const callbacks = [...frames.values()]
+  frames.clear()
+  act(() => callbacks.forEach((frame) => frame(0)))
 }
 
 function advance(ms: number) {
@@ -125,7 +135,7 @@ it('requires positive area at 0%, coalesces layouts, and spends a one-shot entra
   const tree = mount(scene(true))
   layout(tree)
   layout(tree)
-  expect(frames).toHaveLength(1)
+  expect(frames.size).toBe(1)
   expect(onLayout.mock.calls).toEqual([[layoutEvent], [layoutEvent]])
   flush()
   expect(reads).toEqual(['host'])
@@ -143,7 +153,7 @@ it('requires positive area at 0%, coalesces layouts, and spends a one-shot entra
   layout(tree)
   act(() => tree.update(scene(false)))
   act(() => tree.update(scene(true)))
-  expect(frames).toHaveLength(0)
+  expect(frames.size).toBe(0)
   expect(reads).toEqual(['host', 'host', 'host'])
   expect(remove).toHaveBeenCalledTimes(1)
 })
@@ -215,7 +225,7 @@ it('clips to the window and the nearest viewport and measures a shared viewport 
   act(() => scrollBox(tree, 'outer').props.onScroll(scrollEvent))
   act(() => scrollBox(tree, 'inner').props.onLayout(layoutEvent))
   act(() => scrollBox(tree, 'inner').props.onContentSizeChange(100, 250))
-  expect(frames).toHaveLength(1)
+  expect(frames.size).toBe(1)
   flush()
   expect([state('second'), reads]).toEqual(['running', ['inner', 'host', 'second', 'inner', 'host', 'second']])
 })
@@ -245,7 +255,7 @@ it('observes changes from scroll content, the window and provider focus, preserv
   expect(ref.current!.scrollTo).toHaveBeenCalledWith({ x: 10, animated: false })
   expect(props.onLayout).toHaveBeenCalledWith(layoutEvent)
   expect(props.onScroll).toHaveBeenCalledWith(scrollEvent)
-  expect(frames).toHaveLength(0)
+  expect(frames.size).toBe(0)
   act(() => tree.update(scene(true)))
   flush()
   expect(state()).toBe('idle')
@@ -276,7 +286,7 @@ it('gives reveal-once its own observed default and honors an explicit activation
   expect(state()).toBe('running')
   act(() => tree.update(<Kui testID="host" fx="reveal-once 400ms on:manual"><Probe /></Kui>))
   expect(state()).toBe('idle')
-  expect(frames).toHaveLength(0)
+  expect(frames.size).toBe(0)
 })
 
 it('routes observed edges through a controller and honors shared actions', () => {
@@ -329,10 +339,11 @@ it('keeps a Pressable style function and measures the Pressable directly', () =>
   boxes.set('host', [100, 0, 20, 20])
   const ref = jest.fn()
   const onLayout = jest.fn()
+  const style = jest.fn(({ pressed }: { pressed: boolean }) => ({ width: pressed ? 20 : 10 }))
   const reporter = { warn: jest.fn() }
   const tree = mount(
     <Kui.Provider reporter={reporter}>
-      <Kui.Pressable testID="host" ref={ref} style={() => ({ width: 20 })} onLayout={onLayout} fx={PAIR}>
+      <Kui.Pressable testID="host" ref={ref} testOnly_pressed style={style} onLayout={onLayout} fx={PAIR}>
         <Probe />
       </Kui.Pressable>
     </Kui.Provider>,
@@ -342,11 +353,47 @@ it('keeps a Pressable style function and measures the Pressable directly', () =>
   expect(stableBox(tree)).toBeUndefined()
   const view = tree.root.findAllByType(View).find((node) => node.props.testID === 'host')!
   expect(ref).toHaveBeenCalledWith(view.instance)
+  expect(style).toHaveBeenCalledWith({ pressed: true })
   expect(StyleSheet.flatten(view.props.style)).toMatchObject({ width: 20 })
+  expect(jest.mocked(viewMock.measureInWindow).mock.contexts[0]).toBe(view.instance)
   boxes.set('host', [0, 0, 20, 20])
   act(() => view.props.onLayout(layoutEvent))
   expect(onLayout).toHaveBeenCalledWith(layoutEvent)
   flush()
+  expect(state()).toBe('running')
+})
+
+it('cancels the pending frame on unmount and ignores its callback after a replacement mounts', () => {
+  mount(<Kui testID="host" fx={PAIR} />)
+  const [id, stale] = [...frames][0]!
+  act(() => trees.pop()!.unmount())
+  expect(globalThis.cancelAnimationFrame).toHaveBeenCalledWith(id)
+  expect(frames.size).toBe(0)
+  expect(remove).toHaveBeenCalledTimes(1)
+
+  boxes.set('replacement', [0, 0, 20, 20])
+  mount(<Kui testID="replacement" fx={PAIR} />)
+  jest.mocked(Dimensions.get).mockClear()
+  act(() => stale(0))
+  expect(Dimensions.get).not.toHaveBeenCalled()
+  expect(reads).toEqual([])
+  flush()
+  expect(reads).toEqual(['replacement'])
+})
+
+it('keeps a queued frame for other dirty hosts when one host unmounts', () => {
+  boxes.set('host', [0, 0, 20, 20])
+  const scene = (show: boolean) => (
+    <View>
+      {show && <Kui testID="removed" fx={PAIR} />}
+      <Kui testID="host" fx={PAIR}><Probe /></Kui>
+    </View>
+  )
+  const tree = mount(scene(true))
+  act(() => tree.update(scene(false)))
+  expect(globalThis.cancelAnimationFrame).not.toHaveBeenCalled()
+  flush()
+  expect(reads).toEqual(['host'])
   expect(state()).toBe('running')
 })
 

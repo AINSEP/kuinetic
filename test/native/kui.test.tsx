@@ -32,7 +32,8 @@ function resolve(props: { fx?: Fx; 'data-kui'?: Fx }, reporter?: Reporter): Pars
       <Probe />
     </Kui>
   )
-  render(reporter ? <Kui.Provider reporter={reporter}>{node}</Kui.Provider> : node)
+  const tree = render(reporter ? <Kui.Provider reporter={reporter}>{node}</Kui.Provider> : node)
+  act(() => tree.unmount())
   return seen
 }
 
