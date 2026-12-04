@@ -121,15 +121,23 @@ function readEffectTween(raw: EffectSpec, found: Found, warn: (message: string) 
   return direction && { ...readTween(direction, raw.params, (message) => warn(`"${raw.name}": ${message}`)), direction }
 }
 
+function parameterDefaults(name: string, found: Found, keyframed: boolean) {
+  // The step-progress alias keeps its identity. Deck options come from the slide preset.
+  const slide = name === 'carousel' ? catalogs().presets.get('carousel-slide') : undefined
+  const schema = schemaOf(found.primitive, keyframed)
+  const merged = slide ? { ...schema, ...catalogs().primitives.get(slide.primitive)!.parameters } : schema
+  const defaults = Object.fromEntries(Object.entries(merged).map(([key, param]) => [key, param.default]))
+  return { schema: merged, defaults: { ...defaults, ...found.preset?.params, ...slide?.params } }
+}
+
 function resolveOne(raw: EffectSpec, found: Found, timeline: Timeline): ResolvedEffect {
   const diagnostics: string[] = []
   const warn = (message: string) => diagnostics.push(message)
   const tween = readEffectTween(raw, found, warn)
   const keyframed = found.tracks.length > 0 || tween !== undefined
-  const schema = schemaOf(found.primitive, keyframed)
+  const { schema, defaults } = parameterDefaults(raw.name, found, keyframed)
   const spec = { ...raw, params: validatedParams(tween ? { ...raw, params: tween.params } : raw, schema, warn) }
-  const defaults = Object.fromEntries(Object.entries(schema).map(([key, param]) => [key, param.default]))
-  const params = { ...defaults, ...found.preset?.params, ...spec.params }
+  const params = { ...defaults, ...spec.params }
   const authoredTime = (key: 'duration' | 'delay') =>
     cascadeTime([spec.params[key], found.preset?.params?.[key], schema[key]?.default])
   return {

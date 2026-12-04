@@ -7,6 +7,8 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler'
 import { normalizeFx } from '../shared/fx.js'
 import type { Fx } from '../shared/fx.js'
 import { KuiDelayContext, markHost, useCascade } from './cascade.js'
+import { Carousel } from './carousel/Carousel.js'
+import type { CarouselProps } from './carousel/Carousel.js'
 import { cadencePeriod, useCadence } from './cadence.js'
 import { activationOf, observedActivation, startsOnMount, useDirector } from './activation.js'
 import type { Director, Edge } from './activation.js'
@@ -66,6 +68,7 @@ export type KuiPressableProps = ComponentProps<typeof Pressable> & KuiDeclaratio
 export type KuiTextProps = ComponentProps<typeof Animated.Text> & KuiDeclarationProps
 export type KuiScrollViewProps = ComponentProps<typeof ScrollView> & KuiDeclarationProps
 export type KuiFlatListProps<Item> = ViewableFlatListProps<Item> & KuiDeclarationProps
+export type KuiCarouselProps<Item> = CarouselProps<Item> & KuiDeclarationProps
 export interface KuiProviderProps extends ComponentProps<typeof GestureHandlerRootView> {
   /** Receives every diagnostic. Defaults to `console.warn` with a `kuinetic:` prefix. */
   reporter?: Reporter
@@ -122,9 +125,9 @@ function useWarnings(messages: readonly string[] | undefined): void {
 
 /** Resolve declaration precedence and report host-independent diagnostics. */
 function useDeclaration(
-  fx: Fx | undefined, dataKui: Fx | undefined, motion?: KuiController,
+  fx: Fx | undefined, dataKui: Fx | undefined, motion?: KuiController, fallback?: Fx,
 ): KuiDeclaration | undefined {
-  const own = useCompiled(motion ? undefined : dataKui ?? fx)
+  const own = useCompiled(motion ? undefined : dataKui ?? fx ?? fallback)
   const declaration = motion ? motion.declaration : own
   const both = fx !== undefined && dataKui !== undefined
   const shadowed = motion !== undefined && (fx !== undefined || dataKui !== undefined)
@@ -229,10 +232,13 @@ function useEffectLayers(bound: ReturnType<typeof useBoundDeclaration>, onLayout
 function host<Ref, Props extends KuiDeclarationProps>(
   name: string,
   kind: HostKind,
-  render: (props: Omit<Props, keyof KuiDeclarationProps>, ref: ForwardedRef<Ref>, edge: (edge: Edge) => void) => ReactElement,
+  render: (props: Omit<Props, keyof KuiDeclarationProps>, ref: ForwardedRef<Ref>, edge: (edge: Edge) => void,
+    runtime: { inputs: Props['inputs']; active: boolean }) => ReactElement,
 ) {
+  const fallback = kind === 'carousel' ? 'carousel' : undefined
+  const mountPlayback = kind === 'carousel' ? () => false : startsOnMount
   const Component = forwardRef<Ref, Props>(({ fx, 'data-kui': dataKui, motion, parts, inputs, present = true, onExited, ...rest }, ref) => {
-    const declaration = useDeclaration(fx, dataKui, motion)
+    const declaration = useDeclaration(fx, dataKui, motion, fallback)
     const { style: authoredStyle, onLayout } = rest as { style?: StyleLike; onLayout?: ViewProps['onLayout'] }
     const bound = useBoundDeclaration(declaration, kind, parts, authoredStyle)
     const { period, onscreen, onVisibility, finite } = useHostCadence(declaration, bound)
@@ -242,7 +248,7 @@ function host<Ref, Props extends KuiDeclarationProps>(
     }), [declaration, toggle])
     const mountedPresent = useRef(present).current // absent at mount: nothing plays until it enters
     const { delay, children } = useCascade(declaration, (rest as { children?: ReactNode }).children)
-    const own = usePlayhead(motion ? undefined : declaration, mountedPresent && startsOnMount(spec), delay)
+    const own = usePlayhead(motion ? undefined : declaration, mountedPresent && mountPlayback(spec), delay)
     const playhead = motion ?? own
     const director = useDirector(declaration, spec, playhead, toggle)
     const gone = usePresence(present, onExited, playhead, director)
@@ -255,7 +261,7 @@ function host<Ref, Props extends KuiDeclarationProps>(
     useCadence({ active, period, onscreen, finite, playhead, director })
     const style = useHostStyle(bound, layout.style, playhead, { paths: travel.paths, pan })
     const props = { ...rest, ...layout.props, children, style } as Omit<Props, keyof KuiDeclarationProps>
-    const node = render(props, layout.ref, director.edge)
+    const node = render(props, layout.ref, director.edge, { inputs, active })
     const paint = gestures ? (
       <HostGestures {...gestures} active={active} inputs={inputs} testID={(rest as ViewProps).testID}>{node}</HostGestures>
     ) : node
@@ -296,6 +302,11 @@ type KuiFlatListComponent = <Item>(props: KuiFlatListProps<Item> & RefAttributes
 const KuiFlatList = host<FlatList<unknown>, KuiFlatListProps<unknown>>('Kui.FlatList', 'scroll', (props, ref) => (
   <ViewableFlatList {...props} ref={ref} />
 )) as KuiFlatListComponent
+
+type KuiCarouselComponent = <Item>(props: KuiCarouselProps<Item> & RefAttributes<ViewRef>) => ReactNode
+const KuiCarousel = host<ViewRef, KuiCarouselProps<unknown>>('Kui.Carousel', 'carousel', (props, ref, edge, runtime) => (
+  <Carousel {...props} {...runtime} edge={edge} hostRef={ref} />
+)) as KuiCarouselComponent
 
 /** Calls the host's edge, then the app's own handler. */
 function tap<E>(edge: () => void, user?: ((event: E) => void) | null) {
@@ -340,8 +351,9 @@ export const Kui: ForwardRefExoticComponent<KuiProps & RefAttributes<ViewRef>> &
   Pressable: ForwardRefExoticComponent<KuiPressableProps & RefAttributes<ViewRef>>
   ScrollView: ForwardRefExoticComponent<KuiScrollViewProps & RefAttributes<ScrollRef>>
   FlatList: KuiFlatListComponent
+  Carousel: KuiCarouselComponent
   Provider: typeof KuiProvider
-} = Object.assign(KuiView, { Text: KuiText, Pressable: KuiPressable, ScrollView: KuiScrollView, FlatList: KuiFlatList, Provider: KuiProvider })
+} = Object.assign(KuiView, { Text: KuiText, Pressable: KuiPressable, ScrollView: KuiScrollView, FlatList: KuiFlatList, Carousel: KuiCarousel, Provider: KuiProvider })
 
 /**
  * Compiles `fx` (a string, one step object or an array of steps) and returns the controller to

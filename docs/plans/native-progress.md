@@ -50,10 +50,11 @@ at its top and the owner amendments at its bottom win over the plan body.
 | B07-fix | Assert path anchor offsets and the fitted SVG guide matrix in Jest | (pending) | GitHub CI pending |
 | B08-fix | Build the pan hook configuration without a spread in the workletized object | (pending) | GitHub CI pending |
 | B09 | UI-thread gesture release, swipe and long press with typed inputs and Gestures presets | (pending) | GitHub CI pending |
+| B10 | Keyed `Kui.Carousel`, slide and fade, accessible navigation, swipe and autoplay | (pending) | GitHub CI pending |
 
 ## Next
 
-- B10 (plan commit 18) adds the Carousel host with slide and fade after B09 clears review and CI.
+- B11 (plan commit 19) adds the mixed-width loop carousel after B10 clears review and CI.
 - Next independent review: after B09 (covering plan rows 10–17).
 - Cascade notes (commit 10): group = direct Kui/Kui.Text/Kui.Pressable children with a
   declaration and no `motion`, ranked in render order (src/native/cascade.tsx); nested groups
@@ -81,6 +82,8 @@ at its top and the owner amendments at its bottom win over the plan body.
 
 ## Device verification pending
 
+- B10 covers swipe response, offscreen autoplay holds, active-slide focus with VoiceOver and
+  TalkBack, and RTL slide and swipe direction on iOS and Android.
 - B09: On iOS and Android, verify swipe and throw velocity units, hold and scroll cancellation,
   smooth UI-thread settling and re-grab, and accessibility activation on the Long press preset.
 - B07-fix: On iOS and Android, verify that a 90° path rotation keeps the mover centered with the default pivot, and that the translated SVG guide stays aligned after resize.

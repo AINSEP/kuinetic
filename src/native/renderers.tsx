@@ -1,6 +1,7 @@
 import { Children } from 'react'
 import type { ReactNode } from 'react'
 import type { StyleProp } from 'react-native'
+import { prepareCarousel } from './carousel/poses.js'
 import { browserOnlyValues } from './compile/capabilities.js'
 import type { ResolvedEffect } from './compile/resolve.js'
 import { styleTrackOf } from './compile/styles.js'
@@ -12,7 +13,7 @@ import { MOTION_PATH_DESCRIPTOR } from '../shared/path/motion-path.js'
 import { preparePan } from './gesture/pan.js'
 import { prepareTravel } from './path/travel.js'
 
-export type HostKind = 'view' | 'text' | 'pressable' | 'scroll'
+export type HostKind = 'view' | 'text' | 'pressable' | 'scroll' | 'carousel'
 export type KuiParts = Readonly<Record<string, ReactNode>>
 
 interface Attachment {
@@ -28,10 +29,11 @@ interface Requirements {
 }
 
 const RENDERERS: Readonly<Record<RendererName, Requirements>> = {
-  style: { hosts: ['view', 'text', 'pressable', 'scroll'], parts: [] },
+  style: { hosts: ['view', 'text', 'pressable', 'scroll', 'carousel'], parts: [] },
   pan: { hosts: ['view', 'pressable'], parts: [] },
   swipe: { hosts: ['view', 'pressable'], parts: [] },
   hold: { hosts: ['view', 'pressable'], parts: [] },
+  carousel: { hosts: ['carousel'], parts: [] },
 }
 
 const EMPTY_STYLE: StyleTrack = { channels: [] }
@@ -103,6 +105,12 @@ export function prepareRenderer(effect: ResolvedEffect) {
   const browserOnly = browserOnlyValues(effect)
   if (browserOnly.length > 0) return refuse(browserOnly)
   if (effect.primitive.id === MOTION_PATH_DESCRIPTOR.id) return preparePathRenderer(effect)
+  if (['carousel', 'carousel-slide', 'carousel-fade'].includes(effect.spec.name)) {
+    const { carousel, warnings } = prepareCarousel(effect.params)
+    if (!carousel) return refuse(warnings)
+    return { renderer: 'carousel' as const, style: { channels: [], carousel },
+      channels: [...effect.primitive.channels], problems: warnings }
+  }
   const gesture = prepareGestureRenderer(effect)
   if (gesture) return gesture
   if (effect.tween) return prepareTweenRenderer(effect)
