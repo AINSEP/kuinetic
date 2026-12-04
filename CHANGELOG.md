@@ -5,6 +5,23 @@ version numbers are assigned at release.
 
 ## [Unreleased]
 
+## [0.5.0] — 2026-12-04
+
+### Added
+
+- **`kuinetic/react`.** `<Kui fx="fade-up">` renders a `<div>` that animates like `data-kui`. `fx`
+  takes the same string, one step object (`{ effect: 'fade-up', duration: 400, on: 'enter' }`) or
+  an array of steps (one per comma step). A raw `data-kui` prop also works; `fx` wins if both are
+  set. The attribute is written during render, so server-rendered markup already carries it.
+  React 18 or 19 is an optional peer dependency.
+
+### Changed
+
+- **Shared core.** Effect descriptors, parameter rules, timing, motion tracks and the pure math
+  behind every family (3D and advanced included) now live in a DOM-free `src/shared/` layer that a
+  future React Native build can reuse. The web output is unchanged: the built CSS is byte-identical,
+  the compile order and exports are pinned, and existing imports keep working.
+
 ## [0.4.1] — 2026-11-30
 
 ### Fixed
