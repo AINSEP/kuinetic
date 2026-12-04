@@ -210,6 +210,7 @@ describe('reveal descriptors and registry parity', () => {
   it.each(descriptors)('%s registers with the descriptor\'s facts', (descriptor, channels, perfClass) => {
     const primitive = registry.getPrimitive(descriptor.id)!
     expect(primitive.channels).toEqual(channels)
+    expect(descriptor.channels).toEqual(channels)
     expect(primitive.perfClass).toBe(perfClass)
     expect(descriptor.perfClass).toBe(perfClass)
     expect(primitive.reducedMotion).toBe('shorten')

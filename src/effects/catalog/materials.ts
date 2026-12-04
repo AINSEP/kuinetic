@@ -5,6 +5,7 @@ import type { Registry } from '../../core/registry.js'
 import { GLASS_DESCRIPTOR, GLASS_PRESET } from '../../shared/motion/materials.js'
 import { presetFromDescriptor } from './descriptor-bindings.js'
 import { withTimingContract } from './shared.js'
+import { cloneParameters } from '../../core/descriptor-bindings.js'
 
 /**
  * Materials (catalog section S).
@@ -97,7 +98,7 @@ export const MATERIALS_PRIMITIVES: Primitive[] = [
     // then have `pushTrack` write declarations for a track with nothing in it.
     renderer: 'javascript',
     channels: [...GLASS_DESCRIPTOR.channels],
-    parameters: GLASS_DESCRIPTOR.parameters,
+    parameters: cloneParameters(GLASS_DESCRIPTOR.parameters),
     // An abstention rather than a claim — this primitive never reads `Timeline` at all, so naming
     // `['time']` would needlessly narrow what a scrubbed neighbour on the same element may request.
     // Same constant, same reasoning, as `rotate-static` and `background-media`.

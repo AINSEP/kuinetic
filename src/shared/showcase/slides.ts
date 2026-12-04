@@ -1,4 +1,9 @@
-import { cssMs, WARP_DEFAULTS } from '../carousel/transition.js'
+import { HOVER_PARAM } from '../timing/parameters.js'
+import { SCOPE_PARAM } from '../target.js'
+import type { ParameterSchema } from '../types.js'
+import { attributeChannel, SUBTREE_CHANNEL } from '../types.js'
+import { widgetDescriptor } from './widget.js'
+import { cssMs, SLIDESHOW_DEFAULTS, WARP_DEFAULTS } from '../carousel/transition.js'
 import type { PresetDescriptor, TrackDescriptor } from '../motion/descriptors.js'
 
 /**
@@ -75,3 +80,37 @@ export const WARP_TRACKS: readonly TrackDescriptor[] = [
   },
   { id: 'kui-warp-settle', stops: [{ at: 'from', declarations: [{ property: 'opacity', values: [{ literal: '0' }] }] }] },
 ]
+
+const controlsValues = ['auto', 'dots', 'arrows', 'none'] as const
+
+export const SLIDE_MODE_ATTR = 'data-kui-slideshow-mode'
+
+const slideshowParams: ParameterSchema = {
+  target: { type: 'text', default: '', cssProperty: '--kui-target' },
+  scope: SCOPE_PARAM,
+  next: { type: 'text', default: '', cssProperty: '--kui-next' },
+  prev: { type: 'text', default: '', cssProperty: '--kui-prev' },
+  jump: { type: 'text', default: '', cssProperty: '--kui-jump' },
+  controls: { type: 'keyword', default: 'auto', cssProperty: '--kui-slideshow-controls', keywords: [...controlsValues] },
+  autoplay: { type: 'time', default: '0s', cssProperty: '--kui-slideshow-autoplay' },
+  hover: HOVER_PARAM,
+  transition: { type: 'keyword', default: 'fade', cssProperty: '--kui-slideshow-transition', keywords: ['fade', 'slide', 'warp'] },
+  swipe: { type: 'keyword', default: 'true', cssProperty: '--kui-slideshow-swipe', keywords: ['true', 'false'] },
+  mute: { type: 'text', default: '', cssProperty: '--kui-slideshow-mute' },
+  media: { type: 'keyword', default: 'none', cssProperty: '--kui-slideshow-media', keywords: ['none', 'active'] },
+  duration: { type: 'time', default: cssMs(SLIDESHOW_DEFAULTS.durationMs), cssProperty: '--kui-slideshow-duration' },
+  'enter-delay': { type: 'time', default: cssMs(SLIDESHOW_DEFAULTS.enterDelayMs), cssProperty: '--kui-slideshow-enter-delay' },
+  ease: { type: 'easing', default: SLIDESHOW_DEFAULTS.easing, cssProperty: '--kui-slideshow-ease' },
+}
+
+export const SLIDESHOW_DESCRIPTOR = widgetDescriptor('slideshow', {
+  channels: [
+    SUBTREE_CHANNEL,
+    attributeChannel('data-kui-step'),
+    attributeChannel(SLIDE_MODE_ATTR),
+    attributeChannel('role'),
+    attributeChannel('aria-roledescription'),
+  ],
+  parameters: slideshowParams,
+  perfClass: 'layout',
+})

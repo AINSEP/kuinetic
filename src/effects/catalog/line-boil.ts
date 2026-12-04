@@ -1,9 +1,10 @@
+import { LINE_BOIL_DESCRIPTOR } from '../../shared/media/boil.js'
 import { continuousSetup, deferPrepare } from '../../core/instances.js'
 import { createStyleLedger } from '../../core/owned-styles.js'
-import { CHANNEL } from '../../core/types.js'
 import type { EffectParams, Primitive, PrepareContext } from '../../core/types.js'
 import { boilFilterId, boilIntervalMs, boilScale, nextBoilSeed } from '../../shared/media/boil.js'
 import { withTimingContract } from '../shared.js'
+import { cloneParameters } from '../../core/descriptor-bindings.js'
 
 function svgNode(doc: Document, tag: string, attrs: Record<string, string>, ...children: Element[]): Element {
   const node = doc.createElementNS('http://www.w3.org/2000/svg', tag)
@@ -76,19 +77,18 @@ function prepareLineBoil(el: Element, params: EffectParams, ctx: PrepareContext)
   })
 }
 
+const { id, channels, parameters, timelines, activations, defaultActivation, reducedMotion, perfClass } = LINE_BOIL_DESCRIPTOR
+
 export const LINE_BOIL_PRIMITIVE: Primitive = {
-  id: 'line-boil',
+  id,
   renderer: 'javascript',
-  channels: [CHANNEL.filter],
-  parameters: {
-    amount: { type: 'number', default: '3', cssProperty: '', finite: true, minimum: 0, maximum: 40 },
-    fps: { type: 'number', default: '10', cssProperty: '', finite: true, minimum: 1, maximum: 30 },
-  },
-  supportedTimelines: ['time'],
-  supportedActivations: ['load', 'enter', 'manual'],
-  defaultActivation: 'load',
-  reducedMotion: 'disable',
-  perfClass: 'continuous',
+  channels: [...channels],
+  parameters: cloneParameters(parameters),
+  supportedTimelines: [...timelines],
+  supportedActivations: [...activations],
+  defaultActivation,
+  reducedMotion,
+  perfClass,
   prepare: withTimingContract('line-boil', {
     because: 'it loops at fps: while on screen, so it has no span, delay or curve to time',
   }, deferPrepare(prepareLineBoil)),

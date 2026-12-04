@@ -10,6 +10,7 @@ import {
 } from '../../shared/transitions/view.js'
 import { effectDelayMs, withTimingContract } from '../shared.js'
 import { presetFromDescriptor } from './descriptor-bindings.js'
+import { cloneParameters } from '../../core/descriptor-bindings.js'
 
 export const swapOwners = new WeakMap<Element, { version: number; cancel: () => void }>()
 
@@ -199,7 +200,7 @@ const VIEW_MORPH: Primitive = {
   // both the thing you click and the thing that morphs has to compose. Timelines, activations,
   // perf class and the `disable` reduced-motion policy (with their reasons) live in the descriptor.
   channels: [...VIEW_MORPH_DESCRIPTOR.channels],
-  parameters: VIEW_MORPH_DESCRIPTOR.parameters,
+  parameters: cloneParameters(VIEW_MORPH_DESCRIPTOR.parameters),
   supportedTimelines: [...VIEW_MORPH_DESCRIPTOR.timelines!],
   supportedActivations: [...VIEW_MORPH_DESCRIPTOR.activations!],
   defaultActivation: 'load',
@@ -523,7 +524,7 @@ export const VIEW_SWAP: Primitive = {
   // `controls:` and not `target:`, `type:` selecting the motion in `view-transitions.css`, and the
   // `shorten` reduced-motion policy (the swap cuts rather than leaving a dead button) are all
   // documented with the descriptor.
-  parameters: VIEW_SWAP_DESCRIPTOR.parameters,
+  parameters: cloneParameters(VIEW_SWAP_DESCRIPTOR.parameters),
   supportedTimelines: [...VIEW_SWAP_DESCRIPTOR.timelines!],
   supportedActivations: [...VIEW_SWAP_DESCRIPTOR.activations!],
   defaultActivation: 'load',

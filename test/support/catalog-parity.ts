@@ -29,7 +29,7 @@ export interface TierReport {
   readonly unregistered: string[]
   /** Human-readable disagreements on a name both sides have. */
   readonly mismatches: string[]
-  /** Registered css-keyframes names whose `keyframes` is not a shared track id. */
+  /** Registered css-keyframes names with neither a fixed shared track nor a shared tween direction. */
   readonly untracked: string[]
   /** Registry parameters beyond the descriptor's, other than the shared timing set. */
   readonly extraParameters: string[]
@@ -58,6 +58,7 @@ function comparePreset(facts: Facts, registry: Registry, descriptor: PresetDescr
   agree(facts, `${name} params`, preset.params, descriptor.params)
   agree(facts, `${name} cloak`, preset.cloak ?? false, descriptor.cloak ?? false)
   agree(facts, `${name} phase`, preset.phase, descriptor.phase)
+  if (descriptor.requiresOwnSubtree !== undefined) agree(facts, `${name} subtree`, preset.requiresOwnSubtree, descriptor.requiresOwnSubtree)
 }
 
 function compareParameters(facts: Facts, primitive: Primitive, descriptor: PrimitiveDescriptor): void {
@@ -79,6 +80,7 @@ function comparePrimitive(facts: Facts, registry: Registry, descriptor: Primitiv
   for (const channel of primitive.channels.slice(channels.length)) facts.extraChannels.push(`${id}: +${channel}`)
   if (descriptor.timelines) agree(facts, `${id} timelines`, primitive.supportedTimelines, descriptor.timelines)
   if (descriptor.activations) agree(facts, `${id} activations`, primitive.supportedActivations, descriptor.activations)
+  if (descriptor.defaultActivation) agree(facts, `${id} default activation`, primitive.defaultActivation, descriptor.defaultActivation)
   if (descriptor.reducedMotion) agree(facts, `${id} reducedMotion`, primitive.reducedMotion, descriptor.reducedMotion)
   if (descriptor.perfClass) agree(facts, `${id} perfClass`, primitive.perfClass, descriptor.perfClass)
   compareParameters(facts, primitive, descriptor)
@@ -93,6 +95,7 @@ export function compareTier(catalog: TierCatalog, registry: Registry): TierRepor
   const presetNames = new Set(catalog.presets.map(({ name }) => name))
   const primitiveIds = new Set(catalog.primitives.map(({ id }) => id))
   const trackIds = new Set(catalog.tracks.map(({ id }) => id))
+  const tweenNames = new Set(catalog.presets.filter(({ tweenDirection }) => tweenDirection !== undefined).map(({ name }) => name))
   const resolved = names.map((name) => ({ name, ...registry.resolve(name)! }))
   const registeredIds = [...new Set(resolved.map(({ preset }) => preset.primitive))]
   const css = resolved.filter(({ primitive }) => primitive.renderer === 'css-keyframes')
@@ -105,7 +108,7 @@ export function compareTier(catalog: TierCatalog, registry: Registry): TierRepor
       ...[...primitiveIds].filter((id) => !registry.getPrimitive(id)),
     ],
     untracked: css
-      .filter(({ preset }) => !preset.keyframes || !trackIds.has(preset.keyframes))
+      .filter(({ name, preset }) => preset.keyframes ? !trackIds.has(preset.keyframes) : !tweenNames.has(name))
       .map(({ name, preset }) => `${name}/${preset.keyframes}`),
   }
 }

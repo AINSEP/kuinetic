@@ -1,3 +1,4 @@
+import type { JavascriptPrimitiveDescriptor, PresetDescriptor } from '../motion/descriptors.js'
 /**
  * The particle field's physics: the grid it starts on and the per-frame step. Pointer position,
  * canvas size and drawing stay with the host; they come in as arguments.
@@ -60,3 +61,24 @@ export function spawnParticlesGrid(count: number, color: string, width: number, 
   }
   return particles
 }
+
+export const PARTICLE_PARAMETERS = {
+  count: { type: 'number' as const, default: '60', minimum: 10, maximum: 300, cssProperty: '--kui-particle-count' },
+  radius: { type: 'number' as const, default: '80', minimum: 20, maximum: 300, cssProperty: '--kui-particle-radius' },
+  color: { type: 'color' as const, default: '#e4f222', cssProperty: '--kui-particle-color' },
+}
+
+export const PARTICLE_DESCRIPTOR: JavascriptPrimitiveDescriptor = {
+  id: 'particle-dissolve',
+  channels: ['position'],
+  parameters: PARTICLE_PARAMETERS,
+  timelines: ['time'],
+  activations: ['hover', 'load'],
+  defaultActivation: 'hover',
+  perfClass: 'continuous',
+  reducedMotion: 'disable',
+}
+
+export const PARTICLE_PRESET_DESCRIPTORS: readonly PresetDescriptor[] = [
+  { name: PARTICLE_DESCRIPTOR.id, primitive: PARTICLE_DESCRIPTOR.id },
+]

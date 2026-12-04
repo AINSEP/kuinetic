@@ -3,6 +3,8 @@
  * kUInetic Cinematic Scene & Timeline Choreography Module
  */
 
+import { javascriptFromDescriptor, presetFromDescriptor } from '../core/descriptor-bindings.js'
+import { SCENE_DESCRIPTOR, SCENE_STEP_DESCRIPTOR, SCENE_PRESET_DESCRIPTORS } from '../shared/scene/scenes.js'
 import type { EffectInstance, EffectParams, PrepareContext, Preset, Primitive } from '../core/types.js'
 import type { Registry } from '../core/registry.js'
 import type { Animator } from '../core/animator.js'
@@ -415,22 +417,6 @@ export function prepareScene(
  * and inert is a documented lie: it tells an author the scene can be named and then ignores the
  * name. Deleted rather than wired up, because nothing in the module ever wanted it.
  */
-export const SCENE_PARAMETERS = {
-  progress: {
-    type: 'keyword' as const,
-    default: 'scroll',
-    keywords: ['scroll', 'time'],
-    cssProperty: '--kui-scene-progress',
-  },
-  duration: {
-    type: 'number' as const,
-    default: '1000',
-    minimum: 100,
-    maximum: 60000,
-    cssProperty: '--kui-scene-duration',
-  },
-}
-
 /**
  * `scene-step`'s own parameters.
  *
@@ -448,15 +434,6 @@ export const SCENE_PARAMETERS = {
  * silent. Splitting them the way the window was split would be the fix, and is deliberately not
  * done here — it is a second grammar change, and this one is already breaking.
  */
-export const SCENE_STEP_PARAMETERS = {
-  from: { type: 'number' as const, default: '0', minimum: 0, maximum: 1, cssProperty: '--kui-scene-step-from' },
-  to: { type: 'number' as const, default: '1', minimum: 0, maximum: 1, cssProperty: '--kui-scene-step-to' },
-  opacity: { type: 'text' as const, default: '', cssProperty: '--kui-scene-step-opacity' },
-  x: { type: 'text' as const, default: '', cssProperty: '--kui-scene-step-x' },
-  y: { type: 'text' as const, default: '', cssProperty: '--kui-scene-step-y' },
-  scale: { type: 'text' as const, default: '', cssProperty: '--kui-scene-step-scale' },
-}
-
 /**
  * `scene-step` never runs on its own: `prepareScene`'s `[data-kui*="scene-step"]` scan reads each
  * step's window and transitions directly off its attribute, and the parent `SceneController` is
@@ -472,43 +449,14 @@ export function prepareSceneStep(): EffectInstance {
   return createInertInstance()
 }
 
+export { SCENE_PARAMETERS, SCENE_STEP_PARAMETERS } from '../shared/scene/scenes.js'
+
 export const SCENE_PRIMITIVES: Primitive[] = [
-  {
-    id: 'scene',
-    renderer: 'javascript',
-    channels: ['opacity', 'skew'],
-    parameters: SCENE_PARAMETERS,
-    supportedTimelines: ['scroll', 'time'],
-    supportedActivations: ['load', 'enter'],
-    defaultActivation: 'load',
-    perfClass: 'continuous',
-    // Still `disable`: it is what stops `openGate` activating the instance, which is precisely
-    // what makes the held last keyframe in `prepareScene` the only thing that runs.
-    reducedMotion: 'disable',
-    prepare: prepareScene,
-  },
-  {
-    id: 'scene-step',
-    renderer: 'javascript',
-    // The same pair the parent declares, and for the same reason: `updateElement` writes `opacity`
-    // and the `transform` *shorthand*, and per `core/types.ts`'s `CHANNEL` note anything writing
-    // the shorthand is on the `skew` channel whatever the transform is for. Not `translate`/`scale`
-    // — those are the independent transform properties, which this module never writes.
-    channels: ['opacity', 'skew'],
-    parameters: SCENE_STEP_PARAMETERS,
-    supportedTimelines: ['scroll', 'time'],
-    supportedActivations: ['load', 'enter'],
-    defaultActivation: 'load',
-    perfClass: 'dom-transform',
-    reducedMotion: 'disable',
-    prepare: prepareSceneStep,
-  },
+  javascriptFromDescriptor(SCENE_DESCRIPTOR, prepareScene),
+  javascriptFromDescriptor(SCENE_STEP_DESCRIPTOR, prepareSceneStep),
 ]
 
-export const SCENE_PRESETS: Preset[] = [
-  { name: 'scene', primitive: 'scene' },
-  { name: 'scene-step', primitive: 'scene-step' },
-]
+export const SCENE_PRESETS: Preset[] = SCENE_PRESET_DESCRIPTORS.map(presetFromDescriptor)
 
 export function registerScenes(target: unknown): Registry | Animator {
   return registerInto(target, SCENE_PRIMITIVES, SCENE_PRESETS, 'Scenes')

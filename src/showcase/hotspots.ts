@@ -1,11 +1,11 @@
-import { attributeChannel, SUBTREE_CHANNEL } from '../core/types.js'
-import type { EffectParams, ParameterSchema, PrepareContext, Preset, Primitive } from '../core/types.js'
+import { HOTSPOTS_DESCRIPTOR } from '../shared/showcase/controls.js'
+import type { EffectParams, PrepareContext, Preset, Primitive } from '../core/types.js'
 import { continuousSetup, deferPrepare } from '../core/instances.js'
 import type { SetupResult } from '../core/instances.js'
 import { createAttributeLedger, createStyleLedger } from '../core/owned-styles.js'
-import { queryScoped, resolveTarget, SCOPE_PARAM, scopeParam } from '../core/target.js'
+import { queryScoped, resolveTarget, scopeParam } from '../core/target.js'
 import { withTimingContract } from '../effects/shared.js'
-import { HOTSPOT_MARKERS, HOTSPOTS_PRESET_DESCRIPTORS, hotspotLabel, hotspotNoteSpot } from '../shared/showcase/controls.js'
+import { HOTSPOTS_PRESET_DESCRIPTORS, hotspotLabel, hotspotNoteSpot } from '../shared/showcase/controls.js'
 import { widgetPrimitive } from './shared.js'
 
 /**
@@ -16,21 +16,6 @@ import { widgetPrimitive } from './shared.js'
  * `popovertarget`. Uses CSS anchor positioning where supported (`position-area: top`), with
  * JS fallback on `toggle` events.
  */
-
-const hotspotsParams: ParameterSchema = {
-  target: {
-    type: 'text',
-    default: '',
-    cssProperty: '--kui-target',
-  },
-  marker: {
-    type: 'keyword',
-    default: 'number',
-    keywords: [...HOTSPOT_MARKERS],
-    cssProperty: '--kui-hotspot-marker',
-  },
-  scope: SCOPE_PARAM,
-}
 
 let hotspotIdCounter = 0
 let anchorCounter = 0
@@ -230,13 +215,7 @@ function prepareHotspots(el: Element, params: EffectParams, ctx: PrepareContext)
 }
 
 export const HOTSPOTS_PRIMITIVE: Primitive = widgetPrimitive(
-  'hotspots',
-  {
-    // The marker buttons it appends, placed in percent of the host, and the marker style it writes.
-    channels: [SUBTREE_CHANNEL, attributeChannel('data-kui-hotspot-marker')],
-    parameters: hotspotsParams,
-    perfClass: 'layout',
-  },
+  HOTSPOTS_DESCRIPTOR,
   withTimingContract(
     'hotspots',
     {

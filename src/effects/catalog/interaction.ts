@@ -1,3 +1,4 @@
+import { CURSOR_SPOTLIGHT_DESCRIPTOR } from '../../shared/pointer/descriptors.js'
 import type {
   Cleanup,
   EffectParams,
@@ -38,6 +39,7 @@ import type { PrimitiveDescriptor } from '../../shared/motion/descriptors.js'
 import { CONTINUOUS_BORDER_DESCRIPTOR, HOVER_DESCRIPTORS } from '../../shared/motion/hover.js'
 import { focusTiltAngles, layerOffset } from '../../shared/pointer/tilt.js'
 import { presetFromDescriptor } from './descriptor-bindings.js'
+import { cloneParameters } from '../../core/descriptor-bindings.js'
 
 /**
  * Hover and pointer effects (catalog section I).
@@ -100,7 +102,7 @@ function hoverPrimitive(descriptor: PrimitiveDescriptor, timing: HoverTiming): P
     id: descriptor.id,
     renderer: 'javascript' as Renderer,
     channels: [...descriptor.channels],
-    parameters: descriptor.parameters,
+    parameters: cloneParameters(descriptor.parameters),
     supportedTimelines: [...descriptor.timelines!],
     supportedActivations: [...descriptor.activations!],
     defaultActivation: 'load',
@@ -193,7 +195,7 @@ export const CONTINUOUS_BORDER_PRIMITIVES: Primitive[] = [
     // it is `animation: ... infinite` with no `:hover` gate, running from the moment the rule
     // lands — so there is nothing for a delay to be relative to; and it spins linear for the same
     // seam reason `icon-spin` does. `duration` still means something: one revolution.
-    parameters: CONTINUOUS_BORDER_DESCRIPTOR.parameters,
+    parameters: cloneParameters(CONTINUOUS_BORDER_DESCRIPTOR.parameters),
     supportedTimelines: ['time'],
     supportedActivations: ['load'],
     defaultActivation: 'load',
@@ -223,7 +225,7 @@ function pointerPrimitive(
     id,
     renderer: 'javascript' as Renderer,
     channels,
-    parameters,
+    parameters: cloneParameters(parameters),
     supportedTimelines: ['time', 'pointer'],
     supportedActivations: ['load', 'manual'],
     defaultActivation: 'load',
@@ -619,11 +621,7 @@ export const POINTER_PRIMITIVES: Primitive[] = [
   // `HOVER_PRIMITIVES` for what the token means and why it was added here in the same change.
   // `position`: the `relative` it gives an unpositioned host so that overlay has an anchor.
   {
-    ...pointerPrimitive(
-      'cursor-spotlight', ['spotlight', 'pseudo-before', 'position'],
-      { gradient: { type: 'keyword', default: 'radial', keywords: ['radial', 'conic', 'flashlight'], cssProperty: '--kui-spotlight-gradient' } },
-      deferPrepare(prepareSpotlight),
-    ),
+    ...pointerFromDescriptor(CURSOR_SPOTLIGHT_DESCRIPTOR, deferPrepare(prepareSpotlight)),
     variantFor(spec) {
       const paint = SPOTLIGHT_PAINT[spec.params.gradient ?? '']
       if (paint === undefined) return {}

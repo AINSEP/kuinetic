@@ -1,5 +1,5 @@
-import { attributeChannel, SUBTREE_CHANNEL } from '../core/types.js'
-import type { EffectParams, ParameterSchema, PrepareContext, Preset, Primitive } from '../core/types.js'
+import { COMPARE_DESCRIPTOR, COMPARE_AXIS_ATTR, COMPARE_DIVIDERS_ATTR } from '../shared/showcase/compare.js'
+import type { EffectParams, PrepareContext, Preset, Primitive } from '../core/types.js'
 import { continuousSetup, deferPrepare } from '../core/instances.js'
 import type { SetupResult } from '../core/instances.js'
 import { createAttributeLedger, createStyleLedger } from '../core/owned-styles.js'
@@ -22,53 +22,8 @@ import { widgetPrimitive } from './shared.js'
  * it — see `bindAutoDrag`.
  */
 
-const COMPARE_AXES = ['x', 'y'] as const
-
-export const COMPARE_AXIS_ATTR = 'data-kui-compare-axis'
 /** Stamped only on a frame of three or more media: the number of dividers. Absent for a pair. */
-export const COMPARE_DIVIDERS_ATTR = 'data-kui-compare-dividers'
-
-const compareParams: ParameterSchema = {
-  position: {
-    type: 'percentage',
-    default: '50%',
-    cssProperty: '--kui-compare',
-  },
-  /*
-   * Where each divider of a three-or-more frame starts, as one quoted, space-separated list —
-   * `positions:'20% 45% 80%'` — because a comma would start a new step, not a new value. Default
-   * (empty) is an even split. `position:` stays the two-media spelling: it is a single percentage
-   * and every existing page relies on it validating as one.
-   */
-  positions: { type: 'text', default: '', cssProperty: '--kui-compare-positions' },
-  axis: {
-    type: 'keyword',
-    default: 'x',
-    cssProperty: '--kui-compare-axis',
-    keywords: [...COMPARE_AXES],
-  },
-  /*
-   * The auto-drag, in `background-media`'s words (`src/effects/catalog/media.ts`): `always` starts
-   * at load, `in-view` the first time the slider is on screen, `never` (default) not at all.
-   *
-   * Not `on:load` / `on:enter`, because the activation grammar already has a job here: it is what
-   * *builds* the slider, and a widget accepts only `on:load` (`src/showcase/shared.ts`) so the
-   * control exists before a keyboard user tabs to it. `on:enter` would defer the widget, not the
-   * motion — so the motion's start is its own parameter.
-   */
-  autoplay: {
-    type: 'keyword',
-    default: 'never',
-    cssProperty: '--kui-compare-autoplay',
-    keywords: ['never', 'in-view', 'always'],
-  },
-  /** One edge-to-edge sweep. The positional spelling (`compare 4s`) means the same thing. */
-  duration: { type: 'time', default: '3s', cssProperty: '--kui-compare-duration' },
-  /** Head toward 0% first instead of 100%. */
-  reverse: { type: 'keyword', default: 'false', cssProperty: '--kui-compare-reverse', keywords: ['true', 'false'] },
-  /** Sweep back and forth until someone takes the handle, instead of one pass. */
-  loop: { type: 'keyword', default: 'false', cssProperty: '--kui-compare-loop', keywords: ['true', 'false'] },
-}
+export { COMPARE_DIVIDERS_ATTR } from '../shared/showcase/compare.js'
 
 /** Below this a sweep is a flicker between the two images, not a comparison. */
 export const MIN_SWEEP_MS = 250
@@ -616,15 +571,7 @@ function prepareCompare(el: Element, params: EffectParams, ctx: PrepareContext):
 }
 
 export const COMPARE_PRIMITIVE: Primitive = widgetPrimitive(
-  'compare',
-  {
-    // The layers it stacks and the range, handle and surface it appends; the axis and divider
-    // markers it writes on the host. Not `clip`: its `clip-path` is on the after layer, never the
-    // host, so a `wipe-up` revealing the whole slider is not a fight over one property.
-    channels: [SUBTREE_CHANNEL, attributeChannel(COMPARE_AXIS_ATTR), attributeChannel(COMPARE_DIVIDERS_ATTR)],
-    parameters: compareParams,
-    perfClass: 'paint',
-  },
+  COMPARE_DESCRIPTOR,
   withTimingContract(
     'compare',
     {

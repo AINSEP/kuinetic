@@ -1,8 +1,9 @@
 import type { ParameterSchema, Preset, Primitive, Renderer } from '../../core/types.js'
-import { PRESS_DESCRIPTOR, PRESS_PARAMETERS, PRESS_PRESET_NAME, PRESS_TIMING } from '../../shared/motion/press.js'
+import { PRESS_DESCRIPTOR, PRESS_PRESET_NAME, PRESS_TIMING } from '../../shared/motion/press.js'
 import { GROUP_DIM_DESCRIPTOR, GROUP_EXPAND_DESCRIPTOR } from '../../shared/motion/states.js'
 import { timingParameters } from '../../shared/motion/hover.js'
 import { ALL_TIMING_TOKENS, stylesheetTimingPrepare } from '../shared.js'
+import { cloneParameters } from '../../core/descriptor-bindings.js'
 
 /**
  * Stylesheet state effects of catalog section I: `press-depth`, `group-dim` and `group-expand`.
@@ -64,7 +65,7 @@ function statePrimitive(
     id,
     renderer: 'javascript' as Renderer,
     channels: [...channels],
-    parameters,
+    parameters: cloneParameters(parameters),
     supportedTimelines: ['time'],
     supportedActivations: ['load'],
     defaultActivation: 'load',
@@ -75,33 +76,6 @@ function statePrimitive(
       because: 'interaction.css pins that value on this effect',
     }),
   }
-}
-
-/**
- * `press-depth`'s knobs. Every literal in `interaction.css`'s `:active` rule appears here with the
- * same value as its `var()` fallback, so the rule keeps working untouched when nothing is authored.
- *
- * `depth` is a length rather than a whole `box-shadow` string on purpose. There is no shadow
- * parameter *type* — `text` is the catalog's arbitrary-characters escape hatch and is explicitly
- * never written to a stylesheet (see `ScalarParamType` in `core/types.ts`) — and inventing one
- * would mean validating the `box-shadow` grammar, which is a second CSS parser to own. One length
- * driving offset, blur, and spread through `calc()` covers what a press shadow actually varies:
- * how close to the surface the element has been pushed.
- *
- * `color` carries the empty default the `COLOR_PARAMS` records next door document at length: an
- * unset colour must emit *no declaration at all*, so the rule falls through its own
- * `var(--kui-press-shadow-color, …)` fallback rather than having a default seized from an author
- * who never asked for one.
- *
- * Named `--kui-press-shadow-depth`, not `--kui-press-depth`, even though the parameter is `depth:`.
- * The preset is called `press-depth`, so the shorter spelling sits one character away from the
- * `--kui-tx-delay-press-depth` slot `declarations.ts` builds for the same effect — two unrelated
- * properties that would read as a matched pair. They are not, and the longer name says so.
- */
-const pressParams: ParameterSchema = {
-  scale: PRESS_PARAMETERS.scale,
-  depth: { type: 'length', default: '2px', cssProperty: '--kui-press-shadow-depth' },
-  color: { type: 'color', default: '', cssProperty: '--kui-press-shadow-color' },
 }
 
 /**
@@ -136,7 +110,7 @@ const pressParams: ParameterSchema = {
 export const PRESS_PRIMITIVES: Primitive[] = [
   statePrimitive(PRESS_DESCRIPTOR.id, PRESS_DESCRIPTOR.channels, {
     ...timingParameters(PRESS_TIMING.duration, PRESS_TIMING.ease),
-    ...pressParams,
+    ...PRESS_DESCRIPTOR.parameters,
   }),
 ]
 

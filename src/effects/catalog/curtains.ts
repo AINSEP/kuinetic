@@ -16,6 +16,7 @@ import {
 } from '../../shared/transitions/curtain.js'
 import { presetFromDescriptor } from './descriptor-bindings.js'
 import { reserveSwap, swapOwners, resolveSwapAttribute, resolveSwapTarget, resolveSwapValues } from './view-transitions.js'
+import { cloneParameters } from '../../core/descriptor-bindings.js'
 
 interface Request {
   owner: object
@@ -229,7 +230,7 @@ function prepareCurtain(el: Element, params: EffectParams, ctx: PrepareContext):
 
 const CURTAIN: Primitive = {
   id: CURTAIN_DESCRIPTOR.id, renderer: 'javascript', channels: [...CURTAIN_DESCRIPTOR.channels],
-  parameters: CURTAIN_DESCRIPTOR.parameters,
+  parameters: cloneParameters(CURTAIN_DESCRIPTOR.parameters),
   supportedTimelines: [...CURTAIN_DESCRIPTOR.timelines!], supportedActivations: [...CURTAIN_DESCRIPTOR.activations!], defaultActivation: 'load',
   perfClass: CURTAIN_DESCRIPTOR.perfClass!, reducedMotion: CURTAIN_DESCRIPTOR.reducedMotion!,
   prepare: withTimingContract('curtain', { honours: ['duration'], because: 'each CSS cover and reveal phase uses duration' }, deferPrepare(prepareCurtain)),

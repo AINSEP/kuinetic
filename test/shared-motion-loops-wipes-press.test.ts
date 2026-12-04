@@ -240,9 +240,13 @@ describe('press depth — scale and timing', () => {
     expect(primitive.parameters.ease).toMatchObject({ default: PRESS_TIMING.ease, cssProperty: '--kui-press-ease' })
   })
 
-  it('keeps the parameter order, with the shadow knobs still web-side', () => {
+  it('shares the registered shadow depth and color settings in parameter order', () => {
     expect(Object.keys(primitive.parameters)).toEqual(['duration', 'delay', 'ease', 'scale', 'depth', 'color'])
-    expect(Object.keys(PRESS_DESCRIPTOR.parameters)).toEqual(['scale'])
+    expect(Object.keys(PRESS_DESCRIPTOR.parameters)).toEqual(['scale', 'depth', 'color'])
+    expect(primitive.parameters.depth).toEqual({ type: 'length', default: '2px', cssProperty: '--kui-press-shadow-depth' })
+    expect(primitive.parameters.color).toEqual({ type: 'color', default: '', cssProperty: '--kui-press-shadow-color' })
+    expect(PRESS_DESCRIPTOR.parameters.depth).toEqual(primitive.parameters.depth)
+    expect(PRESS_DESCRIPTOR.parameters.color).toEqual(primitive.parameters.color)
   })
 
   it('leaves the other state families on their own duration and ease-out', () => {
@@ -302,7 +306,7 @@ describe('track rendering — stop lists and the single-line form', () => {
 describe('generated keyframe targets', () => {
   it('names each stylesheet once, entrance first, and splices into files that already hold the blocks', () => {
     const targets = generatedKeyframeTargets()
-    expect(targets.map((target) => target.file)).toEqual(['src/css/entrance.css', 'src/css/ambient.css', 'src/css/media.css', 'src/css/tween.css', 'src/css/feedback.css', 'src/css/text.css', 'src/css/numbers.css', 'src/css/scroll.css', 'src/css/interaction.css', 'src/css/forms.css', 'src/css/navigation.css', 'src/css/svg.css', 'src/css/view-transitions.css', 'src/css/curtains.css', 'src/showcase/showcase.css', 'src/css/three-d.css'])
+    expect(targets.map((target) => target.file)).toEqual(['src/css/entrance.css', 'src/css/ambient.css', 'src/css/media.css', 'src/css/tween.css', 'src/css/feedback.css', 'src/css/text.css', 'src/css/numbers.css', 'src/css/scroll.css', 'src/css/interaction.css', 'src/css/forms.css', 'src/css/navigation.css', 'src/css/svg.css', 'src/css/view-transitions.css', 'src/css/curtains.css', 'src/showcase/showcase.css', 'src/css/three-d.css', 'src/css/motion-path.css'])
     expect(targets[0]!.blocks).toEqual(generatedKeyframeBlocks())
     expect(Object.keys(targets[1]!.blocks)).toEqual([
       'kui-wave-blob',

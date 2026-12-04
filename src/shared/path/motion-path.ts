@@ -1,5 +1,5 @@
 import type { ParameterSchema, Timeline } from '../types.js'
-import type { PresetDescriptor, PrimitiveDescriptor } from '../motion/descriptors.js'
+import type { PresetDescriptor, PrimitiveDescriptor, TrackSet } from '../motion/descriptors.js'
 
 /**
  * Motion paths — an element travelling along an arbitrary curve.
@@ -154,6 +154,19 @@ export const MOTION_PATH_DESCRIPTOR: PrimitiveDescriptor = {
  * a name.
  */
 export const MOTION_PATH_TRACK = 'kui-motion-travel'
+
+export const MOTION_PATH_TRACK_SETS: readonly TrackSet[] = [
+  {
+    primitive: MOTION_PATH_DESCRIPTOR,
+    tracks: [{
+      id: MOTION_PATH_TRACK,
+      stops: [
+        { at: 'from', declarations: [{ property: 'offset-distance', values: [{ param: 'from' }] }] },
+        { at: 'to', declarations: [{ property: 'offset-distance', values: [{ param: 'to' }] }] },
+      ],
+    }],
+  },
+]
 
 /**
  * `params` is required rather than defaulted, even though `{}` would read fine. Every name below

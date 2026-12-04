@@ -395,7 +395,10 @@ describe('gesture descriptors', () => {
   it('binds to the web catalog unchanged', () => {
     const ids = new Map(GESTURE_PRIMITIVES.map((primitive) => [primitive.id, primitive]))
     expect(ids.get('draggable')!.channels).toEqual([...DRAGGABLE_DESCRIPTOR.channels])
-    expect(ids.get('draggable')!.parameters).toBe(DRAGGABLE_DESCRIPTOR.parameters)
+    // Equal in every value, but the row owns its own copy of each spec.
+    expect(ids.get('draggable')!.parameters).toStrictEqual(DRAGGABLE_DESCRIPTOR.parameters)
+    expect(ids.get('draggable')!.parameters).not.toBe(DRAGGABLE_DESCRIPTOR.parameters)
+    expect(ids.get('draggable')!.parameters.stiffness).not.toBe(DRAGGABLE_DESCRIPTOR.parameters.stiffness)
     expect(ids.get('swipeable')!.channels).toEqual([...SWIPEABLE_DESCRIPTOR.channels])
     expect(ids.get('pressable')!.channels).toEqual([...PRESSABLE_DESCRIPTOR.channels])
     expect(ids.get('magnetic')!.supportedTimelines).toEqual(['time', 'pointer'])

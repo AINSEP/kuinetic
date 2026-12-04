@@ -23,7 +23,7 @@ import {
   parseChartValues,
   parseViewBox,
 } from '../../shared/svg/draw.js'
-import { ICON_TOGGLE_DESCRIPTOR, ICON_TOGGLE_NAMES } from '../../shared/svg/icons.js'
+import { ICON_TOGGLE_DESCRIPTOR, ICON_TOGGLE_PRESET_DESCRIPTORS } from '../../shared/svg/icons.js'
 import { PATH_MORPH_DESCRIPTOR, PATH_MORPH_PRESET_DESCRIPTORS } from '../../shared/svg/morph.js'
 import { TEXT_PATH_PRESET_DESCRIPTORS } from '../../shared/svg/text-path.js'
 import {
@@ -34,6 +34,7 @@ import {
 import { withIconParts } from './icon-parts.js'
 import { prepareMorphLoop, resolveMorphDestination } from './morph-loop.js'
 import { TEXT_PATH_PRIMITIVE } from './text-path.js'
+import { cloneParameters } from '../../core/descriptor-bindings.js'
 
 function bindMorphInputs(el: Element, drive: (target: number) => void): Cleanup {
   const controller = new AbortController()
@@ -205,7 +206,7 @@ const ICON_TOGGLE_PRIMITIVE: Primitive = {
   // descriptor: the state flip is the start moment, and svg.css spends `delay` as a
   // `transition-delay` on the *expanded* rules only, so it delays opening and never closing.
   channels: [...ICON_TOGGLE_DESCRIPTOR.channels],
-  parameters: ICON_TOGGLE_DESCRIPTOR.parameters,
+  parameters: cloneParameters(ICON_TOGGLE_DESCRIPTOR.parameters),
   supportedTimelines: [...ICON_TOGGLE_DESCRIPTOR.timelines!],
   supportedActivations: [...ICON_TOGGLE_DESCRIPTOR.activations!],
   defaultActivation: 'load',
@@ -228,7 +229,7 @@ export const SVG_PRIMITIVES: Primitive[] = [
     // safely compose with a fade or a rotation on the same element. `ease` defaults to `linear`,
     // the curve this effect has always interpolated on, so the knobs are no-ops at their defaults.
     channels: [...PATH_MORPH_DESCRIPTOR.channels],
-    parameters: PATH_MORPH_DESCRIPTOR.parameters,
+    parameters: cloneParameters(PATH_MORPH_DESCRIPTOR.parameters),
     supportedTimelines: [...PATH_MORPH_DESCRIPTOR.timelines!],
     supportedActivations: [...PATH_MORPH_DESCRIPTOR.activations!],
     defaultActivation: 'load',
@@ -341,8 +342,8 @@ export const SVG_PRESETS: Preset[] = [
   // Icon toggles — no `keyframes`, because their motion is a CSS transition in svg.css keyed off
   // aria state, not a compiled animation. Same shape as forms.ts's native-state presets.
   // `requiresOwnSubtree: true` on all three: each moves its own authored or generated bars.
-  { name: ICON_TOGGLE_NAMES.hamburger, phase: 'state', primitive: ICON_TOGGLE_DESCRIPTOR.id, requiresOwnSubtree: true },
-  { name: ICON_TOGGLE_NAMES.play, phase: 'state', primitive: ICON_TOGGLE_DESCRIPTOR.id, requiresOwnSubtree: true },
+  { ...ICON_TOGGLE_PRESET_DESCRIPTORS.hamburger },
+  { ...ICON_TOGGLE_PRESET_DESCRIPTORS.play },
   // Only `plus-to-minus` transitions on the shared `icon-toggle` primitive's host box — the other
   // two only move their `.kui-bar` children, a different box `transitions` deliberately does not
   // describe (see `Preset.transitions`'s own doc comment). Transcribed from svg.css's
@@ -351,10 +352,10 @@ export const SVG_PRESETS: Preset[] = [
   // hover family's five do. Still `requiresOwnSubtree`, for the same `.kui-bar` reason as its two
   // siblings above, on top of the host-box rotation `transitions` already describes.
   {
-    name: ICON_TOGGLE_NAMES.plus,
-    primitive: ICON_TOGGLE_DESCRIPTOR.id,
+    name: ICON_TOGGLE_PRESET_DESCRIPTORS.plus.name,
+    primitive: ICON_TOGGLE_PRESET_DESCRIPTORS.plus.primitive,
     transitions: [{ property: 'rotate' }],
-    requiresOwnSubtree: true,
+    requiresOwnSubtree: ICON_TOGGLE_PRESET_DESCRIPTORS.plus.requiresOwnSubtree,
   },
 ]
 

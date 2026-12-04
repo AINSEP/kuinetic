@@ -19,6 +19,7 @@ import { timeScaleOf } from '../../core/time-scale.js'
 import { resolveEasing } from '../catalog/numbers-shared.js'
 import { captureChildren } from '../catalog/subtree-capture.js'
 import { trackProgress } from '../scroll-mechanics/tracker.js'
+import { cloneParameters } from '../../core/descriptor-bindings.js'
 
 const SVG_NS = 'http://www.w3.org/2000/svg'
 let curveId = 0
@@ -166,7 +167,7 @@ export const TEXT_PATH_PRIMITIVE: Primitive = {
   id: TEXT_PATH_DESCRIPTOR.id,
   renderer: 'javascript',
   channels: [...TEXT_PATH_DESCRIPTOR.channels],
-  parameters: TEXT_PATH_DESCRIPTOR.parameters,
+  parameters: cloneParameters(TEXT_PATH_DESCRIPTOR.parameters),
   supportedTimelines: [...TEXT_PATH_DESCRIPTOR.timelines!],
   supportedActivations: [...TEXT_PATH_DESCRIPTOR.activations!],
   defaultActivation: 'load',

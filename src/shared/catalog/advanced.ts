@@ -1,10 +1,29 @@
-import { SHADERS_PRESETS } from '../shader/options.js'
+import { CAMERA_LAYER_DESCRIPTOR, CAMERA_PRESET_DESCRIPTORS, CAMERA_SCENE_DESCRIPTOR } from '../scene/camera.js'
+import { SCENE_DESCRIPTOR, SCENE_PRESET_DESCRIPTORS, SCENE_STEP_DESCRIPTOR } from '../scene/scenes.js'
+import { SHADERS_DESCRIPTOR, SHADERS_PRESETS } from '../shader/options.js'
+import { AUDIO_PRESET_DESCRIPTORS, AUDIO_SOURCE_DESCRIPTOR } from '../simulation/audio.js'
+import { FLUID_DESCRIPTOR, FLUID_PRESET_DESCRIPTORS } from '../simulation/fluid.js'
+import { PARTICLE_DESCRIPTOR, PARTICLE_PRESET_DESCRIPTORS } from '../simulation/particles.js'
 import type { TierCatalog } from './tier.js'
 
-/**
- * The advanced tier (`registerAdvanced`). Only the shader presets have a host-free descriptor; the
- * `shaders` primitive's schema is shared as `SHADER_PARAMETERS` but its channels and activations
- * live with the WebGL renderer, so no primitive descriptor can be built for it without inventing
- * them. Audio, camera, fluid, particle and scene names keep their descriptors in web code.
- */
-export const ADVANCED_TIER_CATALOG: TierCatalog = { primitives: [], presets: SHADERS_PRESETS, tracks: [] }
+export const ADVANCED_TIER_CATALOG: TierCatalog = {
+  primitives: [
+    SHADERS_DESCRIPTOR,
+    SCENE_DESCRIPTOR,
+    SCENE_STEP_DESCRIPTOR,
+    CAMERA_SCENE_DESCRIPTOR,
+    CAMERA_LAYER_DESCRIPTOR,
+    PARTICLE_DESCRIPTOR,
+    FLUID_DESCRIPTOR,
+    AUDIO_SOURCE_DESCRIPTOR,
+  ],
+  presets: [
+    ...SHADERS_PRESETS,
+    ...SCENE_PRESET_DESCRIPTORS,
+    ...CAMERA_PRESET_DESCRIPTORS,
+    ...PARTICLE_PRESET_DESCRIPTORS,
+    ...FLUID_PRESET_DESCRIPTORS,
+    ...AUDIO_PRESET_DESCRIPTORS,
+  ],
+  tracks: [],
+}

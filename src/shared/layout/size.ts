@@ -1,5 +1,5 @@
 import type { ParameterSchema } from '../types.js'
-import type { PrimitiveDescriptor } from '../motion/descriptors.js'
+import type { PresetDescriptor, PrimitiveDescriptor } from '../motion/descriptors.js'
 import type { Box } from './flip.js'
 import { LAYOUT_TIMING_PARAMETERS } from './flip.js'
 
@@ -96,3 +96,5 @@ export function interruptedBox(box: Box, translate: string): Box {
   const [x, y] = translate.split(/\s+/).map(Number.parseFloat)
   return { ...box, x: box.x + (x || 0), y: box.y + (y || 0) }
 }
+
+export const ACCORDION_HEIGHT_PRESET: PresetDescriptor = { name: 'accordion-height', primitive: 'auto-height' }

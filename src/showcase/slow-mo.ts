@@ -1,17 +1,12 @@
+import { SLOW_MO_DESCRIPTOR } from '../shared/showcase/controls.js'
 import { continuousSetup, deferPrepare } from '../core/instances.js'
 import type { SetupResult } from '../core/instances.js'
 import { createAttributeLedger } from '../core/owned-styles.js'
 import { TIME_SCALE_ATTR } from '../core/time-scale.js'
-import { attributeChannel, SUBTREE_CHANNEL } from '../core/types.js'
-import type { EffectParams, ParameterSchema, Preset, Primitive } from '../core/types.js'
+import type { EffectParams, Preset, Primitive } from '../core/types.js'
 import { withTimingContract } from '../effects/shared.js'
-import { restoredRate, SLOW_MO_DEFAULT_RATE, SLOW_MO_PRESET_DESCRIPTORS, SLOW_MO_RATE_RANGE, slowedRate, slowMoLabel } from '../shared/showcase/controls.js'
+import { restoredRate, SLOW_MO_DEFAULT_RATE, SLOW_MO_PRESET_DESCRIPTORS, slowedRate, slowMoLabel } from '../shared/showcase/controls.js'
 import { widgetPrimitive } from './shared.js'
-
-const slowMoParams: ParameterSchema = {
-  rate: { type: 'number', default: String(SLOW_MO_DEFAULT_RATE), cssProperty: '--kui-slowmo-rate', finite: true, ...SLOW_MO_RATE_RANGE },
-  controls: { type: 'keyword', default: 'button', cssProperty: '--kui-slowmo-controls', keywords: ['button', 'none'] },
-}
 
 function animationsOf(el: Element, subtree = false): Animation[] {
   const getAnimations = (el as Element & { getAnimations?: Element['getAnimations'] }).getAnimations
@@ -124,9 +119,7 @@ function prepareSlowMo(el: Element, params: EffectParams): SetupResult {
 
 /** A host-only speed control for Web Animations and CSS motion in its subtree. */
 export const SLOW_MO_PRIMITIVE: Primitive = widgetPrimitive(
-  'slow-mo',
-  // The toggle it prepends into the host, and the time scale it writes there.
-  { channels: [SUBTREE_CHANNEL, attributeChannel(TIME_SCALE_ATTR)], parameters: slowMoParams, perfClass: 'compositor' },
+  SLOW_MO_DESCRIPTOR,
   withTimingContract(
     'slow-mo',
     { because: 'it changes playback rate rather than defining an animation timeline' },

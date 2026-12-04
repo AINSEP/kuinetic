@@ -1,8 +1,9 @@
+import { javascriptFromDescriptor } from '../../core/descriptor-bindings.js'
+import { SPATIAL_RING_DESCRIPTOR } from '../../shared/carousel/descriptors.js'
 import { attributeChannel, CHANNEL } from '../../core/types.js'
 import type {
   Cleanup,
   EffectParams,
-  ParameterSchema,
   Preset,
   Primitive,
 } from '../../core/types.js'
@@ -11,7 +12,7 @@ import { deferPrepare } from '../../core/instances.js'
 import { frameScheduler } from '../../core/element-size.js'
 import type { Registry } from '../../core/registry.js'
 import type { StyleLedger } from '../../core/owned-styles.js'
-import { DECK_PARAMETERS, prepareSpatialDeck, SPATIAL_DECK_CHANNELS } from './deck.js'
+import { prepareSpatialDeck } from './deck.js'
 import { deckSourceVariant } from './sources.js'
 import { createHelixFit } from './shape-fit.js'
 import { createSphereAttachment, createSpherePitch, sphereLatitude, sphereNormal } from './sphere.js'
@@ -21,7 +22,7 @@ import { SPATIAL_STACK_PRIMITIVE, STACK_PRESETS } from './stack.js'
 import { SPATIAL_ROW_PRIMITIVE, ROW_PRESETS } from './row.js'
 import { repeatDirectImages } from './row-copies.js'
 import {
-  coverflowFace, faceAt, IDENTITY_MATRIX, isTurned, linearOf, multiply3, normaliseDegrees, RING_OWN_PARAMETERS,
+  coverflowFace, faceAt, IDENTITY_MATRIX, isTurned, linearOf, multiply3, normaliseDegrees,
   RING_PRESET_DESCRIPTORS, ringFace, ringFacesCamera, ringPole, ringTilt, ringTravelSign, sphereFacesCamera,
 } from '../../shared/geometry/three-d/ring.js'
 import type { Matrix3 } from '../../shared/geometry/three-d/ring.js'
@@ -225,8 +226,6 @@ function createRingView(el: Element, ctx: PrepareContext, { arcDeg, tiltDeg, sph
   return { measure, faceOf, travelSign, watch }
 }
 
-const RING_PARAMETERS: ParameterSchema = { ...DECK_PARAMETERS, ...RING_OWN_PARAMETERS }
-
 function ringShape(el: Element, params: EffectParams, ctx: PrepareContext): 'helix' | 'sphere' | undefined {
   const shape = (['helix', 'sphere'] as const).find(name => params.is('shape', name))
   if (!shape) return undefined
@@ -408,27 +407,7 @@ export function degreesOf(value: string, fallbackDeg: number): number {
  * function.
  */
 export const SPATIAL_RING_PRIMITIVE: Primitive = {
-  id: 'spatial-ring',
-  renderer: 'javascript',
-  // What `deck.ts` writes on the host (the cards, the step index, the drag), then the two
-  // attributes only the ring's own layout publishes.
-  channels: [
-    CHANNEL.skew,
-    'discrete',
-    ...SPATIAL_DECK_CHANNELS,
-    attributeChannel('data-kui-ring-facing'),
-    attributeChannel('data-kui-ring-plane'),
-    attributeChannel('data-kui-ring-axis'),
-  ],
-  parameters: RING_PARAMETERS,
-  supportedTimelines: ['time', 'scroll'],
-  // `load`, not `enter`: a carousel that only wires its arrows once scrolled into view is broken,
-  // not lazy — the same distinction `Primitive.defaultActivation` documents.
-  supportedActivations: ['load', 'enter', 'click', 'manual'],
-  defaultActivation: 'load',
-  perfClass: 'compositor',
-  reducedMotion: 'shorten',
-  prepare: deferPrepare(prepareSpatialRing),
+  ...javascriptFromDescriptor(SPATIAL_RING_DESCRIPTOR, deferPrepare(prepareSpatialRing)),
   variantFor: (spec, warn) => {
     if (spec.params.rise && spec.params.shape !== 'helix') warn('carousel rise: requires shape:helix; ignored.')
     if (spec.params['drag-axis'] === 'both' && spec.params.shape !== 'sphere') warn('carousel drag-axis:both requires shape:sphere; ignored.')

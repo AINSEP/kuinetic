@@ -1,8 +1,10 @@
-import { attributeChannel, CHANNEL } from '../../core/types.js'
-import type { Cleanup, EffectParams, ParameterSchema, Preset, Primitive } from '../../core/types.js'
+import { javascriptFromDescriptor } from '../../core/descriptor-bindings.js'
+import { SPATIAL_STACK_DESCRIPTOR, STACK_PRESET_DESCRIPTORS } from '../../shared/carousel/descriptors.js'
+import { attributeChannel } from '../../core/types.js'
+import type { Cleanup, EffectParams, Preset, Primitive } from '../../core/types.js'
 import type { PrepareContext } from '../../core/effect-context.js'
 import { deferPrepare } from '../../core/instances.js'
-import { DECK_PARAMETERS, prepareSpatialDeck, SPATIAL_DECK_CHANNELS } from './deck.js'
+import { prepareSpatialDeck } from './deck.js'
 import { deckSourceVariant } from './sources.js'
 import { stackFace, stackPlace } from '../../shared/carousel/stack.js'
 import { repeatDirectImages } from './row-copies.js'
@@ -42,44 +44,6 @@ import { repeatDirectImages } from './row-copies.js'
  */
 
 export { stackFace, stackPlace }
-
-const STACK_PARAMETERS: ParameterSchema = {
-  ...DECK_PARAMETERS,
-  shape: { type: 'keyword', default: 'depth', keywords: ['depth', 'fan'], cssProperty: '--kui-stack-shape' },
-  copies: { type: 'number', default: '1', cssProperty: '--kui-copies', integer: true, finite: true, minimum: 1 },
-  travel: { ...DECK_PARAMETERS.travel!, type: 'number|keyword', keywords: ['auto'] },
-  pile: { type: 'keyword', default: '', keywords: ['flat'], cssProperty: '--kui-stack-pile' },
-  /*
-   * How far each card behind the front one steps sideways. Positive is to the right, negative to
-   * the left. A length rather than a percentage because the host reserves `depth × shift` of room
-   * on that side (cards moved by a transform take no layout space) and a padding percentage would
-   * resolve against a different box than a translate percentage does.
-   */
-  shift: { type: 'length', default: '48px', cssProperty: '--kui-stack-shift' },
-  /** How far each card behind steps upward. Negative recedes downward instead. */
-  rise: { type: 'length', default: '36px', cssProperty: '--kui-stack-rise' },
-  /** Scale lost per place behind the front: `0.08` makes the third card back 76% size. */
-  shrink: { type: 'number', default: '0.08', cssProperty: '--kui-stack-shrink', finite: true, minimum: 0, maximum: 0.3 },
-  /** Blur added per place behind the front. The front card is always sharp. */
-  blur: { type: 'length', default: '2px', cssProperty: '--kui-stack-blur' },
-  /** Opacity lost per place behind the front. */
-  fade: { type: 'number', default: '0.2', cssProperty: '--kui-stack-fade', finite: true, minimum: 0, maximum: 1 },
-  /*
-   * How many cards show behind the front one. The rest wait, hidden, at the back — `visibility`,
-   * not only `opacity`, so a card nobody can see is also not a tab stop or a click target.
-   */
-  depth: { type: 'number', default: '3', cssProperty: '--kui-stack-depth', integer: true, minimum: 1, maximum: 8 },
-  leave: { type: 'keyword', default: 'depth', keywords: ['depth', 'swipe'], cssProperty: '--kui-stack-leave' },
-  'leave-x': { type: 'length', default: '300px', cssProperty: '--kui-stack-leave-x' },
-  'leave-rotate': { type: 'angle', default: '15deg', cssProperty: '--kui-stack-leave-rotate' },
-  /*
-   * Opacity lost over the one place a card leaves by. It defaults to fully gone, because `visibility`
-   * only hides a card when the step's whole duration is over. At `0` the card waits at the end of its
-   * throw until then, still opaque, and blinks out.
-   */
-  'leave-fade': { type: 'number', default: '1', cssProperty: '--kui-stack-leave-fade', finite: true, minimum: 0, maximum: 2 },
-  'rest-rotate': { type: 'angle', default: '0deg', cssProperty: '--kui-stack-rest-rotate' },
-}
 
 function prepareFan(el: Element, params: EffectParams, ctx: PrepareContext): Cleanup {
   if (params.is('travel', 'auto')) ctx.warn('carousel-stack travel:auto is not available on shape:fan — using 220')
@@ -140,17 +104,7 @@ function prepareSpatialStack(el: Element, params: EffectParams, ctx: PrepareCont
  * auto-motion paused.
  */
 export const SPATIAL_STACK_PRIMITIVE: Primitive = {
-  id: 'spatial-stack',
-  renderer: 'javascript',
-  // What `deck.ts` writes on the host: the cards (the subtree), the step index, the drag.
-  channels: [CHANNEL.skew, 'discrete', CHANNEL.opacity, CHANNEL.filter, ...SPATIAL_DECK_CHANNELS],
-  parameters: STACK_PARAMETERS,
-  supportedTimelines: ['time', 'scroll'],
-  supportedActivations: ['load', 'enter', 'click', 'manual'],
-  defaultActivation: 'load',
-  perfClass: 'compositor',
-  reducedMotion: 'shorten',
-  prepare: deferPrepare(prepareSpatialStack),
+  ...javascriptFromDescriptor(SPATIAL_STACK_DESCRIPTOR, deferPrepare(prepareSpatialStack)),
   variantFor: spec => ({ channels: [...(deckSourceVariant(spec).channels ?? []),
     ...(spec.params.shape === 'fan' ? [attributeChannel('data-kui-stack-shape'), 'transform-origin'] : [
       ...(spec.params.leave === 'swipe' ? [attributeChannel('data-kui-stack-leave'), '--kui-stack-swipe-sign'] : []),
@@ -164,12 +118,4 @@ export const SPATIAL_STACK_PRIMITIVE: Primitive = {
  * `rise:`), so a left-hand or downward stack is a parameter, not a catalogue entry. `requiresOwnSubtree`,
  * `phase: 'idle'` and `cloak: true` for the reasons `CAROUSEL_PRESETS` gives for the ring.
  */
-export const STACK_PRESETS: Preset[] = [
-  {
-    name: 'carousel-stack',
-    primitive: 'spatial-stack',
-    requiresOwnSubtree: true,
-    phase: 'idle',
-    cloak: true,
-  },
-]
+export const STACK_PRESETS: Preset[] = STACK_PRESET_DESCRIPTORS.map((preset) => ({ ...preset }))

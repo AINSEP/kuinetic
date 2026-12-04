@@ -13,6 +13,8 @@
  * Supports page audio/video elements by default, with opt-in mic streaming.
  */
 
+import { javascriptFromDescriptor, presetFromDescriptor } from '../core/descriptor-bindings.js'
+import { AUDIO_SOURCE_DESCRIPTOR, AUDIO_PRESET_DESCRIPTORS } from '../shared/simulation/audio.js'
 import type { EffectInstance, EffectParams, PrepareContext, Preset, Primitive } from '../core/types.js'
 import type { Registry } from '../core/registry.js'
 import type { Animator } from '../core/animator.js'
@@ -27,14 +29,6 @@ import {
 } from './base.js'
 
 /** The host custom properties this module owns. Also the primitive's declared channels. */
-export const AUDIO_CHANNELS = [
-  '--kui-audio-bass',
-  '--kui-audio-mid',
-  '--kui-audio-treble',
-  '--kui-audio-level',
-  '--kui-audio',
-] as const
-
 /**
  * The bands a *consumer* can subscribe to, and the custom property each one reads.
  *
@@ -756,60 +750,13 @@ export function prepareAudioSource(
   })
 }
 
-export const AUDIO_PARAMETERS = {
-  source: { type: 'keyword' as const, default: 'media', keywords: ['media', 'mic'], cssProperty: '--kui-audio-source' },
-  /**
-   * Which media element to analyse — the library's one spelling for "this effect names another
-   * element", declared exactly as every other primitive that owns the key declares it — see
-   * `compile.ts`'s `liftTarget` for the current set — down to the shared `--kui-target`.
-   *
-   * It was `media:`, which was both a second word for `target:`'s job and a live footgun:
-   * `compile.ts`'s `liftTarget` only leaves `target:` in a primitive's own parameters when that
-   * primitive declares it, and otherwise *relocates the whole effect* onto the elements the
-   * selector matched. So `audio-source target:#track` used to move the analyser onto the `<audio>`
-   * element itself — which happens to work, silently writing the five custom properties on the
-   * wrong element. Declaring the key here claims it and closes that.
-   *
-   * No `scope: SCOPE_PARAM` alongside it, unlike its peers: this resolves its own two-step search
-   * (`findMediaElement` — the host's own subtree first, the document only for an authored
-   * selector), and importing core's shared declaration would be a value import from `src/effects`
-   * into a tier whose bundle weight is measured (see `base.ts`'s `asRegistry`).
-   */
-  target: { type: 'text' as const, default: '', cssProperty: '--kui-target' },
-  smoothing: { type: 'number' as const, default: '0.8', minimum: 0, maximum: 0.99, cssProperty: '--kui-audio-smoothing' },
-  fft: { type: 'number' as const, default: '256', minimum: 32, maximum: 2048, cssProperty: '--kui-audio-fft' },
-}
+export { AUDIO_PARAMETERS, AUDIO_CHANNELS } from '../shared/simulation/audio.js'
 
 export const AUDIO_PRIMITIVES: Primitive[] = [
-  {
-    id: 'audio-source',
-    renderer: 'javascript',
-    // The five custom properties `updateFrame` writes, named exactly. `[]` said this primitive
-    // touched nothing, so the registry's conflict detection could not see a second source writing
-    // the same variables and let the two race, last frame wins.
-    channels: [...AUDIO_CHANNELS],
-    parameters: AUDIO_PARAMETERS,
-    supportedTimelines: ['time'],
-    // `manual` alongside the existing three (same additive shape as `interaction-proximity.ts`
-    // and `interaction.ts`): `on:load` (the default) leaves `resumeContext`'s one-shot
-    // page-gesture listener as the fallback, but an author who wants the AudioContext to wake on
-    // one specific, deliberate gesture — a "start visualiser" button, not the visitor's next
-    // incidental tap anywhere on the page — can now write `on:manual` and call `.play()` from
-    // that button's own handler, which still lands inside the same user gesture the browser
-    // requires.
-    supportedActivations: ['load', 'enter', 'click', 'manual'],
-    defaultActivation: 'load',
-    perfClass: 'continuous',
-    reducedMotion: 'disable',
-    prepare: prepareAudioSource,
-  },
+  javascriptFromDescriptor(AUDIO_SOURCE_DESCRIPTOR, prepareAudioSource),
 ]
 
-export const AUDIO_PRESETS: Preset[] = [
-  { name: 'audio-source', primitive: 'audio-source' },
-  { name: 'audio-reactive', primitive: 'audio-source' },
-  { name: 'audio-mic', primitive: 'audio-source', params: { source: 'mic' } },
-]
+export const AUDIO_PRESETS: Preset[] = AUDIO_PRESET_DESCRIPTORS.map(presetFromDescriptor)
 
 export function registerAudio(target: unknown): Registry | Animator {
   return registerInto(target, AUDIO_PRIMITIVES[0]!, AUDIO_PRESETS, 'AudioSource')

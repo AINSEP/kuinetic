@@ -10,6 +10,7 @@ import {
 import type { PrimitiveDescriptor } from '../../shared/motion/descriptors.js'
 import { ALL_TIMING_TOKENS, stylesheetTimingPrepare } from '../shared.js'
 import { presetFromDescriptor } from './descriptor-bindings.js'
+import { cloneParameters } from '../../core/descriptor-bindings.js'
 
 /**
  * `@starting-style` discrete-open family (catalog section J).
@@ -89,7 +90,7 @@ function discretePrimitive(descriptor: PrimitiveDescriptor): Primitive {
     id,
     renderer: 'javascript' as Renderer,
     channels: [...descriptor.channels],
-    parameters: { ...descriptor.parameters },
+    parameters: cloneParameters(descriptor.parameters),
     supportedTimelines: [...descriptor.timelines!],
     supportedActivations: [...descriptor.activations!],
     defaultActivation: 'manual',

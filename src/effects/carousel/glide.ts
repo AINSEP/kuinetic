@@ -1,3 +1,4 @@
+import { GLIDE_ATTR } from '../../shared/carousel/parameters.js'
 import type { Cleanup } from '../../core/types.js'
 import { timeScaleOf } from '../../core/time-scale.js'
 import {
@@ -59,7 +60,7 @@ import { ROW_COPY_ATTR } from './row-copies.js'
 export { matrixOf }
 
 /** Attribute on the host, from the start of the install until the last card lands. */
-export const GLIDE_ATTR = 'data-kui-deck-glide'
+export { GLIDE_ATTR } from '../../shared/carousel/parameters.js'
 
 /**
  * An element's layout position in page coordinates, with every transform ignored.

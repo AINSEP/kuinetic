@@ -36,10 +36,10 @@ const cssProperties = (id: string): Record<string, string> =>
   Object.fromEntries(Object.entries(registry.getPrimitive(id)!.parameters).map(([name, spec]) => [name, spec.cssProperty]))
 
 describe('typewriter, scramble-text and word-cycler descriptors', () => {
-  it('claim the channels the registry gives them, plus the subtree', () => {
-    expect(TYPEWRITER_DESCRIPTOR.channels).toEqual(['clip', 'content'])
-    expect(SCRAMBLE_TEXT_DESCRIPTOR.channels).toEqual(['content', 'min-width', 'min-height'])
-    expect(WORD_CYCLER_DESCRIPTOR.channels).toEqual(['content', 'opacity', 'discrete'])
+  it('share the registered channel claims, including the subtree', () => {
+    expect(TYPEWRITER_DESCRIPTOR.channels).toEqual(['clip', 'content', 'subtree'])
+    expect(SCRAMBLE_TEXT_DESCRIPTOR.channels).toEqual(['content', 'min-width', 'min-height', 'subtree'])
+    expect(WORD_CYCLER_DESCRIPTOR.channels).toEqual(['content', 'opacity', 'discrete', 'subtree'])
     expect(registry.getPrimitive('typewriter')!.channels).toEqual(['clip', 'content', 'subtree'])
     expect(registry.getPrimitive('scramble-text')!.channels).toEqual(['content', 'min-width', 'min-height', 'subtree'])
     expect(registry.getPrimitive('word-cycler')!.channels).toEqual(['content', 'opacity', 'discrete', 'subtree'])

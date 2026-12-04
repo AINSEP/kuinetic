@@ -1,3 +1,8 @@
+import type { ParameterSchema } from '../types.js'
+import { attributeChannel, SUBTREE_CHANNEL } from '../types.js'
+import { widgetDescriptor } from './widget.js'
+import { TIME_SCALE_ATTR } from '../timing/parameters.js'
+import { SCOPE_PARAM } from '../target.js'
 import type { PresetDescriptor } from '../motion/descriptors.js'
 
 /**
@@ -6,14 +11,18 @@ import type { PresetDescriptor } from '../motion/descriptors.js'
  * and step indices are inputs.
  */
 
+const DEVICE_FRAME_ID = 'device-frame'
+
 export const DEVICE_FRAME_PRESET_DESCRIPTORS: readonly PresetDescriptor[] = [
-  { name: 'device-frame', primitive: 'device-frame' },
+  { name: DEVICE_FRAME_ID, primitive: DEVICE_FRAME_ID },
 ]
 export const HOTSPOTS_PRESET_DESCRIPTORS: readonly PresetDescriptor[] = [
   { name: 'hotspots', primitive: 'hotspots' },
 ]
+const SCROLL_STORY_ID = 'scroll-story'
+
 export const SCROLL_STORY_PRESET_DESCRIPTORS: readonly PresetDescriptor[] = [
-  { name: 'scroll-story', primitive: 'scroll-story', phase: 'idle' },
+  { name: SCROLL_STORY_ID, primitive: SCROLL_STORY_ID, phase: 'idle' },
 ]
 export const SLOW_MO_PRESET_DESCRIPTORS: readonly PresetDescriptor[] = [
   { name: 'slow-mo', primitive: 'slow-mo' },
@@ -103,3 +112,91 @@ export function youtubePosterUrl(id: string): string {
 export function youtubePlayerUrl(id: string): string {
   return `https://www.youtube.com/embed/${id}?autoplay=1`
 }
+
+const RADIUS_UNSET = ''
+
+const deviceFrameParams: ParameterSchema = {
+  kind: {
+    type: 'keyword',
+    default: 'browser',
+    // Declared even though no shipped rule reads this custom property back — `data-kui-device`
+    // carries the value CSS actually branches on. Every `ParamSpec` needs a `cssProperty`
+    // regardless of who consumes it (`core/types.ts`'s own note on the field), and JS primitives
+    // reading their own keyword straight from `EffectParams` rather than `var()` is the norm, not
+    // the exception — `scramble-text`'s `charset` is the field's own example of the shape.
+    cssProperty: '--kui-device-kind',
+    keywords: [...DEVICE_FRAME_KINDS],
+  },
+  color: { type: 'color', default: '#111', cssProperty: '--kui-device-color' },
+  radius: { type: 'length', default: RADIUS_UNSET, cssProperty: '--kui-device-radius' },
+  // Its own knob rather than a reading of `radius:`: the frame's corner and the screen's are two
+  // shapes, and the derived screen value already follows `radius:` when this is left unwritten.
+  'screen-radius': { type: 'length', default: RADIUS_UNSET, cssProperty: '--kui-device-screen-radius' },
+}
+
+export const DEVICE_FRAME_DESCRIPTOR = widgetDescriptor(DEVICE_FRAME_ID, {
+  // Exclusive ownership of the frame chrome. Its static box-model declarations are outside
+  // the channel-property audit, as they are for the existing catalog. The chrome also reaches
+  // into the direct media child (`object-fit: cover` etc.); that is a `requiresOwnSubtree`
+  // question, as with the other showcase widgets. The frame kind it stamps on the host is an
+  // attribute it writes, so it claims that too.
+  channels: ['frame', attributeChannel('data-kui-device')],
+  parameters: deviceFrameParams,
+  // `'layout'`: the bezel's `border`+`padding` are box-model properties added once, at
+  // activation, which is a real (if one-time) layout — not the "transform/opacity only" budget
+  // `'compositor'` promises, and not a repeated cost the way `'continuous'`/`'paint'` describe.
+  perfClass: 'layout',
+})
+
+const hotspotsParams: ParameterSchema = {
+  target: {
+    type: 'text',
+    default: '',
+    cssProperty: '--kui-target',
+  },
+  marker: {
+    type: 'keyword',
+    default: 'number',
+    keywords: [...HOTSPOT_MARKERS],
+    cssProperty: '--kui-hotspot-marker',
+  },
+  scope: SCOPE_PARAM,
+}
+
+export const HOTSPOTS_DESCRIPTOR = widgetDescriptor('hotspots', {
+  // The marker buttons it appends, placed in percent of the host, and the marker style it writes.
+  channels: [SUBTREE_CHANNEL, attributeChannel('data-kui-hotspot-marker')],
+  parameters: hotspotsParams,
+  perfClass: 'layout',
+})
+
+export const STORY_SIDE_ATTR = 'data-kui-story-side'
+
+const scrollStoryParams: ParameterSchema = {
+  target: { type: 'text', default: '', cssProperty: '--kui-target' },
+  sections: { type: 'text', default: '', cssProperty: '--kui-sections' },
+  'offset-top': { type: 'length', default: '50vh', cssProperty: '--kui-offset-top' },
+  side: { type: 'keyword', default: 'end', cssProperty: '--kui-side', keywords: ['start', 'end'] },
+}
+
+export const SCROLL_STORY_DESCRIPTOR = widgetDescriptor(SCROLL_STORY_ID, {
+  channels: [SUBTREE_CHANNEL, attributeChannel('data-kui-step'), attributeChannel(STORY_SIDE_ATTR)],
+  parameters: scrollStoryParams,
+  perfClass: 'layout',
+})
+
+const slowMoParams: ParameterSchema = {
+  rate: { type: 'number', default: String(SLOW_MO_DEFAULT_RATE), cssProperty: '--kui-slowmo-rate', finite: true, ...SLOW_MO_RATE_RANGE },
+  controls: { type: 'keyword', default: 'button', cssProperty: '--kui-slowmo-controls', keywords: ['button', 'none'] },
+}
+
+export const SLOW_MO_DESCRIPTOR = widgetDescriptor('slow-mo', { channels: [SUBTREE_CHANNEL, attributeChannel(TIME_SCALE_ATTR)], parameters: slowMoParams, perfClass: 'compositor' })
+
+export const YOUTUBE_DESCRIPTOR = widgetDescriptor('youtube', {
+  channels: [SUBTREE_CHANNEL],
+  parameters: {
+    id: { type: 'text', default: '', cssProperty: '' },
+    title: { type: 'text', default: YOUTUBE_DEFAULT_TITLE, cssProperty: '' },
+  },
+  perfClass: 'layout',
+})

@@ -33,6 +33,7 @@ import type { SizeAxis } from '../../shared/layout/size.js'
 import { waapiEasingValue } from '../../core/easing.js'
 import type { Cleanup, EffectParams, EffectSpec, EffectVariant, ParameterSchema, Primitive } from '../../core/types.js'
 import { effectDelayMs, effectEasing } from '../shared.js'
+import { cloneParameters } from '../../core/descriptor-bindings.js'
 
 /**
  * Layout-transition primitives.
@@ -69,7 +70,7 @@ function layoutPrimitive(
     id,
     renderer: 'javascript',
     channels,
-    parameters: { ...timing, ...parameters },
+    parameters: cloneParameters({ ...timing, ...parameters }),
     supportedTimelines: ['time'],
     supportedActivations: ['load', 'manual', 'click'],
     defaultActivation: 'load',

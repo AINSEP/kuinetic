@@ -1,15 +1,15 @@
+import { SLIDESHOW_DESCRIPTOR, SLIDE_MODE_ATTR } from '../shared/showcase/slides.js'
 import type { PrepareContext } from '../core/effect-context.js'
 import { recognise } from '../core/gesture.js'
 import { continuousSetup, deferPrepare } from '../core/instances.js'
 import type { SetupResult } from '../core/instances.js'
 import { createAttributeLedger } from '../core/owned-styles.js'
 import type { AttributeLedger } from '../core/owned-styles.js'
-import { queryScoped, resolveTarget, scopeParam, SCOPE_PARAM } from '../core/target.js'
-import { attributeChannel, SUBTREE_CHANNEL } from '../core/types.js'
-import type { Cleanup, EffectParams, ParameterSchema, Preset, Primitive } from '../core/types.js'
-import { cssMs, passageMarks, SLIDESHOW_DEFAULTS, slideshowTimingStyle } from '../shared/carousel/transition.js'
+import { queryScoped, resolveTarget, scopeParam } from '../core/target.js'
+import type { Cleanup, EffectParams, Preset, Primitive } from '../core/types.js'
+import { passageMarks, slideshowTimingStyle } from '../shared/carousel/transition.js'
 import { autoplayPlan, SLIDESHOW_PRESET_DESCRIPTORS } from '../shared/showcase/slides.js'
-import { createHostPlayhead, HOVER_PARAM } from '../effects/auto-motion.js'
+import { createHostPlayhead } from '../effects/auto-motion.js'
 import { bindContentVideo } from '../effects/catalog/media-shared.js'
 import { createStepIndex } from '../effects/step-index.js'
 import type { StepIndex } from '../effects/step-index.js'
@@ -17,28 +17,9 @@ import { withTimingContract } from '../effects/shared.js'
 import { widgetPrimitive } from './shared.js'
 
 const SLIDE_LIST_ATTR = 'data-kui-slideshow-list'
-const SLIDE_MODE_ATTR = 'data-kui-slideshow-mode'
+
 const LEAVING_ATTR = 'data-kui-slideshow-leaving'
 const ARRIVING_ATTR = 'data-kui-slideshow-arriving'
-const controlsValues = ['auto', 'dots', 'arrows', 'none'] as const
-
-const slideshowParams: ParameterSchema = {
-  target: { type: 'text', default: '', cssProperty: '--kui-target' },
-  scope: SCOPE_PARAM,
-  next: { type: 'text', default: '', cssProperty: '--kui-next' },
-  prev: { type: 'text', default: '', cssProperty: '--kui-prev' },
-  jump: { type: 'text', default: '', cssProperty: '--kui-jump' },
-  controls: { type: 'keyword', default: 'auto', cssProperty: '--kui-slideshow-controls', keywords: [...controlsValues] },
-  autoplay: { type: 'time', default: '0s', cssProperty: '--kui-slideshow-autoplay' },
-  hover: HOVER_PARAM,
-  transition: { type: 'keyword', default: 'fade', cssProperty: '--kui-slideshow-transition', keywords: ['fade', 'slide', 'warp'] },
-  swipe: { type: 'keyword', default: 'true', cssProperty: '--kui-slideshow-swipe', keywords: ['true', 'false'] },
-  mute: { type: 'text', default: '', cssProperty: '--kui-slideshow-mute' },
-  media: { type: 'keyword', default: 'none', cssProperty: '--kui-slideshow-media', keywords: ['none', 'active'] },
-  duration: { type: 'time', default: cssMs(SLIDESHOW_DEFAULTS.durationMs), cssProperty: '--kui-slideshow-duration' },
-  'enter-delay': { type: 'time', default: cssMs(SLIDESHOW_DEFAULTS.enterDelayMs), cssProperty: '--kui-slideshow-enter-delay' },
-  ease: { type: 'easing', default: SLIDESHOW_DEFAULTS.easing, cssProperty: '--kui-slideshow-ease' },
-}
 
 interface Controls {
   root: HTMLDivElement | null
@@ -399,20 +380,7 @@ function prepareSlideshow(el: Element, params: EffectParams, ctx: PrepareContext
 }
 
 export const SLIDESHOW_PRIMITIVE: Primitive = widgetPrimitive(
-  'slideshow',
-  // The controls it inserts, then what it writes on the host: `createStepIndex`'s `data-kui-step`,
-  // as every step deck does, and `decorateHost`'s mode and carousel roles.
-  {
-    channels: [
-      SUBTREE_CHANNEL,
-      attributeChannel('data-kui-step'),
-      attributeChannel(SLIDE_MODE_ATTR),
-      attributeChannel('role'),
-      attributeChannel('aria-roledescription'),
-    ],
-    parameters: slideshowParams,
-    perfClass: 'layout',
-  },
+  SLIDESHOW_DESCRIPTOR,
   withTimingContract(
     'slideshow',
     { honours: ['duration', 'ease'], because: 'the slideshow has no delayed start' },

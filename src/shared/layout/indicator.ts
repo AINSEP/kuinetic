@@ -1,5 +1,5 @@
 import type { ParameterSchema } from '../types.js'
-import type { PrimitiveDescriptor } from '../motion/descriptors.js'
+import type { PresetDescriptor, PrimitiveDescriptor } from '../motion/descriptors.js'
 import { LAYOUT_TIMING_PARAMETERS } from './flip.js'
 
 /**
@@ -48,4 +48,11 @@ export const FLIP_INDICATOR_DESCRIPTOR: PrimitiveDescriptor = {
   activations: ['load', 'manual', 'click'],
   perfClass: 'layout',
   reducedMotion: 'disable',
+}
+
+export const TAB_INDICATOR_PRESET: PresetDescriptor = {
+  name: 'tab-indicator-slide',
+  primitive: 'flip-indicator',
+  params: { duration: '300ms' },
+  phase: 'state',
 }

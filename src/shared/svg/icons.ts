@@ -1,6 +1,6 @@
 import { CHANNEL, SUBTREE_CHANNEL } from '../types.js'
 import type { ParameterSchema } from '../types.js'
-import type { PrimitiveDescriptor } from '../motion/descriptors.js'
+import type { PresetDescriptor, PrimitiveDescriptor } from '../motion/descriptors.js'
 
 /**
  * The icon toggles' parts and poses. The motion is a CSS transition in `svg.css` keyed off
@@ -28,12 +28,18 @@ export const ICON_TOGGLE_DESCRIPTOR: PrimitiveDescriptor = {
 
 export type IconKind = 'hamburger' | 'plus' | 'play'
 
-/** The preset name each toggle goes by. The presets stay web rows: they carry `requiresOwnSubtree` and `transitions`. */
+/** The preset name each toggle goes by. */
 export const ICON_TOGGLE_NAMES: Readonly<Record<IconKind, string>> = {
   hamburger: 'hamburger-to-x',
   play: 'play-to-pause',
   plus: 'plus-to-minus',
 }
+
+export const ICON_TOGGLE_PRESET_DESCRIPTORS = {
+  hamburger: { name: ICON_TOGGLE_NAMES.hamburger, phase: 'state', primitive: ICON_TOGGLE_DESCRIPTOR.id, requiresOwnSubtree: true },
+  play: { name: ICON_TOGGLE_NAMES.play, phase: 'state', primitive: ICON_TOGGLE_DESCRIPTOR.id, requiresOwnSubtree: true },
+  plus: { name: ICON_TOGGLE_NAMES.plus, primitive: ICON_TOGGLE_DESCRIPTOR.id, requiresOwnSubtree: true },
+} satisfies Record<IconKind, PresetDescriptor>
 
 /** What an icon button keeps in sync with its pose. */
 export interface IconSemantics {

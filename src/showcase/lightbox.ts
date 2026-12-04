@@ -1,3 +1,4 @@
+import { LIGHTBOX_DESCRIPTOR, DEFAULT_DURATION_MS, DEFAULT_SCALE, DEFAULT_EASE } from '../shared/showcase/lightbox.js'
 import type { DeckViewerRequest } from '../core/deck-viewer.js'
 import type { PrepareContext } from '../core/effect-context.js'
 import { waapiEasingValue } from '../core/easing.js'
@@ -5,8 +6,8 @@ import { recognise } from '../core/gesture.js'
 import { continuousSetup, deferPrepare } from '../core/instances.js'
 import type { SetupResult } from '../core/instances.js'
 import { createAttributeLedger } from '../core/owned-styles.js'
-import { queryScoped, resolveTarget, scopeParam, SCOPE_PARAM } from '../core/target.js'
-import type { Cleanup, EffectParams, ParameterSchema, Preset, Primitive } from '../core/types.js'
+import { queryScoped, resolveTarget, scopeParam } from '../core/target.js'
+import type { Cleanup, EffectParams, Preset, Primitive } from '../core/types.js'
 import { galleryArrows, galleryCounter, galleryKeyMove, galleryOpening, galleryStep, LIGHTBOX_PRESET_DESCRIPTORS } from '../shared/showcase/lightbox.js'
 import { effectEasing, withTimingContract } from '../effects/shared.js'
 import { STEP_STATE_ATTR } from '../effects/step-marking.js'
@@ -18,26 +19,9 @@ import type { MediaSource } from './media-source.js'
 import { widgetPrimitive } from './shared.js'
 import { lightboxFlight } from './lightbox-flight.js'
 
-const DEFAULT_DURATION_MS = 280
-const DEFAULT_SCALE = '0.965'
-const DEFAULT_EASE = 'cubic-bezier(0.22, 1, 0.36, 1)'
 
-const paramsSchema: ParameterSchema = {
-  media: { type: 'keyword', default: 'image', cssProperty: '--kui-lightbox-media', keywords: ['image', 'video', 'mixed'] },
-  target: { type: 'text', default: '', cssProperty: '--kui-target' },
-  scope: SCOPE_PARAM,
-  scale: { type: 'number', default: DEFAULT_SCALE, cssProperty: '--kui-from-scale', finite: true, minimum: 0 },
-  duration: { type: 'time', default: `${DEFAULT_DURATION_MS}ms`, cssProperty: '--kui-lightbox-duration' },
-  ease: { type: 'easing', default: DEFAULT_EASE, cssProperty: '--kui-lightbox-ease' },
-  loop: { type: 'keyword', default: 'true', cssProperty: '--kui-lightbox-loop', keywords: ['true', 'false'] },
-  flight: { type: 'keyword', default: 'false', keywords: ['true', 'false'], cssProperty: '--kui-lightbox-flight' },
-  open: { type: 'keyword', default: '', keywords: ['wipe', 'pop'], cssProperty: '--kui-lightbox-open' },
-  aspect: { type: 'keyword', default: '', cssProperty: '--kui-lightbox-aspect', keywords: ['wide', 'tall', 'square'] },
-  caption: { type: 'keyword', default: 'figcaption', cssProperty: '--kui-lightbox-caption', keywords: ['figcaption', 'alt', 'title', 'none'] },
-  arrows: { type: 'keyword', default: 'bottom-right', cssProperty: '--kui-lightbox-arrows',
-    keywords: ['bottom-right', 'bottom-left', 'bottom', 'bottom-apart', 'top-right', 'top-left', 'sides'] },
-  'arrow-gap': { type: 'length', default: '', cssProperty: '--kui-lightbox-arrow-gap' },
-}
+
+
 
 /**
  * What a row holds. `image` and `video` keep their historical trigger rules; `mixed` accepts both,
@@ -680,11 +664,9 @@ function prepareLightbox(el: Element, params: EffectParams, ctx: PrepareContext)
  * the body — so it composes with any widget that does, a slideshow of pictures included. Two
  * lightbox names on one host would both open on one click, and this is what refuses that pair.
  */
-const TRIGGERS_CHANNEL = 'lightbox:triggers'
 
 export const LIGHTBOX_PRIMITIVE: Primitive = widgetPrimitive(
-  'lightbox',
-  { channels: [TRIGGERS_CHANNEL], parameters: paramsSchema, perfClass: 'paint' },
+  LIGHTBOX_DESCRIPTOR,
   withTimingContract('lightbox', { honours: ['duration', 'ease'], because: 'the dialog opens immediately, so it has no delay phase' }, deferPrepare(prepareLightbox)),
 )
 

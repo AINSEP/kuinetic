@@ -23,8 +23,8 @@ const registry = catalogRegistry()
 
 describe('split-text and split-text-motion descriptors', () => {
   it('describes the two primitives and registers them unchanged', () => {
-    expect(SPLIT_TEXT_DESCRIPTOR.channels).toEqual(['opacity', 'translate', 'clip', 'content'])
-    expect(SPLIT_TEXT_MOTION_DESCRIPTOR.channels).toEqual(['translate', 'rotate', 'content'])
+    expect(SPLIT_TEXT_DESCRIPTOR.channels).toEqual(['opacity', 'translate', 'clip', 'content', 'subtree'])
+    expect(SPLIT_TEXT_MOTION_DESCRIPTOR.channels).toEqual(['translate', 'rotate', 'content', 'subtree'])
     expect(SPLIT_TEXT_DESCRIPTOR.perfClass).toBeUndefined()
     expect(SPLIT_TEXT_MOTION_DESCRIPTOR.perfClass).toBe('continuous')
 

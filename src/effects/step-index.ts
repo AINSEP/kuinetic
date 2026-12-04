@@ -1,4 +1,4 @@
-import type { Cleanup, EffectParams, ParamSpec } from '../core/types.js'
+import type { Cleanup, EffectParams } from '../core/types.js'
 import type { PrepareContext } from '../core/effect-context.js'
 import { createAttributeLedger, createStyleLedger } from '../core/owned-styles.js'
 import { queryControls, resolveTarget } from '../core/target.js'
@@ -8,10 +8,7 @@ import { createStepMarker } from './step-marking.js'
 export { clampStep, nextStep, prevStep }
 
 export const DECK_CONTROLS_ATTR = 'data-kui-deck-controls'
-export const DECK_CONTROLS_PARAM: ParamSpec = {
-  type: 'keyword', default: 'none', cssProperty: '--kui-controls',
-  keywords: ['none', 'dots', 'arrows', 'auto', 'thumbs', 'pause'],
-}
+export { DECK_CONTROLS_PARAM } from '../shared/carousel/parameters.js'
 
 /** Authored selectors keep their inside-first lookup even when the deck adds its own buttons. */
 export function queryDeckControls(el: Element, ctx: PrepareContext, selector: string): Element[] {
