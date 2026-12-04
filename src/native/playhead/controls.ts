@@ -107,7 +107,8 @@ export function transport(core: Core): Transport {
       host.paused = false
       if (host.reduce === 'settle') return settleRun(core)
       const id = begin()
-      const lead = -host.delayMs
+      // Subtracting the delay keeps elapsed at +0 when there is no lead-in.
+      const lead = 0 - host.delayMs
       scheduleOnUI(() => {
         'worklet'
         runId.value = id
@@ -133,7 +134,7 @@ export function transport(core: Core): Transport {
       host.paused = false
       if (host.reduce === 'settle') return settleRun(core, true)
       const id = begin()
-      const lead = -host.delayMs
+      const lead = 0 - host.delayMs
       scheduleOnUI(() => {
         'worklet'
         direction.value = 1

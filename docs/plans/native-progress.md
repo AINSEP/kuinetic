@@ -42,6 +42,7 @@ at its top and the owner amendments at its bottom win over the plan body.
 | B02-fix | Cancel pending visibility frames and preserve `Kui.Pressable` callback styles | (pending) | GitHub CI pending |
 | B04 | Visible cadence, busy-tick handling and automatic playback holds | (pending) | GitHub CI pending |
 | B05 | Tween channels, waypoints, per-group easing, tap toggle and Tween example | (pending) | GitHub CI pending |
+| B04-fix | Start and replay cadence at positive zero when there is no cascade delay | (pending) | GitHub CI pending |
 
 ## Next
 
@@ -76,6 +77,8 @@ at its top and the owner amendments at its bottom win over the plan body.
 - B05: Verify projected depth and native transform ordering on iOS and Android. Verify SVG filter
   ordering with the SVG delivery in B35.
 
+- B04-fix: In the Visibility example on iOS and Android, verify that the offscreen cadence preset
+  replays from its initial pose on the first eligible tick after returning onscreen.
 - B04: Verify timer throttling, inactive transitions and motion resuming after a long hold on iOS and Android.
 - B02-fix: On iOS and Android, switch away from the Visibility screen during scroll and verify
   that callback styles respond to presses while visibility measures the Pressable itself.

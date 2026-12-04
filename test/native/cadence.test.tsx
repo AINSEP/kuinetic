@@ -139,6 +139,7 @@ it('clamps a flat-object period once, activates on the first visible tick and sk
   expect(pose()).toEqual(['finished', 3000])
   wait(1)
   expect(pose()).toEqual(['running', 0])
+  expect(Object.is(controller.elapsed.value, 0)).toBe(true)
   expect(done).toHaveBeenCalledTimes(1)
   expect(warn.mock.calls).toEqual([['every: minimum is 2s; clamped to 2s']])
 })
