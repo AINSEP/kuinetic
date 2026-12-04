@@ -376,32 +376,8 @@ function defaultIsScrollable(win: Window): (el: Element) => boolean {
   }
 }
 
-/**
- * Clamp to the unit interval.
- *
- * @complexity O(1) time and space.
- * @overallScore 100
- */
-export function clamp01(value: number): number {
-  if (Number.isNaN(value)) return 0
-  return Math.min(1, Math.max(0, value))
-}
-
-/**
- * Progress of `position` through the range `[start, end]`, clamped.
- *
- * A zero-length range is the degenerate case that matters: an element shorter than its own pin
- * distance, or a track no wider than its viewport. Returning 0 rather than `Infinity`/`NaN` keeps
- * every downstream write finite.
- *
- * @complexity O(1) time and space.
- * @overallScore 100
- */
-export function progressBetween(start: number, end: number, position: number): number {
-  const span = end - start
-  if (span <= 0) return 0
-  return clamp01((position - start) / span)
-}
+// Moved to src/shared/scroll/progress.ts (platform-free); re-exported so every import path is unchanged.
+export { clamp01, progressBetween } from '../shared/scroll/progress.js'
 
 export interface MeasureCache<T> {
   /** Measured value for this epoch, re-measuring only when the epoch moved. */

@@ -1,11 +1,12 @@
 import type { PrepareContext } from '../../core/effect-context.js'
+import { clampCoastSpeed, COAST_MIN_SPEED, coastStep } from '../../shared/carousel/place.js'
 
 /** A finite pixel coast; the deck keeps ownership of position and its motion hold. */
 export function createCoast(el: Element, ctx: PrepareContext, move: (dx: number) => void, done: () => void) {
   let frame = 0
   let last = 0
   let speed = 0
-  let minimumSpeed = 8
+  let minimumSpeed: number = COAST_MIN_SPEED
   const stop = (): void => {
     if (!frame) return
     ctx.win.cancelAnimationFrame(frame)
@@ -13,10 +14,10 @@ export function createCoast(el: Element, ctx: PrepareContext, move: (dx: number)
     done()
   }
   const tick = (now: number): void => {
-    const dt = Math.max(0, Math.min(32, now - last)) / 1000
+    const step = coastStep(speed, now - last)
     last = now
-    move(speed * (1 - Math.exp(-5 * dt)) / 5)
-    speed *= Math.exp(-5 * dt)
+    move(step.distance)
+    speed = step.speed
     if (Math.abs(speed) < minimumSpeed) stop()
     else frame = ctx.win.requestAnimationFrame(tick)
   }
@@ -29,9 +30,9 @@ export function createCoast(el: Element, ctx: PrepareContext, move: (dx: number)
   observer?.observe(el)
   return {
     stop,
-    start(velocity: number, baseline = 8): void {
-      minimumSpeed = Math.max(8, baseline)
-      speed = Math.max(-6000, Math.min(6000, velocity))
+    start(velocity: number, baseline = COAST_MIN_SPEED): void {
+      minimumSpeed = Math.max(COAST_MIN_SPEED, baseline)
+      speed = clampCoastSpeed(velocity)
       if (ctx.reducedMotion || ctx.doc.hidden || Math.abs(speed) < minimumSpeed) { done(); return }
       last = ctx.win.performance.now()
       frame = ctx.win.requestAnimationFrame(tick)

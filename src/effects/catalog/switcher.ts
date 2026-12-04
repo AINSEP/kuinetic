@@ -6,18 +6,28 @@ import type { Registry } from '../../core/registry.js'
 import type { Cleanup, EffectParams, Primitive } from '../../core/types.js'
 import { withTimingContract } from '../shared.js'
 import { cycleOpen } from './discrete.js'
+import {
+  SWITCHER_CHOICE_SELECTOR as CHOICE,
+  SWITCHER_DESCRIPTOR,
+  SWITCHER_PRESET_DESCRIPTORS,
+  switcherAttributeChanges,
+  switcherCaption,
+  switcherPressed,
+  switcherReplayDeclaration,
+} from '../../shared/transitions/switcher.js'
+import { presetFromDescriptor } from './descriptor-bindings.js'
 import { resolveSwapAttribute } from './view-transitions.js'
+import { cloneParameters } from '../../core/descriptor-bindings.js'
 
-const CHOICE = 'button[value]'
 type Choices = Map<HTMLButtonElement, ReturnType<typeof createAttributeLedger>>
 
 function mark(el: Element, choices: Choices, value: string | null, active?: HTMLButtonElement): void {
-  for (const button of el.querySelectorAll<HTMLButtonElement>(CHOICE)) {
+  const buttons = [...el.querySelectorAll<HTMLButtonElement>(CHOICE)]
+  const pressed = switcherPressed(buttons.map(button => button.value), value, active ? buttons.indexOf(active) : undefined)
+  buttons.forEach((button, index) => {
     if (!choices.has(button)) choices.set(button, createAttributeLedger(button))
-    const selected: boolean = active ? active === button : button.value === value
-    choices.get(button)!.set('aria-pressed', String(selected))
-    if (selected) active = button
-  }
+    choices.get(button)!.set('aria-pressed', String(pressed[index]))
+  })
 }
 
 function find(el: Element, selector: string, ctx: PrepareContext): Element | null {
@@ -51,8 +61,8 @@ function bindReplayButton(button: HTMLButtonElement, selector: string, ctx: Prep
       return
     }
     for (const stage of stages) {
-      const declaration = stage.getAttribute(ATTR.source)
-      if (stage !== button && declaration?.trim()) ctx.replay?.(stage, declaration)
+      const declaration = switcherReplayDeclaration(stage.getAttribute(ATTR.source), stage === button)
+      if (declaration !== null) ctx.replay?.(stage, declaration)
     }
   }
   button.addEventListener('click', replay)
@@ -80,14 +90,15 @@ function prepareSwitcher(el: Element, params: EffectParams, ctx: PrepareContext)
   let revision = 0
 
   function printValue(value: string | null): void {
-    if (caption && value !== null) caption.textContent = `${attribute}="${value}"`
+    const line = switcherCaption(attribute!, value)
+    if (caption && line !== null) caption.textContent = line
   }
 
   const apply = (button: HTMLButtonElement): void => {
     const value = button.value
     mark(el, choices, value, button)
     if (attributeOnly) {
-      if (stage.getAttribute(attribute) !== value) stage.setAttribute(attribute, value)
+      if (switcherAttributeChanges(stage.getAttribute(attribute), value)) stage.setAttribute(attribute, value)
       printValue(value)
       return
     }
@@ -122,18 +133,14 @@ function prepareSwitcher(el: Element, params: EffectParams, ctx: PrepareContext)
   }
 }
 
-const text = (key: string) => ({ type: 'text' as const, default: '', cssProperty: `--kui-switcher-${key}` })
 const SWITCHER: Primitive = {
-  id: 'switcher', renderer: 'javascript', channels: ['switch-choice'],
-  parameters: {
-    stage: text('stage'), print: text('print'), attribute: text('attribute'),
-    reopen: { type: 'keyword', default: 'false', keywords: ['true', 'false'], cssProperty: '--kui-switcher-reopen' },
-  },
-  supportedTimelines: ['time'], supportedActivations: ['load', 'manual'], defaultActivation: 'load',
-  reducedMotion: 'shorten', perfClass: 'compositor',
+  id: SWITCHER_DESCRIPTOR.id, renderer: 'javascript', channels: [...SWITCHER_DESCRIPTOR.channels],
+  parameters: cloneParameters(SWITCHER_DESCRIPTOR.parameters),
+  supportedTimelines: [...SWITCHER_DESCRIPTOR.timelines!], supportedActivations: [...SWITCHER_DESCRIPTOR.activations!], defaultActivation: 'load',
+  reducedMotion: SWITCHER_DESCRIPTOR.reducedMotion!, perfClass: SWITCHER_DESCRIPTOR.perfClass!,
   prepare: withTimingContract('switcher', { because: 'it selects a declaration rather than animating' }, deferPrepare(prepareSwitcher)),
 }
 
 export function registerSwitcher(registry: Registry): Registry {
-  return registry.registerPrimitive(SWITCHER).registerPreset({ name: 'switcher', primitive: 'switcher', phase: 'state' })
+  return registry.registerPrimitive(SWITCHER).registerPresets(SWITCHER_PRESET_DESCRIPTORS.map(presetFromDescriptor))
 }

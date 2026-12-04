@@ -1,13 +1,15 @@
+import { SLIDESHOW_DESCRIPTOR, SLIDE_MODE_ATTR } from '../shared/showcase/slides.js'
 import type { PrepareContext } from '../core/effect-context.js'
 import { recognise } from '../core/gesture.js'
 import { continuousSetup, deferPrepare } from '../core/instances.js'
 import type { SetupResult } from '../core/instances.js'
 import { createAttributeLedger } from '../core/owned-styles.js'
 import type { AttributeLedger } from '../core/owned-styles.js'
-import { queryScoped, resolveTarget, scopeParam, SCOPE_PARAM } from '../core/target.js'
-import { attributeChannel, SUBTREE_CHANNEL } from '../core/types.js'
-import type { Cleanup, EffectParams, ParameterSchema, Preset, Primitive } from '../core/types.js'
-import { createHostPlayhead, HOVER_PARAM } from '../effects/auto-motion.js'
+import { queryScoped, resolveTarget, scopeParam } from '../core/target.js'
+import type { Cleanup, EffectParams, Preset, Primitive } from '../core/types.js'
+import { passageMarks, slideshowTimingStyle } from '../shared/carousel/transition.js'
+import { autoplayPlan, SLIDESHOW_PRESET_DESCRIPTORS } from '../shared/showcase/slides.js'
+import { createHostPlayhead } from '../effects/auto-motion.js'
 import { bindContentVideo } from '../effects/catalog/media-shared.js'
 import { createStepIndex } from '../effects/step-index.js'
 import type { StepIndex } from '../effects/step-index.js'
@@ -15,28 +17,9 @@ import { withTimingContract } from '../effects/shared.js'
 import { widgetPrimitive } from './shared.js'
 
 const SLIDE_LIST_ATTR = 'data-kui-slideshow-list'
-const SLIDE_MODE_ATTR = 'data-kui-slideshow-mode'
+
 const LEAVING_ATTR = 'data-kui-slideshow-leaving'
 const ARRIVING_ATTR = 'data-kui-slideshow-arriving'
-const controlsValues = ['auto', 'dots', 'arrows', 'none'] as const
-
-const slideshowParams: ParameterSchema = {
-  target: { type: 'text', default: '', cssProperty: '--kui-target' },
-  scope: SCOPE_PARAM,
-  next: { type: 'text', default: '', cssProperty: '--kui-next' },
-  prev: { type: 'text', default: '', cssProperty: '--kui-prev' },
-  jump: { type: 'text', default: '', cssProperty: '--kui-jump' },
-  controls: { type: 'keyword', default: 'auto', cssProperty: '--kui-slideshow-controls', keywords: [...controlsValues] },
-  autoplay: { type: 'time', default: '0s', cssProperty: '--kui-slideshow-autoplay' },
-  hover: HOVER_PARAM,
-  transition: { type: 'keyword', default: 'fade', cssProperty: '--kui-slideshow-transition', keywords: ['fade', 'slide', 'warp'] },
-  swipe: { type: 'keyword', default: 'true', cssProperty: '--kui-slideshow-swipe', keywords: ['true', 'false'] },
-  mute: { type: 'text', default: '', cssProperty: '--kui-slideshow-mute' },
-  media: { type: 'keyword', default: 'none', cssProperty: '--kui-slideshow-media', keywords: ['none', 'active'] },
-  duration: { type: 'time', default: '500ms', cssProperty: '--kui-slideshow-duration' },
-  'enter-delay': { type: 'time', default: '0ms', cssProperty: '--kui-slideshow-enter-delay' },
-  ease: { type: 'easing', default: 'ease', cssProperty: '--kui-slideshow-ease' },
-}
 
 interface Controls {
   root: HTMLDivElement | null
@@ -153,18 +136,14 @@ function renderSlides(
  * @overallScore 100
  */
 function markPassage(ledgers: ReturnType<typeof createAttributeLedger>[], from: number | null, to: number): void {
-  if (from === null || from === to) return
+  const marks = passageMarks(from, to, ledgers.length)
+  if (!marks) return
   ledgers.forEach((attrs, position) => {
-    if (position === to) {
-      attrs.set(ARRIVING_ATTR, '')
-      attrs.remove(LEAVING_ATTR)
-    } else if (position === from) {
-      attrs.set(LEAVING_ATTR, '')
-      attrs.remove(ARRIVING_ATTR)
-    } else {
-      attrs.remove(LEAVING_ATTR)
-      attrs.remove(ARRIVING_ATTR)
-    }
+    const mark = marks[position]
+    if (mark === 'arriving') attrs.set(ARRIVING_ATTR, '')
+    else attrs.remove(ARRIVING_ATTR)
+    if (mark === 'leaving') attrs.set(LEAVING_ATTR, '')
+    else attrs.remove(LEAVING_ATTR)
   })
 }
 
@@ -307,22 +286,13 @@ function bindAutoplay(options: AutoplayOptions): () => void {
 }
 
 function autoplayInterval(params: EffectParams, ctx: PrepareContext, mode: string): number {
-  const raw = params.ms('autoplay', 0)
-  const requested = raw > 0 ? Math.max(2000, raw) : 0
-  if (raw > 0 && raw < 2000) ctx.warn('slideshow autoplay: minimum is 2s; clamped to 2s')
-  if (mode === 'none' && requested > 0) {
-    ctx.warn('slideshow autoplay needs a pause control; autoplay is disabled with authored or hidden controls')
-  }
-  return mode === 'none' ? 0 : requested
+  const plan = autoplayPlan(params.ms('autoplay', 0), mode)
+  for (const warning of plan.warnings) ctx.warn(warning)
+  return plan.intervalMs
 }
 
 function applyTiming(params: EffectParams, ctx: PrepareContext): void {
-  if (params.timing.durationMs !== undefined) {
-    ctx.style.set('--kui-slideshow-duration', `${params.timing.durationMs}ms`)
-  }
-  if (params.timing.easing !== undefined) {
-    ctx.style.set('--kui-slideshow-ease', params.timing.easing)
-  }
+  for (const [property, value] of slideshowTimingStyle(params.timing)) ctx.style.set(property, value)
 }
 
 function bindSwipe(el: Element, params: EffectParams, index: StepIndex): Cleanup {
@@ -410,20 +380,7 @@ function prepareSlideshow(el: Element, params: EffectParams, ctx: PrepareContext
 }
 
 export const SLIDESHOW_PRIMITIVE: Primitive = widgetPrimitive(
-  'slideshow',
-  // The controls it inserts, then what it writes on the host: `createStepIndex`'s `data-kui-step`,
-  // as every step deck does, and `decorateHost`'s mode and carousel roles.
-  {
-    channels: [
-      SUBTREE_CHANNEL,
-      attributeChannel('data-kui-step'),
-      attributeChannel(SLIDE_MODE_ATTR),
-      attributeChannel('role'),
-      attributeChannel('aria-roledescription'),
-    ],
-    parameters: slideshowParams,
-    perfClass: 'layout',
-  },
+  SLIDESHOW_DESCRIPTOR,
   withTimingContract(
     'slideshow',
     { honours: ['duration', 'ease'], because: 'the slideshow has no delayed start' },
@@ -431,9 +388,10 @@ export const SLIDESHOW_PRIMITIVE: Primitive = widgetPrimitive(
   ),
 )
 
-export const SLIDESHOW_PRESETS: Preset[] = [
-  { name: 'carousel-fade', primitive: 'slideshow', params: { transition: 'fade' }, requiresOwnSubtree: true, cloak: true },
-  { name: 'carousel-slide', primitive: 'slideshow', params: { transition: 'slide' }, requiresOwnSubtree: true, cloak: true },
-  { name: 'carousel-warp', primitive: 'slideshow', params: { transition: 'warp', duration: '1200ms', ease: 'cubic-bezier(0.7, 0, 0.2, 1)' }, requiresOwnSubtree: true, cloak: true },
-  { name: 'video-hero-slideshow', primitive: 'slideshow', params: { transition: 'fade', autoplay: '7s', controls: 'dots' }, requiresOwnSubtree: true, cloak: true },
-]
+export const SLIDESHOW_PRESETS: Preset[] = SLIDESHOW_PRESET_DESCRIPTORS.map(({ name, primitive, params }) => ({
+  name,
+  primitive,
+  params: { ...params },
+  requiresOwnSubtree: true,
+  cloak: true,
+}))

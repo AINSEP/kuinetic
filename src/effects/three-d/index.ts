@@ -1,4 +1,3 @@
-import { CHANNEL, SUBTREE_CHANNEL } from '../../core/types.js'
 import type {
   Cleanup,
   EffectInstance,
@@ -9,11 +8,23 @@ import type {
 } from '../../core/types.js'
 import { deferPrepare } from '../../core/instances.js'
 import type { Registry } from '../../core/registry.js'
-import { ALL_TIMING_TOKENS, cssPrimitive, mirrorTimingToCss, TRIGGER_DELAY_PARAM } from '../shared.js'
+import { ALL_TIMING_TOKENS, mirrorTimingToCss } from '../shared.js'
+import {
+  BAR_DESCRIPTOR,
+  CARD_TOGGLE_DESCRIPTOR,
+  FLIP_FACE_DESCRIPTOR,
+  flipTriggerEvents,
+  nextFlipState,
+  PAGE_REVEAL_DESCRIPTOR,
+  THREE_D_PRESET_DESCRIPTORS,
+  WIPE_DESCRIPTOR,
+} from '../../shared/geometry/three-d/scenes.js'
+import { presetFromDescriptor, primitiveFromDescriptor } from '../catalog/descriptor-bindings.js'
 import { supportsFineHover } from '../catalog/interaction-shared.js'
 import { prepareFlipParts } from './flip-parts.js'
 import type { FlipParts } from './flip-parts.js'
 import { cubeVariant } from './cube.js'
+import { cloneParameters } from '../../core/descriptor-bindings.js'
 
 /**
  * 3D, perspective, and page-transition effects — all CSS-rendered.
@@ -48,18 +59,17 @@ function prepareCardToggle(el: Element, params: EffectParams, ctx: PrepareContex
   mirrorTimingToCss('card-toggle', ALL_TIMING_TOKENS, params, ctx)
 
   const trigger = params.text('trigger', 'click')
-  if (trigger === 'click') return () => {}
+  const events = flipTriggerEvents(trigger)
+  if (!events.enter) return () => {}
   if (!supportsFineHover(ctx.win)) return () => {}
 
-  const onEnter = (): void => {
-    // `hover-toggle` alternates on each entry; `hover` and `hover-latch` both just turn it on,
-    // and differ only in whether anything ever turns it back off (see `onLeave`).
-    parts.setFace(trigger === 'hover-toggle' ? !parts.isFlipped() : true)
-  }
-  const onLeave = (): void => parts.setFace(false)
+  // `hover-toggle` alternates on each entry; `hover` and `hover-latch` both just turn it on,
+  // and differ only in whether anything ever turns it back off (see `onLeave`).
+  const onEnter = (): void => parts.setFace(nextFlipState(trigger, parts.isFlipped(), 'enter')!)
+  const onLeave = (): void => parts.setFace(nextFlipState(trigger, parts.isFlipped(), 'leave')!)
 
   el.addEventListener('pointerenter', onEnter, { passive: true })
-  if (trigger === 'hover') el.addEventListener('pointerleave', onLeave, { passive: true })
+  if (events.leave) el.addEventListener('pointerleave', onLeave, { passive: true })
 
   return () => {
     el.removeEventListener('pointerenter', onEnter)
@@ -114,147 +124,44 @@ function prepareCard(el: Element, params: EffectParams, ctx: PrepareContext): Ef
  * the click path writes, so there remains exactly one source of truth.
  */
 const CARD_TOGGLE_PRIMITIVE: Primitive = {
-  id: 'card-toggle',
+  id: CARD_TOGGLE_DESCRIPTOR.id,
   renderer: 'javascript',
-  // `'discrete'` alongside `rotate`: the unconditional `[data-kui-fx~='flip-card']` rule pins
-  // `display: grid` so the two faces stack in one cell instead of flowing as normal block
-  // siblings — unrelated to `catalog/discrete.ts`'s show/hide use of the same physical property,
-  // but `display` is tracked as one channel regardless of the value written into it. The subtree
-  // because the host's children are the two faces (`flip-parts.ts` marks them, and injects the
-  // toggle button when none is authored).
-  channels: [CHANNEL.rotate, 'discrete', SUBTREE_CHANNEL],
-  parameters: {
-    duration: { type: 'time', default: '700ms', cssProperty: '--kui-duration' },
-    // The turn has a start moment — the click, or the pointer arriving — so a delay before it is
-    // coherent. three-d.css spends it as a `transition-delay` on the turned-face rules only, so it
-    // delays turning to the back and never turning back to the front; see that file's comment.
-    ...TRIGGER_DELAY_PARAM,
-    ease: { type: 'easing', default: 'ease-in-out', cssProperty: '--kui-ease' },
-    perspective: { type: 'length', default: '1600px', cssProperty: '--kui-perspective' },
-    trigger: {
-      type: 'keyword',
-      default: 'click',
-      cssProperty: '--kui-flip-trigger',
-      keywords: ['click', 'hover', 'hover-latch', 'hover-toggle'],
-    },
-  },
-  supportedTimelines: ['time'],
-  supportedActivations: ['load'],
+  channels: [...CARD_TOGGLE_DESCRIPTOR.channels],
+  parameters: cloneParameters(CARD_TOGGLE_DESCRIPTOR.parameters),
+  supportedTimelines: [...CARD_TOGGLE_DESCRIPTOR.timelines!],
+  supportedActivations: [...CARD_TOGGLE_DESCRIPTOR.activations!],
   defaultActivation: 'load',
-  perfClass: 'compositor',
-  reducedMotion: 'disable',
+  perfClass: CARD_TOGGLE_DESCRIPTOR.perfClass!,
+  reducedMotion: CARD_TOGGLE_DESCRIPTOR.reducedMotion!,
   prepare: prepareCard,
 }
 
 export const THREE_D_PRIMITIVES: Primitive[] = [
-  // `skew`, not `rotate`: the keyframes in three-d.css write `transform: perspective(...)
-  // rotateX/Y(...)`, not the individual `rotate:` property — `perspective` only creates depth for
-  // an element's *children*, so giving one of these effects its own depth means reaching for the
-  // `perspective()` transform *function*, which only exists inside the `transform` shorthand.
-  // `CHANNEL.skew` is this catalog's name for "claims the whole `transform` shorthand"; see the
-  // comment on it in `core/types.ts`.
-  // `'transform-origin'` alongside `skew`: two of this primitive's five presets pin one —
-  // `book-page-turn` (`left center`) and `fold-panel` (`top center`), each on its own unconditional
-  // rule in three-d.css — undeclared until channel-properties.ts gained an entry for it.
-  // `card-flip-x`/`-y`/`cube-rotate` don't write it, but the channel only says what this primitive
-  // is *allowed* to paint, not what every preset built on it does.
-  {
-    ...cssPrimitive('flip-face', [CHANNEL.skew, 'transform-origin'], {
-      parameters: {
-        angle: { type: 'angle', default: '180deg', cssProperty: '--kui-from-angle' },
-        perspective: { type: 'length', default: '1200px', cssProperty: '--kui-perspective' },
-        parts: { type: 'keyword', default: '', keywords: ['cube'], cssProperty: '' },
-        tumble: { type: 'keyword', default: '', keywords: ['true', 'false'], cssProperty: '' },
-      },
-    }),
-    variantFor: cubeVariant,
-  },
-
-  cssPrimitive('page-reveal', [CHANNEL.opacity, CHANNEL.translate], {
-    parameters: { distance: { type: 'length', default: '40px', cssProperty: '--kui-distance' } },
-  }),
-
-  cssPrimitive('wipe', [CHANNEL.clip]),
-
-  // `from` gives `loading-bar` a real knob on its start scale — it had none before, unlike
-  // `flip-face`'s `angle:` two rows up. `--kui-bar-from` is also what the fold-panel-style
-  // `[data-kui-fx~='loading-bar'][data-kui-state='ready']` gate neutralizes in three-d.css; see
-  // that rule's comment for the on:enter fix this parameter doubles as.
-  // `transform-origin: left center` pins the bar's growth edge on the same unconditional rule —
-  // undeclared until channel-properties.ts gained an entry for it.
-  cssPrimitive('bar', [CHANNEL.scale, 'transform-origin'], {
-    parameters: { from: { type: 'number', default: '0', cssProperty: '--kui-bar-from' } },
-  }),
-
+  { ...primitiveFromDescriptor(FLIP_FACE_DESCRIPTOR), variantFor: cubeVariant },
+  primitiveFromDescriptor(PAGE_REVEAL_DESCRIPTOR),
+  primitiveFromDescriptor(WIPE_DESCRIPTOR),
+  primitiveFromDescriptor(BAR_DESCRIPTOR),
   CARD_TOGGLE_PRIMITIVE,
 ]
 
-export const THREE_D_PRESETS: Preset[] = [
-  // --- 3D & perspective ---
-  // `card-flip-x`/`-y` are deliberately NOT `cloak: true`: their keyframes are `to`-only, so the
-  // paused/waiting box is the ordinary untransformed card — nothing to hide before JS starts.
-  // `requiresOwnSubtree`: `three-d.css:106-154` branches on `:has(> :nth-child(2))` — a flip
-  // relocated onto a childless element silently takes the single-face branch and spins a bare box.
-  {
-    name: 'card-flip-y',
-    primitive: 'flip-face',
-    keyframes: 'kui-card-flip-y',
-    requiresOwnSubtree: true,
-    establishes3d: true,
-  },
-  {
-    name: 'card-flip-x',
-    primitive: 'flip-face',
-    keyframes: 'kui-card-flip-x',
-    requiresOwnSubtree: true,
-    establishes3d: true,
-  },
-  {
-    name: 'cube-rotate',
-    primitive: 'flip-face',
-    keyframes: 'kui-cube-rotate',
-    params: { angle: '90deg' },
-    establishes3d: true,
-  },
-  {
-    name: 'book-page-turn',
-    primitive: 'flip-face',
-    keyframes: 'kui-book-page-turn',
-    params: { angle: '-160deg', duration: '900ms' },
-    establishes3d: true,
-  },
-  // `cloak: true`, unlike its `flip-face` siblings above: those are `to`-only keyframes, so their
-  // paused/waiting box is the ordinary, untransformed rest state. `fold-panel` is `from`-only —
-  // its `rotateX(-90deg)` (three-d.css) *is* the paused box, edge-on and zero-height, so it holds
-  // no space in layout for the whole wait; see the
-  // `[data-kui-fx~='fold-panel'][data-kui-state='ready']` rule in three-d.css for the other half
-  // of that fix. `cloak` only ever hid the pre-JS flash, not this, but adding it here keeps the
-  // pre-JS and post-JS "ready" appearances the same (invisible) instead of trading one flash for
-  // the other.
-  {
-    name: 'fold-panel',
-    phase: 'entrance', primitive: 'flip-face',
-    keyframes: 'kui-fold-panel',
-    params: { angle: '-90deg' },
-    cloak: true,
-    establishes3d: true,
-  },
-
-  // --- page transitions ---
-  { name: 'page-fade', primitive: 'page-reveal', keyframes: 'kui-page-fade', cloak: true },
-  { name: 'page-slide', primitive: 'page-reveal', keyframes: 'kui-page-slide', cloak: true },
-  { name: 'curtain-wipe', primitive: 'wipe', keyframes: 'kui-curtain-wipe', params: { duration: '800ms' }, cloak: true },
-  // `cloak: true` for the same reason as `fold-panel`: `kui-loading-bar`'s `from { scale: 0 1 }`
-  // (three-d.css) is a zero-width box, not just an invisible one — see that file's
-  // `[data-kui-fx~='loading-bar'][data-kui-state='ready']` rule.
-  { name: 'loading-bar', phase: 'entrance', primitive: 'bar', keyframes: 'kui-loading-bar', cloak: true },
-
-  // No `keyframes`: its motion is a CSS transition in three-d.css keyed off the control's
-  // aria-pressed, not a compiled animation. Same shape as the icon toggles in svg.ts.
-  // `requiresOwnSubtree`: the transition rotates `> .kui-face-front`/`.kui-face-back` children
-  // (three-d.css:297-306), assumed to exist under the fx element itself.
-  { name: 'flip-card', phase: 'state', primitive: 'card-toggle', requiresOwnSubtree: true, establishes3d: true },
-]
+/**
+ * `card-flip-*` are deliberately not cloaked (their keyframes are `to`-only, so the paused box is
+ * the ordinary card); `fold-panel` and `loading-bar` start collapsed and are. `flip-card` has no
+ * keyframes: its motion is a CSS transition in three-d.css keyed off the control's aria-pressed.
+ * `requiresOwnSubtree` and `establishes3d` come from `three-d.css`'s `:has(> :nth-child(2))`
+ * branches and `test/target-establishes3d.test.ts`.
+ */
+export const THREE_D_PRESETS: Preset[] = THREE_D_PRESET_DESCRIPTORS.map((descriptor) => {
+  const { name, phase, ...row } = presetFromDescriptor(descriptor)
+  // `phase` sits right after `name` in a registry row, which the compile fingerprint reads in order.
+  return {
+    name,
+    ...(phase ? { phase } : {}),
+    ...row,
+    ...(descriptor.requiresOwnSubtree ? { requiresOwnSubtree: true } : {}),
+    ...(descriptor.establishes3d ? { establishes3d: true } : {}),
+  }
+})
 
 /**
  * Register the 3D and page-transition catalog.

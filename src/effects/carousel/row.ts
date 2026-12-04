@@ -1,3 +1,5 @@
+import { javascriptFromDescriptor } from '../../core/descriptor-bindings.js'
+import { SPATIAL_ROW_DESCRIPTOR, ROW_PRESET_DESCRIPTORS } from '../../shared/carousel/descriptors.js'
 import { watchElementSize } from '../../core/element-size.js'
 import type { SizeWatch } from '../../core/element-size.js'
 import { deferPrepare } from '../../core/instances.js'
@@ -6,21 +8,14 @@ import type { PrepareContext } from '../../core/effect-context.js'
 import { attributeChannel, CHANNEL } from '../../core/types.js'
 import type { EffectParams, Primitive, Preset } from '../../core/types.js'
 import { STEP_OFFSET_ATTR } from '../step-marking.js'
-import { commitWithoutTransition, DECK_PARAMETERS, DRAGGING_ATTR, prepareSpatialDeck, SPATIAL_DECK_CHANNELS, SPINNING_ATTR, WRAP_ATTR } from './deck.js'
+import { commitWithoutTransition, DRAGGING_ATTR, prepareSpatialDeck, SPINNING_ATTR } from './deck.js'
 import type { DeckLayout } from './deck.js'
-import { wrapPlace } from './drag.js'
+import { coverageRequired, loopCovers, recycleShift, rowGeometry, rowPositionAt, rowTarget, travelLimit, travelStart } from '../../shared/carousel/loop.js'
 import { createRowCopies, repeatDirectImages, ROW_COPY_ATTR, watchCopySources } from './row-copies.js'
 import { deckSourceVariant } from './sources.js'
 import { clampPeriod } from '../../core/auto-motion.js'
 import { createLine } from './line.js'
 import { createArchive } from './archive.js'
-
-function rowGap({ lefts, widths }: { lefts: number[]; widths: number[] }, host: HTMLElement, ctx: PrepareContext, copying: boolean): number {
-  if (lefts.length > 1) return lefts[1]! - lefts[0]! - widths[0]!
-  if (!copying) return 0
-  const style = ctx.win.getComputedStyle(host)
-  return parseFloat(style.columnGap || style.gap) || 0
-}
 
 /** Whether any place in the new list holds a different node. A shorter list shows in the geometry. */
 function replacesSlides(next: readonly Element[], current: readonly Element[]): boolean {
@@ -116,15 +111,6 @@ function prepareRow(el: Element, params: EffectParams, ctx: PrepareContext) {
     }
   }
 
-  /** The caller supplies a wrapped place; only drag conversion carries whole turns. */
-  const pixelAt = (place: number): number => {
-    if (!centres.length || cycleLength <= 0) return 0
-    const index = Math.floor(place)
-    const start = centres[index]!
-    const end = centres[index + 1] ?? centres[0]! + cycleLength
-    return start + (end - start) * (place - index)
-  }
-
   /** What a card's computed transform says the row is showing, when it is a plain translation. */
   const pixelShownBy = (visual: Element): number | undefined => {
     const matrix = /^matrix\(([^)]+)\)$/.exec(ctx.win.getComputedStyle(visual).transform)
@@ -148,19 +134,11 @@ function prepareRow(el: Element, params: EffectParams, ctx: PrepareContext) {
   }
 
   const shiftSlides = (nextPixel: number, shown: number, instant: boolean): void => {
-    // Midpoint recycling leaves room on both sides of an animated move.
-    const midpoint = instant ? nextPixel : (nextPixel + shown) / 2
     visuals.forEach((slide, index) => {
       const centre = visualCentres[index]!
-      const cycle = looping ? Math.floor((midpoint - centre + visualCycle / 2) / visualCycle) : 0
-      const shift = cycle * visualCycle
-      const previous = shifts.get(slide)
-      if (previous === shift) return
       const reach = line ? lineReach : (viewportWidth + slideWidths[index % slides.length]!) / 2
-      const wasVisible = previous !== undefined && previous % visualCycle === 0 &&
-        Math.abs(centre + previous - shown) <= reach
-      // Keep a leaving card until it is offscreen; instant relayouts use the arrival geometry.
-      if (!instant && looping && wasVisible) return
+      const shift = recycleShift({ centre, cycle: visualCycle, nextPixel, shown, reach, looping, instant, previous: shifts.get(slide) })
+      if (shift === undefined) return
       shifts.set(slide, shift)
       const place = (pixels: number): void => slideStyles.get(slide)!.set('--kui-row-cycle', `${inlineSign * pixels}px`)
       // A move to the other end is off screen and must not travel there. It lands where the row is
@@ -185,10 +163,7 @@ function prepareRow(el: Element, params: EffectParams, ctx: PrepareContext) {
       slideStyles.delete(visual)
       shifts.delete(visual)
     }
-    const covered = viewportWidth + widest
-    // A line fades halfway round its cycle, so the cycle must cover the view twice. A flat row needs
-    // room for its longest move: half a cycle, the furthest a jump goes, so that a jump travels too.
-    const required = line ? 2 * (covered + stride) : covered + Math.max(stride, cycleLength / 2)
+    const required = coverageRequired({ line: !!line, viewportWidth, widest, stride, cycleLength })
     const extra = copies?.measure(slides, slideWidths, cycleLength, required) ?? []
     visuals = [...slides, ...extra]
     visualCentres = visuals.map((_, index) => centres[index % slides.length]! + Math.floor(index / slides.length) * cycleLength)
@@ -213,10 +188,7 @@ function prepareRow(el: Element, params: EffectParams, ctx: PrepareContext) {
       renderColumn(archive.pixelAt(position))
       return
     }
-    const target = pixelAt(wrapPlace(position, centres.length))
-    let turns = Math.floor(position / centres.length)
-    if (!copies) turns = Math.round((pixelPosition - target) / cycleLength)
-    const nextPixel = cycleLength > 0 ? target + turns * cycleLength : 0
+    const nextPixel = rowTarget(position, { centres, cycleLength }, pixelPosition, !!copies)
     const moveTo = (pixel: number, from: number, atOnce: boolean): void => {
       shiftSlides(pixel, from, atOnce)
       pixelPosition = pixel
@@ -227,12 +199,11 @@ function prepareRow(el: Element, params: EffectParams, ctx: PrepareContext) {
     // A refresh that changed nothing, or a press on the place already headed for, is not a move:
     // nothing to write, and no reason to force a style read to learn where the row stands.
     else if (nextPixel !== pixelPosition) {
-      const travelLimit = line ? visualCycle / 2 : visualCycle - viewportWidth - widest
       let shown = shownPixel()
       // Further than the cards can cover both ends of. The whole row closes the difference at once,
       // as one row, and travels the rest: no card has to be in two places.
-      if (Math.abs(nextPixel - shown) > travelLimit) {
-        const start = nextPixel - Math.sign(nextPixel - shown) * travelLimit
+      const start = travelStart(nextPixel, shown, travelLimit(!!line, visualCycle, viewportWidth, widest))
+      if (start !== undefined) {
         commitWithoutTransition(ctx.win, el, () => moveTo(start, start, true))
         shown = start
       }
@@ -247,12 +218,13 @@ function prepareRow(el: Element, params: EffectParams, ctx: PrepareContext) {
     viewportWidth = host.offsetWidth
     inlineSign = ctx.win.getComputedStyle(host).direction === 'rtl' ? -1 : 1
     slideWidths = slides.map(slide => slide.offsetWidth)
-    const lefts = slides.map((slide, i) => inlineSign === 1 ? slide.offsetLeft : -slide.offsetLeft - slideWidths[i]!)
-    centres = lefts.map((left, index) => left + slideWidths[index]! / 2)
-    const gap = rowGap({ lefts, widths: slideWidths }, host, ctx, !!copies)
-    cycleLength = slides.length ? lefts.at(-1)! + slideWidths.at(-1)! - lefts[0]! + gap : 0
-    widest = Math.max(...slideWidths)
-    const stride = Math.max(...centres.map((centre, index) => (centres[index + 1] ?? centres[0]! + cycleLength) - centre))
+    const geo = rowGeometry(slides.map(slide => slide.offsetLeft), slideWidths, inlineSign, () => {
+      if (!copies) return 0
+      const style = ctx.win.getComputedStyle(host)
+      return parseFloat(style.columnGap || style.gap) || 0
+    })
+    const { lefts, stride } = geo
+    ;({ centres, cycleLength, widest } = geo)
     const geometry = [viewportWidth, inlineSign, cycleLength, ...lefts, ...slideWidths, ...slides.map(slide =>
       `${slide.offsetHeight} ${slide.getAttribute('src')} ${(slide as HTMLImageElement).currentSrc}`)].join()
     return { stride, geometry }
@@ -263,7 +235,7 @@ function prepareRow(el: Element, params: EffectParams, ctx: PrepareContext) {
     measureCopies(stride)
     lineReach = measureLine(stride)
     // Viewport coverage, a recycled slide's width, and one animated step must all fit.
-    const covers = line ? lineReach > 0 : visualCycle - widest - stride >= viewportWidth
+    const covers = line ? lineReach > 0 : loopCovers(visualCycle, widest, stride, viewportWidth)
     looping = visuals.length > 1 && covers && viewportWidth > 0
     attributes.set('data-kui-row-static', String(!looping))
     if (looping) host.scrollLeft = 0
@@ -290,15 +262,7 @@ function prepareRow(el: Element, params: EffectParams, ctx: PrepareContext) {
     positionAt(from, dx, dy = 0) {
       if (archive?.isColumn()) return archive.positionAt(from, dy)
       if (!looping) return 0
-      const count = centres.length
-      const pixel = pixelAt(wrapPlace(from, count)) - inlineSign * dx
-      const turns = Math.floor((pixel - centres[0]!) / cycleLength)
-      const local = pixel - turns * cycleLength
-      let index = 0
-      while (index < count - 1 && local >= centres[index + 1]!) index++
-      const end = centres[index + 1] ?? centres[0]! + cycleLength
-      const fraction = (local - centres[index]!) / (end - centres[index]!)
-      return (Math.floor(from / count) + turns) * count + index + fraction
+      return rowPositionAt(from, dx, inlineSign, { centres, cycleLength })
     },
     faceOf: () => 'front',
     travelSign: () => inlineSign,
@@ -365,32 +329,7 @@ function prepareRow(el: Element, params: EffectParams, ctx: PrepareContext) {
 const LINE_ONLY = ['rise', 'depth', 'yaw', 'perspective', 'attribute'] as const
 
 export const SPATIAL_ROW_PRIMITIVE: Primitive = {
-  id: 'spatial-row',
-  renderer: 'javascript',
-  channels: [
-    CHANNEL.skew,
-    'discrete',
-    ...SPATIAL_DECK_CHANNELS,
-    attributeChannel('data-kui-row-static'),
-    attributeChannel(WRAP_ATTR),
-  ],
-  parameters: {
-    ...Object.fromEntries(Object.entries(DECK_PARAMETERS).filter(([name]) => name !== 'travel')),
-    copies: { type: 'keyword', default: 'none', keywords: ['none', 'auto'], cssProperty: '--kui-copies' },
-    release: { type: 'keyword', default: 'snap', keywords: ['snap', 'free'], cssProperty: '--kui-release' },
-    shape: { type: 'keyword', default: 'row', keywords: ['row', 'line', 'panels'], cssProperty: '--kui-row-shape' },
-    rise: { type: 'length', default: '-36px', cssProperty: '--kui-line-rise' },
-    depth: { type: 'length', default: '70px', cssProperty: '--kui-line-depth' },
-    yaw: { type: 'angle', default: '-25deg', cssProperty: '--kui-line-yaw' },
-    perspective: { type: 'length', default: '1600px', cssProperty: '--kui-perspective' },
-    attribute: { type: 'text', default: '', cssProperty: '--kui-row-attribute' },
-  },
-  supportedTimelines: ['time', 'scroll'],
-  supportedActivations: ['load', 'enter', 'click', 'manual'],
-  defaultActivation: 'load',
-  perfClass: 'compositor',
-  reducedMotion: 'shorten',
-  prepare: deferPrepare(prepareRow),
+  ...javascriptFromDescriptor(SPATIAL_ROW_DESCRIPTOR, deferPrepare(prepareRow)),
   variantFor: (spec, warn) => {
     const line = spec.params.shape === 'line'
     if (!line && LINE_ONLY.some(name => spec.params[name])) warn(`carousel-loop ${LINE_ONLY.join(', ')} require shape:line; ignored.`)
@@ -402,12 +341,4 @@ export const SPATIAL_ROW_PRIMITIVE: Primitive = {
   },
 }
 
-export const ROW_PRESETS: Preset[] = [
-  {
-    name: 'carousel-loop',
-    primitive: 'spatial-row',
-    requiresOwnSubtree: true,
-    phase: 'idle',
-    cloak: true,
-  },
-]
+export const ROW_PRESETS: Preset[] = ROW_PRESET_DESCRIPTORS.map((preset) => ({ ...preset }))

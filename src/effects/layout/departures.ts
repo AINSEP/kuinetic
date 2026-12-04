@@ -3,6 +3,7 @@ import { domMeasure } from '../../core/flip.js'
 import type { Box, FlipSnapshot } from '../../core/flip.js'
 import { createStyleLedger } from '../../core/owned-styles.js'
 import type { StyleLedger } from '../../core/owned-styles.js'
+import { departurePin, departureSize, interruptedBox } from '../../shared/layout/size.js'
 import { timeScaleOf } from '../../core/time-scale.js'
 import type { Cleanup } from '../../core/types.js'
 
@@ -44,16 +45,16 @@ function emit(node: Element, name: string): void {
 export function interruptedSnapshot(before: FlipSnapshot, win: Window): FlipSnapshot {
   const boxes = new Map<Element, Box>()
   for (const [node, box] of before.boxes) {
-    const translate = win.getComputedStyle(node).translate.split(/\s+/).map(Number.parseFloat)
-    boxes.set(node, { ...box, x: box.x + (translate[0] || 0), y: box.y + (translate[1] || 0) })
+    boxes.set(node, interruptedBox(box, win.getComputedStyle(node).translate))
   }
   return { boxes }
 }
 
 function pin(exit: Departure, host: HTMLElement): void {
   const origin = host.getBoundingClientRect()
-  exit.style.set('left', `${exit.box.x - origin.left - host.clientLeft + host.scrollLeft}px`)
-  exit.style.set('top', `${exit.box.y - origin.top - host.clientTop + host.scrollTop}px`)
+  const at = departurePin(exit.box, origin, host)
+  exit.style.set('left', at.left)
+  exit.style.set('top', at.top)
 }
 
 function takeOut(node: HTMLElement, box: Box): Departure {
@@ -62,8 +63,9 @@ function takeOut(node: HTMLElement, box: Box): Departure {
   const exit: Departure = { node, box, style, inert: node.hasAttribute('inert'), done: false }
   node.setAttribute('inert', '')
   style.set('box-sizing', 'border-box')
-  style.set('width', `${box.width}px`)
-  style.set('height', `${box.height}px`)
+  const size = departureSize(box)
+  style.set('width', size.width)
+  style.set('height', size.height)
   // Claim the shorthand too; longhand-only teardown leaves a synthesized zero margin in CSSOM.
   style.claim('margin')
   for (const side of SIDES) style.claim(`margin-${side}`)

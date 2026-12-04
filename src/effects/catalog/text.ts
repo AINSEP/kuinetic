@@ -1,32 +1,65 @@
-import { CHANNEL, SUBTREE_CHANNEL } from '../../core/types.js'
 import type { Cleanup, EffectParams, ParameterSchema, Preset, Primitive } from '../../core/types.js'
 import type { PrepareContext } from '../../core/effect-context.js'
 import { continuousSetup, deferPrepare } from '../../core/instances.js'
 import { frameScheduler, watchElementSize } from '../../core/element-size.js'
 import { staggerRanks } from '../../core/stagger.js'
 import type { SetupResult } from '../../core/instances.js'
+import type { PrimitiveDescriptor } from '../../shared/motion/descriptors.js'
 import type { Registry } from '../../core/registry.js'
-import { cssPrimitive, TRIGGER_DELAY_PARAM } from './shared.js'
+import { presetFromDescriptor, primitiveFromDescriptor as fromDescriptor } from './descriptor-bindings.js'
 import {
-  SCRAMBLE_CHARSETS,
+  REDACTION_REVEAL_DESCRIPTOR,
+  TEXT_3D_EXTRUDE_DESCRIPTOR,
+  TEXT_GRADIENT_SWEEP_DESCRIPTOR,
+  TEXT_MARQUEE_DESCRIPTOR,
+  TEXT_OUTLINE_FILL_DESCRIPTOR,
+  TEXT_PRESET_DESCRIPTORS,
+  TEXT_SHIMMER_DESCRIPTOR,
+  TEXT_SWEEP_DESCRIPTOR,
+  VAR_AXIS_DESCRIPTOR,
+  VAR_SLANT_DESCRIPTOR,
+  VAR_WEIGHT_DESCRIPTOR,
+  VAR_WIDTH_DESCRIPTOR,
+  gradientSweepVariant,
+  varAxisVariant,
+} from '../../shared/text/tracks.js'
+import {
   applyStaggerVars,
   applySplitMask,
   appendSpansFor,
   createStepRunner,
   hasInteractiveDescendant,
   installSplitLayers,
-  naturalTypeDelay,
-  nextTypeState,
   rewrapLineSpans,
-  scrambledFrame,
   segmentGraphemes,
   splitRevealFinishMs,
   stepMsFor,
-  varAxisParams,
-  varAxisVariant,
 } from './text-shared.js'
-import type { SplitLayers, SplitUnit, TypeState } from './text-shared.js'
+import type { SplitLayers, SplitUnit } from './text-shared.js'
+import {
+  SPLIT_PRESET_DESCRIPTORS,
+  SPLIT_TEXT_DESCRIPTOR,
+  SPLIT_TEXT_MOTION_DESCRIPTOR,
+} from '../../shared/text/reveal.js'
+import {
+  PLAYBACK_PRESET_DESCRIPTORS,
+  SCRAMBLE_CHARSETS,
+  SCRAMBLE_TEXT_DESCRIPTOR,
+  TYPEWRITER_DESCRIPTOR,
+  TYPEWRITER_SCATTER_CHANNELS,
+  WORD_CYCLER_DESCRIPTOR,
+  WORD_CYCLER_TRANSITION,
+  WORD_SWAP_MS,
+  naturalTypeDelay,
+  nextWordIndex,
+  scrambleCycleTick,
+  scrambleTick,
+  scrambledFrame,
+  typewriterTick,
+} from '../../shared/text/playback.js'
+import type { ScrambleCycleState, ScrambleState, TypewriterState } from '../../shared/text/playback.js'
 import { prepareScatterTypewriter } from './typewriter-scatter.js'
+import { cloneParameters } from '../../core/descriptor-bindings.js'
 
 /**
  * Text and typography effects (catalog section D).
@@ -40,79 +73,15 @@ import { prepareScatterTypewriter } from './typewriter-scatter.js'
  */
 
 // --- CSS-tier: gradients, sweeps, variable-font axes, marquee, redaction, extrude ---
-
-const fontWeightParams: ParameterSchema = {
-  from: { type: 'number', default: '100', cssProperty: '--kui-from-weight', minimum: 1, maximum: 1000 },
-  to: { type: 'number', default: '800', cssProperty: '--kui-to-weight', minimum: 1, maximum: 1000 },
-}
-
-const fontWidthParams: ParameterSchema = {
-  from: { type: 'percentage', default: '75%', cssProperty: '--kui-from-width' },
-  to: { type: 'percentage', default: '125%', cssProperty: '--kui-to-width' },
-}
-
-const fontSlantParams: ParameterSchema = {
-  from: { type: 'angle', default: '0deg', cssProperty: '--kui-from-slant' },
-  to: { type: 'angle', default: '10deg', cssProperty: '--kui-to-slant' },
-}
-
-const textSweepParams: ParameterSchema = {
-  color: { type: 'color', default: 'currentColor', cssProperty: '--kui-sweep-color' },
-}
-
-const extrudeParams: ParameterSchema = {
-  angle: { type: 'angle', default: '-20deg', cssProperty: '--kui-from-angle' },
-  distance: { type: 'length', default: '32px', cssProperty: '--kui-distance' },
-}
+//
+// What each of these is (channels, parameters, tracks, aliases) is `shared/text/tracks.ts`. The
+// notes below are about the web: what the stylesheet paints beside the keyframe, and `variantFor`.
 
 export const TEXT_CSS_PRIMITIVES: Primitive[] = [
-  // `color`, alongside `background`, for `text-shimmer` and `text-gradient-sweep` alike: each
-  // one's unconditional rule sets `-webkit-text-fill-color: transparent` so the `background-image`
-  // gradient shows through the glyphs (the standard gradient-text technique). That is a real claim
-  // on the glyph fill, the same physical property `text-outline-fill` animates on its own `color`
-  // channel below — without it the two look disjoint to the compiler (`background` vs
-  // `stroke`+`color`) and composing them would let whichever applied last silently win the glyph
-  // fill instead of being flagged as a conflict.
-  cssPrimitive('text-shimmer', [CHANNEL.background, CHANNEL.color], { reducedMotion: 'disable' }),
-  // Which is exactly what `text-sweep` must *not* claim. Of the three presets in that family only
-  // `gradient-sweep` goes near the fill: its rule sets `-webkit-text-fill-color: transparent` and
-  // its keyframe drives `background-position` across the clipped glyphs. `highlight-sweep` and
-  // `underline-draw` just paint a `background-image` — a highlight bar and a 2px underline, both
-  // animated through `background-size`, both leaving the glyph fill alone (see text.css). Claiming
-  // `color` for all three made the compiler reject compositions like
-  // `underline-draw, text-outline-fill` as a glyph-fill conflict even though they touch entirely
-  // disjoint properties, and a conflict check that cries wolf is one authors learn to ignore.
-  //
-  // The fix is a second primitive rather than a per-preset channel override, because a narrowing
-  // override is not a thing this library has. Channels are declared on the primitive; the only
-  // per-entry adjustment is `variantFor`, and `channelsFor` in compile.ts unions its result over
-  // the declaration, so a variant can only ever *widen* (see the note on `Primitive.variantFor` in
-  // core/types.ts). That direction is deliberate — widening keeps an under-claim from slipping past
-  // conflict detection — so expressing "these two presets claim less" would mean new machinery in
-  // core/channels.ts, to buy exactly what a second primitive already buys. Two presets writing a
-  // different property set than the third is not a parameter difference, which is all a preset is
-  // meant to express; it is what "different primitive" already means here.
-  {
-    ...cssPrimitive('text-gradient-sweep', [CHANNEL.background, CHANNEL.color], { parameters: {
-      ...textSweepParams,
-      fill: { type: 'keyword', default: 'false', keywords: ['true', 'false'], cssProperty: '--kui-sweep-fill' },
-    } }),
-    variantFor(spec) {
-      if (spec.params.fill !== 'true') return {}
-      const paint = 'linear-gradient(90deg, var(--kui-sweep-color, currentColor) 50%, color-mix(in srgb, var(--kui-sweep-color, currentColor) 20%, transparent) 50%)'
-      return { params: { ...spec.params, paint, 'fill-start': '100%', 'fill-end': '0%', 'fill-size': '200%' }, schema: {
-        paint: { type: 'keyword', default: paint, keywords: [paint], cssProperty: '--kui-sweep-paint' },
-        'fill-start': { type: 'percentage', default: '100%', cssProperty: '--kui-sweep-start' },
-        'fill-end': { type: 'percentage', default: '0%', cssProperty: '--kui-sweep-end' },
-        'fill-size': { type: 'percentage', default: '200%', cssProperty: '--kui-sweep-size' },
-      } }
-    },
-  },
-  cssPrimitive('text-sweep', [CHANNEL.background], { parameters: {
-    ...textSweepParams,
-    position: { type: 'percentage', default: '100%', cssProperty: '--kui-sweep-position' },
-  } }),
-  cssPrimitive('text-outline-fill', [CHANNEL.stroke, CHANNEL.color]),
+  fromDescriptor(TEXT_SHIMMER_DESCRIPTOR),
+  { ...fromDescriptor(TEXT_GRADIENT_SWEEP_DESCRIPTOR), variantFor: gradientSweepVariant },
+  fromDescriptor(TEXT_SWEEP_DESCRIPTOR),
+  fromDescriptor(TEXT_OUTLINE_FILL_DESCRIPTOR),
   /*
    * The three named axes stay, and stay implemented the way they are.
    *
@@ -138,9 +107,9 @@ export const TEXT_CSS_PRIMITIVES: Primitive[] = [
    * legacy spellings of the generic one; they are the correct implementation for the three axes CSS
    * modelled properly, and `var-axis` is for the axes it did not.
    */
-  cssPrimitive('var-weight', ['font'], { parameters: fontWeightParams }),
-  cssPrimitive('var-width', ['font'], { parameters: fontWidthParams }),
-  cssPrimitive('var-slant', ['font'], { parameters: fontSlantParams }),
+  fromDescriptor(VAR_WEIGHT_DESCRIPTOR),
+  fromDescriptor(VAR_WIDTH_DESCRIPTOR),
+  fromDescriptor(VAR_SLANT_DESCRIPTOR),
   /*
    * Channel `font`, the same as its three siblings, which is what stops `data-kui="var-weight,
    * var-axis"` compiling. That pair looks composable — two different CSS properties — and is not:
@@ -151,7 +120,7 @@ export const TEXT_CSS_PRIMITIVES: Primitive[] = [
    * `variantFor` is spread on rather than passed through `cssPrimitive`, whose options object
    * covers the shared timing/activation defaults only. Nothing else about this primitive differs.
    */
-  { ...cssPrimitive('var-axis', ['font'], { parameters: varAxisParams }), variantFor: varAxisVariant },
+  { ...fromDescriptor(VAR_AXIS_DESCRIPTOR), variantFor: varAxisVariant },
   /*
    * `defaultActivation: 'load'` for the same reason every ambient primitive declares it, and it
    * was missing here: a marquee is continuous motion, so `reducedMotion: 'disable'` is only half
@@ -172,49 +141,12 @@ export const TEXT_CSS_PRIMITIVES: Primitive[] = [
   // `marquee-scroll-linked` also pins `display: flex` so the two duplicated text spans it draws sit
   // side by side. Unrelated to `catalog/discrete.ts`'s show/hide use of the same channel — see that
   // channel's own doc comment in `test/support/channel-properties.ts`.
-  cssPrimitive('text-marquee', [CHANNEL.translate, 'discrete'], {
-    timelines: ['time', 'scroll'],
-    defaultActivation: 'load',
-    reducedMotion: 'disable',
-  }),
-  // `'discrete'` alongside `clip`: the unconditional rule also pins `display: inline-block` for
-  // sizing, same reasoning as `text-marquee` above.
-  cssPrimitive('redaction-reveal', [CHANNEL.clip, 'discrete']),
-  // `'text-shadow'` beside the two transform channels: the keyframe tweens `rotate`/`translate`,
-  // but the unconditional `[data-kui-fx~='text-3d-extrude']` rule in `text.css` also paints a
-  // six-layer `text-shadow` stack — the extrusion itself, and the loudest thing this effect does.
-  // It went undeclared from the day the effect landed because `text-shadow` was mapped under no
-  // channel in `test/support/channel-properties.ts`, so the static-rule invariant never looked at
-  // the property. Nothing else in the catalog writes `text-shadow` yet, which is the only reason
-  // this never surfaced as a real collision; the channel is what stops the second one from doing so.
-  // `'discrete'` for the same rule's `display: inline-block` sizing declaration.
-  cssPrimitive('text-3d-extrude', [CHANNEL.rotate, CHANNEL.translate, 'text-shadow', 'discrete'], {
-    parameters: extrudeParams,
-  }),
+  { ...fromDescriptor(TEXT_MARQUEE_DESCRIPTOR), defaultActivation: 'load' },
+  fromDescriptor(REDACTION_REVEAL_DESCRIPTOR),
+  fromDescriptor(TEXT_3D_EXTRUDE_DESCRIPTOR),
 ]
 
-export const TEXT_CSS_PRESETS: Preset[] = [
-  { name: 'gradient-shimmer', phase: 'idle', primitive: 'text-shimmer', keyframes: 'kui-gradient-shimmer' },
-  { name: 'gradient-sweep', primitive: 'text-gradient-sweep', keyframes: 'kui-gradient-sweep' },
-  {
-    name: 'highlight-sweep',
-    primitive: 'text-sweep',
-    keyframes: 'kui-highlight-sweep',
-    params: { color: 'gold' },
-  },
-  { name: 'underline-draw', primitive: 'text-sweep', keyframes: 'kui-underline-draw' },
-  { name: 'text-outline-fill', primitive: 'text-outline-fill', keyframes: 'kui-text-outline-fill' },
-  { name: 'var-weight', primitive: 'var-weight', keyframes: 'kui-var-weight' },
-  { name: 'var-width', primitive: 'var-width', keyframes: 'kui-var-width' },
-  { name: 'var-slant', primitive: 'var-slant', keyframes: 'kui-var-slant' },
-  { name: 'var-axis', primitive: 'var-axis', keyframes: 'kui-var-axis' },
-  { name: 'marquee', phase: 'idle', primitive: 'text-marquee', keyframes: 'kui-marquee' },
-  // Linear: scroll position is already the clock, so a curve would only make the strip run out of
-  // travel early and sit nearly still for the rest of the page.
-  { name: 'marquee-scroll-linked', primitive: 'text-marquee', keyframes: 'kui-marquee', params: { ease: 'linear' } },
-  { name: 'redaction-reveal', primitive: 'redaction-reveal', keyframes: 'kui-redaction-reveal' },
-  { name: 'text-3d-extrude', primitive: 'text-3d-extrude', keyframes: 'kui-text-3d-extrude', cloak: true },
-]
+export const TEXT_CSS_PRESETS: Preset[] = TEXT_PRESET_DESCRIPTORS.map(presetFromDescriptor)
 
 // --- JS-tier: segmentation, typing, scrambling, cycling ---
 
@@ -229,10 +161,8 @@ function jsTextPrimitive(id: string, channels: string[], options: JsTextPrimitiv
   return {
     id,
     renderer: 'javascript',
-    // Every one of these replaces the host's children with its own spans or layers, so it owns
-    // them: beside a deck it would split the slides, beside `slow-mo` it would swallow the toggle.
-    channels: [...channels, SUBTREE_CHANNEL],
-    parameters: options.parameters,
+    channels,
+    parameters: cloneParameters(options.parameters),
     supportedTimelines: ['time'],
     supportedActivations: ['load', 'enter', 'hover', 'focus', 'click', 'manual'],
     defaultActivation: 'enter',
@@ -247,82 +177,16 @@ function jsTextPrimitive(id: string, channels: string[], options: JsTextPrimitiv
   }
 }
 
-const splitTiming: ParameterSchema = {
-  hold: { type: 'keyword', default: 'false', keywords: ['false', 'true'], cssProperty: '--kui-split-hold' },
-  duration: { type: 'time', default: '500ms', cssProperty: '--kui-duration' },
-  ...TRIGGER_DELAY_PARAM,
-  ease: { type: 'easing', default: 'ease-out', cssProperty: '--kui-ease' },
-  stagger: { type: 'time', default: '30ms', cssProperty: '--kui-stagger' },
-  unit: {
-    type: 'keyword',
-    default: 'chars',
-    cssProperty: '--kui-unit',
-    keywords: ['chars', 'words', 'lines'],
-  },
-  direction: {
-    type: 'keyword',
-    default: 'fade',
-    cssProperty: '--kui-direction',
-    keywords: ['fade', 'up', 'down', 'mask', 'rise-mask'],
-  },
-}
-
-const motionParams: ParameterSchema = {
-  stagger: { type: 'time', default: '40ms', cssProperty: '--kui-stagger' },
-  // `duration`/`ease` are deliberately *not* declared beside the delay: text.css pins both for
-  // wave and jitter on a higher-specificity `[data-kui-split-fx='wave'] .kui-split-item` rule, so
-  // declaring them would advertise two knobs that the stylesheet then overrides. `animation-delay`
-  // is the one the phase-start rule leaves alone, which is what lets `applyStaggerVars` honour it.
-  ...TRIGGER_DELAY_PARAM,
-  motion: {
-    type: 'keyword',
-    default: 'wave',
-    cssProperty: '--kui-motion',
-    keywords: ['wave', 'jitter'],
-  },
-}
-
-const typewriterParams: ParameterSchema = {
-  rhythm: { type: 'keyword', default: 'fixed', keywords: ['fixed', 'natural'], cssProperty: '--kui-typewriter-rhythm' },
-  erase: { type: 'keyword', default: 'delete', keywords: ['delete', 'scatter'], cssProperty: '--kui-typewriter-erase' },
-  words: { type: 'text', default: '', cssProperty: '--kui-words' },
-  interval: { type: 'time', default: '1500ms', cssProperty: '--kui-interval' },
-  step: { type: 'time', default: '55ms', cssProperty: '--kui-step' },
-  loop: { type: 'keyword', default: 'false', cssProperty: '--kui-loop', keywords: ['true', 'false'] },
-  ...TRIGGER_DELAY_PARAM,
-}
-
-const scrambleParams: ParameterSchema = {
-  step: { type: 'time', default: '40ms', cssProperty: '--kui-step' },
-  // `duration` gets no such shared declaration: `stepMsFor` reads its authored-or-not distinction
-  // to decide between a whole-effect time and a per-tick `step:`, and a schema default would erase
-  // that distinction. A `0ms` delay default has no equivalent problem.
-  ...TRIGGER_DELAY_PARAM,
-  revealEvery: {
-    type: 'number',
-    default: '2',
-    cssProperty: '--kui-reveal-every',
-    minimum: 1,
-    integer: true,
-  },
-  charset: {
-    type: 'keyword',
-    default: 'upper',
-    cssProperty: '--kui-charset',
-    keywords: ['upper', 'binary', 'symbols'],
-  },
-}
-
-const wordCyclerParams: ParameterSchema = {
-  swap: { type: 'keyword', default: 'fade', keywords: ['fade', 'scramble'], cssProperty: '--kui-word-swap' },
-  from: { type: 'keyword', default: 'start', keywords: ['start', 'end', 'center', 'edges'], cssProperty: '--kui-resolve-order' },
-  step: { type: 'time', default: '40ms', cssProperty: '--kui-step' },
-  words: { type: 'text', default: '', cssProperty: '--kui-words' },
-  interval: { type: 'time', default: '2200ms', cssProperty: '--kui-interval' },
-  // Load-bearing here, not just for symmetry: a cycler has no authored `duration` — `interval:`
-  // paces it — so the positional "duration then delay" slot only reached a delay when the author
-  // wrote a throwaway first value, `word-cycler 0ms 300ms`.
-  ...TRIGGER_DELAY_PARAM,
+/** A JS-tier primitive whose schema, channels and perf class are the shared descriptor's. */
+function jsFromDescriptor(
+  descriptor: PrimitiveDescriptor,
+  options: Pick<JsTextPrimitiveOptions, 'prepare' | 'repeatable'>,
+): Primitive {
+  return jsTextPrimitive(descriptor.id, [...descriptor.channels], {
+    parameters: descriptor.parameters,
+    ...(descriptor.perfClass ? { perfClass: descriptor.perfClass } : {}),
+    ...options,
+  })
 }
 
 /**
@@ -550,12 +414,12 @@ function prepareTypewriter(el: Element, params: EffectParams, ctx: PrepareContex
   const layers = installSplitLayers(el, el.ownerDocument)
   layers.decorative.classList.add('kui-typewriter')
   if (params.is('erase', 'scatter')) return prepareScatterTypewriter(layers, params, ctx, words)
-  let wordIndex = 0
-  let graphemes = segmentGraphemes(words[0] ?? layers.originalText)
-  let state: TypeState = { index: 0, deleting: false }
+  const wordGraphemes = (words.length > 0 ? words : [layers.originalText]).map((word) => segmentGraphemes(word))
+  const totals = wordGraphemes.map((graphemes) => graphemes.length)
+  let state: TypewriterState = { index: 0, deleting: false, wordIndex: 0, rest: 0 }
+  let graphemes = wordGraphemes[0]!
   const requestedStep = stepMsFor(params, graphemes.length, 55)
   const stepMs = words.length > 0 ? Math.max(1, requestedStep) : requestedStep
-  let rest = 0
   const render = (count: number): void => {
     layers.decorative.textContent = graphemes.slice(0, count).join('')
   }
@@ -575,15 +439,16 @@ function prepareTypewriter(el: Element, params: EffectParams, ctx: PrepareContex
       }
       : undefined,
     tick: () => {
-      if (rest > 0) { rest -= stepMs; return false }
-      if (state.deleting && state.index === 1 && words.length > 0) {
-        wordIndex = (wordIndex + 1) % words.length
-        graphemes = segmentGraphemes(words[wordIndex]!)
-      }
-      const step = nextTypeState(state, graphemes.length, loop)
-      state = step
-      if (words.length > 0 && step.deleting && step.index === graphemes.length) rest = params.ms('interval', 1500)
-      render(step.index)
+      const step = typewriterTick(state, {
+        totals,
+        hasWords: words.length > 0,
+        loop,
+        stepMs,
+        intervalMs: params.ms('interval', 1500),
+      })
+      state = step.state
+      graphemes = wordGraphemes[state.wordIndex]!
+      if (step.render) render(state.index)
       return step.done
     },
   })
@@ -647,10 +512,9 @@ function prepareScramble(el: Element, params: EffectParams, ctx: PrepareContext)
   const layers = installSplitLayers(el, el.ownerDocument)
   layers.decorative.classList.add('kui-scramble')
   const graphemes = segmentGraphemes(layers.originalText)
-  let resolved = 0
-  let ticks = 0
+  let progress: ScrambleState = { ticks: 0, resolved: 0 }
   const render = (): void => {
-    layers.decorative.textContent = scrambledFrame(graphemes, resolved, charset, Math.random)
+    layers.decorative.textContent = scrambledFrame(graphemes, progress.resolved, charset)
   }
   // Paint the fully-scrambled from-state before the delay rather than during it, the way
   // `animation-fill-mode: both` holds a CSS effect's first frame through its `animation-delay`.
@@ -672,10 +536,10 @@ function prepareScramble(el: Element, params: EffectParams, ctx: PrepareContext)
     delayMs: params.timing.delayMs ?? params.ms('delay', 0),
     stepMs: stepMsFor(params, totalTicks, Math.max(1, 700 / totalTicks)),
     tick: () => {
-      ticks++
-      if (ticks % revealEvery === 0) resolved++
+      const step = scrambleTick(progress, revealEvery, graphemes.length)
+      progress = step
       render()
-      const done = resolved >= graphemes.length
+      const done = step.done
       // Released on the same tick that paints the real text, so the box is never unpinned while a
       // random-width frame is still on screen. Restoring right after is what keeps the resolved
       // text from sitting permanently duplicated across the decorative and SR-only layers (see
@@ -707,7 +571,7 @@ function prepareScramble(el: Element, params: EffectParams, ctx: PrepareContext)
     finished: run.finished,
     finish: () => {
       run.stop()
-      resolved = graphemes.length
+      progress = { ...progress, resolved: graphemes.length }
       render()
       releaseSizeLock()
       layers.restore()
@@ -755,7 +619,7 @@ function prepareWordCycler(el: Element, params: EffectParams, ctx: PrepareContex
   if (params.text('swap', 'fade') === 'scramble') return prepareScrambleCycle(el, params, ctx, words)
 
   const layers = installSplitLayers(el, el.ownerDocument)
-  const swapMs = 150
+  const swapMs = WORD_SWAP_MS
   let index = 0
   // The `words.length === 0` guard just above means `words` is non-empty here.
   layers.decorative.textContent = words[0]!
@@ -789,8 +653,8 @@ function prepareWordCycler(el: Element, params: EffectParams, ctx: PrepareContex
       el.classList.add('kui-word-cycler-swap')
       const handle = ctx.win.setTimeout(() => {
         pendingSwaps.delete(handle)
-        index = (index + 1) % words.length
-        // Modulo by `words.length` (always >= 1, per the guard above) keeps `index` in bounds.
+        index = nextWordIndex(index, words.length)
+        // `words.length` is always >= 1 (guard above), so `index` stays in bounds.
         layers.decorative.textContent = words[index]!
         el.classList.remove('kui-word-cycler-swap')
       }, swapMs)
@@ -821,149 +685,79 @@ function prepareWordCycler(el: Element, params: EffectParams, ctx: PrepareContex
 function prepareScrambleCycle(el: Element, params: EffectParams, ctx: PrepareContext, words: string[]): SetupResult {
   const layers = installSplitLayers(el, el.ownerDocument)
   const order = params.text('from', 'start') as 'start' | 'end' | 'center' | 'edges'
-  let index = 0
-  let graphemes = segmentGraphemes(words[index]!)
-  let ranks = staggerRanks(graphemes.length, order)
-  let count = Math.max(...ranks) + 1
-  let resolved = 0
-  let outgoing = false
-  let rest = 0
+  // Segmentation and ranks are fixed per word, so they are worked out once, not on every swap.
+  const wordGraphemes = words.map((word) => segmentGraphemes(word))
+  const wordRanks = wordGraphemes.map((graphemes) => staggerRanks(graphemes.length, order))
+  const counts = wordRanks.map((ranks) => Math.max(...ranks) + 1)
+  let state: ScrambleCycleState = { index: 0, resolved: 0, outgoing: false, rest: 0 }
   const stepMs = Math.max(1, params.ms('step', 40))
   const render = (): void => {
-    const frameRanks = outgoing ? ranks.map((rank) => count - 1 - rank) : ranks
-    layers.decorative.textContent = scrambledFrame(graphemes, resolved, SCRAMBLE_CHARSETS.symbols!, Math.random, frameRanks)
+    const ranks = wordRanks[state.index]!
+    const frameRanks = state.outgoing ? ranks.map((rank) => counts[state.index]! - 1 - rank) : ranks
+    layers.decorative.textContent = scrambledFrame(
+      wordGraphemes[state.index]!,
+      state.resolved,
+      SCRAMBLE_CHARSETS.symbols!,
+      Math.random,
+      frameRanks,
+    )
   }
   render()
   const run = createStepRunner(ctx.win, {
     delayMs: params.timing.delayMs ?? params.ms('delay', 0),
     stepMs,
     tick: () => {
-      if (rest > 0) rest -= stepMs
-      else {
-        resolved += outgoing ? -1 : 1
-        if (outgoing && resolved < 0) {
-          index = (index + 1) % words.length
-          graphemes = segmentGraphemes(words[index]!)
-          ranks = staggerRanks(graphemes.length, order)
-          count = Math.max(...ranks) + 1
-          resolved = 0
-          outgoing = false
-        }
-        render()
-        if (!outgoing && resolved >= count) {
-          outgoing = true
-          rest = params.ms('interval', 2200)
-        }
-      }
+      const step = scrambleCycleTick(state, counts, stepMs, params.ms('interval', 2200))
+      state = step.state
+      if (step.render) render()
       return false
     },
   })
   return {
     cleanup: () => { run.stop(); layers.restore() },
     finished: run.finished,
-    finish: () => { run.stop(); layers.decorative.textContent = words[index]! },
+    finish: () => { run.stop(); layers.decorative.textContent = words[state.index]! },
   }
 }
 
 export const TEXT_JS_PRIMITIVES: Primitive[] = [
   // `'content'`: rewrites the element's DOM content, so two of these on one element must conflict.
-  jsTextPrimitive('split-text', [CHANNEL.opacity, CHANNEL.translate, CHANNEL.clip, 'content'], {
-    parameters: splitTiming,
+  jsFromDescriptor(SPLIT_TEXT_DESCRIPTOR, {
     // A timed reveal restores the markup on finish, so a replay starts clean (`hold` bails to a
     // continuous setup, which stops the loop after one run).
     repeatable: true,
     prepare: deferPrepare(prepareSplitText),
   }),
   // `'content'`: rewrites the element's DOM content, so two of these on one element must conflict.
-  jsTextPrimitive('split-text-motion', [CHANNEL.translate, CHANNEL.rotate, 'content'], {
-    parameters: motionParams,
+  jsFromDescriptor(SPLIT_TEXT_MOTION_DESCRIPTOR, {
     prepare: deferPrepare(prepareSplitMotion),
-    perfClass: 'continuous',
   }),
-  // `'content'`: rewrites the element's DOM content, so two of these on one element must conflict.
+  // What each of these claims (channels, parameters, perf class) is `shared/text/playback.ts`.
   {
-    ...jsTextPrimitive('typewriter', [CHANNEL.clip, 'content'], {
-      parameters: typewriterParams,
-      repeatable: true,
-      prepare: deferPrepare(prepareTypewriter),
-      perfClass: 'continuous',
-    }),
+    ...jsFromDescriptor(TYPEWRITER_DESCRIPTOR, { repeatable: true, prepare: deferPrepare(prepareTypewriter) }),
     variantFor: spec => spec.params.erase === 'scatter'
-      ? { channels: [CHANNEL.translate, CHANNEL.rotate, CHANNEL.opacity] }
+      ? { channels: [...TYPEWRITER_SCATTER_CHANNELS] }
       : {},
   },
   // `min-width`/`min-height`: the rest box it pins while the glyphs churn (`prepareScramble`).
-  jsTextPrimitive('scramble-text', ['content', 'min-width', 'min-height'], {
-    parameters: scrambleParams,
-    repeatable: true,
-    prepare: deferPrepare(prepareScramble),
-    perfClass: 'continuous',
-  }),
-  // `CHANNEL.opacity` alongside `'content'`: the host rule's swap transition (text.css) fades
-  // `opacity`, which `content` alone does not cover — see this preset's own `transitions` below
-  // and text.css's `[data-kui-fx~='word-cycler']` rule. Undeclared before, this primitive's fade
-  // was invisible to `findConflicts`: composing it with any other opacity-channel effect looked
-  // disjoint to the compiler while both silently fought over the same fade. `'discrete'` for the
-  // same rule's `display: inline-block` sizing declaration — same reasoning as `text-marquee`.
-  jsTextPrimitive('word-cycler', ['content', CHANNEL.opacity, 'discrete'], {
-    parameters: wordCyclerParams,
-    prepare: deferPrepare(prepareWordCycler),
-    perfClass: 'continuous',
-  }),
+  jsFromDescriptor(SCRAMBLE_TEXT_DESCRIPTOR, { repeatable: true, prepare: deferPrepare(prepareScramble) }),
+  // `opacity` and `discrete` are declared so `findConflicts` sees the swap fade and the host rule's
+  // `display: inline-block` (text.css `[data-kui-fx~='word-cycler']`); undeclared, composing this
+  // with another opacity effect looked disjoint while both fought over the same fade.
+  jsFromDescriptor(WORD_CYCLER_DESCRIPTOR, { prepare: deferPrepare(prepareWordCycler) }),
 ]
 
-/**
- * Per-unit gap between staggered pieces, overriding `splitTiming`'s single `30ms` default.
- *
- * One stagger cannot serve all three units. A stagger only *reads* as a stagger when the spread it
- * produces — `(itemCount - 1) × stagger` — is a real fraction of each item's own duration; below
- * that the pieces are all mid-fade at the same instant and the split is indistinguishable from one
- * plain fade of the whole block. Character counts are large enough that `30ms` clears that bar on
- * its own (a 40-character line spreads over 1170ms), but the same 30ms across 6 words spreads
- * 150ms, and across 3 lines just 60ms — which is why `split-words` and `split-lines` were reported
- * as "not animating" while `split-chars` looked fine. They were animating; there was nothing to
- * see. Bigger units are fewer, so each gap has to be proportionally larger to cover the same
- * ground.
- *
- * These are defaults, not fixed values: `split-words stagger:200ms` still wins, because
- * `js-effect-preparer` spreads the authored `spec.params` over the preset's.
- */
-const CHARS_STAGGER = '30ms'
-const WORDS_STAGGER = '90ms'
-const LINES_STAGGER = '160ms'
-
 export const TEXT_JS_PRESETS: Preset[] = [
-  // `cloak: true` on the three fades too: their from-state is the text *unsplit and invisible per
-  // piece*, installed by JS at start. Without the cloak the whole heading painted at rest for a
-  // frame, vanished, then faded in piece by piece (a flash on `on:load`).
-  { name: 'split-chars', primitive: 'split-text', params: { unit: 'chars', direction: 'fade', stagger: CHARS_STAGGER }, cloak: true },
-  { name: 'split-words', primitive: 'split-text', params: { unit: 'words', direction: 'fade', stagger: WORDS_STAGGER }, cloak: true },
-  { name: 'split-lines', primitive: 'split-text', params: { unit: 'lines', direction: 'fade', stagger: LINES_STAGGER }, cloak: true },
-  { name: 'text-reveal-up', primitive: 'split-text', params: { unit: 'words', direction: 'up', stagger: WORDS_STAGGER }, cloak: true },
-  { name: 'text-reveal-down', primitive: 'split-text', params: { unit: 'words', direction: 'down', stagger: WORDS_STAGGER }, cloak: true },
-  { name: 'text-reveal-mask', primitive: 'split-text', params: { unit: 'lines', direction: 'mask', stagger: LINES_STAGGER }, cloak: true },
+  // What each split-text name plays (unit, direction, per-unit stagger, cloak) is
+  // `shared/text/reveal.ts`.
+  ...SPLIT_PRESET_DESCRIPTORS.map(presetFromDescriptor),
 
-  { name: 'text-wave', primitive: 'split-text-motion', params: { motion: 'wave' } },
-  { name: 'text-jitter', primitive: 'split-text-motion', params: { motion: 'jitter' } },
-
-  // Typewriter starts blank (the decorative layer is emptied and refilled grapheme by grapheme) and
-  // scramble/decode/glitch start as noise — both differ from the static text, so both cloak.
-  // text-wave/text-jitter above do not: their from-state is the text itself, already readable.
-  { name: 'typewriter', primitive: 'typewriter', params: { loop: 'false' }, cloak: true },
-  { name: 'typewriter-loop', primitive: 'typewriter', params: { loop: 'true' }, cloak: true },
-
-  { name: 'scramble', primitive: 'scramble-text', params: { charset: 'upper' }, cloak: true },
-  { name: 'decode', primitive: 'scramble-text', params: { charset: 'binary' }, cloak: true },
-  { name: 'glitch', primitive: 'scramble-text', params: { charset: 'symbols' }, cloak: true },
-
-  {
-    name: 'word-cycler',
-    primitive: 'word-cycler',
-    // Transcribed from text.css's own `transition: opacity 150ms ease-out` — a cycler paces
-    // itself off `interval:`, not a generated `--kui-word-cycler-duration`, so this is a literal
-    // the same way `header-shrink`'s three segments are.
-    transitions: [{ property: 'opacity', duration: '150ms', easing: 'ease-out' }],
-  },
+  // What each typing, scrambling and cycling name plays (and why they cloak) is
+  // `shared/text/playback.ts`.
+  ...PLAYBACK_PRESET_DESCRIPTORS.map((descriptor) => {
+    const preset = presetFromDescriptor(descriptor)
+    return descriptor.name === 'word-cycler' ? { ...preset, transitions: [{ ...WORD_CYCLER_TRANSITION }] } : preset
+  }),
 ]
 
 export const TEXT_PRIMITIVES: Primitive[] = [...TEXT_CSS_PRIMITIVES, ...TEXT_JS_PRIMITIVES]

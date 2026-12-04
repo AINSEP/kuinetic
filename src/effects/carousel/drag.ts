@@ -5,6 +5,7 @@ import { createStyleLedger } from '../../core/owned-styles.js'
 import type { StyleLedger } from '../../core/owned-styles.js'
 import type { Cleanup } from '../../core/types.js'
 import { createCoast } from './coast.js'
+import { dragAcross, dragDown, nearestPlace, projectRelease, releaseAdvance, snapTo, wrapPlace } from '../../shared/carousel/place.js'
 
 /**
  * Spinning a ring by hand.
@@ -41,12 +42,6 @@ import { createCoast } from './coast.js'
  * - **Keyboard.** Arrows, Home and End, because a control that can only be operated by dragging is
  *   not operable at all for a large number of people.
  */
-
-/** Seconds of coasting a release is projected forward. Longer overshoots; shorter feels braked. */
-const MOMENTUM_SECONDS = 0.28
-
-/** Places a single flick may carry, however hard it is thrown. */
-const MAX_FLICK_PLACES = 4
 
 /** Movement, in pixels, below which a pointer sequence is a press rather than a drag. */
 const DRAG_THRESHOLD_PX = 6
@@ -91,80 +86,7 @@ export interface RingDragRequest {
   setDragging(dragging: boolean): void
 }
 
-/**
- * Where a release coasts to, before snapping.
- *
- * Velocity is in pixels per second and the ring is measured in places, so the projection is
- * `velocity / travel * seconds` — one conversion, in one place, in the unit the index uses.
- *
- * Capped, and the cap is not politeness. Uncapped, a hard flick on a phone (velocities of several
- * thousand pixels per second are ordinary) projects a dozen places, and a ring that spins a dozen
- * cards from one flick has stopped being a control and become a slot machine: the visitor cannot
- * predict where it lands, so they cannot aim, so they flick again. Four places is far enough that a
- * deliberate throw clearly differs from a nudge and close enough that the destination stays
- * legible.
- *
- * Pure and exported so both halves — the conversion and the cap — are assertable without a pointer.
- *
- * @param position - Where the ring is at release, in places.
- * @param velocityPxPerSec - Signed pointer velocity along the drag axis.
- * @param travelPx - Pixels per place.
- * @returns The un-snapped position the ring is heading for.
- * @complexity O(1) time and space.
- */
-export function projectRelease(
-  position: number,
-  velocityPxPerSec: number,
-  travelPx: number,
-): number {
-  if (travelPx <= 0) return position
-  const places = (velocityPxPerSec / travelPx) * MOMENTUM_SECONDS
-  const capped = Math.max(-MAX_FLICK_PLACES, Math.min(MAX_FLICK_PLACES, places))
-  return position - capped
-}
-
-/**
- * Which place a released ring settles on.
- *
- * Separate from {@link projectRelease} because they answer different questions and only one of them
- * has an opinion: projection is physics, snapping is the contract that a ring always comes to rest
- * facing a card. Splitting them is also what makes "a flick of exactly half a place still commits"
- * testable without synthesising a gesture.
- *
- * `+ 0` is not decoration. `Math.round(-0.4)` is `-0`, and a ring settled at "minus place zero" is
- * not a place — it is the same place spelled in a way that half of JavaScript disagrees with
- * itself about. `-0 === 0` is true, so most arithmetic hides it; `Object.is(-0, 0)` is false, which
- * is what `toBe` compares with, and `[-0].toString()` and `JSON.stringify(-0)` disagree with each
- * other too. Adding zero normalises the sign at the one place a negative zero can be produced,
- * rather than leaving every caller and every serialisation to find out for itself.
- *
- * @param projected - The coasting destination, in places.
- * @returns The nearest whole place, never negative zero.
- * @complexity O(1) time and space.
- */
-export function snapTo(projected: number): number {
-  return Math.round(projected) + 0
-}
-
-/**
- * Bring a settled position onto `[0, total)`.
- *
- * A ring has no ends, so nothing about the geometry needs this — `--kui-offset` is computed modulo
- * the count and `render` rebases the published position on the live step every time. What needs it
- * is arithmetic hygiene over a long session: `position` accumulates every drag ever made, and a
- * number in the millions loses the fractional precision the sub-step rotation is carried in. Doing
- * it at rest rather than mid-drag keeps the drag itself monotonic, so a gesture never jumps because
- * it happened to cross the seam.
- *
- * @complexity O(1) time and space.
- */
-export function wrapPlace(place: number, total: number): number {
-  return total > 0 ? ((place % total) + total) % total : 0
-}
-
-export function nearestPlace(place: number, current: number, total: number): number {
-  return place + Math.round((current - place) / total) * total
-}
+export { nearestPlace, projectRelease, snapTo, wrapPlace }
 
 function dragPlace(request: RingDragRequest, place: number): number {
   return request.bound?.(place) ?? (request.unwrapped ? place : wrapPlace(place, request.total()))
@@ -173,7 +95,7 @@ function dragPlace(request: RingDragRequest, place: number): number {
 function releasePlace(request: RingDragRequest, from: number, vector: GestureVector, sign: number): number {
   // Down advances, so the projection runs on the negated vertical velocity (`projectRelease` subtracts).
   if (request.dragAxis === 'y') return snapTo(projectRelease(request.positionOf(), -vector.vy, request.travelPx))
-  if (request.advanceBoth) return snapTo(from) + Number(Math.abs(vector.dx) >= request.travelPx / 4)
+  if (request.advanceBoth) return releaseAdvance(from, vector.dx, request.travelPx)
   const projected = request.positionAt
     ? request.positionOf()
     : projectRelease(request.positionOf(), sign * vector.vx, request.travelPx)
@@ -182,8 +104,8 @@ function releasePlace(request: RingDragRequest, from: number, vector: GestureVec
 
 /** Where a drag has taken the ring; a drum follows the hand down, so dragging down advances it. */
 function dragPosition(request: RingDragRequest, from: number, vector: GestureVector, sign: number): number {
-  if (request.dragAxis === 'y') return from + vector.dy / request.travelPx
-  return request.positionAt?.(from, vector.dx, vector.dy) ?? from - (sign * vector.dx) / request.travelPx
+  if (request.dragAxis === 'y') return dragDown(from, vector.dy, request.travelPx)
+  return request.positionAt?.(from, vector.dx, vector.dy) ?? dragAcross(from, vector.dx, sign, request.travelPx)
 }
 
 /** Which axes the gesture reads: a drum only the vertical, a sphere or a bounded shape both. */

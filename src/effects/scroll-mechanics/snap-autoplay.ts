@@ -2,13 +2,13 @@ import type { PrepareContext } from '../../core/effect-context.js'
 import { continuousSetup } from '../../core/instances.js'
 import type { ContinuousSetup } from '../../core/instances.js'
 import type { Cleanup, EffectParams } from '../../core/types.js'
+import { nearestSnapIndex, nextSnapIndex, snapOffset } from '../../shared/scroll/navigation.js'
+import type { SnapAlign } from '../../shared/scroll/navigation.js'
 import { createDeckMotion } from '../auto-motion.js'
 import { delegateControls } from '../step-index.js'
 
 /** How long a programmatic smooth scroll is given before the timer may resume after a takeover. */
 const SETTLE_MS = 700
-
-type Align = 'start' | 'center' | 'end'
 
 /**
  * The scroll offset at which `item` sits on its snap line inside `host`.
@@ -18,19 +18,20 @@ type Align = 'start' | 'center' | 'end'
  *
  * @complexity O(1) time and space.
  */
-function snapOffset(host: HTMLElement, item: Element, axis: 'x' | 'y', align: Align): number {
+function snapOffsetOf(host: HTMLElement, item: Element, axis: 'x' | 'y', align: SnapAlign): number {
   const h = host.getBoundingClientRect()
   const r = item.getBoundingClientRect()
   const x = axis === 'x'
   const scroll = x ? host.scrollLeft : host.scrollTop
-  const client = x ? host.clientWidth : host.clientHeight
-  const max = (x ? host.scrollWidth : host.scrollHeight) - client
-  const start = (x ? r.left - h.left : r.top - h.top) + scroll
-  const size = x ? r.width : r.height
-  let raw = start
-  if (align === 'center') raw = start + size / 2 - client / 2
-  else if (align === 'end') raw = start + size - client
-  return Math.min(Math.max(raw, 0), Math.max(max, 0))
+  return snapOffset(
+    {
+      start: (x ? r.left - h.left : r.top - h.top) + scroll,
+      size: x ? r.width : r.height,
+      client: x ? host.clientWidth : host.clientHeight,
+      scrollSize: x ? host.scrollWidth : host.scrollHeight,
+    },
+    align,
+  )
 }
 
 /**
@@ -63,7 +64,7 @@ export function startSnapAutoplay(request: {
   }
   const host = el as HTMLElement
   const axis = params.is('axis', 'x') ? 'x' : 'y'
-  const align = params.text('align', 'start') as Align
+  const align = params.text('align', 'start') as SnapAlign
 
   const { motion, pause, release: releaseMotion } = createDeckMotion({
     el,
@@ -75,15 +76,9 @@ export function startSnapAutoplay(request: {
       const scroll = axis === 'x' ? host.scrollLeft : host.scrollTop
       const range = axis === 'x' ? host.scrollWidth - host.clientWidth : host.scrollHeight - host.clientHeight
       if (range <= 0) return
-      const targets = items.map((item) => snapOffset(host, item, axis, align))
-      let current = 0
-      let best = Infinity
-      // `<=`: when clamped targets tie at the end of the range, the last of them is "current".
-      targets.forEach((t, i) => {
-        const d = Math.abs(t - scroll)
-        if (d <= best) { best = d; current = i }
-      })
-      const next = (current + direction + items.length) % items.length
+      const targets = items.map((item) => snapOffsetOf(host, item, axis, align))
+      const current = nearestSnapIndex(targets, scroll)
+      const next = nextSnapIndex(current, direction, items.length)
       host.scrollTo({ [axis === 'x' ? 'left' : 'top']: targets[next]!, behavior: 'smooth' })
     },
   })

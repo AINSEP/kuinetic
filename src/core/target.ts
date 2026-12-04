@@ -1,4 +1,4 @@
-import type { EffectParams, ParamSpec } from './types.js'
+import type { EffectParams } from './types.js'
 
 /**
  * The slice of `PrepareContext` `resolveTarget`/`queryScoped` actually need.
@@ -125,12 +125,7 @@ export type TargetScope = 'self' | 'page'
  * `element.style` when authored, where nothing reads it; an inert custom property is a much smaller
  * price than a typo that fails silently.
  */
-export const SCOPE_PARAM: ParamSpec = {
-  type: 'keyword',
-  default: '',
-  cssProperty: '--kui-scope',
-  keywords: ['self', 'page'],
-}
+export { SCOPE_PARAM } from '../shared/target.js'
 
 /**
  * Read `scope:`, falling back to the resolution site's own historical default.

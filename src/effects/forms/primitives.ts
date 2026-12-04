@@ -1,20 +1,33 @@
-import { attributeChannel, CHANNEL, inertInstance, SUBTREE_CHANNEL } from '../../core/types.js'
-import type {
-  Cleanup,
-  EffectParams,
-  ParameterSchema,
-  Primitive,
-  ReducedMotionPolicy,
-} from '../../core/types.js'
+import { inertInstance } from '../../core/types.js'
+import type { Cleanup, EffectParams, Primitive, ReducedMotionPolicy } from '../../core/types.js'
 import type { PrepareContext } from '../../core/effect-context.js'
-import { DECK_LIGHTBOX_PARAM, deckLightbox } from '../../core/deck-viewer.js'
+import { deckLightbox } from '../../core/deck-viewer.js'
 import { deferPrepare } from '../../core/instances.js'
 import { effectDurationMs } from '../../core/js-params.js'
-import { AUTOPLAY_PARAM, createDeckMotion, HOVER_PARAM, PAUSE_PARAM } from '../auto-motion.js'
-import { cssPrimitive, TRIGGER_DELAY_PARAM, withTimingContract } from '../shared.js'
-import { queryScoped, resolveTarget, SCOPE_PARAM, scopeParam } from '../../core/target.js'
-import { createDeckControls, createStepIndex, DECK_CONTROLS_ATTR, DECK_CONTROLS_PARAM, suppressSlideImageDrag } from '../step-index.js'
+import { createDeckMotion } from '../auto-motion.js'
+import { withTimingContract } from '../shared.js'
+import { queryScoped, resolveTarget, scopeParam } from '../../core/target.js'
+import { createDeckControls, createStepIndex, DECK_CONTROLS_ATTR, suppressSlideImageDrag } from '../step-index.js'
 import { stepOnSwipe } from '../swipe-event.js'
+import { rangeFill, computeStrength, nextSubmitStage } from '../../shared/forms/logic.js'
+import type { SubmitStage } from '../../shared/forms/logic.js'
+import {
+  FOCUS_RING_DESCRIPTOR,
+  NATIVE_STATE_DESCRIPTOR,
+  RADIO_FILL_DESCRIPTOR,
+  RANGE_FILL_DESCRIPTOR,
+  STEP_PROGRESS_DESCRIPTOR,
+  STRENGTH_METER_DESCRIPTOR,
+  SUBMIT_FLOW_DESCRIPTOR,
+  TOGGLE_MORPH_DESCRIPTOR,
+  VALIDATE_CHECK_DESCRIPTOR,
+  VALIDATE_SHAKE_DESCRIPTOR,
+} from '../../shared/forms/descriptors.js'
+import type { PrimitiveDescriptor } from '../../shared/motion/descriptors.js'
+import { primitiveFromDescriptor } from '../catalog/descriptor-bindings.js'
+import { cloneParameters } from '../../core/descriptor-bindings.js'
+
+export { computeStrength, nextSubmitStage }
 
 /**
  * Form and input primitives (catalog section O).
@@ -36,10 +49,23 @@ import { stepOnSwipe } from '../swipe-event.js'
  * pseudo-class cannot express.
  */
 
-const timing: ParameterSchema = {
-  duration: { type: 'time', default: '400ms', cssProperty: '--kui-duration' },
-  ...TRIGGER_DELAY_PARAM,
-  ease: { type: 'easing', default: 'ease-out', cssProperty: '--kui-ease' },
+/**
+ * A `javascript` primitive from its descriptor: the channels, schema and facts are shared, the
+ * `prepare` hook is the web's. Every name here installs at load.
+ */
+function jsPrimitiveFromDescriptor(descriptor: PrimitiveDescriptor, prepare: Primitive['prepare']): Primitive {
+  return {
+    id: descriptor.id,
+    renderer: 'javascript',
+    channels: [...descriptor.channels],
+    parameters: cloneParameters(descriptor.parameters),
+    supportedTimelines: [...descriptor.timelines!],
+    supportedActivations: [...descriptor.activations!],
+    defaultActivation: 'load',
+    perfClass: descriptor.perfClass!,
+    reducedMotion: descriptor.reducedMotion!,
+    prepare,
+  }
 }
 
 // --- native-state-driven, CSS transitions only ---
@@ -66,21 +92,13 @@ const FORM_STATE_TIMING = {
     'properties cannot reach',
 }
 
-export const NATIVE_STATE_PRIMITIVE: Primitive = {
-  id: 'native-state',
-  renderer: 'javascript',
-  channels: [CHANNEL.translate, CHANNEL.scale, CHANNEL.opacity, CHANNEL.stroke, CHANNEL.color],
-  parameters: {},
-  supportedTimelines: ['time'],
-  supportedActivations: ['load'],
-  defaultActivation: 'load',
-  perfClass: 'compositor',
-  // Native pseudo-classes drive these and the motion lands on a sibling, not on the control that
-  // carries the attribute, so base.css's policy layer enforces this through its sibling
-  // `transition-duration` rules rather than the `animation-*` ones.
-  reducedMotion: 'disable',
-  prepare: withTimingContract('native-state', FORM_STATE_TIMING, () => inertInstance()),
-}
+// Native pseudo-classes drive these and the motion lands on a sibling, not on the control that
+// carries the attribute, so base.css's policy layer enforces `reducedMotion: 'disable'` through its
+// sibling `transition-duration` rules rather than the `animation-*` ones.
+export const NATIVE_STATE_PRIMITIVE: Primitive = jsPrimitiveFromDescriptor(
+  NATIVE_STATE_DESCRIPTOR,
+  withTimingContract('native-state', FORM_STATE_TIMING, () => inertInstance()),
+)
 
 /**
  * A resolved param is only ever written inline onto the element carrying `data-kui-fx` (see
@@ -98,87 +116,25 @@ function prepareSiblingScale(cssProperty: string): (el: Element, params: EffectP
   }
 }
 
-function siblingScalePrimitive(id: string, cssProperty: string): Primitive {
-  return {
-    id,
-    renderer: 'javascript',
-    channels: [CHANNEL.translate, CHANNEL.scale, CHANNEL.opacity, CHANNEL.stroke, CHANNEL.color],
-    parameters: { scale: { type: 'number', default: '1', cssProperty } },
-    supportedTimelines: ['time'],
-    supportedActivations: ['load'],
-    defaultActivation: 'load',
-    perfClass: 'compositor',
-    reducedMotion: 'disable',
-    prepare: withTimingContract(id, FORM_STATE_TIMING, deferPrepare(prepareSiblingScale(cssProperty))),
-  }
-}
+const siblingScalePrimitive = (descriptor: PrimitiveDescriptor, cssProperty: string): Primitive =>
+  jsPrimitiveFromDescriptor(
+    descriptor,
+    withTimingContract(descriptor.id, FORM_STATE_TIMING, deferPrepare(prepareSiblingScale(cssProperty))),
+  )
 
-export const TOGGLE_MORPH_PRIMITIVE: Primitive = siblingScalePrimitive('toggle-morph', '--kui-toggle-scale')
+export const TOGGLE_MORPH_PRIMITIVE: Primitive = siblingScalePrimitive(TOGGLE_MORPH_DESCRIPTOR, '--kui-toggle-scale')
 
-export const RADIO_FILL_PRIMITIVE: Primitive = siblingScalePrimitive('radio-fill', '--kui-radio-scale')
+export const RADIO_FILL_PRIMITIVE: Primitive = siblingScalePrimitive(RADIO_FILL_DESCRIPTOR, '--kui-radio-scale')
 
 // --- focus-ring-grow, validate-shake, validate-check: css-keyframes, activation-triggered ---
 
-export const FOCUS_RING_PRIMITIVE: Primitive = cssPrimitive('focus-ring', ['shadow'], {
-  activations: ['focus', 'manual'],
-  defaultActivation: 'focus',
-})
+export const FOCUS_RING_PRIMITIVE: Primitive = { ...primitiveFromDescriptor(FOCUS_RING_DESCRIPTOR), defaultActivation: 'focus' }
 
-export const VALIDATE_SHAKE_PRIMITIVE: Primitive = cssPrimitive('validate-shake', [CHANNEL.translate], {
-  activations: ['click', 'manual'],
-  defaultActivation: 'click',
-})
+export const VALIDATE_SHAKE_PRIMITIVE: Primitive = { ...primitiveFromDescriptor(VALIDATE_SHAKE_DESCRIPTOR), defaultActivation: 'click' }
 
-export const VALIDATE_CHECK_PRIMITIVE: Primitive = cssPrimitive('validate-check', [CHANNEL.stroke], {
-  activations: ['click', 'manual'],
-  defaultActivation: 'click',
-})
+export const VALIDATE_CHECK_PRIMITIVE: Primitive = { ...primitiveFromDescriptor(VALIDATE_CHECK_DESCRIPTOR), defaultActivation: 'click' }
 
 // --- strength-meter, range-fill: JS reads live input value ---
-
-function jsInputPrimitive(id: string, channels: string[], parameters: ParameterSchema, prepare: Primitive['prepare']): Primitive {
-  return {
-    id,
-    renderer: 'javascript',
-    channels,
-    parameters: { ...timing, ...parameters },
-    supportedTimelines: ['time'],
-    supportedActivations: ['load'],
-    defaultActivation: 'load',
-    perfClass: 'compositor',
-    /*
-     * Right for the family this helper was written for, and *only* for it. `strength-meter` and
-     * `range-fill` publish a value the browser then transitions, and base.css shortens that
-     * transition to 1ms — so refusing to activate is a complete treatment: the meter still sits at
-     * its correct resting position, with nothing left over to take away.
-     *
-     * It is the wrong answer for a primitive whose output is behaviour rather than a resting
-     * style, because `disable` is enforced by the animator rather than by CSS — `openGate`
-     * (`core/animator.ts`) marks the element finished and never calls `activate()`, so a deferred
-     * setup simply never runs. `STEP_PROGRESS_PRIMITIVE` overrides this for exactly that reason;
-     * see the note there.
-     */
-    reducedMotion: 'disable',
-    prepare,
-  }
-}
-
-/**
- * Score a password's strength on length and character variety — a rough, dependency-free
- * heuristic; real strength scoring (zxcvbn and friends) is out of scope for a demo primitive.
- *
- * @complexity O(n) time in value length; O(1) space.
- * @overallScore 100
- */
-export function computeStrength(value: string): number {
-  let score = 0
-  if (value.length >= 6) score++
-  if (value.length >= 10) score++
-  if (/[a-z]/.test(value) && /[A-Z]/.test(value)) score++
-  if (/\d/.test(value)) score++
-  if (/[^A-Za-z0-9]/.test(value)) score++
-  return Math.min(4, score)
-}
 
 /**
  * Publish a password's strength level (0-4) as an attribute a sibling meter reads via
@@ -210,29 +166,23 @@ function prepareStrengthMeter(el: Element): Cleanup {
 function prepareRangeFill(el: Element, params: EffectParams, ctx: PrepareContext): Cleanup {
   const input = el as HTMLInputElement
   const update = (): void => {
-    const min = Number(input.min || '0')
-    const max = Number(input.max || '100')
-    const pct = max > min ? ((Number(input.value) - min) / (max - min)) * 100 : 0
-    ctx.style.set('--kui-fill', `${pct.toFixed(2)}%`)
+    ctx.style.set('--kui-fill', rangeFill(Number(input.value), Number(input.min || '0'), Number(input.max || '100')))
   }
   input.addEventListener('input', update)
   update()
   return () => input.removeEventListener('input', update)
 }
 
-export const STRENGTH_METER_PRIMITIVE = jsInputPrimitive(
-  'strength-meter',
-  ['meter', attributeChannel('data-kui-strength-level')],
-  {},
-  deferPrepare(prepareStrengthMeter),
-)
+/*
+ * `reducedMotion: 'disable'` is right for the family that publishes a value the browser then
+ * transitions: base.css shortens that transition to 1ms, so refusing to activate is a complete
+ * treatment — the meter still sits at its correct resting position. It is the wrong answer for a
+ * primitive whose output is behaviour (`step-progress`, below), because `disable` is enforced by
+ * the animator (`openGate`, `core/animator.ts`), which never calls `activate()`.
+ */
+export const STRENGTH_METER_PRIMITIVE = jsPrimitiveFromDescriptor(STRENGTH_METER_DESCRIPTOR, deferPrepare(prepareStrengthMeter))
 
-export const RANGE_FILL_PRIMITIVE = jsInputPrimitive(
-  'range-fill',
-  [CHANNEL.background],
-  {},
-  deferPrepare(prepareRangeFill),
-)
+export const RANGE_FILL_PRIMITIVE = jsPrimitiveFromDescriptor(RANGE_FILL_DESCRIPTOR, deferPrepare(prepareRangeFill))
 
 // --- step-progress: click-driven state machine ---
 
@@ -310,74 +260,12 @@ function prepareStepProgress(el: Element, params: EffectParams, ctx: PrepareCont
   }
 }
 
-const STEP_PROGRESS_BASE = jsInputPrimitive(
-  'step-progress',
-  // The host's children are its steps unless `target:` says otherwise, so a widget that inserts
-  // one (`slow-mo`'s toggle) would become a step: the subtree is this deck's.
-  [SUBTREE_CHANNEL, attributeChannel('data-kui-step')],
-  {
-    // Empty default, not '4': `readParams` fills every declared default in unconditionally and
-    // does not validate it, so an empty one is how `prepareStepProgress` tells "unauthored" from
-    // "authored 4" and knows to count the elements instead. The bounds still screen an authored
-    // value; a counted one is a fact about the DOM and is not capped by them.
-    steps: { type: 'number', default: '', cssProperty: '--kui-steps', minimum: 1, maximum: 20, integer: true },
-    target: { type: 'text', default: '', cssProperty: '--kui-target' },
-    // The three optional controls. Selectors, resolved and scoped exactly like `target:` — so the
-    // same quoting rule applies to one containing a space or comma. Naming any of them replaces
-    // the click-the-container form rather than adding to it; see `prepareStepProgress`.
-    next: { type: 'text', default: '', cssProperty: '--kui-next' },
-    prev: { type: 'text', default: '', cssProperty: '--kui-prev' },
-    jump: { type: 'text', default: '', cssProperty: '--kui-jump' },
-    controls: DECK_CONTROLS_PARAM,
-    /*
-     * Spacing, as three numbers the stylesheet reads back off `--kui-peek` / `--kui-rest` /
-     * `--kui-main`.
-     *
-     * Unlike an `axis:` — which would only have chosen between two transforms the page was
-     * writing anyway, and so would have been a knob that does nothing — these are *values*. The
-     * library publishes them, `calc()` consumes them, and a page tuning how crowded its deck is
-     * changes one token in the attribute instead of editing a stylesheet. That is the same
-     * contract every `cssProperty` parameter in this file already has.
-     *
-     * Per `design.md` §7 the default is the `var()` fallback and is never written inline, so a
-     * deck that names neither still lands on these numbers via the page's own `var(--kui-peek,
-     * 56%)`, and no inline style appears until someone actually asks for a different one.
-     */
-    peek: { type: 'percentage', default: '56%', cssProperty: '--kui-peek' },
-    rest: { type: 'number', default: '0.78', cssProperty: '--kui-rest' },
-    /*
-     * The third number, and the one the other two are measured against.
-     *
-     * `peek:` is a percentage of a slide's own width and `rest:` a scale of it, so both are
-     * anchored to how big the live slide is — and that size was reachable only from the
-     * stylesheet. A deck that was too crowded could not be fixed from the attribute at all: with
-     * the live slide filling its clip, no `peek:` pushes a neighbour into view, because the
-     * neighbour is behind the live one rather than short of it. Two thirds of a knob is not a
-     * knob.
-     *
-     * A scale and not a width, which is what makes it safe to write in an attribute. Every
-     * authored parameter reaches the element as an *inline* custom property, so a media query
-     * cannot take it back — and a width is exactly the thing a phone and a desktop must disagree
-     * about. A multiplier does not care: `main:0.82` means the same "a bit smaller than its box"
-     * at 390px and at 1440px, and the page keeps owning the box. Same reason `rest:` is a number.
-     */
-    main: { type: 'number', default: '1', cssProperty: '--kui-main', finite: true, minimum: 0 },
-    /*
-     * The deck steps itself every `autoplay:` (`0s`, the default, is off), and `pause:` names the
-     * author's play/pause control, and `hover:none` stops a resting pointer pausing it. The spatial
-     * decks' declarations and scheduler, shared — see `prepareStepProgress` and `effects/auto-motion.ts`.
-     */
-    autoplay: AUTOPLAY_PARAM,
-    pause: PAUSE_PARAM,
-    hover: HOVER_PARAM,
-    // A click on a slide opens every slide in the lightbox gallery. See `core/deck-viewer.ts`.
-    lightbox: DECK_LIGHTBOX_PARAM,
-    // Which tree `target:` is searched in. Unset means this primitive's own historical answer —
-    // see `prepareStepProgress`. One declaration, shared: `effects/step-marking.ts`.
-    scope: SCOPE_PARAM,
-  },
-  deferPrepare(prepareStepProgress),
-)
+/**
+ * The knobs (`steps`, `target`, the three controls, `peek`/`rest`/`main`, `autoplay`/`pause`/`hover`,
+ * `lightbox`, `scope`) are declared once in `shared/forms/descriptors.ts`, with the rationale for
+ * each; the `autoplay:`/`pause:`/`hover:` ones are the spatial decks' own (`auto-motion.ts`).
+ */
+const STEP_PROGRESS_BASE = jsPrimitiveFromDescriptor(STEP_PROGRESS_DESCRIPTOR, deferPrepare(prepareStepProgress))
 
 /**
  * The only member of the family that is not `reducedMotion: 'disable'`, and the difference is the
@@ -401,20 +289,6 @@ export const STEP_PROGRESS_PRIMITIVE: Primitive = {
 }
 
 // --- submit-to-spinner-to-check: three-stage state machine ---
-
-export type SubmitStage = 'idle' | 'loading' | 'done'
-
-/**
- * Advance the submit flow one stage: idle -> loading -> done -> idle.
- *
- * @complexity O(1) time and space.
- * @overallScore 100
- */
-export function nextSubmitStage(stage: SubmitStage): SubmitStage {
-  if (stage === 'idle') return 'loading'
-  if (stage === 'loading') return 'done'
-  return 'idle'
-}
 
 function prepareSubmitFlow(el: Element, params: EffectParams, ctx: PrepareContext): Cleanup {
   const loadMs = params.ms('load', 1200)
@@ -454,13 +328,4 @@ function prepareSubmitFlow(el: Element, params: EffectParams, ctx: PrepareContex
   }
 }
 
-export const SUBMIT_FLOW_PRIMITIVE = jsInputPrimitive(
-  'submit-flow',
-  [attributeChannel('data-kui-stage')],
-  {
-    start: { type: 'keyword', default: 'click', keywords: ['click', 'submit'], cssProperty: '' },
-    load: { type: 'time', default: '1200ms', cssProperty: '--kui-load' },
-    hold: { type: 'time', default: '1500ms', cssProperty: '--kui-hold' },
-  },
-  deferPrepare(prepareSubmitFlow),
-)
+export const SUBMIT_FLOW_PRIMITIVE = jsPrimitiveFromDescriptor(SUBMIT_FLOW_DESCRIPTOR, deferPrepare(prepareSubmitFlow))

@@ -6,6 +6,7 @@ import { effectDurationMs } from '../../core/js-params.js'
 import { timeScaleOf } from '../../core/time-scale.js'
 import { waapiEasingValue } from '../../core/easing.js'
 import type { Cleanup, EffectParams } from '../../core/types.js'
+import { reconcileTokens } from '../../shared/numbers/playback.js'
 import { pinDeparture } from '../layout/departures.js'
 import { effectDelayMs, effectEasing } from '../shared.js'
 import { installCountLayers } from './numbers-shared.js'
@@ -13,20 +14,13 @@ import { hasInteractiveDescendant } from './text-shared.js'
 
 /** Reuse matching characters from the right, including repeated digits, without changing their text. */
 function characters(value: string, previous: HTMLElement[], doc: Document): HTMLElement[] {
-  const pool = new Map<string, HTMLElement[]>()
-  for (const node of previous) {
-    const char = node.textContent!
-    if (!pool.has(char)) pool.set(char, [])
-    pool.get(char)!.push(node)
-  }
-  return Array.from(value).reverse().map((char) => {
-    const survivor = pool.get(char)?.pop()
+  return reconcileTokens(value, previous, (node) => node.textContent!).map(({ char, survivor }) => {
     if (survivor) return survivor
     const node = doc.createElement('span')
     node.className = 'kui-number-token'
     node.textContent = char
     return node
-  }).reverse()
+  })
 }
 
 function tokenPlayer(el: Element, params: EffectParams, ctx: PrepareContext): {

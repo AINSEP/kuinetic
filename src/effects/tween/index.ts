@@ -5,27 +5,20 @@ import type {
   ParameterSchema,
   Preset,
   Primitive,
-  Timeline,
 } from '../../core/types.js'
 import { inertInstance } from '../../core/types.js'
-import { cssPrimitive } from '../shared.js'
+import { presetFromDescriptor, primitiveFromDescriptor } from '../catalog/descriptor-bindings.js'
+import { TWEEN_DESCRIPTOR, TWEEN_FROM_DESCRIPTOR, TWEEN_ORIGINS, TWEEN_PRESET_DESCRIPTORS } from '../../shared/tween/descriptors.js'
+import type { PrimitiveDescriptor } from '../../shared/motion/descriptors.js'
 import { createJsInstance } from '../../core/instances.js'
 import { claimStyleValue } from '../../core/owned-styles.js'
 import { prepareToggle, toggleProperty } from './toggle.js'
-import {
-  TWEEN_GROUP_CHANNELS,
-  TWEEN_GROUP_ORDER,
-  TWEEN_PROPERTIES,
-  TWEEN_SCHEMA,
-  tweenValue,
-} from './properties.js'
+import { TWEEN_GROUP_CHANNELS, TWEEN_PROPERTIES, TWEEN_SCHEMA } from './properties.js'
 import type { TweenGroup } from './properties.js'
-import {
-  collectWaypoints,
-  expandWaypoints,
-  readWaypoints,
-  waypointKeyframes,
-} from './waypoints.js'
+import { planTween, readTween } from '../../shared/tween/model.js'
+import type { TweenDirection, TweenEasing } from '../../shared/tween/model.js'
+import { tweenKeyframesFor } from '../../shared/tween/tracks.js'
+import { writeWaypoints } from './waypoints.js'
 import type { GroupWaypoints } from './waypoints.js'
 
 /**
@@ -62,17 +55,6 @@ import type { GroupWaypoints } from './waypoints.js'
  * `fade-out`, `flip-in-x`/`flip-out-x`, 48 names in the entrance matrix built exactly this way.
  */
 
-type TweenDirection = 'to' | 'from'
-
-/**
- * Same list as the entrance family (`catalog/core.ts`'s `ENTRANCE_TIMELINES`), and for the same
- * reason: a tween is a one-shot from A to B, which is meaningful whether the thing driving it is a
- * clock, the element's travel through the viewport, or a pinned scrub. Nothing here reads the
- * timeline — the whole mechanism is the compiled `animation-*` declaration.
- */
-const TWEEN_TIMELINES: Timeline[] = ['time', 'view', 'scroll', 'pin']
-const TWEEN_ORIGINS = ['top', 'right', 'bottom', 'left', 'center']
-
 /**
  * Warn when a `from` tween starts at zero scale.
  *
@@ -100,37 +82,6 @@ function warnZeroScale(name: string, starts: Record<string, string>, warn: (m: s
 }
 
 /**
- * The state each key starts the animation *at*, which is the only thing the zero-area trap cares
- * about.
- *
- * For a plain `tween-from` that is the authored value. For a waypoint list it is the first value,
- * whichever direction the name says — a list writes its own 0% step, so `tween x:'0,…' scale:'0,1'`
- * walks into the same deadlock `tween-from scale:0` does, and a check that only ran for `from`
- * would have missed exactly the new spelling.
- *
- * @complexity O(p) time and space in the authored property count.
- * @overallScore 100
- */
-function startStates(
-  direction: TweenDirection,
-  values: [string, string[]][],
-  params: Record<string, string>,
-): Record<string, string> {
-  const starts: Record<string, string> = {}
-  // The whole group gets an explicit 0% step, including scalar neighbours. Checking the shape
-  // of each key alone misses `scale-x:0` held throughout `scale-y:'1,2'`.
-  const explicit = new Set(values.filter(([, list]) => list.length > 1).map(([key]) => TWEEN_PROPERTIES[key]!.group))
-  for (const [key] of values) {
-    if (direction === 'from' || explicit.has(TWEEN_PROPERTIES[key]!.group)) {
-      // Invalid values are absent, just as they are in CSS. In particular `0banana` must not be
-      // diagnosed as zero by parseFloat while validation leaves the identity fallback in charge.
-      if (params[key] !== undefined) starts[key] = params[key]
-    }
-  }
-  return starts
-}
-
-/**
  * Sort the properties an author named into the keyframe blocks that render them.
  *
  * @param direction - Which end of the animation the authored values sit at.
@@ -145,11 +96,9 @@ function buildVariant(
   spec: EffectSpec,
   warn: (message: string) => void,
 ): EffectVariant {
-  const params: Record<string, string> = Object.create(null)
-  const values = authoredValues(spec, params, warn)
-  const groups = new Set(values.map(([key]) => TWEEN_PROPERTIES[key]!.group))
-
-  const touched = TWEEN_GROUP_ORDER.filter((group) => groups.has(group))
+  const read = readTween(direction, spec.params, warn)
+  const { params } = read
+  const touched = read.groups
   if (touched.length === 0) {
     warn(
       `"${spec.name}" names no properties to animate — add at least one, e.g. ` +
@@ -157,14 +106,16 @@ function buildVariant(
     )
     return { channels: [], keyframes: [], params }
   }
-  warnZeroScale(spec.name, startStates(direction, values, params), warn)
+  warnZeroScale(spec.name, read.starts, warn)
 
-  const waypoints = collectWaypoints(values, warn)
+  const plan = planTween(direction, read, spec.easing, warn)
+  const waypoints = new Map(plan.tracks.flatMap((track) => (track.waypoints ? [[track.group, track.waypoints] as const] : [])))
   const schema: ParameterSchema = {}
-  for (const group of waypoints.values()) expandWaypoints(group, params, schema, warn)
-  touched.forEach((group) => {
+  for (const accepted of plan.accepted.values()) writeWaypoints(accepted, params, schema)
+  plan.tracks.forEach((track) => {
+    const { group } = track
     const key = `${group}[ease]`
-    const easing = groupEasing(direction, spec)
+    const easing = groupEasing(direction, track.easing)
     params[key] = easing.value
     // Scalar from/to blocks can hand off a property without overwriting each other's inputs.
     const prefix = direction === 'from' && !waypoints.has(group) ? '--kui-tween-from-' : '--kui-tween-'
@@ -182,8 +133,8 @@ function buildVariant(
     params,
     schema,
   }
-  const toggle = params.toggle === 'true' && direction === 'to' && !waypoints.size
-  if (params.toggle === 'true' && !toggle) warn('toggle:true needs a scalar tween')
+  const toggle = plan.toggle.eligible
+  if (plan.toggle.requested && !toggle) warn('toggle:true needs a scalar tween')
   if (toggle) {
     variant.keyframes = []
     variant.transitions = touched.map((group) => ({ property: toggleProperty(group), easing: `var(--kui-tween-${group}-ease, var(--kui-tween-${group}-default-ease, ease-out))` }))
@@ -208,38 +159,6 @@ function prepareTween(touched: TweenGroup[], toggle: boolean, perspective: strin
 }
 
 /**
- * Keep author-controlled record writes in a null-prototype sink. An own-property lookup protects
- * the vocabulary, but is not enough on its own: assigning an unknown `__proto__` to `{}` invokes
- * its setter and loses the key before the core can report the unknown parameter.
- */
-function authoredValues(spec: EffectSpec, params: Record<string, string>, warn: (message: string) => void) {
-  const values: [string, string[]][] = []
-
-  for (const [key, raw] of Object.entries(spec.params)) {
-    // `Object.hasOwn`, not a truthiness test on the lookup: a plain object resolves `constructor`
-    // and `__proto__` through `Object.prototype`, so an author-controlled key would read as a
-    // known property and then fail on `.group`. Same rule, same reason, as `core/parse.ts`'s
-    // hoist table and `resolveParams`' schema lookup.
-    const property = Object.hasOwn(TWEEN_PROPERTIES, key) ? TWEEN_PROPERTIES[key] : undefined
-    if (!property) {
-      // Not a tween property — `duration`, `delay`, `ease` and `stagger` all arrive this way when
-      // spelled as pairs. Passed through untouched for `resolveParams` to accept or name.
-      params[key] = raw
-      continue
-    }
-    const list = readWaypoints(raw)
-    values.push([key, list])
-    // The plain custom property is written whatever the shape. For a single value it is the whole
-    // animation; for a list it is the broadcast fallback every step falls back to, which is what
-    // lets one key in a group write a list and its neighbour write a value that simply holds.
-    const accepted = tweenValue(key, list[0]!, warn)
-    if (accepted !== undefined) params[key] = accepted
-  }
-
-  return values
-}
-
-/**
  * A keyframe-local easing lets groups use different curves without changing the compiler's
  * shared animation timing list. Its fallback must preserve positional easing precedence and the
  * correct primitive's CSS theme variable, including for waypoint blocks shared by both names.
@@ -253,11 +172,11 @@ function authoredValues(spec: EffectSpec, params: Record<string, string>, warn: 
  * being validated is a different thing in each case (an author's curve, or this function's own
  * generated `var()`), and only one of them ever needed the literal.
  */
-function groupEasing(direction: TweenDirection, spec: EffectSpec) {
+function groupEasing(direction: TweenDirection, authored: TweenEasing) {
   const id = direction === 'from' ? 'tween-from' : 'tween'
   const fallback = `var(--kui-${id}-ease, ease-out)`
-  if (spec.easing) {
-    return { value: spec.easing, schema: { type: 'easing' as const, default: fallback } }
+  if (authored.positional) {
+    return { value: authored.positional, schema: { type: 'easing' as const, default: fallback } }
   }
   return {
     value: fallback,
@@ -277,7 +196,7 @@ function keyframesFor(
   direction: TweenDirection,
   waypoints: GroupWaypoints | undefined,
 ): string {
-  return waypoints ? waypointKeyframes(group, waypoints.count) : `kui-tween-${direction}-${group}`
+  return tweenKeyframesFor(group, direction, waypoints?.count)
 }
 
 /**
@@ -292,25 +211,17 @@ function keyframesFor(
  * @complexity O(p) time and space in the shared schema's size.
  * @overallScore 100
  */
-function tweenPrimitive(id: string, direction: TweenDirection): Primitive {
+function tweenPrimitive(descriptor: PrimitiveDescriptor, direction: TweenDirection): Primitive {
   return {
-    ...cssPrimitive(id, [], {
-      timelines: TWEEN_TIMELINES,
-      parameters: {
-        ...TWEEN_SCHEMA,
-        origin: { type: 'keyword', default: '', keywords: TWEEN_ORIGINS, cssProperty: 'transform-origin' },
-        perspective: { type: 'length', default: '', cssProperty: '' },
-        toggle: { type: 'keyword', default: 'false', keywords: ['true', 'false'], cssProperty: '--kui-tween-toggle' },
-      },
-      perfClass: 'paint',
-    }),
+    ...primitiveFromDescriptor(descriptor),
     variantFor: (spec, warn) => buildVariant(direction, spec, warn),
   }
 }
 
+const [tween, tweenFrom] = TWEEN_PRESET_DESCRIPTORS
 export const TWEEN_PRIMITIVES: Primitive[] = [
-  tweenPrimitive('tween', 'to'),
-  tweenPrimitive('tween-from', 'from'),
+  tweenPrimitive(TWEEN_DESCRIPTOR, tween.tweenDirection),
+  tweenPrimitive(TWEEN_FROM_DESCRIPTOR, tweenFrom.tweenDirection),
 ]
 
 /**
@@ -358,10 +269,7 @@ export const TWEEN_PRIMITIVES: Primitive[] = [
  * warned about, so it stays undeclared and collides with everything, exactly as before this field
  * existed. See `test/catalog-phase-mechanics.test.ts` for what stays checked instead.
  */
-export const TWEEN_PRESETS: Preset[] = [
-  { name: 'tween', primitive: 'tween' },
-  { name: 'tween-from', primitive: 'tween-from', cloak: true },
-]
+export const TWEEN_PRESETS: Preset[] = TWEEN_PRESET_DESCRIPTORS.map(presetFromDescriptor)
 
 /**
  * Register the generic tween.

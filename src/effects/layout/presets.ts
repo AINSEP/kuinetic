@@ -1,4 +1,8 @@
+import { TAB_INDICATOR_PRESET } from '../../shared/layout/indicator.js'
+import { ACCORDION_HEIGHT_PRESET } from '../../shared/layout/size.js'
 import type { Preset } from '../../core/types.js'
+import { FLIP_PRESETS } from '../../shared/layout/flip.js'
+import { presetFromDescriptor } from '../catalog/descriptor-bindings.js'
 
 /**
  * Layout-transition names. Nine names over three primitives.
@@ -43,20 +47,8 @@ import type { Preset } from '../../core/types.js'
  * driven by "the followed target changed" instead of a pointer.
  */
 export const LAYOUT_PRESETS: Preset[] = [
-  { name: 'flip-reorder', primitive: 'flip-container' },
-  { name: 'flip-filter', primitive: 'flip-container' },
-  { name: 'flip-sort', primitive: 'flip-container' },
-  { name: 'flip-shuffle', primitive: 'flip-container' },
-  // Cards changing aspect between layouts need their size interpolated, not just their position.
-  { name: 'grid-to-list', primitive: 'flip-container', params: { scale: 'true' } },
-  { name: 'masonry-reflow', primitive: 'flip-container' },
-  { name: 'expand-to-modal', primitive: 'flip-container', params: { scale: 'true', duration: '500ms' } },
+  ...FLIP_PRESETS.map(presetFromDescriptor),
 
-  { name: 'accordion-height', primitive: 'auto-height' },
-  {
-    name: 'tab-indicator-slide',
-    primitive: 'flip-indicator',
-    params: { duration: '300ms' },
-    phase: 'state',
-  },
+  presetFromDescriptor(ACCORDION_HEIGHT_PRESET),
+  presetFromDescriptor(TAB_INDICATOR_PRESET),
 ]

@@ -1,23 +1,24 @@
+import { DEFAULT_DECK_EASE, DRAGGING_ATTR, WRAP_ATTR } from '../../shared/carousel/descriptors.js'
 import { ATTR } from '../../core/attrs.js'
-import { attributeChannel, SUBTREE_CHANNEL } from '../../core/types.js'
-import type { Cleanup, EffectParams, ParameterSchema } from '../../core/types.js'
-import { DECK_LIGHTBOX_PARAM, deckLightbox } from '../../core/deck-viewer.js'
+import type { Cleanup, EffectParams } from '../../core/types.js'
+import { deckLightbox } from '../../core/deck-viewer.js'
 import type { PrepareContext } from '../../core/effect-context.js'
 import { effectDurationMs } from '../../core/js-params.js'
 import { waapiEasingValue } from '../../core/easing.js'
 import { createAttributeLedger, createStyleLedger } from '../../core/owned-styles.js'
 import type { StyleLedger } from '../../core/owned-styles.js'
-import { queryScoped, resolveTarget, SCOPE_PARAM, scopeParam } from '../../core/target.js'
+import { queryScoped, resolveTarget, scopeParam } from '../../core/target.js'
 import { createStepMarker } from '../step-marking.js'
-import { bindControl, clampStep, countSteps, createDeckControls, DECK_CONTROLS_ATTR, DECK_CONTROLS_PARAM, delegateControls, queryDeckControls, suppressSlideImageDrag } from '../step-index.js'
+import { bindControl, clampStep, countSteps, createDeckControls, DECK_CONTROLS_ATTR, delegateControls, queryDeckControls, suppressSlideImageDrag } from '../step-index.js'
 import type { ControlGroup } from '../step-index.js'
-import { ALL_TIMING_TOKENS, effectEasing, mirrorTimingToCss, TRIGGER_DELAY_PARAM } from '../shared.js'
+import { ALL_TIMING_TOKENS, effectEasing, mirrorTimingToCss } from '../shared.js'
 import { createRingDrag, nearestPlace, wrapPlace } from './drag.js'
-import { AUTOPLAY_PARAM, createDeckMotion, HOVER_PARAM, PAUSE_PARAM } from '../auto-motion.js'
+import { createDeckMotion } from '../auto-motion.js'
 import { createDeckSpeed, deckMotionParams, trackDeckScroll } from './sources.js'
-import { distanceParam } from '../scroll-mechanics/params.js'
-import { claimDeckArrival, GLIDE_ATTR, recordDeckPoses } from './glide.js'
+import { claimDeckArrival, recordDeckPoses } from './glide.js'
 import { RING_COPY_ATTR, ROW_COPY_ATTR } from './row-copies.js'
+import { snapPosition } from '../../shared/carousel/place.js'
+import { offsetWrapped, travelSign } from '../../shared/geometry/three-d/ring.js'
 
 /**
  * The spatial deck: the index, the continuous position, the controls, the grab and the auto-motion
@@ -33,23 +34,7 @@ import { RING_COPY_ATTR, ROW_COPY_ATTR } from './row-copies.js'
  * make impossible. So the shape is a {@link DeckLayout} handed in, and the rest lives here once.
  */
 
-/** Attribute this module owns on the host while a pointer is dragging the deck. */
-export const DRAGGING_ATTR = 'data-kui-ring-dragging'
-
-/**
- * The composition channels for what {@link prepareSpatialDeck} writes on the host, whichever
- * layout it is handed: the children it takes as cards, the step index, the drag flag, and the
- * `tabindex` the drag grants a host that had none. Each spatial primitive spreads this beside its
- * own geometry's channels, so a second writer of any of them is refused rather than overwritten.
- */
-export const SPATIAL_DECK_CHANNELS: readonly string[] = [
-  SUBTREE_CHANNEL,
-  attributeChannel('data-kui-step'),
-  attributeChannel(DRAGGING_ATTR),
-  attributeChannel('tabindex'),
-  attributeChannel(GLIDE_ATTR),
-]
-
+export { DRAGGING_ATTR, WRAP_ATTR } from '../../shared/carousel/descriptors.js'
 /**
  * Attribute this module owns on the host while frames — not the stylesheet — are moving the deck.
  *
@@ -91,8 +76,6 @@ export type Face = 'front' | 'back'
  * is committed without a transition, and the flag is removed in the same task — nothing ever sees
  * it, and the next change to that slot transitions normally.
  */
-export const WRAP_ATTR = 'data-kui-ring-wrap'
-
 /**
  * Force a style resolution of `node` and return what it resolved to.
  *
@@ -115,129 +98,9 @@ export function commitWithoutTransition(win: Window, node: Element, write: () =>
   flag.restore()
 }
 
-/**
- * Which way a deck's cards travel across the screen as its position grows, as the sign a drag's
- * pixels are multiplied by: `1` when the next card sits to the right of the live one (so advancing
- * pulls the cards left, and a leftward drag advances), `-1` when it sits to the left.
- *
- * Read off the rendered geometry rather than off a name or a parameter, because no one parameter
- * owns it. Outside a ring (`translateZ(+r)`) the next card is on the right; from the centre of one
- * (`carousel-3d-inside`, `translateZ(-r)`) the same angle puts it on the left, and a drag that
- * ignored that moved the cards against the finger. A flat ring's next card is clockwise of twelve,
- * so right; a stack's is wherever `shift:` steps it. The one rule that is right for all of them is
- * "the card under the pointer follows the pointer", and that is a question about where the cards
- * are on screen.
- *
- * Pure and exported so the rule is assertable without a layout engine. `null` for a side that has
- * no card (a one-card deck) and a tie (a realm with no layout, where every box is at 0) both answer
- * `1`, the outside ring's long-standing direction.
- *
- * @param liveX - Screen x of the live card's centre.
- * @param nextX - Screen x of the next card's centre, or `null` if there is none.
- * @param previousX - Screen x of the previous card's centre, consulted only without a next card.
- * @complexity O(1) time and space.
- */
-export function travelSign(liveX: number, nextX: number | null, previousX: number | null): 1 | -1 {
-  if (nextX !== null) return nextX < liveX ? -1 : 1
-  if (previousX !== null) return previousX > liveX ? -1 : 1
-  return 1
-}
+export { offsetWrapped, travelSign }
 
-/**
- * Whether a slot's offset moved further than any real step can: it wrapped round the deck.
- *
- * A step moves every offset by one place (a jump by at most half the deck, because offsets are
- * circular); only a re-numbering from one end to the other moves one by more than half. Pure and
- * exported so the threshold is assertable without a DOM.
- *
- * @complexity O(1) time and space.
- */
-export function offsetWrapped(previous: number, next: number, count: number): boolean {
-  return Math.abs(next - previous) > count / 2
-}
-
-/**
- * Where the deck's continuous position rounds to, and how far past it the deck currently sits.
- *
- * The pair the stylesheet needs and the reason both tokens are published rather than one: the
- * integer decides which slot is *live* (and therefore what `--kui-offset` means for every other
- * slot), and the remainder is the sub-step motion on top of it. Re-snapping the integer whenever
- * the remainder passes a half step is what keeps the remainder inside ±0.5, so the deck never has
- * to travel back across the whole strip to wrap from the last slide to the first — the same
- * property `circularOffset` gives the discrete case.
- *
- * @param position - Continuous position, in places. May be negative or beyond the count.
- * @param total - How many places the deck has.
- * @returns The live integer step, wrapped into range, and the signed remainder in `[-0.5, 0.5)`.
- * @complexity O(1) time and space.
- */
-export function snapPosition(position: number, total: number): { step: number; drift: number } {
-  if (total <= 0) return { step: 0, drift: 0 }
-  const nearest = Math.round(position)
-  return { step: ((nearest % total) + total) % total, drift: position - nearest }
-}
-
-const DEFAULT_DECK_EASE = 'cubic-bezier(0.22, 1, 0.36, 1)'
-
-/**
- * The parameters every spatial deck takes, whatever its shape.
- *
- * Spread into each primitive's schema so the controls, the grab and the motion are spelled — and
- * documented — once.
- */
-export const DECK_PARAMETERS: ParameterSchema = {
-  ...distanceParam,
-  speed: { type: 'keyword', default: 'false', keywords: ['true', 'false'], cssProperty: '--kui-speed' },
-  duration: { type: 'time', default: '620ms', cssProperty: '--kui-duration' },
-  ...TRIGGER_DELAY_PARAM,
-  ease: { type: 'easing', default: DEFAULT_DECK_EASE, cssProperty: '--kui-ease' },
-  /** Whether a pointer can move the deck by hand. */
-  grab: { type: 'keyword', default: 'true', cssProperty: '--kui-grab', keywords: ['true', 'false'] },
-  /*
-   * How far the pointer travels, in pixels, to move the deck one place.
-   *
-   * A pixels-per-step mapping rather than pixels-per-degree, because a step is the unit everything
-   * else here is in — the index, the offset, the snap — and a degree is not: the same drag would
-   * move a six-item ring one place and a sixty-item ring ten, purely because the spacing changed.
-   */
-  travel: { type: 'number', default: '220', cssProperty: '--kui-travel', finite: true, minimum: 1 },
-  /** Which elements are the slides. Unset means this element's own children. */
-  target: { type: 'text', default: '', cssProperty: '--kui-target' },
-  /** Optional controls, resolved exactly as `step-progress` resolves its own. */
-  controls: DECK_CONTROLS_PARAM,
-  next: { type: 'text', default: '', cssProperty: '--kui-next' },
-  prev: { type: 'text', default: '', cssProperty: '--kui-prev' },
-  jump: { type: 'text', default: '', cssProperty: '--kui-jump' },
-  /** A control that pauses and resumes `spin:`/`autoplay:`. See `PAUSE_PARAM` (`auto-motion.ts`). */
-  pause: PAUSE_PARAM,
-  /** `hover:none`: a resting pointer no longer pauses `spin:`/`autoplay:`. See `HOVER_PARAM`. */
-  hover: HOVER_PARAM,
-  /*
-   * Continuous rotation: how long one full cycle of the deck takes. `0s` is off.
-   *
-   * A period rather than a speed because a period is what a designer can picture ("one turn every
-   * forty seconds") and it is a `time`, which the attribute grammar already reads, clamps and
-   * documents. A full cycle is every slide passing once — one revolution of a full ring — so adding a
-   * card does not change how fast the ring turns. **Negative runs the other way**: `spin:-40s`. A
-   * signed value rather than a `direction:` keyword so one row can say everything about its motion
-   * in one token, which is what three rows at three speeds on one page want.
-   */
-  spin: { type: 'time', default: '0s', cssProperty: '--kui-spin' },
-  /*
-   * Stepped motion: how long the deck rests on each slide. When both are set `spin:` wins, because a
-   * deck cannot be both gliding and resting. See `AUTOPLAY_PARAM` (`auto-motion.ts`).
-   */
-  autoplay: AUTOPLAY_PARAM,
-  timer: { type: 'keyword', default: 'false', keywords: ['true', 'false'], cssProperty: '--kui-timer' },
-  /*
-   * `lightbox:true`: a click on a card opens every card of this deck in the shared lightbox gallery,
-   * at the card clicked. A drag still only moves the deck — its click is swallowed before it can
-   * reach a card (`drag.ts`). The gallery itself lives in the showcase module; see
-   * `core/deck-viewer.ts` for how a deck reaches it without importing it.
-   */
-  lightbox: DECK_LIGHTBOX_PARAM,
-  scope: SCOPE_PARAM,
-}
+export { snapPosition }
 
 /** What a deck's shape contributes; everything else is shared. */
 export interface DeckLayout {

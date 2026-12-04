@@ -1,6 +1,9 @@
 import type { ParameterSchema, Preset, Primitive, Renderer } from '../../core/types.js'
-import { SUBTREE_CHANNEL } from '../../core/types.js'
-import { ALL_TIMING_TOKENS, stylesheetTimingPrepare, TRIGGER_DELAY_PARAM } from '../shared.js'
+import { PRESS_DESCRIPTOR, PRESS_PRESET_NAME, PRESS_TIMING } from '../../shared/motion/press.js'
+import { GROUP_DIM_DESCRIPTOR, GROUP_EXPAND_DESCRIPTOR } from '../../shared/motion/states.js'
+import { timingParameters } from '../../shared/motion/hover.js'
+import { ALL_TIMING_TOKENS, stylesheetTimingPrepare } from '../shared.js'
+import { cloneParameters } from '../../core/descriptor-bindings.js'
 
 /**
  * Stylesheet state effects of catalog section I: `press-depth`, `group-dim` and `group-expand`.
@@ -33,34 +36,6 @@ import { ALL_TIMING_TOKENS, stylesheetTimingPrepare, TRIGGER_DELAY_PARAM } from 
  */
 
 /**
- * The timing schema for a state effect, with a per-family default duration.
- *
- * A parameterised builder rather than `interaction.ts`'s single shared `hoverTiming` constant,
- * because these two families genuinely want different numbers and the default is the value an
- * author sees when they write the bare name. A press has to feel like contact — anything past
- * about 120ms and the button reads as sluggish rather than pressed — while a group dim is a mood
- * change across a whole grid and wants the slower, softer curve the underline family already uses.
- *
- * All three tokens are honoured, so neither primitive appears in
- * `js-effect-timing-parity.test.ts`'s `TIMING_REFUSALS` table. `delay` in particular is a real
- * request on both: `interaction.css` spends it on the state rule and never on the base rule those
- * rules transition *from*, which makes it hover/press *intent* — don't dim the grid until I have
- * meant it for 150ms — and never a lag on the way back out. See that file's opening comment for
- * why the asymmetry is the whole point.
- *
- * @param duration - Default transition duration for the family, as a CSS time.
- * @returns A `duration`/`delay`/`ease` schema, ready to spread beside the family's own parameters.
- * @complexity O(1) time and space — three entries, fixed.
- */
-function stateTiming(duration: string): ParameterSchema {
-  return {
-    duration: { type: 'time', default: duration, cssProperty: '--kui-duration' },
-    ...TRIGGER_DELAY_PARAM,
-    ease: { type: 'easing', default: 'ease-out', cssProperty: '--kui-ease' },
-  }
-}
-
-/**
  * A CSS-driven state primitive: the registry row behind a rule that lives in `interaction.css`.
  *
  * The same shape `interaction.ts`'s `hoverPrimitive` builds, and deliberately not a call to that
@@ -76,87 +51,31 @@ function stateTiming(duration: string): ParameterSchema {
  * @param id - Primitive id; also the namespace of the `--kui-<id>-duration/-delay/-ease` slots
  *   `registry.ts`'s `namespaceTiming` writes and `interaction.css` reads.
  * @param channels - CSS property groups this primitive claims, for the composition model.
- * @param duration - Default transition duration for the family.
- * @param extraParams - The family's own non-timing parameters.
+ * @param parameters - The family's full schema: timing first, then its own knobs (`shared/motion/states.ts`).
+ * @param perfClass - `compositor` unless the effect changes layout.
  * @complexity O(1) time and space.
  */
 function statePrimitive(
   id: string,
-  channels: string[],
-  duration: string,
-  extraParams: ParameterSchema,
+  channels: readonly string[],
+  parameters: ParameterSchema,
+  perfClass: Primitive['perfClass'] = 'compositor',
 ): Primitive {
   return {
     id,
     renderer: 'javascript' as Renderer,
-    channels,
-    parameters: { ...stateTiming(duration), ...extraParams },
+    channels: [...channels],
+    parameters: cloneParameters(parameters),
     supportedTimelines: ['time'],
     supportedActivations: ['load'],
     defaultActivation: 'load',
-    perfClass: 'compositor',
+    perfClass,
     reducedMotion: 'shorten',
     prepare: stylesheetTimingPrepare(id, {
       honours: ALL_TIMING_TOKENS,
       because: 'interaction.css pins that value on this effect',
     }),
   }
-}
-
-/**
- * `press-depth`'s knobs. Every literal in `interaction.css`'s `:active` rule appears here with the
- * same value as its `var()` fallback, so the rule keeps working untouched when nothing is authored.
- *
- * `depth` is a length rather than a whole `box-shadow` string on purpose. There is no shadow
- * parameter *type* — `text` is the catalog's arbitrary-characters escape hatch and is explicitly
- * never written to a stylesheet (see `ScalarParamType` in `core/types.ts`) — and inventing one
- * would mean validating the `box-shadow` grammar, which is a second CSS parser to own. One length
- * driving offset, blur, and spread through `calc()` covers what a press shadow actually varies:
- * how close to the surface the element has been pushed.
- *
- * `color` carries the empty default the `COLOR_PARAMS` records next door document at length: an
- * unset colour must emit *no declaration at all*, so the rule falls through its own
- * `var(--kui-press-shadow-color, …)` fallback rather than having a default seized from an author
- * who never asked for one.
- *
- * Named `--kui-press-shadow-depth`, not `--kui-press-depth`, even though the parameter is `depth:`.
- * The preset is called `press-depth`, so the shorter spelling sits one character away from the
- * `--kui-tx-delay-press-depth` slot `declarations.ts` builds for the same effect — two unrelated
- * properties that would read as a matched pair. They are not, and the longer name says so.
- */
-const pressParams: ParameterSchema = {
-  scale: {
-    type: 'number',
-    default: '0.96',
-    cssProperty: '--kui-press-scale',
-    finite: true,
-    minimum: 0,
-  },
-  depth: { type: 'length', default: '2px', cssProperty: '--kui-press-shadow-depth' },
-  color: { type: 'color', default: '', cssProperty: '--kui-press-shadow-color' },
-}
-
-/**
- * `group-dim`'s one knob: how far the un-hovered members recede.
- *
- * `'number|percentage'` because `opacity` is a CSS `<alpha-value>` and `0.4` and `40%` are the same
- * request written two ways — the union normalises to the number, so the bounds below still hold
- * whichever spelling an author reaches for.
- *
- * Deliberately one parameter. A blur or a desaturate would each be a second physical property on
- * the children's box and therefore a second thing for a future `group-*` sibling to collide with;
- * the family shares one channel (see `GROUP_PRIMITIVES` below), so those belong in their own names
- * rather than as knobs here.
- */
-const groupParams: ParameterSchema = {
-  opacity: {
-    type: 'number|percentage',
-    default: '0.4',
-    cssProperty: '--kui-group-dim-opacity',
-    finite: true,
-    minimum: 0,
-    maximum: 1,
-  },
 }
 
 /**
@@ -189,13 +108,16 @@ const groupParams: ParameterSchema = {
  * whole property.
  */
 export const PRESS_PRIMITIVES: Primitive[] = [
-  statePrimitive('press', ['scale', 'shadow'], '120ms', pressParams),
+  statePrimitive(PRESS_DESCRIPTOR.id, PRESS_DESCRIPTOR.channels, {
+    ...timingParameters(PRESS_TIMING.duration, PRESS_TIMING.ease),
+    ...PRESS_DESCRIPTOR.parameters,
+  }),
 ]
 
 export const PRESS_PRESETS: Preset[] = [
   {
-    name: 'press-depth',
-    primitive: 'press',
+    name: PRESS_PRESET_NAME,
+    primitive: PRESS_DESCRIPTOR.id,
     /*
      * Through `Preset.transitions`, never a bare `transition:` in the stylesheet. A `transition`
      * shorthand resets every longhand it covers, so two composed presets each carrying their own
@@ -240,19 +162,13 @@ export const PRESS_PRESETS: Preset[] = [
  * the shipped stylesheets rather than trusting the flag.
  */
 export const GROUP_PRIMITIVES: Primitive[] = [
-  statePrimitive('group-dim', ['group'], '260ms', groupParams),
-  {
-    ...statePrimitive('group-expand', ['group', SUBTREE_CHANNEL, 'discrete'], '400ms', {
-      grow: {
-        type: 'number',
-        default: '4',
-        cssProperty: '--kui-group-expand-grow',
-        finite: true,
-        minimum: 1,
-      },
-    }),
-    perfClass: 'layout',
-  },
+  statePrimitive(GROUP_DIM_DESCRIPTOR.id, GROUP_DIM_DESCRIPTOR.channels, GROUP_DIM_DESCRIPTOR.parameters),
+  statePrimitive(
+    GROUP_EXPAND_DESCRIPTOR.id,
+    GROUP_EXPAND_DESCRIPTOR.channels,
+    GROUP_EXPAND_DESCRIPTOR.parameters,
+    GROUP_EXPAND_DESCRIPTOR.perfClass,
+  ),
 ]
 
 export const GROUP_PRESETS: Preset[] = [

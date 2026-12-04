@@ -1,15 +1,14 @@
+import { HINT_PLACEMENT, PREVIEW_PLACEMENT } from '../../shared/pointer/descriptors.js'
 import { ATTR } from '../../core/attrs.js'
 import type { PrepareContext } from '../../core/effect-context.js'
 import { frameScheduler } from '../../core/element-size.js'
 import { deferredInstance } from '../../core/instances.js'
 import { createAttributeLedger } from '../../core/owned-styles.js'
 import { queryScoped, resolveTarget } from '../../core/target.js'
-import { attributeChannel } from '../../core/types.js'
 import { appendSpansFor, hasInteractiveDescendant, installSplitLayers } from './text-shared.js'
 import type {
   Cleanup,
   EffectParams,
-  ParameterSchema,
   Preset,
   Primitive,
   Renderer,
@@ -21,6 +20,28 @@ import {
   withTimingContract,
   type TimingContract,
 } from '../shared.js'
+import {
+  ANCHORED_PREVIEW_DESCRIPTOR,
+  HOVER_INTENT_DESCRIPTOR,
+  LABEL_SWAP_DESCRIPTOR,
+  REVEAL_PRESET_DESCRIPTORS,
+  SEARCH_EXPAND_DESCRIPTOR,
+} from '../../shared/pointer/descriptors.js'
+import {
+  anchoredShift,
+  chooseSide,
+  HIDDEN,
+  isShown,
+  isSide,
+  nextLabelTap,
+  nextShown,
+  partExtent,
+  previewSide,
+  type ShownEvent,
+  type Side,
+} from '../../shared/pointer/reveal.js'
+import type { PresetDescriptor, PrimitiveDescriptor } from '../../shared/motion/descriptors.js'
+import { cloneParameters } from '../../core/descriptor-bindings.js'
 
 /**
  * The two *two-box* effects of catalog section I — `masked-label-swap` and `hover-intent`.
@@ -124,19 +145,16 @@ import {
  * @complexity O(1) time and space.
  */
 function revealPrimitive(
-  id: string,
-  channels: string[],
-  parameters: ParameterSchema,
+  descriptor: PrimitiveDescriptor,
   {
-    perfClass = 'compositor',
     placed,
     setup,
   }: {
-    perfClass?: Primitive['perfClass']
     placed?: PlacementSpec
     setup?: (el: Element, params: EffectParams, ctx: PrepareContext) => Cleanup
   } = {},
 ): Primitive {
+  const { id, parameters, perfClass, reducedMotion, timelines, activations } = descriptor
   const contract: TimingContract = {
     honours: ALL_TIMING_TOKENS,
     because: 'interaction.css pins that value on this effect',
@@ -145,15 +163,13 @@ function revealPrimitive(
     id,
     renderer: 'javascript' as Renderer,
     // A placed family publishes the resolved side, and a running tease, on its host.
-    channels: placed
-      ? [...channels, attributeChannel(placed.attribute), attributeChannel(placed.tease)]
-      : channels,
-    parameters,
-    supportedTimelines: ['time'],
-    supportedActivations: ['load'],
+    channels: [...descriptor.channels],
+    parameters: cloneParameters(parameters),
+    supportedTimelines: [...timelines!],
+    supportedActivations: [...activations!],
     defaultActivation: 'load',
-    perfClass,
-    reducedMotion: 'shorten',
+    perfClass: perfClass!,
+    reducedMotion: reducedMotion!,
     prepare: placed || setup
       ? withTimingContract(id, contract, (el, params, ctx) =>
           deferredInstance(() => {
@@ -191,14 +207,6 @@ function revealPrimitive(
  * The flip is along the preferred side's own axis only — top↔bottom, left↔right. Moving a
  * left-anchored preview to the top is a different layout, not a correction of this one.
  */
-type Side = 'top' | 'bottom' | 'left' | 'right'
-
-const OPPOSITE: Record<Side, Side> = { top: 'bottom', bottom: 'top', left: 'right', right: 'left' }
-
-function isSide(value: string | null): value is Side {
-  return value !== null && Object.hasOwn(OPPOSITE, value)
-}
-
 /** How one family finds its part, records its side, and decides which side it prefers. */
 interface PlacementSpec {
   /** The primitive's id, for warnings. */
@@ -216,24 +224,6 @@ interface PlacementSpec {
 }
 
 /**
- * Pick the side a part should sit on, given the room around its trigger.
- *
- * The preferred side wins whenever the part fits there. When it does not, the opposite side is
- * taken only if it has *more* room — not merely if it fits — so a part too big for either side
- * lands where the least of it is clipped rather than flipping to a side that clips more.
- *
- * @param preferred - The side to try first.
- * @param room - Free space, in CSS px, between each edge of the trigger and the viewport.
- * @param extent - How far the part reaches from the trigger along its axis, gap included.
- * @complexity O(1) time and space.
- */
-export function chooseSide(preferred: Side, room: Record<Side, number>, extent: number): Side {
-  if (room[preferred] >= extent) return preferred
-  const opposite = OPPOSITE[preferred]
-  return room[opposite] > room[preferred] ? opposite : preferred
-}
-
-/**
  * How far `part` reaches out of `host` on the side it currently sits on.
  *
  * From layout offsets, not `getBoundingClientRect`, on purpose: the rect includes the part's
@@ -246,16 +236,7 @@ export function chooseSide(preferred: Side, room: Record<Side, number>, extent: 
  * @complexity O(1) time and space; reads layout.
  */
 function extentOf(part: HTMLElement, host: Element, side: Side): number {
-  switch (side) {
-    case 'top':
-      return -part.offsetTop
-    case 'bottom':
-      return part.offsetTop + part.offsetHeight - host.clientHeight
-    case 'left':
-      return -part.offsetLeft
-    case 'right':
-      return part.offsetLeft + part.offsetWidth - host.clientWidth
-  }
+  return partExtent(side, part, host)
 }
 
 type AttributeLedger = ReturnType<typeof createAttributeLedger>
@@ -408,28 +389,6 @@ function autoPlacer(el: Element, spec: PlacementSpec, attrs: AttributeLedger, wi
  *
  * @complexity O(1) time and space.
  */
-const VIEWPORT_MARGIN = 8
-
-/**
- * How far to move a span on one axis so it sits inside `[margin, viewport - margin]`.
- *
- * A span longer than that room cannot fit either way, so it is aligned to the start edge — the
- * reading edge, where its first words are.
- *
- * @param start - The span's start coordinate in the viewport, unshifted, in CSS px.
- * @param size - Its length on the same axis.
- * @param viewport - The viewport's length on that axis.
- * @returns The signed offset to add, `0` when it already fits.
- * @complexity O(1) time and space.
- */
-export function shiftWithin(start: number, size: number, viewport: number, margin = VIEWPORT_MARGIN): number {
-  const low = margin
-  const high = viewport - margin
-  if (start < low || size > high - low) return low - start
-  if (start + size > high) return high - start - size
-  return 0
-}
-
 /**
  * The `SHIFT` measurement, run on every measure `whileShown` makes.
  *
@@ -454,14 +413,18 @@ function shifter(el: Element, spec: PlacementSpec, ctx: PrepareContext): () => v
       side === 'top' || side === 'bottom'
         ? ['left', 'width', 'offsetLeft', 'clientLeft', 'offsetWidth', 'clientWidth', 'innerWidth'] as const
         : ['top', 'height', 'offsetTop', 'clientTop', 'offsetHeight', 'clientHeight', 'innerHeight'] as const
-    const hostSize = (el as HTMLElement)[layoutKey]
-    const zoom = hostSize > 0 ? hostRect[sizeKey] / hostSize : 1
-    if (zoom <= 0) return
-    const entranceScale = parseFloat(ctx.win.getComputedStyle(part).scale) || 1
-    const size = rect[sizeKey] / entranceScale
-    const start = hostRect[startKey] + (el[borderKey] + part[offsetKey]) * zoom - size / 2
     const viewport = ctx.doc.documentElement[viewportKey] || ctx.win[windowKey]
-    const next = shiftWithin(start, size, viewport) / zoom
+    const next = anchoredShift({
+      hostStart: hostRect[startKey],
+      hostSize: hostRect[sizeKey],
+      hostLayoutSize: (el as HTMLElement)[layoutKey],
+      border: el[borderKey],
+      partOffset: part[offsetKey],
+      partRectSize: rect[sizeKey],
+      entranceScale: parseFloat(ctx.win.getComputedStyle(part).scale) || 1,
+      viewport,
+    })
+    if (next === undefined) return
     if (next === written) return
     written = next
     ctx.style.set(spec.shift, `${next}px`)
@@ -496,13 +459,11 @@ function whileShown(
 ): ShownTracker {
   const { win } = ctx
   const frame = frameScheduler(win, measure)
-  let hovered = false
-  let focused = false
-  let teasing = false
+  let state = HIDDEN
   let watching: AbortController | undefined
 
   const sync = (): void => {
-    const shown = hovered || focused || teasing
+    const shown = isShown(state)
     if (shown && !watching) {
       measure()
       watching = new AbortController()
@@ -515,28 +476,24 @@ function whileShown(
       frame.cancel()
     }
   }
-  const on = (type: string, update: (event: Event) => void): void =>
+  const on = (type: string, update: (event: Event) => ShownEvent, user = false): void =>
     el.addEventListener(type, (event) => {
-      update(event)
+      state = nextShown(state, update(event))
+      if (user) onUser()
       sync()
     }, { signal: ctx.signal })
 
-  on('pointerenter', () => {
-    hovered = true
-    onUser()
-  })
-  on('pointerleave', () => (hovered = false))
-  on('focusin', () => {
-    focused = true
-    onUser()
-  })
-  on('focusout', (event) => {
-    focused = el.contains((event as FocusEvent).relatedTarget as Node | null)
-  })
+  on('pointerenter', () => ({ type: 'enter' }), true)
+  on('pointerleave', () => ({ type: 'leave' }))
+  on('focusin', () => ({ type: 'focusin' }), true)
+  on('focusout', (event) => ({
+    type: 'focusout',
+    within: el.contains((event as FocusEvent).relatedTarget as Node | null),
+  }))
 
   return {
     setTeasing(on) {
-      teasing = on
+      state = nextShown(state, { type: on ? 'tease-start' : 'tease-end' })
       sync()
     },
     stop() {
@@ -640,18 +597,6 @@ function teaseOnEnter(
  * is how the rest of the catalog spells the same thing (`card-flip-x`/`-y`, `flip-in-x`/`-y`,
  * `scroll-progress-bar`/`-y`) and costs the author nothing.
  */
-const labelSwapParams: ParameterSchema = {
-  stagger: { type: 'time', default: '0ms', cssProperty: '--kui-label-stagger' },
-  duration: { type: 'time', default: '320ms', cssProperty: '--kui-duration' },
-  delay: { type: 'time', default: '0ms', cssProperty: '--kui-delay' },
-  ease: { type: 'easing', default: 'ease-out', cssProperty: '--kui-ease' },
-  distance: {
-    type: 'length|percentage',
-    default: '100%',
-    cssProperty: '--kui-label-swap-distance',
-  },
-}
-
 /**
  * The masked label swap: two stacked copies of a label in a clipped box, one sliding out as the
  * other slides in.
@@ -695,7 +640,7 @@ const labelSwapParams: ParameterSchema = {
  * they collide on every channel it declares, and they would fight over one `--kui-label-swap-dx`.
  */
 export const LABEL_SWAP_PRIMITIVES: Primitive[] = [
-  revealPrimitive('label-swap', ['discrete', 'label-swap'], labelSwapParams, {
+  revealPrimitive(LABEL_SWAP_DESCRIPTOR, {
     setup(el, params, ctx) {
       const restore: Cleanup[] = []
       const interactive = params.ms('stagger', 0) > 0 && hasInteractiveDescendant(el)
@@ -725,7 +670,7 @@ export const LABEL_SWAP_PRIMITIVES: Primitive[] = [
       const options = { signal: controller.signal }
       el.addEventListener('click', (event) => {
         if ('pointerType' in event && event.pointerType === 'touch') {
-          attrs.set(tap, el.getAttribute(tap) === 'shown' ? 'hidden' : 'shown')
+          attrs.set(tap, nextLabelTap(el.getAttribute(tap)))
         }
       }, options)
       el.addEventListener('pointermove', (event) => {
@@ -760,19 +705,15 @@ export const LABEL_SWAP_PRIMITIVES: Primitive[] = [
  * `INHERITED_STATE` above for why these rules deliberately carry no combinator, and what `target:`
  * buys once they do not.
  */
-export const LABEL_SWAP_PRESETS: Preset[] = [
-  // `phase: 'state'` on all three, declared rather than inferred.
-  //
-  // `phaseOf` (`core/compile.ts:700`) resolves a preset to `state` on its own when it declares
-  // `transitions` — and these deliberately do not, for the reason written at the top of this
-  // file. So without this line they resolve to *undeclared*, and an undeclared phase conflicts
-  // with everything: `fade-up, masked-label-swap` would be refused and the swap silently dropped,
-  // which is the exact failure `Preset.phase` was added to end. A label swap is a response to a
-  // hover or focus, never a thing that plays on arrival, so `state` is the honest claim.
-  { name: 'masked-label-swap', phase: 'state', primitive: 'label-swap' },
-  { name: 'masked-label-swap-x', phase: 'state', primitive: 'label-swap' },
-  { name: 'masked-label-swap-diagonal', phase: 'state', primitive: 'label-swap' },
-]
+/**
+ * A reveal preset row from its descriptor, with `phase` ahead of `primitive`: the compile
+ * fingerprint serializes rows in key order, so this spells them as the catalog always has.
+ */
+function revealPreset({ name, phase, primitive, params }: PresetDescriptor): Preset {
+  return { name, ...(phase ? { phase } : {}), primitive, ...(params ? { params: { ...params } } : {}) }
+}
+
+export const LABEL_SWAP_PRESETS: Preset[] = REVEAL_PRESET_DESCRIPTORS.filter((preset) => preset.primitive === 'label-swap').map(revealPreset)
 
 /**
  * `hover-intent`'s knobs.
@@ -809,28 +750,6 @@ export const LABEL_SWAP_PRESETS: Preset[] = [
  * default) is off. It skips `delay` on purpose: the point is to be seen without a hand on the
  * trigger. See `teaseOnEnter`.
  */
-const hoverIntentParams: ParameterSchema = {
-  duration: { type: 'time', default: '160ms', cssProperty: '--kui-duration' },
-  delay: { type: 'time', default: '1000ms', cssProperty: '--kui-delay' },
-  ease: { type: 'easing', default: 'ease-out', cssProperty: '--kui-ease' },
-  distance: { type: 'length', default: '4px', cssProperty: '--kui-hover-intent-distance' },
-  color: { type: 'color', default: '#f4f4f0', cssProperty: '--kui-hover-intent-color' },
-  'bg-color': { type: 'color', default: '#111111', cssProperty: '--kui-hover-intent-bg-color' },
-  radius: { type: 'length', default: '12px', cssProperty: '--kui-hover-intent-radius' },
-  // `place` and `tease` are read by `prepareReveal`, not by any stylesheet — see
-  // `ParamSpecBase.cssProperty`.
-  place: {
-    type: 'keyword',
-    default: 'top',
-    keywords: ['top', 'bottom', 'auto'],
-    cssProperty: '--kui-hover-intent-place',
-  },
-  tease: { type: 'time', default: '0ms', cssProperty: '--kui-hover-intent-tease' },
-  // Names the hint, in place of a `data-kui-hint` in the markup — see `claimPart`. Declared, so
-  // `compile.ts` leaves it here rather than moving the effect onto the hint.
-  target: { type: 'text', default: '', cssProperty: '--kui-target' },
-}
-
 /**
  * Hover intent: nothing happens until the pointer has *rested* for a second, and leaving early
  * cancels it outright.
@@ -881,12 +800,11 @@ const hoverIntentParams: ParameterSchema = {
  * it honest about which of the two it is.
  */
 export const HOVER_INTENT_PRIMITIVES: Primitive[] = [
-  revealPrimitive('hover-intent', ['hint'], hoverIntentParams, {
+  revealPrimitive(HOVER_INTENT_DESCRIPTOR, {
     placed: {
       name: 'hover-intent',
       marker: 'data-kui-hint',
-      attribute: 'data-kui-hint-place',
-      tease: 'data-kui-hint-tease',
+      ...HINT_PLACEMENT,
       shift: '--kui-hover-intent-shift',
       preferred: () => 'top',
     },
@@ -895,9 +813,7 @@ export const HOVER_INTENT_PRIMITIVES: Primitive[] = [
 
 // `phase: 'state'` for the same reason as the label swaps above — a dwell-triggered reveal is a
 // response to a pointer state, and leaving it undeclared would make it refuse every entrance.
-export const HOVER_INTENT_PRESETS: Preset[] = [
-  { name: 'hover-intent', phase: 'state', primitive: 'hover-intent' },
-]
+export const HOVER_INTENT_PRESETS: Preset[] = REVEAL_PRESET_DESCRIPTORS.filter((preset) => preset.primitive === 'hover-intent').map(revealPreset)
 
 /**
  * `anchored-preview`'s knobs. Every literal in `interaction.css`'s four placement rules appears
@@ -926,40 +842,6 @@ export const HOVER_INTENT_PRESETS: Preset[] = [
  * say what they are. `auto` keeps the preset's own side as the preferred one and flips along its
  * axis: `anchored-preview-right place:auto` falls back to the left, never to the top.
  */
-const anchoredPreviewParams: ParameterSchema = {
-  duration: { type: 'time', default: '220ms', cssProperty: '--kui-duration' },
-  delay: { type: 'time', default: '0ms', cssProperty: '--kui-delay' },
-  ease: { type: 'easing', default: 'ease-out', cssProperty: '--kui-ease' },
-  distance: { type: 'length', default: '10px', cssProperty: '--kui-anchored-preview-distance' },
-  gap: { type: 'length', default: '10px', cssProperty: '--kui-anchored-preview-gap' },
-  scale: {
-    type: 'number',
-    default: '0.85',
-    cssProperty: '--kui-anchored-preview-scale',
-    finite: true,
-    minimum: 0,
-    maximum: 1,
-  },
-  color: { type: 'color', default: 'currentcolor', cssProperty: '--kui-anchored-preview-color' },
-  'bg-color': {
-    type: 'color',
-    default: 'transparent',
-    cssProperty: '--kui-anchored-preview-bg-color',
-  },
-  radius: { type: 'length', default: '0px', cssProperty: '--kui-anchored-preview-radius' },
-  // `place` and `tease` are read by `prepareReveal`, not by any stylesheet — see
-  // `ParamSpecBase.cssProperty`. `tease` is `hover-intent`'s, unchanged: `0ms` is off.
-  place: {
-    type: 'keyword',
-    default: 'top',
-    keywords: ['top', 'bottom', 'left', 'right', 'auto'],
-    cssProperty: '--kui-anchored-preview-place',
-  },
-  tease: { type: 'time', default: '0ms', cssProperty: '--kui-anchored-preview-tease' },
-  // Names the preview, in place of a `data-kui-preview` in the markup — see `claimPart`.
-  target: { type: 'text', default: '', cssProperty: '--kui-target' },
-}
-
 /**
  * The side `anchored-preview place:auto` prefers: the one its preset name spells.
  *
@@ -972,102 +854,15 @@ const anchoredPreviewParams: ParameterSchema = {
  * @complexity O(t) time in the fx token count; O(t) space.
  */
 function previewSideOf(el: Element): Side {
-  for (const token of (el.getAttribute(ATTR.normalized) ?? '').split(/\s+/)) {
-    const side = /^anchored-preview(?:-(bottom|left|right))?$/.exec(token)
-    if (side) return (side[1] as Side | undefined) ?? 'top'
-  }
-  return 'top'
+  return previewSide(el.getAttribute(ATTR.normalized))
 }
 
-/**
- * A name tag springing out from an avatar on hover, and the same mechanism used to hover a word
- * and pop out an image beside it — one composite, four placements, not two effects.
- *
- * ### Markup
- *
- * ```html
- * <span data-kui="anchored-preview" class="avatar-wrap" tabindex="0">
- *   <img class="avatar" src="jane.jpg" alt="">
- *   <span data-kui-preview class="name-tag">Jane Doe</span>
- * </span>
- *
- * <span data-kui="anchored-preview-right" tabindex="0">a word
- *   <img data-kui-preview src="preview.jpg" alt="">
- * </span>
- * ```
- *
- * The trigger has to be its own focusable, hoverable element — an `<img>` cannot contain the
- * preview, which is why the avatar case wraps both in a `<span tabindex="0">` rather than putting
- * `data-kui` on the `<img>` itself. That is a real markup cost worth naming, and it is the same one
- * `hover-intent`'s own doc comment already pays for a tooltip's trigger.
- *
- * ### Why not CSS anchor positioning
- *
- * This is the textbook use case `anchor()`/`position-anchor` was built for, and it was considered.
- * The project's own planning notes record the owner dropping anchor positioning outright on
- * 2026-08-26, for a reason that is decisive here specifically: it is the only one of the "four
- * modern CSS techniques" listed there with a
- * *harmful* fallback — an unsupported `anchor()` puts the element in the *wrong* place rather than
- * a neutral one — and the two conditions set for reopening it (proof that an anchored position
- * transitions rather than snaps when the anchor moves, and materially better support than the
- * measured 84.12%) are both still open. So this reuses the mechanism `hover-intent` and
- * `masked-label-swap` already ship instead: the trigger's state and geometry travel as *inherited
- * custom properties*, computed once per placement and read by a genuinely generic standalone rule.
- * That mechanism needs no feature detection and no fallback branch, because it already works in
- * every browser the rest of the catalog does.
- *
- * ### Four preset names, and a `place:` parameter behind them
- *
- * The four names came first, for the reasoning `label-swap`'s own doc comment gives for its axis:
- * CSS cannot branch on a custom property's *value*, so a placement keyword has to be read by
- * JavaScript. `place:auto` — flip to whichever side fits the viewport — is a measurement CSS cannot
- * make at all, so that JavaScript now exists (`PLACEMENT`, above), and the names became four
- * spellings of `place:` (each preset carries its side in `params`). They stay because they are how
- * the rest of the catalog spells "one mechanism, several fixed shapes" (`masked-label-swap-x`,
- * `card-flip-y`), and because the stylesheet still places them before any script has run.
- *
- * `anchored-preview` (no suffix) is `top`, matching `hover-intent`'s own default placement for the
- * same reason: a name tag or a tooltip reads naturally above its trigger unless told otherwise.
- *
- * ### How placement reaches a standalone child rule without a combinator
- *
- * Each placement preset's own base rule (no state involved) sets two custom properties on
- * *itself* — `--kui-anchored-preview-inset` (the four-value `inset` shorthand for that side) and
- * `--kui-anchored-preview-travel` (the `translate` value combining the constant centering offset on
- * the cross-axis with the spring distance on the main axis, sign and axis already resolved). Both
- * are precomputed per placement so `[data-kui-preview]` itself stays fully generic: `position:
- * absolute; inset: var(--kui-anchored-preview-inset); translate: var(--kui-anchored-preview-travel)`
- * and nothing placement-specific. No rule anywhere carries a combinator after an fx compound, so
- * `anchored-preview` never enters the reaching-selector set `css-requires-own-subtree.test.ts`
- * derives and needs no `requiresOwnSubtree`.
- *
- * ### `target:` names the preview
- *
- * `data-kui="anchored-preview-bottom target:.preview-img"` needs no `data-kui-preview` in the
- * markup: the effect stays on the trigger and the library stamps the marker on the match, then
- * takes it off again on teardown — see `claimPart`.
- *
- * ### Channels
- *
- * `preview`, its own box token, for the reason `hint` and `label-swap` already state: the
- * properties animate a child box, so filing them under `opacity`/`translate`/`scale` would refuse
- * `data-kui="lift, anchored-preview"` — an avatar that lifts on hover while its name tag pops out —
- * even though the two never touch the same box. No pseudo-element is used at all (the tag/image is
- * real, selectable, copyable markup, the same reasoning `masked-label-swap`'s doc comment gives for
- * its own two copies), so this effect has zero pseudo-element collision cost.
- *
- * The preview is `pointer-events: none` in every state, for the identical reason `hover-intent`'s
- * hint is: a revealed panel the pointer can move *into* is a menu, which needs pointer-history
- * "trajectory intent" rather than this mechanism, and should be built when someone wants it rather
- * than smuggled in here.
- */
 export const ANCHORED_PREVIEW_PRIMITIVES: Primitive[] = [
-  revealPrimitive('anchored-preview', ['preview'], anchoredPreviewParams, {
+  revealPrimitive(ANCHORED_PREVIEW_DESCRIPTOR, {
     placed: {
       name: 'anchored-preview',
       marker: 'data-kui-preview',
-      attribute: 'data-kui-preview-place',
-      tease: 'data-kui-preview-tease',
+      ...PREVIEW_PLACEMENT,
       shift: '--kui-anchored-preview-shift',
       preferred: previewSideOf,
     },
@@ -1080,27 +875,7 @@ export const ANCHORED_PREVIEW_PRIMITIVES: Primitive[] = [
 //
 // Each suffixed name carries its side as `params.place`, so the schema's `top` default never
 // overrides it in `prepare` — the preparer merges preset params under the authored ones.
-export const ANCHORED_PREVIEW_PRESETS: Preset[] = [
-  { name: 'anchored-preview', phase: 'state', primitive: 'anchored-preview' },
-  {
-    name: 'anchored-preview-bottom',
-    phase: 'state',
-    primitive: 'anchored-preview',
-    params: { place: 'bottom' },
-  },
-  {
-    name: 'anchored-preview-left',
-    phase: 'state',
-    primitive: 'anchored-preview',
-    params: { place: 'left' },
-  },
-  {
-    name: 'anchored-preview-right',
-    phase: 'state',
-    primitive: 'anchored-preview',
-    params: { place: 'right' },
-  },
-]
+export const ANCHORED_PREVIEW_PRESETS: Preset[] = REVEAL_PRESET_DESCRIPTORS.filter((preset) => preset.primitive === 'anchored-preview').map(revealPreset)
 
 /**
  * `search-expand`'s knobs. `collapsed`/`width` are `'length|percentage'` because a page laying this
@@ -1108,18 +883,6 @@ export const ANCHORED_PREVIEW_PRESETS: Preset[] = [
  * available) as a fixed pixel value, and the union says a percentage is a supported reading rather
  * than an accident of `length`'s own unit list.
  */
-const searchExpandParams: ParameterSchema = {
-  duration: { type: 'time', default: '260ms', cssProperty: '--kui-duration' },
-  delay: { type: 'time', default: '0ms', cssProperty: '--kui-delay' },
-  ease: { type: 'easing', default: 'ease-out', cssProperty: '--kui-ease' },
-  collapsed: {
-    type: 'length|percentage',
-    default: '2.5em',
-    cssProperty: '--kui-search-expand-collapsed',
-  },
-  width: { type: 'length|percentage', default: '240px', cssProperty: '--kui-search-expand-width' },
-}
-
 /**
  * A search icon that grows into a full input field.
  *
@@ -1173,12 +936,7 @@ const searchExpandParams: ParameterSchema = {
  * input's `opacity`, the same reasoning `hint`/`label-swap` give for their own child-box channels.
  */
 export const SEARCH_EXPAND_PRIMITIVES: Primitive[] = [
-  revealPrimitive(
-    'search-expand',
-    ['expand', 'discrete', 'search-field'],
-    searchExpandParams,
-    { perfClass: 'layout' },
-  ),
+  revealPrimitive(SEARCH_EXPAND_DESCRIPTOR),
 ]
 
 // No explicit `phase` here, deliberately, unlike `ANCHORED_PREVIEW_PRESETS` above: `compile.ts`'s
@@ -1188,15 +946,9 @@ export const SEARCH_EXPAND_PRIMITIVES: Primitive[] = [
 // other, they disagree and the compiler follows whichever it reads first. `transitions` is the one
 // to keep: it carries real information the phase alone doesn't (which property eases on the host
 // box), and other machinery reads it directly.
-export const SEARCH_EXPAND_PRESETS: Preset[] = [
-  {
-    name: 'search-expand',
-    primitive: 'search-expand',
-    // Through `Preset.transitions`, never a bare `transition:` in the stylesheet — see the primitive
-    // doc comment above for why a raw shorthand here would be the exact bug `lift`/`border-glow` had.
-    transitions: [{ property: 'inline-size' }],
-  },
-]
+export const SEARCH_EXPAND_PRESETS: Preset[] = REVEAL_PRESET_DESCRIPTORS.filter(
+  (preset) => preset.primitive === 'search-expand',
+).map((preset) => ({ ...revealPreset(preset), transitions: [{ property: 'inline-size' }] }))
 
 /** All four reveal-shaped families, for `interaction.ts`'s catalog-wide exports. */
 export const REVEAL_PRIMITIVES: Primitive[] = [

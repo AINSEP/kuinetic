@@ -1,23 +1,17 @@
+import { SCROLL_STORY_DESCRIPTOR, STORY_SIDE_ATTR } from '../shared/showcase/controls.js'
 import type { PrepareContext } from '../core/effect-context.js'
 import { continuousSetup, deferPrepare } from '../core/instances.js'
 import type { SetupResult } from '../core/instances.js'
 import { createAttributeLedger, createStyleLedger } from '../core/owned-styles.js'
 import { queryScoped, resolveTarget } from '../core/target.js'
-import { attributeChannel, SUBTREE_CHANNEL } from '../core/types.js'
-import type { EffectParams, ParameterSchema, Preset, Primitive } from '../core/types.js'
+import type { EffectParams, Preset, Primitive } from '../core/types.js'
 import { createSectionIndex } from '../effects/scroll-mechanics/section-index.js'
 import { withTimingContract } from '../effects/shared.js'
 import { createStepMarker } from '../effects/step-marking.js'
+import { SCROLL_STORY_PRESET_DESCRIPTORS, storyStep, storyVideoAction } from '../shared/showcase/controls.js'
 import { widgetPrimitive } from './shared.js'
 
-export const STORY_SIDE_ATTR = 'data-kui-story-side'
-
-const scrollStoryParams: ParameterSchema = {
-  target: { type: 'text', default: '', cssProperty: '--kui-target' },
-  sections: { type: 'text', default: '', cssProperty: '--kui-sections' },
-  'offset-top': { type: 'length', default: '50vh', cssProperty: '--kui-offset-top' },
-  side: { type: 'keyword', default: 'end', cssProperty: '--kui-side', keywords: ['start', 'end'] },
-}
+export { STORY_SIDE_ATTR } from '../shared/showcase/controls.js'
 
 function findVideo(item: Element): HTMLVideoElement | null {
   if (item.localName === 'video') return item as HTMLVideoElement
@@ -40,7 +34,7 @@ function syncVideos(media: Element[], activeIndex: number, hold: boolean): void 
   media.forEach((item, index) => {
     const video = findVideo(item)
     if (!video) return
-    if (index !== activeIndex || hold) {
+    if (storyVideoAction(index, activeIndex, hold) === 'pause') {
       video.pause()
       return
     }
@@ -180,7 +174,7 @@ function prepareScrollStory(
   const playback = createStoryPlayback(el, media, ctx)
   let currentStep = -1
   function applyStep(stepIndex: number): void {
-    const mapped = stepIndex === -1 ? 0 : stepIndex
+    const mapped = storyStep(stepIndex)
     if (mapped === currentStep) return
     currentStep = mapped
     hostAttrs.set('data-kui-step', String(mapped))
@@ -210,15 +204,7 @@ function prepareScrollStory(
 }
 
 export const SCROLL_STORY_PRIMITIVE: Primitive = widgetPrimitive(
-  'scroll-story',
-  // Its stylesheet lays out the host's first and last child, so nothing else may insert one. The
-  // step index on the host (`applyStep`) is claimed so a `carousel` or `scroll-progress` beside it
-  // is refused rather than left to overwrite it.
-  {
-    channels: [SUBTREE_CHANNEL, attributeChannel('data-kui-step'), attributeChannel(STORY_SIDE_ATTR)],
-    parameters: scrollStoryParams,
-    perfClass: 'layout',
-  },
+  SCROLL_STORY_DESCRIPTOR,
   withTimingContract(
     'scroll-story',
     { because: 'scroll position' },
@@ -226,6 +212,9 @@ export const SCROLL_STORY_PRIMITIVE: Primitive = widgetPrimitive(
   ),
 )
 
-export const SCROLL_STORY_PRESETS: Preset[] = [
-  { name: 'scroll-story', primitive: 'scroll-story', phase: 'idle', requiresOwnSubtree: true },
-]
+export const SCROLL_STORY_PRESETS: Preset[] = SCROLL_STORY_PRESET_DESCRIPTORS.map(({ name, primitive, phase }) => ({
+  name,
+  primitive,
+  phase,
+  requiresOwnSubtree: true,
+}))

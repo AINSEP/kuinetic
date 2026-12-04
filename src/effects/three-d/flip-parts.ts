@@ -2,6 +2,13 @@ import type { Cleanup, EffectParams, PrepareContext } from '../../core/types.js'
 import { createAttributeLedger } from '../../core/owned-styles.js'
 import type { AttributeLedger } from '../../core/owned-styles.js'
 import { ATTR } from '../../core/attrs.js'
+import {
+  flipControlPart,
+  flipControlQuiet,
+  flipFaceIndexes,
+  flipSideLabel,
+  isFlipPressed,
+} from '../../shared/geometry/three-d/scenes.js'
 
 /**
  * Phase 7a — the flip card's structural parts (owner decision E): `data-kui-part="front"`/`"back"`
@@ -89,7 +96,7 @@ function injectControl(el: Element, doc: Document, quiet: boolean): HTMLButtonEl
   const button = doc.createElement('button')
   button.type = 'button'
   button.className = 'kui-flip-control'
-  button.setAttribute(ATTR.part, quiet ? 'control injected quiet' : 'control injected')
+  button.setAttribute(ATTR.part, flipControlPart(quiet))
   button.setAttribute('aria-label', 'Flip card')
   button.setAttribute('aria-pressed', 'false')
   button.textContent = 'Flip card'
@@ -144,20 +151,21 @@ export function prepareFlipParts(el: Element, params: EffectParams, ctx: Prepare
 
   stampFaces(el, stamp)
 
-  const quiet = params.text('trigger', 'click') !== 'click'
+  const quiet = flipControlQuiet(params.text('trigger', 'click'))
   const { control, injected } = resolveControl(el, ctx.doc, quiet, stamp)
 
   const side = injected?.appendChild(ctx.doc.createElement('span'))
   side?.setAttribute(ATTR.part, 'side')
   const faces = [resolveFace(el, 'front'), resolveFace(el, 'back')]
-  const isFlipped = (): boolean => control.getAttribute('aria-pressed') === 'true'
+  const isFlipped = (): boolean => isFlipPressed(control.getAttribute('aria-pressed'))
   const setFace = (flipped: boolean): void => {
     if (isFlipped() !== flipped) control.setAttribute('aria-pressed', String(flipped))
-    const visible = faces[flipped ? 1 : 0]
-    const hidden = faces[flipped ? 0 : 1]
+    const index = flipFaceIndexes(flipped)
+    const visible = faces[index.visible]
+    const hidden = faces[index.hidden]
     visible?.attrs?.remove('inert')
     if (hidden) hideFace(hidden, control, ctx.doc.activeElement)
-    if (side) side.textContent = ` ${visible?.face.getAttribute('aria-label') ?? ''}`.trimEnd()
+    if (side) side.textContent = flipSideLabel(visible?.face.getAttribute('aria-label'))
   }
 
   const sync = (): void => setFace(isFlipped())

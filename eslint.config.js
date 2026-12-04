@@ -38,7 +38,64 @@ export default tseslint.config(
     },
   },
   {
-    files: ['test/**/*.ts', 'src/advanced/__tests__/**/*.ts'],
+    // `src/shared` is the host-free leaf (docs/plans/shared-core-0.5.0.md): no browser global, and
+    // no import from the rest of `src`. `tsconfig.shared.json` rejects DOM types and
+    // dependency-cruiser rejects the edge too; this block makes the failure show up in the editor.
+    files: ['src/shared/**/*.ts'],
+    rules: {
+      'no-restricted-globals': [
+        'error',
+        ...Object.keys(globals.browser).map((name) => ({
+          name,
+          message: 'src/shared is host-free: take what you need as a parameter instead.',
+        })),
+      ],
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              group: [
+                '**/core', '**/core/**', '**/effects', '**/effects/**', '**/showcase', '**/showcase/**',
+                '**/advanced', '**/advanced/**', '**/3d', '**/3d/**', '**/browser', '**/browser/**',
+                '**/notes', '**/notes/**', '**/react', '**/react/**', '**/native', '**/native/**',
+                'node:*',
+              ],
+              message: 'src/shared is a leaf: it may only import from src/shared.',
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    // The catalog is the one shared module that gathers every family's descriptors, and the shared
+    // showcase family lives in `src/shared/showcase/`. The `**/showcase/**` glob above exists to keep
+    // the *web* `src/showcase` out; it cannot tell the two apart by path, so the catalog alone may
+    // name it. Every other restricted path still applies, and `shared-is-a-leaf` in
+    // `.dependency-cruiser.shared.cjs` checks the resolved target, not the spelling.
+    files: ['src/shared/catalog/**/*.ts'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              group: [
+                '**/core', '**/core/**', '**/effects', '**/effects/**',
+                '**/advanced', '**/advanced/**', '**/3d', '**/3d/**', '**/browser', '**/browser/**',
+                '**/notes', '**/notes/**', '**/react', '**/react/**', '**/native', '**/native/**',
+                'node:*',
+              ],
+              message: 'src/shared is a leaf: it may only import from src/shared.',
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    files: ['test/**/*.{ts,tsx}', 'src/advanced/__tests__/**/*.ts'],
     rules: {
       'sonarjs/no-duplicate-string': 'off',
       // A thorough `it()`/`describe()` block reads better as one place with all its assertions

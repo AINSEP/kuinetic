@@ -1,13 +1,16 @@
 import type { EffectGate } from './breakpoints.js'
 import {
-  additiveChannels,
   additiveResolution,
   claimsOverlap,
   deliveryClobbers,
-  describeConflicts,
   findConflicts,
 } from './channels.js'
 import type { ChannelClaim } from './channels.js'
+import {
+  additivelyComposable as canBeAdditive,
+  derivePhase,
+  refusalWarning,
+} from '../shared/composition/decisions.js'
 import { declarationsFor, emptyTracks, pushTrack, pushTransitions } from './declarations.js'
 import type { AnimationTracks } from './declarations.js'
 import { resolveTimelineHead } from './element-config.js'
@@ -24,9 +27,11 @@ import { isSafeCssValue, resolveParams } from './params.js'
 import type { Registry, ResolvedEffect } from './registry.js'
 import { suggest } from './registry.js'
 import { resolvePlayback } from './repeat.js'
-import { isReadableTime, resolveSequence, startsAfter } from './sequence.js'
+import { resolveSequence, startsAfter } from './sequence.js'
 import type { SequenceMember, SequenceStep } from './sequence.js'
 import type { TargetScope } from './target.js'
+import { resolveRepeatGap } from '../shared/timing/playback.js'
+import { cascadeTime, isPositionable, memberRepeat } from '../shared/timing/sequence.js'
 import { findUnquotedSelectors, unquotedSelectorWarning } from './unquoted-selectors.js'
 import { SEGMENT_HOIST_KEYS } from './types.js'
 import type {
@@ -904,8 +909,6 @@ function entryPolicy(entry: Entry): ReducedMotionPolicy {
  * @complexity O(1) time and space.
  * @overallScore 100
  */
-// The count and gap have independent eligibility checks, but must be sanitized together.
-// eslint-disable-next-line complexity
 function refusePlayback(
   entry: Entry,
   timeline: Timeline,
@@ -926,17 +929,16 @@ function refusePlayback(
   })
   warnings.push(...raised)
   if (!spec.repeatDelay) return { ...entry, spec: { ...spec, repeat, yoyo } }
-  const count = Number(repeat)
-  const wholeRepeat = repeat === 'infinite' || (Number.isInteger(count) && count > 1)
-  const keyframeTrack = resolved.primitive.renderer === 'css-keyframes' && entry.variant?.keyframes?.length !== 0
-  const eligible = timeline === 'time' && wholeRepeat && keyframeTrack
-  const reason = eligible
-    ? 'this browser lacks the required animation timing support'
-    : 'it needs a time-driven CSS keyframe track with an explicit whole repeat count above one or repeat:infinite'
-  if (!eligible || repeatDelaySupport === false) {
-    warnings.push(`"${spec.name}" ignores repeat-delay: ${reason}`)
-  }
-  const repeatDelay = eligible && repeatDelaySupport === true ? spec.repeatDelay : undefined
+  const gap = resolveRepeatGap({
+    name: spec.name,
+    repeat,
+    repeatDelay: spec.repeatDelay,
+    timeline,
+    keyframeTrack: resolved.primitive.renderer === 'css-keyframes' && entry.variant?.keyframes?.length !== 0,
+    support: repeatDelaySupport,
+  })
+  warnings.push(...gap.warnings)
+  const { repeatDelay } = gap
   return { ...entry, spec: { ...spec, repeat, yoyo, repeatDelay } }
 }
 
@@ -977,11 +979,12 @@ function refusePlayback(
  * @overallScore 100
  */
 function phaseOf(entry: Entry): EffectPhase | undefined {
-  if (entry.spec.repeat === 'infinite') return 'idle'
   const { preset } = entry.resolved
-  if (preset.phase) return preset.phase
-  if (preset.transitions?.length) return 'state'
-  return undefined
+  return derivePhase({
+    repeat: entry.spec.repeat,
+    declared: preset.phase,
+    transitions: !!preset.transitions?.length,
+  })
 }
 
 /**
@@ -996,7 +999,7 @@ function phaseOf(entry: Entry): EffectPhase | undefined {
  * - **It must compile exactly one keyframe block.** A variant naming several (the generic tween)
  *   splits its channels across them and records nowhere which block writes which, so there is no
  *   honest way to mark only the additive half.
- * - **Every channel it claims must be additive.** See `channels.ts`'s `additiveChannels`: one block
+ * - **Every channel it claims must be additive.** See `shared/composition/channels.ts`'s `additiveChannels`: one block
  *   writes all of the preset's channels, so rescuing `fade-up`'s `translate` this way would also
  *   add its `opacity` to the underlying 1 and delete the fade.
  *
@@ -1004,9 +1007,11 @@ function phaseOf(entry: Entry): EffectPhase | undefined {
  * @overallScore 100
  */
 function additivelyComposable(entry: Entry): boolean {
-  if (entry.resolved.primitive.renderer !== 'css-keyframes') return false
-  if (entry.variant?.keyframes) return false
-  return additiveChannels(channelsFor(entry))
+  return canBeAdditive({
+    renderer: entry.resolved.primitive.renderer,
+    variantKeyframes: !!entry.variant?.keyframes,
+    channels: channelsFor(entry),
+  })
 }
 
 /**
@@ -1090,14 +1095,7 @@ function resolveComposition(
    * those comments rejected. Whether a *destructive* diagnostic should outrank the silent default
    * is a separate question about the default itself, not about this call site.
    */
-  const kept = entries[0]!.spec.name
-  const dropped = entries.slice(1).map((entry) => `"${entry.spec.name}"`)
-  const loss = `Dropped ${dropped.join(', ')} — only "${kept}" will run.`
-  // Both diagnoses in one sentence when a list manages both, rather than two warnings for one
-  // refusal: the list is cut down once, so an author owed two reasons is owed them together.
-  // `describeConflicts` already joins its own with `; `, so this is the same separator one level up.
-  const diagnosis = [describeConflicts(conflicts), ...clobbers].filter(Boolean)
-  warnings.push(`cannot compose: ${diagnosis.join('; ')}. ${loss} ${remedy}`)
+  warnings.push(refusalWarning(entries.map((e) => e.spec.name), conflicts, clobbers, remedy))
   return [entries[0]!]
 }
 
@@ -1274,13 +1272,15 @@ function memberFor(entry: Entry): SequenceMember {
     duration: spec.duration,
     cascadeDelay: cascadeValue(authored, preset, primitive.parameters, 'delay'),
     cascadeDuration: cascadeValue(authored, preset, primitive.parameters, 'duration'),
-    repeat: spec.repeat ?? (primitive.renderer === 'css-keyframes' && preset.phase === 'idle' ? 'infinite' : undefined),
+    repeat: memberRepeat(spec.repeat, primitive.renderer === 'css-keyframes', preset.phase === 'idle'),
     repeatDelay: spec.repeatDelay,
     // A `css-keyframes` segment is always positionable — it compiles to an `animation-delay` and
     // the browser honours it. A JavaScript-rendered one is positionable only if it declares the
     // parameter, which is the single compile-time signal that it reads a delay at all.
-    positionable:
-      primitive.renderer === 'css-keyframes' || Object.hasOwn(primitive.parameters, 'delay'),
+    positionable: isPositionable(
+      primitive.renderer === 'css-keyframes',
+      Object.hasOwn(primitive.parameters, 'delay'),
+    ),
   }
 }
 
@@ -1307,8 +1307,7 @@ function cascadeValue(
   schema: ParameterSchema,
   name: 'delay' | 'duration',
 ): string | undefined {
-  const candidates = [authored[name], preset.params?.[name], schema[name]?.default]
-  return candidates.find((value) => value !== undefined && isReadableTime(value))
+  return cascadeTime([authored[name], preset.params?.[name], schema[name]?.default])
 }
 
 /**

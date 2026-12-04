@@ -5,6 +5,7 @@ import { createAttributeLedger } from '../core/owned-styles.js'
 import type { AttributeLedger } from '../core/owned-styles.js'
 import { resolveTarget } from '../core/target.js'
 import type { Cleanup, EffectParams, ParamSpec } from '../core/types.js'
+import { PAUSE_PARAMETER } from '../shared/transitions/pause.js'
 import { bindControl, queryDeckControls } from './step-index.js'
 import type { ControlGroup } from './step-index.js'
 
@@ -50,7 +51,7 @@ export function createHostPlayhead(ctx: PrepareContext): (paused: boolean) => vo
  * travel — and its two-second floor. Negative steps backwards. One declaration for every deck, so
  * the spelling and the default cannot drift between the spatial decks and the flat one.
  */
-export const AUTOPLAY_PARAM: ParamSpec = { type: 'time', default: '0s', cssProperty: '--kui-autoplay' }
+export { AUTOPLAY_PARAM } from '../shared/timing/parameters.js'
 
 /*
  * A control that pauses and resumes the deck's own motion, resolved like `next:`/`prev:`/`jump:`.
@@ -60,7 +61,7 @@ export const AUTOPLAY_PARAM: ParamSpec = { type: 'time', default: '0s', cssPrope
  * on its own and runs past five seconds needs a way to stop it (WCAG 2.2.2); hover and keyboard
  * focus already pause, and this is the control for everyone else.
  */
-export const PAUSE_PARAM: ParamSpec = { type: 'text', default: '', cssProperty: '--kui-pause' }
+export const PAUSE_PARAM: ParamSpec = PAUSE_PARAMETER
 
 /*
  * What the pointer resting on the deck does to its own motion: `pause` (the default) holds it still,
@@ -71,12 +72,7 @@ export const PAUSE_PARAM: ParamSpec = { type: 'text', default: '', cssProperty: 
  * hovering does, and `none` there means "nothing". Only the hover reason goes; keyboard focus, the
  * `pause:` control and reduced motion still stop the deck, so WCAG 2.2.2's "a way to pause" stands.
  */
-export const HOVER_PARAM: ParamSpec = {
-  type: 'keyword',
-  default: 'pause',
-  keywords: ['pause', 'none'],
-  cssProperty: '--kui-hover',
-}
+export { HOVER_PARAM } from '../shared/timing/parameters.js'
 
 /** What {@link createDeckMotion} needs from a deck. */
 export interface DeckMotionRequest {

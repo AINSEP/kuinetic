@@ -1,6 +1,7 @@
 import { createAttributeLedger, createStyleLedger } from '../core/owned-styles.js'
 import type { AttributeLedger, StyleLedger } from '../core/owned-styles.js'
 import type { Cleanup } from '../core/types.js'
+import { circularOffset, indexWithin, stepStateFor } from '../shared/scroll/progress.js'
 
 /**
  * Marking the children of a stepped effect, shared by every primitive that has an index.
@@ -37,8 +38,6 @@ export const STEP_STATE_ATTR = 'data-kui-step-state'
  * cannot — and hiding a slide properly (`visibility`, not `opacity`) needs a keyword.
  */
 export const STEP_OFFSET_ATTR = 'data-kui-step-offset'
-
-export type StepState = 'before' | 'active' | 'after'
 
 /**
  * `target:`/`scope:` resolution — `resolveTarget`, `queryScoped`, `TargetScope`, `SCOPE_PARAM`,
@@ -103,32 +102,6 @@ function placeInGroups(
     order.push({ node, parent, position })
   }
   return { order, sizes }
-}
-
-/**
- * The live step as this group sees it — the index brought onto the group's own ring.
- *
- * Identical to `index` for every group that is as long as the count the caller is stepping
- * against, which is the whole of the ordinary case. It only does work when the groups disagree,
- * and there it is what keeps a group's two published facts from contradicting each other: see
- * {@link createStepMarker}.
- *
- * **No `size > 0` guard, and it is not missing.** The one call site takes `size` straight out of
- * {@link placeInGroups}'s `sizes` map, whose values are `position + 1` on a 0-based `position` —
- * so the smallest value that can arrive is 1 and the guard would be permanently true. That is a
- * runtime invariant, not a type-level one: `sizes.get(parent)!` at the call site proves only that
- * the value is *defined*, so the `>= 1` half was proved separately, by running the whole suite
- * with `if (size === undefined || size < 1) throw` in its place and seeing nothing throw.
- *
- * The guard is worth removing rather than leaving as insurance because its false arm returned the
- * *raw* `index` — the very number wrapping exists to replace — so it never failed loudly either.
- *
- * @param size - The group's own length, `>= 1`.
- * @complexity O(1) time and space.
- * @overallScore 100
- */
-function indexWithin(index: number, size: number): number {
-  return ((index % size) + size) % size
 }
 
 /**
@@ -281,47 +254,5 @@ export function createStepMarker(
   }
 }
 
-/**
- * Where one step sits relative to the live one, as a signed number of places *around a ring*.
- *
- * `before`/`active`/`after` is a three-way split, which is all a progress bar needs and not enough
- * for a deck: it says slide 5 is "before" slide 1 but not that it is one place behind it, and one
- * place is the whole difference between a carousel that loops and one that rewinds. Driving the
- * track off the container's single `--kui-step` means the wrap from the last slide to the first
- * runs the track back across every slide in between — the snap-back that reads as "it jumped to
- * the beginning" rather than "it carried on".
- *
- * Published per element instead, each slide can place itself: at index 0 of five, the last slide
- * reads `-1` and sits to the *left* of the live one, so stepping onto it moves one place forward
- * like every other step. Nothing is cloned and nothing is reordered — the ends of the strip simply
- * stop existing, because there is no strip, only positions on a ring.
- *
- * Signed and shortest-path: the far half of the ring counts backwards, so `+3` of five becomes
- * `-2`. An even count has no midpoint to split, and the exact half goes positive by convention.
- *
- * @param position - The element's index within its own parent group.
- * @param index - The live step.
- * @param size - How many steps are in that group.
- * @returns Places from the live step, negative for behind it.
- * @complexity O(1) time and space.
- * @overallScore 100
- */
-export function circularOffset(position: number, index: number, size: number): number {
-  if (size <= 0) return 0
-  const forward = (((position - index) % size) + size) % size
-  return forward > Math.floor(size / 2) ? forward - size : forward
-}
-
-/**
- * Where one step sits relative to the live one.
- *
- * Pure, so the three-way split is assertable without a DOM.
- *
- * @complexity O(1) time and space.
- * @overallScore 100
- */
-export function stepStateFor(position: number, index: number): StepState {
-  if (position < index) return 'before'
-  if (position === index) return 'active'
-  return 'after'
-}
+// Moved to src/shared/scroll/progress.ts (platform-free); re-exported so every import path is unchanged.
+export { circularOffset, stepStateFor }

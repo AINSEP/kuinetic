@@ -1,5 +1,6 @@
 import { createCssControl } from './control.js'
 import { isInfiniteRepeat } from './repeat.js'
+import { gapRemap } from '../shared/timing/playback.js'
 import { timeScaleOf } from './time-scale.js'
 import type { StyleLedger } from './owned-styles.js'
 import type { Cleanup, EffectInstance } from './types.js'
@@ -200,18 +201,17 @@ export function createCssInstance(
       const effect = animation.effect as KeyframeEffect | null
       if (!effect) continue
       const { duration, iterations, direction } = effect.getTiming() as Required<EffectTiming>
-      if (typeof duration !== 'number' || iterations <= 1) continue
+      if (typeof duration !== 'number') continue
 
-      // Remap effect progress without touching the CSS keyframes or their segment easing.
-      // Alternate runs need equal half-holds: the end of one cycle and the reversed start of
-      // the next add up to one gap. Skip the first half-hold and trim one gap from finite runs.
-      const cycle = duration + gap
-      const lead = Number(direction === 'alternate') * (gap / 2)
+      // Remap effect progress without touching the CSS keyframes or their segment easing; the
+      // numbers come from shared, the WAAPI write stays here.
+      const remap = gapRemap(duration, iterations, direction === 'alternate', gap)
+      if (!remap) continue
       effect.updateTiming({
-        duration: cycle,
-        iterationStart: lead / cycle,
-        iterations: iterations - gap / cycle,
-        easing: `linear(0 0% ${100 * (lead / cycle)}%, 1 ${100 * ((lead + duration) / cycle)}% 100%)`,
+        duration: remap.duration,
+        iterationStart: remap.iterationStart,
+        iterations: remap.iterations,
+        easing: `linear(0 0% ${remap.holdStartPct}%, 1 ${remap.holdEndPct}% 100%)`,
       })
       gaps.timed.add(animation)
     }

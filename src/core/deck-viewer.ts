@@ -1,4 +1,4 @@
-import type { Cleanup, ParamSpec } from './types.js'
+import type { Cleanup } from './types.js'
 
 /**
  * How a deck opens its own cards in the lightbox gallery: `carousel-3d lightbox:true`.
@@ -98,12 +98,7 @@ export function announceViewer(doc: Document, opener: Element, open: boolean): v
  * The `lightbox:` parameter every deck takes. One declaration, so the name, the keywords and the
  * default cannot drift between the three decks.
  */
-export const DECK_LIGHTBOX_PARAM: ParamSpec = {
-  type: 'keyword',
-  default: 'false',
-  cssProperty: '--kui-deck-lightbox',
-  keywords: ['true', 'false'],
-}
+export { DECK_LIGHTBOX_PARAM } from '../shared/carousel/parameters.js'
 
 /**
  * Prepare-time half shared by every deck: attach the viewer when `lightbox:true`, or warn when the

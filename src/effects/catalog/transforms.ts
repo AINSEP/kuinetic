@@ -1,10 +1,12 @@
-import { CHANNEL } from '../../core/types.js'
-import type { EffectParams, ParameterSchema, Preset, Primitive } from '../../core/types.js'
+import type { EffectParams, Preset, Primitive } from '../../core/types.js'
 import type { PrepareContext } from '../../core/effect-context.js'
 import { continuousSetup, deferPrepare } from '../../core/instances.js'
 import type { SetupResult } from '../../core/instances.js'
 import type { Registry } from '../../core/registry.js'
-import { TIMELINE_AGNOSTIC, withTimingContract } from './shared.js'
+import { ANGLE_UNSET, ROTATE_STATIC_DESCRIPTOR, ROTATE_STATIC_PRESET } from '../../shared/motion/transforms.js'
+import { presetFromDescriptor } from './descriptor-bindings.js'
+import { withTimingContract } from './shared.js'
+import { cloneParameters } from '../../core/descriptor-bindings.js'
 
 /**
  * Static transforms (catalog section R).
@@ -84,57 +86,6 @@ import { TIMELINE_AGNOSTIC, withTimingContract } from './shared.js'
  */
 
 /**
- * The `angle` default, meaning *the author wrote no `angle:` at all*.
- *
- * It has to be a sentinel rather than a real angle because nothing downstream can tell the two
- * apart otherwise: `readParams` (`core/js-params.ts`) prefills every declared parameter with its
- * `default` before it looks at what the author wrote, so with a `'0deg'` default
- * `params.text('angle')` reads `'0deg'` identically for a bare `rotate-static` and for an explicit
- * `rotate-static angle:0deg`. Those are different instructions — the second is "flatten this",
- * which must still be honoured — and only the schema default can distinguish them.
- *
- * The empty string is chosen over a word like `none` precisely because it is not a value: `none` is
- * real CSS for the `rotate` property and would invite the reading "write `rotate: none`", which is
- * the clobber this exists to prevent. Nothing validates a default (`validate` is only ever called
- * on authored text) and nothing reads it from a stylesheet (`resolveParams` emits authored
- * parameters only, never defaults), so an unvalidatable sentinel is safe in both directions.
- *
- * It doubles as the fallback for a *rejected* angle: `reject` in `core/params.ts` returns
- * `spec.default`, so `angle:banana` now warns and leaves the element alone instead of warning and
- * flattening it.
- */
-const ANGLE_UNSET = ''
-
-const rotateStaticParams: ParameterSchema = {
-  /**
-   * Same `type: 'angle'` as `rotate-in`'s own `angle:` (`core.ts`), deliberately — an author who
-   * already knows `rotate-in angle:180deg` reaches for the identical spelling here, and both go
-   * through the one `angle` grammar in `core/params.ts` (`45`, `45d`, and `45deg` all mean the
-   * same thing; `rad`/`grad`/`turn` are accepted too).
-   *
-   * `cssProperty` is declared for schema-shape consistency — `ParamSpec.cssProperty` is a required
-   * field — even though no stylesheet ever reads `--kui-static-angle`. `prepareRotateStatic` below
-   * reads the validated value straight off `params.text()` and writes it through `ctx.style.set()`,
-   * the same indirection `background-media`'s `src`/`focus`/`overlay` already use for a value that
-   * is consumed entirely in JavaScript and never substituted into a `var()`.
-   *
-   * Defaults to *nothing written* rather than some small nonzero nudge (`rotate-in`'s `-8deg`,
-   * `orbit`'s `360deg`): those defaults exist because the *bare* name is meant to look like
-   * something on its own (an entrance nudge, a full spin). A bare `rotate-static` with no authored
-   * angle has no canonical look to default to — any nonzero value would be an arbitrary visual
-   * surprise for an author who typed the name to see what it does — so the honest default is a
-   * no-op until `angle:` is written.
-   *
-   * This slot previously read `default: '0deg'` and called that "a documented no-op", which it was
-   * not: `prepareRotateStatic` wrote it unconditionally, so `<div class="tilted"
-   * data-kui="rotate-static">` on a stylesheet rule of `rotate: 12deg` visibly *un*-rotated the
-   * moment the library started. An inline `rotate: 0deg` is not the element's rest state; it is an
-   * override of it. See {@link ANGLE_UNSET} for why the fix is a sentinel and not a comparison.
-   */
-  angle: { type: 'angle', default: ANGLE_UNSET, cssProperty: '--kui-static-angle' },
-}
-
-/**
  * Set a fixed, persistent rotation on any element and leave it there.
  *
  * Deliberately the smallest possible JS-rendered primitive: one property, at most one write, no
@@ -165,27 +116,27 @@ function prepareRotateStatic(el: Element, params: EffectParams, ctx: PrepareCont
 
 export const TRANSFORMS_PRIMITIVES: Primitive[] = [
   {
-    id: 'rotate-static',
+    id: ROTATE_STATIC_DESCRIPTOR.id,
     renderer: 'javascript',
-    channels: [CHANNEL.rotate],
-    parameters: rotateStaticParams,
+    channels: [...ROTATE_STATIC_DESCRIPTOR.channels],
+    parameters: cloneParameters(ROTATE_STATIC_DESCRIPTOR.parameters),
     // An abstention, not a claim — this primitive never reads `Timeline` at all, the same reason
     // `background-media` spreads the same shared constant rather than naming `['time']` and
     // narrowing what a scrubbed neighbour on the same element may still request. See
-    // `TIMELINE_AGNOSTIC`'s own doc (`effects/shared.ts`).
-    supportedTimelines: TIMELINE_AGNOSTIC,
+    // `TIMELINE_AGNOSTIC`'s own doc (`shared/timing/parameters.ts`).
+    supportedTimelines: [...ROTATE_STATIC_DESCRIPTOR.timelines!],
     // Same three `background-media` supports, and for the same reason: `'load'` is the default so
     // an element already on screen at load, sitting in a background tab, or still zero-area does
     // not wait on an `IntersectionObserver` that may never fire to be given its tilt. `'enter'` and
     // `'manual'` stay available for an author who deliberately wants the tilt to arrive later.
-    supportedActivations: ['load', 'enter', 'manual'],
+    supportedActivations: [...ROTATE_STATIC_DESCRIPTOR.activations!],
     defaultActivation: 'load',
     // Writes only the individual `rotate` transform property — compositor-only, no layout or paint
     // implication, the same class `parallax`'s `translate`-only write earns.
-    perfClass: 'compositor',
+    perfClass: ROTATE_STATIC_DESCRIPTOR.perfClass!,
     // Not `'disable'`, which activates nothing on the whole host and so silenced every composed
     // neighbour, and not because a fixed tilt is exempt from reduced motion — see the module doc.
-    reducedMotion: 'shorten',
+    reducedMotion: ROTATE_STATIC_DESCRIPTOR.reducedMotion!,
     // No timing tokens at all, and for a different reason than `background-media`'s: that primitive
     // is refused because it paints a backdrop instead of animating; this one is refused because it
     // writes its one property exactly once, synchronously, on activation — there is no later moment
@@ -199,7 +150,7 @@ export const TRANSFORMS_PRIMITIVES: Primitive[] = [
   },
 ]
 
-export const TRANSFORMS_PRESETS: Preset[] = [{ name: 'rotate-static', primitive: 'rotate-static' }]
+export const TRANSFORMS_PRESETS: Preset[] = [presetFromDescriptor(ROTATE_STATIC_PRESET)]
 
 /**
  * Register catalog section R (static transforms) into a registry.

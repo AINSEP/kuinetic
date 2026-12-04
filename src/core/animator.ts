@@ -35,6 +35,7 @@ import { breakpointsIn, createGateWatcher, gateMatches } from './breakpoints.js'
 import type { Breakpoint, EffectGate, GateWatcher } from './breakpoints.js'
 import { BundleTable } from './bundles.js'
 import { bindCallback } from './callback.js'
+import { cadenceAction } from '../shared/timing/cadence.js'
 import { createCadence, cycleThunks, everyToMs, hasGroupedCycle } from './cadence.js'
 import { detect, unsupportedChannelWarnings } from './capabilities.js'
 import type { Capabilities } from './capabilities.js'
@@ -285,7 +286,7 @@ export class Animator {
    * Deliberately NOT part of `InstanceState`: `replay()` is `reset()` → `process()` → `activate()`,
    * and `reset()` releases that state. A cadence stored there would kill itself on the first tick
    * that replays. Reconciled by `syncCadence` on every `process()` and dropped only when the
-   * element is removed, its `every:` goes away, or the animator is destroyed — never in `release()`.
+   * element is forgotten, its `every:` goes away, or the animator is destroyed — never in `release()`.
    * `thunks` is replaced on each reconcile so a recompile's fresh cycle hooks are the ones a later
    * tick calls, while the scheduler (and its one IntersectionObserver) is kept.
    */
@@ -419,6 +420,31 @@ export class Animator {
     // change straight here. `scan` is what registers definitions; this method never does, so
     // editing one after the page is scanned does nothing until the next scan.
     if (el.hasAttribute(ATTR.define)) return
+    this.processParsed(el, (source) => parse(source))
+  }
+
+  /**
+   * Compile and install one element's effects from an already-parsed declaration.
+   *
+   * The typed `fx` entry: a framework layer normalises an object or array to a `ParsedValue`
+   * (`normalizeFx`) and hands it here, skipping the string parse. Everything after the parse is the
+   * same code `process()` runs: bundle expansion, hoist scoping, compile, install. The element still
+   * carries `data-kui` (the server render writes it, see `fxToSource`), which is what the
+   * fingerprint and the DOM watcher key on, so there is one animator owner per mounted element.
+   *
+   * @param el - Element carrying `data-kui`.
+   * @param parsed - The declaration as the string grammar would have parsed it.
+   * @complexity O(e) time in the number of composed effects; O(e) space for the plan.
+   * @overallScore 100
+   */
+  processDeclaration(el: Element, parsed: ParsedValue): void {
+    if (el.hasAttribute(ATTR.define)) return
+    // Cloned because compile and install treat the value as theirs; a caller may hand the same
+    // declaration again on the next render.
+    this.processParsed(el, () => structuredClone(parsed))
+  }
+
+  private processParsed(el: Element, parseSource: (source: string) => ParsedValue): void {
     const attributes = readAttributes(el)
     // The whole configuration, not just `data-kui`. Keying on the source alone meant a change to
     // `data-kui-on` or `data-kui-threshold` was ignored permanently — even
@@ -431,7 +457,7 @@ export class Animator {
     // Between parsing and compiling, so everything downstream — channel conflicts, sequencing,
     // `target:` grouping, `data-kui-fx` — sees the segments the author would have written by hand.
     // A bundle can therefore never behave differently from its own expansion.
-    const parsed = scopeHoists(this.bundles.expand(parse(attributes.source)), this.registry)
+    const parsed = scopeHoists(this.bundles.expand(parseSource(attributes.source)), this.registry)
     if (isGroupOnly(parsed) || !el.hasAttribute(ATTR.source)) {
       parsed.warnings.forEach((warning) => this.reporter.warn(warning, el))
       el.removeAttribute(ATTR.state)
@@ -548,30 +574,14 @@ export class Animator {
    * @overallScore 100
    */
   private cadenceTick(el: Element, thunks: ReadonlyArray<() => void>): void {
-    const status = this.states.get(el)?.status
-    if (status === 'ready') {
-      this.activate(el)
-      return
-    }
-    if (status === undefined || status === 'pending' || status === 'failed') return
-    if (thunks.length > 0) {
-      for (const thunk of thunks) thunk()
-      return
-    }
-    if (this.cadenceReady(el)) this.replay(el)
-  }
-
-  private cadenceReady(el: Element): boolean {
-    let hasFiniteWork = false
-    for (const member of [el, ...this.derivedOf(el)]) {
+    const members = [el, ...this.derivedOf(el)].map((member) => {
       const state = this.states.get(member)
-      if (!state || state.status === 'ready' || state.status === 'pending') return false
-      if (state.status === 'failed') continue
-      const completion = this.cadenceCompletion.get(state)
-      if (completion?.done === false) return false
-      hasFiniteWork ||= completion?.done === true
-    }
-    return hasFiniteWork
+      return { status: state?.status, done: state ? this.cadenceCompletion.get(state)?.done : undefined }
+    })
+    const action = cadenceAction(members[0]!.status, thunks.length > 0, members)
+    if (action === 'activate') this.activate(el)
+    else if (action === 'cycle') for (const thunk of thunks) thunk()
+    else if (action === 'replay') this.replay(el)
   }
 
   /**
@@ -1673,6 +1683,12 @@ export class Animator {
     this.release(el)
   }
 
+  /** Tear down an element and drop its replay cadence when its declaration is no longer owned. */
+  forget(el: Element): void {
+    this.reset(el)
+    this.dropCadence(el)
+  }
+
   /**
    * Tear down one element's effects and clear its library-owned attributes.
    *
@@ -1715,10 +1731,9 @@ export class Animator {
    * anywhere) — `dom-watcher.ts` can queue up to 100 removed roots per frame, and `liveElements`
    * only shrinks on release, so it stays large on a scroll-reveal-heavy page.
    *
-   * Membership is checked against `liveElements` (the ground truth) rather than re-querying
-   * `[${ATTR.source}]` the way `scan()` does: `dom-watcher.ts`'s `flush()` drains removed roots
-   * before attribute-change roots, so if calling code strips `data-kui` and removes the element in
-   * the same tick, a selector-based query would already miss it here and leak its teardown.
+   * Check each candidate's tracked state and cadence even when it no longer has `data-kui`.
+   * `dom-watcher.ts` drains removed roots before attribute changes, so both operations can be
+   * queued for the same element.
    *
    * `node` is typed `Element`, not `ParentNode`: `dom-watcher.ts`'s `onElementRemoved` — this
    * method's only caller — is itself typed `(el: Element) => void`, so there is no runtime case
@@ -1732,16 +1747,12 @@ export class Animator {
    * same defect `3d57ff7` already closed for an attribute change, left open for a removal.
    *
    * @complexity O(s) time in the removed subtree's element count; O(1) per candidate via the
-   * `liveElements` Set lookup, plus stagger re-ranking bounded by the surviving groups' own sizes.
+   * state and cadence lookups, plus stagger re-ranking bounded by the surviving groups' own sizes.
    * @overallScore 100
    */
   private releaseTree(node: Element): void {
     const candidates = [node, ...node.querySelectorAll('*')]
-    for (const el of candidates) {
-      if (this.liveElements.has(el)) this.release(el)
-      // A cadence outlives `release()` on purpose (see `cadences`), so removal is its own exit.
-      this.dropCadence(el)
-    }
+    for (const el of candidates) this.forget(el)
     restageAfterRemoval(candidates, this.reporter)
     // The derived-host analogue of the line above: re-index any surviving host that lost a
     // derived match in this same removal batch.

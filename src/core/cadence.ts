@@ -72,22 +72,7 @@ export function createCadence(request: CadenceRequest): { release: Cleanup } {
   return { release: () => motion.release() }
 }
 
-/**
- * Read an `every:` value into milliseconds.
- *
- * `parse.ts` validates the token as a non-negative `s`/`ms` time.
- * {@link createCadence} rejects periods that overflow when converted to milliseconds.
- *
- * @complexity O(n) time in the token length; O(1) space.
- * @overallScore 100
- */
-export function everyToMs(every: string): number {
-  const token = every.trim()
-  const milliseconds = token.endsWith('ms')
-  if (!milliseconds && !token.endsWith('s')) return Number.NaN
-  const value = Number(token.slice(0, milliseconds ? -2 : -1))
-  return value * (milliseconds ? 1 : 1000)
-}
+export { everyToMs } from '../shared/timing/cadence.js'
 
 /**
  * The cycle hooks of the host group's composed primitives, as thunks that run them.

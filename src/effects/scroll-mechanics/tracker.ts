@@ -1,7 +1,8 @@
 import type { PrepareContext } from '../../core/effect-context.js'
 import { toPixels } from '../../core/js-params.js'
 import type { LengthBasis } from '../../core/js-params.js'
-import { clamp01, createMeasureCache } from '../../core/scroll-scheduler.js'
+import { createMeasureCache } from '../../core/scroll-scheduler.js'
+import { progressFrom, resolveDistance as resolveSharedDistance } from '../../shared/scroll/progress.js'
 import type { ScrollFrame } from '../../core/scroll-scheduler.js'
 import type { Cleanup } from '../../core/types.js'
 
@@ -357,27 +358,11 @@ function resolveDistance(
   box: ElementGeometry,
   frame: ScrollFrame,
 ): number {
-  if (!distance) return box.height
-  const basis: LengthBasis = {
-    viewportWidth: frame.metrics.viewportWidth,
-    viewportHeight: frame.metrics.viewportHeight,
-    percentBasis: box.height,
-    fontSize: 16,
-    rootFontSize: 16,
-  }
-  return toPixels(distance, basis, box.height)
+  return resolveSharedDistance(distance, box.height, {
+    width: frame.metrics.viewportWidth,
+    height: frame.metrics.viewportHeight,
+  })
 }
 
-/**
- * Progress from the element's offset and the span it travels.
- *
- * @param top - Element top relative to the scrollport; negative once scrolled past.
- * @param span - Pixels of scrolling the effect covers.
- * @returns Progress in [0, 1]; 0 for a non-positive span.
- * @complexity O(1) time and space.
- * @overallScore 100
- */
-export function progressFrom(top: number, span: number): number {
-  if (span <= 0) return 0
-  return clamp01(-top / span)
-}
+// Moved to src/shared/scroll/progress.ts (platform-free); re-exported so every import path is unchanged.
+export { progressFrom }

@@ -1,0 +1,11 @@
+{
+  // The boundary check for `src/shared`: no DOM lib and no ambient types, so a browser or Node
+  // global fails to compile here even when it would pass the main tsconfig. Run by `typecheck`.
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "lib": ["ES2022"],
+    "types": [],
+    "noEmit": true
+  },
+  "include": ["src/shared"]
+}

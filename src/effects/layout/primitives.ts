@@ -5,11 +5,35 @@ import { effectDurationMs } from '../../core/js-params.js'
 import { timeScaleOf } from '../../core/time-scale.js'
 import { frameScheduler, watchElementSize } from '../../core/element-size.js'
 import { createFlipEngine, domMeasure, measureWithin, mutationWatcher, observeLayout, trackFlipRuns } from '../../core/flip.js'
-import type { Box, FlipSnapshot } from '../../core/flip.js'
+import type { FlipSnapshot } from '../../core/flip.js'
+import {
+  FLIP_CONTAINER_DESCRIPTOR,
+  FLIP_CONTAINER_PARAMETERS,
+  flipVariantPlan,
+  LAYOUT_TIMING_PARAMETERS,
+  rebaseBox,
+  sameChain,
+  scrollStableBox,
+  shuffledOrder,
+  sumScroll,
+} from '../../shared/layout/flip.js'
+import type { Box } from '../../shared/layout/flip.js'
+import { FLIP_INDICATOR_DESCRIPTOR, indicatorOrigin, indicatorPlacement, INDICATOR_PARAMETERS } from '../../shared/layout/indicator.js'
+import {
+  AUTO_HEIGHT_CLOSED_SCHEMA,
+  AUTO_HEIGHT_DESCRIPTOR,
+  AUTO_HEIGHT_PARAMETERS,
+  autoHeightVariantPlan,
+  sizeAxisFor,
+  sizeEndpoints as sizeBetween,
+  sizeFill,
+  sizeKeyframes,
+} from '../../shared/layout/size.js'
+import type { SizeAxis } from '../../shared/layout/size.js'
 import { waapiEasingValue } from '../../core/easing.js'
-import { SUBTREE_CHANNEL } from '../../core/types.js'
 import type { Cleanup, EffectParams, EffectSpec, EffectVariant, ParameterSchema, Primitive } from '../../core/types.js'
-import { effectDelayMs, effectEasing, TRIGGER_DELAY_PARAM } from '../shared.js'
+import { effectDelayMs, effectEasing } from '../shared.js'
+import { cloneParameters } from '../../core/descriptor-bindings.js'
 
 /**
  * Layout-transition primitives.
@@ -22,23 +46,19 @@ import { effectDelayMs, effectEasing, TRIGGER_DELAY_PARAM } from '../shared.js'
  * mitigation is batching every read before any write, which `flip.ts` does.
  */
 
-const timing: ParameterSchema = {
-  duration: { type: 'time', default: '400ms', cssProperty: '--kui-duration' },
-  /*
-   * All three of these have a definite start moment even though they default to `on:load`: the
-   * children moved, the watched attribute flipped, the indicator's target changed. `'load'` here
-   * means "install the observer now", not "play now" — so "hold everything in place for 200ms,
-   * then move" is a coherent thing to ask for, and it is what a sequence needs in order to
-   * position a FLIP after something else.
-   *
-   * Spent as the Web Animations `delay` on the invert-to-identity keyframes (`core/flip.ts`) and
-   * on the height tween, both with `fill: 'backwards'`, so the wait is spent looking *un-moved*
-   * rather than looking finished. Symmetric, unlike the hover family's: a reorder has no
-   * "leaving" direction to treat differently.
-   */
-  ...TRIGGER_DELAY_PARAM,
-  ease: { type: 'easing', default: 'ease-out', cssProperty: '--kui-ease' },
-}
+/*
+ * All three of these have a definite start moment even though they default to `on:load`: the
+ * children moved, the watched attribute flipped, the indicator's target changed. `'load'` here
+ * means "install the observer now", not "play now" — so "hold everything in place for 200ms,
+ * then move" is a coherent thing to ask for, and it is what a sequence needs in order to
+ * position a FLIP after something else.
+ *
+ * Spent as the Web Animations `delay` on the invert-to-identity keyframes (`core/flip.ts`) and
+ * on the height tween, both with `fill: 'backwards'`, so the wait is spent looking *un-moved*
+ * rather than looking finished. Symmetric, unlike the hover family's: a reorder has no
+ * "leaving" direction to treat differently.
+ */
+const timing: ParameterSchema = LAYOUT_TIMING_PARAMETERS
 
 function layoutPrimitive(
   id: string,
@@ -50,7 +70,7 @@ function layoutPrimitive(
     id,
     renderer: 'javascript',
     channels,
-    parameters: { ...timing, ...parameters },
+    parameters: cloneParameters({ ...timing, ...parameters }),
     supportedTimelines: ['time'],
     supportedActivations: ['load', 'manual', 'click'],
     defaultActivation: 'load',
@@ -76,13 +96,7 @@ function scrollChain(node: Element, win: Window): Element[] {
 }
 
 function scrolled(chain: Element[]): { x: number; y: number } {
-  let x = 0
-  let y = 0
-  for (const el of chain) {
-    x += el.scrollLeft
-    y += el.scrollTop
-  }
-  return { x, y }
+  return sumScroll(chain.map((el) => ({ x: el.scrollLeft, y: el.scrollTop })))
 }
 
 /** Preserve viewport movement except scrolling, converting old boxes when the scroll chain changes. */
@@ -94,21 +108,16 @@ function flipCoordinates(host: Element, win: Window): { measure(el: Element): Bo
   return {
     measure(el) {
       if (pinned && el !== host) return inHost(el)
-      const box = domMeasure(el)
-      const own = el === host ? { x: 0, y: 0 } : { x: host.scrollLeft, y: host.scrollTop }
-      return { ...box, x: box.x + batch.x + own.x, y: box.y + batch.y + own.y }
+      return scrollStableBox(domMeasure(el), batch, { x: host.scrollLeft, y: host.scrollTop }, el === host)
     },
     rebase(before) {
       const next = scrollChain(host, win)
-      const same = next.length === chain.length && next.every((el, i) => el === chain[i])
-      const from = same ? null : scrolled(chain)
+      const from = sameChain(next, chain) ? null : scrolled(chain)
       chain = next
       batch = scrolled(chain)
       if (!from) return before
       const boxes = new Map<Element, Box>()
-      for (const [el, box] of before.boxes) {
-        boxes.set(el, { ...box, x: box.x - from.x + batch.x, y: box.y - from.y + batch.y })
-      }
+      for (const [el, box] of before.boxes) boxes.set(el, rebaseBox(box, from, batch))
       return { boxes }
     },
   }
@@ -166,10 +175,8 @@ function prepareFlipContainer(el: Element, params: EffectParams, ctx: PrepareCon
 function flipVariant(spec: EffectSpec, warn: (message: string) => void): EffectVariant {
   const nested = spec.params.nested === 'true'
   const leaving = spec.params.leave === 'fade'
-  if (nested && leaving) warn('leave:fade requires direct children; remove nested:true to enable departures.')
-  let channels: string[] | undefined
-  if (nested) channels = ['transform-origin', SUBTREE_CHANNEL]
-  else if (leaving) channels = ['position', SUBTREE_CHANNEL]
+  const { channels, warning } = flipVariantPlan(nested, leaving)
+  if (warning) warn(warning)
   return {
     // A plain host claims nothing: no `channels` key at all, not an empty list.
     ...(channels ? { channels } : {}),
@@ -193,7 +200,7 @@ function flipVariant(spec: EffectSpec, warn: (message: string) => void): EffectV
  */
 function prepareAutoHeight(el: Element, params: EffectParams, ctx: PrepareContext): Cleanup {
   const node = el as HTMLElement
-  const axis = params.is('axis', 'width') ? 'width' : 'height'
+  const axis = sizeAxisFor(params.is('axis', 'width'))
   ctx.style.set('overflow', 'hidden')
   if (axis === 'width') ctx.style.set('white-space', 'nowrap')
   // Claim the dimension before clearing it to measure the stylesheet's destination.
@@ -234,13 +241,13 @@ function prepareAutoHeight(el: Element, params: EffectParams, ctx: PrepareContex
  * @complexity O(1) time; forces one layout read.
  * @overallScore 100
  */
-function sizeEndpoints(node: HTMLElement, previous: number, axis: 'width' | 'height'): { from: number; to: number } {
+function sizeEndpoints(node: HTMLElement, previous: number, axis: SizeAxis): { from: number; to: number } {
   // Removed rather than written, so the dimension reports what the stylesheet actually wants
   // rather than a stale inline value. `prepareAutoHeight` claims the property, which makes this
   // removal restorable.
   node.style.removeProperty(axis)
   const to = node.getBoundingClientRect()[axis]
-  return { from: previous, to }
+  return sizeBetween(previous, to)
 }
 
 /**
@@ -259,18 +266,18 @@ function animateSize(
   node: HTMLElement,
   endpoints: { from: number; to: number },
   timing: { duration: number; delay: number; easing: string | undefined },
-  axis: 'width' | 'height',
+  axis: SizeAxis,
 ): Animation | null {
   const animate = (node as HTMLElement & { animate?: Element['animate'] }).animate
   if (typeof animate !== 'function') return null
   const animation = animate.call(
     node,
-    [{ [axis]: `${endpoints.from}px` }, { [axis]: `${endpoints.to}px` }],
+    sizeKeyframes(axis, endpoints),
     // `fill: 'backwards'` only when there is a delay to fill, so the undelayed path stays exactly
     // as it was. It has to be there when there is one: by the time this runs the stylesheet has
     // already repainted at the destination size (see `sizeEndpoints`), so an unfilled delay
     // would show the panel already open for the wait and then snap shut to animate.
-    { ...timing, fill: timing.delay > 0 ? 'backwards' : 'none' },
+    { ...timing, fill: sizeFill(timing.delay) },
   )
   const scale = timeScaleOf(node)
   if (scale !== 1) animation.playbackRate = scale
@@ -306,13 +313,14 @@ function prepareIndicator(el: Element, params: EffectParams, ctx: PrepareContext
     // includes the in-flight FLIP (which starts inverted at the old spot), so a second `move()` during
     // a slide — a tab switch fires several attribute mutations — added the delta again and the bar
     // overshot further on every click. `offsetLeft` and the offset parent's box ignore transforms.
-    const origin = node.offsetParent instanceof Element
-      ? node.offsetParent.getBoundingClientRect().left + node.offsetParent.clientLeft + node.offsetLeft
-      : node.getBoundingClientRect().left - currentShift
-    const shift = box.left - origin
-    currentShift = shift
-    ctx.style.set('width', `${box.width}px`)
-    ctx.style.set('translate', `${shift}px 0`)
+    const parent = node.offsetParent instanceof Element
+      ? { left: node.offsetParent.getBoundingClientRect().left, clientLeft: node.offsetParent.clientLeft }
+      : null
+    const origin = indicatorOrigin(parent, node.offsetLeft, node.getBoundingClientRect().left, currentShift)
+    const placement = indicatorPlacement(box, origin)
+    currentShift = placement.shift
+    ctx.style.set('width', placement.width)
+    ctx.style.set('translate', placement.translate)
     // Held rather than dropped: the slide is a live Web Animation that outlives this call, and an
     // indicator that keeps travelling after the effect is torn down is writing to an element the
     // animator has already handed back. Tab switches also land faster than a 400ms slide finishes,
@@ -375,16 +383,8 @@ function watchAttribute(root: Element, attribute: string, onChange: () => void):
 function cycleFlipContainer(el: Element): void {
   const kids = Array.from(el.children)
   if (kids.length < 2) return
-  const order = kids.slice()
-  for (let i = order.length - 1; i > 0; i--) {
-    // eslint-disable-next-line sonarjs/pseudo-random -- a demo shuffle, not security or layout
-    const j = Math.floor(Math.random() * (i + 1))
-    const held = order[i] as Element
-    order[i] = order[j] as Element
-    order[j] = held
-  }
-  if (order.every((node, i) => node === kids[i])) order.push(order.shift() as Element)
-  for (const node of order) el.appendChild(node)
+  // `Math.random` on purpose: a demo shuffle, not security or layout.
+  for (const index of shuffledOrder(kids.length, Math.random)) el.appendChild(kids[index] as Element)
 }
 
 /** One `every:` step of `auto-height`: toggle the watched attribute (default `data-open`). Not undone by reset. */
@@ -395,44 +395,28 @@ function cycleAutoHeight(el: Element, params: EffectParams): void {
 
 export const LAYOUT_PRIMITIVES: Primitive[] = [
   { ...layoutPrimitive(
-    'flip-container',
-    ['translate', 'scale'],
-    {
-      attribute: { type: 'text', default: '', cssProperty: '--kui-flip-attribute' },
-      leave: { type: 'keyword', default: 'none', keywords: ['none', 'fade'], cssProperty: '--kui-flip-leave' },
-      nested: { type: 'keyword', default: 'false', keywords: ['true', 'false'], cssProperty: '--kui-flip-nested' },
-      scale: {
-        type: 'keyword',
-        default: 'false',
-        cssProperty: '--kui-flip-scale',
-        keywords: ['true', 'false'],
-      },
-    },
+    FLIP_CONTAINER_DESCRIPTOR.id,
+    [...FLIP_CONTAINER_DESCRIPTOR.channels],
+    FLIP_CONTAINER_PARAMETERS,
     deferPrepare(prepareFlipContainer),
   ), variantFor: flipVariant, cycle: cycleFlipContainer },
 
   { ...layoutPrimitive(
-    'auto-height',
-    // Only width hosts claim white-space and prevent text reflow while the box changes.
-    ['overflow'],
-    {
-      attribute: { type: 'text', default: 'data-open', cssProperty: '--kui-attribute' },
-      axis: { type: 'keyword', default: 'height', keywords: ['height', 'width'], cssProperty: '--kui-size-axis' },
-    },
+    AUTO_HEIGHT_DESCRIPTOR.id,
+    [...AUTO_HEIGHT_DESCRIPTOR.channels],
+    AUTO_HEIGHT_PARAMETERS,
     deferPrepare(prepareAutoHeight),
-  ), cycle: cycleAutoHeight, variantFor: (spec) => spec.params.axis === 'width'
-    ? { channels: ['width', 'white-space'], params: { ...spec.params, 'closed[width]': 'auto' },
-      schema: { 'closed[width]': { type: 'keyword', default: '0', keywords: ['0', 'auto'], cssProperty: '--kui-auto-height-closed' } } }
-    : { channels: ['height'] } },
+  ), cycle: cycleAutoHeight, variantFor: (spec) => {
+    const plan = autoHeightVariantPlan(spec.params.axis)
+    return plan.closed
+      ? { channels: plan.channels, params: { ...spec.params, 'closed[width]': 'auto' }, schema: AUTO_HEIGHT_CLOSED_SCHEMA }
+      : { channels: plan.channels }
+  } },
 
   layoutPrimitive(
-    'flip-indicator',
-    // The bar's landing spot (`translate`) and its `width`, matched to the selected tab.
-    ['translate', 'width'],
-    {
-      follow: { type: 'text', default: '', cssProperty: '--kui-follow' },
-      attribute: { type: 'text', default: 'aria-selected', cssProperty: '--kui-attribute' },
-    },
+    FLIP_INDICATOR_DESCRIPTOR.id,
+    [...FLIP_INDICATOR_DESCRIPTOR.channels],
+    INDICATOR_PARAMETERS,
     deferPrepare(prepareIndicator),
   ),
 ]

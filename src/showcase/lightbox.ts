@@ -1,3 +1,4 @@
+import { LIGHTBOX_DESCRIPTOR, DEFAULT_DURATION_MS, DEFAULT_SCALE, DEFAULT_EASE } from '../shared/showcase/lightbox.js'
 import type { DeckViewerRequest } from '../core/deck-viewer.js'
 import type { PrepareContext } from '../core/effect-context.js'
 import { waapiEasingValue } from '../core/easing.js'
@@ -5,8 +6,9 @@ import { recognise } from '../core/gesture.js'
 import { continuousSetup, deferPrepare } from '../core/instances.js'
 import type { SetupResult } from '../core/instances.js'
 import { createAttributeLedger } from '../core/owned-styles.js'
-import { queryScoped, resolveTarget, scopeParam, SCOPE_PARAM } from '../core/target.js'
-import type { Cleanup, EffectParams, ParameterSchema, Preset, Primitive } from '../core/types.js'
+import { queryScoped, resolveTarget, scopeParam } from '../core/target.js'
+import type { Cleanup, EffectParams, Preset, Primitive } from '../core/types.js'
+import { galleryArrows, galleryCounter, galleryKeyMove, galleryOpening, galleryStep, LIGHTBOX_PRESET_DESCRIPTORS } from '../shared/showcase/lightbox.js'
 import { effectEasing, withTimingContract } from '../effects/shared.js'
 import { STEP_STATE_ATTR } from '../effects/step-marking.js'
 import { swipeStep } from '../effects/swipe-event.js'
@@ -17,26 +19,9 @@ import type { MediaSource } from './media-source.js'
 import { widgetPrimitive } from './shared.js'
 import { lightboxFlight } from './lightbox-flight.js'
 
-const DEFAULT_DURATION_MS = 280
-const DEFAULT_SCALE = '0.965'
-const DEFAULT_EASE = 'cubic-bezier(0.22, 1, 0.36, 1)'
 
-const paramsSchema: ParameterSchema = {
-  media: { type: 'keyword', default: 'image', cssProperty: '--kui-lightbox-media', keywords: ['image', 'video', 'mixed'] },
-  target: { type: 'text', default: '', cssProperty: '--kui-target' },
-  scope: SCOPE_PARAM,
-  scale: { type: 'number', default: DEFAULT_SCALE, cssProperty: '--kui-from-scale', finite: true, minimum: 0 },
-  duration: { type: 'time', default: `${DEFAULT_DURATION_MS}ms`, cssProperty: '--kui-lightbox-duration' },
-  ease: { type: 'easing', default: DEFAULT_EASE, cssProperty: '--kui-lightbox-ease' },
-  loop: { type: 'keyword', default: 'true', cssProperty: '--kui-lightbox-loop', keywords: ['true', 'false'] },
-  flight: { type: 'keyword', default: 'false', keywords: ['true', 'false'], cssProperty: '--kui-lightbox-flight' },
-  open: { type: 'keyword', default: '', keywords: ['wipe', 'pop'], cssProperty: '--kui-lightbox-open' },
-  aspect: { type: 'keyword', default: '', cssProperty: '--kui-lightbox-aspect', keywords: ['wide', 'tall', 'square'] },
-  caption: { type: 'keyword', default: 'figcaption', cssProperty: '--kui-lightbox-caption', keywords: ['figcaption', 'alt', 'title', 'none'] },
-  arrows: { type: 'keyword', default: 'bottom-right', cssProperty: '--kui-lightbox-arrows',
-    keywords: ['bottom-right', 'bottom-left', 'bottom', 'bottom-apart', 'top-right', 'top-left', 'sides'] },
-  'arrow-gap': { type: 'length', default: '', cssProperty: '--kui-lightbox-arrow-gap' },
-}
+
+
 
 /**
  * What a row holds. `image` and `video` keep their historical trigger rules; `mixed` accepts both,
@@ -272,17 +257,18 @@ function renderGallery(state: Viewer, focus: boolean): void {
     state.caption.hidden = item.caption === ''
     state.figure.replaceChildren(node, state.caption)
   }
-  state.counter.textContent = `${state.index + 1} of ${state.items.length}`
-  state.previous.disabled = !state.loop && state.index === 0
-  state.next.disabled = !state.loop && state.index === state.items.length - 1
+  state.counter.textContent = galleryCounter(state.index, state.items.length)
+  const arrows = galleryArrows(state.index, state.items.length, state.loop)
+  state.previous.disabled = arrows.previous
+  state.next.disabled = arrows.next
   if (focus) state.figure.focus()
 }
 
 /** Keyboard navigation moves focus to the figure; a Prev/Next button click leaves it on the button. */
 function moveGallery(state: Viewer, delta: number, focus: boolean): void {
-  const candidate = state.index + delta
-  if (!state.loop && (candidate < 0 || candidate >= state.items.length)) return
-  state.index = (candidate + state.items.length) % state.items.length
+  const next = galleryStep(state.index, delta, state.items.length, state.loop)
+  if (next === null) return
+  state.index = next
   renderGallery(state, focus)
 }
 
@@ -296,11 +282,9 @@ function galleryKey(state: Viewer, event: KeyboardEvent): void {
   if (state.items.length < 2) return
   // A focused native player owns its arrow and Home/End keys: they seek.
   if ((event.target as Element).closest('video')) return
-  if (event.key === 'ArrowLeft') moveGallery(state, -1, true)
-  else if (event.key === 'ArrowRight') moveGallery(state, 1, true)
-  else if (event.key === 'Home') { state.index = 0; renderGallery(state, true) }
-  else if (event.key === 'End') { state.index = state.items.length - 1; renderGallery(state, true) }
-  else return
+  const move = galleryKeyMove(event.key, state.index, state.items.length, state.loop)
+  if (!move) return
+  if (move.render) { state.index = move.index; renderGallery(state, true) }
   event.preventDefault()
 }
 
@@ -480,14 +464,9 @@ interface Wiring {
  * trigger itself is not an item, so its link navigates normally.
  */
 function openAt(triggers: Element[], trigger: Element, wiring: Wiring): boolean {
-  const items: LightboxItem[] = []
-  let initial = -1
-  for (const candidate of triggers) {
-    const item = itemFor(candidate, wiring.media, wiring.captionSource)
-    if (!item) continue
-    if (candidate === trigger) initial = items.length
-    items.push(item)
-  }
+  const candidates = triggers.map((candidate) => itemFor(candidate, wiring.media, wiring.captionSource))
+  const { kept, initial } = galleryOpening(candidates.map(Boolean), triggers.indexOf(trigger))
+  const items = kept.map((index) => candidates[index]!)
   if (initial < 0) {
     const href = trigger.getAttribute('href') ?? ''
     if (!wiring.warned.has(href)) wiring.ctx.warn(`${effectName(wiring.media)} cannot embed "${href}"; the link will navigate normally`)
@@ -685,16 +664,14 @@ function prepareLightbox(el: Element, params: EffectParams, ctx: PrepareContext)
  * the body — so it composes with any widget that does, a slideshow of pictures included. Two
  * lightbox names on one host would both open on one click, and this is what refuses that pair.
  */
-const TRIGGERS_CHANNEL = 'lightbox:triggers'
 
 export const LIGHTBOX_PRIMITIVE: Primitive = widgetPrimitive(
-  'lightbox',
-  { channels: [TRIGGERS_CHANNEL], parameters: paramsSchema, perfClass: 'paint' },
+  LIGHTBOX_DESCRIPTOR,
   withTimingContract('lightbox', { honours: ['duration', 'ease'], because: 'the dialog opens immediately, so it has no delay phase' }, deferPrepare(prepareLightbox)),
 )
 
-export const LIGHTBOX_PRESETS: Preset[] = [
-  { name: 'lightbox', primitive: 'lightbox', params: { media: 'image' } },
-  // A video row has never shown captions; `caption:figcaption` opts one in.
-  { name: 'video-lightbox', primitive: 'lightbox', params: { media: 'video', caption: 'none' } },
-]
+export const LIGHTBOX_PRESETS: Preset[] = LIGHTBOX_PRESET_DESCRIPTORS.map(({ name, primitive, params }) => ({
+  name,
+  primitive,
+  params: { ...params },
+}))

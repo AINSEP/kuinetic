@@ -1,13 +1,29 @@
-import { CHANNEL, SUBTREE_CHANNEL, inertInstance } from '../../core/types.js'
-import type { EffectParams, EffectVariant, ParameterSchema, Preset, Primitive } from '../../core/types.js'
+import { javascriptFromDescriptor } from '../../core/descriptor-bindings.js'
+import { BACKGROUND_MEDIA_DESCRIPTOR, MEDIA_JS_PRESET_DESCRIPTORS, SLAT_ASSEMBLE_DESCRIPTOR, VIDEO_DESCRIPTOR } from '../../shared/media/descriptors.js'
+import { inertInstance } from '../../core/types.js'
+import type { EffectParams, EffectVariant, Preset, Primitive } from '../../core/types.js'
 import type { PrepareContext } from '../../core/effect-context.js'
 import { watchElementSize } from '../../core/element-size.js'
 import { continuousSetup, deferPrepare } from '../../core/instances.js'
 import type { SetupResult } from '../../core/instances.js'
 import type { Registry } from '../../core/registry.js'
-import { cssPrimitive, TIMELINE_AGNOSTIC, TRIGGER_DELAY_PARAM, withTimingContract } from './shared.js'
+import { MEDIA_BLUR_UP_DESCRIPTOR, MEDIA_FILTER_DESCRIPTOR, MEDIA_FILTER_PRESETS } from '../../shared/motion/filters.js'
 import {
-  FOCAL_POINT_NAMES,
+  KEN_BURNS_DESCRIPTOR,
+  LIGHTBOX_DESCRIPTOR,
+  MASK_EDGE_IMAGE,
+  MASK_EDGE_SIZE,
+  MASK_LEFT_PARAMETERS,
+  MEDIA_MASK_DESCRIPTOR,
+  MEDIA_TRACK_PRESETS,
+  PARALLAX_FRAME_DESCRIPTOR,
+  overscanLength,
+  overscanScale,
+} from '../../shared/motion/media.js'
+import { WIPE_DESCRIPTOR, WIPE_PRESETS } from '../../shared/motion/reveals.js'
+import { presetFromDescriptor, primitiveFromDescriptor } from './descriptor-bindings.js'
+import { withTimingContract } from './shared.js'
+import {
   focalPosition,
   installBackgroundMedia,
   mediaSource,
@@ -35,11 +51,6 @@ import { LINE_BOIL_PRIMITIVE } from './line-boil.js'
  * file as orchestration only.
  */
 
-const geometry = {
-  distance: { type: 'length', default: '24px', cssProperty: '--kui-distance' },
-  scale: { type: 'number', default: '1.12', cssProperty: '--kui-to-scale' },
-} as const
-
 function prepareParallaxOverscan(el: Element, params: EffectParams, ctx: PrepareContext) {
   const instance = { ...inertInstance(), setupOnly: true as const }
   const parent = el.parentElement
@@ -54,10 +65,7 @@ function prepareParallaxOverscan(el: Element, params: EffectParams, ctx: Prepare
     const height = img.offsetHeight
     if (!height) return
     const distance = ctx.win.getComputedStyle(img).getPropertyValue('--kui-distance').trim() || params.text('distance')
-    const length = distance.replace(/(^|[\s(,*/])([+-]?(?:\d+(?:\.\d+)?|\.\d+))%/g,
-      (_, prefix: string, percent: string) => `${prefix}${Number(percent) * height / 100}px`)
-    const slack = `max(${length}, calc(-1 * (${length})))`
-    ctx.style.set('scale', length === '0' ? 'none' : `calc(1 + 2 * tan(atan2(${slack}, ${height}px)))`)
+    ctx.style.set('scale', overscanScale(overscanLength(distance, height), height))
   }
   sync()
   const watch = watchElementSize(ctx.win, sync)
@@ -69,13 +77,7 @@ function prepareParallaxOverscan(el: Element, params: EffectParams, ctx: Prepare
 
 export const MEDIA_CSS_PRIMITIVES: Primitive[] = [
   {
-    ...cssPrimitive('media-wipe', [CHANNEL.clip], {
-      timelines: ['time', 'view', 'scroll', 'pin'],
-      parameters: {
-        'start-inset': { type: 'percentage', default: '50%', cssProperty: '--kui-wipe-start-inset' },
-        'start-size': { type: 'length', default: '60vmin', cssProperty: '--kui-wipe-start-size' },
-      },
-    }),
+    ...primitiveFromDescriptor(WIPE_DESCRIPTOR),
     variantFor(spec, warn): EffectVariant {
       if (spec.params['start-size'] === undefined) return {}
       if (spec.name !== 'curtain-reveal') {
@@ -86,28 +88,25 @@ export const MEDIA_CSS_PRIMITIVES: Primitive[] = [
     },
   },
   {
-    ...cssPrimitive('media-mask', ['mask'], { perfClass: 'paint', parameters: {
-      direction: { type: 'keyword', default: 'right', keywords: ['right', 'left'], cssProperty: '--kui-mask-direction' },
-      edges: { type: 'length', default: '24px', cssProperty: '--kui-edge-width' },
-    }, timelines: ['time', 'view', 'scroll'] }),
+    ...primitiveFromDescriptor(MEDIA_MASK_DESCRIPTOR),
     variantFor(spec): EffectVariant {
       if (spec.params.edges !== undefined) {
-        const image = 'linear-gradient(90deg, transparent, #000 var(--kui-edge-start), #000 calc(100% - var(--kui-edge-end)), transparent)'
+        const image = MASK_EDGE_IMAGE
         return {
           keyframes: ['kui-scroll-edges'],
-          params: { ...spec.params, 'edge-image': image, 'edge-size': '100% 100%' },
+          params: { ...spec.params, 'edge-image': image, 'edge-size': MASK_EDGE_SIZE },
           schema: {
             'edge-image': { type: 'keyword', default: image, keywords: [image], cssProperty: '--kui-edge-image' },
-            'edge-size': { type: 'keyword', default: '100% 100%', keywords: ['100% 100%'], cssProperty: '--kui-edge-size' },
+            'edge-size': { type: 'keyword', default: MASK_EDGE_SIZE, keywords: [MASK_EDGE_SIZE], cssProperty: '--kui-edge-size' },
           },
         }
       }
       if (spec.params.direction !== 'left') return {}
-      return { params: { ...spec.params, 'mask-from': '0%', 'mask-to': '100%', 'mask-angle': '270deg' }, schema: {
-        'mask-from': { type: 'percentage', default: '0%', cssProperty: '--kui-mask-from' },
-        'mask-to': { type: 'percentage', default: '100%', cssProperty: '--kui-mask-to' },
-        'mask-angle': { type: 'angle', default: '270deg', cssProperty: '--kui-mask-angle' },
-      } }
+      const { 'mask-from': from, 'mask-to': to, 'mask-angle': angle } = MASK_LEFT_PARAMETERS
+      return {
+        params: { ...spec.params, 'mask-from': from.default, 'mask-to': to.default, 'mask-angle': angle.default },
+        schema: MASK_LEFT_PARAMETERS,
+      }
     },
   },
   // Not `reducedMotion: 'disable'` — that policy means "no finite duration would make sense,
@@ -121,25 +120,10 @@ export const MEDIA_CSS_PRIMITIVES: Primitive[] = [
   // there. `'disable'` here previously looked like the same missing-`--kui-fx-*-iterations` bug as
   // `marquee`/`gradient-shimmer`, but the actual defect was this policy — the default `'shorten'`
   // is correct, so no `--kui-fx-ken-burns-iterations` is needed at all.
-  cssPrimitive('media-ken-burns', [CHANNEL.translate, CHANNEL.scale], {
-    parameters: geometry,
-  }),
-  cssPrimitive('media-filter', [CHANNEL.filter], {
-    defaultActivation: 'hover',
-    perfClass: 'paint',
-  }),
-  // `geometry.distance` only, not `...geometry`: `kui-blur-up` (media.css) reads `--kui-distance`
-  // and `--kui-blur` but never `--kui-to-scale` — this primitive doesn't even declare
-  // `CHANNEL.scale`. Spreading the whole shared object used to expose `scale:` as an
-  // apparently-valid, silently-inert parameter, the same shape `flip-3d`'s dead `perspective`
-  // parameter was (`entrance.css`'s comment on `kui-flip-in-x`).
-  cssPrimitive('media-blur-up', [CHANNEL.translate, CHANNEL.filter], {
-    parameters: {
-      distance: geometry.distance,
-      blur: { type: 'length', default: '16px', cssProperty: '--kui-blur' },
-    },
-    perfClass: 'paint',
-  }),
+  primitiveFromDescriptor(KEN_BURNS_DESCRIPTOR),
+  { ...primitiveFromDescriptor(MEDIA_FILTER_DESCRIPTOR), defaultActivation: 'hover' },
+  // `distance` only (`shared/motion/filters.ts`): `kui-blur-up` never reads `--kui-to-scale`.
+  primitiveFromDescriptor(MEDIA_BLUR_UP_DESCRIPTOR),
   // No `defaultActivation` — same convention `core.ts`'s `parallax`/`parallax-scale`/
   // `parallax-rotate`/`scroll-fade`/`desaturate`/`skew`/`progress`/`progress-stroke` already use
   // for every other `timelines: ['view', 'scroll', ...]` primitive. `resolveActivation`
@@ -158,32 +142,22 @@ export const MEDIA_CSS_PRIMITIVES: Primitive[] = [
   // timeline resolves to the `'native-timeline'` gate before activation is even consulted.
   // The keyframes translate by `distance`. Setup owns scale for overscan on eligible images.
   {
-    ...cssPrimitive('media-parallax-frame', [CHANNEL.translate, CHANNEL.scale], {
-      parameters: { distance: geometry.distance },
-      timelines: ['view', 'scroll'],
-      activations: ['manual'],
-      reducedMotion: 'disable',
-    }),
+    ...primitiveFromDescriptor(PARALLAX_FRAME_DESCRIPTOR),
     variantFor: () => ({ prepare: prepareParallaxOverscan }),
   },
   // `kui-lightbox-open` reads `--kui-from-scale` to grow from the authored scale to 1.
-  cssPrimitive('media-lightbox', [CHANNEL.opacity, CHANNEL.scale], {
-    parameters: { scale: { type: 'number', default: '0.92', cssProperty: '--kui-from-scale' } },
-  }),
+  primitiveFromDescriptor(LIGHTBOX_DESCRIPTOR),
 ]
 
 export const MEDIA_CSS_PRESETS: Preset[] = [
-  { name: 'wipe-up', primitive: 'media-wipe', keyframes: 'kui-wipe-up', cloak: true },
-  { name: 'wipe-down', primitive: 'media-wipe', keyframes: 'kui-wipe-down', cloak: true },
-  { name: 'wipe-left', primitive: 'media-wipe', keyframes: 'kui-wipe-left', cloak: true },
-  { name: 'wipe-right', primitive: 'media-wipe', keyframes: 'kui-wipe-right', cloak: true },
-  { name: 'wipe-circle', primitive: 'media-wipe', keyframes: 'kui-wipe-circle', cloak: true },
-  { name: 'wipe-diagonal', primitive: 'media-wipe', keyframes: 'kui-wipe-diagonal', cloak: true },
-  { name: 'mask-reveal', primitive: 'media-mask', keyframes: 'kui-mask-reveal', cloak: true },
-  { name: 'curtain-reveal', primitive: 'media-wipe', keyframes: 'kui-curtain-reveal', cloak: true },
-  { name: 'ken-burns', primitive: 'media-ken-burns', keyframes: 'kui-ken-burns' },
-  { name: 'ken-burns-out', primitive: 'media-ken-burns', keyframes: 'kui-ken-burns-out' },
-  { name: 'blur-up', primitive: 'media-blur-up', keyframes: 'kui-blur-up', cloak: true },
+  ...WIPE_PRESETS.map(presetFromDescriptor),
+  presetFromDescriptor(MEDIA_TRACK_PRESETS['wipe-circle']),
+  presetFromDescriptor(MEDIA_TRACK_PRESETS['wipe-diagonal']),
+  presetFromDescriptor(MEDIA_TRACK_PRESETS['mask-reveal']),
+  presetFromDescriptor(MEDIA_TRACK_PRESETS['curtain-reveal']),
+  presetFromDescriptor(MEDIA_TRACK_PRESETS['ken-burns']),
+  presetFromDescriptor(MEDIA_TRACK_PRESETS['ken-burns-out']),
+  presetFromDescriptor(MEDIA_FILTER_PRESETS[0]!),
   /*
    * The three `media-filter` hovers below are deliberately **unphased**, and the reason is worth
    * writing down because they briefly were not.
@@ -212,9 +186,9 @@ export const MEDIA_CSS_PRESETS: Preset[] = [
    * needs delivery mechanism modelled as its own axis beside `phase` — see `channels.ts`'s
    * `INDEPENDENT_PHASES`. Found by three of four auditors in the 2026-09-08 catalog review.
    */
-  { name: 'duotone-hover', primitive: 'media-filter', keyframes: 'kui-duotone-hover' },
-  { name: 'grayscale-hover', primitive: 'media-filter', keyframes: 'kui-grayscale-hover' },
-  { name: 'saturate-hover', primitive: 'media-filter', keyframes: 'kui-saturate-hover' },
+  presetFromDescriptor(MEDIA_FILTER_PRESETS[1]!),
+  presetFromDescriptor(MEDIA_FILTER_PRESETS[2]!),
+  presetFromDescriptor(MEDIA_FILTER_PRESETS[3]!),
   /*
    * `image-parallax-frame` stays unphased: it is scroll/view-timeline-scrubbed (`media-parallax-frame`
    * declares `timelines: ['view', 'scroll']`), the same precedent `catalog/core.ts`'s `parallax-y`
@@ -227,11 +201,7 @@ export const MEDIA_CSS_PRESETS: Preset[] = [
    * the four phases, and should keep conflicting with any other primitive that claims the same
    * channel unconditionally, which is what "permanent" means here.
    */
-  {
-    name: 'image-parallax-frame',
-    primitive: 'media-parallax-frame',
-    keyframes: 'kui-image-parallax-frame',
-  },
+  presetFromDescriptor(MEDIA_TRACK_PRESETS['image-parallax-frame']),
   // `ken-burns`/`ken-burns-out`/`before-after-wipe`/`lightbox-open` are NOT touched here even though
   // they look like the three hovers above at a glance. All four close their keyframe block with an
   // explicit `to` (`kui-ken-burns`, `kui-ken-burns-out`, `kui-before-after-wipe`, `kui-lightbox-open`
@@ -241,51 +211,11 @@ export const MEDIA_CSS_PRESETS: Preset[] = [
   // are not yet in `test/composition-phase.test.ts`'s `excluded` list. That is a fact about a file
   // this task does not own; left for whoever does. `before-after-wipe` has since become `cloak: true`
   // itself (it starts from a collapsed clip, like the `wipe-*` above).
-  { name: 'before-after-wipe', primitive: 'media-wipe', keyframes: 'kui-before-after-wipe', cloak: true },
-  { name: 'lightbox-open', primitive: 'media-lightbox', keyframes: 'kui-lightbox-open' },
+  presetFromDescriptor(MEDIA_TRACK_PRESETS['before-after-wipe']),
+  presetFromDescriptor(MEDIA_TRACK_PRESETS['lightbox-open']),
 ]
 
 // --- JS-tier: slat-assemble ---
-
-const slatParams: ParameterSchema = {
-  slats: {
-    type: 'number',
-    default: '8',
-    cssProperty: '--kui-slats',
-    minimum: 2,
-    maximum: 24,
-    integer: true,
-  },
-  axis: {
-    type: 'keyword',
-    default: 'vertical',
-    cssProperty: '--kui-axis',
-    keywords: ['vertical', 'horizontal'],
-  },
-  /*
-   * The general form of `axis:`, in degrees: `0deg` is `axis:vertical`, `90deg` is
-   * `axis:horizontal`, and anything between cuts the picture into diagonal bands. An authored
-   * angle wins; leaving it off reads `axis:`, so every existing attribute keeps its meaning.
-   *
-   * `text`, not `angle`, for one reason: `readParams` pre-fills every declared parameter with its
-   * schema default, so a typed default is indistinguishable from an authored value and there would
-   * be no way to tell `angle:0deg` from "no angle, use the axis". An empty default is only possible
-   * on a type that is never written to a stylesheet, which is exactly what `text` is for — and this
-   * value never reaches CSS anyway. `slatAngleDegrees` does the parsing and the range clamp.
-   */
-  angle: { type: 'text', default: '', cssProperty: '--kui-slat-angle' },
-  from: {
-    type: 'keyword',
-    default: 'alternate',
-    cssProperty: '--kui-from',
-    keywords: ['alternate', 'start', 'end', 'edges', 'random-ish'],
-  },
-  fold: { type: 'keyword', default: 'false', cssProperty: '--kui-fold', keywords: ['true', 'false'] },
-  duration: { type: 'time', default: '500ms', cssProperty: '--kui-duration' },
-  ...TRIGGER_DELAY_PARAM,
-  ease: { type: 'easing', default: 'ease-out', cssProperty: '--kui-ease' },
-  stagger: { type: 'time', default: '60ms', cssProperty: '--kui-stagger' },
-}
 
 /**
  * Slice a wrapped `<img>` into N background-sliced slats and fly them in staggered, landing
@@ -373,99 +303,6 @@ function prepareSlatAssemble(el: Element, params: EffectParams, ctx: PrepareCont
 
 // --- JS-tier: background-media ---
 
-const backgroundMediaParams: ParameterSchema = {
-  /*
-   * `text`, and same-origin-checked at the point of use rather than by the type — identical
-   * shape and identical reasoning to `media-scrub`'s own `src` (`scroll-mechanics/primitives.ts`).
-   * A URL has no lexical shape to validate against, and `type: 'text'` is the one type that never
-   * reaches a stylesheet, which is what makes accepting arbitrary path characters safe.
-   */
-  src: { type: 'text', default: '', cssProperty: '--kui-src' },
-  /*
-   * The still a `<video>` shows before its first frame decodes. Not optional polish: without it a
-   * background clip paints as an empty box for as long as the network takes, and that box is the
-   * backdrop to the author's text — the one place on the page where a flash of nothing is most
-   * visible. Every background video in this repo's own demo pages is authored with one.
-   */
-  poster: { type: 'text', default: '', cssProperty: '--kui-poster' },
-  /*
-   * `fill`, `none` and `scale-down` are deliberately absent. `fill` is the only `object-fit` value
-   * that distorts — it stretches the picture to the box rather than cropping it — and the standing
-   * rule for imagery in this project is to crop, never stretch. The other two leave the media at
-   * its intrinsic size inside a box sized to something else, which for a *backdrop* is a gap, not
-   * a layout. Adding them would be offering three ways to get a broken background.
-   */
-  fit: {
-    type: 'keyword',
-    default: 'cover',
-    cssProperty: '--kui-fit',
-    keywords: ['cover', 'contain'],
-  },
-  /*
-   * Which part of the picture a `cover` crop keeps. Nine named points rather than a free
-   * `object-position` string, because a free string would have to be `type: 'text'` — the one type
-   * that is explicitly never written to a stylesheet (see `core/params.ts`) — and this value is
-   * written to one. A keyword list is validated against its own `values`, so the author gets real
-   * focal control and the CSS surface stays closed.
-   */
-  focus: {
-    type: 'keyword',
-    default: 'center',
-    cssProperty: '--kui-focus',
-    keywords: FOCAL_POINT_NAMES,
-  },
-  /*
-   * The scrim. This is the parameter that makes the whole effect usable, because the point of a
-   * backdrop here is animated text on top of it, and text over unmodified footage is illegible
-   * about half the time — a light frame arrives and the headline vanishes for those seconds.
-   *
-   * `type: 'color'` so it goes through the same validator every other colour does. `transparent`
-   * as the default rather than an empty string for the same reason: `''` is not a colour, and a
-   * default that its own type would reject is a lie the schema cannot catch. It is also the honest
-   * spelling of "no scrim", and no scrim node is created for it.
-   */
-  overlay: { type: 'color', default: 'transparent', cssProperty: '--kui-overlay' },
-  /*
-   * Separate from the colour rather than folded into it. `overlay:rgb(0 0 0 / 45%)` does parse —
-   * the tokenizer is paren-aware — but `overlay:black overlay-opacity:45%` is the spelling someone
-   * reaches for while tuning legibility, and tuning is exactly what this value is for.
-   */
-  'overlay-opacity': { type: 'percentage', default: '100%', cssProperty: '--kui-overlay-opacity' },
-  /*
-   * The opt-out for the play-while-visible behaviour. `in-view` pairs the clip with the viewport
-   * and is right for a long section. `always` is for a short hero clip that must never be caught
-   * mid-stall by a visibility heuristic. `never` installs the clip and leaves it on its poster,
-   * which is also where any mode lands under a reduced-motion preference.
-   */
-  autoplay: {
-    type: 'keyword',
-    default: 'in-view',
-    cssProperty: '--kui-autoplay',
-    keywords: ['in-view', 'always', 'never'],
-  },
-  /*
-   * Bounded at both ends: `0` is a clip that is loaded, decoding, and permanently frozen — worse
-   * than `autoplay:never`, which at least says so — and browsers stop honouring rates past roughly
-   * 4 anyway, so a larger number is a silent no-op rather than a faster clip.
-   */
-  rate: {
-    type: 'number',
-    default: '1',
-    cssProperty: '--kui-rate',
-    finite: true,
-    minimum: 0.25,
-    maximum: 4,
-  },
-  loop: { type: 'keyword', default: 'true', cssProperty: '--kui-loop', keywords: ['true', 'false'] },
-  /*
-   * There is deliberately no `controls:`. The layer this primitive builds paints at `z-index: -1`
-   * behind the author's own children, so a native control bar there is focusable by keyboard and
-   * occluded by whatever the page happens to put over it — a player you can tab into and cannot
-   * see. A clip meant to be controlled is a content `<video controls>` the author writes, not a
-   * background one.
-   */
-}
-
 /**
  * Fill an element with a full-bleed image or video backdrop, behind the children it already has.
  *
@@ -530,175 +367,46 @@ function prepareBackgroundMedia(
   return continuousSetup(layer.remove)
 }
 
+const { prepare: prepareSlats, ...slatPrimitive } = javascriptFromDescriptor(
+  SLAT_ASSEMBLE_DESCRIPTOR,
+  deferPrepare(prepareSlatAssemble),
+)
+const { id: backgroundId, renderer: backgroundRenderer, channels: backgroundChannels, ...backgroundPrimitive } =
+  javascriptFromDescriptor(
+    BACKGROUND_MEDIA_DESCRIPTOR,
+    withTimingContract(
+      'background-media',
+      { because: 'it paints a backdrop rather than animating, so there is no motion to time' },
+      deferPrepare(prepareBackgroundMedia),
+    ),
+  )
+
 export const MEDIA_JS_PRIMITIVES: Primitive[] = [
   IMAGE_FLIGHT_PRIMITIVE,
   LINE_BOIL_PRIMITIVE,
-  {
-    id: 'video',
-    renderer: 'javascript',
-    channels: ['video-playback'],
-    parameters: {},
-    supportedTimelines: TIMELINE_AGNOSTIC,
-    supportedActivations: ['load'],
-    defaultActivation: 'load',
-    perfClass: 'paint',
-    reducedMotion: 'shorten',
-    prepare: withTimingContract('video', { because: 'visibility and activity control playback' },
+  javascriptFromDescriptor(VIDEO_DESCRIPTOR,
+    withTimingContract('video', { because: 'visibility and activity control playback' },
       deferPrepare((el: Element, _params: EffectParams, ctx: PrepareContext) => {
         const playback = el.localName === 'video' ? bindContentVideo(el as HTMLVideoElement, ctx) : undefined
         return continuousSetup(playback?.release ?? (() => {}))
       }),
     ),
-  },
+  ),
   {
-    id: 'slat-assemble',
-    renderer: 'javascript',
-    // `position` for the `relative` it gives an unpositioned host, and the subtree because
-    // `installSlatStage` appends its slat stage there.
-    channels: [CHANNEL.opacity, CHANNEL.translate, CHANNEL.rotate, 'position', SUBTREE_CHANNEL],
-    parameters: slatParams,
-    supportedTimelines: ['time'],
-    supportedActivations: ['load', 'enter', 'hover', 'focus', 'click', 'manual'],
-    defaultActivation: 'enter',
-    perfClass: 'dom-transform',
-    // Same reasoning as every JS-rendered primitive in `text.ts`: nothing here declares a CSS
-    // `animation-duration` the reduced-motion policy layer could shorten, and `disable` is what
-    // stops `installSlatStage`'s DOM surgery from ever running at all under reduced motion — the
-    // animator never calls `activate()`, so the wrapped `<img>` is simply left exactly as authored.
-    reducedMotion: 'disable',
-    // Land()ing hands the picture back to the real `<img>` and tears down every slat — see
-    // `prepareSlatAssemble`'s `land()`. Declared, not assumed: see `restoresOnFinish`'s own comment
-    // in `core/types.ts` for why the catalog's default is the opposite of this.
+    ...slatPrimitive,
     restoresOnFinish: true,
-    // Normal path returns `{ cleanup, finished }` and a re-run rebuilds the stage from the from-state.
     repeatable: true,
-    prepare: deferPrepare(prepareSlatAssemble),
+    prepare: prepareSlats,
   },
   {
-    id: 'background-media',
-    /*
-     * `media` is the same word `media-scrub` uses for "this effect owns what the element shows",
-     * and it is what makes `background-media, video-scrub` on one element a reported conflict
-     * rather than two effects silently fighting over the same picture.
-     *
-     * `position` and `isolation` are the two properties preparation writes on the *host*, a
-     * stacking-context claim on someone else's element. Left undeclared, `background-media,
-     * pin-section` composed silently while both decided what `position` the host has — the
-     * conflict detector cannot report a claim it was never told about.
-     *
-     * And the subtree, because the layer is appended into the host (`installBackgroundMedia`): it
-     * would become a deck's last slide, or `scroll-story`'s `:last-child` in place of its sections.
-     */
-    channels: ['media', 'position', 'isolation', SUBTREE_CHANNEL],
-    renderer: 'javascript',
-    parameters: backgroundMediaParams,
-    // Not a claim to support four timelines — an abstention. A backdrop is not driven by progress
-    // of any kind and this primitive never reads `Timeline`; the list exists only so that
-    // `data-kui="background-media src:/hero.mp4, parallax"` plus a `timeline:view` survives
-    // `compile.ts`'s `intersect`. See `TIMELINE_AGNOSTIC` (`effects/shared.ts`), shared with the
-    // scroll-mechanics drivers, which abstain for the same reason.
-    supportedTimelines: TIMELINE_AGNOSTIC,
-    supportedActivations: ['load', 'enter', 'manual'],
-    /*
-     * `'load'`, not the catalog's usual `'enter'`, and this is the difference between working and
-     * not. A backdrop is the element's appearance, so gating it on an IntersectionObserver means a
-     * section that is already on screen at page load, one in a background tab (no IO callbacks
-     * fire at all until the tab is foregrounded), or one whose own box is still zero-area waits an
-     * unbounded time to have any background — and unlike a missed reveal, that is a visibly broken
-     * page. An author who *wants* a heavy clip deferred can still write `on:enter`.
-     */
-    defaultActivation: 'load',
-    perfClass: 'paint',
-    /*
-     * `'shorten'`, unlike every other JS-rendered primitive in this file and in `text.ts`, and
-     * deliberately so. `'disable'` means the animator never calls `activate()` under a reduced
-     * motion preference, which for an animation is exactly right and for this is not: it would
-     * leave the element with no backdrop at all rather than a calmer one. There is no CSS duration
-     * here for `'shorten'` to shorten, so the policy is inert and the effect installs normally;
-     * `ctx.reducedMotion` is then read inside, where it suppresses the one genuinely motion-y part
-     * — a clip's autoplay — and leaves the poster frame standing. See `autoplayInView`.
-     */
-    reducedMotion: 'shorten',
-    /*
-     * No timing tokens at all, and this is the one member of the refusing group whose reason is
-     * not "it is driven by a position". A backdrop is not an animation: it paints a picture or a
-     * clip behind the element's content and then stays there. There is no motion to start late,
-     * to run for a set span, or to bend along a curve — the clip's own playback is the media
-     * element's, and `autoplay:` is the knob for that. `background-media 600ms` is an author
-     * reaching for a shape this effect does not have, and being told so beats being ignored.
-     */
-    prepare: withTimingContract(
-      'background-media',
-      { because: 'it paints a backdrop rather than animating, so there is no motion to time' },
-      deferPrepare(prepareBackgroundMedia),
-    ),
+    id: backgroundId,
+    channels: backgroundChannels,
+    renderer: backgroundRenderer,
+    ...backgroundPrimitive,
   },
 ]
 
-export const MEDIA_JS_PRESETS: Preset[] = [
-  { name: 'video', primitive: 'video', phase: 'state' },
-  { name: 'image-flight', primitive: 'image-flight' },
-  { name: 'line-boil', primitive: 'line-boil' },
-  { name: 'slat-assemble', primitive: 'slat-assemble', cloak: true },
-  /*
-   * Two names, one primitive — the alias shape the catalog already uses everywhere (`pin-until`,
-   * `pin-spacer` and `stacking-cards` are three names over the one `pin` primitive; six `wipe-*`
-   * names share `media-wipe`). A preset row is the alias mechanism, so a second spelling costs a
-   * table entry and nothing else: no duplicated implementation to keep in sync, and both names
-   * resolve to the same `prepare`.
-   *
-   * No `cloak` on either: the pre-JS cloak rule hides an element until the runtime installs the
-   * effect's from-state, and this element is the author's own content. Cloaking it would blank
-   * their text for as long as the bundle takes to arrive, to hide a backdrop that has no
-   * from-state at all.
-   */
-  { name: 'bg', primitive: 'background-media' },
-  { name: 'background', primitive: 'background-media' },
-  /*
-   * The two scrimmed names, for the case the bare aliases above leave to the author: a clip behind
-   * the page's own text.
-   *
-   * `bg src:/hero.mp4` alone is unscrimmed footage, and unmodified footage is illegible under text
-   * about half the time — a light frame arrives and the headline vanishes for those seconds. The
-   * fix has always existed (`overlay:` + `overlay-opacity:`, painted by `createOverlay`), and the
-   * `45%` black below is the exact pair `backgroundMediaParams` already names as the spelling
-   * someone reaches for while tuning legibility. What was missing was a *name* that arrives with it
-   * already on, so the legible case is the one you get by default and the bare clip is the opt-out.
-   *
-   * The pair splits on `autoplay:`, which is the primitive's own two-case division rather than a
-   * new one. `video-backdrop` keeps the default `in-view`, pairing a long section's clip with the
-   * viewport so it stops costing decode budget once scrolled past. `video-hero` overrides it to
-   * `always`, because the first screen is exactly where a visibility heuristic catching the clip
-   * mid-stall is most visible, and a short hero clip is cheap enough to simply leave running — this
-   * is the override the demo's own hand-rolled hero writes on all three of its slides.
-   *
-   * Nothing else is restated. `fit:cover`, `loop:true` and the forced `muted`/`playsinline` pair
-   * are already what the primitive does — `params` is for what differentiates a name from its
-   * primitive's defaults, and restating a default is how the two drift apart later. In particular
-   * there is no height claim: a hero's box is the page's layout, and a backdrop that forced
-   * `100svh` on its host would break every card-sized use of the same name. `fit:cover` is what
-   * makes this fill a 390px phone without letterboxing or stretching, and `focus:` is what decides
-   * which part of the frame a narrow viewport keeps.
-   *
-   * Reduced motion needs no declaration here either, and that is the primitive's `'shorten'` policy
-   * doing the right thing rather than an omission: the clip is still installed, its autoplay is
-   * suppressed inside `startPlayback`, and the poster still stands. A static frame, not a blank box.
-   *
-   * Unphased, for the same reason `bg`/`background` are (see the note in `MEDIA_CSS_PRESETS`): a
-   * backdrop is a permanent material held unconditionally from `load`, which fits none of the four
-   * phases and should keep conflicting with anything else that claims the same channels forever.
-   */
-  {
-    name: 'video-backdrop',
-    primitive: 'background-media',
-    params: { overlay: 'black', 'overlay-opacity': '45%' },
-  },
-  {
-    name: 'video-hero',
-    primitive: 'background-media',
-    params: { overlay: 'black', 'overlay-opacity': '45%', autoplay: 'always' },
-  },
-]
+export const MEDIA_JS_PRESETS: Preset[] = MEDIA_JS_PRESET_DESCRIPTORS.map(presetFromDescriptor)
 
 export const MEDIA_PRIMITIVES: Primitive[] = [...MEDIA_CSS_PRIMITIVES, ...MEDIA_JS_PRIMITIVES]
 export const MEDIA_PRESETS: Preset[] = [...MEDIA_CSS_PRESETS, ...MEDIA_JS_PRESETS]

@@ -1,26 +1,10 @@
+import { columnCentres, pixelOf, placeOf } from '../../shared/carousel/geometry.js'
 import type { PrepareContext } from '../../core/effect-context.js'
 import { effectDurationMs } from '../../core/js-params.js'
 import type { createAttributeLedger, StyleLedger } from '../../core/owned-styles.js'
 import type { EffectParams } from '../../core/types.js'
 
 const FLIGHT_STAGGER_MS = 24
-
-function pixelOf(centres: readonly number[], place: number): number {
-  const last = centres.length - 1
-  if (last < 1) return 0
-  const at = Math.max(0, Math.min(place, last))
-  const index = Math.min(Math.floor(at), last - 1)
-  return centres[index]! + (centres[index + 1]! - centres[index]!) * (at - index)
-}
-
-function placeOf(centres: readonly number[], pixel: number): number {
-  const last = centres.length - 1
-  if (last < 1) return 0
-  let index = 0
-  while (index < last - 1 && pixel >= centres[index + 1]!) index++
-  const span = Math.max(1, centres[index + 1]! - centres[index]!)
-  return Math.max(0, Math.min(index + (pixel - centres[index]!) / span, last))
-}
 
 /**
  * The bounded half of `shape:line attribute:`: the app names the arrangement, this answers where a
@@ -51,12 +35,8 @@ export function createArchive(host: HTMLElement, params: EffectParams, ctx: Prep
     measure(slides: readonly HTMLElement[], styles: ReadonlyMap<Element, StyleLedger>): void {
       // Not the row's horizontal gap, which a negative card margin can make negative.
       const gap = parseFloat(ctx.win.getComputedStyle(host).getPropertyValue('row-gap')) || 0
-      let y = 0
-      centres = slides.map((slide, i) => {
-        if (i > 0) y += (slides[i - 1]!.offsetHeight + slide.offsetHeight) / 2 + gap
-        styles.get(slide)!.set('--kui-column-place', `${y}px`)
-        return y
-      })
+      centres = columnCentres(slides.map(slide => slide.offsetHeight), gap)
+      slides.forEach((slide, i) => styles.get(slide)!.set('--kui-column-place', `${centres[i]}px`))
     },
     /** Hold the deck's own motion too: a spin frame would restart every card's staggered delay. */
     fly(live: number, slides: readonly HTMLElement[], styles: ReadonlyMap<Element, StyleLedger>,

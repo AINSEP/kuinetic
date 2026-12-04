@@ -3,9 +3,12 @@
  * kUInetic Fluid Cursor - Interactive Liquid Cursor Trails
  */
 
+import { javascriptFromDescriptor, presetFromDescriptor } from '../core/descriptor-bindings.js'
+import { FLUID_DESCRIPTOR, FLUID_PRESET_DESCRIPTORS } from '../shared/simulation/fluid.js'
 import type { EffectInstance, EffectParams, PrepareContext, Preset, Primitive } from '../core/types.js'
 import type { Registry } from '../core/registry.js'
 import type { Animator } from '../core/animator.js'
+import { createFluidDrop, type FluidDrop, stepFluidDrop } from '../shared/simulation/fluid.js'
 import {
   type AdvancedEnv,
   type WindowLike,
@@ -22,16 +25,7 @@ import {
 
 export { clamp }
 
-export interface FluidDrop {
-  x: number
-  y: number
-  vx: number
-  vy: number
-  size: number
-  alpha: number
-  color: string
-  viscosity?: number
-}
+export { type FluidDrop, stepFluidDrop }
 
 export interface FluidTrailOptions {
   size?: number
@@ -42,15 +36,6 @@ export interface FluidTrailOptions {
 export interface FluidClient {
   options: FluidTrailOptions
   el?: Element
-}
-
-export function stepFluidDrop(drop: FluidDrop, friction: number): boolean {
-  drop.x += drop.vx
-  drop.y += drop.vy
-  drop.vx *= friction
-  drop.vy *= friction
-  drop.alpha *= 0.94
-  return drop.alpha < 0.02
 }
 
 /**
@@ -297,16 +282,13 @@ export class FluidTrail {
   spawnDrop(x: number, y: number, vx: number, vy: number, customOpts?: FluidTrailOptions): void {
     const activeOpts = customOpts ?? (this.activeClients.size === 0 ? this.options : this.getOptionsAt(x, y))
     if (!activeOpts) return
-    this.drops.push({
-      x,
-      y,
-      vx,
-      vy,
-      size: activeOpts.size ?? this.options.size ?? 28,
-      alpha: 0.8,
-      color: activeOpts.color ?? this.options.color ?? '#e4f222',
-      viscosity: activeOpts.viscosity ?? this.options.viscosity ?? 0.88,
-    })
+    this.drops.push(
+      createFluidDrop(x, y, vx, vy, {
+        size: activeOpts.size ?? this.options.size ?? 28,
+        color: activeOpts.color ?? this.options.color ?? '#e4f222',
+        viscosity: activeOpts.viscosity ?? this.options.viscosity ?? 0.88,
+      }),
+    )
   }
 
   startLoop(): void {
@@ -442,25 +424,13 @@ export function prepareFluidCursor(
   })
 }
 
-export const FLUID_PARAMETERS = {
-  size: { type: 'number' as const, default: '28', minimum: 4, maximum: 120, cssProperty: '--kui-fluid-size' },
-  viscosity: { type: 'number' as const, default: '0.88', minimum: 0.1, maximum: 0.99, cssProperty: '--kui-fluid-viscosity' },
-  color: { type: 'color' as const, default: '#e4f222', cssProperty: '--kui-fluid-color' },
-}
+export { FLUID_PARAMETERS } from '../shared/simulation/fluid.js'
 
 export const FLUID_PRIMITIVES: Primitive[] = [
-  {
-    id: 'fluid-trail', renderer: 'javascript', channels: [], parameters: FLUID_PARAMETERS,
-    supportedTimelines: ['time'], supportedActivations: ['load', 'hover'], defaultActivation: 'load',
-    perfClass: 'continuous', reducedMotion: 'disable', prepare: prepareFluidCursor,
-  },
+  javascriptFromDescriptor(FLUID_DESCRIPTOR, prepareFluidCursor),
 ]
 
-export const FLUID_PRESETS: Preset[] = [
-  { name: 'fluid-trail', primitive: 'fluid-trail' },
-  { name: 'cursor-fluid', primitive: 'fluid-trail' },
-  { name: 'fluid-cursor', primitive: 'fluid-trail' },
-]
+export const FLUID_PRESETS: Preset[] = FLUID_PRESET_DESCRIPTORS.map(presetFromDescriptor)
 
 export function registerFluidCursor(target: unknown): Registry | Animator {
   return registerInto(target, FLUID_PRIMITIVES[0]!, FLUID_PRESETS, 'FluidCursor')

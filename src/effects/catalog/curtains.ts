@@ -6,7 +6,17 @@ import { createAttributeLedger, createStyleLedger } from '../../core/owned-style
 import type { Registry } from '../../core/registry.js'
 import type { Cleanup, EffectParams, Primitive } from '../../core/types.js'
 import { withTimingContract } from '../shared.js'
-import { reserveSwap, swapOwners, resolveSwapAttribute, resolveSwapTarget, resolveSwapValues, VIEW_SWAP } from './view-transitions.js'
+import {
+  CURTAIN_DESCRIPTOR,
+  CURTAIN_PRESET_DESCRIPTORS,
+  curtainDestination,
+  curtainNextUnderfilled,
+  curtainOrigin,
+  curtainPixelGrid,
+} from '../../shared/transitions/curtain.js'
+import { presetFromDescriptor } from './descriptor-bindings.js'
+import { reserveSwap, swapOwners, resolveSwapAttribute, resolveSwapTarget, resolveSwapValues } from './view-transitions.js'
+import { cloneParameters } from '../../core/descriptor-bindings.js'
 
 interface Request {
   owner: object
@@ -51,19 +61,11 @@ function prepareScenes(target: Element, selector: string, values: string[], ctx:
 function pixelGrid(panel: HTMLElement, rect: { width: number; height: number }, ctx: PrepareContext): void {
   const grid = panel.appendChild(ctx.doc.createElement('div'))
   grid.className = 'kui-curtain-pixels'
-  const aspect = (rect.width || 1) / (rect.height || 1)
-  const columns = Math.max(2, Math.min(24, Math.round(Math.sqrt(180 * aspect))))
-  const rows = Math.max(2, Math.min(24, Math.round(columns / aspect)))
+  const { columns, rows, delays } = curtainPixelGrid(rect.width, rect.height)
   grid.style.gridTemplateColumns = `repeat(${columns}, 1fr)`
   grid.style.gridTemplateRows = `repeat(${rows}, 1fr)`
-  for (let i = 0; i < columns * rows; i++) {
+  for (const delay of delays) {
     const tile = grid.appendChild(ctx.doc.createElement('span'))
-    // Hash each tile independently so changing the row width cannot create a phase lattice.
-    let hash = i + 1
-    hash = Math.imul(hash ^ (hash >>> 16), 0x21f0aaad)
-    hash = Math.imul(hash ^ (hash >>> 15), 0x735a2d97)
-    const scatter = ((hash ^ (hash >>> 15)) >>> 0) / 2 ** 32
-    const delay = Math.floor(i / columns) / (rows - 1) * .8 + scatter * .2
     tile.style.setProperty('--kui-pixel-delay', String(delay))
   }
 }
@@ -116,11 +118,10 @@ function coordinator(target: Element, ctx: PrepareContext) {
   }
   function geometry(request: Request): void {
     const rect = request.scope ? target.getBoundingClientRect() : { left: 0, top: 0, width: ctx.win.innerWidth, height: ctx.win.innerHeight }
-    const x = request.x < 0 ? 0.5 : Math.max(0, Math.min(1, (request.x - rect.left) / (rect.width || 1)))
-    const y = request.y < 0 ? 0.5 : Math.max(0, Math.min(1, (request.y - rect.top) / (rect.height || 1)))
-    panel.style.setProperty('--kui-curtain-x', `${x * 100}%`)
-    panel.style.setProperty('--kui-curtain-y', `${y * 100}%`)
-    panel.style.setProperty('--kui-curtain-radius', `${Math.hypot(Math.max(x, 1 - x) * rect.width, Math.max(y, 1 - y) * rect.height) / (Math.hypot(rect.width, rect.height) || 1) * 141.43 + 1}%`)
+    const origin = curtainOrigin({ x: request.x, y: request.y }, rect)
+    panel.style.setProperty('--kui-curtain-x', `${origin.x * 100}%`)
+    panel.style.setProperty('--kui-curtain-y', `${origin.y * 100}%`)
+    panel.style.setProperty('--kui-curtain-radius', `${origin.radius}%`)
     if (request.cover === 'pixels' || request.reveal === 'pixels') {
       pixelGrid(panel, rect, ctx)
       const size = () => request.scope ? [target.clientWidth, target.clientHeight] : [ctx.win.innerWidth, ctx.win.innerHeight]
@@ -195,7 +196,7 @@ function prepareCurtain(el: Element, params: EffectParams, ctx: PrepareContext):
   const attribute = resolveSwapAttribute(params, ctx)
   const keyed = resolveSwapValues(params, ctx, true)
   if (!target || !attribute || !keyed) return () => {}
-  if (keyed.value === 'next' && keyed.values.length < 2) {
+  if (curtainNextUnderfilled(keyed)) {
     ctx.warn('curtain value:next needs at least two values')
     return () => {}
   }
@@ -211,7 +212,7 @@ function prepareCurtain(el: Element, params: EffectParams, ctx: PrepareContext):
     if (!target.isConnected) return
     const pending = shared.pending()
     const current = pending?.attribute === attribute ? pending.value : target.getAttribute(attribute)
-    const value = destination(keyed, current)
+    const value = curtainDestination(keyed, current)
     if (keyed.value && value === current) return
     reserveSwap(target)
     const point = params.is('origin', 'click') && event.detail > 0 ? event : { clientX: -1, clientY: -1 }
@@ -227,32 +228,14 @@ function prepareCurtain(el: Element, params: EffectParams, ctx: PrepareContext):
   return () => { el.removeEventListener('click', onClick as EventListener); control.release() }
 }
 
-function destination(keyed: { value: string; values: string[] }, current: string | null): string | null {
-  if (keyed.value === 'next') return keyed.values[(keyed.values.indexOf(current ?? '') + 1) % keyed.values.length]!
-  return keyed.value || (current === null ? '' : null)
-}
-
-const shapes = ['wipe', 'clip-wipe', 'fade', 'iris', 'doors', 'blinds', 'stagger-wipe', 'shutter', 'pixels']
-const text = (cssProperty: string) => ({ type: 'text' as const, default: '', cssProperty })
 const CURTAIN: Primitive = {
-  id: 'curtain', renderer: 'javascript', channels: ['view-transition-run'],
-  parameters: {
-    controls: VIEW_SWAP.parameters.controls!, attribute: VIEW_SWAP.parameters.attribute!,
-    value: VIEW_SWAP.parameters.value!, values: VIEW_SWAP.parameters.values!,
-    scenes: text('--kui-curtain-scenes'),
-    cover: { type: 'keyword', default: 'wipe', keywords: shapes, cssProperty: '--kui-curtain-cover' },
-    reveal: { type: 'keyword', default: 'wipe', keywords: shapes, cssProperty: '--kui-curtain-reveal' },
-    color: { type: 'color', default: 'var(--accent)', cssProperty: '--kui-curtain-color' },
-    colors: text('--kui-curtain-colors'),
-    origin: { type: 'keyword', default: 'center', keywords: ['center', 'click'], cssProperty: '--kui-curtain-origin' },
-    scope: { type: 'keyword', default: 'false', keywords: ['true', 'false'], cssProperty: '--kui-curtain-scope' },
-    duration: { type: 'time', default: '450ms', cssProperty: '--kui-curtain-duration' },
-  },
-  supportedTimelines: ['time'], supportedActivations: ['load', 'manual'], defaultActivation: 'load',
-  perfClass: 'paint', reducedMotion: 'shorten',
+  id: CURTAIN_DESCRIPTOR.id, renderer: 'javascript', channels: [...CURTAIN_DESCRIPTOR.channels],
+  parameters: cloneParameters(CURTAIN_DESCRIPTOR.parameters),
+  supportedTimelines: [...CURTAIN_DESCRIPTOR.timelines!], supportedActivations: [...CURTAIN_DESCRIPTOR.activations!], defaultActivation: 'load',
+  perfClass: CURTAIN_DESCRIPTOR.perfClass!, reducedMotion: CURTAIN_DESCRIPTOR.reducedMotion!,
   prepare: withTimingContract('curtain', { honours: ['duration'], because: 'each CSS cover and reveal phase uses duration' }, deferPrepare(prepareCurtain)),
 }
 
 export function registerCurtains(registry: Registry): Registry {
-  return registry.registerPrimitive(CURTAIN).registerPreset({ name: 'curtain', primitive: 'curtain', phase: 'state' })
+  return registry.registerPrimitive(CURTAIN).registerPresets(CURTAIN_PRESET_DESCRIPTORS.map(presetFromDescriptor))
 }

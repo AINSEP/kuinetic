@@ -1,17 +1,27 @@
 import type { PrepareContext } from '../../core/effect-context.js'
 import { deferPrepare } from '../../core/instances.js'
 import { effectDurationMs } from '../../core/js-params.js'
-import { recognise, rubberBand } from '../../core/gesture.js'
+import { recognise } from '../../core/gesture.js'
 import type { GestureVector } from '../../core/gesture.js'
-import { createSpringRunner, defaultSpringDeps, DEFAULT_SPRING } from '../../core/spring.js'
+import { createSpringRunner, defaultSpringDeps, springConfigFrom } from '../../core/spring.js'
 import type { SpringConfig, SpringDeps, SpringRunner } from '../../core/spring.js'
 import { attributeChannel } from '../../core/types.js'
-import type { Cleanup, EffectParams, ParameterSchema, Primitive } from '../../core/types.js'
+import type { Cleanup, EffectParams, Primitive } from '../../core/types.js'
+import {
+  DRAGGABLE_DESCRIPTOR,
+  MAGNETIC_DESCRIPTOR,
+  PRESSABLE_DESCRIPTOR,
+  SWIPEABLE_DESCRIPTOR,
+} from '../../shared/gesture/descriptors.js'
+import type { PrimitiveDescriptor } from '../../shared/motion/descriptors.js'
+import { magneticTarget } from '../../shared/pointer/magnetic.js'
+import { releasePlan, resist } from '../../shared/gesture/math.js'
 import { withTimingContract } from '../shared.js'
 import { announceSwipe } from '../swipe-event.js'
 import type { TimingToken } from '../shared.js'
 import { dragOptions } from './drag-options.js'
 import { createAttributeLedger } from '../../core/owned-styles.js'
+import { cloneParameters } from '../../core/descriptor-bindings.js'
 
 /**
  * Gesture and physics primitives.
@@ -24,32 +34,6 @@ import { createAttributeLedger } from '../../core/owned-styles.js'
  * shortening it would break the interaction rather than calm it. Under reduced motion the element
  * retains its native activation; decorative drag and hold output stays disabled.
  */
-
-const springParams: ParameterSchema = {
-  stiffness: {
-    type: 'number',
-    default: '180',
-    cssProperty: '--kui-stiffness',
-    finite: true,
-    minimum: 1,
-    maximum: 10_000,
-  },
-  damping: {
-    type: 'number',
-    default: '24',
-    cssProperty: '--kui-damping',
-    finite: true,
-    minimum: 0.1,
-    maximum: 1_000,
-  },
-  mass: {
-    type: 'number',
-    default: '1',
-    cssProperty: '--kui-mass',
-    finite: true,
-    minimum: 0.1,
-  },
-}
 
 /**
  * What a gesture can and cannot be told about timing.
@@ -66,11 +50,10 @@ const GESTURE_TIMING_REASON =
   'it is driven by pointer position and velocity, so it has no start moment and no authored curve'
 
 function gesturePrimitive(
-  id: string,
-  channels: string[],
-  parameters: ParameterSchema,
+  descriptor: PrimitiveDescriptor,
   ...setup: [prepare: NonNullable<Primitive['prepare']>, variantFor?: Primitive['variantFor']]
 ): Primitive {
+  const { id, channels, parameters, timelines, activations, perfClass, reducedMotion } = descriptor
   // Read off the schema rather than passed in, because for this category the schema is already the
   // honest record: `pressable` is the one member that declares `duration` and the one member that
   // reads it. Nothing here declares `delay` or `ease`, so both are always refused.
@@ -79,25 +62,20 @@ function gesturePrimitive(
   return {
     id,
     renderer: 'javascript',
-    channels,
-    parameters,
-    supportedTimelines: ['time', 'pointer'],
-    supportedActivations: ['load', 'manual'],
+    channels: [...channels],
+    parameters: cloneParameters(parameters),
+    supportedTimelines: [...timelines!],
+    supportedActivations: [...activations!],
     defaultActivation: 'load',
-    perfClass: 'continuous',
-    reducedMotion: 'disable',
+    perfClass: perfClass!,
+    reducedMotion: reducedMotion!,
     prepare: withTimingContract(id, { honours, because: GESTURE_TIMING_REASON }, prepare),
     ...(variantFor ? { variantFor } : {}),
   }
 }
 
 function springFrom(params: EffectParams): SpringConfig {
-  return {
-    ...DEFAULT_SPRING,
-    stiffness: params.num('stiffness', DEFAULT_SPRING.stiffness),
-    damping: params.num('damping', DEFAULT_SPRING.damping),
-    mass: params.num('mass', DEFAULT_SPRING.mass),
-  }
+  return springConfigFrom((name, fallback) => params.num(name, fallback))
 }
 
 /**
@@ -217,11 +195,6 @@ function prepareDraggable(el: Element, params: EffectParams, ctx: PrepareContext
   }
 }
 
-/** Past the bound, movement is damped rather than blocked; hard clamping reads as broken. */
-function resist(delta: number, bounds: number, tension: number): number {
-  return bounds > 0 ? rubberBand(delta, bounds, tension) : delta
-}
-
 /** Only a changed limit retargets a release; SpringRunner.to preserves its live velocity. */
 function retarget(runners: DragRunners, destination: { x: number; y: number }, target: (axis: 'x' | 'y', value: number) => number): void {
   for (const axis of ['x', 'y'] as const) {
@@ -233,7 +206,8 @@ function retarget(runners: DragRunners, destination: { x: number; y: number }, t
 }
 
 /**
- * Decide where a released drag goes.
+ * Apply a released drag's plan to the springs: start each at the finger's velocity (inertia only)
+ * and aim it at the destination `releasePlan` chose.
  *
  * @complexity O(1) time and space.
  * @overallScore 100
@@ -244,29 +218,11 @@ function settle(
   vector: GestureVector,
   mode: { returns: boolean; inertia: boolean; momentum: number; target: (axis: 'x' | 'y', value: number) => number },
 ): void {
-  const { target } = mode
-  runners.x.set(offset.x, mode.inertia ? vector.vx : 0)
-  runners.y.set(offset.y, mode.inertia ? vector.vy : 0)
-
-  if (mode.returns) {
-    runners.x.to(target('x', 0))
-    runners.y.to(target('y', 0))
-    return
-  }
-  /*
-   * Free throw: target the position momentum would carry it to, so the spring decelerates instead
-   * of snapping back.
-   *
-   * Gated on `inertia`, which it was not. The spring's *initial velocity* was already gated, but
-   * the target was not, so `drag`, `drag-x` and `drag-y` — the three names whose whole contract is
-   * "it stays where you put it" — still glided `vx * momentum` past the release point. Only a slow
-   * release hid it, which is exactly what the browser suite happened to do: it paused 150ms before
-   * `pointerup`, letting the velocity samples decay to nothing, and so asserted "rests exactly
-   * where it was released" against the one release speed where the bug cannot show.
-   */
-  const carry = mode.inertia ? mode.momentum : 0
-  runners.x.to(target('x', offset.x + vector.vx * carry))
-  runners.y.to(target('y', offset.y + vector.vy * carry))
+  const plan = releasePlan(offset, vector, mode)
+  runners.x.set(offset.x, plan.x.velocity)
+  runners.y.set(offset.y, plan.y.velocity)
+  runners.x.to(plan.x.destination)
+  runners.y.to(plan.y.destination)
 }
 
 /**
@@ -380,11 +336,9 @@ function prepareMagnetic(el: Element, params: EffectParams, ctx: PrepareContext)
 
   const onPointerMove = (event: PointerEvent): void => {
     const box = node.getBoundingClientRect()
-    const dx = event.clientX - (box.left + box.width / 2)
-    const dy = event.clientY - (box.top + box.height / 2)
-    const inRange = Math.hypot(dx, dy) < radius
-    runnerX.to(inRange ? dx * strength : 0)
-    runnerY.to(inRange ? dy * strength : 0)
+    const target = magneticTarget({ x: event.clientX, y: event.clientY }, box, radius, strength)
+    runnerX.to(target.x)
+    runnerY.to(target.y)
   }
 
   ctx.win.addEventListener('pointermove', onPointerMove as EventListener, { passive: true })
@@ -398,60 +352,15 @@ function prepareMagnetic(el: Element, params: EffectParams, ctx: PrepareContext)
 
 export const GESTURE_PRIMITIVES: Primitive[] = [
   gesturePrimitive(
-    'draggable',
-    ['translate', attributeChannel('data-kui-dragging')],
-    {
-      ...springParams,
-      publish: { type: 'keyword', default: 'false', keywords: ['true', 'false'], cssProperty: '--kui-drag-publish' },
-      detents: { type: 'text', default: '', cssProperty: '--kui-drag-detents' },
-      axis: { type: 'keyword', default: 'both', cssProperty: '--kui-axis', keywords: ['x', 'y', 'both'] },
-      bounds: { type: 'number', default: '0', cssProperty: '--kui-bounds' },
-      limits: { type: 'text', default: '', cssProperty: '--kui-drag-limits' },
-      lock: { type: 'keyword', default: 'none', keywords: ['none', 'dominant'], cssProperty: '--kui-drag-lock' },
-      wrap: { type: 'text', default: '', cssProperty: '--kui-drag-wrap' },
-      return: {
-        type: 'keyword',
-        default: 'false',
-        cssProperty: '--kui-return',
-        keywords: ['true', 'false', 'edge'],
-      },
-      inertia: {
-        type: 'keyword',
-        default: 'false',
-        cssProperty: '--kui-inertia',
-        keywords: ['true', 'false'],
-      },
-      resistance: {
-        type: 'number',
-        default: '0.55',
-        cssProperty: '--kui-resistance',
-        finite: true,
-        minimum: 0,
-        maximum: 1,
-      },
-      momentum: { type: 'number', default: '0.2', cssProperty: '--kui-momentum', finite: true },
-    },
+    DRAGGABLE_DESCRIPTOR,
     deferPrepare(prepareDraggable),
     spec => spec.params.publish === 'true' ? { channels: ['--kui-drag-x', '--kui-drag-y'] } : {},
   ),
 
-  gesturePrimitive(
-    'swipeable',
-    [attributeChannel('data-kui-swipe')],
-    {
-      axis: { type: 'keyword', default: 'both', cssProperty: '--kui-axis', keywords: ['x', 'y', 'both'] },
-      velocity: { type: 'number', default: '300', cssProperty: '--kui-velocity' },
-    },
-    deferPrepare(prepareSwipeable),
-  ),
+  gesturePrimitive(SWIPEABLE_DESCRIPTOR, deferPrepare(prepareSwipeable)),
 
   gesturePrimitive(
-    'pressable',
-    [attributeChannel('data-kui-pressed')],
-    {
-      duration: { type: 'time', default: '500ms', cssProperty: '--kui-duration' },
-      held: { type: 'keyword', default: 'false', keywords: ['true', 'false'], cssProperty: '--kui-held' },
-    },
+    PRESSABLE_DESCRIPTOR,
     // `duration` here is the hold threshold, not a span of motion — `long-press 800ms` means
     // "count it once the finger has been down for 800ms". It is read (see `preparePressable`), so
     // declaring it is what stops the contract above from warning about it.
@@ -459,14 +368,5 @@ export const GESTURE_PRIMITIVES: Primitive[] = [
     spec => spec.params.held === 'true' ? { channels: [attributeChannel('data-kui-pressing')] } : {},
   ),
 
-  gesturePrimitive(
-    'magnetic',
-    ['translate'],
-    {
-      ...springParams,
-      radius: { type: 'number', default: '120', cssProperty: '--kui-radius' },
-      strength: { type: 'number', default: '0.35', cssProperty: '--kui-strength' },
-    },
-    deferPrepare(prepareMagnetic),
-  ),
+  gesturePrimitive(MAGNETIC_DESCRIPTOR, deferPrepare(prepareMagnetic)),
 ]

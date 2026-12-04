@@ -1,5 +1,6 @@
-import { CHANNEL, SUBTREE_CHANNEL } from '../../core/types.js'
-import type { EffectParams, ParameterSchema, Preset, Primitive } from '../../core/types.js'
+import { javascriptFromDescriptor } from '../../core/descriptor-bindings.js'
+import { COUNT_DESCRIPTOR, COUNT_PRESET_DESCRIPTORS, NUMBER_TOKENS_DESCRIPTOR, ODOMETER_DESCRIPTOR } from '../../shared/numbers/descriptors.js'
+import type { EffectParams, Preset, Primitive } from '../../core/types.js'
 import type { PrepareContext } from '../../core/effect-context.js'
 import type { Registry } from '../../core/registry.js'
 import { deferPrepare } from '../../core/instances.js'
@@ -8,7 +9,14 @@ import { timeScaleOf } from '../../core/time-scale.js'
 import { waapiEasingValue } from '../../core/easing.js'
 import { effectDurationMs } from '../../core/js-params.js'
 import { parentStaggerDelayMs } from '../../core/stagger.js'
-import { cssPrimitive, TRIGGER_DELAY_PARAM } from './shared.js'
+import { presetFromDescriptor, primitiveFromDescriptor } from './descriptor-bindings.js'
+import {
+  METER_BAR_DESCRIPTOR,
+  METER_PRESET_DESCRIPTORS,
+  METER_SEGMENTS_DESCRIPTOR,
+  METER_STARS_DESCRIPTOR,
+  STROKE_SWEEP_DESCRIPTOR,
+} from '../../shared/motion/meters.js'
 import { effectDelayMs, effectEasing, strokeGeometry } from '../shared.js'
 import { hasInteractiveDescendant } from './text-shared.js'
 import {
@@ -18,9 +26,9 @@ import {
   odometerTokens,
   paddedDigits,
   resolveEasing,
-  tweenValue,
 } from './numbers-shared.js'
 import type { CountFormat, CountFormatOptions, CountLayers } from './numbers-shared.js'
+import { COUNT_STEP_MS, tweenStep, tweenTiming } from '../../shared/numbers/playback.js'
 import { prepareNumberTokens } from './number-tokens.js'
 
 /**
@@ -69,59 +77,7 @@ import { prepareNumberTokens } from './number-tokens.js'
 
 // --- JS-tier: count, count-odometer ---
 
-const COUNT_STEP_MS = 16
 /** Floor applied to a tween's duration under reduced motion — near-instant, never truly 0ms. */
-const REDUCED_MOTION_DURATION_MS = 1
-
-const countParams: ParameterSchema = {
-  duration: { type: 'time', default: '1600ms', cssProperty: '--kui-duration' },
-  ...TRIGGER_DELAY_PARAM,
-  from: { type: 'number', default: '0', cssProperty: '--kui-from' },
-  to: { type: 'number', default: '100', cssProperty: '--kui-to' },
-  decimals: {
-    type: 'number',
-    default: '0',
-    cssProperty: '--kui-decimals',
-    integer: true,
-    minimum: 0,
-    maximum: 6,
-  },
-  format: {
-    type: 'keyword',
-    default: 'number',
-    cssProperty: '--kui-format',
-    keywords: ['number', 'currency', 'percent', 'compact'],
-  },
-  currency: { type: 'text', default: 'USD', cssProperty: '--kui-currency' },
-}
-
-const odometerParams: ParameterSchema = {
-  attribute: { type: 'text', default: '', cssProperty: '--kui-odometer-attribute' },
-  duration: { type: 'time', default: '1600ms', cssProperty: '--kui-duration' },
-  ...TRIGGER_DELAY_PARAM,
-  from: { type: 'number', default: '0', cssProperty: '--kui-from' },
-  to: { type: 'number', default: '100', cssProperty: '--kui-to' },
-}
-
-function countPrimitive(id: string, parameters: ParameterSchema, prepare: Primitive['prepare']): Primitive {
-  return {
-    id,
-    renderer: 'javascript',
-    // The subtree too: both counters rebuild the host's children (the number, or the odometer's
-    // digit columns), so a deck or a widget beside one would lose what it put there.
-    channels: ['content', SUBTREE_CHANNEL],
-    parameters,
-    supportedTimelines: ['time'],
-    supportedActivations: ['load', 'enter', 'hover', 'focus', 'click', 'manual'],
-    defaultActivation: 'enter',
-    perfClass: 'dom-transform',
-    // Not 'disable': the animator would then skip activation entirely under reduced motion,
-    // leaving the counter permanently blank. `prepareTween` reads `ctx.reducedMotion` itself and
-    // collapses the ramp to one effectively-instant tick instead, so the final value still lands.
-    reducedMotion: 'shorten',
-    prepare,
-  }
-}
 
 /**
  * Read the reduced-motion-aware duration for a tween.
@@ -130,7 +86,7 @@ function countPrimitive(id: string, parameters: ParameterSchema, prepare: Primit
  * @overallScore 100
  */
 function tweenDurationMs(params: EffectParams, ctx: PrepareContext): number {
-  return ctx.reducedMotion ? REDUCED_MOTION_DURATION_MS : Math.max(0, effectDurationMs(params, 1600))
+  return tweenTiming(effectDurationMs(params, 1600), 0, ctx.reducedMotion).durationMs
 }
 
 export interface NumberTween {
@@ -159,7 +115,7 @@ function tweenTimingFor(
 ): Pick<NumberTween, 'durationMs' | 'delayMs' | 'staggerDelayMs' | 'easing'> {
   return {
     durationMs: tweenDurationMs(params, ctx),
-    delayMs: Math.max(0, effectDelayMs(params)),
+    delayMs: tweenTiming(0, effectDelayMs(params), false).delayMs,
     staggerDelayMs: () => parentStaggerDelayMs(ctx.targetHost ?? el, ctx.win),
     easing: resolveEasing(params.timing.easing, ctx.warn),
   }
@@ -200,11 +156,10 @@ function tweenNumber(ctx: PrepareContext, tween: NumberTween): TimedSetup {
     if (handle !== undefined) ctx.win.clearInterval(handle)
   }
   const tick = (): void => {
-    elapsed += COUNT_STEP_MS
-    const ratio = durationMs <= 0 ? 1 : Math.min(elapsed / durationMs, 1)
-    const done = ratio >= 1
-    onTick(tweenValue(easing(ratio), from, to), done)
-    if (done) {
+    const step = tweenStep(elapsed, { from, to, durationMs, easing })
+    elapsed = step.elapsedMs
+    onTick(step.value, step.done)
+    if (step.done) {
       stop()
       settle()
     }
@@ -537,72 +492,27 @@ function prepareOdometer(el: Element, params: EffectParams, ctx: PrepareContext)
 }
 
 export const COUNT_PRIMITIVES: Primitive[] = [
-  { ...countPrimitive('count', countParams, deferPrepare(prepareCount)), repeatable: true },
-  { ...countPrimitive('count-odometer', odometerParams, deferPrepare(prepareOdometer)), perfClass: 'layout', repeatable: true },
-  { ...countPrimitive('number-tokens', {
-    attribute: { type: 'text', default: 'data-value', cssProperty: '--kui-number-attribute' },
-    duration: { type: 'time', default: '400ms', cssProperty: '--kui-duration' },
-    ...TRIGGER_DELAY_PARAM,
-    ease: { type: 'easing', default: 'ease-out', cssProperty: '--kui-ease' },
-  }, deferPrepare(prepareNumberTokens)), defaultActivation: 'load', perfClass: 'layout' },
+  { ...javascriptFromDescriptor(COUNT_DESCRIPTOR, deferPrepare(prepareCount)), repeatable: true },
+  { ...javascriptFromDescriptor(ODOMETER_DESCRIPTOR, deferPrepare(prepareOdometer)), repeatable: true },
+  javascriptFromDescriptor(NUMBER_TOKENS_DESCRIPTOR, deferPrepare(prepareNumberTokens)),
 ]
 
-export const COUNT_PRESETS: Preset[] = [
-  { name: 'number-formatting', primitive: 'number-tokens' },
-  { name: 'count-up', primitive: 'count', params: { from: '0', to: '100' }, cloak: true },
-  { name: 'count-down', primitive: 'count', params: { from: '100', to: '0' }, cloak: true },
-  {
-    name: 'count-currency',
-    primitive: 'count',
-    params: { from: '0', to: '4820', format: 'currency', currency: 'USD', decimals: '0' },
-    cloak: true,
-  },
-  {
-    name: 'count-percent',
-    primitive: 'count',
-    params: { from: '0', to: '0.82', format: 'percent', decimals: '0' },
-    cloak: true,
-  },
-  {
-    name: 'count-compact',
-    primitive: 'count',
-    params: { from: '0', to: '128400', format: 'compact' },
-    cloak: true,
-  },
-  { name: 'odometer-roll', primitive: 'count-odometer', params: { from: '0', to: '4820' }, cloak: true },
-]
+export const COUNT_PRESETS: Preset[] = COUNT_PRESET_DESCRIPTORS.map(presetFromDescriptor)
 
 // --- CSS-tier: stroke draws, bar scale, segment stagger, star clip ---
+// The descriptors, tracks and preset rows are in `shared/motion/meters.ts`; this is the web half.
+// `--kui-bar-from` is what the `[data-kui-fx~='progress-bar'][data-kui-state='ready']` gate in
+// numbers.css neutralizes (its comment has the on:enter fix this parameter doubles as), and
+// `transform-origin: left center` pins the bar's growth edge on the same unconditional rule.
 
 export const METER_PRIMITIVES: Primitive[] = [
-  { ...cssPrimitive('stroke-sweep', [CHANNEL.stroke]), variantFor: () => strokeGeometry },
-  // `from` gives `progress-bar` a real knob on its start scale — it had none before. `--kui-bar-from`
-  // is also what the `[data-kui-fx~='progress-bar'][data-kui-state='ready']` gate in numbers.css
-  // neutralizes; see that rule's comment for the on:enter fix this parameter doubles as.
-  // `transform-origin: left center` pins the bar's growth edge on the same unconditional rule —
-  // undeclared until channel-properties.ts gained an entry for it.
-  cssPrimitive('meter-bar', [CHANNEL.scale, 'transform-origin'], {
-    parameters: { from: { type: 'number', default: '0', cssProperty: '--kui-bar-from' } },
-  }),
-  cssPrimitive('meter-segments', [CHANNEL.opacity]),
-  cssPrimitive('meter-stars', [CHANNEL.clip]),
+  { ...primitiveFromDescriptor(STROKE_SWEEP_DESCRIPTOR), variantFor: () => strokeGeometry },
+  primitiveFromDescriptor(METER_BAR_DESCRIPTOR),
+  primitiveFromDescriptor(METER_SEGMENTS_DESCRIPTOR),
+  primitiveFromDescriptor(METER_STARS_DESCRIPTOR),
 ]
 
-export const METER_PRESETS: Preset[] = [
-  { name: 'progress-ring', primitive: 'stroke-sweep', keyframes: 'kui-progress-ring', cloak: true },
-  { name: 'gauge-sweep', primitive: 'stroke-sweep', keyframes: 'kui-gauge-sweep', cloak: true },
-  { name: 'donut-sweep', primitive: 'stroke-sweep', keyframes: 'kui-donut-sweep', cloak: true },
-  { name: 'sparkline-draw', primitive: 'stroke-sweep', keyframes: 'kui-sparkline-draw', cloak: true },
-  // `cloak: true`: `kui-progress-bar`'s `from { scale: 0 1 }` (numbers.css) is a zero-width box
-  // while paused, not just an invisible one — so while it waits it occupies no space in layout at
-  // all. Not, despite the tidier story, because an observer refuses to fire on it: Chromium was
-  // measured resolving a zero-area target's `intersectionRatio` to `1`. See numbers.css's
-  // `[data-kui-fx~='progress-bar'][data-kui-state='ready']` rule for the geometry half of the fix;
-  // `cloak` keeps the pre-JS and post-JS "waiting" look the same (invisible) either side of it.
-  { name: 'progress-bar', primitive: 'meter-bar', keyframes: 'kui-progress-bar', cloak: true },
-  { name: 'progress-segments', primitive: 'meter-segments', keyframes: 'kui-progress-segments' },
-  { name: 'star-rating-fill', primitive: 'meter-stars', keyframes: 'kui-star-rating-fill', cloak: true },
-]
+export const METER_PRESETS: Preset[] = METER_PRESET_DESCRIPTORS.map(presetFromDescriptor)
 
 export const NUMBERS_PRIMITIVES: Primitive[] = [...COUNT_PRIMITIVES, ...METER_PRIMITIVES]
 export const NUMBERS_PRESETS: Preset[] = [...COUNT_PRESETS, ...METER_PRESETS]

@@ -1,13 +1,12 @@
+import { YOUTUBE_DESCRIPTOR } from '../shared/showcase/controls.js'
 import { continuousSetup, deferPrepare } from '../core/instances.js'
 import type { SetupResult } from '../core/instances.js'
-import { SUBTREE_CHANNEL } from '../core/types.js'
 import type { EffectParams, PrepareContext, Preset } from '../core/types.js'
 import { withTimingContract } from '../effects/shared.js'
 import { isFlipFaceActive, trackFlipPlayer, untrackFlipPlayer } from '../effects/three-d/flip-parts.js'
+import { YOUTUBE_DEFAULT_TITLE, YOUTUBE_PRESET_DESCRIPTORS, youtubePlayerUrl, youtubePosterUrl } from '../shared/showcase/controls.js'
 import { isYouTubeId } from './media-source.js'
 import { widgetPrimitive } from './shared.js'
-
-const DEFAULT_TITLE = 'YouTube video'
 
 function prepareYouTube(el: Element, params: EffectParams, { doc, warn }: PrepareContext): SetupResult {
   const id = params.text('id')
@@ -15,13 +14,13 @@ function prepareYouTube(el: Element, params: EffectParams, { doc, warn }: Prepar
     warn('youtube requires a valid YouTube id:')
     return () => {}
   }
-  const title = params.text('title', DEFAULT_TITLE)
+  const title = params.text('title', YOUTUBE_DEFAULT_TITLE)
   const frame = el as Element & { __restore?: () => void }
   const poster = doc.createElement('img')
   poster.className = 'kui-youtube-poster'
   poster.alt = title
   poster.loading = 'lazy'
-  poster.src = `https://img.youtube.com/vi/${id}/maxresdefault.jpg`
+  poster.src = youtubePosterUrl(id)
 
   const play = doc.createElement('button')
   play.className = 'kui-youtube-play'
@@ -45,7 +44,7 @@ function prepareYouTube(el: Element, params: EffectParams, { doc, warn }: Prepar
     player.title = title
     player.allow = 'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture'
     player.allowFullscreen = true
-    player.src = `https://www.youtube.com/embed/${id}?autoplay=1`
+    player.src = youtubePlayerUrl(id)
     trackFlipPlayer(player, restore)
     poster.replaceWith(player)
     play.remove()
@@ -67,19 +66,17 @@ function prepareYouTube(el: Element, params: EffectParams, { doc, warn }: Prepar
   })
 }
 
-export const YOUTUBE_PRIMITIVE = widgetPrimitive('youtube', {
-  channels: [SUBTREE_CHANNEL],
-  parameters: {
-    id: { type: 'text', default: '', cssProperty: '' },
-    title: { type: 'text', default: DEFAULT_TITLE, cssProperty: '' },
-  },
-  perfClass: 'layout',
-}, withTimingContract(
-  'youtube',
-  { because: 'the play button loads the video on click and the player owns its playback' },
-  deferPrepare(prepareYouTube),
-))
+export const YOUTUBE_PRIMITIVE = widgetPrimitive(
+  YOUTUBE_DESCRIPTOR,
+  withTimingContract(
+    'youtube',
+    { because: 'the play button loads the video on click and the player owns its playback' },
+    deferPrepare(prepareYouTube),
+  ),
+)
 
-export const YOUTUBE_PRESETS: Preset[] = [
-  { name: 'youtube', primitive: 'youtube', requiresOwnSubtree: true },
-]
+export const YOUTUBE_PRESETS: Preset[] = YOUTUBE_PRESET_DESCRIPTORS.map(({ name, primitive }) => ({
+  name,
+  primitive,
+  requiresOwnSubtree: true,
+}))

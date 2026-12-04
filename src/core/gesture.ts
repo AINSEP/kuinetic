@@ -1,4 +1,11 @@
+import { applyAxis, dominantAxis, endVector, swipeDirection, velocityFrom } from '../shared/gesture/math.js'
+import type { Axis, Direction, GestureVector, Sample } from '../shared/gesture/math.js'
 import type { Cleanup } from './types.js'
+
+// Gesture arithmetic and its types live in `src/shared/gesture/math.ts`; this file keeps pointer
+// recognition and re-exports the rest so every existing import path is unchanged.
+export { rubberBand, swipeDirection, velocityFrom } from '../shared/gesture/math.js'
+export type { Axis, Direction, GestureVector, Sample } from '../shared/gesture/math.js'
 
 /**
  * Pointer gesture recognition.
@@ -11,23 +18,6 @@ import type { Cleanup } from './types.js'
  * Every input is injected — the event target, the clock, and pointer capture — so the whole
  * recogniser is drivable from tests with synthetic events and a fake clock.
  */
-
-export interface Sample {
-  x: number
-  y: number
-  time: number
-}
-
-export interface GestureVector {
-  dx: number
-  dy: number
-  /** Pixels per second. */
-  vx: number
-  vy: number
-}
-
-export type Axis = 'x' | 'y' | 'both'
-export type Direction = 'left' | 'right' | 'up' | 'down'
 
 export interface GestureHandlers {
   onPress?(held: boolean): void
@@ -85,56 +75,8 @@ export interface GestureDeps {
   clearTimer(handle: number): void
 }
 
-/** Window over which release velocity is measured. Shorter is noisy; longer lags the flick. */
-const VELOCITY_WINDOW_MS = 100
-
 /** Samples retained for velocity estimation. Bounded so a long drag cannot grow without limit. */
 const MAX_SAMPLES = 12
-
-/**
- * Estimate velocity from recent samples.
- *
- * Uses the oldest sample still inside the window rather than the previous frame: consecutive
- * pointer events can be microseconds apart, and dividing by that produces enormous, meaningless
- * speeds that throw an element off screen.
- *
- * @param samples - Recent positions, oldest first.
- * @returns Pixels per second on both axes; zero when the window has no span.
- * @complexity O(n) time in retained samples; O(1) space.
- * @overallScore 100
- */
-export function velocityFrom(samples: Sample[]): { vx: number; vy: number } {
-  const last = samples[samples.length - 1]
-  if (!last || samples.length < 2) return { vx: 0, vy: 0 }
-
-  const cutoff = last.time - VELOCITY_WINDOW_MS
-  const first = samples.find((sample) => sample.time >= cutoff) ?? samples[0]!
-  const span = (last.time - first.time) / 1000
-  if (span <= 0) return { vx: 0, vy: 0 }
-
-  return { vx: (last.x - first.x) / span, vy: (last.y - first.y) / span }
-}
-
-/**
- * Classify a release into a swipe direction.
- *
- * @returns The dominant direction, or `null` when neither axis is fast enough.
- * @complexity O(1) time and space.
- * @overallScore 100
- */
-export function swipeDirection(vector: GestureVector, minVelocity: number): Direction | null {
-  const { vx, vy } = vector
-  if (Math.abs(vx) < minVelocity && Math.abs(vy) < minVelocity) return null
-  if (Math.abs(vx) >= Math.abs(vy)) return vx > 0 ? 'right' : 'left'
-  return vy > 0 ? 'down' : 'up'
-}
-
-/** Zero out the axis a gesture is locked away from. */
-function applyAxis(vector: GestureVector, axis: Axis): GestureVector {
-  if (axis === 'x') return { ...vector, dy: 0, vy: 0 }
-  if (axis === 'y') return { ...vector, dx: 0, vx: 0 }
-  return vector
-}
 
 /**
  * Recognise drag, swipe, and long-press on an element.
@@ -301,7 +243,7 @@ export function recognise(
 
   function lockVector(vector: GestureVector): GestureVector {
     if (options.lock !== 'dominant' || axis !== 'both') return vector
-    gestureAxis = Math.abs(vector.dx) >= Math.abs(vector.dy) ? 'x' : 'y'
+    gestureAxis = dominantAxis(vector)
     return applyAxis(vector, gestureAxis)
   }
 
@@ -373,9 +315,7 @@ export function recognise(
   function finish(sample: Sample, cancelled = false): void {
     handlers.onPress?.(false)
     samples.push(sample)
-    const vector = vectorNow(sample)
-    if (cancelled && options.cancelVelocity) { vector.vx = 0; vector.vy = 0 }
-    reportEnd(vector, sample)
+    reportEnd(endVector(vectorNow(sample), cancelled, !!options.cancelVelocity), sample)
     origin = null
     active = false
     longPressFired = false
@@ -425,25 +365,4 @@ export function defaultGestureDeps(): GestureDeps {
     setTimer: (callback, ms) => globalThis.setTimeout(callback, ms) as unknown as number,
     clearTimer: (handle) => globalThis.clearTimeout(handle),
   }
-}
-
-/**
- * Apply rubber-band resistance past a boundary.
- *
- * Past the edge, movement is damped rather than blocked, so the surface still tracks the finger
- * but signals that it has run out. Hard-clamping instead feels broken, which is why every native
- * scroller does this.
- *
- * @param offset - Raw offset from the boundary.
- * @param limit - Distance at which resistance approaches its maximum.
- * @param tension - 0–1; lower resists harder.
- * @returns The damped offset.
- * @complexity O(1) time and space.
- * @overallScore 100
- */
-export function rubberBand(offset: number, limit: number, tension = 0.55): number {
-  if (limit <= 0) return 0
-  const sign = Math.sign(offset)
-  const magnitude = Math.abs(offset)
-  return sign * (1 - 1 / (magnitude / limit / tension + 1)) * limit
 }

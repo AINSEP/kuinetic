@@ -1,4 +1,6 @@
 import type { CompiledTarget } from './compile.js'
+import { cloneData } from './descriptor-bindings.js'
+import { timingProperty } from '../shared/naming.js'
 import type { Reporter } from './reporter.js'
 import type { Cleanup, EffectSpec, Preset, Primitive } from './types.js'
 
@@ -71,7 +73,9 @@ export class Registry {
         )
       }
     }
-    this.presets.set(preset.name, preset)
+    // The registry keeps its own copy, as it does for primitives: a preset object (or its `params`)
+    // handed to two registries, or exported from a catalog, must not be one mutable object for both.
+    this.presets.set(preset.name, cloneData(preset))
     return this
   }
 
@@ -146,13 +150,8 @@ export class Registry {
  */
 const TIMING_PARAMS = ['duration', 'delay', 'ease'] as const
 
-/** Custom property a primitive's timing parameter writes to. */
-export function timingProperty(primitiveId: string, name: string): string {
-  return `--kui-${primitiveId}-${name}`
-}
-
 /**
- * Return a copy of the primitive with its timing parameters namespaced.
+ * Return a deep copy of the primitive with its timing parameters namespaced.
  *
  * Applied at registration so third-party primitives get the same protection without having to
  * know the rule.
@@ -161,43 +160,19 @@ export function timingProperty(primitiveId: string, name: string): string {
  * @overallScore 100
  */
 function namespaceTiming(primitive: Primitive): Primitive {
-  const parameters = { ...primitive.parameters }
+  // A deep copy, not a spread: each registry owns its rows outright, so mutating a spec, a keyword
+  // list or `supportedTimelines` through one registry cannot reach another registry, the exported
+  // catalog row it was registered from, or the shared descriptor behind that.
+  const own = cloneData({ ...primitive, parameters: { ...primitive.parameters } })
   for (const name of TIMING_PARAMS) {
-    const spec = parameters[name]
-    if (spec) parameters[name] = { ...spec, cssProperty: timingProperty(primitive.id, name) }
+    const spec = own.parameters[name]
+    if (spec) own.parameters[name] = { ...spec, cssProperty: timingProperty(primitive.id, name) }
   }
-  return { ...primitive, parameters }
+  return own
 }
 
 function comboKey(names: string[]): string {
   return [...names].sort((a, b) => a.localeCompare(b)).join('+')
 }
 
-/** Levenshtein-lite suggestion for unknown effect names. Dev-mode ergonomics only. */
-export function suggest(name: string, candidates: string[]): string | undefined {
-  let best: string | undefined
-  let bestScore = Infinity
-  for (const candidate of candidates) {
-    const score = distance(name, candidate)
-    if (score < bestScore) {
-      bestScore = score
-      best = candidate
-    }
-  }
-  return bestScore <= Math.max(2, Math.floor(name.length / 3)) ? best : undefined
-}
-
-function distance(a: string, b: string): number {
-  const rows = a.length + 1
-  const cols = b.length + 1
-  let prev = Array.from({ length: cols }, (_, i) => i)
-  for (let i = 1; i < rows; i++) {
-    const curr = [i, ...Array<number>(cols - 1).fill(0)]
-    for (let j = 1; j < cols; j++) {
-      const cost = a[i - 1] === b[j - 1] ? 0 : 1
-      curr[j] = Math.min(curr[j - 1]! + 1, prev[j]! + 1, prev[j - 1]! + cost)
-    }
-    prev = curr
-  }
-  return prev[cols - 1]!
-}
+export { suggest, timingProperty } from '../shared/naming.js'

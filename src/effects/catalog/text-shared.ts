@@ -3,14 +3,14 @@ import { cssEasingValue } from '../../core/easing.js'
 import { isPausedByScope, watchPauseScope } from '../../core/pause-scope.js'
 import type { SplitStage } from '../../core/registry.js'
 import type { Reporter } from '../../core/reporter.js'
-import type {
-  Cleanup,
-  EffectParams,
-  EffectSpec,
-  EffectVariant,
-  KeywordParamSpec,
-  ParameterSchema,
-} from '../../core/types.js'
+import type { Cleanup, EffectParams } from '../../core/types.js'
+import {
+  bucketByLine,
+  segmentGraphemes as segmentGraphemesWith,
+  segmentWords as segmentWordsWith,
+} from '../../shared/text/segments.js'
+import type { SegmenterFactory, WordToken } from '../../shared/text/segments.js'
+import { splitRevealFinishMs as finishMs } from '../../shared/text/reveal.js'
 import { captureChildren } from './subtree-capture.js'
 
 /** How `split-text` breaks a string into decorative pieces. */
@@ -152,36 +152,20 @@ function textNodes(container: Node, doc: Document): Text[] {
   return nodes
 }
 
+const intlSegmenter: SegmenterFactory = (granularity) => new Intl.Segmenter(undefined, { granularity })
+
 /**
- * Grapheme clusters, not UTF-16 code units — an emoji, a flag, or a base letter plus combining
- * mark stays one unit instead of being torn across two "characters".
+ * Grapheme clusters, not UTF-16 code units: an emoji, a flag, or a base letter plus combining mark
+ * stays one unit. The boundaries are `shared/text/segments.ts`; this binds the browser's segmenter.
  *
  * @complexity O(n) time in text length; O(n) space for the returned array.
- * @overallScore 100
  */
 export function segmentGraphemes(text: string): string[] {
-  const segmenter = new Intl.Segmenter(undefined, { granularity: 'grapheme' })
-  return Array.from(segmenter.segment(text), (entry) => entry.segment)
+  return segmentGraphemesWith(text, intlSegmenter)
 }
 
-interface WordToken {
-  text: string
-  isWord: boolean
-}
-
-/**
- * Word-like segments plus the whitespace/punctuation between them, via `Intl.Segmenter` — a naive
- * `split(' ')` mishandles scripts with no spaces and drops multi-space runs.
- *
- * @complexity O(n) time in text length; O(n) space.
- * @overallScore 100
- */
 function segmentWords(text: string): WordToken[] {
-  const segmenter = new Intl.Segmenter(undefined, { granularity: 'word' })
-  return Array.from(segmenter.segment(text), (entry) => ({
-    text: entry.segment,
-    isWord: entry.isWordLike === true,
-  }))
+  return segmentWordsWith(text, intlSegmenter)
 }
 
 /** Index a synthetic child for the `--kui-i` / `--kui-stagger` delay formula declared in text.css. */
@@ -239,14 +223,6 @@ export function stepMsFor(params: EffectParams, ticks: number, fallback: number)
   return Math.max(1, total / ticks)
 }
 
-/** Deterministic variation stays within .75–3 steps, with pauses after punctuation. */
-export function naturalTypeDelay(graphemes: string[], count: number, step: number): number {
-  const grapheme = graphemes[count - 1] ?? ''
-  if (/[.!?…]/u.test(grapheme)) return Math.max(1, step * 3)
-  if (/[,;:]/u.test(grapheme)) return Math.max(1, step * 1.8)
-  return Math.max(1, step * (.75 + (count * 7 % 5) * .12))
-}
-
 /**
  * Total time before every staggered `.kui-split-item` has finished its reveal keyframe: the last
  * item's `--kui-i * --kui-stagger` delay (text.css), plus its own duration. `prepareSplitText`
@@ -259,11 +235,14 @@ export function naturalTypeDelay(graphemes: string[], count: number, step: numbe
  * @overallScore 100
  */
 export function splitRevealFinishMs(params: EffectParams, itemCount: number): number {
-  if (itemCount === 0) return 0
-  const durationMs = params.timing.durationMs ?? params.ms('duration', 500)
-  const delayMs = params.timing.delayMs ?? params.ms('delay', 0)
-  const staggerMs = params.ms('stagger', 30)
-  return delayMs + (itemCount - 1) * staggerMs + durationMs
+  return finishMs(
+    {
+      durationMs: params.timing.durationMs ?? params.ms('duration', 500),
+      delayMs: params.timing.delayMs ?? params.ms('delay', 0),
+      staggerMs: params.ms('stagger', 30),
+    },
+    itemCount,
+  )
 }
 
 export interface StepRunOptions {
@@ -425,8 +404,8 @@ function appendWordItem(state: WordSpanState, value: string): HTMLElement {
 }
 
 /** Route non-word graphemes to a neighboring word, an item, or bare whitespace. */
-function appendNonWordToken(state: WordSpanState, value: string, graphemes: Intl.Segmenter): void {
-  for (const { segment } of graphemes.segment(value)) {
+function appendNonWordToken(state: WordSpanState, value: string): void {
+  for (const segment of segmentGraphemes(value)) {
     if (segment.trim() === '') {
       if (state.leading) appendWordItem(state, state.leading)
       state.leading = ''
@@ -450,10 +429,9 @@ function appendNonWordToken(state: WordSpanState, value: string, graphemes: Intl
  */
 export function appendWordSpans(container: Element, doc: Document, text: string): HTMLElement[] {
   const state: WordSpanState = { container, doc, spans: [], preceding: null, leading: '' }
-  const graphemes = new Intl.Segmenter(undefined, { granularity: 'grapheme' })
   for (const token of segmentWords(text)) {
     if (!token.isWord) {
-      appendNonWordToken(state, token.text, graphemes)
+      appendNonWordToken(state, token.text)
       continue
     }
     state.preceding = appendWordItem(state, state.leading + token.text)
@@ -465,27 +443,16 @@ export function appendWordSpans(container: Element, doc: Document, text: string)
 
 /**
  * Group a container's just-inserted word spans by rendered line, using layout the browser has
- * already computed rather than re-deriving wrap points.
+ * already computed rather than re-deriving wrap points. Measuring is here; the grouping is shared.
  *
  * @complexity O(n) time in child node count; O(n) space for the buckets.
  * @overallScore 100
  */
-function bucketByLine(container: Element): Node[][] {
-  const buckets: Node[][] = []
-  let currentTop: number | null = null
-  for (const node of Array.from(container.childNodes)) {
-    if (node instanceof HTMLElement) {
-      const top = node.offsetTop
-      if (currentTop === null || Math.abs(top - currentTop) > 1) {
-        buckets.push([])
-        currentTop = top
-      }
-    } else if (buckets.length === 0) {
-      buckets.push([])
-    }
-    buckets.at(-1)!.push(node)
-  }
-  return buckets
+function bucketLines(container: Element): Node[][] {
+  const nodes = Array.from(container.childNodes)
+  // Every `offsetTop` is read before anything is grouped or written.
+  const tops = nodes.map((node) => (node instanceof HTMLElement ? node.offsetTop : null))
+  return bucketByLine(nodes, tops)
 }
 
 /**
@@ -499,7 +466,7 @@ function bucketByLine(container: Element): Node[][] {
  * @overallScore 100
  */
 function wrapMeasuredLines(container: Element, doc: Document): HTMLElement[] {
-  const buckets = bucketByLine(container)
+  const buckets = bucketLines(container)
   container.replaceChildren()
   return buckets.map((nodes, index) => {
     const line = doc.createElement('span')
@@ -709,193 +676,6 @@ function wrapStructuredLines(container: Element, doc: Document, words: HTMLEleme
   return lines
 }
 
-export interface TypeState {
-  index: number
-  deleting: boolean
-}
-
-export interface TypeStep extends TypeState {
-  done: boolean
-}
-
-/**
- * Advance a typewriter one tick: typing forward, then — when looping — deleting back to zero
- * before typing again. Pure so the state machine is assertable without any timer or DOM.
- *
- * @param state - Current position and direction.
- * @param total - Grapheme count of the full string.
- * @param loop - Whether to reverse at the end instead of stopping.
- * @returns The next state, plus whether the effect has nothing left to do.
- * @complexity O(1) time and space.
- * @overallScore 100
- */
-export function nextTypeState(state: TypeState, total: number, loop: boolean): TypeStep {
-  if (!state.deleting) {
-    const index = state.index + 1
-    if (index < total) return { index, deleting: false, done: false }
-    return loop
-      ? { index: total, deleting: true, done: false }
-      : { index: total, deleting: false, done: true }
-  }
-  const index = state.index - 1
-  if (index > 0) return { index, deleting: true, done: false }
-  return { index: 0, deleting: false, done: false }
-}
-
-/** Charsets the scramble family cycles through while a character is still unresolved. */
-export const SCRAMBLE_CHARSETS: Record<string, string> = {
-  upper: 'ABCDEFGHIJKLMNOPQRSTUVWXYZ',
-  binary: '01',
-  symbols: '!<>-_\\/[]{}=+*^?#~',
-}
-
-/**
- * Render one frame of a scramble/decode/glitch resolve: graphemes before `resolved` show their
- * real value, the rest render as a random charset character. Whitespace is never scrambled, so
- * word boundaries stay legible mid-resolve.
- *
- * @param graphemes - The target text, already grapheme-segmented.
- * @param resolved - Count of graphemes (from the start) considered final.
- * @param charset - Characters to draw unresolved positions from.
- * @param random - Source of randomness, injected so the frame is reproducible in tests.
- * @param ranks - Optional per-grapheme resolve ranks; omitted keeps left-to-right resolution.
- * @complexity O(n) time and space in grapheme count.
- * @overallScore 100
- */
-// The optional fifth argument preserves the existing four-argument callers without a union API.
-// eslint-disable-next-line max-params
-export function scrambledFrame(
-  graphemes: string[],
-  resolved: number,
-  charset: string,
-  random: () => number,
-  ranks?: number[],
-): string {
-  return graphemes
-    .map((grapheme, index) => {
-      if ((ranks?.[index] ?? index) < resolved || grapheme.trim() === '') return grapheme
-      return charset[Math.floor(random() * charset.length)] ?? charset[0] ?? grapheme
-    })
-    .join('')
-}
-
-// --- var-axis: the generic variable-font axis grammar ---
-//
-// Here rather than in `text.ts` for the reason everything else in this file is: `text.ts` is the
-// registration table and this is a pure function with its own vocabulary. It is also the only way
-// both fit — `text.ts` sits at its 400-line ceiling, and pushing the registration table over it to
-// keep a validator next to the primitive that uses it would be the wrong side of the trade.
-
-/**
- * A four-character OpenType variation axis tag, exactly as `font-variation-settings` spells it.
- *
- * **Case is significant and is never normalised.** The convention is not decoration: the five
- * *registered* axes are lowercase (`wght`, `wdth`, `slnt`, `ital`, `opsz`) and every vendor axis is
- * uppercase (`GRAD`, `CASL`, `MONO`, `CRSV`, `SOFT`, `WONK`, `XOPQ`, `FILL`, …), which is how a
- * font tells the two apart. A helpful `.toLowerCase()` here would turn every custom axis into a tag
- * no font has, and the failure is silent — `font-variation-settings` ignores an axis the font does
- * not carry, so the text simply would not move.
- *
- * Narrower than the OpenType tag grammar, which is four bytes anywhere in U+20–U+7E. That admits
- * `"` and `\` and every other character that would let an authored value escape the CSS string it
- * lands inside, and no registered or shipped vendor axis has ever used anything outside this set.
- * A tag is data going into a stylesheet, so the allowlist is drawn at what real tags need.
- */
-const AXIS_TAG = /^[A-Za-z0-9]{4}$/
-
-/** The axis tag itself, split out so {@link varAxisVariant} can re-declare it per spec. */
-const varAxisTagSpec: KeywordParamSpec = {
-  type: 'keyword',
-  // Quoted, because that is what reaches the stylesheet: `font-variation-settings` takes a
-  // `<string>`, and an unquoted `wght` is an ident that makes the whole declaration invalid.
-  default: '"wght"',
-  cssProperty: '--kui-axis',
-  /*
-   * Deliberately empty, and deliberately not a guess at the real axis list.
-   *
-   * The accepted set is open — any tag the author's font carries — which no closed `keywords` list
-   * can express. `varAxisVariant` below synthesises a one-entry list per authored spec instead, so
-   * the value `resolveParams` checks is always exactly the tag that spec asked for. This declared
-   * list is only reachable if that variant did not run, which cannot happen today; empty makes that
-   * unreachable path reject and fall back to the stylesheet's own `"wght"`, which is the safe
-   * direction. A plausible-looking list here would be the unsafe one: it would silently become the
-   * real allowlist the day the variant stopped being called.
-   */
-  keywords: [],
-}
-
-/**
- * The generic variable-font axis: `data-kui="var-axis axis:GRAD from:0 to:150"`.
- *
- * `var-weight`/`var-width`/`var-slant` cover the three axes CSS gave a high-level property to.
- * Everything else a real type system exposes — Fraunces' `SOFT` and `WONK`, Recursive's `CASL`,
- * `MONO` and `CRSV`, Roboto Flex's `GRAD` and `XOPQ`, `opsz` on almost everything modern — has no
- * property of its own and can only be reached through `font-variation-settings`. Three hardcoded
- * names cannot grow to meet that; a tag parameter can.
- *
- * `from`/`to` are deliberately unbounded numbers. Axis ranges are a property of the *font*, not of
- * CSS — `wght` is 1–1000, `opsz` is typically 8–144, `GRAD` runs −200 to 150, `CASL` is 0–1 — so
- * any `minimum`/`maximum` this schema could state would be wrong for most axes and would reject
- * legitimate values. The renderer already handles the out-of-range case correctly: CSS Fonts 4
- * clamps an axis value to the range the font declares, so an over-large `to:` reads as "all the way
- * to that axis's maximum" rather than as a broken declaration.
- *
- * The defaults are weight-shaped (100 → 900) because `wght` is far and away the most common axis
- * and a bare `data-kui="var-axis"` should do something recognisable. On a font with no `wght` axis
- * that is a no-op, which is also what an unsupported axis should look like.
- */
-export const varAxisParams: ParameterSchema = {
-  axis: varAxisTagSpec,
-  from: { type: 'number', default: '100', cssProperty: '--kui-from-axis', finite: true },
-  to: { type: 'number', default: '900', cssProperty: '--kui-to-axis', finite: true },
-}
-
-/**
- * Turn an authored `axis:GRAD` into the quoted CSS string the keyframe needs, and into a schema
- * that accepts exactly that one value.
- *
- * This is the whole reason `var-axis` can be generic while every parameter in the library is
- * validated against a closed grammar. `ParamSpec` has no "four-character font tag" type, and the
- * types that *are* open (`text`) are dropped before the stylesheet precisely because they are open
- * — so a tag cannot reach CSS as an ordinary parameter at all. What `variantFor` adds is the
- * ability to decide the grammar *per spec*: the tag is checked against {@link AXIS_TAG} here, then
- * declared as the sole legal keyword, so `resolveParams` still runs its full escape screen over a
- * value it can only accept if it is identical to the one already vetted. Two independent gates, and
- * neither is loosened — this narrows the accepted set to one string rather than widening it.
- *
- * The `tween` primitive uses the same mechanism for the same class of reason: one authored key
- * (`x:'0,100,40'`) expanding into parameters the primitive could not have declared statically. See
- * `EffectVariant.schema` in `core/types.ts`.
- *
- * A rejected tag is *dropped*, not substituted. Rewriting it to the default would animate the
- * wrong axis under a name the author did not write, which is the silent-wrong-behaviour outcome
- * this codebase treats as worse than doing nothing; dropping it leaves the `var()` fallback in
- * force and the warning is the only account of what happened.
- *
- * @param spec - The authored spec, untouched — `compile` recompiles the same value on every rescan.
- * @param warn - Diagnostic sink, so a mistyped tag is named rather than silently ignored.
- * @returns A variant carrying the quoted tag and its one-value schema, or an empty refinement.
- * @complexity O(p) time and space in the spec's parameter count, for the copy.
- */
-export function varAxisVariant(spec: EffectSpec, warn: (message: string) => void): EffectVariant {
-  const tag = spec.params['axis']
-  if (tag === undefined) return {}
-
-  // Rebuilt by filter rather than by destructuring-and-discarding, so there is no bound name
-  // whose only job is to be thrown away. `spec` itself is never touched — `compile` recompiles the
-  // same parsed value on every rescan, so a mutation here would be a per-rescan behaviour change.
-  const rest = Object.fromEntries(Object.entries(spec.params).filter(([key]) => key !== 'axis'))
-  if (!AXIS_TAG.test(tag)) {
-    warn(
-      `"axis:${tag}" is not an OpenType axis tag — expected exactly four letters or digits, ` +
-        `case-significant, e.g. axis:wght (registered) or axis:GRAD (vendor)`,
-    )
-    return { params: rest }
-  }
-
-  const quoted = `"${tag}"`
-  return {
-    params: { ...rest, axis: quoted },
-    schema: { axis: { ...varAxisTagSpec, keywords: [quoted] } },
-  }
-}
+// The typing and scrambling state machines are `shared/text/playback.ts`; re-exported here so the
+// catalog and its tests keep one import site for the text helpers.
+export { nextTypeState, scrambledFrame } from '../../shared/text/playback.js'

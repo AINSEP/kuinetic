@@ -1,8 +1,8 @@
 import type { PrepareContext } from '../../core/effect-context.js'
-import { toPixels } from '../../core/js-params.js'
 import { createMeasureCache } from '../../core/scroll-scheduler.js'
 import type { ScrollFrame } from '../../core/scroll-scheduler.js'
 import type { Cleanup } from '../../core/types.js'
+import { highestReachedIndex, offsetTopPixels as resolveOffsetTop } from '../../shared/scroll/navigation.js'
 import { domGeometry } from './tracker.js'
 
 /**
@@ -19,44 +19,15 @@ export interface SectionIndexOptions {
 export type SectionIndex = Cleanup & { release: () => void }
 
 /**
- * `offset-top` resolved to pixels for one frame.
- *
- * Evaluated statically per frame using the scheduler's viewport metrics so viewport units
- * like `50vh` update with resize.
+ * `offset-top` resolved to pixels for one frame, using the scheduler's viewport metrics.
  *
  * @complexity O(n) time in the authored value's length; O(1) space.
- * @overallScore 100
  */
 export function offsetTopPixels(authored: string, frame: ScrollFrame): number {
-  return toPixels(
-    authored,
-    {
-      viewportWidth: frame.metrics.viewportWidth,
-      viewportHeight: frame.metrics.viewportHeight,
-      percentBasis: 0,
-      fontSize: 16,
-      rootFontSize: 16,
-    },
-    0,
-  )
+  return resolveOffsetTop(authored, frame.metrics.viewportWidth, frame.metrics.viewportHeight)
 }
 
-/**
- * The highest index whose content-relative top has reached the reference line.
- *
- * `-1` when none has — before the first section, or with no sections at all. Callers rely on this
- * being the *only* thing that decides "active": one number, or none, never more than one.
- *
- * @complexity O(n) time in section count; O(1) space.
- * @overallScore 100
- */
-export function highestReachedIndex(tops: number[], scrollTop: number, line: number): number {
-  let index = -1
-  for (let i = 0; i < tops.length; i++) {
-    if (tops[i]! - scrollTop - line <= 0) index = i
-  }
-  return index
-}
+export { highestReachedIndex }
 
 /**
  * Measure section tops once per resize epoch and report the highest reached section index on change.

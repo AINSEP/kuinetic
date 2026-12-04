@@ -3,6 +3,8 @@
  * kUInetic 3D Virtual Camera & Depth Projection Module
  */
 
+import { javascriptFromDescriptor, presetFromDescriptor } from '../core/descriptor-bindings.js'
+import { CAMERA_SCENE_DESCRIPTOR, CAMERA_LAYER_DESCRIPTOR, CAMERA_PRESET_DESCRIPTORS } from '../shared/scene/camera.js'
 import type { EffectInstance, EffectParams, PrepareContext, Preset, Primitive } from '../core/types.js'
 import type { Registry } from '../core/registry.js'
 import type { Animator } from '../core/animator.js'
@@ -23,9 +25,17 @@ import {
   resolveEnv,
   styleOf,
 } from './base.js'
-import { AUDIO_BANDS, parseAudioBand, readAudioBand, type AudioBand } from './audio.js'
+import {
+  cameraScrollProgress,
+  computeLayerTransform,
+  parseDepth,
+  pointerTarget,
+  stageTiltFor,
+  stepTilt,
+} from '../shared/scene/camera.js'
+import { parseAudioBand, readAudioBand, type AudioBand } from './audio.js'
 
-export { clamp }
+export { clamp, parseDepth, computeLayerTransform }
 
 export interface CameraLayer {
   element: HTMLElement
@@ -50,26 +60,6 @@ export interface CameraOptions {
  * camera as far as scrolling 10% further through the scene.
  */
 const AUDIO_PUSH_RATIO = 0.1
-
-/**
- * Parse depth value from CSS string.
- */
-export function parseDepth(str?: string | null): number {
-  if (!str) return 0
-  const num = parseFloat(str)
-  return Number.isNaN(num) ? 0 : num
-}
-
-/**
- * Pure 3D transform calculation for a single layer.
- */
-export function computeLayerTransform(depthZ: number, cameraZ: number, tiltX = 0, tiltY = 0): string {
-  const zOffset = depthZ + cameraZ * 0.5
-  if (tiltX || tiltY) {
-    return `translate3d(0, 0, ${zOffset}px) rotateX(${tiltX}deg) rotateY(${tiltY}deg)`
-  }
-  return `translate3d(0, 0, ${zOffset}px)`
-}
 
 export class CameraController {
   container: HTMLElement
@@ -216,9 +206,7 @@ export class CameraController {
     if (!this.container?.getBoundingClientRect) return
     const winHeight = this.window?.innerHeight ?? 800
     const rect = this.container.getBoundingClientRect()
-    const travel = winHeight + rect.height
-    const dist = winHeight - rect.top
-    const progress = travel > 0 ? clamp(dist / travel, 0, 1) : 0
+    const progress = cameraScrollProgress(winHeight, rect.top, rect.height)
     this.cameraZ = progress * (this.options.depth || 1000)
   }
 
@@ -270,24 +258,16 @@ export class CameraController {
     if (!this.options.mouseTilt) return
     const winWidth = this.window?.innerWidth ?? 1000
     const winHeight = this.window?.innerHeight ?? 800
-    const cx = winWidth * 0.5
-    const cy = winHeight * 0.5
-    this.mouse.targetX = (e.clientX - cx) / cx
-    this.mouse.targetY = (e.clientY - cy) / cy
+    this.mouse.targetX = pointerTarget(e.clientX, winWidth)
+    this.mouse.targetY = pointerTarget(e.clientY, winHeight)
     this.startLoop()
   }
 
   stepMouse(): boolean {
-    const dx = this.mouse.targetX - this.mouse.x
-    const dy = this.mouse.targetY - this.mouse.y
-    this.mouse.x += dx * 0.08
-    this.mouse.y += dy * 0.08
-    if (Math.abs(dx) < 0.001 && Math.abs(dy) < 0.001) {
-      this.mouse.x = this.mouse.targetX
-      this.mouse.y = this.mouse.targetY
-      return false
-    }
-    return true
+    const next = stepTilt(this.mouse)
+    this.mouse.x = next.x
+    this.mouse.y = next.y
+    return next.moving
   }
 
   startLoop(): void {
@@ -366,7 +346,8 @@ export class CameraController {
 
   render(): void {
     if (this.options.mouseTilt) {
-      this.renderStageTilt(this.mouse.y * -8, this.mouse.x * 8)
+      const tilt = stageTiltFor(this.mouse.x, this.mouse.y)
+      this.renderStageTilt(tilt.rotateX, tilt.rotateY)
     }
 
     // `audioLevel` is 0 for every scene that did not ask for a band, and `+ 0` leaves `cameraZ`
@@ -463,43 +444,12 @@ export function prepareCameraScene(
   })
 }
 
-export const CAMERA_PARAMETERS = {
-  depth: { type: 'number' as const, default: '1000', minimum: 100, maximum: 5000, cssProperty: '--kui-camera-depth' },
-  'mouse-tilt': {
-    type: 'keyword' as const,
-    default: 'on',
-    keywords: ['on', 'off'],
-    cssProperty: '--kui-camera-tilt',
-  },
-  /**
-   * Which `audio-source` band pushes the camera forward, if any.
-   *
-   * Same name, same words and the same `off` default as the `shaders` primitive's: one spelling
-   * for "follow this band" across this directory rather than a second word per consumer. Opt-in
-   * for the reason that one is — the value is written by another primitive, and a scene that read
-   * it unasked would start pulsing the moment an unrelated `audio-source` appeared above it.
-   *
-   * Turning it on also changes *how* the scene renders: see `startAudioLoop`, which becomes the
-   * scene's only frame loop.
-   */
-  audio: {
-    type: 'keyword' as const,
-    default: 'off',
-    keywords: ['off', ...AUDIO_BANDS],
-    cssProperty: '--kui-camera-audio',
-  },
-}
-
 /**
  * `camera-layer`'s own parameters. `z` is read straight off the raw `data-kui` attribute by
  * `prepareCameraScene`'s own regex (see its `layerEls` loop above), not through this primitive's
  * `prepare` — declaring it here is only what lets the compiler accept `z:-400` on a layer element
  * instead of warning "unknown parameter" once "unknown effect" (below) is fixed.
  */
-export const CAMERA_LAYER_PARAMETERS = {
-  z: { type: 'number' as const, default: '0', minimum: -5000, maximum: 5000, cssProperty: '--kui-camera-layer-z' },
-}
-
 /**
  * `camera-layer` never runs on its own: `prepareCameraScene`'s `[data-kui*="camera-layer"]` scan
  * reads each layer's `z:` directly off its attribute, and the parent `CameraController` is what
@@ -513,43 +463,14 @@ export function prepareCameraLayer(): EffectInstance {
   return createInertInstance()
 }
 
+export { CAMERA_PARAMETERS, CAMERA_LAYER_PARAMETERS } from '../shared/scene/camera.js'
+
 export const CAMERA_PRIMITIVES: Primitive[] = [
-  {
-    id: 'camera-scene',
-    renderer: 'javascript',
-    channels: ['skew', 'perspective', 'transform-style'],
-    parameters: CAMERA_PARAMETERS,
-    supportedTimelines: ['scroll', 'time'],
-    supportedActivations: ['load', 'enter'],
-    defaultActivation: 'load',
-    perfClass: 'continuous',
-    // Still `disable`, and it has to be: it is what makes `openGate` refuse to activate this
-    // instance, and the still frame is baked in `prepare` precisely because nothing else runs.
-    // `shaders.ts` keeps its own for the same reason.
-    reducedMotion: 'disable',
-    prepare: prepareCameraScene,
-  },
-  {
-    id: 'camera-layer',
-    renderer: 'javascript',
-    channels: ['translate', 'rotate', 'transform-style'],
-    parameters: CAMERA_LAYER_PARAMETERS,
-    supportedTimelines: ['scroll', 'time'],
-    supportedActivations: ['load', 'enter'],
-    defaultActivation: 'load',
-    perfClass: 'dom-transform',
-    // Nothing to reconsider here when `camera-scene` gained a still frame: this primitive animates
-    // nothing in either mode. The scene above writes every layer's transform, including the static
-    // one, so a layer is already covered by whatever its scene decided.
-    reducedMotion: 'disable',
-    prepare: prepareCameraLayer,
-  },
+  javascriptFromDescriptor(CAMERA_SCENE_DESCRIPTOR, prepareCameraScene),
+  javascriptFromDescriptor(CAMERA_LAYER_DESCRIPTOR, prepareCameraLayer),
 ]
 
-export const CAMERA_PRESETS: Preset[] = [
-  { name: 'camera-scene', primitive: 'camera-scene' },
-  { name: 'camera-layer', primitive: 'camera-layer' },
-]
+export const CAMERA_PRESETS: Preset[] = CAMERA_PRESET_DESCRIPTORS.map(presetFromDescriptor)
 
 export function registerCamera(target: unknown): Registry | Animator {
   return registerInto(target, CAMERA_PRIMITIVES, CAMERA_PRESETS, 'Camera')

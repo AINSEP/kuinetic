@@ -3,30 +3,25 @@ import { createCssInstance, createJsInstance } from '../../core/instances.js'
 import { effectDurationMs } from '../../core/js-params.js'
 import { createAttributeLedger, createStyleLedger } from '../../core/owned-styles.js'
 import type { EffectInstance, EffectParams, PrepareContext, Primitive } from '../../core/types.js'
+import { CONFETTI_DELAY_SPREAD, confettiPose } from '../../shared/motion/bursts.js'
 import { effectDelayMs, effectEasing } from '../shared.js'
 
-function scatter(index: number, salt: number): number {
-  let hash = Math.imul(index + 1, salt)
-  hash = Math.imul(hash ^ (hash >>> 16), 0x21f0aaad)
-  hash = Math.imul(hash ^ (hash >>> 15), 0x735a2d97)
-  return ((hash ^ (hash >>> 15)) >>> 0) / 2 ** 32
-}
-
 function createPiece(el: Element, params: EffectParams, ctx: PrepareContext, i: number) {
+  const pose = confettiPose(i)
   const piece = ctx.doc.createElement('span')
   piece.setAttribute('data-kui-confetti-piece', '')
   piece.setAttribute('aria-hidden', 'true')
   piece.inert = true
   const duration = effectDurationMs(params, 900)
   piece.style.animationDuration = `${duration}ms`
-  piece.style.animationDelay = `${effectDelayMs(params) + duration * 0.12 * scatter(i, 29)}ms`
+  piece.style.animationDelay = `${effectDelayMs(params) + duration * CONFETTI_DELAY_SPREAD * pose.delayShare}ms`
   piece.style.animationTimingFunction = cssEasingValue(effectEasing(params, params.text('ease')))
-  piece.style.setProperty('--kui-piece-x', `${(scatter(i, 11) - 0.5) * 360}px`)
-  piece.style.setProperty('--kui-piece-rise', `${-40 - scatter(i, 17) * 200}px`)
-  piece.style.setProperty('--kui-piece-turn', `${(scatter(i, 23) - 0.5) * 1440}deg`)
-  piece.style.background = `var(--kui-confetti-c${i % 5 + 1}, var(--kui-c${i % 5 + 1}, var(--accent, currentColor)))`
-  piece.style.borderRadius = i % 3 === 0 ? '50%' : '0'
-  piece.style.height = i % 3 === 0 ? 'calc(var(--kui-confetti-size, 6px) / 2)' : 'calc(var(--kui-confetti-size, 6px) * 2)'
+  piece.style.setProperty('--kui-piece-x', `${pose.x}px`)
+  piece.style.setProperty('--kui-piece-rise', `${pose.rise}px`)
+  piece.style.setProperty('--kui-piece-turn', `${pose.turn}deg`)
+  piece.style.background = `var(--kui-confetti-c${pose.slot}, var(--kui-c${pose.slot}, var(--accent, currentColor)))`
+  piece.style.borderRadius = pose.round ? '50%' : '0'
+  piece.style.height = pose.round ? 'calc(var(--kui-confetti-size, 6px) / 2)' : 'calc(var(--kui-confetti-size, 6px) * 2)'
   el.append(piece)
   return { node: piece, style: createStyleLedger(piece) }
 }

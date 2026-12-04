@@ -1,10 +1,10 @@
+import { javascriptFromDescriptor } from '../../core/descriptor-bindings.js'
+import { PROXIMITY_FIELD_DESCRIPTOR, PROXIMITY_FIELD_PRESET_DESCRIPTORS, PROXIMITY_GLOW_DESCRIPTOR, PROXIMITY_GLOW_PRESET_DESCRIPTORS } from '../../shared/pointer/proximity.js'
 import type {
   Cleanup,
   EffectParams,
-  ParameterSchema,
   Preset,
   Primitive,
-  Renderer,
 } from '../../core/types.js'
 import type { PrepareContext } from '../../core/effect-context.js'
 import type { Registry } from '../../core/registry.js'
@@ -145,20 +145,8 @@ function prepareProximityField(el: Element, params: EffectParams, ctx: PrepareCo
 }
 
 export const PROXIMITY_FIELD_PRIMITIVES: Primitive[] = [
-  {
-    id: 'proximity-field',
-    renderer: 'javascript' as Renderer,
-    // Paints nothing of its own; see the file comment for why this channel exists anyway.
-    channels: ['proximity'],
-    parameters: {},
-    supportedTimelines: ['time', 'pointer'],
-    supportedActivations: ['load', 'manual'],
-    defaultActivation: 'load',
-    perfClass: 'continuous',
-    // Continuous pointer tracking with no meaningful "shortened" form, the same policy
-    // `catalog/interaction.ts`'s `pointerPrimitive` gives `tilt-3d`/`cursor-spotlight`/etc.
-    reducedMotion: 'disable',
-    prepare: withTimingContract(
+  javascriptFromDescriptor(PROXIMITY_FIELD_DESCRIPTOR,
+    withTimingContract(
       'proximity-field',
       {
         because:
@@ -167,7 +155,7 @@ export const PROXIMITY_FIELD_PRIMITIVES: Primitive[] = [
       },
       deferPrepare(prepareProximityField),
     ),
-  },
+  ),
 ]
 
 // `phase: 'state'`, declared rather than derived: this preset carries no `transitions` (it paints
@@ -176,9 +164,7 @@ export const PROXIMITY_FIELD_PRIMITIVES: Primitive[] = [
 // its own terms regardless: the container only publishes its two custom properties while the
 // pointer is actually present, which is a response to a pointer state, not a clock that starts on
 // arrival.
-export const PROXIMITY_FIELD_PRESETS: Preset[] = [
-  { name: 'proximity-field', phase: 'state', primitive: 'proximity-field' },
-]
+export const PROXIMITY_FIELD_PRESETS: Preset[] = PROXIMITY_FIELD_PRESET_DESCRIPTORS.map((preset) => ({ ...preset }))
 
 /**
  * `proximity-glow`'s knobs — every literal in its `interaction.css` ring rule, parametrised.
@@ -190,30 +176,9 @@ export const PROXIMITY_FIELD_PRESETS: Preset[] = [
  * length: an absolutely positioned pseudo-element resolves `inset` against its host's *padding*
  * box, so a bordered host would otherwise render the ring floating inside its own edge.
  */
-const proximityGlowParams: ParameterSchema = {
-  duration: { type: 'time', default: '200ms', cssProperty: '--kui-duration' },
-  ease: { type: 'easing', default: 'ease-out', cssProperty: '--kui-ease' },
-  color: { type: 'color', default: '', cssProperty: '--kui-proximity-glow-color' },
-  radius: { type: 'length', default: '220px', cssProperty: '--kui-proximity-glow-radius' },
-  width: { type: 'length', default: '1px', cssProperty: '--kui-proximity-glow-width' },
-  outset: { type: 'length', default: '0px', cssProperty: '--kui-proximity-glow-outset' },
-}
-
 export const PROXIMITY_GLOW_PRIMITIVES: Primitive[] = [
-  {
-    id: 'proximity-glow',
-    renderer: 'javascript' as Renderer,
-    // `pseudo-before`: joins the existing `::before` ownership token rather than minting a new one
-    // — see the file comment's cost analysis for exactly what that refuses and what it still leaves
-    // reachable.
-    channels: ['pseudo-before'],
-    parameters: proximityGlowParams,
-    supportedTimelines: ['time'],
-    supportedActivations: ['load'],
-    defaultActivation: 'load',
-    perfClass: 'paint',
-    reducedMotion: 'shorten',
-    prepare: stylesheetTimingPrepare('proximity-glow', {
+  javascriptFromDescriptor(PROXIMITY_GLOW_DESCRIPTOR,
+    stylesheetTimingPrepare('proximity-glow', {
       // `delay` refused by name: this ring is ambient chrome fed by an ancestor `proximity-field`,
       // not a response to its own trigger, so there is no start moment on *this* element to delay.
       honours: ['duration', 'ease'],
@@ -221,7 +186,7 @@ export const PROXIMITY_GLOW_PRIMITIVES: Primitive[] = [
         'the ring is ambient chrome fed by an ancestor proximity-field and has no discrete start ' +
         'moment of its own to delay',
     }),
-  },
+  ),
 ]
 
 // `phase: 'state'`, declared rather than derived, for the same reason `proximity-field` above
@@ -229,9 +194,7 @@ export const PROXIMITY_GLOW_PRIMITIVES: Primitive[] = [
 // preset's own host box*, and this ring's opacity lives on `::before`, the same shape
 // `shine-sweep`/`underline-slide` already use (they also declare `phase: 'state'` explicitly in
 // `HOVER_PRESETS` rather than through `transitions`, for the identical reason).
-export const PROXIMITY_GLOW_PRESETS: Preset[] = [
-  { name: 'proximity-glow', phase: 'state', primitive: 'proximity-glow' },
-]
+export const PROXIMITY_GLOW_PRESETS: Preset[] = PROXIMITY_GLOW_PRESET_DESCRIPTORS.map((preset) => ({ ...preset }))
 
 /** Both halves of the family, for `registerInteractionProximity` below. */
 export const INTERACTION_PROXIMITY_PRIMITIVES: Primitive[] = [

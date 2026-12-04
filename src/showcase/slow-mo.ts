@@ -1,16 +1,12 @@
+import { SLOW_MO_DESCRIPTOR } from '../shared/showcase/controls.js'
 import { continuousSetup, deferPrepare } from '../core/instances.js'
 import type { SetupResult } from '../core/instances.js'
 import { createAttributeLedger } from '../core/owned-styles.js'
 import { TIME_SCALE_ATTR } from '../core/time-scale.js'
-import { attributeChannel, SUBTREE_CHANNEL } from '../core/types.js'
-import type { EffectParams, ParameterSchema, Preset, Primitive } from '../core/types.js'
+import type { EffectParams, Preset, Primitive } from '../core/types.js'
 import { withTimingContract } from '../effects/shared.js'
+import { restoredRate, SLOW_MO_DEFAULT_RATE, SLOW_MO_PRESET_DESCRIPTORS, slowedRate, slowMoLabel } from '../shared/showcase/controls.js'
 import { widgetPrimitive } from './shared.js'
-
-const slowMoParams: ParameterSchema = {
-  rate: { type: 'number', default: '0.25', cssProperty: '--kui-slowmo-rate', finite: true, minimum: 0.05, maximum: 1 },
-  controls: { type: 'keyword', default: 'button', cssProperty: '--kui-slowmo-controls', keywords: ['button', 'none'] },
-}
 
 function animationsOf(el: Element, subtree = false): Animation[] {
   const getAnimations = (el as Element & { getAnimations?: Element['getAnimations'] }).getAnimations
@@ -33,11 +29,9 @@ function onDocumentTimeline(animation: Animation, doc: Document): boolean {
 }
 
 function restoreRate(animation: Animation, prior: number, scale: number): void {
-  const current = animation.playbackRate
   // Any magnitude but ours means someone set an absolute rate since (control().timeScale): keep theirs.
-  // A sign change is ours to keep — hover in/out drives ±scale while slowed.
-  if (Math.abs(Math.abs(current) - scale) > 1e-9) return
-  animation.playbackRate = Math.sign(current) * Math.abs(prior)
+  const next = restoredRate(animation.playbackRate, prior, scale)
+  if (next !== null) animation.playbackRate = next
 }
 
 function createRateLedger(doc: Document): RateLedger {
@@ -47,7 +41,7 @@ function createRateLedger(doc: Document): RateLedger {
       for (const animation of animations) {
         if (!onDocumentTimeline(animation, doc)) continue
         if (!prior.has(animation)) prior.set(animation, animation.playbackRate)
-        animation.playbackRate = Math.sign(animation.playbackRate || 1) * scale
+        animation.playbackRate = slowedRate(animation.playbackRate, scale)
       }
     },
     restore(scale) {
@@ -80,7 +74,7 @@ function eventAnimations(event: Event): Animation[] {
 
 function prepareSlowMo(el: Element, params: EffectParams): SetupResult {
   const attrs = createAttributeLedger(el)
-  const rate = params.num('rate', 0.25)
+  const rate = params.num('rate', SLOW_MO_DEFAULT_RATE)
   const controls = params.text('controls', 'button')
   const button = controls === 'button' ? el.ownerDocument.createElement('button') : null
   let slowed = controls === 'none'
@@ -104,7 +98,7 @@ function prepareSlowMo(el: Element, params: EffectParams): SetupResult {
   if (button) {
     button.type = 'button'
     button.className = 'kui-slowmo-toggle'
-    button.textContent = `Slow motion ${rate}×`
+    button.textContent = slowMoLabel(rate)
     button.setAttribute('aria-pressed', 'false')
     el.prepend(button)
     button.addEventListener('click', onClick)
@@ -125,9 +119,7 @@ function prepareSlowMo(el: Element, params: EffectParams): SetupResult {
 
 /** A host-only speed control for Web Animations and CSS motion in its subtree. */
 export const SLOW_MO_PRIMITIVE: Primitive = widgetPrimitive(
-  'slow-mo',
-  // The toggle it prepends into the host, and the time scale it writes there.
-  { channels: [SUBTREE_CHANNEL, attributeChannel(TIME_SCALE_ATTR)], parameters: slowMoParams, perfClass: 'compositor' },
+  SLOW_MO_DESCRIPTOR,
   withTimingContract(
     'slow-mo',
     { because: 'it changes playback rate rather than defining an animation timeline' },
@@ -136,4 +128,4 @@ export const SLOW_MO_PRIMITIVE: Primitive = widgetPrimitive(
 )
 
 /** The showcase name for the speed-control primitive. */
-export const SLOW_MO_PRESETS: Preset[] = [{ name: 'slow-mo', primitive: 'slow-mo' }]
+export const SLOW_MO_PRESETS: Preset[] = SLOW_MO_PRESET_DESCRIPTORS.map(({ name, primitive }) => ({ name, primitive }))

@@ -1,5 +1,9 @@
 import type { Cleanup } from './types.js'
 import { timeScaleOf } from './time-scale.js'
+import { deltaFor, frameBox, inverseKeyframes, isEmptyBox, nestedFrame, relativeFrame } from '../shared/layout/flip.js'
+import type { Box, FlipDelta } from '../shared/layout/flip.js'
+
+export type { Box } from '../shared/layout/flip.js'
 
 /**
  * FLIP — First, Last, Invert, Play.
@@ -12,13 +16,6 @@ import { timeScaleOf } from './time-scale.js'
  * Measurement and animation are both injected. Reading `getBoundingClientRect` directly would make
  * every consumer untestable without real layout, and jsdom reports zeroes for everything.
  */
-
-export interface Box {
-  x: number
-  y: number
-  width: number
-  height: number
-}
 
 export interface FlipSnapshot {
   boxes: Map<Element, Box>
@@ -67,13 +64,6 @@ export interface FlipDeps {
   animate(el: Element, keyframes: Keyframe[], options: KeyframeAnimationOptions): Animation | null
 }
 
-/** Sub-pixel differences are layout noise, not motion. Animating them wastes a compositor layer. */
-const EPSILON = 0.5
-
-function emptyBox(box: Box): boolean {
-  return box.width === 0 && box.height === 0
-}
-
 export interface FlipEngine {
   snapshot(elements: Iterable<Element>): FlipSnapshot
   play(before: FlipSnapshot, elements: Iterable<Element>, options?: FlipOptions): FlipRun
@@ -105,7 +95,7 @@ export function measureWithin(frame: Element | null): (el: Element) => Box {
     const box = domMeasure(el)
     if (!frame) return box
     const origin = domMeasure(frame)
-    return { ...box, x: box.x - origin.x + frame.scrollLeft, y: box.y - origin.y + frame.scrollTop }
+    return frameBox(box, origin, frame.scrollLeft, frame.scrollTop)
   }
 }
 
@@ -148,26 +138,6 @@ export function createFlipEngine(deps: Partial<FlipDeps> = {}): FlipEngine {
   }
 }
 
-/** Project each box through its parent's current FLIP instead of applying the scale twice. */
-function nestedFrame(first: Box, last: Box, progress: number): Box {
-  return {
-    x: last.x + (first.x - last.x) * (1 - progress),
-    y: last.y + (first.y - last.y) * (1 - progress),
-    width: last.width + (first.width - last.width) * (1 - progress),
-    height: last.height + (first.height - last.height) * (1 - progress),
-  }
-}
-
-function relativeFrame(box: Box, last: Box, parent: Box, parentLast: Box): Keyframe {
-  const sx = parent.width / parentLast.width
-  const sy = parent.height / parentLast.height
-  return {
-    transformOrigin: '0px 0px',
-    translate: `${(box.x - parent.x) / sx - (last.x - parentLast.x)}px ${(box.y - parent.y) / sy - (last.y - parentLast.y)}px`,
-    scale: `${box.width / last.width / sx} ${box.height / last.height / sy}`,
-  }
-}
-
 /** A skipped wrapper has no transform of its own: the nearest painted ancestor is what is inherited. */
 function paintedAncestor(el: Element, painted: Map<Element, Box>): Element | null {
   let parent = el.parentElement
@@ -199,7 +169,7 @@ function playNested(before: FlipSnapshot, elements: Iterable<Element>, deps: Fli
     return first && first.width > 0 && first.height > 0 && box.width > 0 && box.height > 0
   })
   const scale = options.scale ?? false
-  if (!entries.some(([el, box]) => deltaFor(el, before.boxes.get(el)!, box, scale))) {
+  if (!entries.some(([el, box]) => deltaFor(before.boxes.get(el)!, box, scale))) {
     return { moved: [], finished: Promise.resolve(), cancel: () => {} }
   }
   const clock = nestedClock(entries[0]![0], deps.animate, options)
@@ -221,7 +191,7 @@ function playNested(before: FlipSnapshot, elements: Iterable<Element>, deps: Fli
       const current = nestedFrame(scale ? start : { ...start, width: box.width, height: box.height }, box, progress)
       projected.set(el, current)
       const parent = paintedAncestor(el, projected)
-      const keyframe = relativeFrame(current, box, parent ? projected.get(parent)! : unit, parent ? last.get(parent)! : unit)
+      const keyframe: Keyframe = relativeFrame(current, box, parent ? projected.get(parent)! : unit, parent ? last.get(parent)! : unit)
       ;(paints.get(el)?.effect as KeyframeEffect | undefined)?.setKeyframes([keyframe, keyframe])
     }
     if (progress < 1) frame = requestAnimationFrame(draw)
@@ -236,12 +206,8 @@ function playNested(before: FlipSnapshot, elements: Iterable<Element>, deps: Fli
   return { moved: entries.map(([el]) => el), finished, cancel }
 }
 
-interface Delta {
+interface Delta extends FlipDelta {
   el: Element
-  dx: number
-  dy: number
-  sx: number
-  sy: number
 }
 
 /**
@@ -265,25 +231,11 @@ function collectDeltas(
     const first = before.boxes.get(el)
     if (!first) continue
     const last = measure(el)
-    if (emptyBox(first) || emptyBox(last)) continue
-    const delta = deltaFor(el, first, last, scale)
-    if (delta) deltas.push(delta)
+    if (isEmptyBox(first) || isEmptyBox(last)) continue
+    const delta = deltaFor(first, last, scale)
+    if (delta) deltas.push({ el, ...delta })
   }
   return deltas
-}
-
-function deltaFor(el: Element, first: Box, last: Box, scale: boolean): Delta | null {
-  const dx = first.x - last.x
-  const dy = first.y - last.y
-  const sx = scale && last.width > 0 ? first.width / last.width : 1
-  const sy = scale && last.height > 0 ? first.height / last.height : 1
-
-  const still =
-    Math.abs(dx) < EPSILON &&
-    Math.abs(dy) < EPSILON &&
-    Math.abs(sx - 1) < 0.001 &&
-    Math.abs(sy - 1) < 0.001
-  return still ? null : { el, dx, dy, sx, sy }
 }
 
 /**
@@ -301,13 +253,11 @@ function runDeltas(deltas: Delta[], animate: FlipDeps['animate'], options: FlipO
   const easing = options.easing ?? 'cubic-bezier(0.2, 0, 0, 1)'
   const animations: Animation[] = []
 
-  for (const { el, dx, dy, sx, sy } of deltas) {
+  for (const delta of deltas) {
+    const { el } = delta
     const animation = animate(
       el,
-      [
-        { translate: `${dx}px ${dy}px`, scale: `${sx} ${sy}` },
-        { translate: '0px 0px', scale: '1 1' },
-      ],
+      inverseKeyframes(delta),
       // `'none'` whenever there is no delay, so the zero-delay path is byte-for-byte what it was.
       { duration, delay, easing, fill: delay > 0 ? 'backwards' : 'none' },
     )

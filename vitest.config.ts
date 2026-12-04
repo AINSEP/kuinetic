@@ -9,16 +9,21 @@ export default defineConfig({
     // (vitest 2 defaults minWorkers to the core count, so it has to come down with the cap.)
     maxWorkers: process.env.CI ? undefined : 3,
     minWorkers: process.env.CI ? undefined : 1,
-    include: ['test/**/*.test.ts', 'src/advanced/__tests__/**/*.test.ts'],
+    include: ['test/**/*.test.{ts,tsx}', 'src/advanced/__tests__/**/*.test.ts'],
     coverage: {
       provider: 'v8',
-      include: ['src/**/*.{ts,js}'],
+      include: ['src/**/*.{ts,tsx,js}'],
       exclude: [
         'src/**/*.d.ts',
         'src/css/**',
         // Type-only, no runtime code to cover.
         'src/core/effect-context.ts',
         'src/core/derived/types.ts',
+        'src/shared/fx-value.ts',
+        'src/shared/fx-params.generated.ts',
+        'src/shared/motion/descriptors.ts',
+        // `export {}` only: the leaf's placeholder barrel, no runtime code.
+        'src/shared/index.ts',
         // Test files, not product code. They live under `src/` only so `src/advanced/`
         // can colocate its suite, and `coverage.include`'s `src/**` sweeps them up.
         // Grading a test file's own functions measures nothing.

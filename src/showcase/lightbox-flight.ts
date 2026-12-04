@@ -1,6 +1,8 @@
-import { flyImage, flightImageReady, scaledFrames } from '../core/image-flight.js'
+import { flyImage, flightImageReady } from '../core/image-flight.js'
 import type { ImageFlight } from '../core/image-flight.js'
 import { createStyleLedger } from '../core/owned-styles.js'
+import { boxVisible, coverFrames, fillFrames, percentPosition } from '../shared/showcase/lightbox-flight.js'
+import type { FlightView, FlightViewport } from '../shared/showcase/lightbox-flight.js'
 import type { ModalMotion } from './modal-shell.js'
 
 interface LightboxFlightOptions {
@@ -11,41 +13,21 @@ interface LightboxFlightOptions {
   warn(message: string): void
 }
 
-function visible(box: DOMRect, win: Window): boolean {
-  return box.width > 0 && box.height > 0 && box.bottom > 0 && box.right > 0 && box.top < win.innerHeight && box.left < win.innerWidth
-}
-
-function viewportClip(box: DOMRect, view: HTMLImageElement, win: Window): string {
-  const radius = win.getComputedStyle(view).borderRadius
-  return `inset(${Math.max(0, -box.top)}px ${Math.max(0, box.right - win.innerWidth)}px ${Math.max(0, box.bottom - win.innerHeight)}px ${Math.max(0, -box.left)}px round ${radius})`
-}
+const viewportOf = (win: Window): FlightViewport => ({ width: win.innerWidth, height: win.innerHeight })
 
 /** Uniform cover crops and tall viewers clip the full image without changing its proportions. */
 function endpoints(source: HTMLImageElement, view: HTMLImageElement, win: Window): { from: DOMRect; to: DOMRect; frames: Keyframe[] } | undefined {
   const from = source.getBoundingClientRect()
   const to = view.getBoundingClientRect()
-  if (!visible(from, win) || !visible(to, win)) return
+  const viewport = viewportOf(win)
+  if (!boxVisible(from, viewport) || !boxVisible(to, viewport)) return
   const css = win.getComputedStyle(source)
   if (!['cover', 'fill'].includes(css.objectFit) || css.borderRadius.includes('%')) return
-  if (css.objectFit === 'fill') {
-    const frames = scaledFrames(from, to)
-    if (view.classList.contains('is-tall')) {
-      frames[0]!.clipPath = 'inset(0px)'
-      frames[1]!.clipPath = viewportClip(to, view, win)
-    }
-    return { from, to, frames }
-  }
-  const position = css.objectPosition.split(/\s+/)
-  if (!position.every((value) => value.endsWith('%'))) return
-  const scale = Math.max(from.width / to.width, from.height / to.height)
-  const cropX = (to.width * scale - from.width) * Number.parseFloat(position[0]!) / 100
-  const cropY = (to.height * scale - from.height) * Number.parseFloat(position[1]!) / 100
-  const radius = (Number.parseFloat(css.borderRadius) || 0) / scale
-  return { from, to, frames: [
-    { translate: `${from.left - to.left - cropX}px ${from.top - to.top - cropY}px`, scale: `${scale}`,
-      clipPath: `inset(${cropY / scale}px ${(to.width * scale - from.width - cropX) / scale}px ${(to.height * scale - from.height - cropY) / scale}px ${cropX / scale}px round ${radius}px)` },
-    { translate: '0px 0px', scale: '1', clipPath: viewportClip(to, view, win) },
-  ] }
+  const target: FlightView = { box: to, viewport, radius: win.getComputedStyle(view).borderRadius }
+  if (css.objectFit === 'fill') return { from, to, frames: fillFrames(from, target, view.classList.contains('is-tall')) }
+  const position = percentPosition(css.objectPosition)
+  if (!position) return
+  return { from, to, frames: coverFrames(from, target, position, Number.parseFloat(css.borderRadius) || 0) }
 }
 
 /** The shell owns this handle across decode, open, reverse, re-entry and release. */

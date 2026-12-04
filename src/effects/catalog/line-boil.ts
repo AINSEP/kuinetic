@@ -1,11 +1,10 @@
+import { LINE_BOIL_DESCRIPTOR } from '../../shared/media/boil.js'
 import { continuousSetup, deferPrepare } from '../../core/instances.js'
 import { createStyleLedger } from '../../core/owned-styles.js'
-import { CHANNEL } from '../../core/types.js'
 import type { EffectParams, Primitive, PrepareContext } from '../../core/types.js'
+import { boilFilterId, boilIntervalMs, boilScale, nextBoilSeed } from '../../shared/media/boil.js'
 import { withTimingContract } from '../shared.js'
-
-/** A short ring of drawings, reused the way cel animation reuses them. */
-const DRAWINGS = 6
+import { cloneParameters } from '../../core/descriptor-bindings.js'
 
 function svgNode(doc: Document, tag: string, attrs: Record<string, string>, ...children: Element[]): Element {
   const node = doc.createElementNS('http://www.w3.org/2000/svg', tag)
@@ -18,7 +17,7 @@ function svgNode(doc: Document, tag: string, attrs: Record<string, string>, ...c
 function createBoil({ doc, win }: PrepareContext, id: string, amount: number, fps: number) {
   const noise = svgNode(doc, 'feTurbulence', { type: 'fractalNoise', baseFrequency: '0.02', numOctaves: '2', seed: '1', result: 'noise' })
   // The map centres on 0.5, so a line travels at most half the scale each way.
-  const shift = svgNode(doc, 'feDisplacementMap', { in: 'SourceGraphic', in2: 'noise', scale: String(amount * 2), xChannelSelector: 'R', yChannelSelector: 'G' })
+  const shift = svgNode(doc, 'feDisplacementMap', { in: 'SourceGraphic', in2: 'noise', scale: String(boilScale(amount)), xChannelSelector: 'R', yChannelSelector: 'G' })
   const filter = svgNode(doc, 'filter', { id, 'color-interpolation-filters': 'sRGB' }, noise, shift)
   // Sized to nothing rather than display:none, which disables the filter in some engines.
   const svg = svgNode(doc, 'svg', { width: '0', height: '0', 'aria-hidden': 'true', style: 'position:fixed' }, filter)
@@ -29,11 +28,11 @@ function createBoil({ doc, win }: PrepareContext, id: string, amount: number, fp
   let seed = 1
   const tick = (): void => {
     if (doc.hidden) return
-    seed = seed % DRAWINGS + 1
+    seed = nextBoilSeed(seed)
     noise.setAttribute('seed', String(seed))
   }
   const sync = (): void => {
-    if (visible.size) timer ??= win.setInterval(tick, 1000 / fps)
+    if (visible.size) timer ??= win.setInterval(tick, boilIntervalMs(fps))
     else { win.clearInterval(timer); timer = undefined }
   }
   const Observer = (win as Window & { IntersectionObserver?: typeof IntersectionObserver }).IntersectionObserver
@@ -64,7 +63,7 @@ const BOILS = new WeakMap<Document, Map<string, ReturnType<typeof createBoil>>>(
 function prepareLineBoil(el: Element, params: EffectParams, ctx: PrepareContext) {
   const amount = params.num('amount', 3)
   const fps = params.num('fps', 10)
-  const id = `kui-line-boil-${amount}-${fps}`
+  const id = boilFilterId(amount, fps)
   const boils = BOILS.get(ctx.doc) ?? new Map<string, ReturnType<typeof createBoil>>()
   BOILS.set(ctx.doc, boils)
   const boil = boils.get(id) ?? createBoil(ctx, id, amount, fps)
@@ -78,19 +77,18 @@ function prepareLineBoil(el: Element, params: EffectParams, ctx: PrepareContext)
   })
 }
 
+const { id, channels, parameters, timelines, activations, defaultActivation, reducedMotion, perfClass } = LINE_BOIL_DESCRIPTOR
+
 export const LINE_BOIL_PRIMITIVE: Primitive = {
-  id: 'line-boil',
+  id,
   renderer: 'javascript',
-  channels: [CHANNEL.filter],
-  parameters: {
-    amount: { type: 'number', default: '3', cssProperty: '', finite: true, minimum: 0, maximum: 40 },
-    fps: { type: 'number', default: '10', cssProperty: '', finite: true, minimum: 1, maximum: 30 },
-  },
-  supportedTimelines: ['time'],
-  supportedActivations: ['load', 'enter', 'manual'],
-  defaultActivation: 'load',
-  reducedMotion: 'disable',
-  perfClass: 'continuous',
+  channels: [...channels],
+  parameters: cloneParameters(parameters),
+  supportedTimelines: [...timelines],
+  supportedActivations: [...activations],
+  defaultActivation,
+  reducedMotion,
+  perfClass,
   prepare: withTimingContract('line-boil', {
     because: 'it loops at fps: while on screen, so it has no span, delay or curve to time',
   }, deferPrepare(prepareLineBoil)),

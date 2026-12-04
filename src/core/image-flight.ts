@@ -1,3 +1,4 @@
+import { scaledFrames as flightFrames } from '../shared/media/flight.js'
 import { timeScaleOf } from './time-scale.js'
 
 export interface ImageFlightOptions {
@@ -14,10 +15,7 @@ export interface ImageFlightOptions {
 }
 
 export function scaledFrames(from: DOMRect, to: DOMRect): Keyframe[] {
-  return [
-    { translate: `${from.left - to.left}px ${from.top - to.top}px`, scale: `${from.width / to.width} ${from.height / to.height}` },
-    { translate: '0px 0px', scale: '1 1' },
-  ]
+  return flightFrames(from, to)
 }
 
 export interface ImageFlight {

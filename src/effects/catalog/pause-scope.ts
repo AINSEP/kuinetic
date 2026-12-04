@@ -5,18 +5,14 @@ import { createAttributeLedger } from '../../core/owned-styles.js'
 import type { AttributeLedger } from '../../core/owned-styles.js'
 import type { Registry } from '../../core/registry.js'
 import { announcePauseScope, PAUSE_SCOPE_ATTR } from '../../core/pause-scope.js'
-import { attributeChannel } from '../../core/types.js'
-import type { Cleanup, EffectParams, ParameterSchema, Preset, Primitive } from '../../core/types.js'
-import { PAUSE_PARAM } from '../auto-motion.js'
+import type { Cleanup, EffectParams, Preset, Primitive } from '../../core/types.js'
+import { pauseControlState, PAUSE_SCOPE_DESCRIPTOR, PAUSE_SCOPE_PRESET_DESCRIPTORS } from '../../shared/transitions/pause.js'
+import { presetFromDescriptor } from './descriptor-bindings.js'
 import { bindControl, delegateControls } from '../step-index.js'
 import { queryControls, resolveTarget } from '../../core/target.js'
 import { withTimingContract } from '../shared.js'
 import { captureChildren } from './subtree-capture.js'
-
-const pauseScopeParams: ParameterSchema = {
-  pause: PAUSE_PARAM,
-  paused: { type: 'keyword', default: 'false', cssProperty: '--kui-paused', keywords: ['false', 'true'] },
-}
+import { cloneParameters } from '../../core/descriptor-bindings.js'
 
 function animationsOf(el: Element): Animation[] {
   const getAnimations = (el as Element & { getAnimations?: Element['getAnimations'] }).getAnimations
@@ -73,9 +69,10 @@ function preparePauseScope(el: Element, params: EffectParams, ctx: PrepareContex
     for (const node of queryControls(el, ctx, selector)) {
       const control = controls.get(node) ?? { attrs: createAttributeLedger(node), restore: captureChildren(node) }
       controls.set(node, control)
-      control.attrs.set('aria-pressed', String(paused))
-      control.attrs.set('aria-label', 'Pause motion')
-      node.textContent = paused ? 'Play' : 'Pause'
+      const state = pauseControlState(paused)
+      control.attrs.set('aria-pressed', state.pressed)
+      control.attrs.set('aria-label', state.label)
+      node.textContent = state.text
     }
   }
   const apply = (): void => {
@@ -121,15 +118,15 @@ function preparePauseScope(el: Element, params: EffectParams, ctx: PrepareContex
  * re-evaluate. It is a control, so it keeps working under reduced motion.
  */
 export const PAUSE_SCOPE_PRIMITIVE: Primitive = {
-  id: 'pause-scope',
+  id: PAUSE_SCOPE_DESCRIPTOR.id,
   renderer: 'javascript',
-  channels: [attributeChannel(PAUSE_SCOPE_ATTR)],
-  parameters: pauseScopeParams,
-  supportedTimelines: ['time'],
-  supportedActivations: ['load', 'manual'],
+  channels: [...PAUSE_SCOPE_DESCRIPTOR.channels],
+  parameters: cloneParameters(PAUSE_SCOPE_DESCRIPTOR.parameters),
+  supportedTimelines: [...PAUSE_SCOPE_DESCRIPTOR.timelines!],
+  supportedActivations: [...PAUSE_SCOPE_DESCRIPTOR.activations!],
   defaultActivation: 'load',
-  perfClass: 'compositor',
-  reducedMotion: 'shorten',
+  perfClass: PAUSE_SCOPE_DESCRIPTOR.perfClass!,
+  reducedMotion: PAUSE_SCOPE_DESCRIPTOR.reducedMotion!,
   prepare: withTimingContract(
     'pause-scope',
     { because: 'it is a control that holds other motion rather than defining an animation' },
@@ -137,7 +134,7 @@ export const PAUSE_SCOPE_PRIMITIVE: Primitive = {
   ),
 }
 
-export const PAUSE_SCOPE_PRESETS: Preset[] = [{ name: 'pause-scope', primitive: 'pause-scope', phase: 'state' }]
+export const PAUSE_SCOPE_PRESETS: Preset[] = PAUSE_SCOPE_PRESET_DESCRIPTORS.map(presetFromDescriptor)
 
 /**
  * Register the section-wide pause control.

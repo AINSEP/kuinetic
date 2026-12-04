@@ -2,10 +2,10 @@ import type { PrepareContext } from '../../core/effect-context.js'
 import { effectDurationMs } from '../../core/js-params.js'
 import { continuousSetup } from '../../core/instances.js'
 import type { SetupResult } from '../../core/instances.js'
-import { createMorph } from '../../core/path-morph.js'
 import { isPausedByScope, watchPauseScope } from '../../core/pause-scope.js'
 import { timeScaleOf } from '../../core/time-scale.js'
 import type { EffectParams } from '../../core/types.js'
+import { loopColorFrames, loopMorphs, loopPosition } from '../../shared/svg/morph.js'
 import { resolveEasing } from '../catalog/numbers-shared.js'
 
 /** Resolve a fragment in the path's own root and snapshot its geometry at setup. */
@@ -34,21 +34,18 @@ function loopShapes(path: Element, start: string, destinations: string, warn: Pr
     if (shape === undefined) return undefined
     paths.push(shape)
   }
-  const pairs = paths.map((path, index) => createMorph(path, paths[(index + 1) % paths.length]!))
-  const failed = pairs.find((pair) => !pair.morph)
-  if (failed) {
-    warn(`cannot morph: ${failed.reason}`)
+  const { morphs, reason } = loopMorphs(paths)
+  if (!morphs) {
+    warn(`cannot morph: ${reason}`)
     return undefined
   }
-  return pairs.map((pair) => pair.morph!)
+  return morphs
 }
 
 function loopColor(path: Element, value: string, count: number) {
-  const colors = value.split('|').map((color) => color.trim()).filter(Boolean)
-  if (colors.length && colors.length !== count) {
-    return { reason: 'morph colors must contain one color per shape, including the starting shape' }
-  }
-  const color = colors.length ? path.animate?.([...colors, colors[0]!].map((fill) => ({ fill })), {
+  const { frames, reason } = loopColorFrames(value, count)
+  if (reason) return { reason }
+  const color = frames.length ? path.animate?.(frames.map((fill) => ({ fill })), {
     duration: count, fill: 'both',
   }) : undefined
   color?.pause()
@@ -77,11 +74,9 @@ export function prepareMorphLoop(path: Element, params: EffectParams, ctx: Prepa
     elapsed += (now - previous) * scale
     previous = now
     if (elapsed >= 0) {
-      const phase = (elapsed / duration) % morphs.length
-      const index = Math.floor(phase)
-      const progress = Math.min(1, Math.max(0, ease(phase - index)))
+      const { index, progress, colorTime } = loopPosition(elapsed, duration, morphs.length, ease)
       path.setAttribute('d', morphs[index]!.at(progress))
-      if (color) color.currentTime = index + progress
+      if (color) color.currentTime = colorTime
     }
     frame = requestAnimationFrame(step)
   }
