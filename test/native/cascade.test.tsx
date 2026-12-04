@@ -138,6 +138,8 @@ describe('parent cascade', () => {
   })
 
   it('reports grammar problems, unreadable times, cols:auto and a lone along once, in dev', () => {
+    const pending: Parameters<typeof requestAnimationFrame>[0][] = []
+    jest.spyOn(globalThis, 'requestAnimationFrame').mockImplementation((callback) => pending.push(callback))
     const messages: string[] = []
     const reporter: Reporter = { warn: (message) => messages.push(message) }
     const groups = (extra: ReactNode) => (
@@ -147,6 +149,7 @@ describe('parent cascade', () => {
       </Kui.Provider>
     )
     const tree = render(groups(null))
+    act(() => pending.splice(0).forEach((callback) => callback(0)))
     act(() => tree.update(groups(child('d')))) // re-ranked with the same complaints: not repeated
     expect(messages.filter((m) => m.includes('not a plain time'))).toHaveLength(2)
     expect(messages.filter((m) => m.includes('cols:auto'))).toHaveLength(1)

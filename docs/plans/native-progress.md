@@ -52,6 +52,7 @@ at its top and the owner amendments at its bottom win over the plan body.
 | B09 | UI-thread gesture release, swipe and long press with typed inputs and Gestures presets | (pending) | GitHub CI pending |
 | B10 | Keyed `Kui.Carousel`, slide and fade, accessible navigation, swipe and autoplay | (pending) | GitHub CI pending |
 | Review 1 | Review 1 fixes | (pending) | GitHub CI pending |
+| B25 | Keyed FLIP, measured cascade columns and Layout example | (pending) | GitHub CI pending |
 
 ## Next
 
@@ -82,6 +83,9 @@ at its top and the owner amendments at its bottom win over the plan body.
   4.8.0, which needs Worklets 0.14 (ERESOLVE). Confirm the RNGH pin against a real build.
 
 ## Device verification pending
+
+- B25: On iOS and Android, verify Fabric measurement order, interruption continuity, keyed
+  mount/unmount and stagger timing after responsive grid changes.
 
 - Review 1: On iOS and Android, scroll with a Reanimated handler and confirm the app's scroll
   and drag callbacks fire alongside visibility updates. Scroll a horizontal list below the fold

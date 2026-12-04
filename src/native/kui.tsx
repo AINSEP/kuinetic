@@ -8,7 +8,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler'
 import GestureHandlerRootViewContext from 'react-native-gesture-handler/src/GestureHandlerRootViewContext'
 import { normalizeFx } from '../shared/fx.js'
 import type { Fx } from '../shared/fx.js'
-import { KuiDelayContext, markHost, useCascade } from './cascade.js'
+import { KuiDelayContext, markHost } from './cascade.js'
 import { Carousel } from './carousel/Carousel.js'
 import type { CarouselProps } from './carousel/Carousel.js'
 import { cadencePeriod, useCadence } from './cadence.js'
@@ -24,6 +24,7 @@ import { HostGestures } from './gesture/index.js'
 import { panRange, REST_PAN } from './gesture/pan.js'
 import type { PanState } from './gesture/pan.js'
 import type { KuiInputs } from './gesture/release.js'
+import { useLayoutCascade } from './layout/index.js'
 import { usePathTravel } from './path/travel.js'
 import { usePlayhead, usePlayheadBinding } from './playhead/index.js'
 import type { HostKind, KuiParts } from './renderers.js'
@@ -272,8 +273,9 @@ function host<Ref, Props extends KuiDeclarationProps>(
       spec: activationOf(declaration, toggle), threshold: declaration?.parsed.threshold,
     }), [declaration, toggle])
     const mountedPresent = useRef(present).current // absent at mount: nothing plays until it enters
-    const { delay, children } = useCascade(declaration, (rest as { children?: ReactNode }).children)
-    const own = usePlayhead(motion ? undefined : declaration, mountedPresent && mountPlayback(spec), delay, motion ? undefined : bound)
+    const cascade = useLayoutCascade(declaration, (rest as { children?: ReactNode }).children)
+    const immediate = mountPlayback(spec)
+    const own = usePlayhead(motion ? undefined : declaration, mountedPresent && immediate, cascade.delay, motion ? undefined : bound)
     usePlayheadBinding(motion, bound)
     const playhead = motion ?? own
     const director = useDirector(declaration, spec, playhead, toggle)
@@ -286,7 +288,8 @@ function host<Ref, Props extends KuiDeclarationProps>(
     })
     useCadence({ active, period, onscreen, finite, playhead, director })
     const style = useHostStyle(bound, layout.style, playhead, { paths: travel.paths, pan })
-    const props = { ...rest, ...layout.props, children, style } as Omit<Props, keyof KuiDeclarationProps>
+    const children = cascade.render(bound, playhead, motion !== undefined, immediate)
+    const props = { ...rest, ...layout.props, ...children, style } as Omit<Props, keyof KuiDeclarationProps>
     const node = render(props, layout.ref, director.edge, { inputs, active })
     const content = useHostContent(gestureHost, node, layout, {
       ...gestures, active: active && !disabled, inputs, testID: (rest as ViewProps).testID,

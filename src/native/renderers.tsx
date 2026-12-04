@@ -10,6 +10,7 @@ import type { CompiledStep, RendererName, StyleTrack } from './compile/types.js'
 import { DRAGGABLE_DESCRIPTOR, PRESSABLE_DESCRIPTOR, SWIPEABLE_DESCRIPTOR } from '../shared/gesture/descriptors.js'
 import type { Axis } from '../shared/gesture/math.js'
 import type { Timeline } from '../shared/types.js'
+import { FLIP_CONTAINER_DESCRIPTOR, flipVariantPlan } from '../shared/layout/flip.js'
 import { MOTION_PATH_DESCRIPTOR } from '../shared/path/motion-path.js'
 import { preparePan } from './gesture/pan.js'
 import { prepareTravel } from './path/travel.js'
@@ -35,6 +36,7 @@ const RENDERERS: Readonly<Record<RendererName, Requirements>> = {
   swipe: { hosts: ['view', 'pressable'], parts: [] },
   hold: { hosts: ['view', 'pressable'], parts: [] },
   carousel: { hosts: ['carousel'], parts: [] },
+  flip: { hosts: ['view'], parts: [] },
 }
 
 const EMPTY_STYLE: StyleTrack = { channels: [] }
@@ -85,6 +87,15 @@ function prepareGestureRenderer(effect: ResolvedEffect) {
   }
 }
 
+function prepareFlipRenderer(effect: ResolvedEffect) {
+  const { attribute, nested, leave } = effect.params
+  const variant = flipVariantPlan(nested === 'true', leave === 'fade')
+  if (attribute) return refuse([`"${effect.spec.name}": parameter "attribute" watches the DOM; update keyed children on native`])
+  if (nested === 'true') return refuse([`"${effect.spec.name}": ${variant.warning ?? 'native FLIP measures direct children'}`])
+  return { renderer: 'flip' as const, style: EMPTY_STYLE,
+    channels: [...effect.primitive.channels, ...(variant.channels ?? [])], problems: [] }
+}
+
 function prepareStyleRenderer(effect: ResolvedEffect) {
   if (!effect.keyframed && effect.primitive.id !== 'rotate-static') {
     return refuse([`"${effect.spec.name}": unsupported on native (no renderer)`])
@@ -112,6 +123,7 @@ export function prepareRenderer(effect: ResolvedEffect) {
     return { renderer: 'carousel' as const, style: { channels: [], carousel },
       channels: [...effect.primitive.channels], problems: warnings }
   }
+  if (effect.primitive.id === FLIP_CONTAINER_DESCRIPTOR.id && effect.spec.name !== 'expand-to-modal') return prepareFlipRenderer(effect)
   const gesture = prepareGestureRenderer(effect)
   if (gesture) return gesture
   if (effect.tween) return prepareTweenRenderer(effect)
@@ -125,6 +137,7 @@ export function bindRenderer(step: CompiledStep, host: Attachment, timeline: Tim
   const inputOnly = step.renderer === 'swipe' || step.renderer === 'hold'
   const problem = attachmentProblem(RENDERERS[step.renderer], inputOnly ? { ...host, styleFunction: false } : host)
   const problems = problem ? [problem] : []
+  if (step.renderer === 'flip' && timeline !== 'time') problems.push(`timeline:${timeline} has no native driver`)
   const style = problem ? step.style : bindStyle(step.style, host, timeline, problems)
   if (problems.length === 0) return { ...step, style, target: { kind: 'host' } }
   diagnostics.push(...problems.map((message) => `"${step.effect}": ${message}`))
