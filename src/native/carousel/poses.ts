@@ -1,7 +1,5 @@
 import type { ViewStyle } from 'react-native'
 import { fadeOpacity, slideOffsetPercent } from '../../shared/carousel/transition.js'
-// The native import rule's showcase glob also matches the host-free shared directory.
-// eslint-disable-next-line no-restricted-imports
 import { autoplayPlan } from '../../shared/showcase/slides.js'
 import { toMilliseconds } from '../../shared/js-params.js'
 
