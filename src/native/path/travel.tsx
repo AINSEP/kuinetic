@@ -57,7 +57,7 @@ function fittedPath(track: PathTrack, node: LayoutRectangle, parent: LayoutRecta
 }
 
 /** The absolute sibling measures the containing box without participating in its layout. */
-export function usePathTravel(compiled: CompiledDeclaration | undefined, onLayout: ViewProps['onLayout']) {
+export function usePathTravel(compiled: CompiledDeclaration | undefined, onLayout: ViewProps['onLayout'], measureParent: boolean) {
   const [node, setNode] = useState<LayoutRectangle>()
   const [parent, setParent] = useState<LayoutRectangle>()
   const cache = useRef(new Map<string, Geometry>())
@@ -86,7 +86,7 @@ export function usePathTravel(compiled: CompiledDeclaration | undefined, onLayou
     return { paths, warnings, guides }
   }, [tracks, node, parent])
 
-  const overlay = tracks.some((track) => track && (track.box || track.guide)) ? (
+  const overlay = measureParent || tracks.some((track) => track && (track.box || track.guide)) ? (
     <View style={StyleSheet.absoluteFill} onLayout={(event) => setParent(event.nativeEvent.layout)}
       pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
       {node && parent && routes.guides.length > 0 && (
@@ -99,8 +99,8 @@ export function usePathTravel(compiled: CompiledDeclaration | undefined, onLayou
     </View>
   ) : null
   return {
-    paths: routes.paths, warnings: routes.warnings, overlay,
-    onLayout: tracks.some(Boolean) ? ((event) => {
+    paths: routes.paths, warnings: routes.warnings, overlay, node, parent,
+    onLayout: measureParent || tracks.some(Boolean) ? ((event) => {
       setNode(event.nativeEvent.layout)
       onLayout?.(event)
     }) satisfies ViewProps['onLayout'] : onLayout,

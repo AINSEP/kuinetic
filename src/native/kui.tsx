@@ -2,7 +2,7 @@ import { forwardRef, useContext, useEffect, useMemo, useRef, useState } from 're
 import type { ComponentProps, ComponentRef, ForwardedRef, ForwardRefExoticComponent, ReactElement, ReactNode, RefAttributes, RefObject } from 'react'
 import { Pressable, View } from 'react-native'
 import type { FlatList, ScrollView, Text, ViewProps } from 'react-native'
-import Animated from 'react-native-reanimated'
+import Animated, { useSharedValue } from 'react-native-reanimated'
 import { GestureHandlerRootView } from 'react-native-gesture-handler'
 import { normalizeFx } from '../shared/fx.js'
 import type { Fx } from '../shared/fx.js'
@@ -16,6 +16,9 @@ import type { KuiDeclaration } from './context.js'
 import { useDevice } from './device.js'
 import { consoleReporter, diagnose } from './diagnostics.js'
 import type { Reporter } from './diagnostics.js'
+import { PanGesture } from './gesture/index.js'
+import { panRange, REST_PAN } from './gesture/pan.js'
+import type { PanState } from './gesture/pan.js'
 import { usePathTravel } from './path/travel.js'
 import { usePlayhead } from './playhead/index.js'
 import { bindRenderers } from './renderers.js'
@@ -169,14 +172,14 @@ function usePresence(present: boolean, onExited: (() => void) | undefined, playh
 const SCROLL_LAYOUT = { flexGrow: 1, flexShrink: 1 }
 
 type VisibilityOptions = Parameters<typeof useRowVisibility>[0]
-type HostLayout = { style?: StyleLike; onLayout?: ViewProps['onLayout']; scroll: boolean }
+type HostLayout = { style?: StyleLike; onLayout?: ViewProps['onLayout']; scroll: boolean; stable: boolean }
 
 function useHostLayout<Ref>(
-  ref: ForwardedRef<Ref>, { style, onLayout, scroll }: HostLayout, options: VisibilityOptions,
+  ref: ForwardedRef<Ref>, { style, onLayout, scroll, stable }: HostLayout, options: VisibilityOptions,
 ) {
   const inRow = useRowVisibility(options)
   const observation = inRow ? { ...options, spec: undefined, onVisibility: undefined } : options
-  const observed = Boolean(observation.spec ?? observation.onVisibility)
+  const observed = [observation.spec, observation.onVisibility, stable].some(Boolean)
   const layers = observed && typeof style !== 'function' ? visibilityStyles(style) : undefined
   const box = useRef<ViewRef>(null)
   // A Pressable style callback keeps its layout on the Pressable. It has no animated style renderer.
@@ -206,6 +209,17 @@ function pressableToggle(kind: HostKind, bound: ReturnType<typeof useBoundDeclar
   return kind === 'pressable' && Boolean(bound?.steps.some((step) => step.style.tween?.toggle))
 }
 
+function useEffectLayers(bound: ReturnType<typeof useBoundDeclaration>, onLayout: ViewProps['onLayout']) {
+  const options = bound?.steps.find((step) => step.renderer === 'pan')?.style.pan
+  const state = useSharedValue<PanState>(REST_PAN)
+  const travel = usePathTravel(bound, onLayout, options?.bounded === true)
+  const { node, parent } = travel
+  const range = useMemo(() => options?.bounded && node && parent ? panRange(node, parent, options.axis) : undefined,
+    [options, node, parent])
+  const pan = useMemo(() => options && { options, range, state }, [options, range, state])
+  return { travel, pan }
+}
+
 function host<Ref, Props extends KuiDeclarationProps>(
   name: string,
   kind: HostKind,
@@ -217,7 +231,9 @@ function host<Ref, Props extends KuiDeclarationProps>(
     const bound = useBoundDeclaration(declaration, kind, parts, authoredStyle)
     const { period, onscreen, onVisibility, finite } = useHostCadence(declaration, bound)
     const toggle = pressableToggle(kind, bound)
-    const spec = useMemo(() => activationOf(declaration, toggle), [declaration, toggle])
+    const { spec, threshold } = useMemo(() => ({
+      spec: activationOf(declaration, toggle), threshold: declaration?.parsed.threshold,
+    }), [declaration, toggle])
     const mountedPresent = useRef(present).current // absent at mount: nothing plays until it enters
     const { delay, children } = useCascade(declaration, (rest as { children?: ReactNode }).children)
     const own = usePlayhead(motion ? undefined : declaration, mountedPresent && startsOnMount(spec), delay)
@@ -225,20 +241,21 @@ function host<Ref, Props extends KuiDeclarationProps>(
     const director = useDirector(declaration, spec, playhead, toggle)
     const gone = usePresence(present, onExited, playhead, director)
     const active = present && !gone
-    const travel = usePathTravel(bound, onLayout)
+    const { travel, pan } = useEffectLayers(bound, onLayout)
     useWarnings(travel.warnings)
-    const layout = useHostLayout(ref, { style: authoredStyle, onLayout: travel.onLayout, scroll: kind === 'scroll' }, {
-      active, spec: observedActivation(spec), threshold: declaration?.parsed.threshold, edge: director.edge, playhead, onVisibility,
+    const layout = useHostLayout(ref, { style: authoredStyle, onLayout: travel.onLayout, scroll: kind === 'scroll', stable: pan !== undefined }, {
+      active, spec: observedActivation(spec), threshold, edge: director.edge, playhead, onVisibility,
     })
     useCadence({ active, period, onscreen, finite, playhead, director })
-    const style = useHostStyle(bound, layout.style, playhead, travel.paths)
+    const style = useHostStyle(bound, layout.style, playhead, { paths: travel.paths, pan })
     const props = { ...rest, ...layout.props, children, style } as Omit<Props, keyof KuiDeclarationProps>
     const node = render(props, layout.ref, director.edge)
+    const paint = pan ? <PanGesture {...pan} active={active} testID={(rest as ViewProps).testID}>{node}</PanGesture> : node
     const content = layout.box ? (
       <View ref={layout.box.ref} style={layout.box.style} onLayout={layout.box.onLayout} collapsable={false} pointerEvents="box-none">
-        {node}
+        {paint}
       </View>
-    ) : node
+    ) : paint
     return (
       <KuiDeclarationContext.Provider value={declaration?.parsed}>
         <KuiCompiledContext.Provider value={bound}>
@@ -301,7 +318,7 @@ const KuiPressable = host<ViewRef, KuiPressableProps>('Kui.Pressable', 'pressabl
 /** Wraps an app in `GestureHandlerRootView` and provides the native context. */
 function KuiProvider({ reporter, focused = true, style, ...rest }: Readonly<KuiProviderProps>) {
   useDevice() // keeps the OS subscription for the app's lifetime, so it is not torn down between screens
-  const value = useMemo(() => ({ reporter: reporter ?? consoleReporter, focused }), [reporter, focused])
+  const value = useMemo(() => ({ reporter: reporter ?? consoleReporter, focused, gestureRoot: true as const }), [reporter, focused])
   return (
     <KuiContext.Provider value={value}>
       <GestureHandlerRootView style={style ?? { flex: 1 }} {...rest} />

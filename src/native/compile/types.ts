@@ -1,4 +1,5 @@
 import type { EffectPhase, ReducedMotionPolicy } from '../../shared/types.js'
+import type { PanOptions } from '../gesture/pan.js'
 import type { PathTrack } from '../path/travel.js'
 
 /**
@@ -42,6 +43,7 @@ export interface StyleTrack {
   /** A `transformOrigin` the effect pins (`right-angle` rotation turns about the top-left corner). */
   origin?: string
   path?: PathTrack
+  pan?: PanOptions
   tween?: {
     groups: { ease: string; intervals: number }[]
     toggle: boolean
@@ -52,7 +54,7 @@ export interface StyleTrack {
 /** Where a step's motion lands. Keyed parts join `host` in a later commit. */
 export type CompiledTarget = { kind: 'host' }
 
-export type RendererName = 'style'
+export type RendererName = 'style' | 'pan'
 
 export type StepSupport = 'supported' | 'unsupported' | 'dropped'
 

@@ -3,6 +3,7 @@ import { normalizedProgress, sampleDeclaration, sampleStep } from '../../src/nat
 import { usePlayhead } from '../../src/native/playhead/index'
 import { styleAt } from '../../src/native/style'
 import { compileDeclaration } from '../../src/native/compile/index'
+import { movePan, panTransform, settlePan } from '../../src/native/gesture/pan'
 import { normalizeFx } from '../../src/shared/fx'
 import { playbackSpanMs, sampleElapsed } from '../../src/shared/timing/playback'
 
@@ -55,5 +56,14 @@ describe('worklet directives', () => {
     })
     act(() => tree.unmount())
     expect(typeof (mockFrame.cb as Worklet).__workletHash).toBe('number')
+  })
+
+  it('keeps the native pan math and all reachable shared functions on the UI thread', () => {
+    const all = reachable([movePan, panTransform, settlePan] as Worklet[])
+    expect([...all.keys()]).toEqual(expect.arrayContaining([
+      'applyAxis', 'clampTo', 'displayOffset', 'dominantAxis', 'movePan', 'nearestStop', 'panTransform',
+      'project', 'resist', 'rubberBand', 'settlePan',
+    ]))
+    for (const [name, fn] of all) expect([name, typeof fn.__workletHash]).toEqual([name, 'number'])
   })
 })

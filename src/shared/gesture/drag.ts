@@ -4,6 +4,8 @@
  * The web reads `getBoundingClientRect` and client sizes; a native host reads its own layout and
  * passes the same shape. Ranges are offsets of the dragged element's translation, so a resize
  * re-measures and the host re-aims the release from the new range.
+ *
+ * Native pan calls the functions marked 'worklet' on the UI thread. The directives are inert on web.
  */
 
 import { rubberBand } from './math.js'
@@ -17,11 +19,14 @@ export type DragRange = Record<DragAxis, [number, number]>
 
 export const unboundedRange = (): DragRange => ({ x: [-Infinity, Infinity], y: [-Infinity, Infinity] })
 
-export const clampTo = (value: number, range: readonly [number, number]): number =>
-  Math.max(range[0], Math.min(range[1], value))
+export function clampTo(value: number, range: readonly [number, number]): number {
+  'worklet'
+  return Math.max(range[0], Math.min(range[1], value))
+}
 
 /** The stop closest to `value`. A tie keeps the earlier-listed stop; no stops returns `value`. */
 export function nearestStop(stops: number[], value: number): number {
+  'worklet'
   return stops.reduce((best, stop) => {
     return Math.abs(stop - value) < Math.abs(best - value) ? stop : best
   }, stops[0] ?? value)
@@ -101,6 +106,7 @@ export interface ProjectOptions {
 
 /** What a raw offset displays as: held inside its limits with resistance, or wrapped. */
 export function project(value: number, options: ProjectOptions): number {
+  'worklet'
   if (options.limits) {
     const { range, reach, resistance } = options.limits
     const boundary = clampTo(value, range)

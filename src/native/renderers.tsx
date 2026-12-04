@@ -6,7 +6,9 @@ import type { ResolvedEffect } from './compile/resolve.js'
 import { styleTrackOf } from './compile/styles.js'
 import { bindTweenStyle, prepareTween } from './compile/tween.js'
 import type { CompiledDeclaration, RendererName, StyleTrack } from './compile/types.js'
+import { DRAGGABLE_DESCRIPTOR } from '../shared/gesture/descriptors.js'
 import { MOTION_PATH_DESCRIPTOR } from '../shared/path/motion-path.js'
+import { preparePan } from './gesture/pan.js'
 import { prepareTravel } from './path/travel.js'
 
 export type HostKind = 'view' | 'text' | 'pressable' | 'scroll'
@@ -24,12 +26,9 @@ interface Requirements {
   parts: readonly string[]
 }
 
-interface Renderer extends Requirements {
-  prepare(effect: ResolvedEffect): { track: StyleTrack; problems: string[] }
-}
-
-const RENDERERS: Readonly<Record<RendererName, Renderer>> = {
-  style: { hosts: ['view', 'text', 'pressable', 'scroll'], parts: [], prepare: styleTrackOf },
+const RENDERERS: Readonly<Record<RendererName, Requirements>> = {
+  style: { hosts: ['view', 'text', 'pressable', 'scroll'], parts: [] },
+  pan: { hosts: ['view', 'pressable'], parts: [] },
 }
 
 const EMPTY_STYLE: StyleTrack = { channels: [] }
@@ -59,16 +58,20 @@ function preparePathRenderer(effect: ResolvedEffect) {
   return { renderer: 'style' as const, style: { channels: [], path }, channels: [...MOTION_PATH_DESCRIPTOR.channels], problems: [] }
 }
 
-/** Route path travel, tween variants and shared style tracks into the style renderer. */
-export function prepareRenderer(effect: ResolvedEffect) {
-  const browserOnly = browserOnlyValues(effect)
-  if (browserOnly.length > 0) return refuse(browserOnly)
-  if (effect.primitive.id === MOTION_PATH_DESCRIPTOR.id) return preparePathRenderer(effect)
-  if (effect.tween) return prepareTweenRenderer(effect)
+function preparePanRenderer(effect: ResolvedEffect) {
+  if (effect.params.inertia === 'true' || effect.params.return !== 'false') {
+    return refuse([`"${effect.spec.name}": unsupported on native (no gesture release renderer)`])
+  }
+  const { pan, problems } = preparePan(effect.params)
+  return { renderer: 'pan' as const, style: { channels: [], pan }, channels: ['translate'],
+    problems: problems.map((message) => `"${effect.spec.name}": ${message}`) }
+}
+
+function prepareStyleRenderer(effect: ResolvedEffect) {
   if (!effect.keyframed && effect.primitive.id !== 'rotate-static') {
     return refuse([`"${effect.spec.name}": unsupported on native (no renderer)`])
   }
-  const { track, problems } = RENDERERS.style.prepare(effect)
+  const { track, problems } = styleTrackOf(effect)
   if (problems.length > 0) return refuse(problems)
   // A bare rotate-static is an intentional no-op. Every other style binding must paint.
   if (effect.keyframed && track.channels.length === 0) {
@@ -80,6 +83,16 @@ export function prepareRenderer(effect: ResolvedEffect) {
   return { renderer: 'style' as const, style: track, channels: [...channels], problems }
 }
 
+/** Route shared presets and tracks to a native renderer. */
+export function prepareRenderer(effect: ResolvedEffect) {
+  const browserOnly = browserOnlyValues(effect)
+  if (browserOnly.length > 0) return refuse(browserOnly)
+  if (effect.primitive.id === MOTION_PATH_DESCRIPTOR.id) return preparePathRenderer(effect)
+  if (effect.primitive.id === DRAGGABLE_DESCRIPTOR.id) return preparePanRenderer(effect)
+  if (effect.tween) return prepareTweenRenderer(effect)
+  return prepareStyleRenderer(effect)
+}
+
 /**
  * Bind only the attached host's copy. A controller's elapsed time and step indices stay shared
  * across its attachments, even when one host cannot paint a step.
@@ -87,10 +100,8 @@ export function prepareRenderer(effect: ResolvedEffect) {
 export function bindRenderers(compiled: CompiledDeclaration, host: Attachment) {
   const diagnostics: string[] = []
   const steps = compiled.steps.map((step) => {
-    if (step.renderer === null) {
-      diagnostics.push(...step.bindingProblems)
-      return step
-    }
+    diagnostics.push(...step.bindingProblems)
+    if (step.renderer === null) return step
     const problem = attachmentProblem(RENDERERS[step.renderer], host)
     const problems = problem ? [problem] : []
     let style = step.style

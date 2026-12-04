@@ -9,6 +9,7 @@ import type { ScrollViewport } from './visibility.js'
 /** App-wide native context. OS reduced motion and app state live in `device.ts`. */
 export interface KuiContextValue {
   readonly reporter: Reporter
+  readonly gestureRoot?: true
   /** Whether the screen the app is showing is focused; `false` pauses motion like a background app. */
   readonly focused: boolean
 }

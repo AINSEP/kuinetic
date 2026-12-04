@@ -2,6 +2,7 @@ import { useCallback, useContext, useLayoutEffect, useMemo, useRef } from 'react
 import type { Ref, RefObject } from 'react'
 import { Dimensions, StyleSheet } from 'react-native'
 import type { LayoutRectangle, StyleProp, ViewStyle } from 'react-native'
+import type { NativeGesture } from 'react-native-gesture-handler'
 import { isOneShot, toThresholdRatio } from '../shared/activation.js'
 import type { ActivationSpec } from '../shared/activation.js'
 import type { Director } from './activation.js'
@@ -12,6 +13,8 @@ export type Measurable = { measureInWindow(callback: (x: number, y: number, widt
 export interface ScrollViewport {
   node: RefObject<Measurable | null>
   parent: ScrollViewport | null
+  horizontal?: boolean
+  gesture?: NativeGesture
 }
 
 /** Keep the measured node current and forward each native ref attachment. */

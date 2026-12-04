@@ -46,10 +46,11 @@ at its top and the owner amendments at its bottom win over the plan body.
 | B06 | Bounded arc-length tables and private SVG geometry dependency | (pending) | GitHub CI pending |
 | B07 | Path travel, fitted SVG guide and Path example | (pending) | GitHub CI pending |
 | B06-fix | Align arc-length interpolation with cumulative distances and accept omitted empty Worklets closures | (pending) | GitHub CI pending |
+| B08-rework | UI-thread pan, bounds, axis locking, wrapping, detents and Gestures example with shared worklet directives | (pending) | GitHub CI pending |
 
 ## Next
 
-- B08 (plan commit 16) is next after B06-fix clears CI. It adds pan, bounds and detents.
+- B09 (plan commit 17) is next after B08-rework clears CI. It adds release physics, swipe and long press.
 - Next independent review: after B09 (covering plan rows 10–17).
 - Cascade notes (commit 10): group = direct Kui/Kui.Text/Kui.Pressable children with a
   declaration and no `motion`, ranked in render order (src/native/cascade.tsx); nested groups
@@ -77,6 +78,9 @@ at its top and the owner amendments at its bottom win over the plan body.
 
 ## Device verification pending
 
+- B08-rework: On iOS and Android, verify UI-thread pan with RNGH/Fabric gesture attachment,
+  translated hit targets and hit slop. In Gestures, check horizontal drag versus vertical scroll,
+  native scroll cancellation, pickup after a canceled drag, and bounds updates during parent resize.
 - B06-fix: In the Path example on iOS and Android, seek and reverse a closed route to verify
   UI-thread position and tangent through the return leg.
 - B07: Verify SVG guide alignment after layout and resize, anchor pivots, and path transform

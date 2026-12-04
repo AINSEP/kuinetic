@@ -2,10 +2,14 @@ import { useMemo } from 'react'
 import { I18nManager, StyleSheet } from 'react-native'
 import type { StyleProp, ViewStyle } from 'react-native'
 import { interpolateColor, useAnimatedStyle } from 'react-native-reanimated'
+import type { SharedValue } from 'react-native-reanimated'
+import type { DragRange } from '../shared/gesture/drag.js'
 import type { CompiledDeclaration } from './compile/index.js'
 import { REST } from './compile/styles.js'
 import type { StyleChannel, StyleChannelTrack, StyleTrack } from './compile/types.js'
 import { useDevice } from './device.js'
+import { panTransform } from './gesture/pan.js'
+import type { PanOptions, PanState } from './gesture/pan.js'
 import { pathTransform } from './path/travel.js'
 import type { PaintedPath } from './path/travel.js'
 import type { StepSample } from './playhead/sample.js'
@@ -212,11 +216,22 @@ export function styleAt(input: StyleInput, samples: StepSample[], settled: boole
   return paintOf(values, transform, origin)
 }
 
+interface DragStyle {
+  options: PanOptions
+  range: DragRange | undefined
+  state: SharedValue<PanState>
+}
+
+interface EffectLayers {
+  paths: StyleInput['paths']
+  pan: DragStyle | undefined
+}
+
 /** The animated style for a host: `style` is the author's, `samples` and `state` the playhead's shared values. */
 export function useKuiStyle(
   compiled: CompiledDeclaration | undefined, style: StyleProp<object>,
   playhead: { samples: { value: StepSample[] }; state: { value: string }; progress: { value: number | undefined } },
-  paths: StyleInput['paths'],
+  { paths, pan }: EffectLayers,
 ) {
   const steps = useMemo(() => styleSet(compiled), [compiled])
   const base = baseOf(style)
@@ -227,7 +242,12 @@ export function useKuiStyle(
   const reduced = policy === 'crossfade' || policy === 'disable' ? policy : undefined
   const input = useMemo(() => ({ reduced, steps, base: JSON.parse(key) as StyleBase, dir, paths }), [reduced, steps, key, dir, paths])
   const { samples, state, progress } = playhead // explicit deps below switch off Reanimated's closure deps, so the shared values are listed
-  return useAnimatedStyle(() => styleAt(input, samples.value, state.value === 'finished', progress.value), [input, samples, state, progress])
+  return useAnimatedStyle(() => {
+    const painted = styleAt(input, samples.value, state.value === 'finished', progress.value)
+    if (!pan) return painted
+    const offset = panTransform(pan.state.value, pan.options, pan.range)
+    return { ...painted, transform: [...offset, ...((painted.transform as object[] | undefined) ?? [])] }
+  }, [input, samples, state, progress, pan])
 }
 
 /** A host's `style` prop: an object, an array, or (on a `Pressable`) a function of its state. */
@@ -238,10 +258,10 @@ export type StyleLike = StyleProp<object> | ((state: never) => object)
  */
 export function useHostStyle(
   compiled: CompiledDeclaration | undefined, authored: StyleLike,
-  playhead: Parameters<typeof useKuiStyle>[2], paths: StyleInput['paths'],
+  playhead: Parameters<typeof useKuiStyle>[2], layers: EffectLayers,
 ): unknown {
   const isFunction = typeof authored === 'function'
-  const animated = useKuiStyle(compiled, isFunction ? undefined : authored, playhead, paths)
+  const animated = useKuiStyle(compiled, isFunction ? undefined : authored, playhead, layers)
   const merged = isFunction ? authored : [authored, animated]
   return merged
 }

@@ -5,6 +5,8 @@
  * decided from those numbers lives here: release velocity, swipe direction, axis locking, rubber
  * band resistance, and where a release is sent. No clock, timer or event is read, so the same
  * decisions run on any host and are assertable with plain arrays.
+ *
+ * Native pan calls the functions marked 'worklet' on the UI thread. The directives are inert on web.
  */
 
 export interface Sample {
@@ -68,6 +70,7 @@ export function swipeDirection(vector: GestureVector, minVelocity: number): Dire
 
 /** Zero out the axis a gesture is locked away from. */
 export function applyAxis(vector: GestureVector, axis: Axis): GestureVector {
+  'worklet'
   if (axis === 'x') return { ...vector, dy: 0, vy: 0 }
   if (axis === 'y') return { ...vector, dx: 0, vx: 0 }
   return vector
@@ -75,6 +78,7 @@ export function applyAxis(vector: GestureVector, axis: Axis): GestureVector {
 
 /** The axis a dominant lock freezes on: the stronger displacement, with a tie choosing `x`. */
 export function dominantAxis(vector: Pick<GestureVector, 'dx' | 'dy'>): 'x' | 'y' {
+  'worklet'
   return Math.abs(vector.dx) >= Math.abs(vector.dy) ? 'x' : 'y'
 }
 
@@ -104,6 +108,7 @@ export function endVector(vector: GestureVector, cancelled: boolean, cancelVeloc
  * @overallScore 100
  */
 export function rubberBand(offset: number, limit: number, tension = 0.55): number {
+  'worklet'
   if (limit <= 0) return 0
   const sign = Math.sign(offset)
   const magnitude = Math.abs(offset)
@@ -112,6 +117,7 @@ export function rubberBand(offset: number, limit: number, tension = 0.55): numbe
 
 /** Past the bound, movement is damped rather than blocked; hard clamping reads as broken. */
 export function resist(delta: number, bounds: number, tension: number): number {
+  'worklet'
   return bounds > 0 ? rubberBand(delta, bounds, tension) : delta
 }
 
