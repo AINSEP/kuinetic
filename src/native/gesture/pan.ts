@@ -65,19 +65,15 @@ export interface PanState {
 
 export const REST_PAN: PanState = { offset: { x: 0, y: 0 }, axis: 'both' }
 
-export function movePan(state: PanState, vector: GestureVector, options: PanOptions, range: DragRange | undefined): PanState {
+export function movePan(state: PanState, vector: GestureVector, options: PanOptions): PanState {
   'worklet'
   if (!state.pickup) return state
   const lock = options.dominant && state.axis === 'both'
   if (lock && Math.hypot(vector.dx, vector.dy) === 0) return state
   const axis = lock ? dominantAxis(vector) : state.axis
   const { dx, dy } = applyAxis(vector, axis)
-  const bounds = range ? 0 : options.bounds
   const { x, y } = state.pickup
-  return { ...state, axis, offset: {
-    x: axis === 'y' ? x : resist(x + dx, bounds, options.resistance),
-    y: axis === 'x' ? y : resist(y + dy, bounds, options.resistance),
-  } }
+  return { ...state, axis, offset: { x: x + dx, y: y + dy } }
 }
 
 export function settlePan(state: PanState, stops: number[], range?: DragRange): PanState {
@@ -91,7 +87,8 @@ export function settlePan(state: PanState, stops: number[], range?: DragRange): 
 function displayOffset(value: number, key: DragAxis, options: PanOptions, range: DragRange | undefined) {
   'worklet'
   const limits = range && { range: range[key], reach: options.bounds || 80, resistance: options.resistance }
-  return project(value, { period: options.periods[key], limits })
+  const offset = range ? value : resist(value, options.bounds, options.resistance)
+  return project(offset, { period: options.periods[key], limits })
 }
 
 export function panTransform(state: PanState, options: PanOptions, range: DragRange | undefined) {

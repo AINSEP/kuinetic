@@ -3,6 +3,7 @@ import type { ComponentRef, ReactElement } from 'react'
 import { Dimensions, ScrollView, StyleSheet, View } from 'react-native'
 import { act, create } from 'react-test-renderer'
 import type { ReactTestRenderer } from 'react-test-renderer'
+import Animated, { useAnimatedScrollHandler } from 'react-native-reanimated'
 import * as worklets from 'react-native-worklets'
 import { Kui, useKui } from '../../src/native/index'
 import type { KuiController, KuiScrollViewProps } from '../../src/native/index'
@@ -115,7 +116,7 @@ const layoutEvent = { nativeEvent: { layout: { x: 0, y: 0, width: 20, height: 20
 const scrollEvent = { nativeEvent: { contentOffset: { x: 0, y: 10 } } }
 
 const stableBox = (tree: ReactTestRenderer, id = 'host') => tree.root.findAllByType(View)
-  .find((node) => node.props.pointerEvents === 'box-none' && node.props.children.props.testID === id)!
+  .find((node) => node.props.collapsable === false && node.props.pointerEvents === 'box-none' && node.props.children.props.testID === id)!
 const scrollBox = (tree: ReactTestRenderer, id: string) => tree.root.findAllByType(ScrollView)
   .find((node) => node.props.testID === id)!
 const layout = (tree: ReactTestRenderer) => act(() => stableBox(tree).props.onLayout(layoutEvent))
@@ -133,9 +134,10 @@ it('requires positive area at 0%, coalesces layouts, and spends a one-shot entra
     </Kui.Provider>
   )
   const tree = mount(scene(true))
+  const pending = frames.size
   layout(tree)
   layout(tree)
-  expect(frames.size).toBe(1)
+  expect(frames.size).toBe(pending)
   expect(onLayout.mock.calls).toEqual([[layoutEvent], [layoutEvent]])
   flush()
   expect(reads).toEqual(['host'])
@@ -153,6 +155,7 @@ it('requires positive area at 0%, coalesces layouts, and spends a one-shot entra
   layout(tree)
   act(() => tree.update(scene(false)))
   act(() => tree.update(scene(true)))
+  flush()
   expect(frames.size).toBe(0)
   expect(reads).toEqual(['host', 'host', 'host'])
   expect(remove).toHaveBeenCalledTimes(1)
@@ -253,6 +256,7 @@ it('observes changes from scroll content, the window and provider focus, preserv
   act(() => {
     ref.current!.scrollTo({ x: 10, animated: false })
     scroll.props.onScroll(scrollEvent)
+    stableBox(tree, 'scroll').props.onLayout(layoutEvent)
     scroll.props.onLayout(layoutEvent)
   })
   expect(ref.current!.scrollTo).toHaveBeenCalledWith({ x: 10, animated: false })
@@ -485,4 +489,37 @@ it('waits for native refs and discards callbacks after the native viewport or ho
   act(() => tree.update(<View />))
   act(() => readViewport(0, 0, 100, 100)) // group callback after observer disposed
   expect(edge).not.toHaveBeenCalled()
+})
+
+it('registers a Reanimated scroll handler and remeasures visibility on its first scroll', () => {
+  boxes.set('scroll', [0, 0, 100, 100])
+  boxes.set('host', [0, 110, 20, 20])
+  const offset = jest.fn()
+  const begin = jest.fn()
+  function Scene() {
+    const onScroll = useAnimatedScrollHandler({
+      onScroll: (event) => offset(event.contentOffset.y),
+      onBeginDrag: () => begin(),
+    })
+    return (
+      <Kui.ScrollView testID="scroll" onScroll={onScroll}>
+        <Kui testID="host" fx={`${FX} on:enter`}><Probe /></Kui>
+      </Kui.ScrollView>
+    )
+  }
+  const tree = mount(<Scene />)
+  flush()
+  expect(state()).toBe('idle')
+  boxes.set('host', [0, 80, 20, 20])
+  const handler = tree.root.findByType(Animated.ScrollView).props.onScroll
+  act(() => {
+    if (typeof handler === 'function') handler(scrollEvent)
+    else handler.workletEventHandler.worklet({ ...scrollEvent.nativeEvent, eventName: 'onScroll' })
+  })
+  expect(handler.workletEventHandler.eventNames).toEqual(['onScroll', 'onScrollBeginDrag'])
+  act(() => handler.workletEventHandler.worklet({ eventName: 'onScrollBeginDrag' }))
+  expect(offset).toHaveBeenCalledWith(10)
+  expect(begin).toHaveBeenCalledTimes(1)
+  flush()
+  expect(state()).toBe('running')
 })

@@ -59,7 +59,8 @@ function mount(fx: string, props: KuiProps = {}) {
     seek: (progress: number) => act(() => controller.seek(progress)),
     reverse: () => act(() => controller.reverse()),
     play: () => act(() => controller.play()),
-    layout: (box = BOX) => triggerLayout(mover(), box),
+    layout: (box = BOX) => triggerLayout(tree.root.findAllByType(View).find((view) =>
+      view.props.collapsable === false && view.props.children?.props.testID === 'mover')!, box),
   }
 }
 
@@ -206,6 +207,14 @@ it.each([
   if (fx.includes('guide:true')) view.layout()
   expect(view.reporter.warn).toHaveBeenCalledTimes(1)
   expect(view.reporter.warn).toHaveBeenCalledWith(expect.stringMatching(warning))
-  expect(getAnimatedStyle(view.mover())).toEqual({})
+  expect(getAnimatedStyle(view.mover())).toEqual({ flexGrow: 1, flexShrink: 1 })
   expect(view.tree.root.findAllByType(Path)).toHaveLength(0)
+})
+
+it('diagnoses a scroll-driven motion path and leaves its host at the authored pose', () => {
+  const view = mount(`${LINE} timeline:scroll`, { onLayout: jest.fn() })
+  view.layout()
+  view.seek(0.5)
+  expect(view.reporter.warn).toHaveBeenCalledWith('"motion-path": timeline:scroll has no native driver')
+  expect(getAnimatedStyle(view.mover()).transform).toBeUndefined()
 })

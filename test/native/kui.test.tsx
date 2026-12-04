@@ -1,6 +1,6 @@
-import { createRef, useContext } from 'react'
-import type { ReactElement } from 'react'
-import { Text, View } from 'react-native'
+import { createRef, useContext, useLayoutEffect } from 'react'
+import type { ComponentRef, ReactElement } from 'react'
+import { StyleSheet, Text, TextInput, unstable_TextAncestorContext, View } from 'react-native'
 import { act, create } from 'react-test-renderer'
 import type { ReactTestRenderer } from 'react-test-renderer'
 import { GestureHandlerRootView } from 'react-native-gesture-handler'
@@ -188,8 +188,9 @@ describe('Kui hosts', () => {
 
   it('keeps renderer parts off the native host props', () => {
     const tree = render(<Kui testID="box" parts={{ overlay: <Text>Overlay</Text> }} />)
-    expect(tree.root.findByType(View).props).not.toHaveProperty('parts')
-    expect(tree.root.findByType(View).props.testID).toBe('box')
+    const paint = tree.root.findAllByType(View).find((node) => node.props.testID === 'box')
+    expect(paint?.props.testID).toBe('box')
+    expect(paint!.props).not.toHaveProperty('parts')
   })
 
   it('Provider renders GestureHandlerRootView, flex 1 unless overridden, and provides the reporter', () => {
@@ -246,4 +247,56 @@ describe('Kui compile wiring', () => {
     render(<Kui><Probe /></Kui>)
     expect(seen).toBeUndefined()
   })
+})
+
+it.each([
+  ['fade-up on:enter', Kui.Provider],
+  ['fade-up, drag-x', Kui.Provider],
+  ['fade-up, drag-x', GestureHandlerRootView],
+] as const)('keeps the host and an uncontrolled input mounted when changing to %s', (fx, Root) => {
+  const mounted = jest.fn()
+  const unmounted = jest.fn()
+  const host = createRef<ComponentRef<typeof View>>()
+  const input = createRef<ComponentRef<typeof TextInput>>()
+  function Editor() {
+    useLayoutEffect(() => {
+      mounted()
+      return () => { unmounted() }
+    }, [])
+    return <TextInput ref={input} defaultValue="draft" />
+  }
+  const scene = (declaration: string) => (
+    <Root><Kui ref={host} fx={declaration} style={{ width: 120 }} testID="editor"><Editor /></Kui></Root>
+  )
+  const tree = render(scene('fade-up'))
+  try {
+    const paint = host.current
+    const editor = input.current
+    expect(editor).not.toBeNull()
+    const stable = () => tree.root.findAllByType(View).find((view) =>
+      view.props.collapsable === false && view.props.children?.props?.testID === 'editor')
+    act(() => editor!.focus())
+    const before = stable()
+    const beforeStyle = StyleSheet.flatten(before?.props.style)
+    act(() => tree.update(scene(fx)))
+    expect([mounted.mock.calls.length, unmounted.mock.calls.length]).toEqual([1, 0])
+    expect(host.current).toBe(paint)
+    expect(input.current).toBe(editor)
+    expect(stable()?.instance).toBe(before?.instance)
+    expect(beforeStyle).toMatchObject({ width: 120 })
+    expect(StyleSheet.flatten(stable()?.props.style)).toMatchObject({ width: 120 })
+  } finally {
+    act(() => tree.unmount())
+  }
+})
+
+it('keeps nested Kui.Text inline under a native text ancestor', () => {
+  const tree = render(
+    <unstable_TextAncestorContext.Provider value={true}>
+      <Text>Before <Kui.Text fx="fade-up" testID="inline">inline</Kui.Text> after</Text>
+    </unstable_TextAncestorContext.Provider>,
+  )
+  expect(tree.root.findAllByType(View)).toHaveLength(0)
+  expect(tree.root.findAllByType(Text).find((node) => node.props.testID === 'inline')?.props.children).toBe('inline')
+  act(() => tree.unmount())
 })

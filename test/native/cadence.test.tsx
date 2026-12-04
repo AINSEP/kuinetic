@@ -1,6 +1,6 @@
 import { useContext } from 'react'
 import type { ReactElement } from 'react'
-import { AccessibilityInfo, AppState, Dimensions, FlatList, View } from 'react-native'
+import { AccessibilityInfo, AppState, Dimensions, FlatList, ScrollView, View } from 'react-native'
 import type { EmitterSubscription, FlatListProps } from 'react-native'
 import { act, create } from 'react-test-renderer'
 import type { ReactTestRenderer } from 'react-test-renderer'
@@ -264,6 +264,9 @@ it.each([['manual', 'idle'], ['enter', 'running']])('arms an on:%s row from nati
       <Kui fx={`fade-up 400ms on:${trigger} every:2s`}><Probe /></Kui>
     )} />,
   )
+  const scroll = (ScrollView as unknown as { prototype: Measurable }).prototype
+  jest.spyOn(scroll, 'measureInWindow').mockImplementation((read) => read(0, 0, 100, 100))
+  measure()
   const deliver = (tree.root.findByType(FlatList).props as FlatListProps<string>).onViewableItemsChanged!
   wait(10000)
   expect(pose()).toEqual(['idle', 0])

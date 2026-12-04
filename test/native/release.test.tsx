@@ -296,3 +296,38 @@ it('diagnoses edge return without a parent limit and gesture input on an unsuppo
     '"snap-back": return:edge needs limits:parent', '"swipe": no renderer for the "text" host', '"long-press": no renderer for the "text" host',
   ])
 })
+
+it('disables a Pressable hold and invalidates an activation queued before disabling', () => {
+  const onLongPress = jest.fn()
+  const button = (disabled: boolean) => (
+    <Kui.Pressable disabled={disabled} testID="handle" fx="long-press" inputs={{ onLongPress }} />
+  )
+  const view = mount(button(true))
+  const hold = () => getByGestureTestId('handle') as LongPressGesture
+  act(() => hold().config.onActivate!({} as Parameters<NonNullable<LongPressGesture['config']['onActivate']>>[0]))
+  flush()
+  expect(onLongPress).not.toHaveBeenCalled()
+  expect(hold().config.enabled).toBe(false)
+
+  view.update(button(false))
+  expect(hold().config.enabled).toBe(true)
+  const recognizer = createGestureController(hold())
+  act(() => { recognizer.begin(); recognizer.activate(); recognizer.end() })
+  expect(mockMessages).toHaveLength(1)
+  view.update(button(true))
+  view.update(button(false))
+  flush()
+  expect(onLongPress).not.toHaveBeenCalled()
+})
+
+it('diagnoses drag-x with swipe-y when the horizontal recognizer cannot activate on a vertical flick', () => {
+  const onSwipe = jest.fn()
+  const view = mount(handle({ fx: 'drag-x, swipe-y', inputs: { onSwipe } }))
+  const gesture = getByGestureTestId('handle') as PanGesture
+  expect(gesture.config).toMatchObject({ activeOffsetXStart: -4, activeOffsetXEnd: 4 })
+  const pan = createGestureController(gesture)
+  act(() => { pan.begin(); pan.fail({ translationX: 0, translationY: 50, velocityY: 900 }) })
+  flush()
+  expect(onSwipe).not.toHaveBeenCalled()
+  expect(view.reporter.warn).toHaveBeenCalledWith('"swipe-y": swipe axis "y" is incompatible with drag axis "x"')
+})

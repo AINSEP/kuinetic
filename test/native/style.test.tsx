@@ -60,10 +60,14 @@ function mount(props: KuiProps): ReactTestRenderer {
   trees.push(tree)
   return tree
 }
-const host = (tree: ReactTestRenderer) => tree.root.findByType(View)
+const host = (tree: ReactTestRenderer) => tree.root.findAllByType(View).find((node) => node.props.testID === 'host')!
 
 const getAnimatedStyle = (reanimated as unknown as { getAnimatedStyle(component: object): Record<string, unknown> }).getAnimatedStyle
-const style = (tree: ReactTestRenderer) => getAnimatedStyle(host(tree))
+function style(tree: ReactTestRenderer) {
+  const { flexGrow, flexShrink, ...paint } = getAnimatedStyle(host(tree))
+  expect({ flexGrow, flexShrink }).toEqual({ flexGrow: 1, flexShrink: 1 })
+  return paint
+}
 const at = (props: KuiProps, ms: number) => {
   const tree = mount(props)
   advance(0)

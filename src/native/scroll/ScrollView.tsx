@@ -1,8 +1,9 @@
-import { forwardRef, useContext, useMemo } from 'react'
+import { forwardRef, useCallback, useContext, useMemo } from 'react'
 import type { ComponentProps, ComponentRef } from 'react'
 import type { ScrollView } from 'react-native'
 import { InterceptingGestureDetector, useNativeGesture } from 'react-native-gesture-handler'
-import Animated from 'react-native-reanimated'
+import Animated, { useAnimatedScrollHandler, useComposedEventHandler } from 'react-native-reanimated'
+import { scheduleOnRN } from 'react-native-worklets'
 import { KuiContext, KuiScrollContext } from '../context.js'
 import { invalidateViewport, useMeasureRef } from '../visibility.js'
 
@@ -18,6 +19,14 @@ export const MeasuredScrollView = forwardRef<ScrollRef, ComponentProps<typeof Sc
   const native = useNativeGesture(config)
   const gesture = gestureRoot && native
   const viewport = useMemo(() => ({ node, parent, horizontal, gesture }), [node, parent, horizontal, gesture])
+  const invalidate = useCallback(() => invalidateViewport(viewport), [viewport])
+  // Reanimated exposes the processed handler as a function type, but registers an object.
+  const animated = onScroll && typeof onScroll !== 'function' ? onScroll : null
+  const measureScroll = useAnimatedScrollHandler(() => {
+    'worklet'
+    scheduleOnRN(invalidate)
+  })
+  const composed = useComposedEventHandler([measureScroll, animated])
   const scroll = (
     <Animated.ScrollView
       {...rest}
@@ -25,15 +34,15 @@ export const MeasuredScrollView = forwardRef<ScrollRef, ComponentProps<typeof Sc
       horizontal={horizontal}
       scrollEventThrottle={scrollEventThrottle}
       onLayout={(event) => {
-        invalidateViewport(viewport)
+        invalidate()
         onLayout?.(event)
       }}
-      onScroll={(event) => {
-        invalidateViewport(viewport)
+      onScroll={animated ? composed : (event) => {
+        invalidate()
         onScroll?.(event)
       }}
       onContentSizeChange={(width, height) => {
-        invalidateViewport(viewport)
+        invalidate()
         onContentSizeChange?.(width, height)
       }}
     >

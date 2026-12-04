@@ -1,12 +1,13 @@
 import { createRef, useContext, useLayoutEffect } from 'react'
 import type { ReactElement } from 'react'
-import { FlatList, View } from 'react-native'
+import { Dimensions, FlatList, ScrollView, View } from 'react-native'
 import type { ListRenderItemInfo } from 'react-native'
 import { act, create } from 'react-test-renderer'
 import type { ReactTestRenderer } from 'react-test-renderer'
 import * as worklets from 'react-native-worklets'
 import { Kui, useKui } from '../../src/native/index'
 import type { KuiController, KuiFlatListProps } from '../../src/native/index'
+import type { Measurable } from '../../src/native/visibility'
 import { KuiPlayheadContext } from '../../src/native/context'
 
 interface Frame {
@@ -40,9 +41,36 @@ const FX = 'fade-up 400ms ease:linear on:enter'
 const PAIR = 'fade-up 400ms ease:linear on:enter/leave'
 const trees: ReactTestRenderer[] = []
 const rows = new Map<string, KuiController>()
+type ScrollMock = Measurable & { props: { testID?: string } }
+const scroll = (ScrollView as unknown as { prototype: ScrollMock }).prototype
+const measures = new Map<number, (time: number) => void>()
+let measureId = 0
+let listTop = 0
+
+function measureWindow() {
+  act(() => {
+    const reads = [...measures.values()]
+    measures.clear()
+    reads.forEach((read) => read(0))
+  })
+}
 
 beforeEach(() => {
   mockFrames.clear()
+  listTop = 0
+  jest.spyOn(Dimensions, 'get').mockReturnValue({ width: 100, height: 100, scale: 1, fontScale: 1 })
+  jest.spyOn(scroll, 'measureInWindow').mockImplementation(function (this: ScrollMock, read) {
+    if (this.props.testID === 'inner') read(0, 150, 100, 30)
+    else {
+      const list = this.props.testID !== 'outer'
+      read(0, list ? listTop : 0, 100, list ? 30 : 100)
+    }
+  })
+  jest.spyOn(globalThis, 'requestAnimationFrame').mockImplementation((read) => {
+    measures.set(++measureId, read)
+    return measureId
+  })
+  jest.spyOn(globalThis, 'cancelAnimationFrame').mockImplementation((id) => { if (id != null) measures.delete(id) })
   rows.clear()
   jest.spyOn(worklets, 'scheduleOnUI').mockImplementation((fn: (...args: unknown[]) => void, ...args: unknown[]) => fn(...args))
   jest.spyOn(worklets, 'scheduleOnRN').mockImplementation((fn: (...args: unknown[]) => void, ...args: unknown[]) => fn(...args))
@@ -50,6 +78,7 @@ beforeEach(() => {
 
 afterEach(() => {
   act(() => trees.splice(0).forEach((tree) => tree.unmount()))
+  measures.clear()
   jest.restoreAllMocks()
 })
 
@@ -57,6 +86,7 @@ function mount(element: ReactElement) {
   let tree!: ReactTestRenderer
   act(() => { tree = create(element) })
   trees.push(tree)
+  measureWindow()
   return tree
 }
 
@@ -223,6 +253,7 @@ it('delivers the last native viewability on focus and reverses a pair once per e
   visible(tree, [A])
   expect(pose('a')).toEqual(['idle', 0])
   act(() => tree.update(scene(true)))
+  measureWindow()
   expect(pose('a')).toEqual(['running', 0])
   advance(200)
   visible(tree, [], [A])
@@ -330,7 +361,7 @@ it('handles a missing data source and accepts an element for the native item com
 
 it('lets a descendant of an inner Kui.ScrollView use geometry instead of row viewability', () => {
   const tree = mount(<Kui.FlatList data={[A]} keyExtractor={KEY} renderItem={() => (
-    <Kui.ScrollView horizontal>
+    <Kui.ScrollView testID="inner" horizontal>
       <Kui fx={FX} testID="nested"><Probe id="nested" /></Kui>
     </Kui.ScrollView>
   )} />)
@@ -408,4 +439,85 @@ it('records viewability for new keys even when it arrives during the native list
   expect(pose('b')).toEqual(['running', 0])
   expect(second).toHaveBeenCalledWith(event)
   expect(first).not.toHaveBeenCalled()
+})
+
+it('withholds row enter and cadence while a horizontal list is below a vertical viewport', () => {
+  jest.useFakeTimers({ doNotFake: ['requestAnimationFrame', 'cancelAnimationFrame'] })
+  try {
+    listTop = 150
+    const onLayout = jest.fn()
+    const tree = mount(
+      <Kui.ScrollView testID="outer">
+        <Kui.FlatList horizontal testID="list" onLayout={onLayout} data={[A]} keyExtractor={KEY} renderItem={() => (
+          <View>
+            <Kui fx={PAIR}><Probe id="enter" /></Kui>
+            <Kui fx="fade-up 400ms on:manual every:2s"><Probe id="cadence" /></Kui>
+          </View>
+        )} />
+      </Kui.ScrollView>,
+    )
+    const layout = { nativeEvent: { layout: { x: 0, y: 150, width: 100, height: 30 } } } as Parameters<NonNullable<Props['onLayout']>>[0]
+    const box = tree.root.findAllByType(View).find((view) =>
+      view.props.collapsable === false && view.props.children?.props.testID === 'list')!
+    act(() => {
+      box.props.onLayout(layout)
+      nativeProps(tree).onLayout!(layout)
+    })
+    expect(onLayout).toHaveBeenCalledWith(layout)
+    measureWindow()
+    visible(tree, [A])
+    act(() => jest.advanceTimersByTime(2100))
+    expect([pose('enter'), pose('cadence')]).toEqual([['idle', 0], ['idle', 0]])
+    const outer = tree.root.findAllByType(ScrollView).find(({ props }) => props.testID === 'outer')!
+    const scrollTo = (y: number) => {
+      listTop = y
+      act(() => outer.props.onScroll({ nativeEvent: { contentOffset: { x: 0, y } } }))
+    }
+    scrollTo(20)
+    measureWindow()
+    expect(pose('enter')).toEqual(['running', 0])
+    act(() => jest.advanceTimersByTime(2000))
+    expect(pose('cadence')).toEqual(['running', 0])
+    advance(200)
+    scrollTo(150)
+    measureWindow()
+    advance(50)
+    expect(pose('enter')).toEqual(['running', 150])
+  } finally {
+    act(() => trees.splice(0).forEach((tree) => tree.unmount()))
+    jest.useRealTimers()
+  }
+})
+
+it('waits for the list native ref before delivering cached viewability', () => {
+  jest.spyOn(FlatList.prototype, 'getNativeScrollRef').mockReturnValueOnce(null)
+  const tree = mount(<Kui.FlatList data={[A]} keyExtractor={KEY} renderItem={() => (
+    <Kui fx={FX}><Probe id="a" /></Kui>
+  )} />)
+  visible(tree, [A])
+  expect(pose('a')).toEqual(['idle', 0])
+  act(() => { nativeProps(tree).onLayout!({} as Parameters<NonNullable<Props['onLayout']>>[0]) })
+  measureWindow()
+  expect(pose('a')).toEqual(['running', 0])
+})
+
+it('waits for a fresh list measurement before emitting a leave on refocus', () => {
+  const scene = (focused: boolean) => (
+    <Kui.Provider focused={focused}>
+      <Kui.FlatList data={[A]} keyExtractor={KEY} renderItem={() => (
+        <Kui fx={PAIR}><Probe id="a" /></Kui>
+      )} />
+    </Kui.Provider>
+  )
+  const tree = mount(scene(true))
+  visible(tree, [A])
+  advance(200)
+  act(() => tree.update(scene(false)))
+  listTop = 150
+  act(() => tree.update(scene(true)))
+  advance(25)
+  expect(pose('a')).toEqual(['running', 225])
+  measureWindow()
+  advance(50)
+  expect(pose('a')).toEqual(['running', 175])
 })

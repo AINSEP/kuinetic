@@ -1,9 +1,11 @@
 import { forwardRef, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import type { ComponentProps, ComponentRef, ForwardedRef, ForwardRefExoticComponent, ReactElement, ReactNode, RefAttributes, RefObject } from 'react'
-import { Pressable, View } from 'react-native'
+import { Pressable, unstable_TextAncestorContext, View } from 'react-native'
 import type { FlatList, ScrollView, Text, ViewProps } from 'react-native'
 import Animated, { useSharedValue } from 'react-native-reanimated'
 import { GestureHandlerRootView } from 'react-native-gesture-handler'
+// RNGH uses this context for both its standalone root and the root mounted by Kui.Provider.
+import GestureHandlerRootViewContext from 'react-native-gesture-handler/src/GestureHandlerRootViewContext'
 import { normalizeFx } from '../shared/fx.js'
 import type { Fx } from '../shared/fx.js'
 import { KuiDelayContext, markHost, useCascade } from './cascade.js'
@@ -12,7 +14,7 @@ import type { CarouselProps } from './carousel/Carousel.js'
 import { cadencePeriod, useCadence } from './cadence.js'
 import { activationOf, observedActivation, startsOnMount, useDirector } from './activation.js'
 import type { Director, Edge } from './activation.js'
-import { compileDeclaration } from './compile/index.js'
+import { prepareDeclaration } from './compile/index.js'
 import { KuiCompiledContext, KuiContext, KuiDeclarationContext, KuiPlayheadContext } from './context.js'
 import type { KuiDeclaration } from './context.js'
 import { useDevice } from './device.js'
@@ -23,8 +25,7 @@ import { panRange, REST_PAN } from './gesture/pan.js'
 import type { PanState } from './gesture/pan.js'
 import type { KuiInputs } from './gesture/release.js'
 import { usePathTravel } from './path/travel.js'
-import { usePlayhead } from './playhead/index.js'
-import { bindRenderers } from './renderers.js'
+import { usePlayhead, usePlayheadBinding } from './playhead/index.js'
 import type { HostKind, KuiParts } from './renderers.js'
 import { ViewableFlatList, useRowVisibility } from './scroll/FlatList.js'
 import type { ViewableFlatListProps } from './scroll/FlatList.js'
@@ -93,7 +94,7 @@ function messagesFor(
 ): string[] {
   if (controlled) return shadowed ? ['`motion` is set: its declaration wins and `fx` / `data-kui` are ignored'] : []
   if (!declaration) return []
-  const messages = [...diagnose(declaration.parsed), ...declaration.compiled.diagnostics]
+  const messages = diagnose(declaration.parsed)
   return both ? ['both `fx` and `data-kui` are set: `data-kui` wins', ...messages] : messages
 }
 
@@ -104,7 +105,8 @@ function useCompiled(chosen: Fx | undefined): KuiDeclaration | undefined {
   if (key === undefined) cache.current = undefined
   else if (cache.current?.key !== key) {
     const parsed = normalizeFx(chosen!)
-    cache.current = { key, parsed, compiled: compileDeclaration(parsed) }
+    const prepared = prepareDeclaration(parsed)
+    cache.current = { key, parsed, prepared, compiled: prepared.bind() }
   }
   return cache.current
 }
@@ -137,12 +139,13 @@ function useDeclaration(
 }
 
 function useBoundDeclaration(declaration: KuiDeclaration | undefined, kind: HostKind, parts: KuiParts | undefined, authored: StyleLike) {
-  const bound = useMemo(() => declaration && bindRenderers(declaration.compiled, {
+  const prepared = useMemo(() => declaration && (declaration.prepared ?? prepareDeclaration(declaration.parsed)), [declaration])
+  const bound = useMemo(() => prepared?.bind({
     kind, parts, styleFunction: typeof authored === 'function',
     style: typeof authored !== 'function' ? authored : undefined,
-  }), [declaration, kind, parts, authored])
+  }), [prepared, kind, parts, authored])
   useWarnings(bound?.diagnostics)
-  return bound?.compiled
+  return bound
 }
 
 /** Retention for `present`: stays mounted while the exit plays, then `gone`; re-entry resumes forward. */
@@ -176,29 +179,33 @@ function usePresence(present: boolean, onExited: (() => void) | undefined, playh
 }
 
 const SCROLL_LAYOUT = { flexGrow: 1, flexShrink: 1 }
+const CONTENTS = { display: 'contents' } as const
 
 type VisibilityOptions = Parameters<typeof useRowVisibility>[0]
-type HostLayout = { style?: StyleLike; onLayout?: ViewProps['onLayout']; scroll: boolean; stable: boolean }
+type HostLayout = { style?: StyleLike; onLayout?: ViewProps['onLayout']; kind: HostKind }
 
 function useHostLayout<Ref>(
-  ref: ForwardedRef<Ref>, { style, onLayout, scroll, stable }: HostLayout, options: VisibilityOptions,
+  ref: ForwardedRef<Ref>, { style, onLayout, kind }: HostLayout, options: VisibilityOptions,
 ) {
   const inRow = useRowVisibility(options)
   const observation = inRow ? { ...options, spec: undefined, onVisibility: undefined } : options
-  const observed = [observation.spec, observation.onVisibility, stable].some(Boolean)
-  const layers = observed && typeof style !== 'function' ? visibilityStyles(style) : undefined
+  const inline = useContext(unstable_TextAncestorContext) && kind === 'text'
+  const observed = [observation.spec, observation.onVisibility].some(Boolean)
+  // Keep the outer box laid out even before observation, so Fabric never reparents the paint view.
+  const layers = inline || typeof style === 'function' ? undefined : visibilityStyles(style)
   const box = useRef<ViewRef>(null)
-  // A Pressable style callback keeps its layout on the Pressable. It has no animated style renderer.
-  const measurePaint = observed && !layers
   const paint = useMeasureRef(ref)
-  const measureNode = measurePaint ? paint.node as RefObject<Measurable | null> : box
+  // A Pressable style callback and inline text keep their layout on the paint view.
+  const measureNode = layers ? box : paint.node as RefObject<Measurable | null>
   const dirty = useVisibility(measureNode, observation)
-  if (layers) return {
-    box: { ref: box, style: scroll ? [SCROLL_LAYOUT, layers.outer] : layers.outer, onLayout: tap(dirty, onLayout) },
-    ref, style: layers.inner, props: { onLayout: undefined },
+  const notifyLayout = observed ? tap(dirty, onLayout) : onLayout
+  if (!layers) return {
+    inline, ref: paint.attach, style, props: { onLayout: notifyLayout, ...(observed && { collapsable: false }) },
   }
-  if (measurePaint) return { ref: paint.attach, style, props: { onLayout: tap(dirty, onLayout), collapsable: false } }
-  return { ref, style, props: { onLayout } }
+  return {
+    box: { ref: box, style: kind === 'scroll' ? [SCROLL_LAYOUT, layers.outer] : layers.outer, onLayout: notifyLayout },
+    inline, ref: paint.attach, style: layers.inner, props: { onLayout: undefined },
+  }
 }
 
 function useHostCadence(declaration: KuiDeclaration | undefined, bound: ReturnType<typeof useBoundDeclaration>) {
@@ -207,8 +214,8 @@ function useHostCadence(declaration: KuiDeclaration | undefined, bound: ReturnTy
   useWarnings(cadence.warnings)
   const canRender = bound && cadence.period > 0 && bound.steps.some((step) => step.support === 'supported')
   const period = canRender ? cadence.period : 0
-  const [onscreen, setOnscreen] = useState(false)
-  return { period, onscreen, onVisibility: period > 0 ? setOnscreen : undefined, finite: (bound?.spanMs ?? 0) > 0 }
+  const [onscreen, setOnscreen] = useState<boolean>()
+  return { period, onscreen: onscreen === true, onVisibility: period > 0 ? setOnscreen : undefined, finite: (bound?.spanMs ?? 0) > 0 }
 }
 
 function pressableToggle(kind: HostKind, bound: ReturnType<typeof useBoundDeclaration>): boolean {
@@ -225,8 +232,23 @@ function useEffectLayers(bound: ReturnType<typeof useBoundDeclaration>, onLayout
   const range = useMemo(() => options?.bounded && node && parent ? panRange(node, parent, options.axis) : undefined,
     [options, node, parent])
   const pan = useMemo(() => options && { options, range, state }, [options, range, state])
-  const gestures = [options, swipe, hold].some((value) => value !== undefined) ? { options, swipe, hold, range, state } : undefined
+  const gestures = { options, swipe, hold, range, state }
   return { travel, pan, gestures }
+}
+
+function useHostContent(
+  gestureHost: boolean, node: ReactElement, { box, inline }: Pick<ReturnType<typeof useHostLayout>, 'box' | 'inline'>,
+  gestures: Omit<Parameters<typeof HostGestures>[0], 'children'>,
+) {
+  const gestureRoot = useContext(GestureHandlerRootViewContext)
+  if (inline) return node
+  const hasGestures = [gestures.options, gestures.swipe, gestures.hold].some((value) => value !== undefined)
+  const paint = (gestureHost && gestureRoot) || hasGestures ? <HostGestures {...gestures}>{node}</HostGestures> : node
+  return (
+    <View {...box} style={box?.style ?? CONTENTS} collapsable={false} pointerEvents={box && 'box-none'}>
+      {paint}
+    </View>
+  )
 }
 
 function host<Ref, Props extends KuiDeclarationProps>(
@@ -235,11 +257,14 @@ function host<Ref, Props extends KuiDeclarationProps>(
   render: (props: Omit<Props, keyof KuiDeclarationProps>, ref: ForwardedRef<Ref>, edge: (edge: Edge) => void,
     runtime: { inputs: Props['inputs']; active: boolean }) => ReactElement,
 ) {
+  const gestureHost = kind === 'view' || kind === 'pressable'
   const fallback = kind === 'carousel' ? 'carousel' : undefined
   const mountPlayback = kind === 'carousel' ? () => false : startsOnMount
   const Component = forwardRef<Ref, Props>(({ fx, 'data-kui': dataKui, motion, parts, inputs, present = true, onExited, ...rest }, ref) => {
     const declaration = useDeclaration(fx, dataKui, motion, fallback)
-    const { style: authoredStyle, onLayout } = rest as { style?: StyleLike; onLayout?: ViewProps['onLayout'] }
+    const { style: authoredStyle, onLayout, disabled } = rest as {
+      style?: StyleLike; onLayout?: ViewProps['onLayout']; disabled?: boolean | null
+    }
     const bound = useBoundDeclaration(declaration, kind, parts, authoredStyle)
     const { period, onscreen, onVisibility, finite } = useHostCadence(declaration, bound)
     const toggle = pressableToggle(kind, bound)
@@ -248,28 +273,24 @@ function host<Ref, Props extends KuiDeclarationProps>(
     }), [declaration, toggle])
     const mountedPresent = useRef(present).current // absent at mount: nothing plays until it enters
     const { delay, children } = useCascade(declaration, (rest as { children?: ReactNode }).children)
-    const own = usePlayhead(motion ? undefined : declaration, mountedPresent && mountPlayback(spec), delay)
+    const own = usePlayhead(motion ? undefined : declaration, mountedPresent && mountPlayback(spec), delay, motion ? undefined : bound)
+    usePlayheadBinding(motion, bound)
     const playhead = motion ?? own
     const director = useDirector(declaration, spec, playhead, toggle)
     const gone = usePresence(present, onExited, playhead, director)
     const active = present && !gone
     const { travel, pan, gestures } = useEffectLayers(bound, onLayout)
     useWarnings(travel.warnings)
-    const layout = useHostLayout(ref, { style: authoredStyle, onLayout: travel.onLayout, scroll: kind === 'scroll', stable: pan !== undefined }, {
+    const layout = useHostLayout(ref, { style: authoredStyle, onLayout: travel.onLayout, kind }, {
       active, spec: observedActivation(spec), threshold, edge: director.edge, playhead, onVisibility,
     })
     useCadence({ active, period, onscreen, finite, playhead, director })
     const style = useHostStyle(bound, layout.style, playhead, { paths: travel.paths, pan })
     const props = { ...rest, ...layout.props, children, style } as Omit<Props, keyof KuiDeclarationProps>
     const node = render(props, layout.ref, director.edge, { inputs, active })
-    const paint = gestures ? (
-      <HostGestures {...gestures} active={active} inputs={inputs} testID={(rest as ViewProps).testID}>{node}</HostGestures>
-    ) : node
-    const content = layout.box ? (
-      <View ref={layout.box.ref} style={layout.box.style} onLayout={layout.box.onLayout} collapsable={false} pointerEvents="box-none">
-        {paint}
-      </View>
-    ) : paint
+    const content = useHostContent(gestureHost, node, layout, {
+      ...gestures, active: active && !disabled, inputs, testID: (rest as ViewProps).testID,
+    })
     return (
       <KuiDeclarationContext.Provider value={declaration?.parsed}>
         <KuiCompiledContext.Provider value={bound}>

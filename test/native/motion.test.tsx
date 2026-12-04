@@ -10,8 +10,9 @@ import type { CompiledDeclaration } from '../../src/native/compile/index'
 // This file checks what a host attaches, not timing: UI work runs at once and the frame loop is inert.
 jest.mock('react-native-reanimated', () => {
   const actual = jest.requireActual('react-native-reanimated')
+  const { useRef } = jest.requireActual('react')
   return Object.assign({ __esModule: true }, actual, {
-    useFrameCallback: () => ({ isActive: false, callbackId: 0, setActive: () => undefined }),
+    useFrameCallback: () => useRef({ isActive: false, callbackId: 0, setActive: () => undefined }).current,
   })
 })
 beforeEach(() => {

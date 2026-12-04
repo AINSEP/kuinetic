@@ -8,6 +8,7 @@ export type PlayheadState = 'idle' | 'running' | 'paused' | 'finished'
 
 /** JS-thread bookkeeping that outlives a render: the run counter, listeners, frame handle, reporter. */
 export interface Host {
+  plan: Plan
   /** Bumped by every play, restart and cancel, so a finish still in flight can tell it is stale. */
   runs: number
   listeners: Set<() => void>
@@ -29,7 +30,6 @@ export interface Host {
 
 /** What the controls act on: the UI-thread shared values and the JS-side host. */
 export interface Core {
-  plan: Plan
   host: Host
   frame: FrameCallback
   elapsed: SharedValue<number>
@@ -48,12 +48,13 @@ type Tuning = Pick<KuiController, 'rate' | 'seek' | 'onComplete'>
  * reversing) and complete at once. A loop rests where its finite steps end. A recycled row
  * uses the full finite span and settles silently.
  */
-export function settleRun({ plan, host, frame, elapsed, state, direction, runId }: Core, forward = false, notify = true): void {
+export function settleRun({ host, frame, elapsed, state, direction, runId }: Core, forward = false, notify = true): void {
   host.runs += 1
   const id = host.runs
   host.done = true
   host.live = false
-  const rest = notify ? plan.restMs : plan.spanMs ?? plan.restMs
+  const { restMs, spanMs } = host.plan
+  const rest = notify ? restMs : spanMs ?? restMs
   scheduleOnUI(() => {
     'worklet'
     runId.value = id
@@ -91,8 +92,7 @@ function rewinds({ host, frame, elapsed, state, direction }: Core, begin: () => 
 
 /** Each control mutates the shared values in a UI-thread worklet, so it never reads them from JS. */
 export function transport(core: Core): Transport {
-  const { plan, host, frame, elapsed, state, direction, runId } = core
-  const span = plan.spanMs
+  const { host, frame, elapsed, state, direction, runId } = core
   const begin = () => {
     host.runs += 1
     host.done = false
@@ -106,6 +106,7 @@ export function transport(core: Core): Transport {
     play() {
       host.paused = false
       if (host.reduce === 'settle') return settleRun(core)
+      const span = host.plan.spanMs
       const id = begin()
       // Subtracting the delay keeps elapsed at +0 when there is no lead-in.
       const lead = 0 - host.delayMs
@@ -148,8 +149,7 @@ export function transport(core: Core): Transport {
   }
 }
 
-export function tuning({ plan, host, elapsed, state, speed }: Core): Tuning {
-  const span = plan.spanMs
+export function tuning({ host, elapsed, state, speed }: Core): Tuning {
   return {
     rate(next) {
       if (!(next > 0 && next < Infinity)) {
@@ -159,6 +159,7 @@ export function tuning({ plan, host, elapsed, state, speed }: Core): Tuning {
       speed.value = next
     },
     seek(at) {
+      const span = host.plan.spanMs
       if (span === null || !Number.isFinite(at)) {
         if (__DEV__) host.reporter.warn('seek ignored: it needs a finite declaration (no repeat:infinite) and a finite progress')
         return

@@ -1,25 +1,41 @@
-import { useLayoutEffect } from 'react'
+import { useContext, useLayoutEffect } from 'react'
 import type { ReactElement } from 'react'
-import { View } from 'react-native'
+import { ScrollView, View } from 'react-native'
 import { act, create } from 'react-test-renderer'
 import type { ReactTestRenderer } from 'react-test-renderer'
 import * as worklets from 'react-native-worklets'
 import { Kui, useKui } from '../../src/native/index'
 import type { Fx, KuiController } from '../../src/native/index'
+import { KuiCompiledContext, KuiPlayheadContext } from '../../src/native/context'
+import type { CompiledDeclaration } from '../../src/native/compile/index'
 import { attachmentProblem } from '../../src/native/renderers'
 import { answerOs } from './os'
+
+interface Frame {
+  read(info: { timeSincePreviousFrame: number }): void
+  active: boolean
+  setActive(active: boolean): void
+}
+const mockFrames = new Set<Frame>()
 
 jest.mock('react-native-reanimated', () => {
   const actual = jest.requireActual('react-native-reanimated')
   const { useRef } = jest.requireActual('react')
   return Object.assign({ __esModule: true }, actual, {
-    useFrameCallback: () => useRef({ isActive: false, callbackId: 0, setActive: () => undefined }).current,
+    useFrameCallback: (read: Frame['read']) => {
+      const frame: Frame = useRef({ read, active: false, setActive(active: boolean) { this.active = active } }).current
+      frame.read = read
+      mockFrames.add(frame)
+      return frame
+    },
   })
 })
 
 const trees: ReactTestRenderer[] = []
 beforeEach(() => {
+  mockFrames.clear()
   jest.spyOn(worklets, 'scheduleOnUI').mockImplementation((fn: (...args: unknown[]) => void, ...args: unknown[]) => fn(...args))
+  jest.spyOn(worklets, 'scheduleOnRN').mockImplementation((fn: (...args: unknown[]) => void, ...args: unknown[]) => fn(...args))
 })
 afterEach(() => {
   act(() => trees.splice(0).forEach((tree) => tree.unmount()))
@@ -117,4 +133,50 @@ it('keeps the authored opacity when the only step cannot paint, even with reduce
   const host = tree.root.findAllByType(View).find((node) => node.props.testID === 'paint')!
   expect(host).toHaveAnimatedStyle({ opacity: 0.7 })
   expect(reporter.warn.mock.calls).toEqual([['"reveal": unsupported on native (no renderer)']])
+})
+
+it.each([false, true])('plays the 400 ms tween on a ScrollView after refusing drag-x (controlled: %s)', (controlled) => {
+  const reporter = { warn: jest.fn() }
+  let plan: CompiledDeclaration | undefined
+  let controller: KuiController
+  function Probe() {
+    plan = useContext(KuiCompiledContext)
+    controller = useContext(KuiPlayheadContext)!
+    return null
+  }
+  const fx = 'drag-x, tween x:60px 400ms linear'
+  function Scene() {
+    const motion = useKui(fx)
+    return (
+      <Kui.ScrollView testID="scroll" {...(controlled ? { motion } : { fx })}>
+        <Probe />
+      </Kui.ScrollView>
+    )
+  }
+  const tree = mount(<Kui.Provider reporter={reporter}><Scene /></Kui.Provider>)
+  act(() => controller.seek(0.5))
+  expect(plan!.steps.map(({ index, startMs, support }) => [index, startMs, support])).toEqual([
+    [0, 0, 'unsupported'], [1, 0, 'supported'],
+  ])
+  expect(plan).toMatchObject({ spanMs: 400, reducedMotion: 'shorten' })
+  expect(controller!.elapsed.value).toBe(200)
+  expect(tree.root.findByType(ScrollView)).toHaveAnimatedStyle({ transform: [{ translateX: 30 }] })
+  expect(reporter.warn.mock.calls).toEqual([['"drag-x": no renderer for the "scroll" host']])
+})
+
+it('seeks and completes a 200 ms fade while keeping the 650 ms hold threshold', () => {
+  const view = controlled('fade-up 200ms linear, long-press 650ms')
+  view.seek(0.5)
+  expect(view.controller().elapsed.value).toBe(100)
+  expect(view.painted()).toHaveAnimatedStyle(midpoint)
+  const controller = view.controller()
+  expect(controller.declaration!.compiled.steps[1]!.durationMs).toBe(650)
+  const complete = jest.fn()
+  controller.onComplete(complete)
+  act(() => controller.play())
+  act(() => {
+    for (const frame of mockFrames) if (frame.active) frame.read({ timeSincePreviousFrame: 100 })
+  })
+  expect([controller.state.value, controller.elapsed.value]).toEqual(['finished', 200])
+  expect(complete).toHaveBeenCalledTimes(1)
 })

@@ -1,6 +1,7 @@
 import type { ParsedValue, ReducedMotionPolicy, Timeline } from '../../shared/types.js'
 import { loopPolicy, resolvedPolicy, strictestPolicy } from '../../shared/reduced-motion.js'
-import { prepareRenderer } from '../renderers.js'
+import { bindGestureAxes, bindRenderer, prepareRenderer, withoutRenderer } from '../renderers.js'
+import type { Attachment } from '../renderers.js'
 import { resolveEffects } from './resolve.js'
 import { compose, sequence } from './schedule.js'
 import type { Scheduled } from './schedule.js'
@@ -21,11 +22,8 @@ function describeTracks({ tracks }: Scheduled['effect']): CompiledStep['tracks']
   })
 }
 
-function compileStep(step: Scheduled, output: ReturnType<typeof prepareRenderer>, diagnostics: string[]): CompiledStep {
-  const { effect, dropped } = step
-  const rendered = dropped ? { renderer: null, channels: [], problems: [], style: { channels: [] } } : output
-  const available = rendered.renderer === null ? 'unsupported' : 'supported'
-  if (!dropped) diagnostics.push(...effect.diagnostics)
+function compileStep(step: Scheduled, rendered: ReturnType<typeof prepareRenderer>): CompiledStep {
+  const { effect } = step
   return {
     index: step.index,
     effect: effect.spec.name,
@@ -41,8 +39,7 @@ function compileStep(step: Scheduled, output: ReturnType<typeof prepareRenderer>
     repeat: step.repeat === 'infinite' ? 'infinite' : Number(step.repeat ?? 1),
     repeatDelayMs: effect.repeatDelayMs,
     yoyo: effect.yoyo,
-    ...(step.composite && { composite: step.composite }),
-    support: dropped ? 'dropped' : available,
+    support: rendered.renderer === null ? 'unsupported' : 'supported',
     renderer: rendered.renderer,
     bindingProblems: rendered.problems,
     style: rendered.style,
@@ -50,27 +47,45 @@ function compileStep(step: Scheduled, output: ReturnType<typeof prepareRenderer>
   }
 }
 
-/**
- * Sequence the full declaration, then compose the outputs native renderers can prepare.
- * The resulting plan is serializable. Its targets are set when a host attaches.
- */
-export function compileDeclaration(parsed: ParsedValue): CompiledDeclaration {
-  const diagnostics: string[] = []
-  const warn = (message: string) => diagnostics.push(message)
+/** Schedule authored steps once, then compose only the renderers available at each attachment. */
+export function prepareDeclaration(parsed: ParsedValue) {
+  const sequenceWarnings: string[] = []
   const timeline = (parsed.timeline ?? 'time') as Timeline
+  const scheduled = sequence(resolveEffects(parsed.specs, timeline), timeline, (message) => sequenceWarnings.push(message))
+  const prepared = scheduled.map((step) => compileStep(step, prepareRenderer(step.effect)))
+  const policies = new Map(scheduled.map(({ index, effect, repeat }) => [index, loopPolicy(effect.primitive.reducedMotion ?? 'shorten', repeat)]))
+  const playback = (steps: CompiledStep[], diagnostics: string[]): CompiledDeclaration => {
+    const live = steps.filter((step) => step.support === 'supported' && step.renderer !== 'hold')
+    const policy = live.reduce(
+      (current, step) => strictestPolicy(current, policies.get(step.index)!),
+      'shorten' as ReducedMotionPolicy,
+    )
+    const reducedMotion = resolvedPolicy(policy, parsed.rm, diagnostics)
+    const spanMs = live.some((step) => step.endMs === null) ? null : Math.max(0, ...live.map((step) => step.endMs!))
+    return { steps, spanMs, reducedMotion, diagnostics }
+  }
+  const bind = (host?: Attachment) => {
+    const attachmentWarnings: string[] = []
+    const available = host ? bindGestureAxes(prepared.map((step) => bindRenderer(step, host, timeline, attachmentWarnings)), attachmentWarnings)
+      : prepared
+    const diagnostics = [...sequenceWarnings]
+    const paintable = scheduled.flatMap((step, i) => available[i]!.renderer === null ? [] : [{ ...step, channels: available[i]!.channels }])
+    const composed = new Map(compose(paintable, timeline, (message) => diagnostics.push(message)).map((step) => [step.index, step]))
+    const steps = available.map((step, i) => {
+      const result = composed.get(step.index)
+      if (result?.dropped) return withoutRenderer(step, 'dropped')
+      diagnostics.push(...scheduled[i]!.effect.diagnostics)
+      return result?.composite ? { ...step, composite: result.composite } : step
+    })
+    diagnostics.push(...attachmentWarnings)
+    return playback(steps, diagnostics)
+  }
+  // A controller uses the union of the steps its attached hosts can paint on the same clock.
+  const attachedPlayback = (bindings: readonly string[]) => playback(prepared.map((step, i) =>
+    bindings.some((mask) => mask[i] === '1') ? step : withoutRenderer(step, 'unsupported')), [])
+  return { bind, attachedPlayback }
+}
 
-  const scheduled = sequence(resolveEffects(parsed.specs, timeline), timeline, warn)
-  const outputs = scheduled.map((step) => prepareRenderer(step.effect))
-  const paintable = scheduled.flatMap((step, i) =>
-    outputs[i]!.renderer === null ? [] : [{ ...step, channels: outputs[i]!.channels }])
-  const composed = new Map(compose(paintable, timeline, warn).map((step) => [step.index, step]))
-  const steps = scheduled.map((step, i) => compileStep(composed.get(step.index) ?? step, outputs[i]!, diagnostics))
-  const folded = scheduled.reduce(
-    (policy, step, i) => (steps[i]!.support !== 'supported' ? policy : strictestPolicy(policy, loopPolicy(step.effect.primitive.reducedMotion ?? 'shorten', step.repeat))),
-    'shorten' as ReducedMotionPolicy,
-  )
-  const reducedMotion = resolvedPolicy(folded, parsed.rm, diagnostics)
-  const live = steps.filter((step) => step.support === 'supported')
-  const spanMs = live.some((step) => step.endMs === null) ? null : Math.max(0, ...live.map((step) => step.endMs!))
-  return { steps, spanMs, reducedMotion, diagnostics }
+export function compileDeclaration(parsed: ParsedValue): CompiledDeclaration {
+  return prepareDeclaration(parsed).bind()
 }

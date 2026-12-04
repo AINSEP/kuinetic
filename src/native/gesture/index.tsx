@@ -99,7 +99,7 @@ function useGesturePan({ options, range, state, swipe, testID }: GestureProps, r
     },
     onUpdate: ({ translationX, translationY, velocityX, velocityY }) => {
       'worklet'
-      if (options) state.value = movePan(state.value, { dx: translationX, dy: translationY, vx: velocityX, vy: velocityY }, options, range)
+      if (options) state.value = movePan(state.value, { dx: translationX, dy: translationY, vx: velocityX, vy: velocityY }, options)
     },
     onDeactivate: ({ translationX, translationY, velocityX, velocityY, canceled }) => {
       'worklet'
@@ -170,9 +170,7 @@ export function HostGestures(props: Readonly<GestureProps>) {
   useReleaseState(props, runtime, device.reducedMotion, enabled)
   const pan = useGesturePan(props, runtime, { enabled, reduced: device.reducedMotion, emitSwipe })
   const holdID = hasPan && testID ? `${testID}-hold` : testID
-  const press = useGestureHold(hold, holdID, enabled, emitHold)
-  const both = useCompetingGestures(pan, press)
-  if (hold === undefined) return <GestureDetector gesture={pan}>{children}</GestureDetector>
-  const gesture = hasPan ? both : press
+  const press = useGestureHold(hold, hold === undefined ? undefined : holdID, enabled, emitHold)
+  const gesture = useCompetingGestures(pan, press)
   return <GestureDetector gesture={gesture}>{children}</GestureDetector>
 }

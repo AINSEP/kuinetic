@@ -1,6 +1,7 @@
 import { additiveResolution, claimsOverlap, findConflicts } from '../../shared/composition/channels.js'
 import type { ChannelClaim } from '../../shared/composition/channels.js'
 import { additivelyComposable, derivePhase, refusalWarning } from '../../shared/composition/decisions.js'
+import { PRESSABLE_DESCRIPTOR } from '../../shared/gesture/descriptors.js'
 import { isSafeCssValue } from '../../shared/params.js'
 import { repeatCount } from '../../shared/repeat.js'
 import { resolveSequence, startsAfter } from '../../shared/sequence.js'
@@ -32,7 +33,7 @@ function memberOf(effect: ResolvedEffect, repeat: string | undefined): SequenceM
     primitiveId: primitive.id,
     at: spec.at,
     delay: spec.delay,
-    duration: spec.duration,
+    duration: primitive.id === PRESSABLE_DESCRIPTOR.id ? '0ms' : spec.duration,
     cascadeDelay: effect.cascadeDelay,
     cascadeDuration: effect.cascadeDuration,
     repeat,
@@ -56,7 +57,8 @@ export function sequence(
   return entries.map(([index, effect], i) => {
     const startMs = steps[i]!.delayMs
     const count = repeatCount(repeats[i]) ?? 1
-    const span = Math.max(0, playbackSpanMs(effect.durationMs, count, effect.repeatDelayMs))
+    const duration = effect.primitive.id === PRESSABLE_DESCRIPTOR.id ? 0 : effect.durationMs
+    const span = Math.max(0, playbackSpanMs(duration, count, effect.repeatDelayMs))
     return {
       index, effect, member: members[i]!, step: steps[i]!, repeat: repeats[i], startMs, dropped: false,
       endMs: repeats[i] === 'infinite' ? null : startMs + span,

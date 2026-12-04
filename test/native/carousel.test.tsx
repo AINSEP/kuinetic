@@ -1,6 +1,6 @@
 import { useEffect } from 'react'
 import type { ReactElement } from 'react'
-import { AccessibilityInfo, AppState, Button, Dimensions, FlatList, I18nManager, Text, View } from 'react-native'
+import { AccessibilityInfo, AppState, Button, Dimensions, FlatList, I18nManager, ScrollView, Text, View } from 'react-native'
 import type { EmitterSubscription } from 'react-native'
 import type { PanGesture } from 'react-native-gesture-handler'
 import { createGestureController, getByGestureTestId } from 'react-native-gesture-handler/jest-utils'
@@ -319,6 +319,8 @@ it('uses a short fade for rm:crossfade on a reduced-motion slide deck', () => {
 
 it('starts autoplay only when its FlatList row is viewable and the provider is focused', () => {
   const change = jest.fn()
+  const scroll = (ScrollView as unknown as { prototype: Measurable }).prototype
+  jest.spyOn(scroll, 'measureInWindow').mockImplementation((read) => read(0, 0, 100, 100))
   const list = (
     <Kui.FlatList data={['row']} keyExtractor={keyExtractor} renderItem={() => deck({
       fx: 'carousel-slide 0ms autoplay:2s', inputs: { onActiveIndexChange: change },
@@ -334,6 +336,7 @@ it('starts autoplay only when its FlatList row is viewable and the provider is f
   wait(4000)
   expect(change).not.toHaveBeenCalled()
   carousel.update(list, true)
+  measure()
   wait(2000)
   expect(change.mock.calls).toEqual([[1]])
   act(() => carousel.tree.root.findByType(FlatList).props.onViewableItemsChanged({ viewableItems: [], changed: [] }))

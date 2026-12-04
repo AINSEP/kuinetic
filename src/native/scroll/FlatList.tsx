@@ -7,6 +7,7 @@ import { isOneShot, toThresholdRatio } from '../../shared/activation.js'
 import { KuiContext, KuiScrollContext } from '../context.js'
 import { restorePlayhead } from '../playhead/index.js'
 import type { KuiController } from '../playhead/index.js'
+import { useMeasureRef, useVisibility } from '../visibility.js'
 import type { ScrollViewport, VisibilityOptions } from '../visibility.js'
 
 // Animated.FlatList substitutes its own cell renderer. Keep the native CellRendererComponent prop.
@@ -24,6 +25,7 @@ type Config = NonNullable<FlatListProps<unknown>['viewabilityConfig']>
 
 interface ListVisibility {
   live: Set<string>
+  onscreen: boolean | undefined
   visible: Set<string>
   fired: Set<string>
   listeners: Set<() => void>
@@ -48,12 +50,14 @@ function initialConfig(config: Config | undefined): Config {
 }
 
 export const ViewableFlatList = forwardRef<FlatList<unknown>, ViewableFlatListProps<unknown>>(function ViewableFlatList({
-  data, keyExtractor, renderItem, ListItemComponent, onViewableItemsChanged, viewabilityConfig, viewabilityConfigCallbackPairs, ...props
+  data, keyExtractor, renderItem, ListItemComponent, onViewableItemsChanged, viewabilityConfig, viewabilityConfigCallbackPairs, onLayout, ...props
 }, ref) {
   const viewport = useContext(KuiScrollContext)
   const [config] = useState(() => initialConfig(viewabilityConfig))
   const live = useMemo(() => keysOf(data, keyExtractor), [data, keyExtractor])
-  const [list] = useState<ListVisibility>(() => ({ live, visible: new Set(), fired: new Set(), listeners: new Set() }))
+  const [list] = useState<ListVisibility>(() => ({ live, onscreen: undefined, visible: new Set(), fired: new Set(), listeners: new Set() }))
+  const { node, attach } = useMeasureRef(ref)
+  const invalidate = useListVisibility(node, list)
   const appCallback = useRef(onViewableItemsChanged)
   // RN can report viewability from componentDidUpdate, before ancestor layout effects.
   useInsertionEffect(() => {
@@ -85,7 +89,11 @@ export const ViewableFlatList = forwardRef<FlatList<unknown>, ViewableFlatListPr
   return (
     <AnimatedList
       {...props}
-      ref={ref}
+      ref={attach}
+      onLayout={(event) => {
+        invalidate()
+        onLayout?.(event)
+      }}
       data={data}
       keyExtractor={keyExtractor}
       renderItem={renderRow}
@@ -95,6 +103,21 @@ export const ViewableFlatList = forwardRef<FlatList<unknown>, ViewableFlatListPr
     />
   )
 })
+
+function useListVisibility(node: ReturnType<typeof useMeasureRef<FlatList<unknown>>>['node'], list: ListVisibility) {
+  const scroll = useMemo(() => ({
+    get current() { return node.current?.getNativeScrollRef() ?? null },
+  }), [node])
+  const [onscreen, setOnscreen] = useState<boolean>()
+  const invalidate = useVisibility(scroll, {
+    active: true, spec: undefined, threshold: undefined, onVisibility: setOnscreen,
+  })
+  useEffect(() => {
+    list.onscreen = onscreen
+    list.listeners.forEach((read) => read())
+  }, [list, onscreen])
+  return invalidate
+}
 
 function ListRow({ rowKey, list, config, viewport, children }: Omit<Row, 'key'> & {
   rowKey: string
@@ -111,6 +134,11 @@ function thresholdWarning(config: Config, threshold: string): string | undefined
   if (Math.abs(toThresholdRatio(threshold) - percent / 100) > Number.EPSILON) {
     return `Kui.FlatList row threshold "${threshold}" differs from the list's ${percent}% item visibility threshold`
   }
+}
+
+function visibleInList({ list, key }: Row): boolean | undefined {
+  if (!list.live.has(key)) return undefined
+  return list.onscreen && list.visible.has(key)
 }
 
 /** Drive the row's observed declaration from RN viewability when it is the nearest visibility source. */
@@ -145,10 +173,9 @@ export function useRowVisibility({ active, spec, threshold = '0%', edge, playhea
     if (!focused || (delivery.spent && !onVisibility)) return
     const { list, key } = observedRow
     const read = () => {
-      const live = list.live.has(key)
-      const inside = live && list.visible.has(key)
+      const inside = visibleInList(observedRow)
       onVisibility?.(inside)
-      if (!live || !spec || delivery.spent || inside === delivery.inside) return
+      if (inside === undefined || !spec || delivery.spent || inside === delivery.inside) return
       delivery.inside = inside
       const crossed = inside ? 'enter' : 'leave'
       if (once === crossed) {
@@ -156,13 +183,13 @@ export function useRowVisibility({ active, spec, threshold = '0%', edge, playhea
         list.fired.add(key)
         if (!onVisibility) list.listeners.delete(read)
       }
-      edge(crossed)
+      edge!(crossed)
     }
     list.listeners.add(read)
     read()
     return () => {
       list.listeners.delete(read)
-      onVisibility?.(false)
+      onVisibility?.(undefined)
     }
   }, [observedRow, spec, focused, delivery, edge, playhead, onVisibility])
   return row !== null

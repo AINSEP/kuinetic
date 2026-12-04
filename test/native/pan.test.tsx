@@ -195,5 +195,17 @@ it('ignores a late update after ownership has ended', () => {
   expect(movePan(REST_PAN, { dx: 50, dy: 20, vx: 0, vy: 0 }, {
     axis: 'both', dominant: false, bounded: false, bounds: 0, resistance: 0.55, periods: { x: 0, y: 0 }, detents: [],
     release: undefined,
-  }, undefined)).toEqual({ axis: 'both', offset: { x: 0, y: 0 } })
+  })).toEqual({ axis: 'both', offset: { x: 0, y: 0 } })
+})
+
+it('projects a second bounded pickup from the logical 15-point drag', () => {
+  const view = mount(mover({ fx: 'drag-x bounds:80' }))
+  const pan = controller()
+  pickUp(pan)
+  move(pan, 15, 0)
+  expect(view.transform()).toEqual([{ translateX: expect.closeTo(20.34, 2) }])
+  act(() => pan.end())
+  pickUp(pan)
+  move(pan, 1, 0)
+  expect(view.transform()).toEqual([{ translateX: expect.closeTo(21.3333, 2) }])
 })

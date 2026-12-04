@@ -1,7 +1,7 @@
 import { createContext } from 'react'
 import type { KuiController } from './playhead/index.js'
 import type { ParsedValue } from '../shared/types.js'
-import type { CompiledDeclaration } from './compile/index.js'
+import type { CompiledDeclaration, prepareDeclaration } from './compile/index.js'
 import { consoleReporter } from './diagnostics.js'
 import type { Reporter } from './diagnostics.js'
 import type { ScrollViewport } from './visibility.js'
@@ -33,6 +33,7 @@ export const KuiCompiledContext = createContext<CompiledDeclaration | undefined>
 export interface KuiDeclaration {
   parsed: ParsedValue
   compiled: CompiledDeclaration
+  prepared?: ReturnType<typeof prepareDeclaration>
 }
 
 /** The playhead driving this host (its own, or the `motion` controller it was given), for the style layers. */

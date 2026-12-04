@@ -105,13 +105,13 @@ interface AutoplayOptions {
 
 function useAutoplay({ active, period, playhead, paused, index, device, edge, move }: AutoplayOptions) {
   const node = useRef<ComponentRef<typeof View>>(null)
-  const [onscreen, setOnscreen] = useState(false)
+  const [onscreen, setOnscreen] = useState<boolean>()
   const { focused } = useContext(KuiContext)
   const onVisibility = active && period > 0 ? setOnscreen : undefined
   const options = { active, spec: undefined, threshold: undefined, edge }
   const row = useRowVisibility({ ...options, playhead, onVisibility })
   const onLayout = useVisibility(node, { ...options, onVisibility: row ? undefined : onVisibility })
-  const eligible = onVisibility && !paused && !device.reducedMotion && deviceAllowsMotion(device, onscreen && focused)
+  const eligible = onVisibility && !paused && !device.reducedMotion && deviceAllowsMotion(device, onscreen === true && focused)
 
   useLayoutEffect(() => {
     if (!eligible) return

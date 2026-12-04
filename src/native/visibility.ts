@@ -149,8 +149,8 @@ export interface VisibilityOptions {
   active: boolean
   spec: ActivationSpec | undefined
   threshold: string | undefined
-  edge: Director['edge']
-  onVisibility?: (inside: boolean) => void
+  edge?: Director['edge']
+  onVisibility?: (inside: boolean | undefined) => void
 }
 
 /** Keep the last edge while unfocused, and remeasure on refocus before delivering anything. */
@@ -184,12 +184,12 @@ export function useVisibility(node: RefObject<Measurable | null>, { active, spec
           release()
         }
       }
-      edge(crossed)
+      edge!(crossed)
     }
     return () => {
       watching.current = undefined
       release()
-      onVisibility?.(false)
+      onVisibility?.(undefined)
     }
   }, [active, delivery, edge, focused, node, viewport, spec, onVisibility])
 

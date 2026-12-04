@@ -4,5 +4,9 @@ import { setUpTests } from 'react-native-reanimated'
 
 import { answerOs } from './os'
 
+// Jest loads RNGH's compiled entry. Match the context instance that entry's root provides.
+jest.mock('react-native-gesture-handler/src/GestureHandlerRootViewContext', () =>
+  jest.requireActual('react-native-gesture-handler/lib/module/GestureHandlerRootViewContext'))
+
 setUpTests()
 beforeEach(() => answerOs(false))

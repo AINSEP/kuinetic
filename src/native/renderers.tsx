@@ -6,9 +6,10 @@ import { browserOnlyValues } from './compile/capabilities.js'
 import type { ResolvedEffect } from './compile/resolve.js'
 import { styleTrackOf } from './compile/styles.js'
 import { bindTweenStyle, prepareTween } from './compile/tween.js'
-import type { CompiledDeclaration, RendererName, StyleTrack } from './compile/types.js'
+import type { CompiledStep, RendererName, StyleTrack } from './compile/types.js'
 import { DRAGGABLE_DESCRIPTOR, PRESSABLE_DESCRIPTOR, SWIPEABLE_DESCRIPTOR } from '../shared/gesture/descriptors.js'
 import type { Axis } from '../shared/gesture/math.js'
+import type { Timeline } from '../shared/types.js'
 import { MOTION_PATH_DESCRIPTOR } from '../shared/path/motion-path.js'
 import { preparePan } from './gesture/pan.js'
 import { prepareTravel } from './path/travel.js'
@@ -16,7 +17,7 @@ import { prepareTravel } from './path/travel.js'
 export type HostKind = 'view' | 'text' | 'pressable' | 'scroll' | 'carousel'
 export type KuiParts = Readonly<Record<string, ReactNode>>
 
-interface Attachment {
+export interface Attachment {
   kind: HostKind
   parts: KuiParts | undefined
   styleFunction: boolean
@@ -117,26 +118,36 @@ export function prepareRenderer(effect: ResolvedEffect) {
   return prepareStyleRenderer(effect)
 }
 
-/**
- * Bind only the attached host's copy. A controller's elapsed time and step indices stay shared
- * across its attachments, even when one host cannot paint a step.
- */
-export function bindRenderers(compiled: CompiledDeclaration, host: Attachment) {
-  const diagnostics: string[] = []
-  const steps = compiled.steps.map((step) => {
-    diagnostics.push(...step.bindingProblems)
-    if (step.renderer === null) return step
-    const inputOnly = step.renderer === 'swipe' || step.renderer === 'hold'
-    const problem = attachmentProblem(RENDERERS[step.renderer], inputOnly ? { ...host, styleFunction: false } : host)
-    const problems = problem ? [problem] : []
-    let style = step.style
-    if (!problem && style.tween) {
-      if (host.kind !== 'text' && style.channels.some(({ channel }) => channel === 'color')) problems.push('parameter "color" requires Kui.Text')
-      style = bindTweenStyle(style, host.style, problems)
-    }
-    if (problems.length === 0) return { ...step, style, target: { kind: 'host' as const } }
-    diagnostics.push(...problems.map((message) => `"${step.effect}": ${message}`))
-    return { ...step, support: 'unsupported' as const, renderer: null, style: EMPTY_STYLE, channels: [] }
+/** Bind the renderer to the host before it can claim channels. */
+export function bindRenderer(step: CompiledStep, host: Attachment, timeline: Timeline, diagnostics: string[]): CompiledStep {
+  diagnostics.push(...step.bindingProblems)
+  if (step.renderer === null) return step
+  const inputOnly = step.renderer === 'swipe' || step.renderer === 'hold'
+  const problem = attachmentProblem(RENDERERS[step.renderer], inputOnly ? { ...host, styleFunction: false } : host)
+  const problems = problem ? [problem] : []
+  const style = problem ? step.style : bindStyle(step.style, host, timeline, problems)
+  if (problems.length === 0) return { ...step, style, target: { kind: 'host' } }
+  diagnostics.push(...problems.map((message) => `"${step.effect}": ${message}`))
+  return withoutRenderer(step, 'unsupported')
+}
+
+function bindStyle(style: StyleTrack, host: Attachment, timeline: Timeline, problems: string[]): StyleTrack {
+  if (style.path && timeline !== 'time') problems.push(`timeline:${timeline} has no native driver`)
+  if (!style.tween) return style
+  if (host.kind !== 'text' && style.channels.some(({ channel }) => channel === 'color')) problems.push('parameter "color" requires Kui.Text')
+  return bindTweenStyle(style, host.style, problems)
+}
+
+export function withoutRenderer(step: CompiledStep, support: 'unsupported' | 'dropped'): CompiledStep {
+  return { ...step, support, renderer: null, style: EMPTY_STYLE, channels: [], target: null, bindingProblems: [] }
+}
+
+export function bindGestureAxes(steps: CompiledStep[], diagnostics: string[]) {
+  const drag = steps.find((step) => step.style.pan)?.style.pan?.axis
+  return steps.map((step) => {
+    const swipe = step.style.swipe?.axis
+    if (!swipe || !drag || drag === 'both' || drag === swipe) return step
+    diagnostics.push(`"${step.effect}": swipe axis "${swipe}" is incompatible with drag axis "${drag}"`)
+    return withoutRenderer(step, 'unsupported')
   })
-  return { compiled: { ...compiled, steps }, diagnostics }
 }

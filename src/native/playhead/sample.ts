@@ -76,7 +76,7 @@ export function curveOf(ease: string, warn: (message: string) => void): Curve {
 /** Compile-time data for the sampler. Messages for easings shared cannot evaluate go to `warn`. */
 export function buildPlan(compiled: CompiledDeclaration | undefined, warn: (message: string) => void): Plan {
   const steps = (compiled?.steps ?? []).map((step): PlanStep => {
-    const live = step.support === 'supported'
+    const live = step.support === 'supported' && step.renderer !== 'hold'
     const curve = live ? curveOf(step.ease, warn) : LINEAR_CURVE
     return {
       live, startMs: step.startMs, endMs: step.endMs,
