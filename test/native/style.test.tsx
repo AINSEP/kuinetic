@@ -1,4 +1,4 @@
-import { I18nManager, View } from 'react-native'
+import { AccessibilityInfo, I18nManager, View } from 'react-native'
 import { act, create } from 'react-test-renderer'
 import type { ReactTestRenderer } from 'react-test-renderer'
 import * as worklets from 'react-native-worklets'
@@ -42,13 +42,18 @@ beforeEach(() => {
   jest.spyOn(worklets, 'scheduleOnUI').mockImplementation((fn: (...args: unknown[]) => void, ...args: unknown[]) => fn(...args))
   jest.spyOn(worklets, 'scheduleOnRN').mockImplementation((fn: (...args: unknown[]) => void, ...args: unknown[]) => fn(...args))
 })
-afterEach(() => jest.restoreAllMocks())
+const trees: ReactTestRenderer[] = []
+afterEach(() => {
+  act(() => trees.splice(0).forEach((tree) => tree.unmount()))
+  jest.restoreAllMocks()
+})
 
 function mount(props: KuiProps): ReactTestRenderer {
   let tree!: ReactTestRenderer
   act(() => {
     tree = create(<Kui testID="host" {...props} />)
   })
+  trees.push(tree)
   return tree
 }
 const host = (tree: ReactTestRenderer) => tree.root.findByType(View)
@@ -186,8 +191,26 @@ describe('settled loops and styles on other hosts', () => {
         </Kui.Provider>,
       )
     })
+    trees.push(tree)
     expect(messages).toEqual([expect.stringContaining('`style` is a function')])
     const handed = tree.root.findAllByType(Kui.Pressable).map((p) => p.props.style)
     expect(handed.map((fn: () => object) => fn())).toEqual([{ backgroundColor: 'red' }, { backgroundColor: 'blue' }])
+  })
+})
+
+// Last: it flips the shared OS reduced-motion snapshot, which later hosts would read back asynchronously.
+describe('reduced motion crossfade', () => {
+  it('fades the host in over the run and moves nothing', async () => {
+    jest.spyOn(AccessibilityInfo, 'isReduceMotionEnabled').mockResolvedValue(true)
+    let tree!: ReactTestRenderer
+    await act(async () => {
+      tree = create(<Kui testID="host" fx={`fade-up 1000ms ${LINEAR} rm:crossfade`} style={{ opacity: 0.8, transform: [{ rotate: '3deg' }] }} />)
+    })
+    trees.push(tree)
+    advance(100)
+    expect(style(tree)).toEqual({ opacity: 0.4, transform: [{ rotate: '3deg' }] })
+    advance(100)
+    expect(style(tree)).toEqual({ opacity: 0.8, transform: [{ rotate: '3deg' }] })
+    expect(styleAt({ crossfade: true, steps: [], base: { opacity: 1, transform: [] }, dir: 1 }, [], false)).toEqual({ opacity: 1 })
   })
 })

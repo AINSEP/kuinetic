@@ -30,18 +30,16 @@ at its top and the owner amendments at its bottom win over the plan body.
 | 7a | refactor(shared): move the reduced-motion policy fold into shared | d38ad58 | cloud `npm run ci` + `ci:native` green (91 jest) |
 | 7b | feat(native): reduced motion and app lifecycle | 696ea1e | cloud `npm run ci` green (8259, 100%, 1549/1549); `ci:native` green (106 jest, 100%, iOS+Android). ~550 lines (half one test file), slightly over budget |
 | 8a | feat(native): convert shared tracks to native style tracks | 0f79302 | cloud `npm run ci` + `ci:native` green (121 jest) |
-| 8b | feat(native): paint style tracks from the playhead on every host | (this commit) | cloud `npm run ci` green (8259, 100%, 1549/1549); `ci:native` green (135 jest, 100%, iOS+Android) |
+| 8b | feat(native): paint style tracks from the playhead on every host | 83214f8 | cloud `npm run ci` + `ci:native` green (135 jest) |
+| 8c | feat(native): reduced-motion crossfade on native hosts | (this commit) | cloud `npm run ci` green (8259, 100%, 1549/1549); `ci:native` green (136 jest, 100%, iOS+Android) |
 
 ## Next
 
-- Plan commit 8c (patch in scratchpad if the session survives; else redo): reduced-motion
-  crossfade visual. Plan commit 8: basic track renderer. Map shared fade, slide, zoom, rotate, character and
-  static tracks (src/shared/motion/* TrackDescriptor stops) to ordered native style channels
-  (opacity, transform translate/scale/rotate) via `useAnimatedStyle` reading the playhead's
-  `samples` (KuiPlayheadContext). Checks: base styles, pivots (transform-origin), omitted
-  endpoints, RTL. Also: render a settled infinite step at its natural style (state `finished`,
-  progress undefined); crossfade's visual fade; exit-phase steps for `present={false}`.
-- After plan commit 8: spawn an independent reviewer over commits 1–8 (see "How to work").
+- Independent review of plan commits 1–8 (310c9ca..HEAD), fix anything real, then plan commit 10
+  (commit 9 is cut): parent cascade — shared rank math for keyed Kui children (spread, order, grid
+  cols, along-axis ranks); checks: reorder, removals, resize, nested groups. Note: `cascade:` in
+  compile today only feeds cascadeDelay/cascadeDuration into resolveSequence; nothing staggers
+  children yet. `startsAfter` gets no stagger argument until then.
 
 ## How to verify (cloud)
 
@@ -64,6 +62,9 @@ at its top and the owner amendments at its bottom win over the plan body.
 
 ## Device verification pending
 
+- Commit 8: Fabric transform composition order, `transformOrigin`, percent `translate`, RTL on a
+  real I18nManager, the Animated style update path on the UI thread (jest runs the JS mapper).
+
 - Commit 7: real OS reduce-motion toggling (iOS + Android), background/foreground frame-loop
   resume and iOS `inactive`, `focused` driven by react-navigation `useIsFocused()`, a possible
   brief flash before the async initial reduce-motion read resolves.
@@ -83,6 +84,14 @@ at its top and the owner amendments at its bottom win over the plan body.
   (jest only runs RNGH's mocked gesture controller).
 
 ## Open issues / decisions for the owner
+
+- Commit 8 renderer: `Kui.Pressable` with a `style` *function* cannot be animated (Reanimated
+  tracks object/array styles only) — passed through with a dev warning. Easing is applied once per
+  step, so multi-stop loop tracks are approximate (CSS eases per keyframe interval). Percent
+  translates use RN `'25%'` (host size). Flips, two-value `scale`, `calc()/var()` literals and
+  properties beyond opacity/translate/scale/rotate are reported unsupported for now.
+  `slide-inline-start/end` flip under RTL. Crossfade uses linear progress from 0 (web: ease-out
+  from `--kui-from-opacity`).
 
 - Reduced motion on native: the OS subscription is global (hosts outside a Provider still honour
   it); `disable` settles to the final state, `shorten` compresses the run to ~1ms and `crossfade`

@@ -5,6 +5,7 @@ import { useAnimatedStyle } from 'react-native-reanimated'
 import type { CompiledDeclaration } from './compile/index.js'
 import type { StyleChannel, StyleChannelTrack, StyleTrack } from './compile/types.js'
 import { KuiContext } from './context.js'
+import { useDevice } from './device.js'
 import type { StepSample } from './playhead/sample.js'
 
 /**
@@ -67,6 +68,8 @@ function fold(running: number | undefined, value: number, additive: boolean): nu
 }
 
 export interface StyleInput {
+  /** Reduced-motion `crossfade`: the steps' own motion is replaced by an opacity fade over the whole run. */
+  crossfade?: boolean
   steps: StyleStep[]
   base: StyleBase
   dir: number
@@ -99,13 +102,21 @@ function transformOf(values: Running, base: StyleBase): object[] {
   return [...out, ...base.transform]
 }
 
+/** Reduced-motion `crossfade`: the host's own opacity scaled by the run's progress, its own transform untouched. */
+function crossfadeAt({ opacity, transform }: StyleBase, progress: number | undefined): Record<string, unknown> {
+  'worklet'
+  return { opacity: opacity * Math.min(Math.max(progress ?? 1, 0), 1), ...(transform.length > 0 && { transform }) }
+}
+
 /**
  * The style at one instant. Steps apply in compiled order, so a later step on a channel wins.
  * Omitted ends rest at the host's base style. A loop on a settled playhead paints nothing, so the
- * host shows its own style.
+ * host shows its own style. Under `crossfade` the opacity rises from 0 with the playhead's
+ * progress (web's `kui-in` fade) and nothing else moves.
  */
-export function styleAt(input: StyleInput, samples: StepSample[], settled: boolean): Record<string, unknown> {
+export function styleAt(input: StyleInput, samples: StepSample[], settled: boolean, progress?: number): Record<string, unknown> {
   'worklet'
+  if (input.crossfade) return crossfadeAt(input.base, progress)
   const values: Running = {}
   let origin: string | undefined
   for (const live of input.steps) {
@@ -125,15 +136,16 @@ export function styleAt(input: StyleInput, samples: StepSample[], settled: boole
 /** The animated style for a host: `style` is the author's, `samples` and `state` the playhead's shared values. */
 export function useKuiStyle(
   compiled: CompiledDeclaration | undefined, style: StyleProp<object>,
-  playhead: { samples: { value: StepSample[] }; state: { value: string } },
+  playhead: { samples: { value: StepSample[] }; state: { value: string }; progress: { value: number | undefined } },
 ) {
   const steps = useMemo(() => styleSet(compiled), [compiled])
   const base = baseOf(style)
   const key = JSON.stringify(base)
   const dir = inlineDirection()
-  const input = useMemo(() => ({ steps, base: JSON.parse(key) as StyleBase, dir }), [steps, key, dir])
-  const { samples, state } = playhead
-  return useAnimatedStyle(() => styleAt(input, samples.value, state.value === 'finished'), [input])
+  const crossfade = useDevice().reducedMotion && compiled?.reducedMotion === 'crossfade'
+  const input = useMemo(() => ({ crossfade, steps, base: JSON.parse(key) as StyleBase, dir }), [crossfade, steps, key, dir])
+  const { samples, state, progress } = playhead
+  return useAnimatedStyle(() => styleAt(input, samples.value, state.value === 'finished', progress.value), [input])
 }
 
 /** A host's `style` prop: an object, an array, or (on a `Pressable`) a function of its state. */
