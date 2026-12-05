@@ -49,6 +49,7 @@ import { ScrollScrub } from './scroll/scrub.js'
 import { MeasuredScrollView } from './scroll/ScrollView.js'
 import type { ScrollRef } from './scroll/ScrollView.js'
 import { flipCardBinding, flipCardChildren } from './spatial/index.js'
+import { simulationContent, useHostSimulation } from './simulation.js'
 import { useHostStyle } from './style.js'
 import type { StyleLike } from './style.js'
 import type { KuiController } from './playhead/index.js'
@@ -348,7 +349,7 @@ function useHostContent(
 ) {
   const gestureRoot = useContext(GestureHandlerRootViewContext)
   if (inline) return node
-  const hasGestures = [gestures.options, gestures.swipe, gestures.hold].some((value) => value !== undefined)
+  const hasGestures = [gestures.options, gestures.swipe, gestures.hold, gestures.simulationTouch].some((value) => value !== undefined)
   const paint = (gestureHost && gestureRoot) || hasGestures ? <HostGestures {...gestures}>{node}</HostGestures> : node
   return (
     <View {...box} style={box?.style ?? CONTENTS} collapsable={false} pointerEvents={box && 'box-none'} {...mediaClip(paint, media)} />
@@ -446,14 +447,16 @@ function host<Ref, Props extends KuiDeclarationProps>(
     const media = mediaSurface(bound, inputs, paint.samples)
     const { children: mediaArtwork } = mediaContent(artwork, media, parts)
     const ambient = ambientContent(mediaArtwork, bound, playhead, { parts, inputs, style: layout.style as StyleProp<ViewStyle> })
-    const { children: fields } = formChildren(ambient.children, form.fields, gestureHost)
+    const simulation = useHostSimulation(bound, playhead, active && !disabled)
+    const { children: effects } = simulationContent(ambient.children, simulation)
+    const { children: fields } = formChildren(effects, form.fields, gestureHost)
     const interactive = interactionContent(fields, bound, { playhead, mask, input })
     const feedback = useFeedback({ bound, playhead, inputs: inputs?.feedback, parts, active: active && !disabled, restart: director.restart })
     const accessibilityState = { ...(rest as ViewProps).accessibilityState, ...access.accessibilityState, ...icon.props?.accessibilityState }
     const props = { ...rest, ...layout.props, ...(gestureHost && pointerEvents(rest as ViewProps, edge)), ...form.pressProps, ...access, ...icon.props, ...feedbackProps(feedback, interactive.children, accessibilityState), style } as Omit<Props, keyof KuiDeclarationProps>
     const node = render(props, layout.ref, icon.wrapEdge(edge, { active, disabled, spec }), { inputs, parts, active, onLines: text.onLines, cycle, feedback })
     const content = useHostContent(gestureHost, node, layout, {
-      gestures: { ...gestures, active: active && !disabled, inputs, testID: (rest as ViewProps).testID }, media,
+      gestures: { ...gestures, active: simulation.active, inputs, simulationTouch: simulation.input, testID: (rest as ViewProps).testID }, media,
     })
     return (
       <KuiDeclarationContext.Provider value={declaration?.parsed}>

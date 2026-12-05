@@ -31,6 +31,7 @@ import { numbersProblem, prepareNumbers } from './text/numbers.js'
 import { prepareSplit, splitProblem } from './text/split.js'
 import { navigationProblem } from './scroll/navigation.js'
 import { prepareScrollRenderer } from './scroll/renderer.js'
+import { prepareSimulation } from './simulation.js'
 import { bindSvg, svgPresets } from './svg/draw.js'
 import type { SvgInputs } from './svg/draw.js'
 import { preparePaint } from './text/paint.js'
@@ -83,12 +84,13 @@ const RENDERERS: Readonly<Record<RendererName, Requirements>> = {
   'scroll-scrub': { hosts: ['view'], parts: [] },
   ambient: { hosts: ['view', 'pressable'], parts: [] },
   feedback: { hosts: ['view', 'pressable', 'scroll'], parts: [] },
+  simulation: { hosts: ['view', 'pressable'], parts: [] },
 }
 
 const EMPTY_STYLE: StyleTrack = { channels: [] }
 const INPUT_RENDERERS = new Set<RendererName>(['swipe', 'hold', 'scroll-progress', 'audio'])
 
-const TIME_RENDERERS = new Set<RendererName>(['flip', 'form', 'split', 'svg', 'audio', 'text-playback', 'text-paint', 'numbers', 'accordion', 'expand', 'indicator', 'interaction'])
+const TIME_RENDERERS = new Set<RendererName>(['flip', 'form', 'split', 'svg', 'audio', 'text-playback', 'text-paint', 'numbers', 'accordion', 'expand', 'indicator', 'interaction', 'simulation'])
 const SCROLL_RENDERERS = new Set<RendererName>(['style', 'scroll-progress', 'scroll-ring', 'scroll-pin', 'ambient'])
 const SCROLL_TIMELINES = new Set<Timeline>(['scroll', 'view'])
 
@@ -243,6 +245,9 @@ export function prepareRenderer(effect: ResolvedEffect) {
   const ambient = prepareAmbient(effect)
   if (ambient) return { renderer: 'ambient' as const, style: { channels: [], ambient }, channels: ambientChannels(ambient), problems: [] }
   if (interactionPreset(effect.spec.name)) return prepareInteraction(effect)
+  const simulation = prepareSimulation(effect.spec.name, effect.params)
+  if (simulation) return { renderer: 'simulation' as const, style: { channels: [], simulation },
+    channels: ['svg:simulation'], problems: [] }
   if (effect.tween) return prepareTweenRenderer(effect)
   return prepareSpatial(effect) ?? prepareField(effect) ?? prepareMediaRenderer(effect) ?? prepareFeedback(effect) ?? prepareStyleRenderer(feedbackStyle(effect))
 }

@@ -75,6 +75,7 @@ at its top and the owner amendments at its bottom win over the plan body.
 | B37 | Ambient gradients, patterns, accents, glass and Ambient example | (pending) | GitHub CI pending |
 | B38 | Press, hover and focus poses, SVG accents and Interaction example | (pending) | GitHub CI pending |
 | B34 | Feedback style tracks, loading indicators, bounded bursts, copy confirmation and refresh | (pending) | GitHub CI pending |
+| B47 | Bounded SVG particle and fluid simulation and Simulation example | (pending) | GitHub CI pending |
 
 ## Next
 
@@ -106,6 +107,7 @@ at its top and the owner amendments at its bottom win over the plan body.
 
 ## Device verification pending
 
+- B47: On iOS and Android, verify sustainable SVG node budgets, repaint during touch, battery and thermal cost, and touch latency.
 - B34: On iOS and Android, verify press coordinates and clipping, native pull-to-refresh gestures, app clipboard behavior and particle throughput.
 - B38: On iOS and Android, check focus and hover ordering, mouse and stylus hover,
   press cancellation, platform shadow differences and animated SVG beam repaint.

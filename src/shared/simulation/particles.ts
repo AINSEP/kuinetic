@@ -19,6 +19,7 @@ export interface Particle {
  * Pure physics step for a single particle.
  */
 export function stepParticle(p: Particle, mouseX: number, mouseY: number, repelRadius: number): void {
+  'worklet'
   const dx = mouseX - p.x
   const dy = mouseY - p.y
   const dist = Math.hypot(dx, dy)
@@ -42,6 +43,7 @@ export function stepParticle(p: Particle, mouseX: number, mouseY: number, repelR
 }
 
 export function spawnParticlesGrid(count: number, color: string, width: number, height: number): Particle[] {
+  'worklet'
   const cols = Math.max(1, Math.round(Math.sqrt(count * (width / Math.max(height, 1)))))
   const rows = Math.max(1, Math.ceil(count / cols))
   const particles: Particle[] = []

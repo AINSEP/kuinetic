@@ -39,6 +39,8 @@ export interface Plan {
   spanMs: number | null
   /** Where reduced motion settles: the end of every step that ends (all of them, for a finite plan). */
   restMs: number
+  /** An input-driven renderer stays available after the timed span finishes. */
+  interactive?: true
 }
 
 export type StepPhase = 'before' | 'active' | 'after'
@@ -97,7 +99,8 @@ export function buildPlan(compiled: CompiledDeclaration | undefined, warn: (mess
     }
   })
   const ends = steps.flatMap((step) => (step.live && step.endMs !== null ? [step.endMs] : []))
-  return { steps, spanMs: compiled ? compiled.spanMs : 0, restMs: Math.max(0, ...ends) }
+  const interactive = compiled?.steps.some((step) => step.renderer === 'simulation')
+  return { steps, spanMs: compiled ? compiled.spanMs : 0, restMs: Math.max(0, ...ends), ...(interactive && { interactive: true }) }
 }
 
 export function applyCurve(curve: Curve, t: number): number {

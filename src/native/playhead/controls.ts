@@ -137,9 +137,11 @@ export function transport(core: Core): Transport {
       start()
     },
     pause() {
+      const { interactive } = host.plan
       scheduleOnUI(() => {
         'worklet'
-        if (state.value === 'running') state.value = 'paused'
+        // A touch simulation remains interactive after its authored time span has ended.
+        if (state.value === 'running' || (interactive && state.value === 'finished')) state.value = 'paused'
       })
       host.live = false
       host.paused = true
