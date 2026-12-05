@@ -95,22 +95,21 @@ at its top and the owner amendments at its bottom win over the plan body.
 | Review 2 fixes (family D) | SVG handoffs and geometry, meter accessibility, feedback, media and ambient scroll holds | (pending) | GitHub CI and device verification pending |
 | Review 2 | Review 2 fixes (family E) | (pending) | GitHub CI pending |
 | B48 | Native catalog support, observable case index, generated declaration types and Catalog example | (pending) | GitHub CI and device verification pending |
+| B49 | Native guide, catalog-to-family preset picker, packed route and web isolation gates | (pending) | Reviewed SHA and GitHub CI pending |
 
 ## Next
 
-- B49 follows the catalog gate.
-- Next independent review: after B09 (covering plan rows 10–17).
-- Cascade notes (commit 10): group = direct Kui/Kui.Text/Kui.Pressable children with a
-  declaration and no `motion`, ranked in render order (src/native/cascade.tsx); nested groups
-  add the outer beat (web `indexNestedStagger`); `cols:auto` and `along:` without `cols:` are
-  reported (need measurement) — revisit with layout in commit 11/19; exits are not staggered.
+- No following numbered batch. Review B49 and record row 57 against the reviewed SHA only
+  after GitHub `ci` and `native` pass. Review `visual-pages` as advisory.
+- Device verification and release decisions remain open.
 
 ## How to verify (cloud)
 
 - Web gate: `PLAYWRIGHT_BROWSERS_PATH=<shim> npm run ci` (see below).
 - Native: `npm run ci:native` = `test:native` (jest-expo, 100% gate on `src/native/**`) +
   `verify:native` (npm pack → isolated copy of examples/native → npm install → tsc → `expo export`
-  ios + android, checks each source map includes `kuinetic/dist/native/native/index.js`).
+  ios + android, checks source maps for the native entry, private path vendor and required routes,
+  rejects web/shader modules, and checks ordinary web resolution in a separate install).
 - GitHub: jobs `ci` (web) and `native`. Check with
   `gh api repos/AINSEP/kuinetic/commits/<sha>/check-runs`.
 
@@ -125,6 +124,13 @@ at its top and the owner amendments at its bottom win over the plan body.
   4.8.0, which needs Worklets 0.14 (ERESOLVE). Confirm the RNGH pin against a real build.
 
 ## Device verification pending
+
+- B49: On physical iOS and Android devices, build the installed-tarball example with the SDK 58
+  tuple. Verify that Catalog search results open the right family, unsupported rows have no launch
+  action, and returning to the index and switching families teardown the prior demo. Run the
+  [example device checklist](../../examples/native/README.md#device-checklist) and the existing
+  per-family checks below. Metro exports do not verify native compilation, RNGH compatibility
+  or device behavior.
 
 - B48: Confirm the Catalog example and its typed scene paint on iOS and Android. Full and adapted
   statuses describe software fixtures only. The per-family device checks below still apply.

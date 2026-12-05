@@ -8,29 +8,39 @@ import { Kui } from 'kuinetic/native'
 
 interface Screen {
   title: string
-  default: ComponentType
+  default: ComponentType<{
+    openExample: (id: string) => void
+    exampleTitle: (id: string) => string
+  }>
 }
 
 const modules = require.context('./screens', false, /\.tsx$/)
-const screens = modules.keys().sort().map((key) => ({ key, screen: modules<Screen>(key) }))
+const screens = new Map(modules.keys().map((key) => [key.slice(2, -4), modules<Screen>(key)]))
+const families = [...screens].filter(([id]) => id !== 'Catalog')
+  .sort(([, a], [, b]) => a.title.localeCompare(b.title))
+const exampleTitle = (id: string) => screens.get(id)?.title ?? id
 
 export default function App() {
-  const [screen, setScreen] = useState<Screen>()
+  const [id, setScreen] = useState('')
+  const screen = screens.get(id)
   const Screen = screen?.default
   return (
     <Kui.Provider>
       <StatusBar style="auto" />
       {screen && Screen ? (
         <View style={styles.screen}>
-          <Button title="All examples" onPress={() => setScreen(undefined)} />
+          <Button title="All examples" onPress={() => setScreen('')} />
           <Text accessibilityRole="header" style={styles.title}>{screen.title}</Text>
-          <Screen />
+          <Screen openExample={setScreen} exampleTitle={exampleTitle} />
         </View>
       ) : (
         <ScrollView contentContainerStyle={styles.menu}>
           <Text accessibilityRole="header" style={styles.title}>kUInetic Native</Text>
-          {screens.map(({ key, screen: entry }) =>
-            <Button key={key} title={entry.title} onPress={() => setScreen(entry)} />)}
+          <Text>Find an effect by name or open its family example. Behavior on devices is still unverified.</Text>
+          <Button title="Find a preset in the catalog" onPress={() => setScreen('Catalog')} />
+          <Text accessibilityRole="header">Family examples</Text>
+          {families.map(([key, entry]) =>
+            <Button key={key} title={entry.title} onPress={() => setScreen(key)} />)}
         </ScrollView>
       )}
     </Kui.Provider>
