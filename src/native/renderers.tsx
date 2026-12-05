@@ -274,7 +274,10 @@ function requirementsOf(renderer: RendererName, effect: string): Requirements {
 
 function bindSvgRenderer(step: CompiledStep, host: Attachment, diagnostics: string[]): CompiledStep {
   const problems: string[] = []
-  const svg = bindSvg(step, host.svg, host.parts, problems)
+  if (step.primitive === 'icon-toggle' && step.params.toggle === 'click' && host.kind !== 'pressable') {
+    problems.push('toggle:click requires Kui.Pressable')
+  }
+  const svg = problems.length === 0 ? bindSvg(step, host.svg, host.parts, problems) : undefined
   diagnostics.push(...problems.map((message) => `"${step.effect}": ${message}`))
   return svg ? { ...step, style: { ...step.style, svg }, target: { kind: 'host' } } : withoutRenderer(step, 'unsupported')
 }

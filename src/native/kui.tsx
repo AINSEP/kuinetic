@@ -31,6 +31,7 @@ import { svgContent } from './svg/index.js'
 import type { LayoutInputs } from './layout/size.js'
 import { navigationAccessibility, useScrollNavigation } from './navigation.js'
 import type { KuiPlayer } from './media/player.js'
+import { useSvgIcon } from './svg/morph.js'
 import { usePathTravel } from './path/travel.js'
 import { usePlayhead, usePlayheadBinding } from './playhead/index.js'
 import type { Attachment, HostKind, KuiParts } from './renderers.js'
@@ -316,8 +317,8 @@ function useHostAudio(bound: ReturnType<typeof useBoundDeclaration>, inputs: Kui
   return { step, source }
 }
 
-function pressableToggle(kind: HostKind, bound: ReturnType<typeof useBoundDeclaration>): boolean {
-  return kind === 'pressable' && Boolean(bound?.steps.some((step) => step.style.tween?.toggle))
+function pressableToggle(kind: HostKind, bound: ReturnType<typeof useBoundDeclaration>, iconClick: boolean): boolean {
+  return kind === 'pressable' && (iconClick || Boolean(bound?.steps.some((step) => step.style.tween?.toggle)))
 }
 
 function useEffectLayers(bound: ReturnType<typeof useBoundDeclaration>, onLayout: ViewProps['onLayout']) {
@@ -375,10 +376,10 @@ function scrollHostAxis(name: string, props: object) {
 
 function useHostPlayback(
   declaration: KuiDeclaration | undefined, bound: ReturnType<typeof useBoundDeclaration>,
-  { kind, present, motion }: { kind: HostKind; present: boolean; motion: KuiController | undefined }, delay?: number,
+  { kind, present, motion, iconClick }: { kind: HostKind; present: boolean; motion: KuiController | undefined; iconClick: boolean }, delay?: number,
 ) {
   const flip = flipCardBinding(bound)
-  const toggle = pressableToggle(kind, bound)
+  const toggle = pressableToggle(kind, bound, iconClick)
   const hasFlip = Boolean(flip)
   const { spec, threshold } = useMemo(() => ({
     spec: activationOf(declaration, toggle, hasFlip ? 'manual' : undefined), threshold: declaration?.parsed.threshold,
@@ -415,11 +416,12 @@ function host<Ref, Props extends KuiDeclarationProps>(
     const text = useTextBinding(kind, contentText)
     const inline = useInlineText(kind)
     const bound = useBoundDeclaration(declaration, { kind, parts, svg: inputs?.svg, inline, scrollAxis: scrollHostAxis(name, rest) }, authoredStyle, text)
+    const icon = useSvgIcon(bound, declaration, rest as ViewProps)
     const audio = useHostAudio(bound, inputs)
     const { period, onscreen, onVisibility, finite, cycle, onCycle } = useHostCadence(declaration, bound)
     const cascade = useLayoutCascade(declaration, contentText, { parts, inputs })
     const { flip, spec, threshold, immediate, playhead, director } =
-      useHostPlayback(declaration, bound, { kind, present, motion }, cascade.delay)
+      useHostPlayback(declaration, bound, { kind, present, motion, iconClick: icon.click }, cascade.delay)
     const { gone, paint: navigation, access } = useHostNavigation(bound, kind, { present, onExited, inputs }, { playhead, director })
     const active = present && !gone
     const { travel, pan, gestures } = useEffectLayers(bound, onLayout)
@@ -435,9 +437,9 @@ function host<Ref, Props extends KuiDeclarationProps>(
     const paint = withScrub(scrollPaint(bound, scroll, playhead, card.children), scroll.scrub, { inputs, parts, active })
     const form = useFormRuntime(bound, playhead, { inputs, parts, motion, autoplay: immediate, active, press: rest as PressableProps })
     const style = useHostStyle(bound, layout.style, { ...playhead, samples: paint.samples }, { paths: travel.paths, pan, invalid: form.invalid, pin: paint.pin, navigation })
-    const { children: artwork } = svgContent(paint.children, bound, parts, playhead)
-    const props = { ...rest, ...layout.props, ...form.pressProps, ...access, ...formChildren(artwork, form.fields, gestureHost), style } as Omit<Props, keyof KuiDeclarationProps>
-    const node = render(props, layout.ref, director.edge, { inputs, parts, active, onLines: text.onLines, cycle })
+    const { children: artwork } = svgContent(paint.children, bound, { parts, playhead, iconOn: icon.on })
+    const props = { ...rest, ...layout.props, ...form.pressProps, ...access, ...icon.props, ...formChildren(artwork, form.fields, gestureHost), style } as Omit<Props, keyof KuiDeclarationProps>
+    const node = render(props, layout.ref, icon.wrapEdge(director.edge, { active, disabled, spec }), { inputs, parts, active, onLines: text.onLines, cycle })
     const content = useHostContent(gestureHost, node, layout, {
       ...gestures, active: active && !disabled, inputs, testID: (rest as ViewProps).testID,
     })

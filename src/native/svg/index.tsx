@@ -11,6 +11,7 @@ import { useDevice } from '../device.js'
 import type { KuiController, StepSample } from '../playhead/index.js'
 import type { KuiParts } from '../renderers.js'
 import type { FillPaint, PathPaint, SvgMark, SvgTrack } from './draw.js'
+import { CurvedText, MorphPath, ToggleIcon } from './morph.js'
 
 const AnimatedPath = Animated.createAnimatedComponent(Path)
 const AnimatedRect = Animated.createAnimatedComponent(Rect)
@@ -135,8 +136,8 @@ function collectArtwork(bound: CompiledDeclaration) {
   return layers
 }
 
-function SvgArtwork({ bound, viewport, parts, playhead }: Readonly<{
-  bound: CompiledDeclaration; viewport: SvgTrack; parts: KuiParts | undefined; playhead: KuiController
+function SvgArtwork({ bound, viewport, parts, playhead, iconOn }: Readonly<{
+  bound: CompiledDeclaration; viewport: SvgTrack; parts: KuiParts | undefined; playhead: KuiController; iconOn: boolean
 }>) {
   const layers = useMemo(() => collectArtwork(bound), [bound])
   const { reducedMotion } = useDevice()
@@ -149,16 +150,23 @@ function SvgArtwork({ bound, viewport, parts, playhead }: Readonly<{
         const { mark } = paints[0]!
         if (mark.kind === 'path') return <PaintedPath key={key} box={box} paints={paints as Paint<PathMark>[]} samples={samples} settle={settle} />
         if (mark.kind === 'bar') return <PaintedBar key={key} paints={paints as Paint<BarMark>[]} samples={samples} settle={settle} />
-        return <PaintedLogo key={key} box={box} paints={paints as Paint<LogoMark>[]} samples={samples} settle={settle}>{parts![mark.key]}</PaintedLogo>
+        if (mark.kind === 'logo') return <PaintedLogo key={key} box={box} paints={paints as Paint<LogoMark>[]} samples={samples} settle={settle}>{parts![mark.key]}</PaintedLogo>
+        const end = mark.kind === 'icon' && mark.click ? Number(iconOn) : 1
+        const progress = { samples, step: paints[0]!.step, rest: settle ? end : undefined }
+        if (mark.kind === 'morph') return <MorphPath key={key} mark={mark} {...progress} />
+        if (mark.kind === 'text-path') return <CurvedText key={key} mark={mark} box={box} {...progress} />
+        return <ToggleIcon key={key} mark={mark} box={box} {...progress} />
       })}
     </Svg>
   )
 }
 
 /** SVG artwork paints inside its existing Kui host and uses that host's playhead. */
-export function svgContent(children: ReactNode, bound: CompiledDeclaration | undefined, parts: KuiParts | undefined, playhead: KuiController) {
+export function svgContent(children: ReactNode, bound: CompiledDeclaration | undefined, { parts, playhead, iconOn }: {
+  parts: KuiParts | undefined; playhead: KuiController; iconOn: boolean
+}) {
   const viewport = bound?.steps.find((step) => step.style.svg)?.style.svg
   return { children: viewport
-    ? <>{children}<SvgArtwork bound={bound!} viewport={viewport} parts={parts} playhead={playhead} /></>
+    ? <>{children}<SvgArtwork bound={bound!} viewport={viewport} parts={parts} playhead={playhead} iconOn={iconOn} /></>
     : children }
 }

@@ -70,6 +70,7 @@ at its top and the owner amendments at its bottom win over the plan body.
 | B29 | Controlled navigation and discrete presence, scroll-linked headers and Navigation example | (pending) | GitHub CI pending |
 | B13 | Projected outward ring with high and low presets, measured fit and shared paint and tap ordering | (pending) | GitHub CI pending |
 | B24 | Keyed snap, spy and scroll-to, frame and player scrubbing, and Scroll presets | (pending) | GitHub CI pending |
+| B32 | SVG morphs, icon toggles and path text in the Svg example | (pending) | GitHub CI pending |
 
 ## Next
 
@@ -101,6 +102,7 @@ at its top and the owner amendments at its bottom win over the plan body.
 
 ## Device verification pending
 
+- B32: Verify animated SVG `d` and text-path repaint, text baselines, icon accessibility announcements, and per-frame morph cost on iOS and Android.
 - B24: On iOS and Android, verify keyed snap settling, deceleration, nested scroller ownership,
   and seek behavior with a real player.
 - B13: On iOS and Android, verify perspective, edge-on flicker and overlapping hit order. Check Android z order and clipping during rotation.

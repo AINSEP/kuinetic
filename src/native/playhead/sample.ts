@@ -100,7 +100,7 @@ export function buildPlan(compiled: CompiledDeclaration | undefined, warn: (mess
   return { steps, spanMs: compiled ? compiled.spanMs : 0, restMs: Math.max(0, ...ends) }
 }
 
-function applyCurve(curve: Curve, t: number): number {
+export function applyCurve(curve: Curve, t: number): number {
   'worklet'
   if (curve.steps > 0) {
     if (t >= 1) return 1
