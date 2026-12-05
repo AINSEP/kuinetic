@@ -33,6 +33,7 @@ import { mediaClip, mediaContent, mediaSurface } from './media/index.js'
 import type { MediaSurface } from './media/index.js'
 import { interactionContent, pointerEvents, useInputActivation, useInteractionEdges } from './interaction/index.js'
 import { svgContent } from './svg/index.js'
+import type { MeterInputs } from './svg/meters.js'
 import type { LayoutInputs } from './layout/size.js'
 import { navigationAccessibility, useScrollNavigation } from './navigation.js'
 import type { KuiPlayer } from './media/player.js'
@@ -71,6 +72,7 @@ export type KuiInputs = GestureInputs & LayoutInputs & ScrollNavigationInputs & 
   onScrollProgress?: (value: ScrollProgress) => void
   /** Called after a controlled navigation entrance finishes and the host is ready for app focus. */
   onOpened?: () => void
+  meter?: MeterInputs
 }
 
 /** The declaration and runtime props shared by the native hosts. */
@@ -417,7 +419,7 @@ function useHostPaint(
   },
 ) {
   const paint = withScrub(scrollPaint(bound, scroll, playhead, children), scroll.scrub, { inputs, parts, active })
-  const { children: artwork } = svgContent(paint.children, bound, { parts, playhead, iconOn })
+  const { children: artwork } = svgContent(paint.children, bound, { parts, playhead, iconOn, meter: inputs?.meter })
   const page = pageContent(artwork, bound, playhead, { parts, onSwap: inputs?.onSwap })
   const media = mediaSurface(bound, inputs, paint.samples)
   const { children: mediaArtwork } = mediaContent(page, media, parts)

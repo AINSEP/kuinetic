@@ -78,6 +78,7 @@ at its top and the owner amendments at its bottom win over the plan body.
 | B47 | Bounded SVG particle and fluid simulation and Simulation example | (pending) | GitHub CI pending |
 | B21 | Variable font axes, measured marquee, projected extrusion and Text presets | (pending) | GitHub CI pending |
 | B30 | Page tracks, scoped curtains, cancellable live swaps and Pages example | (pending) | GitHub CI pending |
+| B33 | Controlled and animated SVG meters, accessible values and Meters example | (pending) | GitHub CI pending |
 
 ## Next
 
@@ -155,6 +156,7 @@ at its top and the owner amendments at its bottom win over the plan body.
 - B27: On iOS and Android, verify keyboard focus and blur with an empty and a filled TextInput,
   switch semantics, and single checked-state announcements and range adjustment with TalkBack and VoiceOver.
 - B31: On iOS and Android, verify animated dash, stroke color and fill repaint, logo transform origins, chart baselines and SVG clipping.
+- B33: In Meters on iOS and Android, verify SVG edge quality, palette contrast, paint cadence and VoiceOver/TalkBack announcements.
 - B45: On iOS and Android, verify Expo playback sample delivery and cadence, audio route changes,
   interruption and resume, and end-to-end latency in the Audio example.
 

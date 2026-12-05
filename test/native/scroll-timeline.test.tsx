@@ -3,7 +3,7 @@ import { AccessibilityInfo, FlatList, I18nManager, Platform, ScrollView, View } 
 import { act, create } from 'react-test-renderer'
 import type { ReactTestRenderer } from 'react-test-renderer'
 import Animated from 'react-native-reanimated'
-import { Circle } from 'react-native-svg'
+import { Circle, Path } from 'react-native-svg'
 import * as worklets from 'react-native-worklets'
 import { compileDeclaration, prepareDeclaration } from '../../src/native/compile/index'
 import { resolveEffects } from '../../src/native/compile/resolve'
@@ -108,7 +108,7 @@ it('shares the sampler between a scroll-driven path, a clock-driven sibling, bar
   const caller = jest.fn()
   const reporter = { warn: jest.fn() }
   function Scene() {
-    const motion = useKui('motion-path path:"M0 0 L100 0" anchor:top-left ease:linear timeline:scroll')
+    const motion = useKui('motion-path path:"M0 0 L100 0" anchor:"top left" ease:linear timeline:scroll')
     return (
       <Kui.Provider reporter={reporter}>
         <Kui.ScrollView onScroll={caller}>
@@ -117,7 +117,7 @@ it('shares the sampler between a scroll-driven path, a clock-driven sibling, bar
           <Kui testID="x" fx="scroll-progress-bar timeline:scroll ease:linear" />
           <Kui testID="y" fx="scroll-progress-bar-y timeline:scroll ease:linear" />
           <Kui testID="ring" fx="scroll-progress-ring timeline:scroll ease:linear length:120" />
-          <Kui testID="meter" fx="progress-ring length:60" />
+          <Kui testID="meter" fx="progress-ring 500ms linear" />
         </Kui.ScrollView>
       </Kui.Provider>
     )
@@ -142,7 +142,14 @@ it('shares the sampler between a scroll-driven path, a clock-driven sibling, bar
   const ring = tree.root.findByType(Circle)
   expect(ring.props.strokeDasharray).toEqual([120, 120])
   expect(ring.props.jestAnimatedProps.value.strokeDashoffset).toBe(60)
-  expect(reporter.warn).toHaveBeenCalledWith(expect.stringContaining('"progress-ring"'))
+  const meter = tree.root.findAllByType(Path).find((path) => path.props.strokeDasharray)!
+  expect(meter.props.strokeDasharray[0]).toBeCloseTo(263.8937829)
+  expect(meter.props.jestAnimatedProps.value.strokeDashoffset).toBeCloseTo(131.9468915)
+  const end = scroll(400)
+  act(() => tree.root.findByType(Animated.ScrollView).props.onScrollWorklet.workletEventHandler.worklet(end))
+  expect(ring.props.jestAnimatedProps.value.strokeDashoffset).toBe(0)
+  expect(meter.props.jestAnimatedProps.value.strokeDashoffset).toBeCloseTo(131.9468915)
+  expect(reporter.warn).not.toHaveBeenCalled()
 })
 
 it('updates view progress on resize while the time sibling continues, then releases each nested source independently', () => {

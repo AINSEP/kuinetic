@@ -18,6 +18,7 @@ import type { ScrubTrack } from '../scroll/scrub.js'
 import type { ProgressTrack, ScrollTimeline } from '../scroll/timeline.js'
 import type { SimulationTrack } from '../simulation.js'
 import type { SvgTrack } from '../svg/draw.js'
+import type { MeterTrack } from '../svg/meters.js'
 import type { PaintTrack } from '../text/paint.js'
 import type { MovingTrack } from '../text/moving.js'
 
@@ -71,6 +72,7 @@ export interface StyleTrack {
   scrollRing?: number
   scrollProgress?: ProgressTrack
   svg?: SvgTrack
+  meter?: MeterTrack
   textPlayback?: TextPlaybackTrack
   paint?: PaintTrack
   moving?: MovingTrack

@@ -1,6 +1,6 @@
 import { useId, useMemo } from 'react'
 import type { ReactNode } from 'react'
-import Animated, { interpolateColor, processColor, useAnimatedProps } from 'react-native-reanimated'
+import Animated, { interpolateColor, processColor, useAnimatedProps, useDerivedValue } from 'react-native-reanimated'
 import Svg, { ClipPath, Defs, G, Path, Rect, RNSVGGroup } from 'react-native-svg'
 import type { PathProps } from 'react-native-svg'
 import { dashAt } from '../../shared/svg/draw.js'
@@ -12,6 +12,8 @@ import type { KuiController, StepSample } from '../playhead/index.js'
 import type { KuiParts } from '../renderers.js'
 import type { FillPaint, PathPaint, SvgMark, SvgTrack } from './draw.js'
 import { CurvedText, MorphPath, ToggleIcon } from './morph.js'
+import { MeterArtwork } from './meters.js'
+import type { MeterInputs, MeterTrack } from './meters.js'
 
 const AnimatedPath = Animated.createAnimatedComponent(Path)
 const AnimatedRect = Animated.createAnimatedComponent(Rect)
@@ -161,12 +163,46 @@ function SvgArtwork({ bound, viewport, parts, playhead, iconOn }: Readonly<{
   )
 }
 
+function MeterLayer({ paints, samples, settle, input }: Readonly<Layer<MeterTrack> & { input?: MeterInputs }>) {
+  const value = clamp01(input?.value ?? 1)
+  const fraction = useDerivedValue(() => {
+    const { mark, progress } = paintAt(paints, samples.value, settle)
+    const from = mark.kind === 'stroke' ? 0 : mark.from
+    return value * (from + (1 - from) * clamp01(progress))
+  })
+  return <MeterArtwork shape={paints[0]!.mark} fraction={fraction} value={value} input={input} />
+}
+
+function SvgMeters({ bound, playhead, input }: Readonly<{
+  bound: CompiledDeclaration; playhead: KuiController; input?: MeterInputs
+}>) {
+  const paints = useMemo(() => collectMeters(bound), [bound])
+  const { reducedMotion } = useDevice()
+  const settle = reducedMotion === true && bound.reducedMotion !== 'shorten'
+  return [...paints].map(([name, group]) =>
+    <MeterLayer key={name} paints={group} samples={playhead.samples} settle={settle} input={input} />)
+}
+
+function collectMeters(bound: CompiledDeclaration) {
+  const meters = new Map<string, Paint<MeterTrack>[]>()
+  bound.steps.forEach(({ effect, style: { meter } }, step) => {
+    if (!meter) return
+    if (!meters.has(effect)) meters.set(effect, [])
+    meters.get(effect)!.push({ mark: meter, step })
+  })
+  return meters
+}
+
 /** SVG artwork paints inside its existing Kui host and uses that host's playhead. */
-export function svgContent(children: ReactNode, bound: CompiledDeclaration | undefined, { parts, playhead, iconOn }: {
-  parts: KuiParts | undefined; playhead: KuiController; iconOn: boolean
+export function svgContent(children: ReactNode, bound: CompiledDeclaration | undefined, { parts, playhead, iconOn, meter }: {
+  parts: KuiParts | undefined; playhead: KuiController; iconOn: boolean; meter?: MeterInputs
 }) {
   const viewport = bound?.steps.find((step) => step.style.svg)?.style.svg
-  return { children: viewport
-    ? <>{children}<SvgArtwork bound={bound!} viewport={viewport} parts={parts} playhead={playhead} iconOn={iconOn} /></>
-    : children }
+  const hasMeters = bound?.steps.some((step) => step.style.meter)
+  if (!viewport && !hasMeters) return { children }
+  return { children: <>
+    {children}
+    {viewport && <SvgArtwork bound={bound!} viewport={viewport} parts={parts} playhead={playhead} iconOn={iconOn} />}
+    {hasMeters && <SvgMeters bound={bound!} playhead={playhead} input={meter} />}
+  </> }
 }

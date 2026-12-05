@@ -34,6 +34,7 @@ import { prepareScrollRenderer } from './scroll/renderer.js'
 import { prepareSimulation } from './simulation.js'
 import { bindSvg, svgPresets } from './svg/draw.js'
 import type { SvgInputs } from './svg/draw.js'
+import { bindMeter, meterPresets } from './svg/meters.js'
 import { preparePaint } from './text/paint.js'
 import { movingProblem, movingTimelineProblem, prepareMoving } from './text/moving.js'
 import { pageParts, preparePageRenderer } from './transitions/compile.js'
@@ -241,6 +242,9 @@ function prepareSourceRenderer(effect: ResolvedEffect) {
 }
 
 function prepareArtworkRenderer(effect: ResolvedEffect) {
+  if (meterPresets.has(effect.spec.name)) {
+    return { renderer: 'svg' as const, style: EMPTY_STYLE, channels: [`svg:meter:${effect.spec.name}`], problems: [] }
+  }
   if (svgPresets.has(effect.spec.name)) {
     return { renderer: 'svg' as const, style: EMPTY_STYLE,
       channels: effect.primitive.channels.map((channel) => `svg:${channel}`), problems: [] }
@@ -348,9 +352,12 @@ function bindSvgRenderer(step: CompiledStep, host: Attachment, diagnostics: stri
   if (step.primitive === 'icon-toggle' && step.params.toggle === 'click' && host.kind !== 'pressable') {
     problems.push('toggle:click requires Kui.Pressable')
   }
-  const svg = problems.length === 0 ? bindSvg(step, host.svg, host.parts, problems) : undefined
+  const artwork = meterPresets.has(step.effect) ? { meter: bindMeter(step, host.svg, problems) }
+    : { svg: problems.length === 0 ? bindSvg(step, host.svg, host.parts, problems) : undefined }
   diagnostics.push(...problems.map((message) => `"${step.effect}": ${message}`))
-  return svg ? { ...step, style: { ...step.style, svg }, target: { kind: 'host' } } : withoutRenderer(step, 'unsupported')
+  return artwork.meter || artwork.svg
+    ? { ...step, style: { ...step.style, ...artwork }, target: { kind: 'host' } }
+    : withoutRenderer(step, 'unsupported')
 }
 
 function bindStyle(step: CompiledStep, host: Attachment, problems: string[]): StyleTrack {
