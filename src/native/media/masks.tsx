@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import { StyleSheet, View } from 'react-native'
 import Animated, { useAnimatedProps, useAnimatedStyle } from 'react-native-reanimated'
 import { ClipPath, RNSVGPath } from 'react-native-svg'
-import { CURTAIN_REVEAL_TRACK, MASK_REVEAL_TRACK, WIPE_CIRCLE_TRACK, WIPE_DIAGONAL_TRACK } from '../../shared/motion/media.js'
+import { BEFORE_AFTER_WIPE_TRACK, CURTAIN_REVEAL_TRACK, MASK_REVEAL_TRACK, WIPE_CIRCLE_TRACK, WIPE_DIAGONAL_TRACK } from '../../shared/motion/media.js'
 import { WIPE_TRACK_SETS } from '../../shared/motion/reveals.js'
 import { clamp01 } from '../../shared/scroll/progress.js'
 import type { ViewBox } from '../../shared/svg/draw.js'
@@ -14,7 +14,7 @@ const ClipShape = Animated.createAnimatedComponent(RNSVGPath)
 type Insets = [number, number, number, number]
 export type MaskTrack = { kind: 'rect'; insets: Insets } | { kind: 'circle' | 'diagonal'; extent: number }
 
-const INSETS = new Map(WIPE_TRACK_SETS[0]!.tracks.map((track) => {
+const INSETS = new Map([...WIPE_TRACK_SETS[0]!.tracks, BEFORE_AFTER_WIPE_TRACK].map((track) => {
   const value = track.stops[0]!.declarations[0]!.values[0] as { literal: string }
   const [top, right, bottom, left = right] = value.literal.slice(6, -1).split(' ').map(Number.parseFloat)
   return [track.id, [top!, right!, bottom!, left!] as Insets]

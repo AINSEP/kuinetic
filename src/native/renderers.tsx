@@ -21,7 +21,7 @@ import { AUDIO_SOURCE_DESCRIPTOR } from '../shared/simulation/audio.js'
 import { formParts, isSubmit, prepareField } from './forms/index.js'
 import { prepareNavigationRenderer } from './navigation.js'
 import { preparePan } from './gesture/pan.js'
-import { mediaProblem, prepareMedia } from './media/index.js'
+import { mediaProblem, mediaTimelineProblem, prepareMedia } from './media/index.js'
 import type { MediaInputs } from './media/index.js'
 import { bindInteraction, interactionPreset, prepareInteraction } from './interaction/tracks.js'
 import { prepareTravel } from './path/travel.js'
@@ -111,7 +111,7 @@ function controlledTimelineProblem(renderer: RendererName, style: StyleTrack, ti
 }
 
 function timelineProblem(renderer: RendererName, style: StyleTrack, timeline: Timeline): string | undefined {
-  const controlled = controlledTimelineProblem(renderer, style, timeline)
+  const controlled = controlledTimelineProblem(renderer, style, timeline) ?? mediaTimelineProblem(style.framing, timeline)
   if (controlled) return controlled
   const scroll = SCROLL_TIMELINES.has(timeline)
   const timed = timeline === 'time'
@@ -272,6 +272,15 @@ function prepareTrackRenderer(effect: ResolvedEffect) {
   return prepareSpatial(effect) ?? prepareField(effect) ?? prepareMediaRenderer(effect) ?? prepareFeedback(effect) ?? prepareStyleRenderer(feedbackStyle(effect))
 }
 
+function prepareMediaRenderer(effect: ResolvedEffect) {
+  const media = prepareMedia(effect)
+  if (!media) return
+  if (media.problems.length > 0) return refuse(media.problems)
+  const artwork = media.track.framing ? ['media:artwork'] : undefined
+  const channels = artwork ?? (media.track.mask ? ['clip'] : [...effect.primitive.channels])
+  return { renderer: 'style' as const, style: media.track, channels, problems: [] }
+}
+
 function prepareDeck(params: Record<string, string>, name: string, channels: string[]) {
   const { carousel, warnings } = prepareCarousel(params, name)
   if (!carousel) return refuse(warnings)
@@ -284,13 +293,6 @@ function bindDeckAlias(step: CompiledStep, kind: HostKind, diagnostics: string[]
   diagnostics.push(...deck.problems)
   if (deck.renderer === null) return withoutRenderer(step, 'unsupported')
   return { ...step, renderer: deck.renderer, style: deck.style, channels: deck.channels }
-}
-
-function prepareMediaRenderer(effect: ResolvedEffect) {
-  const media = prepareMedia(effect)
-  if (media) return media.problems.length ? refuse(media.problems) : {
-    renderer: 'style' as const, style: media.track, channels: media.track.mask ? ['clip'] : [...effect.primitive.channels], problems: [],
-  }
 }
 
 function feedbackProblem(mark: NonNullable<StyleTrack['feedback']>, host: Attachment, timeline: Timeline) {

@@ -15,6 +15,7 @@ import { readTween } from '../../shared/tween/model.js'
 import type { TweenDirection, TweenRead } from '../../shared/tween/model.js'
 import { foldScrollParams } from '../scroll/timeline.js'
 import type { EffectSpec, ParameterSchema, Timeline } from '../../shared/types.js'
+import { framingTiming } from '../media/framing.js'
 import { fieldTiming } from '../forms/fields.js'
 import { textPlaybackLoops } from '../text/playback.js'
 import { splitMotion } from '../text/split.js'
@@ -196,6 +197,7 @@ function resolveOne(raw: EffectSpec, preset: Found, timeline: Timeline): Resolve
   return { ...found, keyframed, tween, params, diagnostics, rejectedParams: named.rejectedParams, ...timing, ...playback,
     ...(found.primitive.id === 'split-text-motion' && splitMotion(params)),
     ...(textPlaybackLoops(found.primitive.id, params) && { repeat: 'infinite' }),
+    ...framingTiming(found.primitive.id, params, timing.durationMs, spec),
   }
 }
 

@@ -421,7 +421,7 @@ function useHostPaint(
   const paint = withScrub(scrollPaint(bound, scroll, playhead, children), scroll.scrub, { inputs, parts, active })
   const { children: artwork } = svgContent(paint.children, bound, { parts, playhead, iconOn, meter: inputs?.meter })
   const page = pageContent(artwork, bound, playhead, { parts, onSwap: inputs?.onSwap })
-  const media = mediaSurface(bound, inputs, paint.samples)
+  const media = mediaSurface(bound, inputs, paint.samples, playhead.elapsed)
   const { children: mediaArtwork } = mediaContent(page, media, parts)
   const ambient = ambientContent(mediaArtwork, bound, playhead, { parts, inputs, style: style as StyleProp<ViewStyle> })
   const simulation = useHostSimulation(bound, playhead, enabled)

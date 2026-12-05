@@ -4,6 +4,7 @@ import type { CarouselTrack } from '../carousel/poses.js'
 import type { FeedbackTrack } from '../feedback/index.js'
 import type { PanOptions } from '../gesture/pan.js'
 import type { SwipeOptions } from '../gesture/release.js'
+import type { FramingTrack } from '../media/framing.js'
 import type { FilterTrack } from '../media/filters.js'
 import type { MaskTrack } from '../media/masks.js'
 import type { InteractionTrack } from '../interaction/tracks.js'
@@ -81,6 +82,7 @@ export interface StyleTrack {
   numbers?: NumberTrack
   pin?: PinTrack
   navigationOpen?: true
+  framing?: FramingTrack
   navigation?: NavigationTrack
   scrub?: ScrubTrack
   mask?: MaskTrack

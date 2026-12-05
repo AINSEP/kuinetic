@@ -1,7 +1,6 @@
 import { Children, useEffect, useId, useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
 import { Image as NativeImage, Platform, StyleSheet, View } from 'react-native'
-import type { ImageURISource } from 'react-native'
 import Animated, { useAnimatedProps } from 'react-native-reanimated'
 import Svg, { Defs, G, Image, RNSVGGroup } from 'react-native-svg'
 import { BLUR_TRACK_SETS, MEDIA_FILTER_TRACK_SETS } from '../../shared/motion/filters.js'
@@ -16,12 +15,15 @@ import type { CompiledDeclaration, StyleTrack } from '../compile/types.js'
 import { useDevice } from '../device.js'
 import type { Attachment, KuiParts } from '../renderers.js'
 import { filterAmount, presetFilter, SvgFilters } from './filters.js'
+import { FramingArtwork, framingProblem, prepareFraming } from './framing.js'
+import type { FramingInputs, FramingTrack, MediaSource as Source } from './framing.js'
+import type { Timeline } from '../../shared/types.js'
+import type { KuiController } from '../playhead/index.js'
 import { NativeWipe, presetMask, SvgClip } from './masks.js'
 import { activePaint } from './sample.js'
 import type { MediaPlayback } from './sample.js'
 
-type Source = ImageURISource | number
-export interface MediaInputs {
+export interface MediaInputs extends FramingInputs {
   /** SVG coordinates for `parts.media` or the supplied image. The Kui host sizes the viewport. */
   viewBox: string
   image?: Source
@@ -34,14 +36,14 @@ const WIPE_NAMES = new Set([...WIPE_PRESETS, MEDIA_TRACK_PRESETS['wipe-circle'],
   MEDIA_TRACK_PRESETS['curtain-reveal'], MEDIA_TRACK_PRESETS['mask-reveal']].map(({ name }) => name))
 const FILTER_TRACKS = new Set([...BLUR_TRACK_SETS, ...MEDIA_FILTER_TRACK_SETS].flatMap(({ tracks }) => tracks.map(({ id }) => id)).concat(DESATURATE_TRACK.id))
 
-export function prepareMedia(effect: ResolvedEffect) {
+export function prepareMedia(effect: ResolvedEffect): { track: StyleTrack; problems: string[] } | undefined {
   const track = effect.tracks[0]
   if (WIPE_NAMES.has(effect.spec.name)) {
     const unsupported = effect.spec.params['start-size'] !== undefined || effect.spec.params.edges !== undefined
     return { track: { channels: [], mask: presetMask(effect) }, problems: unsupported
       ? [`"${effect.spec.name}": native media masks support rectangular insets and horizontal direction`] : [] }
   }
-  if (!track || !FILTER_TRACKS.has(track.id)) return
+  if (!track || !FILTER_TRACKS.has(track.id)) return prepareFraming(effect)
   const declaration = (at: 'from' | 'to') => track.stops.find((stop) => stop.at === at)?.declarations.find(({ property }) => property === 'filter')
   const from = declaration('from')?.values ?? []
   const to = declaration('to')?.values ?? []
@@ -53,9 +55,19 @@ export function prepareMedia(effect: ResolvedEffect) {
   return { track: { ...style.track, filter }, problems: [...style.problems, ...problems.map((message) => `"${effect.spec.name}": ${message}`)] }
 }
 
-export function mediaProblem({ filter, mask }: StyleTrack, { kind, media, parts }: Attachment): string | undefined {
-  if (!filter && !mask) return
+export function mediaProblem({ filter, framing, mask }: StyleTrack, { kind, media, parts }: Attachment): string | undefined {
+  if (!filter && !mask && !framing) return
   if (!['view', 'pressable'].includes(kind)) return `no media renderer for the "${kind}" host`
+  return framing ? framingProblem(framing, media) : maskArtworkProblem({ filter, mask }, media, parts)
+}
+
+export function mediaTimelineProblem(framing: FramingTrack | undefined, timeline: Timeline) {
+  if (timeline !== 'time' && framing && ['slats', 'flight', 'boil'].includes(framing.kind)) {
+    return `timeline:${timeline} has no native media driver`
+  }
+}
+
+function maskArtworkProblem({ filter, mask }: Pick<StyleTrack, 'filter' | 'mask'>, media: MediaInputs | undefined, parts: KuiParts | undefined) {
   if (!media && mask?.kind === 'rect' && !filter) return
   if (!hasArtwork(media, parts)) {
     return filter ? 'filter channels require a supported SVG surface (inputs.media and an image or parts.media)'
@@ -75,10 +87,11 @@ export interface MediaSurface {
   bound: CompiledDeclaration | undefined
   inputs: MediaInputs | undefined
   samples: MediaPlayback['samples']
+  elapsed: KuiController['elapsed']
 }
 
-export function mediaSurface(bound: CompiledDeclaration | undefined, inputs: { media?: MediaInputs } | undefined, samples: MediaPlayback['samples']): MediaSurface {
-  return { bound, inputs: inputs?.media, samples }
+export function mediaSurface(bound: CompiledDeclaration | undefined, inputs: { media?: MediaInputs } | undefined, samples: MediaPlayback['samples'], elapsed: KuiController['elapsed']): MediaSurface {
+  return { bound, inputs: inputs?.media, samples, elapsed }
 }
 
 type SurfaceProps = Readonly<{ children: ReactNode; bound: CompiledDeclaration; samples: MediaPlayback['samples'] }>
@@ -161,7 +174,16 @@ function sourceKey(source: Source | undefined): string {
   return typeof source === 'number' ? `asset:${source}` : source?.uri ?? ''
 }
 
-export function mediaContent(children: ReactNode, { bound, inputs, samples }: MediaSurface, parts: KuiParts | undefined) {
+function FramedSurface({ children, bound, samples, media, elapsed }: SurfaceProps & { media: MediaInputs; elapsed: KuiController['elapsed'] }) {
+  const { reducedMotion } = useDevice()
+  return <FramingArtwork {...{ children, media, elapsed }} steps={bound.steps}
+    playback={{ samples, reduced: reducedMotion === true }} />
+}
+
+export function mediaContent(children: ReactNode, { bound, inputs, samples, elapsed }: MediaSurface, parts: KuiParts | undefined) {
+  if (inputs && bound?.steps.some(({ style }) => style.framing)) {
+    return { children: <FramedSurface {...{ children, bound, samples, elapsed }} media={inputs} /> }
+  }
   if (inputs && bound?.steps.some(({ style }) => style.mask || style.filter)) {
     const key = JSON.stringify([sourceKey(inputs.image), sourceKey(inputs.prepared)])
     return { children: <MediaArtwork key={key} {...{ children, bound, media: inputs, parts, samples }} /> }
