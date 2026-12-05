@@ -260,7 +260,7 @@ function useCarouselTrack(reduced: boolean) {
 }
 
 function depthTrack(track: CarouselTrack) {
-  return track.transition === 'stack' || track.transition === 'orbit' ? track : undefined
+  return track.transition === 'stack' || track.transition === 'orbit' || track.transition === 'ring' ? track : undefined
 }
 
 interface SwipeProps {
@@ -322,7 +322,7 @@ function DeckCards({ deck, keys, cards, testID }: Readonly<DeckCardsProps>) {
   const from = passage?.from
   return (
     <Swipe active={swipe} direction={direction} move={move} testID={testID}>
-      {depth ? <DepthDeck track={depth} keys={keys} index={index} passage={passage?.depth}
+      {depth ? <DepthDeck track={depth} keys={keys} index={index} direction={direction} passage={passage?.depth}
         samples={samples} position={position} crossfade={crossfade} cards={cards} /> : cards.map((card, at) => (
         <Slide key={keys[at]} transition={transition} position={position} samples={samples}
           index={at} current={index} from={from} direction={direction}>

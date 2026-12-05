@@ -21,6 +21,9 @@ const presets = {
   'Short deck': 'carousel-loop 400ms controls:auto',
   Stack: 'carousel-stack 550ms controls:auto shift:28px rise:22px',
   'Flat orbit': 'carousel-orbit 550ms controls:auto',
+  'Outward ring': 'carousel-3d 550ms controls:auto',
+  'High ring': 'carousel-3d-high 550ms controls:auto',
+  'Low ring': 'carousel-3d-low 550ms controls:auto',
 } as const
 
 export default function Carousel() {
@@ -28,8 +31,11 @@ export default function Carousel() {
   const [paused, setPaused] = useState(false)
   const [ordered, setOrdered] = useState(true)
   const loop = preset === 'Mixed width' || preset === 'Short deck'
-  const depth = preset === 'Stack' || preset === 'Flat orbit'
-  const deck = preset === 'Mixed width' || preset === 'Stack' ? cards : cards.slice(0, 3)
+  const ring = presets[preset].startsWith('carousel-3d')
+  const depth = preset === 'Stack' || preset === 'Flat orbit' || ring
+  const compact = loop || depth
+  const shortDeck = cards.slice(0, ring ? 4 : 3)
+  const deck = ['Mixed width', 'Stack'].includes(preset) ? cards : shortDeck
   const data = ordered ? deck : [...deck.slice(1), deck[0]!]
   return (
     <View style={styles.screen}>
@@ -38,7 +44,7 @@ export default function Carousel() {
           <Button key={name} title={name} onPress={() => setPreset(name)} />
         ))}
         <Button title="Reorder slides" onPress={() => setOrdered(!ordered)} />
-        {!loop && !depth && <Button title={paused ? 'Resume autoplay' : 'Hold autoplay'} onPress={() => setPaused(!paused)} />}
+        {!compact && <Button title={paused ? 'Resume autoplay' : 'Hold autoplay'} onPress={() => setPaused(!paused)} />}
       </View>
       <Kui.Carousel
         accessibilityLabel="Landscapes"
@@ -48,7 +54,7 @@ export default function Carousel() {
         keyExtractor={(item) => item.id}
         renderItem={({ item }) => (
           <View style={[styles.card, { backgroundColor: item.color }, loop && { width: item.width }, depth && styles.depthCard]}>
-            <Text style={[styles.label, (loop || depth) && styles.compactLabel]}>{item.label}</Text>
+            <Text style={[styles.label, compact && styles.compactLabel]}>{item.label}</Text>
           </View>
         )}
       />

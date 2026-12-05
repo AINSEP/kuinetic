@@ -1,10 +1,11 @@
-import { useLayoutEffect, useState } from 'react'
+import { useLayoutEffect, useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
 import { StyleSheet, View } from 'react-native'
 import type { LayoutChangeEvent, ViewProps } from 'react-native'
 import Animated, { useAnimatedProps, useAnimatedStyle, useDerivedValue } from 'react-native-reanimated'
 import type { DerivedValue } from 'react-native-reanimated'
 import type { KuiController } from '../playhead/index.js'
+import { measureRing } from './ring.js'
 import { depthCards, depthPosition, measureOrbit } from './stack-orbit.js'
 import type { DepthPassage, DepthTrack } from './stack-orbit.js'
 
@@ -12,6 +13,7 @@ interface DepthDeckProps {
   track: DepthTrack
   keys: readonly string[]
   index: number
+  direction: number
   passage: DepthPassage | undefined
   samples: KuiController['samples']
   position: number
@@ -41,13 +43,16 @@ function useDepthSize(keys: readonly string[], track: DepthTrack) {
   const tallest = Math.max(0, ...keys.map((key) => sizes.get(key)?.height ?? 0))
   const count = keys.length
   const layers = Math.max(0, count - 2)
-  const orbit = track.transition === 'orbit'
-  const rise = orbit ? 0 : track.stack.rise * Math.min(track.stack.depth, layers)
-  const shift = orbit ? 0 : track.stack.shift * Math.min(track.stack.depth, layers)
+  const stack = track.transition === 'stack' ? track.stack : undefined
+  const rise = stack ? stack.rise * Math.min(stack.depth, layers) : 0
+  const shift = stack ? stack.shift * Math.min(stack.depth, layers) : 0
   const reach = Math.min(Math.max(0, viewport - width), Math.abs(shift)) * Math.sign(shift)
-  const geometry = orbit ? measureOrbit(track, { width, extent: Math.max(width, tallest), count, viewport })
-    : { radius: 0, spacing: 0, height: tallest + Math.abs(rise) }
-  return { ...geometry, measure, onLayout: ({ nativeEvent }: LayoutChangeEvent) => setViewport(nativeEvent.layout.width),
+  const geometry = useMemo(() => {
+    if (track.transition === 'ring') return measureRing(track, { width, height: tallest, count, viewport })
+    if (track.transition === 'orbit') return measureOrbit(track, { width, extent: Math.max(width, tallest), count, viewport })
+    return { radius: 0, spacing: 0, height: tallest + Math.abs(rise) }
+  }, [track, width, tallest, count, viewport, rise])
+  return { ...geometry, width, tallest, measure, onLayout: ({ nativeEvent }: LayoutChangeEvent) => setViewport(nativeEvent.layout.width),
     top: (key: string) => (geometry.height - Math.abs(rise) - (sizes.get(key)?.height ?? 0)) / 2 + Math.max(0, rise),
     left: Math.max(0, -reach), right: Math.max(0, reach) }
 }
@@ -81,14 +86,16 @@ function DepthCard({ cardKey, at, poses, top, onLayout, children }: Readonly<Dep
   )
 }
 
-export function DepthDeck({ track, keys, index, passage, samples, position, crossfade, cards }: Readonly<DepthDeckProps>) {
-  const { radius, spacing, height, measure, onLayout, top, left, right } = useDepthSize(keys, track)
+export function DepthDeck({ track, keys, index, direction, passage, samples, position, crossfade, cards }: Readonly<DepthDeckProps>) {
+  const { radius, spacing, height, width, tallest, measure, onLayout, top, left, right } = useDepthSize(keys, track)
+  const angleSpacing = track.transition === 'ring' ? spacing * direction : spacing
   const poses = useDerivedValue(() => {
     'worklet'
     const progress = passage ? samples.value[position]!.progress : 1
     const at = crossfade ? Number(progress >= 0.5) : progress
     const shown = passage ? depthPosition(passage, at) : index
-    return depthCards({ track, keys, shown, radius, spacing, opacity: crossfade ? Math.abs(2 * progress - 1) : 1 })
+    return depthCards({ track, keys, shown, radius, spacing: angleSpacing, width, height: tallest,
+      opacity: crossfade ? Math.abs(2 * progress - 1) : 1 })
   })
   return (
     <View onLayout={onLayout} style={{ height }}>

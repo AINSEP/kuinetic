@@ -7,10 +7,12 @@ import { orbitPose, orbitRadius, orbitWantedRadius, ringAngle, ringSpacing } fro
 import { ABSOLUTE_BASIS, toPixels } from '../../shared/js-params.js'
 import { circularOffset } from '../../shared/scroll/progress.js'
 import type { Destination } from './poses.js'
+import { ringStyle } from './ring.js'
+import type { RingFrame, RingTrack } from './ring.js'
 
 type StackTrack = { transition: 'stack'; stack: StackStyle & { depth: number; rise: number; shift: number } }
 type OrbitTrack = { transition: 'orbit'; arc: number; gap: number; radius: number | undefined; facing: string }
-export type DepthTrack = StackTrack | OrbitTrack
+export type DepthTrack = StackTrack | OrbitTrack | RingTrack
 
 type PreparedDepth = { track?: DepthTrack; warnings: string[] }
 
@@ -74,12 +76,10 @@ export function measureOrbit(track: OrbitTrack, { width, extent, count, viewport
   return { radius, spacing: ringSpacing(track.arc, count), height: extent + 2 * radius }
 }
 
-interface DepthFrame {
+interface DepthFrame extends RingFrame {
   track: DepthTrack
   keys: readonly string[]
   shown: number
-  radius: number
-  spacing: number
   opacity: number
 }
 
@@ -103,15 +103,18 @@ function orbitStyle(track: OrbitTrack, place: number, angle: number, radius: num
     transform: [{ rotate: `${pose.rotate}deg` }, { translateY: pose.translateY }, { rotate: `${pose.rotateAfter}deg` }] }
 }
 
-export function depthCards({ track, keys, shown, radius, spacing, opacity }: DepthFrame) {
+export function depthCards(frame: DepthFrame) {
   'worklet'
+  const { track, keys, shown, radius, spacing, opacity } = frame
   const { step, drift } = snapPosition(shown, keys.length)
   const cards = keys.map((key, at) => {
     const offset = circularOffset(at, step, keys.length)
-    const style = track.transition === 'stack' ? stackStyle(track, { offset, drift, count: keys.length, at })
+    let style: DepthStyle
+    if (track.transition === 'ring') style = ringStyle(track, frame, offset, drift)
+    else style = track.transition === 'stack' ? stackStyle(track, { offset, drift, count: keys.length, at })
       : orbitStyle(track, offset - drift, ringAngle(offset, drift, spacing), radius)
     style.opacity *= opacity
-    return { key, style, eligible: at === step && style.opacity > 0 }
+    return { key, style, eligible: (track.transition === 'ring' || at === step) && style.opacity > 0 }
   })
   // Rank native siblings without moving their React nodes. Equal depths follow the key across reorders.
   const ordered = cards.slice().sort((a, b) =>
