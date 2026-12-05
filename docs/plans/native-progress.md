@@ -36,73 +36,74 @@ at its top and the owner amendments at its bottom win over the plan body.
 | review 1–8 | fix(native): web-matching reduced-motion disable, cold-start hold, worklet checks | 9427431 | cloud `npm run ci` + `ci:native` green (145 jest) |
 | 9 | (cut by the review overrides: no CSS-animation routing) | — | — |
 | 10 | feat(native): parent cascade staggers keyed Kui children | (this commit) | cloud `npm run ci` green (8259, 100%, 1549/1549); `ci:native` green (155 jest, 100%, iOS+Android) |
-| B01 | Renderer binding, parameter validation and Basics example | (pending) | GitHub CI pending |
-| B02 | Screen and nearest-scroll visibility, `Kui.ScrollView` and Visibility example | (pending) | GitHub CI pending |
-| B03 | `Kui.FlatList` row viewability, once-fired key retention and Lists example | (pending) | GitHub CI pending |
-| B02-fix | Cancel pending visibility frames and preserve `Kui.Pressable` callback styles | (pending) | GitHub CI pending |
-| B04 | Visible cadence, busy-tick handling and automatic playback holds | (pending) | GitHub CI pending |
-| B05 | Tween channels, waypoints, per-group easing, tap toggle and Tween example | (pending) | GitHub CI pending |
-| B04-fix | Start and replay cadence at positive zero when there is no cascade delay | (pending) | GitHub CI pending |
-| B06 | Bounded arc-length tables and private SVG geometry dependency | (pending) | GitHub CI pending |
-| B07 | Path travel, fitted SVG guide and Path example | (pending) | GitHub CI pending |
-| B06-fix | Align arc-length interpolation with cumulative distances and accept omitted empty Worklets closures | (pending) | GitHub CI pending |
-| B08-rework | UI-thread pan, bounds, axis locking, wrapping, detents and Gestures example with shared worklet directives | (pending) | GitHub CI pending |
-| B07-fix | Assert path anchor offsets and the fitted SVG guide matrix in Jest | (pending) | GitHub CI pending |
-| B08-fix | Build the pan hook configuration without a spread in the workletized object | (pending) | GitHub CI pending |
-| B09 | UI-thread gesture release, swipe and long press with typed inputs and Gestures presets | (pending) | GitHub CI pending |
-| B10 | Keyed `Kui.Carousel`, slide and fade, accessible navigation, swipe and autoplay | (pending) | GitHub CI pending |
-| B11 | Measured mixed-width `carousel-loop`, bounded short decks and Carousel presets | (pending) | GitHub CI pending |
-| Review 1 | Review 1 fixes | (pending) | GitHub CI pending |
-| B15 | Single-surface flips, accessible flip card, fold and book turn | (pending) | GitHub CI pending |
-| B17 | Text splitting, measured line reveals and Text example | (pending) | GitHub CI pending |
-| B20 | Scroll and view timelines, progress indicators and Scroll example | (pending) | GitHub CI pending |
-| B25 | Keyed FLIP, measured cascade columns and Layout example | (pending) | GitHub CI pending |
-| B27 | Controlled form field visuals and Forms example | (pending) | GitHub CI pending |
-| B31 | SVG stroke drawing, fills, charts, keyed logos and Svg example | (pending) | GitHub CI pending |
-| B45 | App-supplied PCM and spectrum, scoped audio bands and Audio example | (pending) | GitHub CI pending |
-| B12 | Keyed `carousel-stack` and flat `carousel-orbit` with pose-based paint, tap and accessibility eligibility | (pending) | GitHub CI pending |
-| B18 | Typing, scramble, decode, glitch and word cycling in the Text example | (pending) | GitHub CI pending |
-| B19 | Measured text paint and SVG typography in the Text example | (pending) | GitHub CI pending |
-| B22 | Locale-aware counters, rolling digit columns, formatted tokens and Numbers example | (pending) | GitHub CI pending |
-| B23 | Scroll pinning, stacking cards, horizontal strips and Scroll presets | (pending) | GitHub CI pending |
-| B26 | Measured accordion, anchored expansion and tab-indicator Layout presets | (pending) | GitHub CI pending |
-| B28 | Form strength, keyed step progress, submit feedback and Forms presets | (pending) | GitHub CI pending |
-| B29 | Controlled navigation and discrete presence, scroll-linked headers and Navigation example | (pending) | GitHub CI pending |
-| B13 | Projected outward ring with high and low presets, measured fit and shared paint and tap ordering | (pending) | GitHub CI pending |
-| B24 | Keyed snap, spy and scroll-to, frame and player scrubbing, and Scroll presets | (pending) | GitHub CI pending |
-| B32 | SVG morphs, icon toggles and path text in the Svg example | (pending) | GitHub CI pending |
-| B35 | Native wipes, SVG media filters and Media example | (pending) | GitHub CI pending |
-| B37 | Ambient gradients, patterns, accents, glass and Ambient example | (pending) | GitHub CI pending |
-| B38 | Press, hover and focus poses, SVG accents and Interaction example | (pending) | GitHub CI pending |
-| B34 | Feedback style tracks, loading indicators, bounded bursts, copy confirmation and refresh | (pending) | GitHub CI pending |
-| B47 | Bounded SVG particle and fluid simulation and Simulation example | (pending) | GitHub CI pending |
-| B21 | Variable font axes, measured marquee, projected extrusion and Text presets | (pending) | GitHub CI pending |
-| B30 | Page tracks, scoped curtains, cancellable live swaps and Pages example | (pending) | GitHub CI pending |
-| B33 | Controlled and animated SVG meters, accessible values and Meters example | (pending) | GitHub CI pending |
-| B14 | Inside ring, helix, drum, sphere and coverflow on the projected Carousel deck | (pending) | GitHub CI pending |
-| B16 | Six keyed cube faces, quarter turn and three-axis tumble in Spatial | (pending) | GitHub CI pending |
-| B36 | Framed media, paired wipes, slats, measured image flights and prepared boil frames | (pending) | GitHub CI pending |
-| B41 | Native device frames, accessible comparisons, hotspots and Widgets example | (pending) | GitHub CI pending |
-| B39 | Measured touch geometry, group and proximity effects, clipped cursor overlays and Interaction grid | (pending) | GitHub CI pending |
-| B40 | Masked labels, intent, anchored previews and search expansion | (pending) | GitHub CI pending |
-| B42 | Keyed image lightbox, accessible modal controls and measured opening flight | (pending) | GitHub CI pending |
-| B46 | Keyed scene windows and projected time, scroll, touch and audio camera layers | (pending) | GitHub CI pending |
-| B43 | Native video, backgrounds, keyed video lightbox and hero decks, and SVG warp | (pending) | GitHub CI pending |
-| B44 | Sticky keyed scroll story, slow motion, nested pause scopes and switcher | (pending) | GitHub CI pending |
-| B10–B16 | Review 2 fixes (family A) | (pending) | Cloud software checks, device verification pending |
-| — | Review 2 fixes (family B) | (pending) | GitHub CI pending |
-| Review 2 fixes (family C) | Scroll, layout, form and navigation regressions | (pending) | GitHub CI and device verification pending |
-| Review 2 fixes (family D) | SVG handoffs and geometry, meter accessibility, feedback, media and ambient scroll holds | (pending) | GitHub CI and device verification pending |
-| Review 2 | Review 2 fixes (family E) | (pending) | GitHub CI pending |
-| B48 | Native catalog support, observable case index, generated declaration types and Catalog example | (pending) | GitHub CI and device verification pending |
-| B49 | Native guide, catalog-to-family preset picker, packed route and web isolation gates | (pending) | Reviewed SHA and GitHub CI pending |
-| Final review fixes | Repair scrub, scope, media and replay behavior, enforce preset coverage and expose device fixtures | (pending) | Software checks in Cloud, device verification pending |
+| B01 | Renderer binding, parameter validation and Basics example | ab628b6 | GitHub CI green (ci, native, visual-pages at 92ecfd1); device verification pending |
+| B02 | Screen and nearest-scroll visibility, `Kui.ScrollView` and Visibility example | 0205af3 | GitHub CI green (ci, native, visual-pages at 92ecfd1); device verification pending |
+| B03 | `Kui.FlatList` row viewability, once-fired key retention and Lists example | a0b1c02 | GitHub CI green (ci, native, visual-pages at 92ecfd1); device verification pending |
+| B02-fix | Cancel pending visibility frames and preserve `Kui.Pressable` callback styles | 067f95f | GitHub CI green (ci, native, visual-pages at 92ecfd1); device verification pending |
+| B04 | Visible cadence, busy-tick handling and automatic playback holds | 62e2e45 | GitHub CI green (ci, native, visual-pages at 92ecfd1); device verification pending |
+| B05 | Tween channels, waypoints, per-group easing, tap toggle and Tween example | cec7754 | GitHub CI green (ci, native, visual-pages at 92ecfd1); device verification pending |
+| B04-fix | Start and replay cadence at positive zero when there is no cascade delay | 7b01ef8 | GitHub CI green (ci, native, visual-pages at 92ecfd1); device verification pending |
+| B06 | Bounded arc-length tables and private SVG geometry dependency | 96e31ce | GitHub CI green (ci, native, visual-pages at 92ecfd1); device verification pending |
+| B07 | Path travel, fitted SVG guide and Path example | 7370845 | GitHub CI green (ci, native, visual-pages at 92ecfd1); device verification pending |
+| B06-fix | Align arc-length interpolation with cumulative distances and accept omitted empty Worklets closures | eb7227a | GitHub CI green (ci, native, visual-pages at 92ecfd1); device verification pending |
+| B08-rework | UI-thread pan, bounds, axis locking, wrapping, detents and Gestures example with shared worklet directives | c8dfbe0 | GitHub CI green (ci, native, visual-pages at 92ecfd1); device verification pending |
+| B07-fix | Assert path anchor offsets and the fitted SVG guide matrix in Jest | 2285726 | GitHub CI green (ci, native, visual-pages at 92ecfd1); device verification pending |
+| B08-fix | Build the pan hook configuration without a spread in the workletized object | f24edc9 | GitHub CI green (ci, native, visual-pages at 92ecfd1); device verification pending |
+| B09 | UI-thread gesture release, swipe and long press with typed inputs and Gestures presets | af137d2 | GitHub CI green (ci, native, visual-pages at 92ecfd1); device verification pending |
+| B10 | Keyed `Kui.Carousel`, slide and fade, accessible navigation, swipe and autoplay | 1cdfc5e | GitHub CI green (ci, native, visual-pages at 92ecfd1); device verification pending |
+| B11 | Measured mixed-width `carousel-loop`, bounded short decks and Carousel presets | 5519435 | GitHub CI green (ci, native, visual-pages at 92ecfd1); device verification pending |
+| Review 1 | Review 1 fixes | 60001fe | GitHub CI green (ci, native, visual-pages at 92ecfd1); device verification pending |
+| B15 | Single-surface flips, accessible flip card, fold and book turn | ace4d1f | GitHub CI green (ci, native, visual-pages at 92ecfd1); device verification pending |
+| B17 | Text splitting, measured line reveals and Text example | ccafb4b | GitHub CI green (ci, native, visual-pages at 92ecfd1); device verification pending |
+| B20 | Scroll and view timelines, progress indicators and Scroll example | 3c8e444 | GitHub CI green (ci, native, visual-pages at 92ecfd1); device verification pending |
+| B25 | Keyed FLIP, measured cascade columns and Layout example | 6ed1cec | GitHub CI green (ci, native, visual-pages at 92ecfd1); device verification pending |
+| B27 | Controlled form field visuals and Forms example | 6941c2f | GitHub CI green (ci, native, visual-pages at 92ecfd1); device verification pending |
+| B31 | SVG stroke drawing, fills, charts, keyed logos and Svg example | e24139b | GitHub CI green (ci, native, visual-pages at 92ecfd1); device verification pending |
+| B45 | App-supplied PCM and spectrum, scoped audio bands and Audio example | 1bc5afd | GitHub CI green (ci, native, visual-pages at 92ecfd1); device verification pending |
+| B12 | Keyed `carousel-stack` and flat `carousel-orbit` with pose-based paint, tap and accessibility eligibility | c572bc5 | GitHub CI green (ci, native, visual-pages at 92ecfd1); device verification pending |
+| B18 | Typing, scramble, decode, glitch and word cycling in the Text example | 0a5e060 | GitHub CI green (ci, native, visual-pages at 92ecfd1); device verification pending |
+| B19 | Measured text paint and SVG typography in the Text example | bf755da | GitHub CI green (ci, native, visual-pages at 92ecfd1); device verification pending |
+| B22 | Locale-aware counters, rolling digit columns, formatted tokens and Numbers example | 7ea1957 | GitHub CI green (ci, native, visual-pages at 92ecfd1); device verification pending |
+| B23 | Scroll pinning, stacking cards, horizontal strips and Scroll presets | b4f96e4 | GitHub CI green (ci, native, visual-pages at 92ecfd1); device verification pending |
+| B26 | Measured accordion, anchored expansion and tab-indicator Layout presets | 6f2e875 | GitHub CI green (ci, native, visual-pages at 92ecfd1); device verification pending |
+| B28 | Form strength, keyed step progress, submit feedback and Forms presets | 89845cd | GitHub CI green (ci, native, visual-pages at 92ecfd1); device verification pending |
+| B29 | Controlled navigation and discrete presence, scroll-linked headers and Navigation example | 81ddb3a | GitHub CI green (ci, native, visual-pages at 92ecfd1); device verification pending |
+| B13 | Projected outward ring with high and low presets, measured fit and shared paint and tap ordering | ad526b1 | GitHub CI green (ci, native, visual-pages at 92ecfd1); device verification pending |
+| B24 | Keyed snap, spy and scroll-to, frame and player scrubbing, and Scroll presets | 5641390 | GitHub CI green (ci, native, visual-pages at 92ecfd1); device verification pending |
+| B32 | SVG morphs, icon toggles and path text in the Svg example | 8f5f7a2 | GitHub CI green (ci, native, visual-pages at 92ecfd1); device verification pending |
+| B35 | Native wipes, SVG media filters and Media example | 56db75f | GitHub CI green (ci, native, visual-pages at 92ecfd1); device verification pending |
+| B37 | Ambient gradients, patterns, accents, glass and Ambient example | 2df7609 | GitHub CI green (ci, native, visual-pages at 92ecfd1); device verification pending |
+| B38 | Press, hover and focus poses, SVG accents and Interaction example | 53d4f51 | GitHub CI green (ci, native, visual-pages at 92ecfd1); device verification pending |
+| B34 | Feedback style tracks, loading indicators, bounded bursts, copy confirmation and refresh | 6366391 | GitHub CI green (ci, native, visual-pages at 92ecfd1); device verification pending |
+| B47 | Bounded SVG particle and fluid simulation and Simulation example | aef97f1 | GitHub CI green (ci, native, visual-pages at 92ecfd1); device verification pending |
+| B21 | Variable font axes, measured marquee, projected extrusion and Text presets | d530b5b | GitHub CI green (ci, native, visual-pages at 92ecfd1); device verification pending |
+| B30 | Page tracks, scoped curtains, cancellable live swaps and Pages example | 393e7f6 | GitHub CI green (ci, native, visual-pages at 92ecfd1); device verification pending |
+| B33 | Controlled and animated SVG meters, accessible values and Meters example | c97c926 | GitHub CI green (ci, native, visual-pages at 92ecfd1); device verification pending |
+| B14 | Inside ring, helix, drum, sphere and coverflow on the projected Carousel deck | 41507b0 | GitHub CI green (ci, native, visual-pages at 92ecfd1); device verification pending |
+| B16 | Six keyed cube faces, quarter turn and three-axis tumble in Spatial | a349ab6 | GitHub CI green (ci, native, visual-pages at 92ecfd1); device verification pending |
+| B36 | Framed media, paired wipes, slats, measured image flights and prepared boil frames | 7ebc355 | GitHub CI green (ci, native, visual-pages at 92ecfd1); device verification pending |
+| B41 | Native device frames, accessible comparisons, hotspots and Widgets example | 4fbb4e5 | GitHub CI green (ci, native, visual-pages at 92ecfd1); device verification pending |
+| B39 | Measured touch geometry, group and proximity effects, clipped cursor overlays and Interaction grid | 042e045 | GitHub CI green (ci, native, visual-pages at 92ecfd1); device verification pending |
+| B40 | Masked labels, intent, anchored previews and search expansion | 0ec7055 | GitHub CI green (ci, native, visual-pages at 92ecfd1); device verification pending |
+| B42 | Keyed image lightbox, accessible modal controls and measured opening flight | 7284798 | GitHub CI green (ci, native, visual-pages at 92ecfd1); device verification pending |
+| B46 | Keyed scene windows and projected time, scroll, touch and audio camera layers | 7d2b254 | GitHub CI green (ci, native, visual-pages at 92ecfd1); device verification pending |
+| B43 | Native video, backgrounds, keyed video lightbox and hero decks, and SVG warp | 7f79ab1 | GitHub CI green (ci, native, visual-pages at 92ecfd1); device verification pending |
+| B44 | Sticky keyed scroll story, slow motion, nested pause scopes and switcher | f7a8488 | GitHub CI green (ci, native, visual-pages at 92ecfd1); device verification pending |
+| B10–B16 | Review 2 fixes (family A) | d91bddb | GitHub CI green (ci, native, visual-pages at 92ecfd1); device verification pending |
+| — | Review 2 fixes (family B) | 0ef1e33 | GitHub CI green (ci, native, visual-pages at 92ecfd1); device verification pending |
+| Review 2 fixes (family C) | Scroll, layout, form and navigation regressions | a8a8562 | GitHub CI green (ci, native, visual-pages at 92ecfd1); device verification pending |
+| Review 2 fixes (family D) | SVG handoffs and geometry, meter accessibility, feedback, media and ambient scroll holds | 7833a27 | GitHub CI green (ci, native, visual-pages at 92ecfd1); device verification pending |
+| Review 2 | Review 2 fixes (family E) | 114118d | GitHub CI green (ci, native, visual-pages at 92ecfd1); device verification pending |
+| B48 | Native catalog support, observable case index, generated declaration types and Catalog example | 174d208 | GitHub CI green (ci, native, visual-pages at 92ecfd1); device verification pending |
+| B49 | Native guide, catalog-to-family preset picker, packed route and web isolation gates | e101157 | GitHub CI green (ci, native, visual-pages at 92ecfd1); device verification pending |
+| Final review fixes | Repair scrub, scope, media and replay behavior, enforce preset coverage and expose device fixtures | 92ecfd1 | GitHub CI green (ci, native, visual-pages at 92ecfd1); device verification pending |
 
 ## Next
 
-- No following numbered batch. Review B49 and record row 57 against the reviewed SHA only
-  after GitHub `ci` and `native` pass. Review `visual-pages` as advisory.
-- Device verification and release decisions remain open.
+- All 49 batches, review 1, review 2 (families A–E) and the final review fixes are on
+  feat/native at 92ecfd1, with GitHub `ci`, `native` and `visual-pages` green.
+- Still open: the owner's Opus review, device verification on iOS and Android (items below),
+  and the owner's release decisions (merge to main, version, tag, publish).
 
 ## How to verify (cloud)
 
