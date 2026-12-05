@@ -246,7 +246,6 @@ const SILENT: Record<string, string> = {
   'border-draw': HOVER_SHEET,
   'border-glow': HOVER_SHEET,
   'beam-border': HOVER_SHEET,
-  'beam-border-auto': 'its stylesheet runs the beam; prepare writes only --kui-transition',
   'underline-slide': HOVER_SHEET,
   'underline-center': HOVER_SHEET,
   'icon-wiggle': HOVER_SHEET,

@@ -18,6 +18,7 @@ import type { Registry } from '../core/registry.js'
 import type { Animator } from '../core/animator.js'
 
 export interface WindowLike {
+  IntersectionObserver?: typeof IntersectionObserver
   innerWidth?: number
   innerHeight?: number
   devicePixelRatio?: number
@@ -29,7 +30,7 @@ export interface WindowLike {
   getComputedStyle?: (el: Element) => CSSStyleDeclaration
 }
 
-export interface DocumentLike {
+export interface DocumentLike extends Partial<Pick<Document, 'hidden' | 'addEventListener' | 'removeEventListener'>> {
   body?: { appendChild?: (node: unknown) => unknown } | null
   createElement?: (tagName: string) => unknown
 }

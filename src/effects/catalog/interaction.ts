@@ -25,6 +25,7 @@ import { HOVER_TRANSITIONS, parallaxOffset, STYLESHEET_ANIMATED_HOVERS, supports
 import { STATE_PRESETS, STATE_PRIMITIVES } from './interaction-states.js'
 import { REVEAL_PRESETS, REVEAL_PRIMITIVES } from './interaction-reveal.js'
 import { CURSOR_TRAIL } from './cursor-trail.js'
+import { prepareBeamBorder } from './beam-border.js'
 import { cursorDotTarget } from '../../shared/pointer/cursor.js'
 import {
   CURSOR_FOLLOW_DESCRIPTOR,
@@ -201,10 +202,7 @@ export const CONTINUOUS_BORDER_PRIMITIVES: Primitive[] = [
     defaultActivation: 'load',
     perfClass: 'compositor',
     reducedMotion: 'disable',
-    prepare: stylesheetTimingPrepare('beam-border-auto', {
-      honours: ['duration'],
-      because: 'it is an always-on linear loop with no start moment and no curve',
-    }),
+    prepare: prepareBeamBorder,
   },
 ]
 
