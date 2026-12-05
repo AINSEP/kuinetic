@@ -13,6 +13,7 @@ import type { Timeline } from '../shared/types.js'
 import { MOTION_PATH_DESCRIPTOR } from '../shared/path/motion-path.js'
 import { preparePan } from './gesture/pan.js'
 import { prepareTravel } from './path/travel.js'
+import { numbersProblem, prepareNumbers } from './text/numbers.js'
 import { prepareSplit, splitProblem } from './text/split.js'
 
 export type HostKind = 'view' | 'text' | 'pressable' | 'scroll' | 'carousel'
@@ -39,6 +40,7 @@ const RENDERERS: Readonly<Record<RendererName, Requirements>> = {
   hold: { hosts: ['view', 'pressable'], parts: [] },
   carousel: { hosts: ['carousel'], parts: [] },
   split: { hosts: ['text'], parts: [] },
+  numbers: { hosts: ['text'], parts: [] },
 }
 
 const EMPTY_STYLE: StyleTrack = { channels: [] }
@@ -111,6 +113,8 @@ export function prepareRenderer(effect: ResolvedEffect) {
   if (browserOnly.length > 0) return refuse(browserOnly)
   if (effect.primitive.id === MOTION_PATH_DESCRIPTOR.id) return preparePathRenderer(effect)
   if (effect.primitive.id === 'split-text' || effect.primitive.id === 'split-text-motion') return prepareSplit(effect)
+  const numbers = prepareNumbers(effect)
+  if (numbers) return numbers
   if (['carousel', 'carousel-slide', 'carousel-fade'].includes(effect.spec.name)) {
     const { carousel, warnings } = prepareCarousel(effect.params)
     if (!carousel) return refuse(warnings)
@@ -137,11 +141,9 @@ export function bindRenderer(step: CompiledStep, host: Attachment, timeline: Tim
 }
 
 function bindStyle(style: StyleTrack, host: Attachment, timeline: Timeline, problems: string[]): StyleTrack {
-  if ((style.path || style.split) && timeline !== 'time') problems.push(`timeline:${timeline} has no native driver`)
-  if (style.split) {
-    const problem = splitProblem(style.split, host.text)
-    if (problem) problems.push(problem)
-  }
+  if ((style.path || style.split || style.numbers) && timeline !== 'time') problems.push(`timeline:${timeline} has no native driver`)
+  const problem = style.split ? splitProblem(style.split, host.text) : numbersProblem(style.numbers, host.text)
+  if (problem) problems.push(problem)
   if (!style.tween) return style
   if (host.kind !== 'text' && style.channels.some(({ channel }) => channel === 'color')) problems.push('parameter "color" requires Kui.Text')
   return bindTweenStyle(style, host.style, problems)

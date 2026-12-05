@@ -75,6 +75,8 @@ export type KuiCarouselProps<Item> = CarouselProps<Item> & KuiDeclarationProps
 export interface KuiProviderProps extends ComponentProps<typeof GestureHandlerRootView> {
   /** Receives every diagnostic. Defaults to `console.warn` with a `kuinetic:` prefix. */
   reporter?: Reporter
+  /** Locale for number formatting. Defaults to the platform locale. */
+  locale?: string
   /**
    * Whether the screen is focused (react-navigation's `useIsFocused()`); React Native has no
    * built-in for it. Unfocused, motion pauses and autoplay waits. Defaults to `true`.
@@ -369,9 +371,9 @@ const KuiPressable = host<ViewRef, KuiPressableProps>('Kui.Pressable', 'pressabl
 })
 
 /** Wraps an app in `GestureHandlerRootView` and provides the native context. */
-function KuiProvider({ reporter, focused = true, style, ...rest }: Readonly<KuiProviderProps>) {
+function KuiProvider({ reporter, focused = true, locale, style, ...rest }: Readonly<KuiProviderProps>) {
   useDevice() // keeps the OS subscription for the app's lifetime, so it is not torn down between screens
-  const value = useMemo(() => ({ reporter: reporter ?? consoleReporter, focused, gestureRoot: true as const }), [reporter, focused])
+  const value = useMemo(() => ({ reporter: reporter ?? consoleReporter, focused, locale, gestureRoot: true as const }), [reporter, focused, locale])
   return (
     <KuiContext.Provider value={value}>
       <GestureHandlerRootView style={style ?? { flex: 1 }} {...rest} />

@@ -1,7 +1,7 @@
 import { Fragment, forwardRef, useContext, useLayoutEffect, useMemo, useState } from 'react'
 import type { ComponentProps, ComponentRef, ForwardedRef, ForwardRefExoticComponent, RefAttributes } from 'react'
-import { StyleSheet, useWindowDimensions } from 'react-native'
-import type { LayoutChangeEvent, TextLayoutEvent, TextProps as NativeTextProps, TextStyle } from 'react-native'
+import { useWindowDimensions } from 'react-native'
+import type { LayoutChangeEvent, TextLayoutEvent, TextProps as NativeTextProps } from 'react-native'
 import Animated from 'react-native-reanimated'
 import { staggerOffsetsMs } from '../../shared/stagger.js'
 import { bucketByLine } from '../../shared/text/segments.js'
@@ -10,8 +10,10 @@ import type { CompiledStep } from '../compile/types.js'
 import { KuiCompiledContext, KuiPlayheadContext } from '../context.js'
 import { useDevice } from '../device.js'
 import { curveOf } from '../playhead/sample.js'
+import { NumberText } from './numbers.js'
 import { SplitRun, splitRuns } from './split.js'
 import type { Run, SplitPolicy } from './split.js'
+import { typography } from './typography.js'
 
 type TextProps = ComponentProps<typeof Animated.Text>
 type TextRef = ComponentRef<typeof Animated.Text>
@@ -20,16 +22,6 @@ export interface LineLayout {
   text: string
   count: number
 }
-
-// Text styles cross a View attachment, but box styles belong to the host.
-const METRICS = [
-  'fontFamily', 'fontSize', 'fontStyle', 'fontWeight', 'fontVariant', 'includeFontPadding',
-  'letterSpacing', 'lineHeight', 'textAlign', 'textTransform', 'writingDirection',
-] as const
-const PAINT = [
-  'color', 'textDecorationColor', 'textDecorationLine', 'textDecorationStyle',
-  'textShadowColor', 'textShadowOffset', 'textShadowRadius',
-] as const
 
 function lineRuns(event: TextLayoutEvent): Run[] {
   const { lines } = event.nativeEvent
@@ -64,25 +56,12 @@ function useLines(props: NativeTextProps, text: string, key: string, measuring: 
   return { revision, lines, onLayout, onTextLayout: lines ? undefined : onTextLayout }
 }
 
-function typography(props: NativeTextProps, fontScale: number) {
-  const { allowFontScaling, maxFontSizeMultiplier, dynamicTypeRamp, numberOfLines, ellipsizeMode,
-    textBreakStrategy, lineBreakStrategyIOS, adjustsFontSizeToFit, minimumFontScale } = props
-  const scaling = { allowFontScaling, maxFontSizeMultiplier, dynamicTypeRamp }
-  const scale = allowFontScaling === false ? 1 : Math.min(fontScale, maxFontSizeMultiplier || Infinity)
-  const flat = StyleSheet.flatten(props.style)
-  const font = Object.fromEntries([...METRICS, ...PAINT].flatMap((key) => {
-    const value = flat?.[key]
-    return value === undefined ? [] : [[key, value]]
-  })) as TextStyle
-  const key = JSON.stringify([scale, scaling, METRICS.map((key) => font[key]), numberOfLines, ellipsizeMode,
-    textBreakStrategy, lineBreakStrategyIOS, adjustsFontSizeToFit, minimumFontScale])
-  return { key, scaling, font, em: (font.fontSize ?? 14) * scale }
-}
-
 type TextHostProps = TextProps & { onLines: (layout: LineLayout | undefined) => void }
 
 export const TextHost: ForwardRefExoticComponent<TextHostProps & RefAttributes<TextRef>> = forwardRef<TextRef, TextHostProps>(({ onLines, ...props }, ref) => {
   const compiled = useContext(KuiCompiledContext)
+  const numberIndex = compiled?.steps.findIndex((candidate) => candidate.renderer === 'numbers') ?? -1
+  if (numberIndex >= 0) return <NumberText {...props} hostRef={ref} index={numberIndex} track={compiled!.steps[numberIndex]!.style.numbers!} />
   const step = compiled?.steps.find((candidate) => candidate.renderer === 'split')
   if (!step) return <Animated.Text {...props} ref={ref} />
   return <SplitText {...props} hostRef={ref} step={step} onLines={onLines} policy={compiled!.reducedMotion} />

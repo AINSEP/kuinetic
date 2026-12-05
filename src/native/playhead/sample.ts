@@ -64,10 +64,10 @@ function stairs(ease: string): Curve | undefined {
 }
 
 /** An authored easing as a `Curve`. Anything shared cannot evaluate falls back with a `warn`. */
-export function curveOf(ease: string, warn: (message: string) => void): Curve {
-  const staircase = stairs(ease)
+export function curveOf(ease: string | undefined, warn: (message: string) => void): Curve {
+  const staircase = stairs(ease ?? '')
   if (staircase) return staircase
-  const spring = springEasingSamples(ease === 'spring' ? 'spring()' : ease)
+  const spring = springEasingSamples(ease === 'spring' ? 'spring()' : ease ?? '')
   if (spring) return { table: spring, steps: 0, start: false }
   const evaluate = resolveEasing(ease, warn)
   return { table: Array.from({ length: TABLE_STOPS + 1 }, (_, i) => evaluate(i / TABLE_STOPS)), steps: 0, start: false }
@@ -77,7 +77,8 @@ export function curveOf(ease: string, warn: (message: string) => void): Curve {
 export function buildPlan(compiled: CompiledDeclaration | undefined, warn: (message: string) => void): Plan {
   const steps = (compiled?.steps ?? []).map((step): PlanStep => {
     const live = step.support === 'supported' && step.renderer !== 'hold'
-    const curve = live ? curveOf(step.ease, warn) : LINEAR_CURVE
+    const ease = step.style.numbers?.defaultEase ? undefined : step.ease
+    const curve = live ? curveOf(ease, warn) : LINEAR_CURVE
     return {
       live, startMs: step.startMs, endMs: step.endMs,
       shape: {
