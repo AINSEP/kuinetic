@@ -211,10 +211,10 @@ it.each([
   expect(view.tree.root.findAllByType(Path)).toHaveLength(0)
 })
 
-it('diagnoses a scroll-driven motion path and leaves its host at the authored pose', () => {
+it('leaves a scroll-driven motion path at its authored pose without a scroll source', () => {
   const view = mount(`${LINE} timeline:scroll`, { onLayout: jest.fn() })
   view.layout()
   view.seek(0.5)
-  expect(view.reporter.warn).toHaveBeenCalledWith('"motion-path": timeline:scroll has no native driver')
+  expect(view.reporter.warn).toHaveBeenCalledWith('scroll effects require a Kui.ScrollView or Kui.FlatList ancestor')
   expect(getAnimatedStyle(view.mover()).transform).toBeUndefined()
 })

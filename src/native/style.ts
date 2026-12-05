@@ -158,7 +158,7 @@ function transformOf(values: Running, base: StyleBase): object[] {
   const authored = authoredTransforms(remaining, base.transform)
   const out: object[] = []
   if (values.translateZ) out.push({ scale: values.translateZ.value })
-  for (const channel of ['translateX', 'translateY', 'rotate', 'scale', 'scaleX', 'scaleY'] as const) {
+  for (const channel of ['translateX', 'translateY', 'rotate', 'skewY', 'scale', 'scaleX', 'scaleY'] as const) {
     const value = remaining[channel]
     if (value) out.push(styleEntry(channel, value))
   }

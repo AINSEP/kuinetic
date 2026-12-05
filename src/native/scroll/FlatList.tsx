@@ -9,6 +9,8 @@ import { restorePlayhead } from '../playhead/index.js'
 import type { KuiController } from '../playhead/index.js'
 import { useMeasureRef, useVisibility } from '../visibility.js'
 import type { ScrollViewport, VisibilityOptions } from '../visibility.js'
+import { ScrollSourceContext, useScrollSource } from './bindings.js'
+import type { ScrollRef } from './ScrollView.js'
 
 // Animated.FlatList substitutes its own cell renderer. Keep the native CellRendererComponent prop.
 // eslint-disable-next-line sonarjs/deprecation
@@ -50,7 +52,7 @@ function initialConfig(config: Config | undefined): Config {
 }
 
 export const ViewableFlatList = forwardRef<FlatList<unknown>, ViewableFlatListProps<unknown>>(function ViewableFlatList({
-  data, keyExtractor, renderItem, ListItemComponent, onViewableItemsChanged, viewabilityConfig, viewabilityConfigCallbackPairs, onLayout, ...props
+  data, keyExtractor, renderItem, ListItemComponent, onViewableItemsChanged, viewabilityConfig, viewabilityConfigCallbackPairs, onLayout, onScroll, onContentSizeChange, scrollEventThrottle = 16, ...props
 }, ref) {
   const viewport = useContext(KuiScrollContext)
   const [config] = useState(() => initialConfig(viewabilityConfig))
@@ -58,6 +60,11 @@ export const ViewableFlatList = forwardRef<FlatList<unknown>, ViewableFlatListPr
   const [list] = useState<ListVisibility>(() => ({ live, onscreen: undefined, visible: new Set(), fired: new Set(), listeners: new Set() }))
   const { node, attach } = useMeasureRef(ref)
   const invalidate = useListVisibility(node, list)
+  const { source, events, layout, contentSize } = useScrollSource({ ...props, onScroll })
+  const attachSource = useCallback((value: FlatList<unknown> | null) => {
+    source.ref(value as unknown as ScrollRef | null)
+    return attach(value)
+  }, [source.ref, attach])
   const appCallback = useRef(onViewableItemsChanged)
   // RN can report viewability from componentDidUpdate, before ancestor layout effects.
   useInsertionEffect(() => {
@@ -87,20 +94,24 @@ export const ViewableFlatList = forwardRef<FlatList<unknown>, ViewableFlatListPr
   }, [keyExtractor, ListItemComponent, renderItem, list, config, viewport])
 
   return (
-    <AnimatedList
-      {...props}
-      ref={attach}
-      onLayout={(event) => {
-        invalidate()
-        onLayout?.(event)
-      }}
-      data={data}
-      keyExtractor={keyExtractor}
-      renderItem={renderRow}
-      viewabilityConfig={config}
-      onViewableItemsChanged={pairs ? undefined : viewability}
-      viewabilityConfigCallbackPairs={pairs}
-    />
+    <ScrollSourceContext.Provider value={source}>
+      <AnimatedList
+        {...props} ref={attachSource} scrollEventThrottle={scrollEventThrottle}
+        {...events}
+        onLayout={(event) => {
+          layout(event)
+          invalidate()
+          onLayout?.(event)
+        }}
+        onContentSizeChange={(width, height) => {
+          contentSize(width, height)
+          onContentSizeChange?.(width, height)
+        }}
+        data={data} keyExtractor={keyExtractor}
+        renderItem={renderRow} viewabilityConfig={config}
+        onViewableItemsChanged={pairs ? undefined : viewability} viewabilityConfigCallbackPairs={pairs}
+      />
+    </ScrollSourceContext.Provider>
   )
 })
 

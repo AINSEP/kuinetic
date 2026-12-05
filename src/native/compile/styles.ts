@@ -1,4 +1,5 @@
 import type { TrackDeclaration, TrackValue } from '../../shared/motion/descriptors.js'
+import { PROGRESS_DESCRIPTOR, SKEW_DESCRIPTOR } from '../../shared/scroll/tracks.js'
 import { CSS_EXPRESSION } from './capabilities.js'
 import type { ResolvedEffect } from './resolve.js'
 import type { StyleChannel, StyleChannelTrack, StyleStop, StyleTrack } from './types.js'
@@ -24,9 +25,18 @@ const PROPERTIES: Readonly<Record<string, { channels: readonly StyleChannel[]; k
   rotate: { channels: ['rotate'], kind: 'angle' },
 }
 
+const SCROLL_PROPERTIES: typeof PROPERTIES = {
+  [PROGRESS_DESCRIPTOR.id]: { channels: ['scaleX', 'scaleY'], kind: 'number' },
+  [SKEW_DESCRIPTOR.id]: { channels: ['skewY'], kind: 'angle' },
+}
+const SCROLL_ORIGINS: Readonly<Record<string, string>> = {
+  'scroll-progress-bar': '0% 50%',
+  'scroll-progress-bar-y': '50% 0%',
+}
+
 /** What `none` means per channel: the value that changes nothing. */
 export const REST: Readonly<Record<StyleChannel, number>> = {
-  opacity: 1, translateX: 0, translateY: 0, translateZ: 0, scale: 1, scaleX: 1, scaleY: 1, rotate: 0,
+  opacity: 1, translateX: 0, translateY: 0, translateZ: 0, scale: 1, scaleX: 1, scaleY: 1, rotate: 0, skewY: 0,
   color: 0x000000ff, backgroundColor: 0, borderRadius: 0,
 }
 
@@ -136,9 +146,14 @@ class Builder {
 
   write(declaration: TrackDeclaration, at: number[]): void {
     const { property } = declaration
-    const mapping = PROPERTIES[property]
-    // A literal may carry several space-separated values (`translate: -4px 0`).
-    const values = declaration.values.flatMap((value): TrackValue[] => ('literal' in value ? words(value.literal).map((literal) => ({ literal })) : [value]))
+    const primitive = this.effect.primitive.id
+    const mapping = SCROLL_PROPERTIES[primitive] ?? PROPERTIES[property]
+    // A literal may include several values. The shared skew track wraps its angle in skewY().
+    const values = declaration.values.flatMap((value): TrackValue[] => {
+      if ('literal' in value) return words(value.literal).map((literal) => ({ literal }))
+      if (primitive === SKEW_DESCRIPTOR.id && 'fn' in value) return [value.arg]
+      return [value]
+    })
     if (!mapping || values.length > mapping.channels.length) {
       this.report(mapping ? `property "${property}" with ${values.length} values has no native style mapping yet` : `property "${property}" has no native style mapping yet`)
       return
@@ -178,6 +193,7 @@ export function styleTrackOf(effect: ResolvedEffect): { track: StyleTrack; probl
   if (fixed) builder.write({ property: 'rotate', values: [{ literal: fixed }] }, [0, 1])
   const stops = effect.tracks.flatMap((track) => track.stops)
   for (const stop of stops) for (const declaration of stop.declarations) builder.write(declaration, positions(stop.at))
-  const origin = effect.primitive.id === 'rotate' && effect.params.origin === 'right-angle' ? '0% 0%' : undefined
+  const rotateOrigin = effect.primitive.id === 'rotate' && effect.params.origin === 'right-angle' ? '0% 0%' : undefined
+  const origin = SCROLL_ORIGINS[effect.spec.name] ?? rotateOrigin
   return { track: { channels: builder.channels(), ...(origin && { origin }) }, problems: builder.problems }
 }

@@ -216,7 +216,7 @@ export function usePlayhead(declaration: KuiDeclaration | undefined, autoplay: b
   useEffect(() => {
     if (__DEV__) for (const message of warnings) reporter.warn(message)
   }, [warnings, reporter])
-  useInitialPlayback(controller, autoplay)
+  useInitialPlayback(controller, compiled?.scroll ? false : autoplay)
   useDeviceEffects(host, boost, core)
   // Detach: stop the frame callback and drop completion listeners.
   useEffect(() => () => {
