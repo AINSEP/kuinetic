@@ -23,8 +23,9 @@ import type { Reporter } from './diagnostics.js'
 import { HostGestures } from './gesture/index.js'
 import { panRange, REST_PAN } from './gesture/pan.js'
 import type { PanState } from './gesture/pan.js'
-import type { KuiInputs } from './gesture/release.js'
+import type { KuiInputs as GestureInputs } from './gesture/release.js'
 import { useLayoutCascade } from './layout/index.js'
+import type { LayoutInputs } from './layout/size.js'
 import { usePathTravel } from './path/travel.js'
 import { usePlayhead, usePlayheadBinding } from './playhead/index.js'
 import type { HostKind, KuiParts } from './renderers.js'
@@ -43,6 +44,8 @@ const AnimatedPressable = Animated.createAnimatedComponent(Pressable)
 type ViewRef = ComponentRef<typeof View>
 type TextRef = ComponentRef<typeof Text>
 
+export type KuiInputs = GestureInputs & LayoutInputs
+
 /** The declaration and runtime props shared by the native hosts. */
 export interface KuiDeclarationProps {
   /** A `data-kui` string, one step object or an array of steps. */
@@ -53,7 +56,7 @@ export interface KuiDeclarationProps {
   motion?: KuiController
   /** Named React content for effects that render into parts. */
   parts?: KuiParts
-  /** Callbacks for gesture results on this host. Gesture options belong in the declaration. */
+  /** Controlled state and host callbacks. Animation options belong in the declaration. */
   inputs?: KuiInputs
   /**
    * Runtime state, not description. While `false` the host stays mounted and plays its exit (the
@@ -273,7 +276,7 @@ function host<Ref, Props extends KuiDeclarationProps>(
       spec: activationOf(declaration, toggle), threshold: declaration?.parsed.threshold,
     }), [declaration, toggle])
     const mountedPresent = useRef(present).current // absent at mount: nothing plays until it enters
-    const cascade = useLayoutCascade(declaration, (rest as { children?: ReactNode }).children)
+    const cascade = useLayoutCascade(declaration, (rest as { children?: ReactNode }).children, { parts, inputs })
     const immediate = mountPlayback(spec)
     const own = usePlayhead(motion ? undefined : declaration, mountedPresent && immediate, cascade.delay, motion ? undefined : bound)
     usePlayheadBinding(motion, bound)

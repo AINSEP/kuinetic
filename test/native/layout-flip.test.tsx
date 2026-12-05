@@ -286,12 +286,11 @@ it('cancels pending measurements on unmount', () => {
   expect(frames.size).toBe(0)
 })
 
-it('binds the six web presets and leaves destination expansion to its own batch', () => {
+it('binds the six keyed FLIP presets from the web registry', () => {
   const bind = (fx: string, kind: 'view' | 'text' = 'view') => prepareDeclaration(normalizeFx(fx)).bind({ kind, styleFunction: false, parts: undefined })
   for (const name of ['flip-reorder', 'flip-filter', 'flip-sort', 'flip-shuffle', 'grid-to-list', 'masonry-reflow']) {
     expect(bind(name).steps[0]).toMatchObject({ renderer: 'flip', channels: ['translate', 'scale'], durationMs: 400, support: 'supported' })
   }
-  expect(bind('expand-to-modal').steps[0]?.support).toBe('unsupported')
   expect(bind('flip-reorder', 'text').diagnostics).toContain('"flip-reorder": no renderer for the "text" host')
   expect(bind('flip-reorder timeline:scroll').diagnostics).toContain('"flip-reorder": timeline:scroll has no native driver')
   expect(bind('flip-filter attribute:class').diagnostics).toContain('"flip-filter": parameter "attribute" watches the DOM; update keyed children on native')

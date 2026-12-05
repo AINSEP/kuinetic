@@ -10,8 +10,12 @@ import type { DecorateChild } from '../cascade.js'
 import type { KuiDeclaration } from '../context.js'
 import type { CompiledDeclaration, CompiledStep } from '../compile/types.js'
 import type { KuiController } from '../playhead/index.js'
+import type { KuiParts } from '../renderers.js'
 import { displayedBox, LayoutCell, nextMove } from './flip.js'
 import type { Move } from './flip.js'
+import { useLayoutFrame } from './measure.js'
+import { isMeasuredLayout, renderMeasuredLayout } from './size.js'
+import type { LayoutInputs } from './size.js'
 
 type Item = ReactElement<Pick<ViewProps, 'style' | 'onLayout'>>
 
@@ -57,7 +61,6 @@ type Snapshot = {
   boxes: Boxes
   previous: Boxes
   moves: Record<string, Move>
-  frame?: number
 }
 
 function departures(state: Snapshot, entries: Map<string, Entry>, fade: boolean): Map<string, Departure> {
@@ -99,8 +102,7 @@ function useLayoutBatch({ flip, step, playhead, autoplay, measure }: LayoutGroup
   const [, refresh] = useState(0)
   const { samples } = playhead
   const scale = flip?.params.scale === 'true'
-  const flush = () => {
-    state.frame = undefined
+  const schedule = useLayoutFrame(() => {
     measure?.(columnsOf(ranked, state.boxes) ?? null)
     if (flip && hasMoved(state, scale)) {
       state.moves = moveBatch(state, scale, samples.value[step]!.progress)
@@ -109,14 +111,7 @@ function useLayoutBatch({ flip, step, playhead, autoplay, measure }: LayoutGroup
       else playhead.cancel()
     }
     state.previous = new Map(state.boxes)
-  }
-  const latest = useRef(flush)
-  useLayoutEffect(() => { latest.current = flush })
-  const schedule = () => { state.frame ??= globalThis.requestAnimationFrame(() => latest.current()) }
-  useLayoutEffect(() => () => {
-    if (state.frame !== undefined) globalThis.cancelAnimationFrame(state.frame)
-    state.frame = undefined
-  }, [state])
+  })
   useLayoutEffect(() => playhead.onComplete(() => {
     if (Object.keys(state.moves).length === 0) return
     const count = state.leaves.size
@@ -169,16 +164,22 @@ function LayoutGroup(props: Readonly<LayoutGroupProps>) {
   return <>{[...children, ...[...leaves.values()].map((entry) => cell(entry, entry.box))]}</>
 }
 
-export function useLayoutCascade(declaration: KuiDeclaration | undefined, nodes: ReactNode) {
+export function useLayoutCascade(declaration: KuiDeclaration | undefined, nodes: ReactNode, data: {
+  parts: KuiParts | undefined; inputs: LayoutInputs | undefined
+}) {
   const [columns, setColumns] = useState<number | null>()
   const { delay, children, autoColumns, decorate } = useCascade(declaration, nodes, columns)
   const render = (bound: CompiledDeclaration | undefined, playhead: KuiController, controlled: boolean, immediate: boolean) => {
-    const step = bound?.steps.findIndex((candidate) => candidate.renderer === 'flip') ?? -1
+    const steps = bound?.steps ?? []
+    const step = steps.findIndex((candidate) => candidate.renderer === 'flip')
+    const autoplay = !controlled && immediate
     const content: ReactNode = autoColumns || step >= 0 ? (
       <LayoutGroup nodes={nodes} decorate={decorate} measure={autoColumns ? setColumns : undefined}
-        step={step} flip={bound?.steps[step]} playhead={playhead} autoplay={!controlled && immediate} />
+        step={step} flip={steps[step]} playhead={playhead} autoplay={autoplay} />
     ) : children
-    return { children: content }
+    const effect = steps.find(isMeasuredLayout)
+    if (!effect) return { children: content }
+    return { children: renderMeasuredLayout({ effect, step: steps.indexOf(effect), playhead, autoplay }, { ...data, children: content }) }
   }
   return { delay, render }
 }
