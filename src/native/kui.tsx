@@ -418,12 +418,11 @@ function host<Ref, Props extends KuiDeclarationProps>(
     const form = useFormRuntime(bound, playhead, { inputs, parts, motion, autoplay: immediate, active, press: rest as PressableProps })
     const style = useHostStyle(bound, layout.style, { ...playhead, samples: paint.samples }, { paths: travel.paths, pan, invalid: form.invalid, pin: paint.pin, navigation })
     const { children: artwork } = svgContent(paint.children, bound, parts, playhead)
-    const media = mediaSurface(bound, inputs, paint.samples)
+    const media = mediaSurface(bound, inputs, paint.samples, playhead.elapsed)
     const props = { ...rest, ...layout.props, ...form.pressProps, ...access, ...formChildren(mediaContent(artwork, media, parts).children, form.fields, gestureHost), style } as Omit<Props, keyof KuiDeclarationProps>
     const node = render(props, layout.ref, director.edge, { inputs, active, onLines: text.onLines, cycle })
-    const content = useHostContent(gestureHost, node, layout, {
-      gestures: { ...gestures, active: active && !disabled, inputs, testID: (rest as ViewProps).testID }, media,
-    })
+    const content = useHostContent(gestureHost, node, layout, { media,
+      gestures: { ...gestures, active: active && !disabled, inputs, testID: (rest as ViewProps).testID } })
     return (
       <KuiDeclarationContext.Provider value={declaration?.parsed}>
         <KuiCompiledContext.Provider value={bound}>

@@ -69,10 +69,11 @@ at its top and the owner amendments at its bottom win over the plan body.
 | B28 | Form strength, keyed step progress, submit feedback and Forms presets | (pending) | GitHub CI pending |
 | B29 | Controlled navigation and discrete presence, scroll-linked headers and Navigation example | (pending) | GitHub CI pending |
 | B35 | Native wipes, SVG media filters and Media example | (pending) | GitHub CI pending |
+| B36 | Framed media, paired wipes, slats, measured image flights and prepared boil frames | (pending) | GitHub CI pending |
 
 ## Next
 
-- B36 (plan commit 45) adds media framing, slats, image flights and boil frames.
+- B37 (plan commit 46) adds ambient paint and glass.
 - Next independent review: after B09 (covering plan rows 10–17).
 - Cascade notes (commit 10): group = direct Kui/Kui.Text/Kui.Pressable children with a
   declaration and no `motion`, ranked in render order (src/native/cascade.tsx); nested groups
@@ -99,6 +100,8 @@ at its top and the owner amendments at its bottom win over the plan body.
   4.8.0, which needs Worklets 0.14 (ERESOLVE). Confirm the RNGH pin against a real build.
 
 ## Device verification pending
+
+- B36: On iOS and Android, verify decode timing and failure, slat seams, animated crops, hardware surfaces and mid-flight resize.
 
 - B12: On iOS and Android, verify sibling z order, viewport clipping, overlapping hit targets and VoiceOver/TalkBack traversal.
 - B11: On iOS and Android, check for seam flashes, viewport clipping and resize during a drag.

@@ -12,6 +12,7 @@ import { readTween } from '../../shared/tween/model.js'
 import type { TweenDirection, TweenRead } from '../../shared/tween/model.js'
 import { foldScrollParams } from '../scroll/timeline.js'
 import type { EffectSpec, ParameterSchema, Timeline } from '../../shared/types.js'
+import { framingTiming } from '../media/framing.js'
 import { fieldTiming } from '../forms/fields.js'
 import { textPlaybackLoops } from '../text/playback.js'
 import { splitMotion } from '../text/split.js'
@@ -142,6 +143,12 @@ function withFieldTiming(name: string, found: Found): Found {
   return { ...found, primitive: { ...primitive, parameters: { ...timing, ...primitive.parameters } } }
 }
 
+function resolvedTiming(spec: EffectSpec, params: Record<string, string>, id: string, cascadeDuration: string | undefined) {
+  const durationMs = timeMs(spec.duration ?? cascadeDuration ?? '') ?? 0
+  return { durationMs, ease: spec.easing ?? params.ease ?? CSS_TIMING_PARAMETERS.ease!.default,
+    media: framingTiming(id, params, durationMs, spec) }
+}
+
 function resolveOne(raw: EffectSpec, preset: Found, timeline: Timeline): ResolvedEffect {
   const found = withFieldTiming(raw.name, preset)
   const diagnostics: string[] = []
@@ -154,15 +161,15 @@ function resolveOne(raw: EffectSpec, preset: Found, timeline: Timeline): Resolve
   const params = { ...defaults, ...spec.params }
   const authoredTime = (key: 'duration' | 'delay') =>
     cascadeTime([spec.params[key], found.preset?.params?.[key], schema[key]?.default])
+  const cascadeDuration = authoredTime('duration')
+  const { media, ...timing } = resolvedTiming(spec, params, found.primitive.id, cascadeDuration)
   return {
-    spec, ...found, keyframed, tween, params, diagnostics,
-    cascadeDuration: authoredTime('duration'),
+    spec, ...found, keyframed, tween, params, diagnostics, cascadeDuration, ...timing,
     cascadeDelay: authoredTime('delay'),
-    durationMs: timeMs(spec.duration ?? authoredTime('duration') ?? '') ?? 0,
-    ease: spec.easing ?? params.ease ?? CSS_TIMING_PARAMETERS.ease!.default,
     ...playbackOf(spec, { ...found, keyframed }, timeline, warn),
     ...(found.primitive.id === 'split-text-motion' && splitMotion(params)),
     ...(textPlaybackLoops(found.primitive.id, params) && { repeat: 'infinite' }),
+    ...media,
   }
 }
 

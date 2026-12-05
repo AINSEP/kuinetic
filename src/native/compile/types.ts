@@ -2,6 +2,7 @@ import type { EffectPhase, ReducedMotionPolicy } from '../../shared/types.js'
 import type { CarouselTrack } from '../carousel/poses.js'
 import type { PanOptions } from '../gesture/pan.js'
 import type { SwipeOptions } from '../gesture/release.js'
+import type { FramingTrack } from '../media/framing.js'
 import type { FilterTrack } from '../media/filters.js'
 import type { MaskTrack } from '../media/masks.js'
 import type { PathTrack } from '../path/travel.js'
@@ -69,6 +70,7 @@ export interface StyleTrack {
   numbers?: NumberTrack
   pin?: PinTrack
   navigationOpen?: true
+  framing?: FramingTrack
   mask?: MaskTrack
   filter?: FilterTrack
   tween?: {

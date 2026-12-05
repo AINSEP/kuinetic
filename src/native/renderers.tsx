@@ -18,7 +18,7 @@ import { AUDIO_SOURCE_DESCRIPTOR } from '../shared/simulation/audio.js'
 import { formParts, isSubmit, prepareField } from './forms/index.js'
 import { prepareNavigationRenderer } from './navigation.js'
 import { preparePan } from './gesture/pan.js'
-import { mediaProblem, prepareMedia } from './media/index.js'
+import { mediaProblem, mediaTimelineProblem, prepareMedia } from './media/index.js'
 import type { MediaInputs } from './media/index.js'
 import { prepareTravel } from './path/travel.js'
 import { prepareSpatial } from './spatial/flip.js'
@@ -90,7 +90,7 @@ function controlledTimelineProblem(renderer: RendererName, style: StyleTrack, ti
 }
 
 function timelineProblem(renderer: RendererName, style: StyleTrack, timeline: Timeline): string | undefined {
-  const controlled = controlledTimelineProblem(renderer, style, timeline)
+  const controlled = controlledTimelineProblem(renderer, style, timeline) ?? mediaTimelineProblem(style.framing, timeline)
   if (controlled) return controlled
   const scroll = SCROLL_TIMELINES.has(timeline)
   const timed = timeline === 'time'
@@ -217,6 +217,7 @@ function prepareSourceRenderer(effect: ResolvedEffect) {
   const navigation = prepareNavigationRenderer(effect)
   if (navigation) return navigation
   if (effect.primitive.id === MOTION_PATH_DESCRIPTOR.id) return preparePathRenderer(effect)
+  return prepareMediaRenderer(effect)
 }
 
 /** Route shared presets and tracks to a native renderer. */
@@ -230,14 +231,16 @@ export function prepareRenderer(effect: ResolvedEffect) {
       channels: effect.primitive.channels.map((channel) => `svg:${channel}`), problems: [] }
   }
   if (effect.tween) return prepareTweenRenderer(effect)
-  return prepareSpatial(effect) ?? prepareField(effect) ?? prepareMediaRenderer(effect) ?? prepareStyleRenderer(effect)
+  return prepareSpatial(effect) ?? prepareField(effect) ?? prepareStyleRenderer(effect)
 }
 
 function prepareMediaRenderer(effect: ResolvedEffect) {
   const media = prepareMedia(effect)
-  if (media) return media.problems.length ? refuse(media.problems) : {
-    renderer: 'style' as const, style: media.track, channels: media.track.mask ? ['clip'] : [...effect.primitive.channels], problems: [],
-  }
+  if (!media) return
+  if (media.problems.length > 0) return refuse(media.problems)
+  const artwork = media.track.framing ? ['media:artwork'] : undefined
+  const channels = artwork ?? (media.track.mask ? ['clip'] : [...effect.primitive.channels])
+  return { renderer: 'style' as const, style: media.track, channels, problems: [] }
 }
 
 function prepareDeck(params: Record<string, string>, name: string, channels: string[]) {
