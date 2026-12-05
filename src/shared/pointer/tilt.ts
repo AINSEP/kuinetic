@@ -30,6 +30,7 @@ export interface ElementSize {
  * @overallScore 100
  */
 function centeredOffset(point: LocalPoint, size: ElementSize): LocalPoint {
+  'worklet'
   return {
     x: size.width > 0 ? point.x / size.width - 0.5 : 0,
     y: size.height > 0 ? point.y / size.height - 0.5 : 0,
@@ -50,6 +51,7 @@ function centeredOffset(point: LocalPoint, size: ElementSize): LocalPoint {
  * @overallScore 100
  */
 export function tiltAngles(point: LocalPoint, size: ElementSize, maxAngleDeg: number): TiltAngles {
+  'worklet'
   const centered = centeredOffset(point, size)
   return { rotateY: centered.x * maxAngleDeg * 2, rotateX: -centered.y * maxAngleDeg * 2 }
 }
@@ -61,6 +63,7 @@ export function tiltAngles(point: LocalPoint, size: ElementSize, maxAngleDeg: nu
  * @overallScore 100
  */
 export function focusTiltAngles(maxAngleDeg: number): TiltAngles {
+  'worklet'
   return { rotateX: -maxAngleDeg / 2, rotateY: maxAngleDeg / 2 }
 }
 
@@ -75,6 +78,7 @@ export function focusTiltAngles(maxAngleDeg: number): TiltAngles {
  * @overallScore 100
  */
 export function parallaxOffset(point: LocalPoint, size: ElementSize, strengthPx: number): LocalPoint {
+  'worklet'
   const centered = centeredOffset(point, size)
   return { x: centered.x * strengthPx * 2, y: centered.y * strengthPx * 2 }
 }
@@ -86,5 +90,6 @@ export function parallaxOffset(point: LocalPoint, size: ElementSize, strengthPx:
  * @overallScore 100
  */
 export function layerOffset(offset: LocalPoint, depth: number): LocalPoint {
+  'worklet'
   return { x: offset.x * depth, y: offset.y * depth }
 }

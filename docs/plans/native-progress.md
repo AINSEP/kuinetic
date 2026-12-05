@@ -54,10 +54,11 @@ at its top and the owner amendments at its bottom win over the plan body.
 | Review 1 | Review 1 fixes | (pending) | GitHub CI pending |
 | B31 | SVG stroke drawing, fills, charts, keyed logos and Svg example | (pending) | GitHub CI pending |
 | B38 | Press, hover and focus poses, SVG accents and Interaction example | (pending) | GitHub CI pending |
+| B39 | Measured touch geometry, group and proximity effects, clipped cursor overlays and Interaction grid | (pending) | GitHub CI pending |
 
 ## Next
 
-- B39 (plan commit 48) adds touch geometry and cursor overlays after B38.
+- B40 (plan commit 49) adds label swaps, previews and search after B39 and B26.
 - Next independent review: after B09 (covering plan rows 10–17).
 - Cascade notes (commit 10): group = direct Kui/Kui.Text/Kui.Pressable children with a
   declaration and no `motion`, ranked in render order (src/native/cascade.tsx); nested groups
@@ -84,6 +85,11 @@ at its top and the owner amendments at its bottom win over the plan body.
   4.8.0, which needs Worklets 0.14 (ERESOLVE). Confirm the RNGH pin against a real build.
 
 ## Device verification pending
+
+- B39: On iOS and Android, check mouse and stylus delivery, difference blending and its solid-dot
+  fallback, hit pass-through during a press or scroll, and sampling latency while dragging.
+  The native spotlight uses radial paint. Trail content comes from `parts.trail` and parallax
+  layers use `parts["layer:<depth>"]`. Proximity glow adapts edge lighting to a distance-faded ring.
 
 - B38: On iOS and Android, check focus and hover ordering, mouse and stylus hover,
   press cancellation, platform shadow differences and animated SVG beam repaint.

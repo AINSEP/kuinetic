@@ -14,6 +14,7 @@ import type { CompiledDeclaration } from '../compile/types.js'
 import { useDevice } from '../device.js'
 import type { KuiController } from '../playhead/index.js'
 import { inlineDirection } from '../style.js'
+import { passiveTouch, touchPointer } from './touch.js'
 import type { Decoration } from './tracks.js'
 
 import { PRESS, HOVER, FOCUS } from './tracks.js'
@@ -58,14 +59,18 @@ export function useInputActivation(declaration: KuiDeclaration | undefined, boun
   return { spec, mask: hoverPair ? continuous : 0, mixed: implicit && hoverPair }
 }
 
-export function pointerEvents(props: ViewProps, edge: (edge: Edge) => void): Pick<ViewProps, 'onPointerEnter' | 'onPointerLeave'> {
+export function pointerEvents(props: ViewProps, edge: (edge: Edge) => void, touch?: Parameters<typeof touchPointer>[0]): ViewProps {
   return {
+    ...(touch && passiveTouch(props, touch)),
     onPointerEnter(event) {
       if (['mouse', 'pen'].includes(event.nativeEvent.pointerType)) edge('hoverIn')
       props.onPointerEnter?.(event)
     },
     onPointerLeave(event) {
-      if (['mouse', 'pen'].includes(event.nativeEvent.pointerType)) edge('hoverOut')
+      if (['mouse', 'pen'].includes(event.nativeEvent.pointerType)) {
+        edge('hoverOut')
+        if (touch) touchPointer(touch, undefined)
+      }
       props.onPointerLeave?.(event)
     },
   }

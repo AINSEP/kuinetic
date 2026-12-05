@@ -1,6 +1,6 @@
 import { useContext, useLayoutEffect, useMemo, useRef } from 'react'
 import type { ReactElement } from 'react'
-import { GestureDetector, useCompetingGestures, useLongPressGesture, usePanGesture } from 'react-native-gesture-handler'
+import { GestureDetector, useCompetingGestures, useLongPressGesture, usePanGesture, useSimultaneousGestures } from 'react-native-gesture-handler'
 import type { PanGestureConfig } from 'react-native-gesture-handler'
 import { useSharedValue } from 'react-native-reanimated'
 import type { SharedValue } from 'react-native-reanimated'
@@ -10,6 +10,7 @@ import { applyAxis, swipeDirection } from '../../shared/gesture/math.js'
 import type { Axis, Direction } from '../../shared/gesture/math.js'
 import { KuiContext, KuiScrollContext } from '../context.js'
 import { useDevice } from '../device.js'
+import { useTouchGesture } from '../interaction/touch.js'
 import type { ScrollViewport } from '../visibility.js'
 import { movePan, REST_PAN, settlePan } from './pan.js'
 import type { PanOptions, PanState } from './pan.js'
@@ -37,6 +38,7 @@ interface GestureProps {
   active: boolean
   inputs: KuiInputs | undefined
   testID?: string
+  touch?: Parameters<typeof useTouchGesture>[0]
   children: ReactElement
 }
 
@@ -171,6 +173,9 @@ export function HostGestures(props: Readonly<GestureProps>) {
   const pan = useGesturePan(props, runtime, { enabled, reduced: device.reducedMotion, emitSwipe })
   const holdID = hasPan && testID ? `${testID}-hold` : testID
   const press = useGestureHold(hold, hold === undefined ? undefined : holdID, enabled, emitHold)
-  const gesture = useCompetingGestures(pan, press)
+  const actions = useCompetingGestures(pan, press)
+  const touch = useTouchGesture(props.touch, testID && `${testID}-touch`)
+  const simultaneous = useSimultaneousGestures(actions, touch)
+  const gesture = props.touch ? simultaneous : actions
   return <GestureDetector gesture={gesture}>{children}</GestureDetector>
 }

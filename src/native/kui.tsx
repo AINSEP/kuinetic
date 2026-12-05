@@ -24,6 +24,7 @@ import { HostGestures } from './gesture/index.js'
 import { panRange, REST_PAN } from './gesture/pan.js'
 import type { PanState } from './gesture/pan.js'
 import type { KuiInputs } from './gesture/release.js'
+import { touchContent, touchOverlay, useTouch, useTouchPaint } from './interaction/touch.js'
 import { interactionContent, pointerEvents, useInputActivation, useInteractionEdges } from './interaction/index.js'
 import { svgContent } from './svg/index.js'
 import { usePathTravel } from './path/travel.js'
@@ -193,7 +194,7 @@ function useHostLayout<Ref>(
   const inRow = useRowVisibility(options)
   const observation = inRow ? { ...options, spec: undefined, onVisibility: undefined } : options
   const inline = useContext(unstable_TextAncestorContext) && kind === 'text'
-  const observed = [observation.spec, observation.onVisibility].some(Boolean)
+  const observed = [observation.spec, observation.onVisibility, observation.onBounds].some(Boolean)
   // Keep the outer box laid out even before observation, so Fabric never reparents the paint view.
   const layers = inline || typeof style === 'function' ? undefined : visibilityStyles(style)
   const box = useRef<ViewRef>(null)
@@ -241,15 +242,15 @@ function useEffectLayers(bound: ReturnType<typeof useBoundDeclaration>, onLayout
 
 function useHostContent(
   gestureHost: boolean, node: ReactElement, { box, inline }: Pick<ReturnType<typeof useHostLayout>, 'box' | 'inline'>,
-  gestures: Omit<Parameters<typeof HostGestures>[0], 'children'>,
+  { gestures, overlay }: { gestures: Omit<Parameters<typeof HostGestures>[0], 'children'>; overlay: ReactNode },
 ) {
   const gestureRoot = useContext(GestureHandlerRootViewContext)
   if (inline) return node
-  const hasGestures = [gestures.options, gestures.swipe, gestures.hold].some((value) => value !== undefined)
+  const hasGestures = [gestures.options, gestures.swipe, gestures.hold, gestures.touch].some((value) => value !== undefined)
   const paint = (gestureHost && gestureRoot) || hasGestures ? <HostGestures {...gestures}>{node}</HostGestures> : node
   return (
     <View {...box} style={box?.style ?? CONTENTS} collapsable={false} pointerEvents={box && 'box-none'}>
-      {paint}
+      {overlay ? <>{paint}{overlay}</> : paint}
     </View>
   )
 }
@@ -285,21 +286,24 @@ function host<Ref, Props extends KuiDeclarationProps>(
     const director = useDirector(declaration, spec, playhead, toggle)
     const gone = usePresence(present, onExited, playhead, director)
     const active = present && !gone
-    const { edge, input } = useInteractionEdges(director.edge, mask, active && !disabled)
+    const enabled = active && !disabled
+    const { edge, input } = useInteractionEdges(director.edge, mask, enabled)
     const interaction = useMemo(() => ({ input, mixed }), [input, mixed])
+    const touch = useTouch(bound, enabled, parts)
     const { travel, pan, gestures } = useEffectLayers(bound, onLayout)
     useWarnings(travel.warnings)
     const layout = useHostLayout(ref, { style: authoredStyle, onLayout: travel.onLayout, kind }, {
-      active, spec: observedActivation(spec), threshold: declaration?.parsed.threshold, edge: director.edge, playhead, onVisibility,
+      active, spec: observedActivation(spec), threshold: declaration?.parsed.threshold, edge: director.edge, playhead, onVisibility, onBounds: touch.onBounds,
     })
     useCadence({ active, period, onscreen, finite, playhead, director })
-    const style = useHostStyle(bound, layout.style, playhead, { paths: travel.paths, pan, interaction })
+    const style = useHostStyle(bound, layout.style, playhead, { paths: travel.paths, pan, interaction, touch: useTouchPaint(touch, input) })
     const svg = svgContent(children, bound, parts, playhead)
-    const props = { ...rest, ...layout.props, ...(gestureHost && pointerEvents(rest as ViewProps, edge)),
-      ...interactionContent(svg.children, bound, { playhead, mask, input }), style } as Omit<Props, keyof KuiDeclarationProps>
+    const props = { ...rest, ...layout.props, ...(gestureHost && pointerEvents(rest as ViewProps, edge, touch.listener)),
+      ...interactionContent(touchContent(svg.children, touch).children, bound, { playhead, mask, input }), style } as Omit<Props, keyof KuiDeclarationProps>
     const node = render(props, layout.ref, edge, { inputs, active })
     const content = useHostContent(gestureHost, node, layout, {
-      ...gestures, active: active && !disabled, inputs, testID: (rest as ViewProps).testID,
+      gestures: { ...gestures, touch: touch.listener, active: enabled, inputs, testID: (rest as ViewProps).testID },
+      overlay: touchOverlay(touch),
     })
     return (
       <KuiDeclarationContext.Provider value={declaration?.parsed}>

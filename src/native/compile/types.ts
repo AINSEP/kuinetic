@@ -2,6 +2,7 @@ import type { EffectPhase, ReducedMotionPolicy } from '../../shared/types.js'
 import type { CarouselTrack } from '../carousel/poses.js'
 import type { PanOptions } from '../gesture/pan.js'
 import type { SwipeOptions } from '../gesture/release.js'
+import type { TouchTrack } from '../interaction/touch.js'
 import type { InteractionTrack } from '../interaction/tracks.js'
 import type { PathTrack } from '../path/travel.js'
 import type { SvgTrack } from '../svg/draw.js'
@@ -52,6 +53,7 @@ export interface StyleTrack {
   carousel?: CarouselTrack
   svg?: SvgTrack
   interaction?: InteractionTrack
+  touch?: TouchTrack
   tween?: {
     groups: { ease: string; intervals: number }[]
     toggle: boolean
@@ -62,7 +64,7 @@ export interface StyleTrack {
 /** Where a step's motion lands. Keyed parts join `host` in a later commit. */
 export type CompiledTarget = { kind: 'host' }
 
-export type RendererName = 'style' | 'pan' | 'swipe' | 'hold' | 'carousel' | 'svg' | 'interaction'
+export type RendererName = 'style' | 'pan' | 'swipe' | 'hold' | 'carousel' | 'svg' | 'interaction' | 'touch'
 
 export type StepSupport = 'supported' | 'unsupported' | 'dropped'
 

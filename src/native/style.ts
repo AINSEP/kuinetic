@@ -10,6 +10,8 @@ import type { StyleChannel, StyleChannelTrack, StyleTrack } from './compile/type
 import { useDevice } from './device.js'
 import { panTransform } from './gesture/pan.js'
 import type { PanOptions, PanState } from './gesture/pan.js'
+import { touchTransform } from './interaction/touch.js'
+import type { useTouchPaint } from './interaction/touch.js'
 import { pressProgress, shadowAt } from './interaction/tracks.js'
 import { pathTransform } from './path/travel.js'
 import type { PaintedPath } from './path/travel.js'
@@ -247,13 +249,14 @@ interface EffectLayers {
   paths: StyleInput['paths']
   pan: DragStyle | undefined
   interaction?: StyleInput['interaction']
+  touch?: ReturnType<typeof useTouchPaint>
 }
 
 /** The animated style for a host: `style` is the author's, `samples` and `state` the playhead's shared values. */
 export function useKuiStyle(
   compiled: CompiledDeclaration | undefined, style: StyleProp<object>,
   playhead: { samples: { value: StepSample[] }; state: { value: string }; progress: { value: number | undefined } },
-  { paths, pan, interaction }: EffectLayers,
+  { paths, pan, interaction, touch }: EffectLayers,
 ) {
   const steps = useMemo(() => styleSet(compiled), [compiled])
   const base = baseOf(style)
@@ -266,10 +269,10 @@ export function useKuiStyle(
   const { samples, state, progress } = playhead // explicit deps below switch off Reanimated's closure deps, so the shared values are listed
   return useAnimatedStyle(() => {
     const painted = styleAt(input, samples.value, state.value === 'finished', progress.value)
-    if (!pan) return painted
-    const offset = panTransform(pan.state.value, pan.options, pan.range)
-    return { ...painted, transform: [...offset, ...((painted.transform as object[] | undefined) ?? [])] }
-  }, [input, samples, state, progress, pan])
+    const live = touch ? touchTransform(touch.tracks, touch.tracking, touch.layered, touch.input.value) : []
+    if (pan) live.unshift(...panTransform(pan.state.value, pan.options, pan.range))
+    return live.length > 0 ? { ...painted, transform: [...live, ...((painted.transform as object[] | undefined) ?? [])] } : painted
+  }, [input, samples, state, progress, pan, touch])
 }
 
 /** A host's `style` prop: an object, an array, or (on a `Pressable`) a function of its state. */

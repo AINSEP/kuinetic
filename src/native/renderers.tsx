@@ -12,6 +12,7 @@ import type { Axis } from '../shared/gesture/math.js'
 import type { Timeline } from '../shared/types.js'
 import { MOTION_PATH_DESCRIPTOR } from '../shared/path/motion-path.js'
 import { preparePan } from './gesture/pan.js'
+import { prepareTouch, touchPreset } from './interaction/touch.js'
 import { bindInteraction, interactionPreset, prepareInteraction } from './interaction/tracks.js'
 import { prepareTravel } from './path/travel.js'
 import { bindSvg, svgPresets } from './svg/draw.js'
@@ -39,6 +40,7 @@ const RENDERERS: Readonly<Record<RendererName, Requirements>> = {
   swipe: { hosts: ['view', 'pressable'], parts: [] },
   hold: { hosts: ['view', 'pressable'], parts: [] },
   carousel: { hosts: ['carousel'], parts: [] },
+  touch: { hosts: ['view', 'pressable'], parts: [] },
   interaction: { hosts: ['view', 'pressable'], parts: [] },
   svg: { hosts: ['view', 'pressable'], parts: [] },
 }
@@ -124,6 +126,7 @@ export function prepareRenderer(effect: ResolvedEffect) {
     return { renderer: 'svg' as const, style: EMPTY_STYLE,
       channels: effect.primitive.channels.map((channel) => `svg:${channel}`), problems: [] }
   }
+  if (touchPreset(effect.spec.name)) return prepareTouch(effect)
   if (interactionPreset(effect.spec.name)) return prepareInteraction(effect)
   if (effect.tween) return prepareTweenRenderer(effect)
   return prepareStyleRenderer(effect)
@@ -139,12 +142,22 @@ export function bindRenderer(step: CompiledStep, host: Attachment, timeline: Tim
     diagnostics.push(`"${step.effect}": ${problem}`)
     return withoutRenderer(step, 'unsupported')
   }
-  if (step.renderer === 'svg') return bindSvgRenderer(step, host, timeline, diagnostics)
-  if (step.renderer === 'interaction') return bindInteractionRenderer(step, host, timeline, diagnostics)
+  const specialized = SPECIALIZED[step.renderer]
+  if (specialized) return specialized(step, host, timeline, diagnostics)
   const problems: string[] = []
   const style = bindStyle(step.style, host, timeline, problems)
   if (problems.length === 0) return { ...step, style, target: { kind: 'host' } }
   diagnostics.push(...problems.map((message) => `"${step.effect}": ${message}`))
+  return withoutRenderer(step, 'unsupported')
+}
+
+const SPECIALIZED: Partial<Record<RendererName, typeof bindInteractionRenderer>> = {
+  touch: bindTouchRenderer, svg: bindSvgRenderer, interaction: bindInteractionRenderer,
+}
+
+function bindTouchRenderer(step: CompiledStep, _host: Attachment, timeline: Timeline, diagnostics: string[]): CompiledStep {
+  if (timeline === 'time' || timeline === 'pointer') return { ...step, target: { kind: 'host' } }
+  diagnostics.push(`"${step.effect}": timeline:${timeline} has no native touch driver`)
   return withoutRenderer(step, 'unsupported')
 }
 

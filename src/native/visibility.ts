@@ -150,25 +150,28 @@ export interface VisibilityOptions {
   spec: ActivationSpec | undefined
   threshold: string | undefined
   edge?: Director['edge']
+  onBounds?: (box: LayoutRectangle) => void
   onVisibility?: (inside: boolean | undefined) => void
 }
 
 /** Keep the last edge while unfocused, and remeasure on refocus before delivering anything. */
-export function useVisibility(node: RefObject<Measurable | null>, { active, spec, threshold, edge, onVisibility }: VisibilityOptions) {
+export function useVisibility(node: RefObject<Measurable | null>, { active, spec, threshold, edge, onVisibility, onBounds }: VisibilityOptions) {
   const { focused } = useContext(KuiContext)
   const viewport = useContext(KuiScrollContext)
   const watching = useRef<Observation>(undefined)
+  const continuous = onVisibility || onBounds
   const delivery = useMemo(() => {
-    if (!spec && !onVisibility) return undefined
+    if (!spec && !onVisibility && !onBounds) return undefined
     return { inside: false, spent: false, once: spec && isOneShot(spec) ? spec.names[0] : undefined, ratio: toThresholdRatio(threshold ?? '0%') }
-  }, [spec, threshold, edge, onVisibility])
+  }, [spec, threshold, edge, onVisibility, onBounds])
 
   useLayoutEffect(() => {
-    if (!delivery || !active || !focused || (delivery.spent && !onVisibility)) return
+    if (!delivery || !active || !focused || (delivery.spent && !continuous)) return
     const observation: Observation = { node, viewport, version: 0, read }
     const release = watch(observation)
     watching.current = observation
     function read(box: LayoutRectangle, clip: LayoutRectangle) {
+      onBounds?.(box)
       const state = delivery!
       const overlap = intersection(box, clip)
       const area = overlap.width * overlap.height
@@ -179,7 +182,7 @@ export function useVisibility(node: RefObject<Measurable | null>, { active, spec
       const crossed = inside ? 'enter' : 'leave'
       if (state.once === crossed) {
         state.spent = true
-        if (!onVisibility) {
+        if (!continuous) {
           watching.current = undefined
           release()
         }
@@ -191,7 +194,7 @@ export function useVisibility(node: RefObject<Measurable | null>, { active, spec
       release()
       onVisibility?.(undefined)
     }
-  }, [active, delivery, edge, focused, node, viewport, spec, onVisibility])
+  }, [active, delivery, edge, focused, node, viewport, spec, onVisibility, onBounds, continuous])
 
   return useCallback(() => {
     if (watching.current) invalidate(watching.current)
