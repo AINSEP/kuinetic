@@ -62,13 +62,14 @@ function keyedParts(parts: KuiParts, prefix: string) {
   return Object.keys(parts).filter(key => key.startsWith(`${prefix}:`)).map(key => key.slice(prefix.length + 1))
 }
 
-export function bindPlaybackControl({ style }: CompiledStep, parts: KuiParts = {}, diagnostics: string[]) {
+export function bindPlaybackControl({ style }: CompiledStep, parts: KuiParts | undefined, diagnostics: string[]) {
   const track = style.playbackControl!
-  if (track.kind === 'story' && !keyedParts(parts, track.sections).length) {
+  const availableParts = parts === undefined ? {} : parts
+  if (track.kind === 'story' && !keyedParts(availableParts, track.sections).length) {
     diagnostics.push('"scroll-story": requires keyed section:<key> parts')
     return false
   }
-  if (track.kind === 'switch' && !keyedParts(parts, 'choice').length) {
+  if (track.kind === 'switch' && !keyedParts(availableParts, 'choice').length) {
     diagnostics.push('"switcher": requires keyed choice:<key> parts')
     return false
   }

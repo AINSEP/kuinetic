@@ -225,6 +225,25 @@ interface PlaybackInput {
   scopePaused: boolean
 }
 
+function useWordCadence(
+  track: InkProgram, cycle: TextCycle | undefined, cadence: RefObject<Cycle | undefined>,
+  { elapsed, start }: { elapsed: SharedValue<number>; start: number },
+) {
+  useLayoutEffect(() => {
+    if (!cycle || track.kind !== 'words') return
+    cadence.current = INITIAL_CYCLE
+    cycle.current = () => {
+      const current = cadence.current!
+      const at = elapsed.value - start
+      const index = nextWordIndex(current.index, track.words.length)
+      const swapping = current.at !== Infinity &&
+        at - current.at < wordSwapMs(track.fade, track.counts[current.index]!, track.counts[index]!, track.step)
+      if (!swapping) cadence.current = { index, at }
+    }
+    return () => { cycle.current = undefined; cadence.current = undefined }
+  }, [cycle, elapsed, start, track.key])
+}
+
 function usePlaybackInk({ step, cycle, clock, runId, focused, visible, scopePaused }: PlaybackInput): Ink | undefined {
   const track = step.style.textPlayback!.program!
   const { elapsed, state } = clock
@@ -262,19 +281,7 @@ function usePlaybackInk({ step, cycle, clock, runId, focused, visible, scopePaus
   useLayoutEffect(() => {
     if (device.reducedMotion) setInk(undefined)
   }, [device.reducedMotion])
-  useLayoutEffect(() => {
-    if (!cycle || track.kind !== 'words') return
-    cadence.current = INITIAL_CYCLE
-    cycle.current = () => {
-      const current = cadence.current!
-      const at = elapsed.value - start
-      const index = nextWordIndex(current.index, track.words.length)
-      const swapping = current.at !== Infinity &&
-        at - current.at < wordSwapMs(track.fade, track.counts[current.index]!, track.counts[index]!, track.step)
-      if (!swapping) cadence.current = { index, at }
-    }
-    return () => { cycle.current = undefined; cadence.current = undefined }
-  }, [cycle, elapsed, start, track.key])
+  useWordCadence(track, cycle, cadence, { elapsed, start })
   useAnimatedReaction(
     () => ({ time: elapsed.value, status: state.value, run: runId.value, enabled }),
     (now, before) => {

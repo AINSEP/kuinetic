@@ -272,6 +272,13 @@ function Slide({ item, opening, origin, enter, move, start }: Readonly<{
   </GestureDetector>
 }
 
+function gallerySession(gallery: Gallery, clicked: number, opener: NativeView) {
+  const candidates = itemsOf(gallery)
+  const { kept, initial } = galleryOpening(candidates.map(isItem), clicked)
+  const items = kept.map(i => candidates[i]! as ReadyImage | VideoItem)
+  return { session: { key: items[initial]!.key, opener, items }, initial }
+}
+
 function useGallery(gallery: Gallery, { flight, loop }: LightboxTrack, startOpening: LocalOpening | undefined) {
   const viewport = useWindowDimensions()
   const [viewer, setViewer] = useState<{ session: Session; index: number; enter: boolean }>()
@@ -299,10 +306,7 @@ function useGallery(gallery: Gallery, { flight, loop }: LightboxTrack, startOpen
   })
   const open = (clicked: number, opener: NativeView) => {
     if (live.current || returning.current) return
-    const candidates = itemsOf(gallery)
-    const { kept, initial } = galleryOpening(candidates.map(isItem), clicked)
-    const items = kept.map(i => candidates[i]! as ReadyImage | VideoItem)
-    const session = { key: items[initial]!.key, opener, items }
+    const { session, initial } = gallerySession(gallery, clicked, opener)
     live.current = session
     startOpening?.reset()
     setViewer({ session, index: initial, enter: true })

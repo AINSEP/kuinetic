@@ -314,6 +314,33 @@ function useScopedRate(host: Host, controller: KuiController, compiled: Compiled
   }, [rate, host, controller])
 }
 
+function usePlaybackFrame(
+  host: Host, plan: Plan, { elapsed, state, speed, boost, direction, runId }: Omit<Core, 'host' | 'frame'>,
+) {
+  // Runs on the JS thread when a run ends. A restart or cancel since then makes `id` stale.
+  const finish = useCallback((id: number) => {
+    if (id !== host.runs) return
+    host.done = true
+    host.live = false
+    host.frame!.setActive(false)
+    for (const listener of [...host.listeners]) listener()
+  }, [host])
+
+  return useFrameCallback(useCallback((info: FrameInfo) => {
+    'worklet'
+    if (state.value !== 'running') return
+    const forward = direction.value > 0
+    const next = elapsed.value + (info.timeSincePreviousFrame ?? 0) * speed.value * boost.value * direction.value
+    const edge = forward ? plan.spanMs : 0
+    const done = edge !== null && (forward ? next >= edge : next <= edge)
+    elapsed.value = done ? edge : next
+    if (done) {
+      state.value = 'finished'
+      scheduleOnRN(finish, runId.value)
+    }
+  }, [plan, finish, elapsed, state, speed, boost, direction, runId]), false)
+}
+
 /**
  * The playhead for a declaration: shared values on the UI thread, a frame callback that advances
  * them while running, and the controls. `autoplay` plays on mount (and again when the declaration
@@ -337,28 +364,7 @@ export function usePlayhead(
   const host = useHost(reporter, compiled, plan, { delayMs, visible: visible && bindingVisible, attached, awaitingTextLayout: compiled?.awaitingTextLayout === true || bindingPending })
   const intent = useMemo(() => transportIntent(host), [host])
 
-  // Runs on the JS thread when a run ends. A restart or cancel since then makes `id` stale.
-  const finish = useCallback((id: number) => {
-    if (id !== host.runs) return
-    host.done = true
-    host.live = false
-    host.frame!.setActive(false)
-    for (const listener of [...host.listeners]) listener()
-  }, [host])
-
-  const frame = useFrameCallback(useCallback((info: FrameInfo) => {
-    'worklet'
-    if (state.value !== 'running') return
-    const forward = direction.value > 0
-    const next = elapsed.value + (info.timeSincePreviousFrame ?? 0) * speed.value * boost.value * direction.value
-    const edge = forward ? plan.spanMs : 0
-    const done = edge !== null && (forward ? next >= edge : next <= edge)
-    elapsed.value = done ? edge : next
-    if (done) {
-      state.value = 'finished'
-      scheduleOnRN(finish, runId.value)
-    }
-  }, [plan, finish, elapsed, state, speed, boost, direction, runId]), false)
+  const frame = usePlaybackFrame(host, plan, { elapsed, state, speed, boost, direction, runId })
   host.frame = frame
 
   const progress = useDerivedValue(() => normalizedProgress(plan.spanMs, Math.max(0, elapsed.value)))

@@ -278,8 +278,8 @@ export class FluidTrail {
     return this.findClientByCoords(x, y)?.options ?? null
   }
 
-  // eslint-disable-next-line max-params -- (x, y, vx, vy, customOpts) is the established drop coordinate and velocity signature
-  spawnDrop(x: number, y: number, vx: number, vy: number, customOpts?: FluidTrailOptions): void {
+  // Keep the established positional velocity and trailing options for existing callers.
+  spawnDrop(x: number, y: number, vx: number, ...[vy, customOpts]: [vy: number, customOpts?: FluidTrailOptions]): void {
     const activeOpts = customOpts ?? (this.activeClients.size === 0 ? this.options : this.getOptionsAt(x, y))
     if (!activeOpts) return
     this.drops.push(

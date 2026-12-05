@@ -51,20 +51,10 @@ function initialConfig(config: Config | undefined): Config {
   return { ...config, itemVisiblePercentThreshold: config?.itemVisiblePercentThreshold ?? 0 }
 }
 
-export const ViewableFlatList = forwardRef<FlatList<unknown>, ViewableFlatListProps<unknown>>(function ViewableFlatList({
-  data, keyExtractor, renderItem, ListItemComponent, onViewableItemsChanged, viewabilityConfig, viewabilityConfigCallbackPairs, onLayout, onScroll, onContentSizeChange, scrollEventThrottle = 16, ...props
-}, ref) {
-  const viewport = useContext(KuiScrollContext)
-  const [config] = useState(() => initialConfig(viewabilityConfig))
-  const live = useMemo(() => keysOf(data, keyExtractor), [data, keyExtractor])
-  const [list] = useState<ListVisibility>(() => ({ live, onscreen: undefined, visible: new Set(), fired: new Set(), listeners: new Set() }))
-  const { node, attach } = useMeasureRef(ref)
-  const invalidate = useListVisibility(node, list)
-  const { source, events, layout, contentSize } = useScrollSource({ ...props, onScroll })
-  const attachSource = useCallback((value: FlatList<unknown> | null) => {
-    source.ref(value as unknown as ScrollRef | null)
-    return attach(value)
-  }, [source.ref, attach])
+function useListViewability(
+  list: ListVisibility, live: Set<string>, config: Config,
+  { onViewableItemsChanged, viewabilityConfigCallbackPairs }: Pick<FlatListProps<unknown>, 'onViewableItemsChanged' | 'viewabilityConfigCallbackPairs'>,
+) {
   const appCallback = useRef(onViewableItemsChanged)
   // RN can report viewability from componentDidUpdate, before ancestor layout effects.
   useInsertionEffect(() => {
@@ -84,6 +74,24 @@ export const ViewableFlatList = forwardRef<FlatList<unknown>, ViewableFlatListPr
   const [pairs] = useState(() => viewabilityConfigCallbackPairs && [
     { viewabilityConfig: config, onViewableItemsChanged: viewability }, ...viewabilityConfigCallbackPairs,
   ])
+  return { pairs, viewability }
+}
+
+export const ViewableFlatList = forwardRef<FlatList<unknown>, ViewableFlatListProps<unknown>>(function ViewableFlatList({
+  data, keyExtractor, renderItem, ListItemComponent, onViewableItemsChanged, viewabilityConfig, viewabilityConfigCallbackPairs, onLayout, onScroll, onContentSizeChange, scrollEventThrottle = 16, ...props
+}, ref) {
+  const viewport = useContext(KuiScrollContext)
+  const [config] = useState(() => initialConfig(viewabilityConfig))
+  const live = useMemo(() => keysOf(data, keyExtractor), [data, keyExtractor])
+  const [list] = useState<ListVisibility>(() => ({ live, onscreen: undefined, visible: new Set(), fired: new Set(), listeners: new Set() }))
+  const { node, attach } = useMeasureRef(ref)
+  const invalidate = useListVisibility(node, list)
+  const { source, events, layout, contentSize } = useScrollSource({ ...props, onScroll })
+  const attachSource = useCallback((value: FlatList<unknown> | null) => {
+    source.ref(value as unknown as ScrollRef | null)
+    return attach(value)
+  }, [source.ref, attach])
+  const { pairs, viewability } = useListViewability(list, live, config, { onViewableItemsChanged, viewabilityConfigCallbackPairs })
   const renderRow = useCallback((info: ListRenderItemInfo<unknown>) => {
     const key = keyExtractor(info.item, info.index)
     let child: ReactNode

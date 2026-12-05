@@ -57,6 +57,35 @@ export interface LoopDrag {
 
 const swipeVelocity = Number(SWIPEABLE_PARAMETERS.velocity.default)
 
+// Pointer updates stay on the UI thread until the gesture hands off its final position.
+function loopDragConfig({ enabled, testID, drag, layout, shown, generation, finish }: {
+  enabled: boolean; testID?: string; drag: LoopRowProps['drag']; layout: LoopLayout | undefined
+  shown: SharedValue<number>; generation: SharedValue<number>
+  finish: (id: number, pixel: number, velocityX: number, canceled: boolean) => void
+}): PanGestureConfig {
+  return {
+    enabled, testID: testID && `${testID}-swipe`,
+    onActivate: () => {
+      'worklet'
+      const origin = drag.value?.pixel ?? shown.value
+      drag.value = { id: ++generation.value, origin, pixel: origin }
+    },
+    onUpdate: ({ translationX }) => {
+      'worklet'
+      const current = drag.value
+      if (!current) return
+      const pixel = loopPixel(layout!, current.origin - layout!.direction * translationX)
+      drag.value = { ...current, pixel }
+    },
+    onDeactivate: ({ velocityX, canceled }) => {
+      'worklet'
+      const current = drag.value
+      if (!current) return
+      scheduleOnRN(finish, current.id, current.pixel, velocityX, canceled)
+    },
+  }
+}
+
 function useLoopDrag({ index, swipe, move, geometry: { layout }, testID, drag, onDragSettled }: LoopRowProps, shown: SharedValue<number>) {
   const { focused } = useContext(KuiContext)
   const viewport = useContext(KuiScrollContext)
@@ -93,27 +122,7 @@ function useLoopDrag({ index, swipe, move, geometry: { layout }, testID, drag, o
       clear()
     }
   }
-  const config: PanGestureConfig = {
-    enabled, testID: testID && `${testID}-swipe`,
-    onActivate: () => {
-      'worklet'
-      const origin = drag.value?.pixel ?? shown.value
-      drag.value = { id: ++generation.value, origin, pixel: origin }
-    },
-    onUpdate: ({ translationX }) => {
-      'worklet'
-      const current = drag.value
-      if (!current) return
-      const pixel = loopPixel(layout!, current.origin - layout!.direction * translationX)
-      drag.value = { ...current, pixel }
-    },
-    onDeactivate: ({ velocityX, canceled }) => {
-      'worklet'
-      const current = drag.value
-      if (!current) return
-      scheduleOnRN(finish, current.id, current.pixel, velocityX, canceled)
-    },
-  }
+  const config = loopDragConfig({ enabled, testID, drag, layout, shown, generation, finish })
   Object.assign(config, directionConfig('x', viewport))
   return usePanGesture(config)
 }

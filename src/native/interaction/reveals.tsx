@@ -94,6 +94,14 @@ function pendingIntentExit(bound: CompiledDeclaration | undefined, playhead: Kui
     ? 'rewind' : 'reset'
 }
 
+function useRevealBackHandler(enabled: boolean, automatic: boolean, dismiss: () => boolean) {
+  useEffect(() => {
+    if (!enabled || !automatic) return
+    const sub = BackHandler.addEventListener('hardwareBackPress', dismiss)
+    return () => sub.remove()
+  }, [automatic, dismiss, enabled])
+}
+
 function useRevealState({ enabled, automatic, open, director, onDismiss, playhead, bound }: {
   enabled: boolean; automatic: boolean; open?: boolean; director: Director; onDismiss?: () => void
   playhead: KuiController; bound: CompiledDeclaration | undefined
@@ -142,11 +150,7 @@ function useRevealState({ enabled, automatic, open, director, onDismiss, playhea
     held.current = nextShown(held.current, change)
     drive(isShown(held.current))
   }, [automatic, dismiss, drive, enabled, open])
-  useEffect(() => {
-    if (!enabled || !automatic) return
-    const sub = BackHandler.addEventListener('hardwareBackPress', dismiss)
-    return () => sub.remove()
-  }, [automatic, dismiss, enabled])
+  useRevealBackHandler(enabled, automatic, dismiss)
   return { edge, dismiss }
 }
 

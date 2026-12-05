@@ -1891,6 +1891,30 @@ function createGraceTimer(info: ShaderInstanceInfo, onExpire: () => void, isBusy
   }
 }
 
+// Read once per frame, before this or any other instance draws — see `renderFrame`'s
+// `inputReaders` pass. `drawCall` below only ever reads the cached values back.
+//
+// The audio read is skipped entirely with no `audio:` band authored, rather than reading and
+// discarding: it is the half that can force a style recalculation, and an author who did not
+// ask for audio should not pay for one. `scrub:` now buys the progress read the same gate, and
+// for the stronger of the two reasons — an unasked-for progress does not merely cost a style
+// read, it silently cancels the shader.
+//
+// The geometry measurement belongs here for the same reason and more so: it reads the element's
+// rect, its computed style and its clipping ancestors' (`measureElementGeometry`), all of which
+// a preceding instance's `opacity` write would have invalidated.
+// The element's own `opacity` is part of that measurement, and it is the one input this module
+// destroys by using it: `hideBehindRenderer` writes `0` to the very property being read. So the
+// author's value is taken live while the element is visible and replayed from the cache while it
+// is not. A generative mode never hides its host and is therefore always on the live read.
+function readShaderInputs(info: ShaderInstanceInfo, state: ShaderInstanceState, isGenerative: boolean) {
+  state.progress = instanceProgress(info)
+  state.audio = info.opt.audioBand ? readAudioBand(info.el, info.opt.audioBand) : 0
+  const cached = state.hiddenByRenderer ? state.hostAlpha : undefined
+  state.geometry = measureElementGeometry(info.el, info.renderer.window, isGenerative, cached)
+  if (state.geometry?.hostAlpha !== undefined) state.hostAlpha = state.geometry.hostAlpha
+}
+
 function createShaderInstance(info: ShaderInstanceInfo): EffectInstance {
   const state: ShaderInstanceState = {
     // Shared per element with every other writer, advanced or core — see `createAdvancedLedgers`.
@@ -1906,29 +1930,7 @@ function createShaderInstance(info: ShaderInstanceInfo): EffectInstance {
   // texture, and the generative program declares no sampler, so nothing downstream needs a guard.
   const isGenerative = GENERATIVE_MODES.has(info.opt.mode)
 
-  // Read once per frame, before this or any other instance draws — see `renderFrame`'s
-  // `inputReaders` pass. `drawCall` below only ever reads the cached values back.
-  //
-  // The audio read is skipped entirely with no `audio:` band authored, rather than reading and
-  // discarding: it is the half that can force a style recalculation, and an author who did not
-  // ask for audio should not pay for one. `scrub:` now buys the progress read the same gate, and
-  // for the stronger of the two reasons — an unasked-for progress does not merely cost a style
-  // read, it silently cancels the shader.
-  //
-  // The geometry measurement belongs here for the same reason and more so: it reads the element's
-  // rect, its computed style and its clipping ancestors' (`measureElementGeometry`), all of which
-  // a preceding instance's `opacity` write would have invalidated.
-  // The element's own `opacity` is part of that measurement, and it is the one input this module
-  // destroys by using it: `hideBehindRenderer` writes `0` to the very property being read. So the
-  // author's value is taken live while the element is visible and replayed from the cache while it
-  // is not. A generative mode never hides its host and is therefore always on the live read.
-  const readInputs = () => {
-    state.progress = instanceProgress(info)
-    state.audio = info.opt.audioBand ? readAudioBand(info.el, info.opt.audioBand) : 0
-    const cached = state.hiddenByRenderer ? state.hostAlpha : undefined
-    state.geometry = measureElementGeometry(info.el, info.renderer.window, isGenerative, cached)
-    if (state.geometry?.hostAlpha !== undefined) state.hostAlpha = state.geometry.hostAlpha
-  }
+  const readInputs = () => readShaderInputs(info, state, isGenerative)
 
   const restoreState = () => {
     if (!isActive) return
