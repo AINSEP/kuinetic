@@ -165,10 +165,15 @@ export interface HelixGeometry {
   tilt: number
   perspective: number
   camera: boolean
+  /** Override the circular reach for a deck with bounded navigation. */
+  places?: readonly [number, number]
 }
 
 /** The fade seam is centered half a place away from zero for an even circular numbering. */
-export function helixCentre(count: number): number { return count % 2 === 0 ? .5 : 0 }
+export function helixCentre(count: number): number {
+  'worklet'
+  return count % 2 === 0 ? .5 : 0
+}
 
 interface Placement { sinA: number; cosA: number; sinT: number; cosT: number; y0: number }
 
@@ -187,12 +192,13 @@ function projectCorner(g: HelixGeometry, p: Placement, x: number, y: number): [n
 export function projectHelix(g: HelixGeometry): ProjectedBounds {
   const bounds = { minX: Infinity, maxX: -Infinity, minY: Infinity, maxY: -Infinity }
   const count = Math.max(1, g.count)
-  const low = Math.floor(count / 2) - count + .5
+  const circularLow = Math.floor(count / 2) - count + .5
+  const [low, high] = g.places ?? [circularLow, circularLow + count]
   const samples = Math.min(4096, Math.max(count * 8, Math.ceil(Math.abs(g.arc) * 4), 1))
   const sinT = Math.sin(g.tilt * RAD)
   const cosT = Math.cos(g.tilt * RAD)
   for (let i = 0; i <= samples; i++) {
-    const place = low + count * i / samples
+    const place = low + (high - low) * i / samples
     const angle = place * g.arc / count * RAD
     const placement = { sinA: Math.sin(angle), cosA: Math.cos(angle), sinT, cosT,
       y0: (place - helixCentre(count)) * g.rise }
@@ -223,7 +229,9 @@ export function fitProjectedBounds(bounds: ProjectedBounds, room: { left: number
  */
 export function projectDrum(g: HelixGeometry): ProjectedBounds {
   const bounds = { minX: Infinity, maxX: -Infinity, minY: Infinity, maxY: -Infinity }
-  const { fromDeg, toDeg } = reachableAngles(g.arc, g.count)
+  const arc = reachableAngles(g.arc, g.count)
+  const limits = g.places ? g.places.map(place => place * g.arc / Math.max(1, g.count)) : [arc.fromDeg, arc.toDeg]
+  const fromDeg = Math.min(...limits), toDeg = Math.max(...limits)
   const from = Math.max(-90, fromDeg), to = Math.min(90, toDeg)
   const steps = Math.max(1, Math.ceil((to - from) / .5))
   for (let i = 0; i <= steps; i++) {
@@ -288,6 +296,7 @@ export function sphereLatitude(index: number, count: number): number {
 
 /** Where a card's face points after the CSS placement, with every angle in radians. */
 export function sphereNormal(angle: number, latitude: number, tilt: number): [number, number, number] {
+  'worklet'
   const flat = Math.cos(latitude) * Math.cos(angle)
   const up = -Math.sin(latitude)
   return [

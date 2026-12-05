@@ -110,6 +110,11 @@ describe('projectHelix', () => {
     expect(b.maxY).toBeCloseTo(64, 8)
   })
 
+  it('fits every place on a bounded zero-arc helix, including both real ends', () => {
+    const bounds = projectHelix({ ...helix, arc: 0, radius: 0, places: [-4, 4] })
+    expect(bounds).toEqual({ minX: -50, maxX: 50, minY: -110, maxY: 110 })
+  })
+
   it('lays camera-facing corners flat and follows the tilt', () => {
     const cam = projectHelix({ ...helix, camera: true, tilt: 10 })
     expect(cam.minX).toBeCloseTo(-258.77571201689364, 8)
@@ -145,6 +150,13 @@ describe('projectDrum', () => {
     expect(b.minX).toBeCloseTo(-50.14023314458122, 8)
     expect(b.maxY).toBeCloseTo(165.20317909786783, 8)
     expect(b.minY).toBeCloseTo(-165.20317909786783, 8)
+  })
+
+  it('fits a bounded drum across offsets on either side of zero', () => {
+    const bounds = projectDrum({ ...drum, arc: -60, count: 4, radius: 40, camera: true, places: [-3, 3] })
+    // At 45°, the centre is 40 / √2 high and 40 * (1 / √2 - 1) deep.
+    expect(bounds.minY).toBeCloseTo(-57.44303744)
+    expect(bounds.maxY).toBeCloseTo(57.44303744)
   })
 
   it('keeps only the centre of a camera-facing card on the drum', () => {

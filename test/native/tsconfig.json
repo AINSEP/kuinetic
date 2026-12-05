@@ -1,0 +1,12 @@
+{
+  // The native contract suite: RN types and jest globals, no DOM and no vitest globals (the main
+  // tsconfig excludes this folder for the same reason). `npm run typecheck` runs it.
+  "extends": "../../tsconfig.json",
+  "compilerOptions": {
+    "lib": ["ES2022"],
+    "types": ["jest"],
+    "rootDir": "../.."
+  },
+  "include": ["./**/*.ts", "./**/*.tsx", "../../src/native/**/*.ts"],
+  "exclude": []
+}

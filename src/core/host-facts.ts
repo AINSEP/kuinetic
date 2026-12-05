@@ -24,10 +24,11 @@
  * type-only import of `CompiledPlan` below from becoming a runtime cycle.
  */
 import type { CompiledPlan } from './compile.js'
+import { resolvedPolicy, strictestPolicy } from '../shared/reduced-motion.js'
 import type { Activation, EffectPhase, ReducedMotionPolicy } from './types.js'
 
-/** `disable` is the strongest claim: if any effect must not run, none of the list should. */
-const RM_RANK: Record<ReducedMotionPolicy, number> = { shorten: 0, crossfade: 1, disable: 2 }
+// The policy fold lives in `src/shared` so the native host reads the same rules.
+export { resolvedPolicy, strictestPolicy }
 
 /** What {@link resolveDefaultActivation} needs to know about one composed effect. */
 export interface ActivationClaim {
@@ -129,45 +130,6 @@ export function mergeHostFacts(targets: { plan: CompiledPlan }[]): void {
 }
 
 /**
- * Fold an authored `rm:` into the policy the composed primitives declared.
- *
- * `rm:` is the one thing an author can say about reduced motion, and it is deliberately a
- * *one-way ratchet*: it can only make the policy stricter, never weaker.
- *
- * The rule is not invented for this key — it is {@link strictestPolicy}'s, applied one more time.
- * That function already encodes "if any effect must not run, none of the list should", and an
- * author key that could overrule it would make the whole fold advisory: `parallax` declares
- * `disable` because parallax is a documented vestibular trigger, not because the library is being
- * cautious on the author's behalf, and `rm:shorten` on it would hand a visitor who has explicitly
- * asked their operating system for less motion exactly the motion they asked not to receive. The
- * useful direction is the other one and it stays open: `rm:disable` on a spinning logo whose
- * primitive only claims `shorten` is a real request the library previously had no spelling for.
- *
- * A weakening attempt warns by name rather than being ignored, because the author wrote a value
- * and is otherwise owed an explanation for why the page does not behave as they asked.
- *
- * @param declared - Strictest policy among the composed primitives.
- * @param authored - The hoisted `rm:` value, already validated by `parse.ts`.
- * @complexity O(1) time and space.
- * @overallScore 100
- */
-export function resolvedPolicy(
-  declared: ReducedMotionPolicy,
-  authored: ReducedMotionPolicy | undefined,
-  warnings: string[],
-): ReducedMotionPolicy {
-  if (authored === undefined) return declared
-  if (RM_RANK[authored] < RM_RANK[declared]) {
-    warnings.push(
-      `"rm:${authored}" is weaker than the "${declared}" these effects declare — ` +
-        `keeping "${declared}" (rm: may only strengthen the reduced-motion policy)`,
-    )
-    return declared
-  }
-  return authored
-}
-
-/**
  * Narrow a running capability intersection by one more primitive's support list.
  *
  * `undefined` means no primitive has contributed yet; `[]` means the composed primitives share
@@ -184,8 +146,4 @@ export function resolvedPolicy(
 export function intersect<T>(accumulated: T[] | undefined, supported: T[]): T[] {
   if (!accumulated) return [...supported]
   return accumulated.filter((value) => supported.includes(value))
-}
-
-export function strictestPolicy(a: ReducedMotionPolicy, b: ReducedMotionPolicy): ReducedMotionPolicy {
-  return RM_RANK[b] > RM_RANK[a] ? b : a
 }

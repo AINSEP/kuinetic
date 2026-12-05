@@ -165,6 +165,24 @@ function flatteningDeclaration(
 
 export { faceAt, normaliseDegrees }
 
+// Keep listener ownership separate from the cached transform chain it invalidates.
+function watchRingView(el: Element, ctx: PrepareContext, refresh: () => void, needsScroll: () => boolean): Cleanup {
+  const frame = frameScheduler(ctx.win, refresh)
+  const onScroll = (): void => { if (needsScroll()) frame.request() }
+  el.ownerDocument.addEventListener('scroll', onScroll, { capture: true, passive: true })
+  el.addEventListener('pointerenter', refresh)
+  el.addEventListener('focusin', refresh)
+  el.ownerDocument.defaultView?.addEventListener('resize', refresh)
+  refresh()
+  return () => {
+    el.ownerDocument.removeEventListener('scroll', onScroll, true)
+    el.removeEventListener('pointerenter', refresh)
+    el.removeEventListener('focusin', refresh)
+    el.ownerDocument.defaultView?.removeEventListener('resize', refresh)
+    frame.cancel()
+  }
+}
+
 interface RingViewShape { arcDeg: number; tiltDeg: number; spherePitch?: () => number }
 /** One shared slot-parent chain, bounded by its 3D context; never measured in a spin frame. */
 function createRingView(el: Element, ctx: PrepareContext, { arcDeg, tiltDeg, spherePitch }: RingViewShape): NonNullable<DeckLayout['view']> {
@@ -207,23 +225,8 @@ function createRingView(el: Element, ctx: PrepareContext, { arcDeg, tiltDeg, sph
     }
     return ringTravelSign(pole, arcDeg, inside, picture[0]!)
   }
-  const watch = (refresh: () => void): Cleanup => {
-    const frame = frameScheduler(ctx.win, refresh)
-    const onScroll = (): void => { if (turned || links > 1) frame.request() }
-    el.ownerDocument.addEventListener('scroll', onScroll, { capture: true, passive: true })
-    el.addEventListener('pointerenter', refresh)
-    el.addEventListener('focusin', refresh)
-    el.ownerDocument.defaultView?.addEventListener('resize', refresh)
-    refresh()
-    return () => {
-      el.ownerDocument.removeEventListener('scroll', onScroll, true)
-      el.removeEventListener('pointerenter', refresh)
-      el.removeEventListener('focusin', refresh)
-      el.ownerDocument.defaultView?.removeEventListener('resize', refresh)
-      frame.cancel()
-    }
-  }
-  return { measure, faceOf, travelSign, watch }
+  return { measure, faceOf, travelSign,
+    watch: refresh => watchRingView(el, ctx, refresh, () => turned || links > 1) }
 }
 
 function ringShape(el: Element, params: EffectParams, ctx: PrepareContext): 'helix' | 'sphere' | undefined {

@@ -384,6 +384,22 @@ function displayedDigit(strip: HTMLElement, ctx: PrepareContext): number {
   return 10 + ((current % 10) + 10) % 10
 }
 
+// Match strips from the least significant end so a change in digit count keeps the right starts.
+function rollOdometerStrips(
+  strips: HTMLElement[], starts: number[], direction: number, play: (node: HTMLElement, frames: Keyframe[]) => void,
+): void {
+  for (const [index, strip] of strips.entries()) {
+    const rows = Array.from(strip.children)
+    strip.append(...rows.map((row) => row.cloneNode(true)), ...rows.map((row) => row.cloneNode(true)))
+    const digit = Number(strip.style.getPropertyValue('--kui-o'))
+    strip.style.setProperty('--kui-o', String(10 + digit))
+    if (!direction) continue
+    const from = starts[strips.length - index - 1] ?? 10
+    const delta = direction > 0 ? ((digit - from) % 10 + 10) % 10 : -((from - digit) % 10 + 10) % 10
+    play(strip, [{ translate: `0 ${-from}em` }, { translate: `0 ${-(from + delta)}em` }])
+  }
+}
+
 /** Attribute-driven rolls; O(d) DOM work and reads per change, no per-frame JS. */
 function prepareLiveOdometer(
   el: Element,
@@ -420,16 +436,7 @@ function prepareLiveOdometer(
     const grouped = `${next < 0 ? '-' : ''}${groupDigits(String(Math.abs(next)))}`
     srOnly.textContent = grouped
     strips = buildOdometerColumns(decorative, el.ownerDocument, grouped)
-    for (const [index, strip] of strips.entries()) {
-      const rows = Array.from(strip.children)
-      strip.append(...rows.map((row) => row.cloneNode(true)), ...rows.map((row) => row.cloneNode(true)))
-      const digit = Number(strip.style.getPropertyValue('--kui-o'))
-      strip.style.setProperty('--kui-o', String(10 + digit))
-      if (!direction) continue
-      const from = starts[strips.length - index - 1] ?? 10
-      const delta = direction > 0 ? ((digit - from) % 10 + 10) % 10 : -((from - digit) % 10 + 10) % 10
-      play(strip, [{ translate: `0 ${-from}em` }, { translate: `0 ${-(from + delta)}em` }])
-    }
+    rollOdometerStrips(strips, starts, direction, play)
     if (direction) play(decorative, [{ width: `${fromWidth}px` }, { width: `${decorative.getBoundingClientRect().width}px` }])
     value = next
   }

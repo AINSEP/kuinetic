@@ -1,4 +1,5 @@
 import { splitTopLevel } from './parse.js'
+import type { DirectSegment, SegmentToken } from './parse.js'
 
 /**
  * Turning an options object into the attribute string an author would write. Shared by `play()`
@@ -111,13 +112,25 @@ export function toAttributeValue(effect: string, options: PlayOptions = {}): str
  * @overallScore 100
  */
 export function serializeSegment(effect: string, options: PlayOptions, keepStagger: boolean): string {
+  return segmentParts(effect, options, keepStagger).label
+}
+
+/**
+ * One effect segment as parts, with the same validation `serializeSegment` has always applied (it
+ * is `serializeSegment`'s body, split so the text and the direct parse path cannot disagree on
+ * slots, ordering or quoting). A pair's value is the text after the colon, quoting included.
+ *
+ * @complexity O(n) time in the number of options; O(n) space for the parts.
+ * @overallScore 100
+ */
+export function segmentParts(effect: string, options: PlayOptions, keepStagger: boolean): DirectSegment {
   assertBareToken('effect', effect)
   const { duration, delay, ease, ...rest } = options
   // On `play()`, `stagger` is element-scoped and applied as a custom property; leaving it in
   // `rest` emitted it as a bogus effect parameter and warned.
   if (!keepStagger) delete rest.stagger
 
-  const parts = [effect]
+  const parts: SegmentToken[] = []
   const resolvedDelay = time(delay)
   const resolvedDuration = time(duration)
   if (resolvedDuration) {
@@ -139,7 +152,7 @@ export function serializeSegment(effect: string, options: PlayOptions, keepStagg
     // and a JS primitive that honours a delay declares it too (`TRIGGER_DELAY_PARAM`) — one whose
     // start moment cannot be shifted warns about the unknown parameter, which is the loud failure
     // `effects/shared.ts` argues for over the silent one a positional delay gives it.
-    parts.push(resolvedDuration ? resolvedDelay : `delay:${resolvedDelay}`)
+    parts.push(resolvedDuration ? resolvedDelay : ['delay', resolvedDelay])
   }
   if (ease) {
     assertBareToken('easing', ease)
@@ -149,7 +162,8 @@ export function serializeSegment(effect: string, options: PlayOptions, keepStagg
   for (const [key, value] of Object.entries(rest)) {
     if (value === undefined) continue
     assertBareToken('parameter name', key)
-    parts.push(`${key}:${quoteIfNeeded(String(value))}`)
+    parts.push([key, quoteIfNeeded(String(value))])
   }
-  return parts.join(' ')
+  const label = [effect, ...parts.map((part) => (typeof part === 'string' ? part : `${part[0]}:${part[1]}`))].join(' ')
+  return { label, name: effect, tokens: parts }
 }

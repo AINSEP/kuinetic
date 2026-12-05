@@ -225,6 +225,27 @@ async function checkSvgMorph(page, snap) {
   await snap(page, 'svg-morph-after-hover')
 }
 
+function checkReplaySamples(replaySamples) {
+  const first = replaySamples[0]
+  check(
+    'replay FAB genuinely restarts the animation from the beginning',
+    first.playState === 'running' && first.currentTime !== null && first.currentTime < 60,
+    `first sample: playState=${first.playState}, currentTime=${first.currentTime}`,
+  )
+  const times = replaySamples.map((sample) => sample.currentTime ?? 0)
+  check(
+    'replayed animation progresses forward monotonically, not stuck at one frozen value',
+    times.every((time, i) => i === 0 || time >= times[i - 1] - 1),
+    `currentTime samples: ${times.map((time) => time.toFixed(1)).join(', ')}`,
+  )
+  const last = replaySamples[replaySamples.length - 1]
+  check(
+    'replayed showcase effect reaches its visible final state again',
+    last.opacity === 1 && last.playState === 'finished',
+    `opacity=${last.opacity}, playState=${last.playState}`,
+  )
+}
+
 /**
  * The replay page itself matters here: calling `play()` in isolation would not prove the shared
  * FAB is wired through the public reset/replay path. Selected by id rather than by trigger,
@@ -274,24 +295,7 @@ async function checkShowcaseReplay(context, snap) {
     fractions: [0, 0.05, 0.15, 0.3, 0.5, 0.75, 1],
     read: readEffect,
   })
-  const first = replaySamples[0]
-  check(
-    'replay FAB genuinely restarts the animation from the beginning',
-    first.playState === 'running' && first.currentTime !== null && first.currentTime < 60,
-    `first sample: playState=${first.playState}, currentTime=${first.currentTime}`,
-  )
-  const times = replaySamples.map((sample) => sample.currentTime ?? 0)
-  check(
-    'replayed animation progresses forward monotonically, not stuck at one frozen value',
-    times.every((time, i) => i === 0 || time >= times[i - 1] - 1),
-    `currentTime samples: ${times.map((time) => time.toFixed(1)).join(', ')}`,
-  )
-  const last = replaySamples[replaySamples.length - 1]
-  check(
-    'replayed showcase effect reaches its visible final state again',
-    last.opacity === 1 && last.playState === 'finished',
-    `opacity=${last.opacity}, playState=${last.playState}`,
-  )
+  checkReplaySamples(replaySamples)
   await showcase.close()
 }
 

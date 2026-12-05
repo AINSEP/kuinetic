@@ -69,6 +69,34 @@ function bindReplayButton(button: HTMLButtonElement, selector: string, ctx: Prep
   return () => button.removeEventListener('click', replay)
 }
 
+// Only the latest choice may replay after a pending close transition.
+function switcherReplay(stage: Element, ctx: PrepareContext, options: {
+  reopen: boolean
+  sharesRoot: () => boolean
+  printValue: (value: string) => void
+}) {
+  const { reopen, sharesRoot, printValue } = options
+  let revision = 0
+  return {
+    apply(value: string): void {
+      if (!reopen) {
+        ctx.replay?.(stage, value)
+        printValue(value)
+        return
+      }
+      const current = ++revision
+      reopenPanel(stage, () => {
+        if (current !== revision || !sharesRoot()) return
+        ctx.replay?.(stage, value)
+        stage.getBoundingClientRect()
+        cycleOpen(stage)
+        printValue(value)
+      })
+    },
+    invalidate(): void { revision++ },
+  }
+}
+
 function prepareSwitcher(el: Element, params: EffectParams, ctx: PrepareContext): Cleanup {
   if (el.matches('button:not([value])')) {
     return bindReplayButton(el as HTMLButtonElement, params.text('stage'), ctx)
@@ -87,13 +115,12 @@ function prepareSwitcher(el: Element, params: EffectParams, ctx: PrepareContext)
   const reopen = !attributeOnly && params.is('reopen')
   const choices: Choices = new Map()
   const sharesRoot = (): boolean => stage.getRootNode() === el.getRootNode()
-  let revision = 0
-
   function printValue(value: string | null): void {
     const line = switcherCaption(attribute!, value)
     if (caption && line !== null) caption.textContent = line
   }
 
+  const replay = switcherReplay(stage, ctx, { reopen, sharesRoot, printValue })
   const apply = (button: HTMLButtonElement): void => {
     const value = button.value
     mark(el, choices, value, button)
@@ -102,19 +129,7 @@ function prepareSwitcher(el: Element, params: EffectParams, ctx: PrepareContext)
       printValue(value)
       return
     }
-    if (!reopen) {
-      ctx.replay?.(stage, value)
-      printValue(value)
-      return
-    }
-    const current = ++revision
-    reopenPanel(stage, () => {
-      if (current !== revision || !sharesRoot()) return
-      ctx.replay?.(stage, value)
-      stage.getBoundingClientRect()
-      cycleOpen(stage)
-      printValue(value)
-    })
+    replay.apply(value)
   }
 
   const choose = (event: Event): void => {
@@ -126,7 +141,7 @@ function prepareSwitcher(el: Element, params: EffectParams, ctx: PrepareContext)
   printValue(initial)
   el.addEventListener('click', choose)
   return () => {
-    revision++
+    replay.invalidate()
     el.removeEventListener('click', choose)
     for (const attrs of choices.values()) attrs.restore()
     if (caption) caption.textContent = originalCaption

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { FOCAL_POINT_NAMES, focalPosition, isVideoSource, paintsOverlay } from '../src/shared/media/background.js'
 import { boilFilterId, boilIntervalMs, boilScale, nextBoilSeed } from '../src/shared/media/boil.js'
-import { scaledFrames } from '../src/shared/media/flight.js'
+import { flightStart, scaledFrames } from '../src/shared/media/flight.js'
 import {
   slatAngleDegrees,
   slatAxisLabel,
@@ -143,4 +143,11 @@ describe('shared line-boil cadence', () => {
     expect(boilFilterId(3, 10)).toBe('kui-line-boil-3-10')
     expect(boilFilterId(2.5, 12)).toBe('kui-line-boil-2.5-12')
   })
+})
+
+it('shares the numeric flight pose, preserving negative and degenerate destination ratios', () => {
+  expect(flightStart(
+    { left: 10, top: 20, width: -10, height: 5 },
+    { left: 5, top: -5, width: -5, height: 0 },
+  )).toEqual({ dx: 5, dy: 25, sx: 2, sy: Infinity })
 })

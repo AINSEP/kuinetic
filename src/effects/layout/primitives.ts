@@ -284,6 +284,19 @@ function animateSize(
   return animation
 }
 
+function measureIndicatorPlacement(node: HTMLElement, target: Element, currentShift: number): ReturnType<typeof indicatorPlacement> {
+  const box = target.getBoundingClientRect()
+  // Measure against the indicator's untransformed layout slot, never its live rect. The live rect
+  // includes the in-flight FLIP (which starts inverted at the old spot), so a second `move()` during
+  // a slide — a tab switch fires several attribute mutations — added the delta again and the bar
+  // overshot further on every click. `offsetLeft` and the offset parent's box ignore transforms.
+  const parent = node.offsetParent instanceof Element
+    ? { left: node.offsetParent.getBoundingClientRect().left, clientLeft: node.offsetParent.clientLeft }
+    : null
+  const origin = indicatorOrigin(parent, node.offsetLeft, node.getBoundingClientRect().left, currentShift)
+  return indicatorPlacement(box, origin)
+}
+
 /**
  * Slide a single element to whichever target currently carries the active marker.
  *
@@ -308,16 +321,7 @@ function prepareIndicator(el: Element, params: EffectParams, ctx: PrepareContext
     if (!(target instanceof Element)) return
 
     const before = engine.snapshot([node])
-    const box = target.getBoundingClientRect()
-    // Measure against the indicator's untransformed layout slot, never its live rect. The live rect
-    // includes the in-flight FLIP (which starts inverted at the old spot), so a second `move()` during
-    // a slide — a tab switch fires several attribute mutations — added the delta again and the bar
-    // overshot further on every click. `offsetLeft` and the offset parent's box ignore transforms.
-    const parent = node.offsetParent instanceof Element
-      ? { left: node.offsetParent.getBoundingClientRect().left, clientLeft: node.offsetParent.clientLeft }
-      : null
-    const origin = indicatorOrigin(parent, node.offsetLeft, node.getBoundingClientRect().left, currentShift)
-    const placement = indicatorPlacement(box, origin)
+    const placement = measureIndicatorPlacement(node, target, currentShift)
     currentShift = placement.shift
     ctx.style.set('width', placement.width)
     ctx.style.set('translate', placement.translate)

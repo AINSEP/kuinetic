@@ -32,87 +32,93 @@ export function suppressSlideImageDrag(slides: Iterable<Element>): Cleanup {
   return () => { for (const ledger of ledgers.values()) ledger.restore() }
 }
 
-// The modes share button creation, index marking and one listener, with one teardown for all.
-// eslint-disable-next-line max-lines-per-function, complexity, sonarjs/cognitive-complexity
-export function createDeckControls(request: {
+interface DeckControlsRequest {
   el: Element
   params: EffectParams
   slides: readonly Element[]
   spatial?: boolean
   step(direction: 1 | -1): void
   jump(index: number): void
-}) {
-  const { el, params, slides, spatial, step, jump } = request
-  const mode = params.text('controls', 'none')
-  if (mode === 'none') return
+}
 
-  const doc = el.ownerDocument
-  const root = doc.createElement('div')
-  root.setAttribute(DECK_CONTROLS_ATTR, mode)
-  const actions = new Map<Element, () => void>()
-  const button = (part: string, label: string): HTMLButtonElement => {
-    const node = doc.createElement('button')
-    node.type = 'button'
-    node.setAttribute('data-kui-part', part)
-    node.setAttribute('aria-label', label)
-    return node
+interface ControlDom {
+  root: HTMLDivElement
+  actions: Map<Element, () => void>
+}
+
+function controlButton(doc: Document, part: string, label: string): HTMLButtonElement {
+  const node = doc.createElement('button')
+  node.type = 'button'
+  node.setAttribute('data-kui-part', part)
+  node.setAttribute('aria-label', label)
+  return node
+}
+
+function appendArrow({ root, actions }: ControlDom, step: DeckControlsRequest['step'], direction: 1 | -1): void {
+  const part = direction > 0 ? 'next' : 'prev'
+  const label = direction > 0 ? 'Next' : 'Previous'
+  const node = controlButton(root.ownerDocument, part, `${label} slide`)
+  const path = direction > 0 ? 'M9 5 L16 12 L9 19' : 'M15 5 L8 12 L15 19'
+  node.innerHTML = `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${path}"/></svg>`
+  actions.set(node, () => step(direction))
+  root.append(node)
+}
+
+function largestSlideGroup(slides: readonly Element[]): Element[] {
+  const groups = new Map<Element | null, Element[]>()
+  let largest: Element[] = []
+  for (const slide of slides) {
+    const group = groups.get(slide.parentElement) ?? []
+    group.push(slide)
+    groups.set(slide.parentElement, group)
+    if (group.length > largest.length) largest = group
   }
-  const arrow = (part: 'prev' | 'next', label: string, direction: 1 | -1): void => {
-    if ((mode !== 'arrows' && mode !== 'auto') || params.text(part)) return
-    const node = button(part, `${label} slide`)
-    const path = direction > 0 ? 'M9 5 L16 12 L9 19' : 'M15 5 L8 12 L15 19'
-    node.innerHTML = `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${path}"/></svg>`
-    actions.set(node, () => step(direction))
-    root.append(node)
+  return largest
+}
+
+function pagerButton(doc: Document, index: number, image: HTMLImageElement | null): HTMLButtonElement {
+  const label = `Go to slide ${index + 1}`
+  const node = controlButton(doc, image ? 'thumb' : 'dot', image?.alt ? `${label}: ${image.alt}` : label)
+  if (image) {
+    const preview = doc.createElement('img')
+    preview.src = image.currentSrc || image.src
+    preview.alt = ''
+    preview.draggable = false
+    node.append(preview)
+  } else {
+    const number = doc.createElement('span')
+    number.textContent = String(index + 1)
+    node.append(number)
   }
-  arrow('prev', 'Previous', -1)
+  return node
+}
+
+function appendPager({ root, actions }: ControlDom, mode: string, { params, slides, jump }: DeckControlsRequest): HTMLButtonElement[] {
+  const doc = root.ownerDocument
   const pager = doc.createElement('div')
   pager.setAttribute('data-kui-part', 'pager')
   const dots: HTMLButtonElement[] = []
-  if (!params.text('jump') && (mode === 'dots' || mode === 'auto' || mode === 'thumbs')) {
-    const groups = new Map<Element | null, Element[]>()
-    let largest: Element[] = []
-    for (const slide of slides) {
-      const group = groups.get(slide.parentElement) ?? []
-      group.push(slide)
-      groups.set(slide.parentElement, group)
-      if (group.length > largest.length) largest = group
-    }
-    const count = mode === 'thumbs' ? largest.length : Math.round(params.num('steps', 0)) || largest.length
-    for (let index = 0; index < count; index++) {
-      const image = mode === 'thumbs' && slidePreview(largest[index]!)
-      const label = `Go to slide ${index + 1}`
-      const node = button(image ? 'thumb' : 'dot', image && image.alt ? `${label}: ${image.alt}` : label)
-      if (image) {
-        const preview = doc.createElement('img')
-        preview.src = image.currentSrc || image.src
-        preview.alt = ''
-        preview.draggable = false
-        node.append(preview)
-      } else {
-        const number = doc.createElement('span')
-        number.textContent = String(index + 1)
-        node.append(number)
-      }
-      actions.set(node, () => jump(index))
-      dots.push(node)
-      pager.append(node)
-    }
-    if (dots.length) root.append(pager)
+  if (params.text('jump') || !['dots', 'auto', 'thumbs'].includes(mode)) return dots
+  const largest = largestSlideGroup(slides)
+  const count = mode === 'thumbs' ? largest.length : Math.round(params.num('steps', 0)) || largest.length
+  for (let index = 0; index < count; index++) {
+    const node = pagerButton(doc, index, mode === 'thumbs' ? slidePreview(largest[index]!) : null)
+    actions.set(node, () => jump(index))
+    dots.push(node)
+    pager.append(node)
   }
-  arrow('next', 'Next', 1)
-  const pause = !params.text('pause') && (params.ms('autoplay') || (spatial && params.ms('spin')))
-    ? button('pause', 'Pause slideshow') : undefined
-  if (pause) root.append(pause)
-  if (!root.childElementCount) return
+  if (dots.length) root.append(pager)
+  return dots
+}
 
+function mountControls({ root, actions }: ControlDom, request: DeckControlsRequest, dots: HTMLButtonElement[], pause: HTMLButtonElement | undefined) {
   const onClick = (event: Event): void => {
     const node = (event.target as Element).closest('button')
     if (node) actions.get(node)?.()
   }
   root.addEventListener('click', onClick)
-  if (spatial) el.after(root)
-  else el.append(root)
+  if (request.spatial) request.el.after(root)
+  else request.el.append(root)
   const marker = createStepMarker(() => dots)
   return {
     pause,
@@ -131,6 +137,31 @@ export function createDeckControls(request: {
       root.remove()
     },
   }
+}
+
+function generatedPauseButton(doc: Document, { params, spatial }: DeckControlsRequest): HTMLButtonElement | undefined {
+  if (params.text('pause')) return undefined
+  if (params.ms('autoplay') || (spatial && params.ms('spin'))) return controlButton(doc, 'pause', 'Pause slideshow')
+}
+
+// The modes share button creation, index marking and one listener, with one teardown for all.
+export function createDeckControls(request: DeckControlsRequest) {
+  const { el, params, step } = request
+  const mode = params.text('controls', 'none')
+  if (mode === 'none') return
+
+  const doc = el.ownerDocument
+  const root = doc.createElement('div')
+  root.setAttribute(DECK_CONTROLS_ATTR, mode)
+  const controls: ControlDom = { root, actions: new Map() }
+  const arrows = mode === 'arrows' || mode === 'auto'
+  if (arrows && !params.text('prev')) appendArrow(controls, step, -1)
+  const dots = appendPager(controls, mode, request)
+  if (arrows && !params.text('next')) appendArrow(controls, step, 1)
+  const pause = generatedPauseButton(doc, request)
+  if (pause) root.append(pause)
+  if (!root.childElementCount) return
+  return mountControls(controls, request, dots, pause)
 }
 
 /** Only used in thumbnail mode, where the control count is the number of slides. */

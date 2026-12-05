@@ -1,0 +1,12 @@
+{
+  "expo": {
+    "name": "kuinetic-native-example",
+    "slug": "kuinetic-native-example",
+    "version": "0.0.0",
+    "orientation": "portrait",
+    "newArchEnabled": true,
+    "plugins": [["expo-audio", { "microphonePermission": false, "enableBackgroundPlayback": false }]],
+    "ios": { "bundleIdentifier": "com.kuinetic.example" },
+    "android": { "package": "com.kuinetic.example" }
+  }
+}

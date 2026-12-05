@@ -123,7 +123,7 @@ describe('Audio-Reactive Source Module', () => {
       const fakeCaf = vi.fn()
 
       const fakeWin = {
-        AudioContext: vi.fn().mockImplementation(() => mockAudioCtx),
+        AudioContext: vi.fn(function () { return mockAudioCtx }),
         HTMLMediaElement: window.HTMLMediaElement,
       } as unknown as Window
 
@@ -176,7 +176,7 @@ describe('Audio-Reactive Source Module', () => {
       const mockStream = { getTracks: vi.fn().mockReturnValue([mockTrack]) }
 
       const fakeWin = {
-        AudioContext: vi.fn().mockImplementation(() => mockAudioCtx),
+        AudioContext: vi.fn(function () { return mockAudioCtx }),
         navigator: {
           mediaDevices: {
             getUserMedia: vi.fn().mockResolvedValue(mockStream),
@@ -203,7 +203,7 @@ describe('Audio-Reactive Source Module', () => {
       // which is exactly where an author is most likely to first try `audio-mic`. There is no
       // prompt to raise and no stream to wait for, so the effect runs as a silent driver.
       const fakeWin = {
-        AudioContext: vi.fn().mockImplementation(() => mockAudioCtx),
+        AudioContext: vi.fn(function () { return mockAudioCtx }),
         navigator: {},
       } as unknown as Window
 
@@ -234,7 +234,7 @@ describe('Audio-Reactive Source Module', () => {
       // `suspended`: a suspended context withholds the loop on its own, and would hide a start
       // that ignored the missing source.
       mockAudioCtx.state = 'running'
-      const fakeWin = { AudioContext: vi.fn().mockImplementation(() => mockAudioCtx), HTMLMediaElement: window.HTMLMediaElement } as unknown as Window
+      const fakeWin = { AudioContext: vi.fn(function () { return mockAudioCtx }), HTMLMediaElement: window.HTMLMediaElement } as unknown as Window
       const raf = vi.fn(() => 5)
       const noMedia = document.createElement('div')
       const ctrlNoMedia = new AudioSourceController(noMedia, { source: 'media' }, { window: fakeWin, document, raf, caf: vi.fn() })
@@ -269,7 +269,7 @@ describe('Audio-Reactive Source Module', () => {
       let grant: ((stream: unknown) => void) | null = null
       let refuse: ((reason: unknown) => void) | null = null
       const fakeWin = {
-        AudioContext: vi.fn().mockImplementation(() => mockAudioCtx),
+        AudioContext: vi.fn(function () { return mockAudioCtx }),
         navigator: { mediaDevices: { getUserMedia: vi.fn(() => new Promise((resolve, reject) => { grant = resolve; refuse = reject })) } },
       } as unknown as Window
 
@@ -312,7 +312,7 @@ describe('Audio-Reactive Source Module', () => {
       let settleResume: (() => void) | null = null
       mockAudioCtx.resume = vi.fn(() => new Promise<void>((resolve) => { settleResume = resolve }))
       const fakeWin = {
-        AudioContext: vi.fn().mockImplementation(() => mockAudioCtx),
+        AudioContext: vi.fn(function () { return mockAudioCtx }),
         navigator: { mediaDevices: { getUserMedia: vi.fn().mockResolvedValue({ getTracks: () => [] }) } },
       } as unknown as Window
       const raf = vi.fn(() => 7)
@@ -343,7 +343,7 @@ describe('Audio-Reactive Source Module', () => {
       let settleResume: (() => void) | null = null
       mockAudioCtx.resume = vi.fn(() => new Promise<void>((resolve) => { settleResume = resolve }))
       const fakeWin = {
-        AudioContext: vi.fn().mockImplementation(() => mockAudioCtx),
+        AudioContext: vi.fn(function () { return mockAudioCtx }),
         navigator: { mediaDevices: { getUserMedia: vi.fn(() => new Promise((resolve) => { grant = resolve })) } },
       } as unknown as Window
       let rafCb: FrameRequestCallback | null = null
@@ -420,7 +420,7 @@ describe('Audio-Reactive Source Module', () => {
         close: vi.fn().mockResolvedValue(undefined),
       }
       const win = {
-        AudioContext: vi.fn().mockImplementation(() => ctx),
+        AudioContext: vi.fn(function () { return ctx }),
         HTMLMediaElement: window.HTMLMediaElement,
       } as unknown as Window
       return {
@@ -674,7 +674,7 @@ describe('Audio-Reactive Source Module', () => {
       // when the audio hardware is unavailable. Either way the constructor is the thing that fails,
       // before there is any context to clean up.
       const win = {
-        AudioContext: vi.fn(() => { throw new DOMException('too many contexts', 'NotSupportedError') }),
+        AudioContext: vi.fn(function () { throw new DOMException('too many contexts', 'NotSupportedError') }),
         HTMLMediaElement: window.HTMLMediaElement,
       } as unknown as Window
 
@@ -840,7 +840,7 @@ describe('Audio-Reactive Source Module', () => {
     }
 
     function envFor(ctx: any, withMediaCtor = true) {
-      const win: Record<string, unknown> = { AudioContext: vi.fn().mockImplementation(() => ctx) }
+      const win: Record<string, unknown> = { AudioContext: vi.fn(function () { return ctx }) }
       if (withMediaCtor) win.HTMLMediaElement = window.HTMLMediaElement
       return { window: win as unknown as Window, document, raf: () => null, caf: () => null }
     }
@@ -1013,7 +1013,7 @@ describe('Audio-Reactive Source Module', () => {
       const ctx = audioContextDouble()
       const getUserMedia = vi.fn()
       const win = {
-        AudioContext: vi.fn().mockImplementation(() => ctx),
+        AudioContext: vi.fn(function () { return ctx }),
         HTMLMediaElement: window.HTMLMediaElement,
         navigator: { mediaDevices: { getUserMedia } },
       } as unknown as Window
@@ -1086,7 +1086,7 @@ describe('Audio-Reactive Source Module', () => {
         num: vi.fn((k, def) => def),
       } as unknown as EffectParams
       const win = {
-        AudioContext: vi.fn().mockImplementation(() => audioContextDouble()),
+        AudioContext: vi.fn(function () { return audioContextDouble() }),
         HTMLMediaElement: window.HTMLMediaElement,
       } as unknown as Window
       const raf = vi.fn<(fn: FrameRequestCallback) => number>(() => 5)

@@ -9,18 +9,23 @@
     "src/advanced/index.ts",
     "src/shared/index.ts",
     "src/react/index.ts",
+    "src/native/index.ts",
     // Reached only by `scripts/build-tiers.mjs`, which bundles it on its own and appends it to the
     // browser IIFEs. Nothing under `src/` imports it — that is the whole point, and what keeps the
     // self-start out of the ESM output — so without this line knip reads it as a dead file.
     "src/browser/boot.ts"
   ],
   "project": ["src/**/*.{ts,tsx}", "src/**/*.css", "scripts/**/*.mjs"],
+  "ignore": ["src/native/path/vendor/**"],
   "ignoreExportsUsedInFile": true,
   "ignoreDependencies": [
     // Consumed via CSS `@import`/`@plugin` in demo/tailwind-entry.css, invisible to knip's
     // JS/TS-only import graph — not actually dead.
     "tailwindcss",
-    "daisyui"
+    "daisyui",
+    // Imported only by the example app under `examples/native` (outside knip's project); no
+    // `src/native` module imports it yet, so knip never sees a runtime import of it.
+    "react-native-svg"
   ],
   "ignoreUnresolved": [
     // `scripts/dev-server.mjs` spawns `npx esbuild src/index.ts ...` and `... src/css/index.css

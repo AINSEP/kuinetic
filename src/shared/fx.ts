@@ -1,7 +1,7 @@
-import { serializeSegment, time } from './attribute-value.js'
+import { segmentParts, serializeSegment, time } from './attribute-value.js'
 import type { EffectParamsMap } from './fx-params.generated.js'
 import type { FxValue } from './fx-value.js'
-import { parse } from './parse.js'
+import { parse, parseSegments } from './parse.js'
 import type { ParsedValue } from './types.js'
 
 export type { FxValue }
@@ -72,7 +72,8 @@ function text(key: string, value: FxValue): string {
   return TIME_KEYS.has(key) && typeof value === 'number' ? (time(value) as string) : String(value)
 }
 
-function stepSource(step: FxStep<string>): string {
+/** A step's effect name and the options its segment is written from. */
+function stepOptions(step: FxStep<string>): [string, Record<string, string | number | undefined>] {
   const { effect, ...rest } = step as { effect: string } & Record<string, FxValue | undefined>
   const options: Record<string, string | number | undefined> = {}
   for (const [key, value] of Object.entries(rest)) {
@@ -80,7 +81,11 @@ function stepSource(step: FxStep<string>): string {
     // `duration` and `delay` keep their number: the serializer owns their positional slots.
     options[key] = key === 'duration' || key === 'delay' ? (value as string | number) : text(key, value)
   }
-  return serializeSegment(effect, options, true)
+  return [effect, options]
+}
+
+function asSteps(fx: readonly FxStep<string>[] | FxStep<string>): readonly FxStep<string>[] {
+  return Array.isArray(fx) ? fx : [fx as FxStep<string>]
 }
 
 /**
@@ -96,22 +101,25 @@ function stepSource(step: FxStep<string>): string {
  */
 export function fxToSource(fx: Fx): string {
   if (typeof fx === 'string') return fx
-  const steps: readonly FxStep<string>[] = Array.isArray(fx) ? fx : [fx as FxStep<string>]
-  return steps.map(stepSource).join(', ')
+  return asSteps(fx as FxStep<string>).map((step) => serializeSegment(...stepOptions(step), true)).join(', ')
 }
 
 /**
  * Normalise any `fx` value to the `ParsedValue` the string grammar would have produced.
  *
- * Objects are written back out through the same serializer `play()` uses and read by the one
- * parser, so a string and its object spelling cannot drift apart in meaning, validation or
- * warnings. The result goes into the same bundle expansion and hoist scoping as an attribute does.
+ * Objects go straight into the parser's per-token validation (`parseSegments`) without being
+ * written out and re-tokenized, so a string and its object spelling cannot drift apart in meaning,
+ * validation or warnings: the deep-equal parity with `parse(fxToSource(fx))` is a test. A step the
+ * serializer cannot write as one token throws the same error `fxToSource` does. Diagnostics quote
+ * the segment as the string grammar would spell it, so that text is still built, for messages only.
+ * The result goes into the same bundle expansion and hoist scoping as an attribute does.
  *
  * @param fx - A string, one step or an array of steps.
  * @returns The parsed value, with the parser's warnings.
  * @complexity O(n) time and space in the size of the value.
  * @overallScore 100
  */
-export function normalizeFx(fx: Fx): ParsedValue {
-  return parse(fxToSource(fx))
+export function normalizeFx<Step extends { readonly effect: string }>(fx: string | Step | readonly Step[]): ParsedValue {
+  if (typeof fx === 'string') return parse(fx)
+  return parseSegments(asSteps(fx as FxStep<string>).map((step) => segmentParts(...stepOptions(step), true)))
 }

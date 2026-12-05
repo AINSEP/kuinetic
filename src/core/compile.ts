@@ -22,6 +22,7 @@ import {
   strictestPolicy,
 } from './host-facts.js'
 import type { ActivationSupportClaim } from './activation.js'
+import { loopPolicy } from '../shared/reduced-motion.js'
 import { assignOnce } from './parse.js'
 import { isSafeCssValue, resolveParams } from './params.js'
 import type { Registry, ResolvedEffect } from './registry.js'
@@ -349,21 +350,7 @@ export function compileTargets(
     }
   }
 
-  // Both sanitizers run before the sequencer, and `refusePlayback` has to: `at:after` measures the
-  // previous segment's whole playback, so it must see the repeat that survived rather than the one
-  // that was authored.
-  // Last write to the map wins, so use reverse author order to match mergeGroupHoists.
-  const scopedTimelines = new Map(entries.flatMap((entry) =>
-    entry.spec.hoists?.timeline === undefined ? [] : [[groupKeyOf(entry), entry.spec.hoists.timeline] as const],
-  ).reverse())
-  const sanitized = entries.map((entry) => refusePlayback(refuseContainerGate(entry, warnings),
-    entry.spec.repeatDelay ? resolveTimelineHead(scopedTimelines.get(groupKeyOf(entry)), timeline) : timeline,
-    repeatDelaySupport, warnings))
-  // Sequenced once, over the full list, before the group split below — see this function's own
-  // comment. `resolveSequence` always returns one step per member, in the same order, so zipping
-  // by index is safe.
-  const steps = resolveSequence(sanitized.map(memberFor), timeline, (m) => warnings.push(m))
-  const sequenced = sanitized.map((entry, index) => ({ ...entry, step: steps[index]! }))
+  const sequenced = sequenceEntries(entries, timeline, repeatDelaySupport, warnings)
   warnCrossGroupSequencing(sequenced, parsed.activation, warnings)
 
   // Per-group now, not merged across the document (D-B.4): a `target:` group is a derived host in
@@ -414,6 +401,29 @@ export function compileTargets(
   const reducedMotion = resolvedPolicy(targets[0]!.plan.reducedMotion, parsed.rm, warnings)
   for (const target of targets) target.plan.reducedMotion = reducedMotion
   return { targets, warnings, ...suspects }
+}
+
+function sequenceEntries(
+  entries: Entry[],
+  timeline: Timeline,
+  repeatDelaySupport: boolean | 'reduced',
+  warnings: string[],
+): (Entry & { step: SequenceStep })[] {
+  // Both sanitizers run before the sequencer, and `refusePlayback` has to: `at:after` measures the
+  // previous segment's whole playback, so it must see the repeat that survived rather than the one
+  // that was authored.
+  // Last write to the map wins, so use reverse author order to match mergeGroupHoists.
+  const scopedTimelines = new Map(entries.flatMap((entry) =>
+    entry.spec.hoists?.timeline === undefined ? [] : [[groupKeyOf(entry), entry.spec.hoists.timeline] as const],
+  ).reverse())
+  const sanitized = entries.map((entry) => refusePlayback(refuseContainerGate(entry, warnings),
+    entry.spec.repeatDelay ? resolveTimelineHead(scopedTimelines.get(groupKeyOf(entry)), timeline) : timeline,
+    repeatDelaySupport, warnings))
+  // Sequenced once, over the full list, before the group split in `compileTargets`.
+  // `resolveSequence` always returns one step per member, in the same order, so zipping
+  // by index is safe.
+  const steps = resolveSequence(sanitized.map(memberFor), timeline, (m) => warnings.push(m))
+  return sanitized.map((entry, index) => ({ ...entry, step: steps[index]! }))
 }
 
 /**
@@ -892,7 +902,7 @@ function refuseContainerGate(entry: Entry, warnings: string[]): Entry {
  */
 function entryPolicy(entry: Entry): ReducedMotionPolicy {
   const declared = entry.variant?.reducedMotion ?? entry.resolved.primitive.reducedMotion
-  return entry.spec.repeat === 'infinite' ? strictestPolicy(declared, 'disable') : declared
+  return loopPolicy(declared, entry.spec.repeat)
 }
 
 /**

@@ -55,6 +55,7 @@ export function ringFace(plane: string, place: number, arcDeg: number, count: nu
 
 /** The face of a cover-flow slot: only the two nearest places are shown. */
 export function coverflowFace(place: number): 'front' | 'back' {
+  'worklet'
   return Math.abs(place) < 1.5 ? 'front' : 'back'
 }
 
@@ -82,7 +83,10 @@ export function offsetWrapped(previous: number, next: number, count: number): bo
   return Math.abs(next - previous) > count / 2
 }
 
-const clamp = (low: number, value: number, high: number): number => Math.max(low, Math.min(value, high))
+function clamp(low: number, value: number, high: number): number {
+  'worklet'
+  return Math.max(low, Math.min(value, high))
+}
 
 /** Degrees between neighbours: the spread divided by how many places share it. */
 export function ringSpacing(arcDeg: number, count: number): number {
@@ -91,11 +95,13 @@ export function ringSpacing(arcDeg: number, count: number): number {
 
 /** A slot's angle from the camera: its offset less the ring's drift, times the spacing. */
 export function ringAngle(offset: number, drift: number, spacingDeg: number): number {
+  'worklet'
   return (offset - drift) * spacingDeg
 }
 
 /** The camera's attitude in degrees: the authored tilt negated and clamped to +-80. */
 export function ringTilt(tiltDeg: number): number {
+  'worklet'
   return clamp(-MAX_TILT_DEG, -tiltDeg, MAX_TILT_DEG)
 }
 
@@ -135,6 +141,7 @@ export interface DepthPose {
 }
 
 export function depthPose(tiltDeg: number, angleDeg: number, radius: number, mode: { inside: boolean; camera: boolean }): DepthPose {
+  'worklet'
   const rotateX = ringTilt(tiltDeg)
   return {
     rotateX,
@@ -153,6 +160,7 @@ export interface OrbitPose {
 }
 
 export function orbitPose(angleDeg: number, radius: number, facing: string): OrbitPose {
+  'worklet'
   const after: Record<string, number> = { inward: 180, camera: -angleDeg }
   return { rotate: angleDeg, translateY: -radius, rotateAfter: after[facing] ?? 0 }
 }
@@ -186,6 +194,7 @@ export function isTurned(m: Matrix3): boolean {
 
 /** Whether a slot at `angleRad` on a depth ring faces the camera, through the ancestors' `m`. */
 export function ringFacesCamera(m: Matrix3, tiltRad: number, angleRad: number): boolean {
+  'worklet'
   const c = Math.cos(tiltRad)
   const s = Math.sin(tiltRad)
   return m[6]! * Math.sin(angleRad) + (c * m[8]! - s * m[7]!) * Math.cos(angleRad) > EPSILON
@@ -193,6 +202,7 @@ export function ringFacesCamera(m: Matrix3, tiltRad: number, angleRad: number): 
 
 /** Whether a sphere slot with this unit normal faces the camera through `m`. */
 export function sphereFacesCamera(m: Matrix3, normal: readonly [number, number, number]): boolean {
+  'worklet'
   return m[6]! * normal[0] + m[7]! * normal[1] + m[8]! * normal[2] > EPSILON
 }
 

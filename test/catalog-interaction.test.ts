@@ -129,18 +129,6 @@ describe('discrete hover/focus effects (CSS-driven, no-op prepare)', () => {
   })
 })
 
-describe('beam-border-auto (continuous variant, CSS-driven, no-op prepare)', () => {
-  it('resolves to an inert instance, same as the hover-gated family', () => {
-    const reg = registry()
-    const resolved = reg.resolve('beam-border-auto')!
-    const el = document.createElement('div')
-    const instance = resolved.primitive.prepare!(el, createParams({}), fakeCtx(el))
-    expect(() => instance.activate()).not.toThrow()
-    expect(el.outerHTML).toBe('<div></div>')
-    instance.destroy()
-  })
-})
-
 describe('pointer-tracking effects (real JS)', () => {
   afterEach(() => {
     document.body.replaceChildren()

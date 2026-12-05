@@ -267,6 +267,29 @@ export interface StepRun {
   stop(): void
 }
 
+// One deadline tracks whichever timer the pause scope is suspending.
+function createStepClock(win: Window, stepMs: number) {
+  let interval: number | undefined
+  let timeout: number | undefined
+  let due = 0
+  return {
+    clear(): void {
+      win.clearTimeout(timeout)
+      if (interval !== undefined) win.clearInterval(interval)
+      interval = undefined
+    },
+    setTimeout(tick: () => void, delay: number): void {
+      due = win.performance.now() + delay
+      timeout = win.setTimeout(tick, delay)
+    },
+    setInterval(tick: () => void): void {
+      due = win.performance.now() + stepMs
+      interval ??= win.setInterval(tick, stepMs)
+    },
+    remaining: () => Math.max(0, due - win.performance.now()),
+  }
+}
+
 /**
  * Run `tick` on an interval after an optional delay, and report when it is genuinely over.
  *
@@ -284,44 +307,30 @@ export function createStepRunner(win: Window, options: StepRunOptions): StepRun 
   const finished = new Promise<void>((resolve) => {
     settle = resolve
   })
-  let interval: number | undefined
-  let timeout: number | undefined
   let remaining = options.delayMs
-  let due = 0
   let next = start
   const { scope, stepMs, nextDelay, tick } = options
-
-  function clear(): void {
-    win.clearTimeout(timeout)
-    if (interval !== undefined) win.clearInterval(interval)
-    interval = undefined
-  }
+  const clock = createStepClock(win, stepMs)
 
   function stop(): void {
-    clear()
+    clock.clear()
     unwatch?.()
     settle?.()
   }
 
   function schedule(): void {
-    due = win.performance.now() + remaining
-    timeout = win.setTimeout(next, remaining)
+    clock.setTimeout(next, remaining)
   }
 
   function fixedTick(): void {
     if (tick()) stop()
-    else startInterval()
-  }
-
-  function startInterval(): void {
-    due = win.performance.now() + stepMs
-    interval ??= win.setInterval(fixedTick, stepMs)
+    else clock.setInterval(fixedTick)
   }
 
   function start(): void {
     if (!nextDelay) {
       next = fixedTick
-      startInterval()
+      clock.setInterval(fixedTick)
       return
     }
     next = () => {
@@ -334,8 +343,8 @@ export function createStepRunner(win: Window, options: StepRunOptions): StepRun 
 
   const unwatch = scope && watchPauseScope(scope, scope.ownerDocument, paused => {
     if (paused) {
-      remaining = Math.max(0, due - win.performance.now())
-      clear()
+      remaining = clock.remaining()
+      clock.clear()
     } else schedule()
   })
   if (!scope || !isPausedByScope(scope)) schedule()

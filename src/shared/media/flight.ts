@@ -12,6 +12,12 @@ export interface FlightRect {
 /** One frame of an image flight, in the `translate` and `scale` longhands. */
 export type FlightFrame = { translate: string; scale: string }
 
+/** First flight pose relative to the destination. The caller must guard unmeasured boxes. */
+export function flightStart(from: FlightRect, to: FlightRect) {
+  'worklet'
+  return { dx: from.left - to.left, dy: from.top - to.top, sx: from.width / to.width, sy: from.height / to.height }
+}
+
 /**
  * The two frames that carry an image from its `from` box to its `to` box: the first offsets and
  * scales the `to`-sized flyer onto `from`, the last is identity. A zero-size `to` divides by zero
@@ -22,8 +28,9 @@ export type FlightFrame = { translate: string; scale: string }
  * @overallScore 100
  */
 export function scaledFrames(from: FlightRect, to: FlightRect): FlightFrame[] {
+  const { dx, dy, sx, sy } = flightStart(from, to)
   return [
-    { translate: `${from.left - to.left}px ${from.top - to.top}px`, scale: `${from.width / to.width} ${from.height / to.height}` },
+    { translate: `${dx}px ${dy}px`, scale: `${sx} ${sy}` },
     { translate: '0px 0px', scale: '1 1' },
   ]
 }

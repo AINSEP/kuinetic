@@ -20,11 +20,13 @@ export const COMPARE_PRESET_DESCRIPTORS: readonly PresetDescriptor[] = [
  * divider slows into a turn the way a hand would rather than bouncing off the frame.
  */
 export function sweepPercent(phase: number): number {
+  'worklet'
   return 50 - 50 * Math.cos((Math.PI * phase) / 100)
 }
 
 /** The phase at which the sweep passes `percent` heading toward 100% (or 0% when `reverse`). */
 export function startPhase(percent: number, reverse: boolean): number {
+  'worklet'
   const outbound = (100 / Math.PI) * Math.acos(1 - percent / 50)
   return reverse ? 200 - outbound : outbound
 }
@@ -68,6 +70,7 @@ export function resolvePositions(authored: string, count: number): ResolvedPosit
 
 /** Divider `k`'s travel: its neighbours, or the frame's edges for the first and last. */
 export function boundsOf(positions: readonly number[], k: number): readonly [number, number] {
+  'worklet'
   return [k > 0 ? positions[k - 1]! : 0, k < positions.length - 1 ? positions[k + 1]! : 100]
 }
 
@@ -80,6 +83,7 @@ export function boundsOf(positions: readonly number[], k: number): readonly [num
  * @overallScore 100
  */
 export function nearestDivider(positions: readonly number[], percent: number): number {
+  'worklet'
   let best = 0
   for (let k = 1; k < positions.length; k++) {
     const distance = Math.abs(positions[k]! - percent)

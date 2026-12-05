@@ -159,27 +159,10 @@ function carryPause(el: Element): void {
   queueMicrotask(() => carriedPauses.delete(el))
 }
 
-/**
- * A deck's `autoplay:` (and, for a spatial deck, `spin:`) with its `pause:` control: the periods,
- * the floor and its warning, the scheduler, and the `aria-pressed` the control carries.
- *
- * The deck-facing half of {@link createAutoMotion}, so the spatial decks and the flat `carousel`
- * read the same parameters, warn the same way and reflect pause the same way — the only things a
- * deck supplies are how it steps and, if it spins, how it advances.
- *
- * A pause carried over from the deck this one replaced is taken up only if there is a control to lift
- * it: a deck left stopped with no way to restart it would be worse than one that moves.
- *
- * @complexity O(1) at setup plus one scoped query for a named `pause:`; O(m) per pause toggle in the
- *   matched controls.
- */
-// Keep shared button ownership and pause carryover in the scheduler's own lifecycle.
-// eslint-disable-next-line max-lines-per-function
-export function createDeckMotion(request: DeckMotionRequest): DeckMotion {
-  const { el, ctx, params, label, settleMs, step, generatedPause } = request
-  const { spin, autoplay } = motionPeriods(request)
+// Each deck tracks its own paused state, but shared buttons restore only after the last owner leaves.
+function createPauseControlState(request: DeckMotionRequest, pauseSelector: string) {
+  const { el, ctx, generatedPause } = request
   const buttons = new Map<Element, PauseButton>()
-  const pauseSelector = resolveTarget(params.text('pause'), ctx, `${label} pause`)
   const targets = (): Element[] => {
     if (generatedPause) return [generatedPause]
     return pauseSelector ? queryDeckControls(el, ctx, pauseSelector) : []
@@ -208,6 +191,50 @@ export function createDeckMotion(request: DeckMotionRequest): DeckMotion {
         : 'M3 1 H4 Q5 1 5 2 V10 Q5 11 4 11 H3 Q2 11 2 10 V2 Q2 1 3 1 Z M8 1 H9 Q10 1 10 2 V10 Q10 11 9 11 H8 Q7 11 7 10 V2 Q7 1 8 1 Z')
     }
   }
+  const release = (): void => {
+    for (const [node, button] of buttons) {
+      if (--button.users > 0) continue
+      button.ledger.restore()
+      button.icon?.svg.remove()
+      pauseButtons.delete(node)
+    }
+    buttons.clear()
+    if (paused) carryPause(el)
+  }
+  return { startPaused, reflectPaused, release }
+}
+
+function bindPauseControl(request: DeckMotionRequest, selector: string, enabled: boolean, toggle: Cleanup): ControlGroup | null {
+  if (!selector) return null
+  const { el, ctx, params, label } = request
+  if (!enabled) {
+    ctx.warn(`${label} pause: has nothing to pause without ${request.spin ? 'spin: or ' : ''}autoplay:`)
+    return null
+  }
+  // Re-resolving an already-valid selector warns nothing, so an invalid one is named once.
+  return bindControl({ el, ctx, params, label }, 'pause', toggle)
+}
+
+/**
+ * A deck's `autoplay:` (and, for a spatial deck, `spin:`) with its `pause:` control: the periods,
+ * the floor and its warning, the scheduler, and the `aria-pressed` the control carries.
+ *
+ * The deck-facing half of {@link createAutoMotion}, so the spatial decks and the flat `carousel`
+ * read the same parameters, warn the same way and reflect pause the same way — the only things a
+ * deck supplies are how it steps and, if it spins, how it advances.
+ *
+ * A pause carried over from the deck this one replaced is taken up only if there is a control to lift
+ * it: a deck left stopped with no way to restart it would be worse than one that moves.
+ *
+ * @complexity O(1) at setup plus one scoped query for a named `pause:`; O(m) per pause toggle in the
+ *   matched controls.
+ */
+// Keep shared button ownership and pause carryover in the scheduler's own lifecycle.
+export function createDeckMotion(request: DeckMotionRequest): DeckMotion {
+  const { el, ctx, params, label, settleMs, step, generatedPause } = request
+  const { spin, autoplay } = motionPeriods(request)
+  const pauseSelector = resolveTarget(params.text('pause'), ctx, `${label} pause`)
+  const pauseState = createPauseControlState(request, pauseSelector)
 
   const motion = createAutoMotion({
     el,
@@ -220,19 +247,13 @@ export function createDeckMotion(request: DeckMotionRequest): DeckMotion {
     step,
     setSpinning: request.spin?.setSpinning,
     onAutoplayProgress: autoplay !== 0 ? request.onAutoplayProgress : undefined,
-    onPausedChange: reflectPaused,
-    startPaused,
+    onPausedChange: pauseState.reflectPaused,
+    startPaused: pauseState.startPaused,
   })
   const toggle = (): void => motion.toggle()
   generatedPause?.addEventListener('click', toggle)
 
-  let pause: ControlGroup | null = null
-  if (pauseSelector && !motion.enabled) {
-    ctx.warn(`${label} pause: has nothing to pause without ${request.spin ? 'spin: or ' : ''}autoplay:`)
-  } else if (pauseSelector) {
-    // Re-resolving an already-valid selector warns nothing, so an invalid one is named once.
-    pause = bindControl({ el, ctx, params, label }, 'pause', toggle)
-  }
+  const pause = bindPauseControl(request, pauseSelector, motion.enabled, toggle)
 
   return {
     motion,
@@ -240,14 +261,7 @@ export function createDeckMotion(request: DeckMotionRequest): DeckMotion {
     release() {
       motion.release()
       generatedPause?.removeEventListener('click', toggle)
-      for (const [node, button] of buttons) {
-        if (--button.users > 0) continue
-        button.ledger.restore()
-        button.icon?.svg.remove()
-        pauseButtons.delete(node)
-      }
-      buttons.clear()
-      if (paused) carryPause(el)
+      pauseState.release()
     },
   }
 }

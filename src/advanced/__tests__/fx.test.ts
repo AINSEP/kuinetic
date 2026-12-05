@@ -599,10 +599,9 @@ describe('Advanced FX Modules: Particles and Fluid Cursor', () => {
         fill: vi.fn(),
       })
       let disconnectCalled = false
-      const fakeRO = vi.fn().mockImplementation(() => ({
-        observe: vi.fn(),
-        disconnect: vi.fn(() => { disconnectCalled = true }),
-      }))
+      const fakeRO = vi.fn(function () {
+        return { observe: vi.fn(), disconnect: vi.fn(() => { disconnectCalled = true }) }
+      })
       vi.stubGlobal('ResizeObserver', fakeRO)
 
       const inst = PARTICLE_PRIMITIVES[0]!.prepare!(el, {

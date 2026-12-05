@@ -39,6 +39,19 @@ describe('core/path-morph shim', () => {
     expect(parsePath('M0 0 l1 1 2 2').segments).toHaveLength(2)
   })
 
+  it('samples serializable morph contours with the same clamping and subpath boundaries as the web morph', () => {
+    const start = 'M0 0 L10 0 L0 10 Z M20 20 L30 20'
+    const end = 'M0 0 L20 0 L0 20 Z M40 40 L60 40'
+    const contours = structuredClone(morph.normaliseSubpaths(parsePath(start).subpaths, parsePath(end).subpaths))
+    const sampler = createMorph(start, end).morph!
+    const middle = morph.sampleMorph(contours, 0.5)
+    expect(middle).toBe(sampler.at(0.5))
+    expect(parsePath(middle).subpaths.map(({ closed, segments }) => [closed, segments[0]!.to]))
+      .toEqual([[true, { x: 15, y: 0 }], [false, { x: 45, y: 30 }]])
+    expect(morph.sampleMorph(contours, -1)).toBe(morph.sampleMorph(contours, 0))
+    expect(morph.sampleMorph(contours, 2)).toBe(morph.sampleMorph(contours, 1))
+  })
+
   it('refuses arcs with a reason instead of a wrong shape', () => {
     const result = parsePath('M0 0 A10 10 0 0 1 20 0')
     expect(result.segments).toEqual([])

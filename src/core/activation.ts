@@ -5,6 +5,7 @@ import {
   isOneShot,
   resolveActivationSpec,
   suggestActivation,
+  toThresholdRatio,
 } from '../shared/activation.js'
 import type { ActivationSpec, ActivationTrigger } from '../shared/activation.js'
 
@@ -307,102 +308,13 @@ function sideOf(entry: IntersectionObserverEntry): RootSide | undefined {
  * @complexity O(1) per bind; O(t) space in the number of distinct thresholds.
  * @overallScore 100
  */
-// Factory closing over shared observer/callback state; length is five small named closures plus
-// the returned binder, not one long procedure.
-// eslint-disable-next-line max-lines-per-function
+// Event listeners and shared observers have separate lifetimes but combine into one binding.
 export function createActivationBinder(options: ActivationBinderOptions = {}): ActivationBinder {
-  const observers = new Map<string, {
-    observer: IntersectionObserver
-    callbacks: WeakMap<Element, Set<ObservedBinding>>
-    count: number
-  }>()
   const eventBindings = createEventSourceBindings()
   const createObserver = options.createObserver ?? defaultObserverFactory()
   const travel = createTravelTracker()
   const reporter = options.reporter
-
-  function observerFor(threshold: string) {
-    if (!createObserver) return undefined
-    const ratio = toThresholdRatio(threshold)
-    const key = String(ratio)
-    const existing = observers.get(key)
-    if (existing) return { key, shared: existing }
-
-    const callbacks = new WeakMap<Element, Set<ObservedBinding>>()
-    const observer = createObserver(
-      (entries) => {
-        for (const entry of entries) {
-          const bindings = callbacks.get(entry.target)
-          if (!bindings) continue
-          const from = travel.arrivedFrom(entry.time)
-          for (const binding of [...bindings]) {
-            if (bindings.has(binding)) deliverEntry(binding, entry, ratio, from)
-          }
-        }
-      },
-      { threshold: ratio },
-    )
-    const shared = { observer, callbacks, count: 0 }
-    observers.set(key, shared)
-    return { key, shared }
-  }
-
-  /**
-   * Both observed halves of one spec share one binding and its crossing state. Separate groups
-   * can observe the same host without sharing their crossing state or replacing each other.
-   */
-  function bindObserved(el: Element, spec: ObservedRequest, request: ActivationRequest): Cleanup {
-    const binding = observerFor(request.threshold)
-    // No IntersectionObserver means no way to know when the element is visible; showing the
-    // content immediately is the only fail-open choice — but only when the observer was what the
-    // effects were *waiting on*. For `pointerenter/leave` the exit half is observed while the
-    // start half is an ordinary listener, and starting the effect here would fire the entrance
-    // the author asked to be triggered by a pointer. There is correspondingly no way to know when
-    // an element stops being visible, so an observed exit is simply never delivered.
-    if (!binding) {
-      if (spec.failOpen) request.activate()
-      return NOOP
-    }
-    const { key, shared } = binding
-    // Only a four-way binding needs to know which way the reader is going; a plain `enter/leave`
-    // page never installs the listener.
-    const tracksTravel = Boolean(spec.onCross)
-    if (tracksTravel) travel.retain()
-    const bindings = shared.callbacks.get(el) ?? new Set<ObservedBinding>()
-    let active = true
-    const release = (): void => {
-      if (!active) return
-      active = false
-      if (tracksTravel) travel.release()
-      bindings.delete(observed)
-      if (bindings.size === 0) {
-        shared.callbacks.delete(el)
-        shared.observer.unobserve(el)
-      }
-      shared.count--
-      if (shared.count > 0) return
-      shared.observer.disconnect()
-      observers.delete(key)
-    }
-    const observed: ObservedBinding = {
-      onEnter: spec.onEnter,
-      onLeave: spec.onLeave,
-      ...(spec.onCross ? { onCross: spec.onCross } : {}),
-      oneShot: spec.oneShot,
-      release,
-      entered: false,
-      reporter,
-      sawIntersecting: false,
-      thresholdWarned: false,
-    }
-    bindings.add(observed)
-    shared.count++
-    if (bindings.size === 1) {
-      shared.callbacks.set(el, bindings)
-      shared.observer.observe(el)
-    }
-    return release
-  }
+  const { bindObserved, disconnectObservers } = createObservedBindings({ createObserver, travel, reporter })
 
   return {
     bind(el, activation, request) {
@@ -411,29 +323,8 @@ export function createActivationBinder(options: ActivationBinderOptions = {}): A
       const cleanups: Cleanup[] = []
       let eventSources: Element[] | undefined
 
-      const observed = observedSides(sides)
-      if (observed) {
-        const failOpen = spec.start.kind === 'observed'
-        // A four-way binding is never one-shot. `enter` alone is spent by its first firing, which is
-        // the library's default and what a great deal of markup depends on — but an element that
-        // named the *other three* crossings is asking to be told about them, and releasing the
-        // observer after the first would mean it never was. `actions:play` with the rest left off
-        // keeps observing too and simply does nothing at those crossings, which costs one observer
-        // entry and changes no behaviour.
-        const crossing = request.cross
-        cleanups.push(
-          bindObserved(
-            el,
-            {
-              ...observed,
-              ...(crossing ? { onCross: crossing } : {}),
-              oneShot: crossing ? false : isOneShot(spec),
-              failOpen,
-            },
-            request,
-          ),
-        )
-      }
+      const observed = bindObservedSides(el, { spec, sides, request }, bindObserved)
+      if (observed) cleanups.push(observed)
       for (const side of sides) {
         const { trigger } = side
         if (trigger.kind === 'events') {
@@ -454,12 +345,174 @@ export function createActivationBinder(options: ActivationBinderOptions = {}): A
     },
 
     destroy() {
-      for (const { observer } of observers.values()) observer.disconnect()
-      observers.clear()
+      disconnectObservers()
       eventBindings.destroy()
       travel.reset()
     },
   }
+}
+
+function bindObservedSides(
+  el: Element,
+  { spec, sides, request }: { spec: ActivationSpec; sides: Side[]; request: ActivationRequest },
+  bindObserved: (el: Element, spec: ObservedRequest, request: ActivationRequest) => Cleanup,
+): Cleanup | undefined {
+  const observed = observedSides(sides)
+  if (observed) {
+    const failOpen = spec.start.kind === 'observed'
+    // A four-way binding is never one-shot. `enter` alone is spent by its first firing, which is
+    // the library's default and what a great deal of markup depends on — but an element that
+    // named the *other three* crossings is asking to be told about them, and releasing the
+    // observer after the first would mean it never was. `actions:play` with the rest left off
+    // keeps observing too and simply does nothing at those crossings, which costs one observer
+    // entry and changes no behaviour.
+    const crossing = request.cross
+    return bindObserved(
+      el,
+      {
+        ...observed,
+        ...(crossing ? { onCross: crossing } : {}),
+        oneShot: crossing ? false : isOneShot(spec),
+        failOpen,
+      },
+      request,
+    )
+  }
+}
+
+interface SharedObserver {
+  observer: IntersectionObserver
+  callbacks: WeakMap<Element, Set<ObservedBinding>>
+  count: number
+}
+
+interface ObserverBindings {
+  createObserver: ActivationBinderOptions['createObserver']
+  travel: ReturnType<typeof createTravelTracker>
+  reporter?: Reporter
+}
+
+function createObservedBindings(deps: ObserverBindings) {
+  const observers = new Map<string, SharedObserver>()
+
+  /**
+   * Both observed halves of one spec share one binding and its crossing state. Separate groups
+   * can observe the same host without sharing their crossing state or replacing each other.
+   */
+  function bindObserved(el: Element, spec: ObservedRequest, request: ActivationRequest): Cleanup {
+    const binding = observerFor(request.threshold, observers, deps)
+    // No IntersectionObserver means no way to know when the element is visible; showing the
+    // content immediately is the only fail-open choice — but only when the observer was what the
+    // effects were *waiting on*. For `pointerenter/leave` the exit half is observed while the
+    // start half is an ordinary listener, and starting the effect here would fire the entrance
+    // the author asked to be triggered by a pointer. There is correspondingly no way to know when
+    // an element stops being visible, so an observed exit is simply never delivered.
+    if (!binding) {
+      if (spec.failOpen) request.activate()
+      return NOOP
+    }
+    const { key, shared } = binding
+    return observeElement(el, spec, shared, {
+      travel: deps.travel,
+      reporter: deps.reporter,
+      releaseObserver() {
+        shared.observer.disconnect()
+        observers.delete(key)
+      },
+    })
+  }
+
+  return {
+    bindObserved,
+    disconnectObservers() {
+      for (const { observer } of observers.values()) observer.disconnect()
+      observers.clear()
+    },
+  }
+}
+
+function observerFor(
+  threshold: string,
+  observers: Map<string, SharedObserver>,
+  { createObserver, travel }: ObserverBindings,
+) {
+  if (!createObserver) return undefined
+  const ratio = toThresholdRatio(threshold)
+  const key = String(ratio)
+  const existing = observers.get(key)
+  if (existing) return { key, shared: existing }
+
+  const callbacks = new WeakMap<Element, Set<ObservedBinding>>()
+  const observer = createObserver(
+    (entries) => deliverObservedEntries(entries, callbacks, ratio, travel),
+    { threshold: ratio },
+  )
+  const shared = { observer, callbacks, count: 0 }
+  observers.set(key, shared)
+  return { key, shared }
+}
+
+// Snapshot the set so a callback can release itself or a later binding during delivery.
+function deliverObservedEntries(
+  entries: IntersectionObserverEntry[],
+  callbacks: SharedObserver['callbacks'],
+  ratio: number,
+  travel: ObserverBindings['travel'],
+): void {
+  for (const entry of entries) {
+    const bindings = callbacks.get(entry.target)
+    if (!bindings) continue
+    const from = travel.arrivedFrom(entry.time)
+    for (const binding of [...bindings]) {
+      if (bindings.has(binding)) deliverEntry(binding, entry, ratio, from)
+    }
+  }
+}
+
+// Track crossings per binding, and release the shared observer only after its last binding.
+function observeElement(
+  el: Element,
+  spec: ObservedRequest,
+  shared: SharedObserver,
+  { travel, reporter, releaseObserver }: Pick<ObserverBindings, 'travel' | 'reporter'> & { releaseObserver: Cleanup },
+): Cleanup {
+  // Only a four-way binding needs to know which way the reader is going; a plain `enter/leave`
+  // page never installs the listener.
+  const tracksTravel = Boolean(spec.onCross)
+  if (tracksTravel) travel.retain()
+  const bindings = shared.callbacks.get(el) ?? new Set<ObservedBinding>()
+  let active = true
+  const release = (): void => {
+    if (!active) return
+    active = false
+    if (tracksTravel) travel.release()
+    bindings.delete(observed)
+    if (bindings.size === 0) {
+      shared.callbacks.delete(el)
+      shared.observer.unobserve(el)
+    }
+    shared.count--
+    if (shared.count > 0) return
+    releaseObserver()
+  }
+  const observed: ObservedBinding = {
+    onEnter: spec.onEnter,
+    onLeave: spec.onLeave,
+    ...(spec.onCross ? { onCross: spec.onCross } : {}),
+    oneShot: spec.oneShot,
+    release,
+    entered: false,
+    reporter,
+    sawIntersecting: false,
+    thresholdWarned: false,
+  }
+  bindings.add(observed)
+  shared.count++
+  if (bindings.size === 1) {
+    shared.callbacks.set(el, bindings)
+    shared.observer.observe(el)
+  }
+  return release
 }
 
 /** One half of a resolved spec, paired with the callback it drives. */
@@ -512,27 +565,6 @@ function observedSides(sides: Side[]): ObservedSides | undefined {
     else observed.onLeave = side.run
   }
   return found ? observed : undefined
-}
-
-/**
- * Convert an IntersectionObserver threshold from `"30%"` or `"0.3"` into a clamped ratio.
- *
- * Lives here rather than with the rest of the attribute reading in `element-config.ts`, where it
- * used to sit: the binder above is its only caller, and leaving it there would have made
- * `activation.ts` and `element-config.ts` import each other — a cycle, once `validateActivation`
- * moved into this file. `.dependency-cruiser.cjs` forbids those for a reason, and the honest fix
- * is that a threshold is activation machinery, not element configuration.
- *
- * @param raw - Authored threshold value.
- * @returns A ratio in [0, 1]; unparseable input yields 0 rather than throwing.
- * @complexity O(1) time, O(1) space.
- * @overallScore 100
- */
-export function toThresholdRatio(raw: string): number {
-  const value = Number.parseFloat(raw)
-  if (Number.isNaN(value)) return 0
-  const ratio = raw.includes('%') ? value / 100 : value
-  return Math.min(1, Math.max(0, ratio))
 }
 
 function defaultObserverFactory(): ActivationBinderOptions['createObserver'] {

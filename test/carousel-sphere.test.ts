@@ -7,6 +7,7 @@ import { compile } from '../src/core/compile.js'
 import { parse } from '../src/core/parse.js'
 import { projectSphere } from '../src/effects/carousel/shape-fit.js'
 import { sphereLatitude, sphereNormal } from '../src/effects/carousel/sphere.js'
+import * as deckPoses from '../src/shared/geometry/three-d/deck-poses.js'
 import { catalogRegistry } from './support/registry.js'
 
 const RAD = Math.PI / 180
@@ -75,7 +76,9 @@ it('bounds the silhouette as a circle and refuses one that reaches the camera', 
 it('places latitudes and a derived radius, keeps the ring index, and restores ownership', () => {
   // A desktop-width page (800): the derived radius (about 235px for 16 cards) plus perspective needs
   // roughly 255px each side, so 390px would shrink it by design. This test is about a sphere that fits.
+  const radius = vi.spyOn(deckPoses, 'sphereWantedRadius')
   const { host, reporter, reads } = mount('carousel-3d shape:sphere gap:0px', 16, 800)
+  expect(radius).toHaveBeenCalledWith(16, 100, 130, 0)
   expect(reporter.messages).toEqual([])
   expect(host.getAttribute('data-kui-ring-shape')).toBe('sphere')
   expect(parseFloat(host.style.getPropertyValue('--kui-sphere-radius'))).toBeCloseTo(Math.sqrt(16 * 100 * 130 / (4 * Math.PI * .3)))

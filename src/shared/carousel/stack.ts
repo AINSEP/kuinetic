@@ -14,6 +14,7 @@ export type StackFace = 'front' | 'back'
  * @complexity O(1) time and space.
  */
 export function stackPlace(offset: number, count: number): number {
+  'worklet'
   return wrapPlace(offset + 1, count) - 1
 }
 
@@ -24,6 +25,7 @@ export function stackPlace(offset: number, count: number): number {
  * @complexity O(1) time and space.
  */
 export function stackFace(offset: number, drift: number, count: number, depth: number): StackFace {
+  'worklet'
   const ahead = stackPlace(offset, count) - drift
   return ahead > -0.5 && ahead < depth + 1 ? 'front' : 'back'
 }
@@ -71,6 +73,7 @@ const STACK_DEFAULTS = {
  * @complexity O(1) time and space.
  */
 export function stackPose(place: number, card: number, style: StackStyle = {}): StackPose {
+  'worklet'
   const { shift, rise, shrink, blur, fade, depth, leaveRotate, leaveFade, restRotate, swipeSign, leaveX = -shift } = { ...STACK_DEFAULTS, ...style }
   const behind = Math.max(0, place)
   const gone = Math.max(0, -place)

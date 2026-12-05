@@ -12,7 +12,7 @@ import {
 } from './glsl.js'
 import {
   type AdvancedEnv, type AdvancedLedgers, type AnyWindow, type AnyDocument, type RafFunction,
-  type CafFunction, type SetTimerFunction, type ClearTimerFunction, clamp, createAdvancedLedgers,
+  type CafFunction, type SetTimerFunction, type ClearTimerFunction, type WindowLike, clamp, createAdvancedLedgers,
   createEffectInstance, createInertInstance, isReducedMotion, registerInto, resolveEnv, styleOf,
 } from './base.js'
 import { createProgram, extractLocations, disposeGLResources, createGLTexture, type ProgramLocations } from './gl-utils.js'
@@ -1154,6 +1154,34 @@ function parseZIndexValue(raw: string | undefined | null): number | null {
 
 export type ShaderDrawFn = (gl: WebGLRenderingContext | WebGL2RenderingContext, timeSeconds: number) => void
 
+interface ShaderDrawLifecycle {
+  onLost?(): void
+  onRestored?(): void
+  el?: HTMLElement
+  onExit?(): void
+}
+
+interface ShaderSurface {
+  el: HTMLElement
+  onExit?: () => void
+  visible: boolean
+  time?: number
+  lastFrame?: number
+}
+
+function surfaceTime(surface: ShaderSurface, now: number): number {
+  surface.time ??= now
+  if (surface.lastFrame !== undefined) surface.time += now - surface.lastFrame
+  surface.lastFrame = now
+  return surface.time
+}
+
+function isSurfaceInViewport(el: HTMLElement, win: AnyWindow): boolean {
+  const view = { left: 0, top: 0, right: win?.innerWidth ?? 1000, bottom: win?.innerHeight ?? 800 }
+  const overlap = intersectBox(el.getBoundingClientRect(), view)
+  return overlap.left < overlap.right && overlap.top < overlap.bottom
+}
+
 /**
  * Singleton WebGL2 Renderer.
  */
@@ -1169,13 +1197,43 @@ export class SharedShaderRenderer {
   quadBuffer: WebGLBuffer | null = null
   rafId: number | null = null
   drawCalls = new Map<string, ShaderDrawFn>()
-  contextCallbacks = new Map<string, { onLost: () => void; onRestored: () => void }>()
+  contextCallbacks = new Map<string, ShaderDrawLifecycle>()
+  private observer?: IntersectionObserver
+  private surfaces = new Map<string, ShaderSurface>()
+  private targets = new Map<Element, Set<ShaderSurface>>()
+  private offscreen = 0
+
+  private onVisibility = (): void => {
+    if (this.document?.hidden) {
+      for (const surface of this.surfaces.values()) surface.lastFrame = undefined
+    }
+    this.syncLoop()
+  }
+
+  private onIntersection: IntersectionObserverCallback = (entries) => {
+    for (const { target, isIntersecting } of entries) {
+      for (const surface of this.targets.get(target) ?? []) {
+        this.setSurfaceVisibility(surface, isIntersecting)
+      }
+    }
+    this.syncLoop()
+  }
   /**
    * One style-reading pass per registered instance — scroll progress and, when the author asked
    * for one, an audio band — run in full before any instance's draw call this frame. See
    * `renderFrame` for why the ordering, not just the reads themselves, is the point.
    */
   inputReaders = new Map<string, () => void>()
+  private setSurfaceVisibility(surface: ShaderSurface, visible: boolean): void {
+    if (surface.visible === visible) return
+    surface.visible = visible
+    this.offscreen += visible ? -1 : 1
+    if (!visible) {
+      surface.lastFrame = undefined
+      surface.onExit?.()
+    }
+  }
+
   programs: Record<string, ShaderProgramLocations | null> = {}
   refCount = 0
   mouse = { x: 0, y: 0 }
@@ -1263,7 +1321,6 @@ export class SharedShaderRenderer {
     if (!this.initQuad()) return this.abandonInit()
     this.initPrograms()
     this.bindEvents()
-    this.startLoop()
     return true
   }
 
@@ -1341,6 +1398,9 @@ export class SharedShaderRenderer {
       this.hasPointer = true
     }
     this.window?.addEventListener?.('pointermove', this.onPointer as EventListener, { passive: true })
+    this.document?.addEventListener?.('visibilitychange', this.onVisibility)
+    const Observer = (this.window as WindowLike | null)?.IntersectionObserver
+    if (Observer) this.observer = new Observer(this.onIntersection)
     if (this.canvas) {
       this.onContextLost = (e: Event) => {
         if (e && typeof e.preventDefault === 'function') e.preventDefault()
@@ -1350,7 +1410,7 @@ export class SharedShaderRenderer {
         // out by comparing this number against its own. See {@link contextGeneration}.
         this.contextGeneration++
         this.stopLoop()
-        for (const cb of this.contextCallbacks.values()) invokeIsolated(() => cb.onLost())
+        for (const cb of this.contextCallbacks.values()) invokeIsolated(() => cb.onLost?.())
       }
       this.onContextRestored = () => {
         this.isContextLost = false
@@ -1360,7 +1420,7 @@ export class SharedShaderRenderer {
         // callbacks still run — an instance has to learn its textures are gone either way.
         const ok = this.initQuad()
         this.initPrograms()
-        for (const cb of this.contextCallbacks.values()) invokeIsolated(() => cb.onRestored())
+        for (const cb of this.contextCallbacks.values()) invokeIsolated(() => cb.onRestored?.())
         if (ok) this.startLoop()
       }
       this.canvas.addEventListener('webglcontextlost', this.onContextLost, false)
@@ -1375,34 +1435,75 @@ export class SharedShaderRenderer {
   register(
     id: string,
     fn: ShaderDrawFn,
-    callbacks?: { onLost: () => void; onRestored: () => void },
+    callbacks?: ShaderDrawLifecycle,
     readInputs?: () => void,
   ): void {
     this.drawCalls.set(id, fn)
     if (callbacks) this.contextCallbacks.set(id, callbacks)
     if (readInputs) this.inputReaders.set(id, readInputs)
-    if (!this.isContextLost) this.startLoop()
+    if (callbacks?.el && !this.surfaces.has(id)) this.observeSurface(id, callbacks.el, callbacks.onExit)
+    this.startLoop()
+  }
+
+  private observeSurface(id: string, el: HTMLElement, onExit?: () => void): void {
+    const existing = this.targets.get(el)
+    // The observer can deliver its first entry after the first paint. Seed from the viewport
+    // so a visible activation draws on the next frame, then let the observer track changes.
+    const visible = existing ? existing.values().next().value!.visible : !this.observer || isSurfaceInViewport(el, this.window)
+    const surface = { el, onExit, visible }
+    this.surfaces.set(id, surface)
+    if (!visible) this.offscreen++
+    if (existing) existing.add(surface)
+    else {
+      this.targets.set(el, new Set([surface]))
+      this.observer?.observe(el)
+    }
   }
 
   unregister(id: string): void {
     this.drawCalls.delete(id); this.contextCallbacks.delete(id); this.inputReaders.delete(id)
+    const surface = this.surfaces.get(id)
+    if (surface) this.unobserveSurface(id, surface)
+    this.syncLoop()
+  }
+
+  private unobserveSurface(id: string, surface: ShaderSurface): void {
+    this.surfaces.delete(id)
+    if (!surface.visible) this.offscreen--
+    const group = this.targets.get(surface.el)!
+    group.delete(surface)
+    if (group.size === 0) {
+      this.targets.delete(surface.el)
+      this.observer?.unobserve(surface.el)
+    }
+  }
+
+  private canDraw(): boolean {
+    return this.drawCalls.size > this.offscreen && !this.document?.hidden && !this.isContextLost && !!this.quadBuffer
+  }
+
+  private syncLoop(): void {
+    if (this.canDraw()) this.startLoop()
+    else {
+      this.stopLoop()
+      // Don't show the last frame of the now-idle canvas before the next visible draw.
+      if (this.canvas) this.canvas.style.visibility = 'hidden'
+    }
+  }
+
+  private tick = (ts: number): void => {
+    this.rafId = null
+    if (this.canDraw()) this.renderFrame(ts * 0.001)
+    this.startLoop()
   }
 
   startLoop(): void {
-    if (this.rafId || this.isContextLost) return
-    const tick = (ts: number) => {
-      this.renderFrame(ts * 0.001)
-      if (this.drawCalls.size > 0 && !this.isContextLost) {
-        this.rafId = this.raf(tick)
-      } else {
-        this.rafId = null
-      }
-    }
-    this.rafId = this.raf(tick)
+    if (this.rafId !== null || !this.canDraw()) return
+    this.rafId = this.raf(this.tick)
   }
 
   stopLoop(): void {
-    if (this.rafId) {
+    if (this.rafId !== null) {
       this.caf(this.rafId)
       this.rafId = null
     }
@@ -1423,8 +1524,15 @@ export class SharedShaderRenderer {
     // `getComputedStyle` (`readElementProgress`, `readAudioBand`), and interleaving that with
     // another instance's style write in the same pass would force a style recalculation once per
     // instance instead of once per frame.
-    for (const readInputs of this.inputReaders.values()) invokeIsolated(readInputs)
+    this.readVisibleInputs()
     this.runDrawCalls(timeSeconds)
+    if (this.canvas?.style?.visibility === 'hidden' && this.canDraw()) this.canvas.style.visibility = ''
+  }
+
+  private readVisibleInputs(): void {
+    for (const [id, readInputs] of this.inputReaders) {
+      if (this.surfaces.get(id)?.visible !== false) invokeIsolated(readInputs)
+    }
   }
 
   /**
@@ -1446,20 +1554,33 @@ export class SharedShaderRenderer {
     for (const [id, drawCall] of Array.from(this.drawCalls.entries())) {
       const live = this.gl
       if (!live || this.isContextLost) return
+      const surface = this.surfaces.get(id)
+      if (surface?.visible === false) continue
       try {
-        drawCall(live, timeSeconds)
+        drawCall(live, surface ? surfaceTime(surface, timeSeconds) : timeSeconds)
       } catch {
-        const callbacks = this.contextCallbacks.get(id)
-        if (callbacks) invokeIsolated(() => callbacks.onLost())
-        this.unregister(id)
+        this.dropFailedDraw(id)
       }
     }
+  }
+
+  private dropFailedDraw(id: string): void {
+    const callbacks = this.contextCallbacks.get(id)
+    if (callbacks?.onLost) invokeIsolated(() => callbacks.onLost!())
+    this.unregister(id)
+  }
+
+  private disposeVisibility(): void {
+    this.document?.removeEventListener?.('visibilitychange', this.onVisibility)
+    this.observer?.disconnect()
+    this.surfaces.clear(); this.targets.clear(); this.offscreen = 0
   }
 
   destroy(): void {
     if (this.isDestroyed) return
     this.isDestroyed = true
     this.stopLoop()
+    this.disposeVisibility()
     if (this.window?.removeEventListener && this.onPointer) {
       this.window.removeEventListener('pointermove', this.onPointer as EventListener)
     }
@@ -1891,6 +2012,30 @@ function createGraceTimer(info: ShaderInstanceInfo, onExpire: () => void, isBusy
   }
 }
 
+// Read once per frame, before this or any other instance draws — see `renderFrame`'s
+// `inputReaders` pass. `drawCall` below only ever reads the cached values back.
+//
+// The audio read is skipped entirely with no `audio:` band authored, rather than reading and
+// discarding: it is the half that can force a style recalculation, and an author who did not
+// ask for audio should not pay for one. `scrub:` now buys the progress read the same gate, and
+// for the stronger of the two reasons — an unasked-for progress does not merely cost a style
+// read, it silently cancels the shader.
+//
+// The geometry measurement belongs here for the same reason and more so: it reads the element's
+// rect, its computed style and its clipping ancestors' (`measureElementGeometry`), all of which
+// a preceding instance's `opacity` write would have invalidated.
+// The element's own `opacity` is part of that measurement, and it is the one input this module
+// destroys by using it: `hideBehindRenderer` writes `0` to the very property being read. So the
+// author's value is taken live while the element is visible and replayed from the cache while it
+// is not. A generative mode never hides its host and is therefore always on the live read.
+function readShaderInputs(info: ShaderInstanceInfo, state: ShaderInstanceState, isGenerative: boolean) {
+  state.progress = instanceProgress(info)
+  state.audio = info.opt.audioBand ? readAudioBand(info.el, info.opt.audioBand) : 0
+  const cached = state.hiddenByRenderer ? state.hostAlpha : undefined
+  state.geometry = measureElementGeometry(info.el, info.renderer.window, isGenerative, cached)
+  if (state.geometry?.hostAlpha !== undefined) state.hostAlpha = state.geometry.hostAlpha
+}
+
 function createShaderInstance(info: ShaderInstanceInfo): EffectInstance {
   const state: ShaderInstanceState = {
     // Shared per element with every other writer, advanced or core — see `createAdvancedLedgers`.
@@ -1906,29 +2051,7 @@ function createShaderInstance(info: ShaderInstanceInfo): EffectInstance {
   // texture, and the generative program declares no sampler, so nothing downstream needs a guard.
   const isGenerative = GENERATIVE_MODES.has(info.opt.mode)
 
-  // Read once per frame, before this or any other instance draws — see `renderFrame`'s
-  // `inputReaders` pass. `drawCall` below only ever reads the cached values back.
-  //
-  // The audio read is skipped entirely with no `audio:` band authored, rather than reading and
-  // discarding: it is the half that can force a style recalculation, and an author who did not
-  // ask for audio should not pay for one. `scrub:` now buys the progress read the same gate, and
-  // for the stronger of the two reasons — an unasked-for progress does not merely cost a style
-  // read, it silently cancels the shader.
-  //
-  // The geometry measurement belongs here for the same reason and more so: it reads the element's
-  // rect, its computed style and its clipping ancestors' (`measureElementGeometry`), all of which
-  // a preceding instance's `opacity` write would have invalidated.
-  // The element's own `opacity` is part of that measurement, and it is the one input this module
-  // destroys by using it: `hideBehindRenderer` writes `0` to the very property being read. So the
-  // author's value is taken live while the element is visible and replayed from the cache while it
-  // is not. A generative mode never hides its host and is therefore always on the live read.
-  const readInputs = () => {
-    state.progress = instanceProgress(info)
-    state.audio = info.opt.audioBand ? readAudioBand(info.el, info.opt.audioBand) : 0
-    const cached = state.hiddenByRenderer ? state.hostAlpha : undefined
-    state.geometry = measureElementGeometry(info.el, info.renderer.window, isGenerative, cached)
-    if (state.geometry?.hostAlpha !== undefined) state.hostAlpha = state.geometry.hostAlpha
-  }
+  const readInputs = () => readShaderInputs(info, state, isGenerative)
 
   const restoreState = () => {
     if (!isActive) return
@@ -1963,10 +2086,10 @@ function createShaderInstance(info: ShaderInstanceInfo): EffectInstance {
       grace.cancel()
       isAcquired = true; isActive = true
       info.renderer.register(info.id, drawCall, {
+        el: info.el,
+        onExit() { restoreInstanceOpacity(info.el, state) },
         onLost() { info.tex.reset(); info.to.reset(); restoreInstanceOpacity(info.el, state) },
-        onRestored() {},
       }, readInputs)
-      info.renderer.startLoop()
     },
     // Unregister and un-hide, then hold the textures and the renderer reference for
     // {@link SHADER_TEXTURE_GRACE_MS} before giving them up.
@@ -2065,10 +2188,9 @@ function readCanvasCorner(
 /**
  * Draw one frame of the field into the canvas's top-left corner and read it back as a data URL.
  *
- * Drawn at the origin rather than at the element's real position, which is what frees the bake from
- * needing the element on screen at all: it completes on the first frame instead of waiting for a
- * scroll, and nothing has to stay registered in the meantime. Safe here specifically because under
- * reduced motion every image-filter instance is inert, so no other draw can be sharing the frame.
+ * Drawn at the origin rather than at the element's real position so the entire field can be baked
+ * even if the viewport only shows part of the element. Under reduced motion the animated image
+ * filters are inert, so no continuous draw shares the bake's scratch space.
  *
  * The synthetic geometry carries zero corner radii on purpose. The live path masks corners in the
  * fragment shader because a replica on a shared canvas has no CSS box of its own — but this result
@@ -2161,8 +2283,8 @@ function prepareReducedMotion(
   }
 
   // Registered rather than drawn inline: `prepare` runs during the animator's scan, before layout
-  // has necessarily settled, and the renderer's own canvas is sized in its loop. A zero-sized
-  // element simply returns `null` and is tried again on the next frame.
+  // has necessarily settled, and the renderer's own canvas is sized in its loop. Wait for the
+  // surface to intersect before trying a bake.
   renderer.register(id, () => {
     const url = bakeStaticFrame(renderer, el, options, env.createCanvas)
     if (!url) return
@@ -2173,8 +2295,7 @@ function prepareReducedMotion(
       style.set('background-repeat', 'no-repeat')
     }
     release()
-  })
-  renderer.startLoop()
+  }, { el })
 
   return createInertInstance(() => {
     release()

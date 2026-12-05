@@ -7,7 +7,9 @@ import {
   stepLocalProgress,
 } from '../src/shared/scene/scenes.js'
 import {
+  cameraLayerDepth,
   cameraScrollProgress,
+  cameraTravel,
   computeLayerTransform,
   parseDepth,
   pointerTarget,
@@ -107,6 +109,13 @@ describe('step transforms', () => {
 })
 
 describe('camera depth and layer transform', () => {
+  it('keeps the numeric projection in lockstep with the authored depth and full-band push', () => {
+    expect(cameraTravel(0.5, 0, 1000)).toBe(500)
+    expect(cameraTravel(0.5, 0.5, 1000)).toBe(550)
+    expect(cameraLayerDepth(-100, 550)).toBe(175)
+    expect(computeLayerTransform(-100, 550)).toBe('translate3d(0, 0, 175px)')
+  })
+
   it('parses a depth, 0 when missing or unreadable', () => {
     expect(parseDepth()).toBe(0)
     expect(parseDepth(null)).toBe(0)

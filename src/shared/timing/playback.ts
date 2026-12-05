@@ -18,6 +18,7 @@ import type { Timeline } from '../types.js'
  * @overallScore 100
  */
 export function playbackSpanMs(durationMs: number, count: number, gapMs = 0): number {
+  'worklet'
   return durationMs * count + gapMs * (count - 1)
 }
 
@@ -128,10 +129,14 @@ export interface PlaybackSample {
  * one holds at 0. A fractional count ends part-way through its last iteration, and an effect with
  * no plays rests at its start. Time before zero clamps to zero.
  *
+ * Marked `'worklet'` (with {@link playbackSpanMs}) so the native playhead can sample on the UI thread;
+ * the directive is an inert string statement everywhere else.
+ *
  * @complexity O(1) time and space.
  * @overallScore 100
  */
 export function sampleElapsed(shape: PlaybackShape, elapsedMs: number): PlaybackSample {
+  'worklet'
   const { durationMs, count, gapMs = 0 } = shape
   if (count <= 0) return { iteration: 0, progress: 0 }
   if (durationMs <= 0) return { iteration: 0, progress: 1 }

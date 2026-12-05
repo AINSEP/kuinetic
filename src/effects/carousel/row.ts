@@ -71,8 +71,282 @@ function preparePanels(host: HTMLElement, params: EffectParams, ctx: PrepareCont
     } : undefined,
   })
 }
+
+interface RowResources {
+  host: HTMLElement
+  params: EffectParams
+  ctx: PrepareContext
+  attributes: ReturnType<typeof createAttributeLedger>
+  archive?: ReturnType<typeof createArchive>
+  line?: ReturnType<typeof createLine>
+  copies?: ReturnType<typeof createRowCopies>
+  slideStyles: Map<Element, ReturnType<typeof createStyleLedger>>
+  shifts: Map<Element, number>
+}
+
+// The renderer spends the last measurement without asking layout again on each frame.
+function createRowGeometry() {
+  return {
+    slides: [] as readonly HTMLElement[],
+    visuals: [] as readonly HTMLElement[],
+    visualCentres: [] as number[],
+    visualCycle: 0,
+    centres: [] as number[],
+    slideWidths: [] as number[],
+    cycleLength: 0,
+    viewportWidth: 0,
+    widest: 0,
+    lineReach: 0,
+    looping: false,
+    measured: true,
+    measuredGeometry: '',
+    inlineSign: 1 as 1 | -1,
+    sizeWatch: undefined as SizeWatch | undefined,
+  }
+}
+
+type RowGeometry = ReturnType<typeof createRowGeometry>
+
+interface RowPlace {
+  pixelPosition: number
+  /** The one render after column to line: its transform change is the flight, so nothing commits. */
+  arriving: boolean
+}
+
+function observeSlides({ slideStyles }: RowResources, geo: RowGeometry, elements: readonly Element[]): void {
+  for (const slide of geo.slides) if (!elements.includes(slide)) geo.sizeWatch?.unobserve(slide)
+  for (const slide of elements) {
+    if (!slideStyles.has(slide)) slideStyles.set(slide, createStyleLedger(slide))
+    geo.sizeWatch?.observe(slide)
+  }
+}
+
+function publishCentres(row: RowResources, geo: RowGeometry): void {
+  const { ctx, copies, line, params, slideStyles } = row
+  if (copies || params.is('speed') || line) {
+    geo.visuals.forEach((visual, index) => {
+      slideStyles.get(visual)!.set('--kui-row-centre', `${geo.inlineSign * geo.visualCentres[index]!}px`)
+    })
+    ctx.style.set('--kui-row-width', `${geo.viewportWidth}px`)
+  }
+}
+
+function measureCopies(row: RowResources, geo: RowGeometry, stride: number): void {
+  const { copies, line, shifts, slideStyles } = row
+  for (const visual of geo.visuals) {
+    if (!visual.hasAttribute(ROW_COPY_ATTR)) continue
+    slideStyles.delete(visual)
+    shifts.delete(visual)
+  }
+  const required = coverageRequired({ line: !!line, viewportWidth: geo.viewportWidth, widest: geo.widest, stride, cycleLength: geo.cycleLength })
+  const extra = copies?.measure(geo.slides, geo.slideWidths, geo.cycleLength, required) ?? []
+  geo.visuals = [...geo.slides, ...extra]
+  geo.visualCentres = geo.visuals.map((_, index) => geo.centres[index % geo.slides.length]! + Math.floor(index / geo.slides.length) * geo.cycleLength)
+  geo.visualCycle = geo.slides.length ? geo.cycleLength * (geo.visuals.length / geo.slides.length) : 0
+  for (const copy of extra) slideStyles.set(copy, createStyleLedger(copy))
+  publishCentres(row, geo)
+}
+
+function measureLine(line: RowResources['line'], geo: RowGeometry, stride: number): number {
+  return line?.({ stride, cycle: geo.visualCycle, width: geo.viewportWidth,
+    height: Math.max(0, ...geo.slides.map(slide => slide.offsetHeight)) }) ?? 0
+}
+
+/** Read the row off the page: the longest step, and a record of everything a remeasure depends on. */
+function readGeometry({ host, ctx, copies }: RowResources, geo: RowGeometry): { stride: number; geometry: string } {
+  geo.viewportWidth = host.offsetWidth
+  geo.inlineSign = ctx.win.getComputedStyle(host).direction === 'rtl' ? -1 : 1
+  geo.slideWidths = geo.slides.map(slide => slide.offsetWidth)
+  const measured = rowGeometry(geo.slides.map(slide => slide.offsetLeft), geo.slideWidths, geo.inlineSign, () => {
+    if (!copies) return 0
+    const style = ctx.win.getComputedStyle(host)
+    return parseFloat(style.columnGap || style.gap) || 0
+  })
+  const { lefts, stride } = measured
+  geo.centres = measured.centres
+  geo.cycleLength = measured.cycleLength
+  geo.widest = measured.widest
+  const geometry = [geo.viewportWidth, geo.inlineSign, geo.cycleLength, ...lefts, ...geo.slideWidths, ...geo.slides.map(slide =>
+    `${slide.offsetHeight} ${slide.getAttribute('src')} ${(slide as HTMLImageElement).currentSrc}`)].join()
+  return { stride, geometry }
+}
+
+/** Rebuild the copies from what was read, then decide whether the row loops. */
+function applyGeometry(row: RowResources, geo: RowGeometry, stride: number): void {
+  const { host, ctx, attributes, line } = row
+  measureCopies(row, geo, stride)
+  geo.lineReach = measureLine(line, geo, stride)
+  // Viewport coverage, a recycled slide's width, and one animated step must all fit.
+  const covers = line ? geo.lineReach > 0 : loopCovers(geo.visualCycle, geo.widest, stride, geo.viewportWidth)
+  geo.looping = geo.visuals.length > 1 && covers && geo.viewportWidth > 0
+  attributes.set('data-kui-row-static', String(!geo.looping))
+  if (geo.looping) host.scrollLeft = 0
+  ctx.style.set('touch-action', geo.looping ? 'pan-y' : 'auto')
+  geo.measured = true
+}
+
+function measureRow(row: RowResources, geo: RowGeometry, elements: readonly Element[]): void {
+  const { line, archive, slideStyles } = row
+  observeSlides(row, geo, elements)
+  const replaced = replacesSlides(elements, geo.slides)
+  geo.slides = elements as readonly HTMLElement[]
+  archive?.measure(geo.slides, slideStyles)
+  const { stride, geometry } = readGeometry(row, geo)
+  // A window resize can leave this row as it was (a phone's address bar only changes the height).
+  // Then a card in flight flies on, instead of snapping home with every copy rebuilt under it.
+  // A line also spends the window's size on its depth, so it measures every time.
+  if (!line && !replaced && geometry === geo.measuredGeometry) return
+  geo.measuredGeometry = geometry
+  applyGeometry(row, geo, stride)
+}
+
+/** What a card's computed transform says the row is showing, when it is a plain translation. */
+function pixelShownBy(row: RowResources, geo: RowGeometry, visual: Element): number | undefined {
+  const { ctx, shifts } = row
+  const matrix = /^matrix\(([^)]+)\)$/.exec(ctx.win.getComputedStyle(visual).transform)
+  const translation = matrix ? Number(matrix[1]!.split(',')[4]) : NaN
+  if (!Number.isFinite(translation)) return undefined
+  return geo.inlineSign * (geo.viewportWidth / 2 - translation) + shifts.get(visual)!
+}
+
+/**
+ * Where the row stands on screen, which a transition leaves behind `pixelPosition`, where it is headed.
+ *
+ * A quick second step lands while the first is still travelling, so recycling has to ask what is on
+ * screen now. One read per step: frames that move the row with no transition are where they were
+ * told to be, and that is also what keeps it off every spin frame. A line's cards are not plain
+ * translations, and its far end fades, so it goes on `pixelPosition`.
+ */
+function shownPixel(row: RowResources, geo: RowGeometry, pose: RowPlace): number {
+  const { host, line } = row
+  if (!geo.looping || line) return pose.pixelPosition
+  if (host.getAttribute(SPINNING_ATTR) === 'true' || host.getAttribute(DRAGGING_ATTR) === 'true') return pose.pixelPosition
+  return pixelShownBy(row, geo, geo.visuals[0]!) ?? pose.pixelPosition
+}
+
+function createSlideRecycler(row: RowResources, geo: RowGeometry, pose: RowPlace) {
+  const { ctx, line, shifts, slideStyles } = row
+  return (nextPixel: number, shown: number, instant: boolean): void => {
+    geo.visuals.forEach((slide, index) => {
+      const centre = geo.visualCentres[index]!
+      const reach = line ? geo.lineReach : (geo.viewportWidth + geo.slideWidths[index % geo.slides.length]!) / 2
+      const shift = recycleShift({ centre, cycle: geo.visualCycle, nextPixel, shown, reach, looping: geo.looping, instant, previous: shifts.get(slide) })
+      if (shift === undefined) return
+      shifts.set(slide, shift)
+      const place = (pixels: number): void => slideStyles.get(slide)!.set('--kui-row-cycle', `${geo.inlineSign * pixels}px`)
+      // A move to the other end is off screen and must not travel there. It lands where the row is
+      // showing, not where the row is headed, so it stays in step with its neighbours from there on.
+      if (!instant) commitWithoutTransition(ctx.win, slide, () => place(shift + pose.pixelPosition - shown))
+      place(shift)
+    })
+  }
+}
+
+function createRowRenderer(row: RowResources, geo: RowGeometry, pose: RowPlace) {
+  const { ctx, host, copies, line, archive } = row
+  const shiftSlides = createSlideRecycler(row, geo, pose)
+  const renderColumn = (y: number): void => {
+    const write = (): void => ctx.style.set('--kui-column-y', `${y}px`)
+    if (geo.measured) commitWithoutTransition(ctx.win, host, write)
+    else write()
+    geo.measured = false
+  }
+
+  const render = (position: number): void => {
+    if (archive?.isColumn()) {
+      renderColumn(archive.pixelAt(position))
+      return
+    }
+    const nextPixel = rowTarget(position, geo, pose.pixelPosition, !!copies)
+    const moveTo = (pixel: number, from: number, atOnce: boolean): void => {
+      shiftSlides(pixel, from, atOnce)
+      pose.pixelPosition = pixel
+      ctx.style.set('--kui-row-x', `${geo.looping ? geo.viewportWidth / 2 - geo.inlineSign * pixel : 0}px`)
+    }
+    if (pose.arriving) moveTo(nextPixel, nextPixel, true)
+    else if (geo.measured) commitWithoutTransition(ctx.win, host, () => moveTo(nextPixel, nextPixel, true))
+    // A refresh that changed nothing, or a press on the place already headed for, is not a move:
+    // nothing to write, and no reason to force a style read to learn where the row stands.
+    else if (nextPixel !== pose.pixelPosition) {
+      let shown = shownPixel(row, geo, pose)
+      // Further than the cards can cover both ends of. The whole row closes the difference at once,
+      // as one row, and travels the rest: no card has to be in two places.
+      const start = travelStart(nextPixel, shown, travelLimit(!!line, geo.visualCycle, geo.viewportWidth, geo.widest))
+      if (start !== undefined) {
+        commitWithoutTransition(ctx.win, host, () => moveTo(start, start, true))
+        shown = start
+      }
+      moveTo(nextPixel, shown, false)
+    }
+    geo.measured = false
+    pose.arriving = false
+  }
+
+  return render
+}
+
+function watchRow(row: RowResources, geo: RowGeometry, pose: RowPlace, { refresh, goTo, hold }: {
+  refresh(): void; goTo(position: number): void; hold(holding: boolean): void
+}): () => void {
+  const { host, ctx, copies, archive, slideStyles } = row
+  const releaseSources = copies ? watchCopySources(host, ctx, refresh) : () => {}
+  // One task from the attribute to the new transforms, so the flight starts at the current picture.
+  const releaseArchive = archive ? archive.watch(() => {
+    const live = Number(host.getAttribute('data-kui-step'))
+    pose.arriving = !archive.isColumn()
+    archive.fly(live, geo.slides, slideStyles, hold)
+    goTo(live)
+  }) : undefined
+  geo.sizeWatch = watchElementSize(ctx.win, refresh)
+  geo.sizeWatch.observe(host)
+  const onFocus = (event: Event): void => {
+    const target = event.target as Element
+    if (!target.matches(':focus-visible')) return
+    const index = geo.slides.findIndex(slide => slide.contains(target))
+    if (index >= 0) goTo(index)
+  }
+  host.addEventListener('focusin', onFocus)
+  refresh()
+  return () => {
+    releaseSources()
+    releaseArchive?.()
+    geo.sizeWatch!.disconnect()
+    host.removeEventListener('focusin', onFocus)
+  }
+}
+
+function createRowView(row: RowResources, geo: RowGeometry) {
+  const { params, archive, shifts } = row
+  const pose: RowPlace = { pixelPosition: 0, arriving: false }
+  const render = createRowRenderer(row, geo, pose)
+  const view = {
+    measure: elements => measureRow(row, geo, elements),
+    render,
+    bound: archive?.bound,
+    positionAt(from, dx, dy = 0) {
+      if (archive?.isColumn()) return archive.positionAt(from, dy)
+      if (!geo.looping) return 0
+      return rowPositionAt(from, dx, geo.inlineSign, geo)
+    },
+    faceOf: () => 'front',
+    travelSign: () => geo.inlineSign,
+    keyboardSign: () => geo.inlineSign,
+    pixelPosition: () => -geo.inlineSign * pose.pixelPosition,
+    pickup(position): number | undefined {
+      if (!params.is('release', 'free') || !geo.looping) return undefined
+      const visual = geo.visuals.find((node, i) =>
+        Math.abs(geo.visualCentres[i]! + shifts.get(node)! - pose.pixelPosition) <= geo.viewportWidth / 2)
+      // A wide authored gap can leave no visual near the centre.
+      if (!visual) return undefined
+      const shown = pixelShownBy(row, geo, visual)
+      return shown === undefined ? undefined : view.positionAt(position, geo.inlineSign * (pose.pixelPosition - shown))
+    },
+    watch: (refresh, goTo, hold) => watchRow(row, geo, pose, { refresh, goTo, hold }),
+  } satisfies NonNullable<DeckLayout['view']>
+  return view
+}
+
 // One layout closes over its measured geometry and per-slot ownership, like the ring view.
-// eslint-disable-next-line max-lines-per-function
 function prepareRow(el: Element, params: EffectParams, ctx: PrepareContext) {
   const host = el as HTMLElement
   if (params.is('shape', 'panels')) return preparePanels(host, params, ctx)
@@ -84,232 +358,14 @@ function prepareRow(el: Element, params: EffectParams, ctx: PrepareContext) {
   const shifts = new Map<Element, number>()
   // Copies have no place in a column, whose ends are real.
   const copies = !archive && params.is('copies', 'auto') ? createRowCopies(el, ctx) : undefined
-  let slides: readonly HTMLElement[] = []
-  let visuals: readonly HTMLElement[] = []
-  let visualCentres: number[] = []
-  let visualCycle = 0
-  let centres: number[] = []
-  let slideWidths: number[] = []
-  let cycleLength = 0
-  let viewportWidth = 0
-  let widest = 0
-  let lineReach = 0
-  let pixelPosition = 0
-  let looping = false
-  let measured = true
-  let measuredGeometry = ''
-  /** The one render after column to line: its transform change is the flight, so nothing commits. */
-  let arriving = false
-  let inlineSign: 1 | -1 = 1
-  let sizeWatch: SizeWatch | undefined
-
-  const observeSlides = (elements: readonly Element[]): void => {
-    for (const slide of slides) if (!elements.includes(slide)) sizeWatch?.unobserve(slide)
-    for (const slide of elements) {
-      if (!slideStyles.has(slide)) slideStyles.set(slide, createStyleLedger(slide))
-      sizeWatch?.observe(slide)
-    }
-  }
-
-  /** What a card's computed transform says the row is showing, when it is a plain translation. */
-  const pixelShownBy = (visual: Element): number | undefined => {
-    const matrix = /^matrix\(([^)]+)\)$/.exec(ctx.win.getComputedStyle(visual).transform)
-    const translation = matrix ? Number(matrix[1]!.split(',')[4]) : NaN
-    if (!Number.isFinite(translation)) return undefined
-    return inlineSign * (viewportWidth / 2 - translation) + shifts.get(visual)!
-  }
-
-  /**
-   * Where the row stands on screen, which a transition leaves behind `pixelPosition`, where it is headed.
-   *
-   * A quick second step lands while the first is still travelling, so recycling has to ask what is on
-   * screen now. One read per step: frames that move the row with no transition are where they were
-   * told to be, and that is also what keeps it off every spin frame. A line's cards are not plain
-   * translations, and its far end fades, so it goes on `pixelPosition`.
-   */
-  const shownPixel = (): number => {
-    if (!looping || line) return pixelPosition
-    if (host.getAttribute(SPINNING_ATTR) === 'true' || host.getAttribute(DRAGGING_ATTR) === 'true') return pixelPosition
-    return pixelShownBy(visuals[0]!) ?? pixelPosition
-  }
-
-  const shiftSlides = (nextPixel: number, shown: number, instant: boolean): void => {
-    visuals.forEach((slide, index) => {
-      const centre = visualCentres[index]!
-      const reach = line ? lineReach : (viewportWidth + slideWidths[index % slides.length]!) / 2
-      const shift = recycleShift({ centre, cycle: visualCycle, nextPixel, shown, reach, looping, instant, previous: shifts.get(slide) })
-      if (shift === undefined) return
-      shifts.set(slide, shift)
-      const place = (pixels: number): void => slideStyles.get(slide)!.set('--kui-row-cycle', `${inlineSign * pixels}px`)
-      // A move to the other end is off screen and must not travel there. It lands where the row is
-      // showing, not where the row is headed, so it stays in step with its neighbours from there on.
-      if (!instant) commitWithoutTransition(ctx.win, slide, () => place(shift + pixelPosition - shown))
-      place(shift)
-    })
-  }
-
-  const publishCentres = (): void => {
-    if (copies || params.is('speed') || line) {
-      visuals.forEach((visual, index) => {
-        slideStyles.get(visual)!.set('--kui-row-centre', `${inlineSign * visualCentres[index]!}px`)
-      })
-      ctx.style.set('--kui-row-width', `${viewportWidth}px`)
-    }
-  }
-
-  const measureCopies = (stride: number): void => {
-    for (const visual of visuals) {
-      if (!visual.hasAttribute(ROW_COPY_ATTR)) continue
-      slideStyles.delete(visual)
-      shifts.delete(visual)
-    }
-    const required = coverageRequired({ line: !!line, viewportWidth, widest, stride, cycleLength })
-    const extra = copies?.measure(slides, slideWidths, cycleLength, required) ?? []
-    visuals = [...slides, ...extra]
-    visualCentres = visuals.map((_, index) => centres[index % slides.length]! + Math.floor(index / slides.length) * cycleLength)
-    visualCycle = slides.length ? cycleLength * (visuals.length / slides.length) : 0
-    for (const copy of extra) slideStyles.set(copy, createStyleLedger(copy))
-    publishCentres()
-  }
-
-  const measureLine = (stride: number): number =>
-    line?.({ stride, cycle: visualCycle, width: viewportWidth,
-      height: Math.max(0, ...slides.map(slide => slide.offsetHeight)) }) ?? 0
-
-  const renderColumn = (y: number): void => {
-    const write = (): void => ctx.style.set('--kui-column-y', `${y}px`)
-    if (measured) commitWithoutTransition(ctx.win, el, write)
-    else write()
-    measured = false
-  }
-
-  const render = (position: number): void => {
-    if (archive?.isColumn()) {
-      renderColumn(archive.pixelAt(position))
-      return
-    }
-    const nextPixel = rowTarget(position, { centres, cycleLength }, pixelPosition, !!copies)
-    const moveTo = (pixel: number, from: number, atOnce: boolean): void => {
-      shiftSlides(pixel, from, atOnce)
-      pixelPosition = pixel
-      ctx.style.set('--kui-row-x', `${looping ? viewportWidth / 2 - inlineSign * pixel : 0}px`)
-    }
-    if (arriving) moveTo(nextPixel, nextPixel, true)
-    else if (measured) commitWithoutTransition(ctx.win, el, () => moveTo(nextPixel, nextPixel, true))
-    // A refresh that changed nothing, or a press on the place already headed for, is not a move:
-    // nothing to write, and no reason to force a style read to learn where the row stands.
-    else if (nextPixel !== pixelPosition) {
-      let shown = shownPixel()
-      // Further than the cards can cover both ends of. The whole row closes the difference at once,
-      // as one row, and travels the rest: no card has to be in two places.
-      const start = travelStart(nextPixel, shown, travelLimit(!!line, visualCycle, viewportWidth, widest))
-      if (start !== undefined) {
-        commitWithoutTransition(ctx.win, el, () => moveTo(start, start, true))
-        shown = start
-      }
-      moveTo(nextPixel, shown, false)
-    }
-    measured = false
-    arriving = false
-  }
-
-  /** Read the row off the page: the longest step, and a record of everything a remeasure depends on. */
-  const readGeometry = (): { stride: number; geometry: string } => {
-    viewportWidth = host.offsetWidth
-    inlineSign = ctx.win.getComputedStyle(host).direction === 'rtl' ? -1 : 1
-    slideWidths = slides.map(slide => slide.offsetWidth)
-    const geo = rowGeometry(slides.map(slide => slide.offsetLeft), slideWidths, inlineSign, () => {
-      if (!copies) return 0
-      const style = ctx.win.getComputedStyle(host)
-      return parseFloat(style.columnGap || style.gap) || 0
-    })
-    const { lefts, stride } = geo
-    ;({ centres, cycleLength, widest } = geo)
-    const geometry = [viewportWidth, inlineSign, cycleLength, ...lefts, ...slideWidths, ...slides.map(slide =>
-      `${slide.offsetHeight} ${slide.getAttribute('src')} ${(slide as HTMLImageElement).currentSrc}`)].join()
-    return { stride, geometry }
-  }
-
-  /** Rebuild the copies from what was read, then decide whether the row loops. */
-  const applyGeometry = (stride: number): void => {
-    measureCopies(stride)
-    lineReach = measureLine(stride)
-    // Viewport coverage, a recycled slide's width, and one animated step must all fit.
-    const covers = line ? lineReach > 0 : loopCovers(visualCycle, widest, stride, viewportWidth)
-    looping = visuals.length > 1 && covers && viewportWidth > 0
-    attributes.set('data-kui-row-static', String(!looping))
-    if (looping) host.scrollLeft = 0
-    ctx.style.set('touch-action', looping ? 'pan-y' : 'auto')
-    measured = true
-  }
-
-  const view = {
-    measure(elements) {
-      observeSlides(elements)
-      const replaced = replacesSlides(elements, slides)
-      slides = elements as readonly HTMLElement[]
-      archive?.measure(slides, slideStyles)
-      const { stride, geometry } = readGeometry()
-      // A window resize can leave this row as it was (a phone's address bar only changes the height).
-      // Then a card in flight flies on, instead of snapping home with every copy rebuilt under it.
-      // A line also spends the window's size on its depth, so it measures every time.
-      if (!line && !replaced && geometry === measuredGeometry) return
-      measuredGeometry = geometry
-      applyGeometry(stride)
-    },
-    render,
-    bound: archive?.bound,
-    positionAt(from, dx, dy = 0) {
-      if (archive?.isColumn()) return archive.positionAt(from, dy)
-      if (!looping) return 0
-      return rowPositionAt(from, dx, inlineSign, { centres, cycleLength })
-    },
-    faceOf: () => 'front',
-    travelSign: () => inlineSign,
-    keyboardSign: () => inlineSign,
-    pixelPosition: () => -inlineSign * pixelPosition,
-    pickup(position): number | undefined {
-      if (!params.is('release', 'free') || !looping) return undefined
-      const visual = visuals.find((node, i) =>
-        Math.abs(visualCentres[i]! + shifts.get(node)! - pixelPosition) <= viewportWidth / 2)
-      // A wide authored gap can leave no visual near the centre.
-      if (!visual) return undefined
-      const shown = pixelShownBy(visual)
-      return shown === undefined ? undefined : view.positionAt(position, inlineSign * (pixelPosition - shown))
-    },
-    watch(refresh, goTo, hold) {
-      const releaseSources = copies ? watchCopySources(el, ctx, refresh) : () => {}
-      // One task from the attribute to the new transforms, so the flight starts at the current picture.
-      const releaseArchive = archive ? archive.watch(() => {
-        const live = Number(host.getAttribute('data-kui-step'))
-        arriving = !archive.isColumn()
-        archive.fly(live, slides, slideStyles, hold)
-        goTo(live)
-      }) : undefined
-      sizeWatch = watchElementSize(ctx.win, refresh)
-      sizeWatch.observe(el)
-      const onFocus = (event: Event): void => {
-        const target = event.target as Element
-        if (!target.matches(':focus-visible')) return
-        const index = slides.findIndex(slide => slide.contains(target))
-        if (index >= 0) goTo(index)
-      }
-      el.addEventListener('focusin', onFocus)
-      refresh()
-      return () => {
-        releaseSources()
-        releaseArchive?.()
-        sizeWatch!.disconnect()
-        el.removeEventListener('focusin', onFocus)
-      }
-    },
-  } satisfies NonNullable<DeckLayout['view']>
+  const geo = createRowGeometry()
+  const view = createRowView({ host, ctx, params, attributes, archive, line, copies, slideStyles, shifts }, geo)
   const release = prepareSpatialDeck(el, params, ctx, {
     id: 'spatial-row',
     unwrapped: !!copies,
     coastSpeed(spinMs) {
       const period = clampPeriod(spinMs)
-      return period ? Math.abs(cycleLength * 1000 / period) : 0
+      return period ? Math.abs(geo.cycleLength * 1000 / period) : 0
     },
     label: 'carousel-loop',
     measure: false,

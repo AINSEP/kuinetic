@@ -277,23 +277,15 @@ function guardClicks(el: Element, enabled: boolean): { arm(): void; release: Cle
   }
 }
 
-/**
- * Install the grab and the keyboard on a ring.
- *
- * @returns Teardown for every listener and attribute this installs.
- * @complexity O(1) per pointer event and per key; O(1) space.
- */
 function stopCoastOnPress(coast: ReturnType<typeof freeCoast>): (pressed: boolean) => void {
   return (pressed) => {
     if (pressed) coast?.stop()
   }
 }
 
-export function createRingDrag(request: RingDragRequest): Cleanup & { interrupt(): void } {
-  const { el, ctx, enabled, travelPx, positionOf, moveTo, setDragging } = request
-
-  const clicks = guardClicks(el, enabled)
-
+// The pointer recognizer owns the starting place for a gesture, not the keyboard binding.
+function bindRingGesture(request: RingDragRequest, selection: SelectionHold, clicks: ReturnType<typeof guardClicks>, coast: ReturnType<typeof freeCoast>): Cleanup {
+  const { el, ctx, travelPx, positionOf, moveTo, setDragging } = request
   /*
    * The pointer moves the ring in the opposite direction to the index.
    *
@@ -316,61 +308,70 @@ export function createRingDrag(request: RingDragRequest): Cleanup & { interrupt(
    */
   let sign: 1 | -1 = 1
 
+  return recognise(
+    el,
+    {
+      onPress: stopCoastOnPress(coast),
+      onStart() {
+        beginPickup(request, coast)
+        dragFrom = positionOf()
+        sign = request.travelSign()
+        request.pitch?.begin()
+        selection.hold()
+        setDragging(true)
+      },
+      onMove(vector) {
+        request.pitch?.move(vector.dy / travelPx / request.total())
+        if (request.advanceBoth) {
+          ctx.style.set('--kui-stack-swipe-sign', vector.dx < 0 ? '-1' : '1')
+          moveTo(dragFrom + Math.min(0.999, Math.abs(vector.dx) / travelPx))
+          return
+        }
+        moveTo(dragPosition(request, dragFrom, vector, sign))
+      },
+      onEnd(vector) {
+        selection.release()
+        clicks.arm()
+        endDrag(request, coast, vector, { from: dragFrom, sign })
+      },
+    },
+    // Locked to one axis: a ring spins about one pole, so vertical pointer movement is the
+    // visitor scrolling the page *through* the deck, which must keep working. The higher
+    // threshold than `recognise`'s own default of 4px is what buys that — a ring occupies a
+    // large slab of a phone screen, and a scroll that begins with a two-pixel horizontal wobble
+    // should not capture the pointer away from the page.
+    //
+    // Capture only once the press becomes a drag (`'drag'`), never on `pointerdown`. Held from
+    // the press, capture retargets the `click` that ends a plain tap at this host instead of the
+    // card under the pointer — found by the `lightbox:true` browser tier, where a real click on
+    // a card arrived as a click on the ring and opened nothing. The same retargeting made every
+    // link and button inside a card dead in a real browser while jsdom (which has no capture)
+    // stayed green. The host never moves under the pointer — its cards do — so the press has
+    // nothing to stay captured for until it is a drag, and a drag's click is swallowed above.
+    //
+    // A sphere's second axis opens both directions for a mouse. A finger keeps `pan-y` below, so
+    // a touch that starts vertically is still the page scrolling, and only one that starts
+    // sideways can also tumble the sphere. A shape with real ends opens both the same way, since
+    // it can move vertically without a pitch.
+    // A drum reads only the vertical axis. Its `touch-action` is still `pan-y` below, so a finger
+    // swipe on a phone scrolls the page (a drum fills most of a phone screen and must never trap
+    // scrolling); only a mouse or pen drag turns it.
+    { axis: gestureAxis(request), threshold: DRAG_THRESHOLD_PX, capturePointer: 'drag', cancelVelocity: request.free },
+  )
+}
+
+/**
+ * Install the grab and the keyboard on a ring.
+ *
+ * @returns Teardown for every listener and attribute this installs.
+ * @complexity O(1) per pointer event and per key; O(1) space.
+ */
+export function createRingDrag(request: RingDragRequest): Cleanup & { interrupt(): void } {
+  const { el, ctx, enabled, moveTo } = request
+  const clicks = guardClicks(el, enabled)
   const selection = holdSelection(el.ownerDocument)
   const coast = freeCoast(request)
-
-  const stopRecognising = enabled
-    ? recognise(
-        el,
-        {
-          onPress: stopCoastOnPress(coast),
-          onStart() {
-            beginPickup(request, coast)
-            dragFrom = positionOf()
-            sign = request.travelSign()
-            request.pitch?.begin()
-            selection.hold()
-            setDragging(true)
-          },
-          onMove(vector) {
-            request.pitch?.move(vector.dy / travelPx / request.total())
-            if (request.advanceBoth) {
-              ctx.style.set('--kui-stack-swipe-sign', vector.dx < 0 ? '-1' : '1')
-              moveTo(dragFrom + Math.min(0.999, Math.abs(vector.dx) / travelPx))
-              return
-            }
-            moveTo(dragPosition(request, dragFrom, vector, sign))
-          },
-          onEnd(vector) {
-            selection.release()
-            clicks.arm()
-            endDrag(request, coast, vector, { from: dragFrom, sign })
-          },
-        },
-        // Locked to one axis: a ring spins about one pole, so vertical pointer movement is the
-        // visitor scrolling the page *through* the deck, which must keep working. The higher
-        // threshold than `recognise`'s own default of 4px is what buys that — a ring occupies a
-        // large slab of a phone screen, and a scroll that begins with a two-pixel horizontal wobble
-        // should not capture the pointer away from the page.
-        //
-        // Capture only once the press becomes a drag (`'drag'`), never on `pointerdown`. Held from
-        // the press, capture retargets the `click` that ends a plain tap at this host instead of the
-        // card under the pointer — found by the `lightbox:true` browser tier, where a real click on
-        // a card arrived as a click on the ring and opened nothing. The same retargeting made every
-        // link and button inside a card dead in a real browser while jsdom (which has no capture)
-        // stayed green. The host never moves under the pointer — its cards do — so the press has
-        // nothing to stay captured for until it is a drag, and a drag's click is swallowed above.
-        //
-        // A sphere's second axis opens both directions for a mouse. A finger keeps `pan-y` below, so
-        // a touch that starts vertically is still the page scrolling, and only one that starts
-        // sideways can also tumble the sphere. A shape with real ends opens both the same way, since
-        // it can move vertically without a pitch.
-        // A drum reads only the vertical axis. Its `touch-action` is still `pan-y` below, so a finger
-        // swipe on a phone scrolls the page (a drum fills most of a phone screen and must never trap
-        // scrolling); only a mouse or pen drag turns it.
-        { axis: gestureAxis(request), threshold: DRAG_THRESHOLD_PX, capturePointer: 'drag', cancelVelocity: request.free },
-      )
-    : () => {}
+  const stopRecognising = enabled ? bindRingGesture(request, selection, clicks, coast) : () => {}
 
   /*
    * `pan-y`, not `none`. `none` would hand this element every touch, including the vertical ones
