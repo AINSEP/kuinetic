@@ -318,3 +318,32 @@ it('rests a ring without a source and reports unsupported easing', () => {
   expect(tree.root.findByType(Circle).props.jestAnimatedProps.value.strokeDashoffset).toBe(100)
   expect(reporter.warn).toHaveBeenCalledWith(expect.stringContaining('steps(2, jump-none)'))
 })
+
+it('diagnoses a 44-point UIKit inset missing from Fabric events and supports an explicit inset', () => {
+  jest.replaceProperty(Platform, 'OS', 'ios')
+  const warn = jest.fn()
+  const scene = (automatic: boolean) => <Kui.Provider reporter={{ warn }}>
+    <Kui.ScrollView contentInsetAdjustmentBehavior={automatic ? 'automatic' : 'never'}
+      contentInset={automatic ? undefined : { top: 44 }}>
+      <Kui testID="safe-area" fx="fade-in ease:linear timeline:scroll" />
+    </Kui.ScrollView>
+  </Kui.Provider>
+  const tree = mount(scene(true))
+  const deliver = (y: number, top: number) => {
+    const worklet = tree.root.findByType(Animated.ScrollView).props.onScrollWorklet.workletEventHandler.worklet
+    const event = scroll(y)
+    act(() => worklet({ ...event, contentInset: { ...event.contentInset, top } }))
+    flush()
+  }
+  deliver(-44, 0)
+  deliver(0, 0)
+  expect(painted(tree, 'safe-area')).toHaveAnimatedStyle({ opacity: 0 })
+  expect(warn).toHaveBeenCalledWith(expect.stringContaining('contentInsetAdjustmentBehavior="never"'))
+  warn.mockClear()
+  act(() => tree.update(scene(false)))
+  deliver(-44, 44)
+  expect(painted(tree, 'safe-area')).toHaveAnimatedStyle({ opacity: 0 })
+  deliver(0, 44)
+  expect(painted(tree, 'safe-area').props.jestAnimatedStyle.value.opacity).toBeCloseTo(44 / 444)
+  expect(warn).not.toHaveBeenCalled()
+})

@@ -42,17 +42,20 @@ function useScrubProgress(frame: SharedValue<PinFrame>, update: (value: number) 
 
 function PlayerScrub({ frame, player }: Readonly<{ frame: SharedValue<PinFrame>; player: KuiPlayer }>) {
   const { duration } = player
-  const sink = useMemo<{ update?: (value: number) => void }>(() => ({}), [player, duration, frame])
+  const sink = useMemo<{ seek?: ReturnType<typeof bindPlayer>; duration: number }>(() => ({ duration: 0 }), [player, frame])
   useLayoutEffect(() => {
-    const seek = bindPlayer(player, duration)
-    sink.update = seek.update
-    seek.update(frame.value.progress)
+    const seek = bindPlayer(player, player.duration)
+    sink.seek = seek
     return () => {
-      sink.update = undefined
+      sink.seek = undefined
       seek.dispose()
     }
-  }, [duration, frame, player, sink])
-  const update = useCallback((value: number) => sink.update?.(value), [sink])
+  }, [player, sink])
+  const update = useCallback((value: number) => sink.seek?.update(value, sink.duration), [sink])
+  useLayoutEffect(() => {
+    sink.duration = duration
+    update(frame.value.progress)
+  }, [duration, frame, sink, update])
   useScrubProgress(frame, update)
   return null
 }

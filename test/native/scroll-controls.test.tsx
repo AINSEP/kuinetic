@@ -98,12 +98,14 @@ it('queues a keyed jump until layout, uses measured center offsets, and recomput
 it('spies on its own scroller and emits keys without recursively issuing echoed jumps', () => {
   const ref = createRef<ComponentRef<typeof ScrollView>>()
   const outputs = jest.fn()
+  let jump!: () => void
   function Scene() {
-    const [request, setRequest] = useState<{ key: string }>()
+    const [request, setRequest] = useState<{ key: string; echo?: true }>()
+    jump = () => setRequest({ key: 'b' })
     return <Kui.ScrollView testID="outer"><Kui.ScrollView testID="inner" ref={ref} fx="scroll-spy offset-top:10vh, smooth-scroll-to"
       parts={sections} inputs={{ scrollToSection: request, onActiveSectionChange: (key) => {
         outputs(key)
-        setRequest(key === null ? undefined : { key })
+        setRequest(key === null ? undefined : { key, echo: true })
       } }} /></Kui.ScrollView>
   }
   const tree = mount(<Scene />)
@@ -120,10 +122,11 @@ it('spies on its own scroller and emits keys without recursively issuing echoed 
   act(() => {
     inner!.props.onScroll({ nativeEvent: event(169) })
     inner!.props.onScroll({ nativeEvent: event(170) })
-    inner!.props.onScroll({ nativeEvent: event(171) })
   })
   expect(outputs.mock.calls).toEqual([[null], ['a'], ['b']])
   expect(ref.current!.scrollTo).not.toHaveBeenCalled()
+  act(jump)
+  expect(ref.current!.scrollTo).toHaveBeenCalledWith({ y: 200, animated: true })
 })
 
 it('forgets a removed section and measures a replacement before jumping to the same key', () => {
@@ -145,7 +148,7 @@ it('forgets a removed section and measures a replacement before jumping to the s
   expect(ref.current!.scrollTo).toHaveBeenLastCalledWith({ y: 150, animated: true })
 })
 
-it.each(['android', 'ios'] as const)('uses logical horizontal snap offsets with an animated %s scroller', (os) => {
+it.each(['android', 'ios'] as const)('uses platform-specific RTL snap and command offsets with an animated %s scroller', (os) => {
   jest.replaceProperty(Platform, 'OS', os)
   jest.spyOn(I18nManager, 'getConstants').mockReturnValue({ isRTL: true, doLeftAndRightSwapInRTL: true })
   const ref = createRef<ComponentRef<typeof ScrollView>>()
@@ -164,7 +167,7 @@ it.each(['android', 'ios'] as const)('uses logical horizontal snap offsets with 
     section(tree, 'b').props.onLayout(layout(500, 0, 100, 300))
     section(tree, 'c').props.onLayout(layout(100, 0, 100, 300))
   })
-  expect(scroll.props.snapToOffsets).toEqual([0, 100, 500])
+  expect(scroll.props.snapToOffsets).toEqual(os === 'ios' ? [0, 400, 500] : [0, 100, 500])
   const x = os === 'android' ? 400 : 100
   expect(ref.current!.scrollTo).toHaveBeenCalledWith({ x, animated: false })
   act(() => scroll.props.onScroll.workletEventHandler.worklet(event(0, x)))
@@ -285,4 +288,27 @@ it('coalesces outstanding seeks, carries on after a rejected seek, and skips unk
   await act(async () => { reject(new Error('Player temporarily unavailable')) })
   binding.update(0.75)
   expect(seek.mock.calls).toEqual([[5], [15]])
+})
+
+it('serializes seeks when metadata doubles the same player duration from 20 to 40 seconds', async () => {
+  const completions = new Map<number, () => void>()
+  let position = 0
+  const seek = jest.fn((time: number) => time === 0 ? undefined : new Promise<void>((resolve) => {
+    completions.set(time, () => { position = time; resolve() })
+  }))
+  const player = { duration: 20, seek }
+  const scene = () => scrubScene('video-scrub distance:200px', player)
+  const tree = mount(scene())
+  const at = scrubOffset(tree)
+  await act(async () => {})
+  at(50)
+  expect(seek.mock.calls).toEqual([[0], [5]])
+  player.duration = 40
+  act(() => tree.update(scene()))
+  expect(seek.mock.calls).toEqual([[0], [5]])
+  await act(async () => { completions.get(5)!() })
+  expect(position).toBe(5)
+  expect(seek.mock.calls).toEqual([[0], [5], [10]])
+  await act(async () => { completions.get(10)!() })
+  expect(position).toBe(10)
 })

@@ -42,7 +42,7 @@ import { navigationAccessibility, useScrollNavigation } from './navigation.js'
 import type { KuiPlayer } from './media/player.js'
 import { useSvgIcon } from './svg/morph.js'
 import { usePathTravel } from './path/travel.js'
-import { usePlayhead, usePlayheadBinding } from './playhead/index.js'
+import { useForwardEndpoint, usePlayhead, usePlayheadBinding } from './playhead/index.js'
 import type { Attachment, HostKind, KuiParts } from './renderers.js'
 import { SceneScope, SceneSurface } from './scene.js'
 import { sceneBindings } from './scene-track.js'
@@ -189,42 +189,34 @@ function useTextBinding(kind: HostKind, children: ReactNode) {
 
 /** Retention for `present`: stays mounted while the exit plays, then `gone`; re-entry resumes forward. */
 function usePresence(
-  present: boolean, { onExited, onOpened, navigation }: { onExited?: () => void; onOpened?: () => void; navigation: boolean },
+  present: boolean, { onExited, navigation }: { onExited?: () => void; navigation: boolean },
   playhead: KuiController, director: Director,
 ): boolean {
-  const [presence, setPresence] = useState<'retained' | 'opened' | 'closed' | 'exited'>(present ? 'retained' : 'closed')
+  const [presence, setPresence] = useState<'retained' | 'closed' | 'exited'>(present ? 'retained' : 'closed')
   const gone = presence === 'closed' || presence === 'exited'
   const exiting = useRef(false)
-  const entering = useRef(present)
   const last = useRef(present)
-  const callbacks = useRef({ onExited, onOpened })
-  callbacks.current = { onExited, onOpened }
+  const exit = useRef(onExited)
+  exit.current = onExited
   const leave = () => {
     exiting.current = false
     setPresence('exited')
   }
   useLayoutEffect(() => playhead.onComplete(() => {
     if (exiting.current) leave()
-    else if (entering.current && callbacks.current.onOpened) {
-      entering.current = false
-      setPresence('opened')
-    }
   }), [playhead])
   useLayoutEffect(() => {
-    if (presence === 'opened' && present) callbacks.current.onOpened?.()
-    if (presence === 'exited' && !present) callbacks.current.onExited?.()
+    if (presence === 'exited' && !present) exit.current?.()
   }, [presence, present])
   useEffect(() => {
     if (present === last.current) return
     last.current = present
     if (present) {
       exiting.current = false
-      entering.current = true
       setPresence('retained')
       if (navigation && gone) director.restart()
       else director.forward()
     } else {
-      entering.current = false
       exiting.current = true
       if (!director.backward()) leave() // nothing has played, so there is nothing to reverse
     }
@@ -237,8 +229,10 @@ function useHostNavigation(
   { present, onExited, inputs }: Pick<KuiDeclarationProps, 'onExited' | 'inputs'> & { present: boolean },
   { playhead, director }: { playhead: KuiController; director: Director },
 ) {
-  const open = bound?.steps.some((step) => step.style.navigationOpen) ?? false
-  const gone = usePresence(present, { onExited, onOpened: open ? inputs?.onOpened : undefined, navigation: open }, playhead, director)
+  const panel = bound?.steps.find((step) => step.style.navigationOpen)
+  const open = panel !== undefined
+  const gone = usePresence(present, { onExited, navigation: open }, playhead, director)
+  useForwardEndpoint(playhead, panel?.endMs, present && !gone, inputs?.onOpened)
   const navigation = useScrollNavigation(bound, kind === 'text')
   useWarnings(navigation.warning)
   return { gone, paint: navigation.paint, access: navigationAccessibility(navigation.hidden || (open && !present)) }
@@ -399,9 +393,13 @@ function scrollHostAxis(name: string, props: object) {
   return name === 'Kui.ScrollView' ? axis : undefined
 }
 
+function hostStartsOnMount(kind: HostKind, bound: ReturnType<typeof useBoundDeclaration>, spec: Parameters<typeof startsOnMount>[0]) {
+  return (kind !== 'carousel' || Boolean(bound?.steps.some(({ renderer }) => renderer === 'audio'))) && startsOnMount(spec)
+}
+
 function useHostPlayback(
   declaration: KuiDeclaration | undefined, bound: ReturnType<typeof useBoundDeclaration>,
-  { kind, present, motion, iconClick, visible }: { kind: HostKind; present: boolean; motion: KuiController | undefined; iconClick: boolean; visible: boolean }, delay?: number,
+  { kind, present, motion, iconClick, visible }: { kind: HostKind; present: boolean; motion: KuiController | undefined; iconClick: boolean; visible: boolean }, delay?: number | null,
 ) {
   const flip = flipCardBinding(bound)
   const toggle = pressableToggle(kind, bound, iconClick)
@@ -409,9 +407,9 @@ function useHostPlayback(
   const { spec, mask, mixed } = useInputActivation(declaration, bound, toggle, fallback)
   const threshold = declaration?.parsed.threshold
   const mountedPresent = useRef(present).current // absent at mount: nothing plays until it enters
-  const immediate = (kind !== 'carousel' || Boolean(bound?.steps.some(({ renderer }) => renderer === 'audio'))) && startsOnMount(spec)
+  const immediate = hostStartsOnMount(kind, bound, spec)
   const local = motion ? {} : { declaration, bound }
-  const own = usePlayhead(local.declaration, mountedPresent && immediate, delay, { bound: local.bound, visible })
+  const own = usePlayhead(local.declaration, mountedPresent && immediate && delay !== null, delay ?? 0, { bound: local.bound, visible })
   usePlayheadBinding(motion, bound, visible)
   const playhead = motion ?? own
   const director = useDirector(declaration, spec, playhead, toggle)
@@ -557,7 +555,7 @@ function host<Ref, Props extends KuiDeclarationProps>(name: string, kind: HostKi
       scroll, parts, inputs, active, enabled, onscreen, iconOn: icon.on, style: layout.style, restart: director.restart,
     })
     const form = useFormRuntime(bound, playhead, { inputs, parts, motion, autoplay: immediate, active, press: rest as PressableProps })
-    const style = useHostStyle(bound, layout.style, { ...playhead, samples: paint.samples }, { paths: travel.paths, pan, invalid: form.invalid, pin: paint.pin, navigation, interaction, touch: useTouchPaint(touch, input) })
+    const style = useHostStyle(bound, layout.style, { ...playhead, samples: paint.samples }, { paths: travel.paths, pan, invalid: form.invalid, validation: form.validation, pin: paint.pin, navigation, interaction, touch: useTouchPaint(touch, input) })
     const widgets = showcaseContent(effects, bound, { parts, playhead, active, testID: (rest as ViewProps).testID, inputs: inputs?.showcase })
     const { children: fields } = formChildren(touchContent(widgets.children, touch).children, form.fields, gestureHost)
     const layers = revealLayers(bound, { parts, playhead, anchor: reveal.anchor })

@@ -268,3 +268,40 @@ it('honors an authored strip travel length independently of measured overflow', 
   flush()
   expect(rail).toHaveAnimatedStyle({ transform: [{ translateX: -60 }] })
 })
+
+it.each(['x', 'y'])('measures an inner Y pin 300 points down while its fade follows outer %s', (axis) => {
+  const tree = mount(<Kui.ScrollView horizontal={axis === 'x'} testID="outer">
+    <Kui.ScrollView testID="inner" nestedScrollEnabled>
+      <Kui testID="pin" fx={`pin-section distance:200px, fade-in at:with ease:linear timeline:'scroll root ${axis}'`} />
+    </Kui.ScrollView>
+  </Kui.ScrollView>)
+  const [outer, inner] = tree.root.findAllByType(Animated.ScrollView)
+  const scroll = (view: ReactTestInstance, x: number, y: number) =>
+    view.props.onScrollWorklet.workletEventHandler.worklet({
+      contentOffset: { x, y }, contentSize: { width: 800, height: 800 },
+      layoutMeasurement: { width: 300, height: 300 },
+      contentInset: { top: 0, bottom: 0, left: 0, right: 0 }, eventName: 'onScroll',
+    })
+  const root = (offset: number) => scroll(outer!, axis === 'x' ? offset : 0, axis === 'y' ? offset : 0)
+  const flow = anchor(tree, 'pin')
+  const paint = painted(tree, 'pin')
+  const [, nativeInner] = tree.root.findAllByType(ScrollView)
+  let innerOffset = 0
+  measure.mockImplementation((ref) => {
+    if (ref.current === flow.instance) return box(300 - innerOffset)
+    if (ref.current === nativeInner!.instance) return box(300, 300)
+    return box(0, 300)
+  })
+  act(() => {
+    layout(inner!, 300, 300)
+    layout(flow, 300, 80)
+    root(125)
+  })
+  innerOffset = 100
+  act(() => scroll(inner!, 0, 100))
+  flush()
+  expect(paint).toHaveAnimatedStyle({ opacity: 0.25, transform: [{ translateY: 100 }] })
+  act(() => root(250))
+  flush()
+  expect(paint).toHaveAnimatedStyle({ opacity: 0.5, transform: [{ translateY: 100 }] })
+})

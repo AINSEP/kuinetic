@@ -23,10 +23,10 @@ export interface Cascade {
   spread?: number
 }
 
-/** The start delay (ms) a Kui host owes its parent group; `undefined` outside any group. */
+/** Wrap a ranked host in its delay: null while measuring, undefined outside a group. */
 export type DecorateChild = (item: ReactNode, paint: ReactNode) => ReactElement | undefined
 
-export const KuiDelayContext = createContext<number | undefined>(undefined)
+export const KuiDelayContext = createContext<number | null | undefined>(undefined)
 
 /** What a group needs from the declaration: the five hoisted keys. */
 const keysOf = ({ cascade, spread, order, cols, along }: ParsedValue): StaggerGroupKeys | undefined =>
@@ -92,7 +92,7 @@ export const isCascadeChild = (node: ReactNode): node is ReactElement<HostProps>
  */
 export function useCascade(
   declaration: KuiDeclaration | undefined, nodes: ReactNode, measured: number | null | undefined,
-): { delay: number | undefined; children: ReactNode; autoColumns: boolean; decorate: DecorateChild } {
+): { delay: number | null | undefined; children: ReactNode; autoColumns: boolean; decorate: DecorateChild } {
   const parsed = declaration?.parsed
   const delay = useContext(KuiDelayContext)
   const base = delay ?? 0
@@ -117,13 +117,14 @@ export function useCascade(
       reporter.warn(message)
     }
   }, [cascade, delays, reporter])
-  const offsets = new Map(keys.map((key, rank) => [key, base + delays.values[rank]!]))
+  const autoColumns = cascade.value?.config.cols === 'auto'
+  const pending = delay === null || (autoColumns && measured === undefined)
+  const offsets = new Map(keys.map((key, rank) => [key, pending ? null : base + delays.values[rank]!]))
   const decorate: DecorateChild = (item, paint) => {
     const offset = isCascadeChild(item) ? offsets.get(item.key) : undefined
     return offset === undefined ? undefined : (
       <KuiDelayContext.Provider key={(item as ReactElement).key} value={offset}>{paint}</KuiDelayContext.Provider>
     )
   }
-  const autoColumns = cascade.value?.config.cols === 'auto'
   return { delay, children: cascade.value && !autoColumns ? items.map((item) => decorate(item, item) ?? item) : nodes, autoColumns, decorate }
 }

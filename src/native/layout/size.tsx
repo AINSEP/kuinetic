@@ -26,7 +26,7 @@ interface LayoutProps {
 }
 
 type Boxes = ReadonlyMap<string, Box>
-type Report = (id: string, box: Box | undefined) => void
+export type Report = (id: string, box: Box | undefined) => void
 type Target = Box & { closed?: true }
 type Motion = { from: Box; to: Target; travels: boolean }
 type MeasuredStep = CompiledStep & { renderer: 'accordion' | 'expand' | 'indicator' }
@@ -134,8 +134,8 @@ function TabAnchor({ item, id, report }: Readonly<{
   } })
 }
 
-function Indicator({ children, indicator, activeKey, ...layout }: Readonly<LayoutProps & {
-  children: ReactNode; indicator: ReactNode; activeKey: string | undefined
+function Indicator({ children, group, indicator, activeKey, ...layout }: Readonly<LayoutProps & {
+  children: ReactNode; group?: (report: Report) => ReactNode; indicator: ReactNode; activeKey: string | undefined
 }>) {
   const { motion, report, samples, ready } = useMeasuredMotion(layout, (boxes) => {
     const anchor = activeKey === undefined ? undefined : boxes.get(activeKey)
@@ -154,7 +154,7 @@ function Indicator({ children, indicator, activeKey, ...layout }: Readonly<Layou
   })
   return (
     <>
-      {Children.map(children, (item) => {
+      {group ? group(report) : Children.map(children, (item) => {
         if (!isValidElement<Pick<ViewProps, 'onLayout'>>(item) || item.key === null || item.type === Fragment) return <>{item}</>
         return <TabAnchor item={item} id={item.key} report={report} />
       })}
@@ -221,10 +221,10 @@ function Expansion({ anchor, destination, open, scale, ...layout }: Readonly<Lay
 }
 
 export function renderMeasuredLayout(layout: LayoutProps & { effect: MeasuredStep }, data: {
-  children: ReactNode; parts: KuiParts | undefined; inputs: LayoutInputs | undefined
+  children: ReactNode; parts: KuiParts | undefined; inputs: LayoutInputs | undefined; group?: (report: Report) => ReactNode
 }): ReactElement {
   const { effect, ...timing } = layout
-  const { children, parts, inputs } = data
+  const { children, parts, inputs, group } = data
   const open = inputs?.open === true
   switch (effect.renderer) {
     case 'accordion':
@@ -233,6 +233,6 @@ export function renderMeasuredLayout(layout: LayoutProps & { effect: MeasuredSte
       return <>{children}<Expansion {...timing} anchor={parts!.anchor} destination={parts!.destination}
         open={open} scale={effect.params.scale === 'true'} /></>
     case 'indicator':
-      return <Indicator {...timing} indicator={parts!.indicator} activeKey={inputs?.activeKey}>{children}</Indicator>
+      return <Indicator {...timing} group={group} indicator={parts!.indicator} activeKey={inputs?.activeKey}>{children}</Indicator>
   }
 }

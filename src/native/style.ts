@@ -286,6 +286,7 @@ interface EffectLayers {
   interaction?: StyleInput['interaction']
   touch?: ReturnType<typeof useTouchPaint>
   invalid?: boolean
+  validation?: { index: number; shake: { value: StepSample | undefined } }
   surface?: 'ink' | 'box'
   pin?: SharedValue<PinFrame>
   navigation?: NavigationPaint
@@ -312,7 +313,7 @@ function withHostTransforms(
 export function useKuiStyle(
   compiled: CompiledDeclaration | undefined, style: StyleProp<object>,
   playhead: { samples: { value: StepSample[] }; state: { value: string }; progress: { value: number | undefined } },
-  { paths, pan, invalid, surface, pin, navigation, interaction, touch }: EffectLayers,
+  { paths, pan, invalid, validation, surface, pin, navigation, interaction, touch }: EffectLayers,
 ) {
   const steps = useMemo(() => styleSet(compiled, invalid), [compiled, invalid])
   const base = baseOf(style)
@@ -325,12 +326,15 @@ export function useKuiStyle(
   const clearPin = wasPinned.current && !pin
   const { samples, state, progress } = playhead // explicit deps below switch off Reanimated's closure deps, so the shared values are listed
   return useAnimatedStyle(() => {
-    const style = styleAt(input, samples.value, state.value === 'finished', progress.value)
+    const baseSamples = samples.value
+    const shake = validation?.shake.value
+    const current = shake ? baseSamples.map((sample, index) => index === validation!.index ? shake : sample) : baseSamples
+    const style = styleAt(input, current, state.value === 'finished', progress.value)
     const painted = navigation ? paintNavigation(navigation, style, input.base) : style
     if (surface === 'ink') return 'color' in painted ? { color: painted.color } : {}
     if (surface === 'box') delete painted.color
     return withHostTransforms(painted, { pan, pin, clearPin, touch })
-  }, [input, samples, state, progress, pan, surface, pin, clearPin, navigation, touch])
+  }, [input, samples, state, progress, pan, surface, pin, clearPin, navigation, touch, validation])
 }
 
 /** A host's `style` prop: an object, an array, or (on a `Pressable`) a function of its state. */

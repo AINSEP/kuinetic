@@ -58,6 +58,7 @@ const advance = (ms: number) => {
     for (const frame of mockFrames) if (frame.active) frame.read({ timeSincePreviousFrame: ms })
   })
   flush()
+  act(() => mockReactions.forEach((reaction) => reaction()))
 }
 
 function scroll(tree: ReactTestRenderer, y: number, inset = 0) {
@@ -190,7 +191,7 @@ it('accepts a controller, leaves focusable content in the reduced pose and deliv
   expect(deviceSnapshot().reducedMotion).toBe(true)
   expect(controller.declaration?.compiled.reducedMotion).toBe('disable')
   update(tree, <Scene present />)
-  flush()
+  advance(0)
   expect(controller.state.value).toBe('finished')
   // A freshly attached view has its mount style before Jest's animated override cache updates.
   expect(StyleSheet.flatten(painted(tree, 'panel').props.style)).toMatchObject({ opacity: 1, transform: [{ scale: 1 }] })
@@ -280,4 +281,43 @@ it('reports missing scroll sources and unsupported browser options and timelines
     expect.stringContaining('timeline:scroll has no native driver for controlled presence'),
     expect.stringContaining('timeline:view has no native driver for this renderer'),
   ]))
+})
+
+it('opens a finite drawer at 600ms even while its unrelated rotation loops', () => {
+  const onOpened = jest.fn()
+  const tree = mount(<Kui testID="drawer" fx="drawer-slide 600ms linear, rotate-in 400ms linear repeat:infinite at:with"
+    inputs={{ onOpened }} />)
+  advance(599)
+  expect(onOpened).not.toHaveBeenCalled()
+  advance(1)
+  expect(painted(tree, 'drawer').props.jestAnimatedStyle.value.transform[0]).toEqual({ translateX: '0%' })
+  expect(onOpened).toHaveBeenCalledTimes(1)
+  advance(600)
+  expect(onOpened).toHaveBeenCalledTimes(1)
+})
+
+it('ignores a queued forward endpoint from before a drawer replay, and focuses once per open', () => {
+  let motion!: KuiController
+  const onOpened = jest.fn()
+  function Scene() {
+    motion = useKui('drawer-slide 600ms linear, rotate-in 400ms linear repeat:infinite at:with')
+    return <Kui motion={motion} inputs={{ onOpened }} />
+  }
+  mount(<Scene />)
+  const queue: (() => void)[] = []
+  jest.mocked(worklets.scheduleOnRN).mockImplementation((fn, ...args) => { queue.push(() => fn(...args)) })
+  const deliver = () => act(() => queue.splice(0).forEach((fn) => fn()))
+  act(() => motion.play())
+  advance(600)
+  expect(queue).not.toHaveLength(0)
+  act(() => motion.restart())
+  deliver()
+  expect(onOpened).not.toHaveBeenCalled()
+  advance(600)
+  deliver()
+  expect(onOpened).toHaveBeenCalledTimes(1)
+  act(() => motion.restart())
+  advance(600)
+  deliver()
+  expect(onOpened).toHaveBeenCalledTimes(1)
 })

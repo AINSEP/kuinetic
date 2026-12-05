@@ -13,7 +13,7 @@ import { CURTAIN_TRACKS, curtainOrigin } from '../../shared/transitions/curtain.
 import type { CompiledDeclaration, CompiledStep } from '../compile/types.js'
 import { useDevice } from '../device.js'
 import { useLayoutFrame } from '../layout/measure.js'
-import { cadenceState, playbackDirection, playbackRunId } from '../playhead/index.js'
+import { cadenceState, isPlaybackRun, playbackDirection, playbackRunId } from '../playhead/index.js'
 import type { KuiController } from '../playhead/index.js'
 import { applyCurve, curveOf } from '../playhead/sample.js'
 import type { KuiParts } from '../renderers.js'
@@ -38,18 +38,24 @@ const NO_ACCESS = {
 function useSwap({ playhead, effect }: PageStep, onSwap: PageInputs['onSwap']) {
   const [phase, setPhase] = useState<Phase>('source')
   const published = useSharedValue<Phase>('source')
-  const latest = useRef({ phase, onSwap, mounted: false }).current
+  const attachment = useMemo(() => ({}), [playhead])
+  const revision = useSharedValue(0)
+  const latest = useRef({ phase, onSwap, attachment: undefined as object | undefined }).current
   useLayoutEffect(() => {
-    latest.mounted = true
-    return () => { latest.mounted = false }
-  }, [latest])
+    latest.attachment = attachment
+    revision.modify((value) => {
+      'worklet'
+      return value + 1
+    })
+    return () => { latest.attachment = undefined }
+  }, [attachment, latest, revision])
   useLayoutEffect(() => {
     latest.onSwap = onSwap
     published.value = phase
   }, [latest, onSwap, phase, published])
   const advance = useCallback((next: Phase) => {
     const previous = latest.phase
-    if (!latest.mounted || previous === 'destination') return
+    if (!latest.attachment || previous === 'destination') return
     // Reverse or cancel after the commit releases the overlay and keeps the app's update.
     const target = previous === 'committed' && next !== 'committed' ? 'destination' : next
     if (target === previous) return
@@ -65,7 +71,7 @@ function useSwap({ playhead, effect }: PageStep, onSwap: PageInputs['onSwap']) {
   const end = effect.endMs!
   const midpoint = start + effect.durationMs / 2
   const receive = (next: Phase, id: number) => {
-    if (id === run.value) advance(cadenceState(playhead) === 'idle' ? 'source' : next)
+    if (latest.attachment === attachment && isPlaybackRun(playhead, id)) advance(cadenceState(playhead) === 'idle' ? 'source' : next)
   }
   useAnimatedReaction(() => {
     let next: Phase = 'source'
@@ -74,9 +80,9 @@ function useSwap({ playhead, effect }: PageStep, onSwap: PageInputs['onSwap']) {
       if (elapsed.value >= end) next = 'destination'
       else next = elapsed.value >= midpoint ? 'committed' : 'travel'
     }
-    return { next, id: run.value }
+    return { next, id: run.value, revision: revision.value }
   }, (current, previous) => {
-    if (current.next !== previous?.next || current.id !== previous.id) scheduleOnRN(receive, current.next, current.id)
+    if (current.next !== previous?.next || current.id !== previous.id || current.revision !== previous.revision) scheduleOnRN(receive, current.next, current.id)
   })
   return { phase, published, advance }
 }
