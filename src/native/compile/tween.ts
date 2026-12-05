@@ -4,7 +4,10 @@ import { fillEndpoint, planTween, scaleAxisEndpoint } from '../../shared/tween/m
 import type { TweenEndpoint, TweenTrack } from '../../shared/tween/model.js'
 import { TWEEN_GROUP_CHANNELS, TWEEN_VOCABULARY } from '../../shared/tween/properties.js'
 import type { TweenGroup } from '../../shared/tween/properties.js'
+import { TWEEN_GROUP_WRITES } from '../../shared/tween/tracks.js'
 import { MAX_WAYPOINTS } from '../../shared/tween/waypoints.js'
+import { filterValues } from '../media/filters.js'
+import type { FilterName, FilterTrack } from '../media/filters.js'
 import type { ResolvedEffect } from './resolve.js'
 import { quantity, REST } from './styles.js'
 import type { Kind, Quantity } from './styles.js'
@@ -64,11 +67,7 @@ function channelOf(key: Key, authored: (string | undefined)[], problems: string[
   return stops.length ? [{ channel, unit: unit ?? 'px', stops }] : []
 }
 
-function groupChannels(track: TweenTrack, accepted: Map<string, (string | undefined)[]> | undefined, effect: ResolvedEffect, problems: string[]) {
-  if (track.group === 'filter') {
-    problems.push('filter channels require a supported SVG surface')
-    return []
-  }
+function groupChannels(track: TweenTrack & { group: Exclude<TweenGroup, 'filter'> }, accepted: Map<string, (string | undefined)[]> | undefined, effect: ResolvedEffect, problems: string[]) {
   const frames = accepted && framesOf(track, accepted, effect.tween!.params)
   return GROUP_KEYS[track.group].flatMap((key) => {
     const { from, to } = endsOf(track.endpoints, key)
@@ -98,10 +97,24 @@ export function prepareTween(effect: ResolvedEffect): { track: StyleTrack; chann
   if (plan.toggle.requested && !plan.toggle.eligible) effect.diagnostics.push(prefix('toggle:true needs a scalar tween'))
   const channels: string[] = []
   const groups: NonNullable<StyleTrack['tween']>['groups'] = []
+  let filter: FilterTrack | undefined
   const stops = plan.tracks.flatMap((track) => {
-    const painted = groupChannels(track, plan.accepted.get(track.group), effect, problems)
-    if (painted.length === 0) return []
+    const accepted = plan.accepted.get(track.group)
     const index = groups.length
+    if (track.group === 'filter') {
+      const frames = accepted && framesOf(track, accepted, read.params)
+      const ops = TWEEN_GROUP_WRITES.filter.reads.flatMap(({ key }) => {
+        const endpoint = frames ? frames[0]![key] : track.endpoints[key]
+        if (!endpoint) return []
+        const name = key as FilterName
+        const values = frames ? frames.map((frame) => frame[key]!.from) : [endpoint.from, endpoint.to]
+        return [{ name, values: filterValues(name, values, problems) }]
+      })
+      if (ops.length === 0) return []
+      filter = { ops, group: index }
+    }
+    const painted = track.group === 'filter' ? [] : groupChannels({ ...track, group: track.group }, accepted, effect, problems)
+    if (painted.length === 0 && track.group !== 'filter') return []
     groups.push({ ease: track.easing.group ?? effect.ease, intervals: (track.waypoints?.count ?? 2) - 1 })
     channels.push(TWEEN_GROUP_CHANNELS[track.group])
     return painted.map((channel) => ({ ...channel, group: index }))
@@ -113,7 +126,7 @@ export function prepareTween(effect: ResolvedEffect): { track: StyleTrack; chann
   const origin = effect.params.origin
   if (origin) channels.push('transform-origin')
   return {
-    track: { channels: stops, ...(origin && { origin }), tween: { groups, toggle: plan.toggle.eligible, perspective } },
+    track: { channels: stops, ...(filter && { filter }), ...(origin && { origin }), tween: { groups, toggle: plan.toggle.eligible, perspective } },
     channels, problems: problems.map(prefix),
   }
 }

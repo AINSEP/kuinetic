@@ -6,7 +6,7 @@ import type { ReactTestRenderer } from 'react-test-renderer'
 import * as worklets from 'react-native-worklets'
 import { Kui, useKui } from '../../src/native/index'
 import type { Fx, KuiController, KuiProps } from '../../src/native/index'
-import { compileDeclaration } from '../../src/native/compile/index'
+import { compileDeclaration, prepareDeclaration } from '../../src/native/compile/index'
 import { normalizeFx } from '../../src/shared/fx'
 
 const mockFrames = new Set<{ read(info: { timeSincePreviousFrame: number }): void; active: boolean }>()
@@ -140,7 +140,8 @@ it.each([
   view.seek(1)
   expect(view.node).toHaveAnimatedStyle({ opacity: 0.4 })
   expect(view.reporter.warn.mock.calls.flat()).toContainEqual(expect.stringContaining(warning))
-  expect(compile(fx).steps[0]).toMatchObject({ support: 'unsupported', channels: [] })
+  expect(prepareDeclaration(normalizeFx(fx)).bind({ kind: 'view', parts: undefined, styleFunction: false }).steps[0])
+    .toMatchObject({ support: 'unsupported', channels: [] })
 })
 
 it('paints projected z, percent translation and a pinned origin in transform order', () => {
