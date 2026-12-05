@@ -113,8 +113,7 @@ describe('demo page markup', () => {
  *
  * The demo's own `.js` files are scanned alongside the inline blocks. Scoping this to inline
  * `<script>` bodies would have made the guard evaporate the moment a page moved its playground
- * into a shared file — which is exactly what `motif-controller.js` did for the four motif pages,
- * and the pairing it carries is the same one this test was written for.
+ * into a shared file, which is exactly what the (since removed) motif pages' shared controller did.
  */
 describe('demo pages activate what they re-process', () => {
   const pages = readdirSync(DEMO_DIR).filter(
