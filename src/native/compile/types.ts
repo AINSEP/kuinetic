@@ -4,6 +4,8 @@ import type { PanOptions } from '../gesture/pan.js'
 import type { SwipeOptions } from '../gesture/release.js'
 import type { PathTrack } from '../path/travel.js'
 import type { PinTrack } from '../scroll/pin.js'
+import type { NavigationTrack } from '../scroll/navigation.js'
+import type { ScrubTrack } from '../scroll/scrub.js'
 import type { ProgressTrack, ScrollTimeline } from '../scroll/timeline.js'
 
 /**
@@ -53,6 +55,8 @@ export interface StyleTrack {
   scrollRing?: number
   scrollProgress?: ProgressTrack
   pin?: PinTrack
+  navigation?: NavigationTrack
+  scrub?: ScrubTrack
   tween?: {
     groups: { ease: string; intervals: number }[]
     toggle: boolean
@@ -64,9 +68,11 @@ export interface StyleTrack {
 export type CompiledTarget = { kind: 'host' }
 
 export type RendererName = 'style' | 'pan' | 'swipe' | 'hold' | 'carousel' | 'scroll-ring' | 'scroll-progress' | 'scroll-pin'
+  | 'scroll-navigation' | 'scroll-scrub'
 
 export function usesPlayhead(renderer: RendererName | null): boolean {
   return renderer !== 'hold' && renderer !== 'scroll-progress' && renderer !== 'scroll-pin'
+    && renderer !== 'scroll-navigation' && renderer !== 'scroll-scrub'
 }
 
 export type StepSupport = 'supported' | 'unsupported' | 'dropped'

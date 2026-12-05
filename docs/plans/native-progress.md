@@ -54,10 +54,11 @@ at its top and the owner amendments at its bottom win over the plan body.
 | Review 1 | Review 1 fixes | (pending) | GitHub CI pending |
 | B20 | Scroll and view timelines, progress indicators and Scroll example | (pending) | GitHub CI pending |
 | B23 | Scroll pinning, stacking cards, horizontal strips and Scroll presets | (pending) | GitHub CI pending |
+| B24 | Keyed snap, spy and scroll-to, frame and player scrubbing, and Scroll presets | (pending) | GitHub CI pending |
 
 ## Next
 
-- B11 (plan commit 19) adds the mixed-width loop carousel after B10 clears review and CI.
+- B25 (plan commit 33) adds keyed FLIP and measured cascade.
 - Next independent review: after B09 (covering plan rows 10–17).
 - Cascade notes (commit 10): group = direct Kui/Kui.Text/Kui.Pressable children with a
   declaration and no `motion`, ranked in render order (src/native/cascade.tsx); nested groups
@@ -84,6 +85,9 @@ at its top and the owner amendments at its bottom win over the plan body.
   4.8.0, which needs Worklets 0.14 (ERESOLVE). Confirm the RNGH pin against a real build.
 
 ## Device verification pending
+
+- B24: On iOS and Android, verify keyed snap settling, deceleration, nested scroller ownership,
+  and seek behavior with a real player.
 
 - B23: On iOS and Android, verify sticky release and scroll jumps, nested native scroll ownership,
   and overlapping card draw order on Android. Check horizontal strip alignment during resize.

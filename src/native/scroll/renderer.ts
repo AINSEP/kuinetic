@@ -1,7 +1,9 @@
 import { SCROLL_PROGRESS_DESCRIPTOR } from '../../shared/scroll/mechanics.js'
 import { SCROLL_PROGRESS_RING_TRACK } from '../../shared/scroll/tracks.js'
 import type { ResolvedEffect } from '../compile/resolve.js'
+import { prepareNavigation } from './navigation.js'
 import { preparePinRenderer } from './pin.js'
+import { prepareScrub } from './scrub.js'
 import { prepareProgress } from './timeline.js'
 
 export function prepareScrollRenderer(effect: ResolvedEffect) {
@@ -16,5 +18,5 @@ export function prepareScrollRenderer(effect: ResolvedEffect) {
     return { renderer: 'scroll-ring' as const, style: { channels: [], scrollRing: length },
       channels: [...effect.primitive.channels], problems: [] }
   }
-  return preparePinRenderer(effect)
+  return preparePinRenderer(effect) ?? prepareNavigation(effect) ?? prepareScrub(effect)
 }

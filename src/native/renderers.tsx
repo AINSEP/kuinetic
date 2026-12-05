@@ -13,6 +13,7 @@ import type { Timeline } from '../shared/types.js'
 import { MOTION_PATH_DESCRIPTOR } from '../shared/path/motion-path.js'
 import { preparePan } from './gesture/pan.js'
 import { prepareTravel } from './path/travel.js'
+import { navigationProblem } from './scroll/navigation.js'
 import { prepareScrollRenderer } from './scroll/renderer.js'
 
 export type HostKind = 'view' | 'text' | 'pressable' | 'scroll' | 'carousel'
@@ -23,6 +24,7 @@ export interface Attachment {
   parts: KuiParts | undefined
   styleFunction: boolean
   style?: StyleProp<object>
+  scrollAxis?: 'x' | 'y'
 }
 
 interface Requirements {
@@ -39,6 +41,8 @@ const RENDERERS: Readonly<Record<RendererName, Requirements>> = {
   'scroll-pin': { hosts: ['view'], parts: [] },
   'scroll-ring': { hosts: ['view'], parts: [] },
   'scroll-progress': { hosts: ['view', 'text', 'pressable', 'scroll', 'carousel'], parts: [] },
+  'scroll-navigation': { hosts: ['scroll'], parts: [] },
+  'scroll-scrub': { hosts: ['view'], parts: [] },
 }
 
 const EMPTY_STYLE: StyleTrack = { channels: [] }
@@ -147,6 +151,10 @@ export function bindRenderer(step: CompiledStep, host: Attachment, timeline: Tim
 
 function bindStyle(style: StyleTrack, host: Attachment, timeline: Timeline, problems: string[]): StyleTrack {
   if (style.path && timeline !== 'time' && timeline !== 'scroll' && timeline !== 'view') problems.push(`timeline:${timeline} has no native driver`)
+  if (style.navigation) {
+    const problem = navigationProblem(style.navigation, host.scrollAxis)
+    if (problem) problems.push(problem)
+  }
   if (!style.tween) return style
   if (host.kind !== 'text' && style.channels.some(({ channel }) => channel === 'color')) problems.push('parameter "color" requires Kui.Text')
   return bindTweenStyle(style, host.style, problems)

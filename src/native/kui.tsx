@@ -23,14 +23,17 @@ import type { Reporter } from './diagnostics.js'
 import { HostGestures } from './gesture/index.js'
 import { panRange, REST_PAN } from './gesture/pan.js'
 import type { PanState } from './gesture/pan.js'
-import type { KuiInputs } from './gesture/release.js'
+import type { KuiInputs as GestureInputs } from './gesture/release.js'
+import type { KuiPlayer } from './media/player.js'
 import { usePathTravel } from './path/travel.js'
 import { usePlayhead, usePlayheadBinding } from './playhead/index.js'
-import type { HostKind, KuiParts } from './renderers.js'
+import type { Attachment, HostKind, KuiParts } from './renderers.js'
 import { ScrollRing, useScrollBinding, type ScrollProgress } from './scroll/bindings.js'
 import { ViewableFlatList, useRowVisibility } from './scroll/FlatList.js'
 import type { ViewableFlatListProps } from './scroll/FlatList.js'
 import { PinRail, PinSpace } from './scroll/pin.js'
+import type { ScrollNavigationInputs } from './scroll/navigation.js'
+import { ScrollScrub } from './scroll/scrub.js'
 import { MeasuredScrollView } from './scroll/ScrollView.js'
 import type { ScrollRef } from './scroll/ScrollView.js'
 import { useHostStyle } from './style.js'
@@ -44,6 +47,11 @@ const AnimatedPressable = Animated.createAnimatedComponent(Pressable)
 type ViewRef = ComponentRef<typeof View>
 type TextRef = ComponentRef<typeof Text>
 
+export interface KuiInputs extends GestureInputs, ScrollNavigationInputs {
+  onScrollProgress?: (value: ScrollProgress) => void
+  player?: KuiPlayer
+}
+
 /** The declaration and runtime props shared by the native hosts. */
 export interface KuiDeclarationProps {
   /** A `data-kui` string, one step object or an array of steps. */
@@ -52,10 +60,10 @@ export interface KuiDeclarationProps {
   'data-kui'?: Fx
   /** A `useKui` controller. It owns the declaration and the playback; `fx` / `data-kui` beside it are ignored with a dev warning. */
   motion?: KuiController
-  /** Named React content for effects that render into parts. */
+  /** Named React content, including scroll sections and sequence frames in declaration order. */
   parts?: KuiParts
-  /** Runtime callbacks for gestures and scroll progress. Options belong in the declaration. */
-  inputs?: KuiInputs & { onScrollProgress?: (value: ScrollProgress) => void }
+  /** Runtime values, sources and callbacks. Options belong in the declaration. */
+  inputs?: KuiInputs
   /**
    * Runtime state, not description. While `false` the host stays mounted and plays its exit (the
    * entrance in reverse), then renders nothing and calls `onExited`. Turning it back `true`, even
@@ -140,12 +148,14 @@ function useDeclaration(
   return declaration
 }
 
-function useBoundDeclaration(declaration: KuiDeclaration | undefined, kind: HostKind, parts: KuiParts | undefined, authored: StyleLike) {
+function useBoundDeclaration(declaration: KuiDeclaration | undefined, { kind, parts, scrollAxis }: Pick<Attachment, 'kind' | 'parts' | 'scrollAxis'>,
+  authored: StyleLike,
+) {
   const prepared = useMemo(() => declaration && (declaration.prepared ?? prepareDeclaration(declaration.parsed)), [declaration])
   const bound = useMemo(() => prepared?.bind({
-    kind, parts, styleFunction: typeof authored === 'function',
+    kind, parts, scrollAxis, styleFunction: typeof authored === 'function',
     style: typeof authored !== 'function' ? authored : undefined,
-  }), [prepared, kind, parts, authored])
+  }), [prepared, kind, parts, authored, scrollAxis])
   useWarnings(bound?.diagnostics)
   return bound
 }
@@ -288,6 +298,19 @@ function scrollPaint(bound: ReturnType<typeof useBoundDeclaration>, scroll: Retu
     length={bound!.steps[ring]!.style.scrollRing!} reduced={scroll.reducedMotion} /></> }
 }
 
+function withScrub(paint: ReturnType<typeof scrollPaint>, scrub: ReturnType<typeof useScrollBinding>['scrub'], {
+  parts, inputs, active,
+}: { parts: KuiParts | undefined; inputs: KuiInputs | undefined; active: boolean }) {
+  if (!scrub) return paint
+  return { ...paint, children: <>{paint.children}<ScrollScrub {...scrub} parts={parts} player={inputs?.player}
+    enabled={active && scrub.enabled} /></> }
+}
+
+function scrollHostAxis(name: string, props: object) {
+  const axis = (props as KuiScrollViewProps).horizontal ? 'x' : 'y'
+  return name === 'Kui.ScrollView' ? axis : undefined
+}
+
 function withPinSpace(content: ReactElement, kind: HostKind, scroll: ReturnType<typeof useScrollBinding>, zIndex: number | undefined) {
   if (kind !== 'view' || !scroll.managed) return content
   return <PinSpace distance={scroll.pin?.space ?? 0} zIndex={zIndex}>{content}</PinSpace>
@@ -297,7 +320,7 @@ function host<Ref, Props extends KuiDeclarationProps>(
   name: string,
   kind: HostKind,
   render: (props: Omit<Props, keyof KuiDeclarationProps>, ref: ForwardedRef<Ref>, edge: (edge: Edge) => void,
-    runtime: { inputs: Props['inputs']; active: boolean }) => ReactElement,
+    runtime: { inputs: Props['inputs']; parts: KuiParts | undefined; active: boolean }) => ReactElement,
 ) {
   const gestureHost = kind === 'view' || kind === 'pressable'
   const fallback = kind === 'carousel' ? 'carousel' : undefined
@@ -307,7 +330,7 @@ function host<Ref, Props extends KuiDeclarationProps>(
     const { style: authoredStyle, onLayout, disabled } = rest as {
       style?: StyleLike; onLayout?: ViewProps['onLayout']; disabled?: boolean | null
     }
-    const bound = useBoundDeclaration(declaration, kind, parts, authoredStyle)
+    const bound = useBoundDeclaration(declaration, { kind, parts, scrollAxis: scrollHostAxis(name, rest) }, authoredStyle)
     const { period, onscreen, onVisibility, finite } = useHostCadence(declaration, bound)
     const toggle = pressableToggle(kind, bound)
     const { spec, threshold } = useMemo(() => ({
@@ -330,10 +353,11 @@ function host<Ref, Props extends KuiDeclarationProps>(
       active, spec: observedActivation(spec), threshold, edge: director.edge, playhead, onVisibility,
     })
     useCadence({ active, period, onscreen, finite, playhead, director })
-    const paint = scrollPaint(bound, scroll, playhead, children)
+    const runtime = { inputs, parts, active }
+    const paint = withScrub(scrollPaint(bound, scroll, playhead, children), scroll.scrub, runtime)
     const style = useHostStyle(bound, layout.style, { ...playhead, samples: paint.samples }, { paths: travel.paths, pan, pin: paint.pin })
     const props = { ...rest, ...layout.props, children: paint.children, style } as Omit<Props, keyof KuiDeclarationProps>
-    const node = render(props, layout.ref, director.edge, { inputs, active })
+    const node = render(props, layout.ref, director.edge, runtime)
     const content = useHostContent(gestureHost, node, layout, {
       ...gestures, active: active && !disabled, inputs, testID: (rest as ViewProps).testID,
     })
@@ -361,8 +385,8 @@ const KuiText = host<TextRef, KuiTextProps>('Kui.Text', 'text', (props, ref) => 
   <Animated.Text {...props} ref={ref} />
 ))
 
-const KuiScrollView = host<ScrollRef, KuiScrollViewProps>('Kui.ScrollView', 'scroll', (props, ref) => (
-  <MeasuredScrollView {...props} ref={ref} />
+const KuiScrollView = host<ScrollRef, KuiScrollViewProps>('Kui.ScrollView', 'scroll', (props, ref, _edge, { inputs, parts }) => (
+  <MeasuredScrollView {...props} ref={ref} {...{ inputs, parts }} />
 ))
 
 type KuiFlatListComponent = <Item>(props: KuiFlatListProps<Item> & RefAttributes<FlatList<Item>>) => ReactNode
@@ -371,8 +395,8 @@ const KuiFlatList = host<FlatList<unknown>, KuiFlatListProps<unknown>>('Kui.Flat
 )) as KuiFlatListComponent
 
 type KuiCarouselComponent = <Item>(props: KuiCarouselProps<Item> & RefAttributes<ViewRef>) => ReactNode
-const KuiCarousel = host<ViewRef, KuiCarouselProps<unknown>>('Kui.Carousel', 'carousel', (props, ref, edge, runtime) => (
-  <Carousel {...props} {...runtime} edge={edge} hostRef={ref} />
+const KuiCarousel = host<ViewRef, KuiCarouselProps<unknown>>('Kui.Carousel', 'carousel', (props, ref, edge, { inputs, active }) => (
+  <Carousel {...props} {...{ inputs, active }} edge={edge} hostRef={ref} />
 )) as KuiCarouselComponent
 
 /** Calls the host's edge, then the app's own handler. */
