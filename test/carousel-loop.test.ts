@@ -10,7 +10,7 @@ let host: HTMLElement
 let slides: HTMLElement[]
 let widths: number[]
 let viewport: number
-let reads: ReturnType<typeof vi.fn>
+let reads: ReturnType<typeof vi.fn<() => void>>
 let resize: (() => void) | undefined
 let observed: Element[]
 let cssWrites: MockInstance<CSSStyleDeclaration['setProperty']>
@@ -152,13 +152,14 @@ describe('mixed-width flex loop', () => {
     pointer('pointermove', -40)
     reads.mockClear()
     const writes = vi.spyOn(host, 'setAttribute')
-    const styleWrites = slides.map(slide => vi.spyOn(slide.style, 'setProperty'))
+    cssWrites.mockClear()
+    const slideStyles = new Set<unknown>(slides.map(slide => slide.style))
     const initial = x()
     pointer('pointermove', -50)
     pointer('pointermove', -60)
     expect(x()).toBeCloseTo(initial - 20)
     expect(writes.mock.calls.some(([name]) => name === 'data-kui-step')).toBe(false)
-    expect(styleWrites.every(spy => spy.mock.calls.length === 0)).toBe(true)
+    expect(cssWrites.mock.contexts.some(style => slideStyles.has(style))).toBe(false)
     for (const distance of [160, 320, 480, 650, 710, 760]) {
       pointer('pointermove', -distance)
       expect(x()).toBeCloseTo(100 - distance)

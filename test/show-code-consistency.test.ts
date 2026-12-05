@@ -931,7 +931,9 @@ describe('show-code Args on every page', () => {
    * and, in each, one block per comma step, named as the runtime parses it — and every row's
    * default is the registry's. A preset the panel skipped, or a default it got wrong, fails here.
    */
-  it.each(PAGES)('%s lists every preset its printed markup uses, with registry defaults', async (page) => {
+  // Large pages open dozens of real panels. Under coverage, keep a slow case from timing out
+  // and continuing to write to jsdom after the following page's case starts.
+  it.each(PAGES)('%s lists every preset its printed markup uses, with registry defaults', { timeout: 15_000 }, async (page) => {
     const found: string[] = []
     for (const root of PARSED.get(page)!.roots) {
       const clone = root.el.cloneNode(true) as Element

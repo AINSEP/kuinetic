@@ -62,6 +62,142 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
+function visibilityFixture() {
+  let deliver!: IntersectionObserverCallback
+  const observer = { observe: vi.fn(), unobserve: vi.fn(), disconnect: vi.fn() }
+  class Observer {
+    constructor(callback: IntersectionObserverCallback) {
+      deliver = callback
+      Object.assign(this, observer)
+    }
+  }
+  const gl = createGL()
+  const canvas = document.createElement('canvas')
+  canvas.getContext = vi.fn().mockReturnValue(gl)
+  const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(false)
+  const frames = new Map<number, FrameRequestCallback>()
+  let nextFrame = 0
+  const raf = vi.fn((callback: FrameRequestCallback) => {
+    frames.set(++nextFrame, callback)
+    return nextFrame
+  })
+  const renderer = new SharedShaderRenderer({
+    createCanvas: () => canvas,
+    raf,
+    caf: (id) => { frames.delete(id!) },
+    window: { innerWidth: 1000, innerHeight: 800, IntersectionObserver: Observer } as unknown as Window,
+  })
+  setSharedShaderRenderer(renderer)
+  const add = () => {
+    const el = document.body.appendChild(loadedImage())
+    const inst = prepareShaders(el, paramsFor({ mode: 'liquid' }), createRealPrepareContext(el))
+    inst.activate()
+    return { el, inst }
+  }
+  return {
+    add, observer, frames, gl, raf, renderer,
+    move(target: Element, isIntersecting: boolean) {
+      deliver([{ target, isIntersecting } as IntersectionObserverEntry], observer as unknown as IntersectionObserver)
+    },
+    hide(value: boolean) {
+      hidden.mockReturnValue(value)
+      document.dispatchEvent(new Event('visibilitychange'))
+    },
+    frame(at: number) {
+      const [id, callback] = frames.entries().next().value!
+      frames.delete(id)
+      callback(at)
+    },
+    time() {
+      const { u_time } = renderer.programs.liquid!
+      const calls = vi.mocked(gl.uniform1f).mock.calls.filter(([location]) => location === u_time)
+      return calls.at(-1)?.[1]
+    },
+  }
+}
+
+describe('shader surface frame scheduling', () => {
+  it('queues nothing until on screen and resumes on the next frame without catching up', () => {
+    const f = visibilityFixture()
+    const { el, inst } = f.add()
+    expect(f.raf).not.toHaveBeenCalled()
+    expect(f.observer.observe).toHaveBeenCalledWith(el)
+    f.move(el, false)
+    expect(f.frames.size).toBe(0)
+    f.move(el, true)
+    f.frame(1000)
+    f.frame(1250)
+    const phase = f.time()
+    expect(phase).toBeTypeOf('number')
+
+    f.move(el, false)
+    expect(f.frames.size).toBe(0)
+    expect(el.style.opacity).toBe('')
+    f.move(el, true)
+    expect(f.frames.size).toBe(1)
+    f.frame(10000)
+    expect(f.time()).toBe(phase)
+    f.frame(10250)
+    expect(f.time()).toBeCloseTo(phase! + 0.25)
+
+    inst.destroy()
+    expect(f.frames.size).toBe(0)
+    expect(f.observer.unobserve).toHaveBeenCalledWith(el)
+    expect(f.observer.disconnect).toHaveBeenCalled()
+  })
+
+  it('shares one observation for the same element and ignores queued entries after release', () => {
+    const f = visibilityFixture()
+    const { el, inst } = f.add()
+    f.move(el, true)
+    const draw = vi.fn()
+    f.renderer.register('probe', draw, { el })
+    f.renderer.register('probe', draw, { el })
+    expect(f.observer.observe).toHaveBeenCalledTimes(1)
+    expect(f.observer.observe).toHaveBeenCalledWith(el)
+    f.frame(1000)
+    expect(draw).toHaveBeenCalledOnce()
+
+    f.move(el, false)
+    expect(f.frames.size).toBe(0)
+    f.renderer.unregister('probe')
+    expect(f.observer.unobserve).not.toHaveBeenCalled()
+    inst.destroy()
+    f.move(el, true)
+    expect(f.frames.size).toBe(0)
+  })
+
+  it('queues nothing in a hidden document and draws only visible surfaces after it returns', () => {
+    const f = visibilityFixture()
+    f.hide(true)
+    const first = f.add()
+    const second = f.add()
+    f.move(first.el, true)
+    f.move(second.el, true)
+    expect(f.raf).not.toHaveBeenCalled()
+
+    f.hide(false)
+    expect(f.frames.size).toBe(1)
+    f.frame(1000)
+    expect(f.gl.drawArrays).toHaveBeenCalledTimes(2)
+    const phase = f.time()
+    f.move(second.el, false)
+    expect(f.frames.size).toBe(1)
+    f.frame(1250)
+    expect(f.gl.drawArrays).toHaveBeenCalledTimes(3)
+    const beforeHide = f.time()
+    expect(beforeHide).toBeCloseTo(phase! + 0.25)
+
+    f.hide(true)
+    expect(f.frames.size).toBe(0)
+    f.hide(false)
+    f.frame(11000)
+    expect(f.time()).toBe(beforeHide)
+    first.inst.destroy()
+    second.inst.destroy()
+  })
+})
+
 describe('a filtered host across frames', () => {
   it('hides the host once, leaves it hidden on the next frame, and gives it back when the draw stops', () => {
     const { renderer, overrides } = createFixture()

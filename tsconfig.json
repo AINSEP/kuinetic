@@ -10,7 +10,7 @@
     "noEmit": true,
     "skipLibCheck": true,
     "verbatimModuleSyntax": true,
-    "types": ["vitest/globals"]
+    "types": ["node", "vitest/globals"]
   },
   "include": ["src", "test"],
   // React Native code has its own projects (no DOM lib): src/native/tsconfig.json, test/native/tsconfig.json.

@@ -393,6 +393,7 @@
   [data-kui-fx~='beam-border-auto']::before {
     opacity: 1;
     animation: kui-beam-rotate var(--kui-beam-border-auto-duration, 4260ms) linear infinite;
+    animation-play-state: var(--kui-beam-border-play-state, paused);
   }
   @keyframes kui-beam-rotate {
     to { --kui-border-angle: 360deg; }

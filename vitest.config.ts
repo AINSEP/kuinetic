@@ -6,9 +6,7 @@ export default defineConfig({
     globals: true,
     // Local runs share an 8-core laptop with Chrome, the dev server and agent CLIs; vitest's
     // default (cores - 1 workers) pinned the load at ~6x the core count. CI gets every core.
-    // (vitest 2 defaults minWorkers to the core count, so it has to come down with the cap.)
     maxWorkers: process.env.CI ? undefined : 3,
-    minWorkers: process.env.CI ? undefined : 1,
     include: ['test/**/*.test.{ts,tsx}', 'src/advanced/__tests__/**/*.test.ts'],
     // `test/native/**` runs under jest-expo (jest.config.cjs), not here.
     exclude: [...configDefaults.exclude, 'test/native/**'],
@@ -16,26 +14,21 @@ export default defineConfig({
       provider: 'v8',
       include: ['src/**/*.{ts,tsx,js}'],
       exclude: [
-        'src/**/*.d.ts',
-        'src/css/**',
-        // Type-only, no runtime code to cover.
-        'src/core/effect-context.ts',
-        'src/core/derived/types.ts',
-        'src/shared/fx-value.ts',
-        'src/shared/fx-params.generated.ts',
-        'src/shared/motion/descriptors.ts',
-        // `export {}` only: the leaf's placeholder barrel, no runtime code.
-        'src/shared/index.ts',
-        // Test files, not product code. They live under `src/` only so `src/advanced/`
-        // can colocate its suite, and `coverage.include`'s `src/**` sweeps them up.
-        // Grading a test file's own functions measures nothing.
-        'src/**/__tests__/**',
-        // React Native code cannot run under vitest (no RN runtime in Node). Its coverage is
-        // enforced by the native jest job instead.
-        'src/native/**',
+        'src/**/*.d.ts', // Declarations emit no runtime code.
+        'src/css/**', // Stylesheets are verified by CSS and browser checks, not JS coverage.
+        'src/core/effect-context.ts', // Type-only prepare context.
+        'src/core/derived/types.ts', // Type-only derived-value contracts.
+        'src/shared/fx-value.ts', // Type-only effect values.
+        'src/shared/fx-params.generated.ts', // Generated parameter declarations, not runtime code.
+        'src/shared/motion/descriptors.ts', // Type-only motion descriptors.
+        'src/shared/catalog/tier.ts', // Type-only catalog tier contract.
+        'src/shared/index.ts', // Empty package barrel.
+        'src/**/__tests__/**', // Colocated tests are not product code.
+        'src/native/**', // Native runtime coverage is enforced by Jest.
       ],
       reporter: ['text', 'html', 'lcov'],
       thresholds: {
+        perFile: true,
         branches: 100,
         functions: 100,
         lines: 100,

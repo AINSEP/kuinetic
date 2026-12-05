@@ -39,6 +39,7 @@ beforeEach(() => {
 
 afterEach(() => {
   for (const animator of active.splice(0).reverse()) animator.destroy()
+  vi.restoreAllMocks()
   vi.useRealTimers()
   document.body.replaceChildren()
   document.documentElement.removeAttribute('style')
