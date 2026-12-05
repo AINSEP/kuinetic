@@ -32,7 +32,7 @@ export default tseslint.config(
       'sonarjs/cognitive-complexity': ['error', 10],
       'max-depth': ['error', 3],
       'max-params': ['error', 4],
-      'max-lines-per-function': ['error', { max: 60, skipBlankLines: true, skipComments: true }],
+      'max-lines-per-function': ['error', { max: 50, skipBlankLines: true, skipComments: true }],
       '@typescript-eslint/no-non-null-assertion': 'off',
       'sonarjs/no-nested-functions': 'off',
     },
@@ -135,7 +135,7 @@ export default tseslint.config(
     rules: {
       'sonarjs/no-duplicate-string': 'off',
       // A thorough `it()`/`describe()` block reads better as one place with all its assertions
-      // together than split apart to satisfy a line count; the 60-line cap is a production-code
+      // together than split apart to satisfy a line count; the 50-line cap is a production-code
       // readability signal that doesn't transfer to test bodies the same way.
       'max-lines-per-function': 'off',
       '@typescript-eslint/no-explicit-any': 'off',
