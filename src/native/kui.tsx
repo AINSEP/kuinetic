@@ -12,7 +12,7 @@ import { KuiDelayContext, markHost, useCascade } from './cascade.js'
 import { Carousel } from './carousel/Carousel.js'
 import type { CarouselProps } from './carousel/Carousel.js'
 import { cadencePeriod, useCadence } from './cadence.js'
-import { activationOf, observedActivation, startsOnMount, useDirector } from './activation.js'
+import { observedActivation, startsOnMount, useDirector } from './activation.js'
 import type { Director, Edge } from './activation.js'
 import { prepareDeclaration } from './compile/index.js'
 import { KuiCompiledContext, KuiContext, KuiDeclarationContext, KuiPlayheadContext } from './context.js'
@@ -24,6 +24,7 @@ import { HostGestures } from './gesture/index.js'
 import { panRange, REST_PAN } from './gesture/pan.js'
 import type { PanState } from './gesture/pan.js'
 import type { KuiInputs } from './gesture/release.js'
+import { interactionContent, pointerEvents, useInputActivation, useInteractionEdges } from './interaction/index.js'
 import { svgContent } from './svg/index.js'
 import { usePathTravel } from './path/travel.js'
 import { usePlayhead, usePlayheadBinding } from './playhead/index.js'
@@ -253,6 +254,13 @@ function useHostContent(
   )
 }
 
+function useHostPlayhead(motion: KuiController | undefined, declaration: KuiDeclaration | undefined,
+  bound: ReturnType<typeof useBoundDeclaration>, timing: { autoplay: boolean; delay?: number }) {
+  const own = usePlayhead(motion ? undefined : declaration, timing.autoplay, timing.delay, motion ? undefined : bound)
+  usePlayheadBinding(motion, bound)
+  return motion ?? own
+}
+
 function host<Ref, Props extends KuiDeclarationProps>(
   name: string,
   kind: HostKind,
@@ -270,26 +278,26 @@ function host<Ref, Props extends KuiDeclarationProps>(
     const bound = useBoundDeclaration(declaration, kind, authoredStyle, { parts, inputs })
     const { period, onscreen, onVisibility, finite } = useHostCadence(declaration, bound)
     const toggle = pressableToggle(kind, bound)
-    const { spec, threshold } = useMemo(() => ({
-      spec: activationOf(declaration, toggle), threshold: declaration?.parsed.threshold,
-    }), [declaration, toggle])
+    const { spec, mask, mixed } = useInputActivation(declaration, bound, toggle)
     const mountedPresent = useRef(present).current // absent at mount: nothing plays until it enters
     const { delay, children } = useCascade(declaration, (rest as { children?: ReactNode }).children)
-    const own = usePlayhead(motion ? undefined : declaration, mountedPresent && mountPlayback(spec), delay, motion ? undefined : bound)
-    usePlayheadBinding(motion, bound)
-    const playhead = motion ?? own
+    const playhead = useHostPlayhead(motion, declaration, bound, { autoplay: mountedPresent && mountPlayback(spec), delay })
     const director = useDirector(declaration, spec, playhead, toggle)
     const gone = usePresence(present, onExited, playhead, director)
     const active = present && !gone
+    const { edge, input } = useInteractionEdges(director.edge, mask, active && !disabled)
+    const interaction = useMemo(() => ({ input, mixed }), [input, mixed])
     const { travel, pan, gestures } = useEffectLayers(bound, onLayout)
     useWarnings(travel.warnings)
     const layout = useHostLayout(ref, { style: authoredStyle, onLayout: travel.onLayout, kind }, {
-      active, spec: observedActivation(spec), threshold, edge: director.edge, playhead, onVisibility,
+      active, spec: observedActivation(spec), threshold: declaration?.parsed.threshold, edge: director.edge, playhead, onVisibility,
     })
     useCadence({ active, period, onscreen, finite, playhead, director })
-    const style = useHostStyle(bound, layout.style, playhead, { paths: travel.paths, pan })
-    const props = { ...rest, ...layout.props, ...svgContent(children, bound, parts, playhead), style } as Omit<Props, keyof KuiDeclarationProps>
-    const node = render(props, layout.ref, director.edge, { inputs, active })
+    const style = useHostStyle(bound, layout.style, playhead, { paths: travel.paths, pan, interaction })
+    const svg = svgContent(children, bound, parts, playhead)
+    const props = { ...rest, ...layout.props, ...(gestureHost && pointerEvents(rest as ViewProps, edge)),
+      ...interactionContent(svg.children, bound, { playhead, mask, input }), style } as Omit<Props, keyof KuiDeclarationProps>
+    const node = render(props, layout.ref, edge, { inputs, active })
     const content = useHostContent(gestureHost, node, layout, {
       ...gestures, active: active && !disabled, inputs, testID: (rest as ViewProps).testID,
     })
@@ -309,9 +317,10 @@ function host<Ref, Props extends KuiDeclarationProps>(
   return markHost(Component)
 }
 
-const KuiView = host<ViewRef, KuiProps>('Kui', 'view', (props, ref) => (
-  <Animated.View {...props} ref={ref} />
-))
+const KuiView = host<ViewRef, KuiProps>('Kui', 'view', (props, ref, edge) => {
+  const { onFocus, onBlur } = props as ViewProps
+  return <Animated.View {...props} ref={ref} onFocus={tap(() => edge('focus'), onFocus)} onBlur={tap(() => edge('blur'), onBlur)} />
+})
 
 const KuiText = host<TextRef, KuiTextProps>('Kui.Text', 'text', (props, ref) => (
   <Animated.Text {...props} ref={ref} />

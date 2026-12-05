@@ -143,11 +143,9 @@ describe('composition', () => {
   })
 
   it('additive steps on one channel add their values', () => {
-    const shake = at({ fx: 'shake-error 300ms' }, 20).transform as Array<{ translateX: number }>
-    const bounce = at({ fx: 'icon-bounce 300ms' }, 20).transform as Array<{ translateX: number; translateY: number }>
-    const both = at({ fx: 'shake-error 300ms, icon-bounce 300ms at:with' }, 20).transform as Array<{ translateX: number; translateY: number }>
-    expect(both[0]!.translateX).toBeCloseTo(shake[0]!.translateX + bounce[0]!.translateX)
-    expect(both[1]!.translateY).toBeCloseTo(bounce[1]!.translateY)
+    const both = at({ fx: 'shake-error 300ms linear, icon-bounce 300ms linear at:with on:load' }, 90).transform as Array<{ translateX: number; translateY: number }>
+    expect(both[0]!.translateX).toBeCloseTo(-4)
+    expect(both[1]!.translateY).toBeCloseTo(-7)
   })
 })
 

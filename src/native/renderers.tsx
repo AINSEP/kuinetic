@@ -12,6 +12,7 @@ import type { Axis } from '../shared/gesture/math.js'
 import type { Timeline } from '../shared/types.js'
 import { MOTION_PATH_DESCRIPTOR } from '../shared/path/motion-path.js'
 import { preparePan } from './gesture/pan.js'
+import { bindInteraction, interactionPreset, prepareInteraction } from './interaction/tracks.js'
 import { prepareTravel } from './path/travel.js'
 import { bindSvg, svgPresets } from './svg/draw.js'
 import type { SvgInputs } from './svg/draw.js'
@@ -38,6 +39,7 @@ const RENDERERS: Readonly<Record<RendererName, Requirements>> = {
   swipe: { hosts: ['view', 'pressable'], parts: [] },
   hold: { hosts: ['view', 'pressable'], parts: [] },
   carousel: { hosts: ['carousel'], parts: [] },
+  interaction: { hosts: ['view', 'pressable'], parts: [] },
   svg: { hosts: ['view', 'pressable'], parts: [] },
 }
 
@@ -122,6 +124,7 @@ export function prepareRenderer(effect: ResolvedEffect) {
     return { renderer: 'svg' as const, style: EMPTY_STYLE,
       channels: effect.primitive.channels.map((channel) => `svg:${channel}`), problems: [] }
   }
+  if (interactionPreset(effect.spec.name)) return prepareInteraction(effect)
   if (effect.tween) return prepareTweenRenderer(effect)
   return prepareStyleRenderer(effect)
 }
@@ -132,12 +135,30 @@ export function bindRenderer(step: CompiledStep, host: Attachment, timeline: Tim
   if (step.renderer === null) return step
   const inputOnly = step.renderer === 'swipe' || step.renderer === 'hold'
   const problem = attachmentProblem(RENDERERS[step.renderer], inputOnly ? { ...host, styleFunction: false } : host)
-  const problems = problem ? [problem] : []
-  if (!problem && step.renderer === 'svg') return bindSvgRenderer(step, host, timeline, diagnostics)
-  const style = problem ? step.style : bindStyle(step.style, host, timeline, problems)
+  if (problem) {
+    diagnostics.push(`"${step.effect}": ${problem}`)
+    return withoutRenderer(step, 'unsupported')
+  }
+  if (step.renderer === 'svg') return bindSvgRenderer(step, host, timeline, diagnostics)
+  if (step.renderer === 'interaction') return bindInteractionRenderer(step, host, timeline, diagnostics)
+  const problems: string[] = []
+  const style = bindStyle(step.style, host, timeline, problems)
   if (problems.length === 0) return { ...step, style, target: { kind: 'host' } }
   diagnostics.push(...problems.map((message) => `"${step.effect}": ${message}`))
   return withoutRenderer(step, 'unsupported')
+}
+
+function bindInteractionRenderer(step: CompiledStep, host: Attachment, timeline: Timeline, diagnostics: string[]): CompiledStep {
+  if (timeline !== 'time') {
+    diagnostics.push(`"${step.effect}": timeline:${timeline} has no native driver`)
+    return withoutRenderer(step, 'unsupported')
+  }
+  const problems: string[] = []
+  const style = bindInteraction(step.style, host.style, problems)
+  diagnostics.push(...problems.map((message) => `"${step.effect}": ${message}`))
+  const { decoration, shadow } = style.interaction!
+  return style.channels.length || decoration || shadow ? { ...step, style, target: { kind: 'host' } }
+    : withoutRenderer(step, 'unsupported')
 }
 
 function bindSvgRenderer(step: CompiledStep, host: Attachment, timeline: Timeline, diagnostics: string[]): CompiledStep {

@@ -38,7 +38,7 @@ describe('worklet directives', () => {
   it('every function the UI thread can reach through the sampler, styleAt and shared timing is a worklet', () => {
     const all = reachable([sampleDeclaration, sampleStep, normalizedProgress, styleAt, sampleElapsed, playbackSpanMs] as Worklet[])
     expect([...all.keys()]).toEqual(expect.arrayContaining([
-      'applyCurve', 'applyStep', 'authoredTransforms', 'fold', 'groupSample', 'normalizedProgress',
+      'applyCurve', 'applyPaint', 'pressProgress', 'shadowAt', 'applyStep', 'authoredTransforms', 'fold', 'groupSample', 'normalizedProgress',
       'nextPath', 'paintOf', 'pathTransform', 'pivotOffset', 'playbackSpanMs', 'reducedAt', 'sampleArcLength',
       'sampleDeclaration', 'sampleElapsed', 'samplePathTravel', 'sampleStep', 'styleAt', 'styleEntry', 'transformOf',
       'tweenValue', 'valueAt',
