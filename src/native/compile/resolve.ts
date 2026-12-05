@@ -146,15 +146,18 @@ function effectEase(spec: EffectSpec, params: Record<string, string>, legs: numb
 }
 
 function effectTiming(spec: EffectSpec, params: Record<string, string>, found: Found, schema: ParameterSchema) {
-  const authoredTime = (key: 'duration' | 'delay') =>
-    cascadeTime([spec.params[key], found.preset?.params?.[key], schema[key]?.default])
+  const authoredTime = (key: 'duration' | 'delay') => {
+    if (key === 'duration' && found.primitive.id === 'scene') return `${params.duration}ms`
+    return cascadeTime([spec.params[key], found.preset?.params?.[key], schema[key]?.default])
+  }
   const legs = morphPresets.has(spec.name) ? svgLoopLegs(found.primitive.id, params) : 0
   const duration = timeMs(spec.duration ?? authoredTime('duration') ?? '') ?? 0
   const durationMs = duration * Math.max(legs, 1)
   return {
     spec: legs > 1 ? { ...spec, duration: `${durationMs}ms` } : spec,
     cascadeDuration: authoredTime('duration'), cascadeDelay: authoredTime('delay'),
-    durationMs, ease: effectEase(spec, params, legs), legs,
+    durationMs, ease: found.primitive.id === 'scene' || found.primitive.id === 'camera-scene'
+      ? spec.easing ?? 'linear' : effectEase(spec, params, legs), legs,
   }
 }
 

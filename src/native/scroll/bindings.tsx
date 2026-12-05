@@ -15,8 +15,9 @@ import type { StepSample } from '../playhead/sample.js'
 import { pinFrame, pinLengths, REST_PIN } from './pin.js'
 import type { PinFrame, PinTrack } from './pin.js'
 import type { ScrubTrack } from './scrub.js'
+import { sceneUsesScroll } from '../scene-track.js'
 import { sectionProgress, timelineProgress } from './timeline.js'
-import type { ScrollMetrics, ViewBounds } from './timeline.js'
+import type { ScrollMetrics, ScrollTimeline, ViewBounds } from './timeline.js'
 import type { ScrollRef } from './ScrollView.js'
 
 type ScrollProps = ComponentProps<typeof ScrollView>
@@ -145,14 +146,26 @@ function useScrollOutput({ steps, progress, pin }: { steps?: number; progress: S
   )
 }
 
+const SCENE_VIEW: ScrollTimeline = { kind: 'view', axis: 'y', root: false, range: [{ percent: 0 }, { percent: 100 }] }
+
+function sceneScrollTrack(steps: CompiledDeclaration['steps']) {
+  return steps.find(({ style }) => sceneUsesScroll(style.scene))?.style.scene
+}
+
+function sourceWarning(required: boolean, source: ScrollSource | null) {
+  if (required && !source) return ['scroll effects require a Kui.ScrollView or Kui.FlatList ancestor']
+}
+
 function bindingFor(compiled: CompiledDeclaration | undefined, nearest: ScrollSource | null) {
-  const { scroll: timeline, steps } = compiled ?? { steps: [] }
+  const { scroll: explicit, steps } = compiled ?? { steps: [] }
+  const scene = sceneScrollTrack(steps)
+  const timeline = explicit ?? (scene && SCENE_VIEW)
   const track = steps.find((step) => step.renderer === 'scroll-progress')?.style.scrollProgress
   const root = timeline ? timeline.root : track?.page
   const source = root ? rootSource(nearest) : nearest
-  const active = [timeline, track].some(Boolean)
-  const warning = active && !source ? ['scroll effects require a Kui.ScrollView or Kui.FlatList ancestor'] : undefined
-  return { timeline, track, source, warning }
+  const required = [explicit, track, scene?.kind === 'scene'].some(Boolean)
+  const warning = sourceWarning(required, source)
+  return { timeline, explicit, track, source, warning }
 }
 
 function bindingAxes({ timeline, track, source }: ReturnType<typeof bindingFor>) {
@@ -225,7 +238,7 @@ export function useScrollBinding(compiled: CompiledDeclaration | undefined, onPr
   const nearest = useContext(ScrollSourceContext)
   const { reducedMotion } = useDevice()
   const binding = bindingFor(compiled, nearest)
-  const { timeline, track, source } = binding
+  const { explicit: timeline, track, source } = binding
   const scrub = compiled?.steps.find((step) => step.style.scrub)?.style.scrub
   const pinOptions = compiled?.steps.find((step) => step.style.pin)?.style.pin
   const geometry = pinBinding(pinOptions, nearest, reducedMotion, scrub)
@@ -237,7 +250,7 @@ export function useScrollBinding(compiled: CompiledDeclaration | undefined, onPr
   const samples = useDerivedValue(() => plan && hasSource ? sampleDeclaration(plan, progress.value) : [])
   useScrollOutput({ steps: track?.steps, progress, pin: pin?.frame }, onProgress, reducedMotion)
   return {
-    target, samples: timeline ? samples : undefined, reducedMotion, managed: geometry.viewport !== undefined,
+    target, progress, samples: timeline ? samples : undefined, reducedMotion, managed: geometry.viewport !== undefined,
     pin, scrub: scrub && { track: scrub, frame, enabled: Boolean(geometry.range) },
     warning: geometry.warning ?? binding.warning,
   }

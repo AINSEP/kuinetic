@@ -1,3 +1,4 @@
+import { compareDepth } from '../projection.js'
 import type { ViewStyle } from 'react-native'
 import { nearestPlace, snapPosition } from '../../shared/carousel/place.js'
 import { stackFace, stackPlace, stackPose } from '../../shared/carousel/stack.js'
@@ -117,8 +118,7 @@ export function depthCards(frame: DepthFrame) {
     return { key, style, eligible: (track.transition === 'ring' || at === step) && style.opacity > 0 }
   })
   // Rank native siblings without moving their React nodes. Equal depths follow the key across reorders.
-  const ordered = cards.slice().sort((a, b) =>
-    a.style.zIndex - b.style.zIndex || Number(a.key > b.key) - Number(a.key < b.key))
+  const ordered = cards.slice().sort((a, b) => compareDepth(a.style.zIndex, b.style.zIndex, a.key, b.key))
   ordered.forEach((card, rank) => { card.style.zIndex = rank + 1 })
   return cards
 }

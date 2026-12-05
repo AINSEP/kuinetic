@@ -32,6 +32,7 @@ import { numbersProblem, prepareNumbers } from './text/numbers.js'
 import { prepareSplit, splitProblem } from './text/split.js'
 import { navigationProblem } from './scroll/navigation.js'
 import { prepareScrollRenderer } from './scroll/renderer.js'
+import { prepareScene, sceneTimelineProblem } from './scene-track.js'
 import { prepareSimulation } from './simulation.js'
 import { bindSvg, svgPresets } from './svg/draw.js'
 import type { SvgInputs } from './svg/draw.js'
@@ -71,6 +72,7 @@ const RENDERERS: Readonly<Record<RendererName, Requirements>> = {
   'scroll-progress': { hosts: ['view', 'text', 'pressable', 'scroll', 'carousel'], parts: [] },
   flip: { hosts: ['view'], parts: [] },
   form: { hosts: ['view', 'pressable'], parts: [] },
+  scene: { hosts: ['view'], parts: [] },
   touch: { hosts: ['view', 'pressable'], parts: [] },
   interaction: { hosts: ['view', 'pressable'], parts: [] },
   svg: { hosts: ['view', 'pressable'], parts: [] },
@@ -105,7 +107,6 @@ function controlledTimelineProblem(renderer: RendererName, style: StyleTrack, ti
 }
 
 function timelineProblem(renderer: RendererName, style: StyleTrack, timeline: Timeline): string | undefined {
-  if (renderer === 'touch') return timeline === 'time' || timeline === 'pointer' ? undefined : `timeline:${timeline} has no native touch driver`
   const controlled = controlledTimelineProblem(renderer, style, timeline)
   if (controlled) return controlled
   const scroll = SCROLL_TIMELINES.has(timeline)
@@ -253,7 +254,7 @@ function prepareArtworkRenderer(effect: ResolvedEffect) {
 export function prepareRenderer(effect: ResolvedEffect) {
   const browserOnly = browserOnlyValues(effect)
   if (browserOnly.length > 0) return refuse(browserOnly)
-  return prepareSourceRenderer(effect) ?? prepareContentRenderer(effect) ?? prepareLayoutRenderer(effect)
+  return prepareScene(effect) ?? prepareSourceRenderer(effect) ?? prepareContentRenderer(effect) ?? prepareLayoutRenderer(effect)
     ?? prepareGestureRenderer(effect) ?? prepareArtworkRenderer(effect) ?? prepareTrackRenderer(effect)
 }
 
@@ -314,12 +315,18 @@ export function bindRenderer(prepared: CompiledStep, host: Attachment, timeline:
   return withoutRenderer(step, 'unsupported')
 }
 
+function declaredTimelineProblem(renderer: RendererName, style: StyleTrack, timeline: Timeline) {
+  if (renderer === 'scene') return sceneTimelineProblem(timeline)
+  if (renderer === 'touch') return timeline === 'time' || timeline === 'pointer' ? undefined : `timeline:${timeline} has no native touch driver`
+  return timelineProblem(renderer, style, timeline)
+}
+
 function rendererProblems(step: CompiledStep, renderer: RendererName, host: Attachment, timeline: Timeline) {
   const inputOnly = INPUT_RENDERERS.has(renderer)
   const requirements = isSubmit(step) ? { hosts: ['pressable'] as const, parts: [] } : requirementsOf(renderer, step.effect)
   const problem = attachmentProblem(requirements, inputOnly ? { ...host, styleFunction: false } : host)
   const problems = problem ? [problem] : []
-  const driver = timelineProblem(renderer, step.style, timeline)
+  const driver = declaredTimelineProblem(renderer, step.style, timeline)
   if (driver) problems.push(driver)
   return { problem, problems }
 }

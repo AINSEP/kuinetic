@@ -178,15 +178,15 @@ export function touchPointer(tracking: Tracking, point: Point | undefined) {
   })
 }
 
-function observeTouch(enabled: boolean, live: boolean, { tracks, group }: { tracks: TouchTrack[]; group?: Group }) {
-  return enabled && tracks.length > 0 && (live || Boolean(group))
+function observeTouch(enabled: boolean, live: boolean, cameraTilt: boolean, { tracks, group }: { tracks: TouchTrack[]; group?: Group }) {
+  return enabled && (tracks.length > 0 || cameraTilt) && (live || Boolean(group))
 }
 
-function hasTouchListener(observing: boolean, tracks: TouchTrack[]) {
-  return observing && tracks.some(({ kind }) => kind !== 'proximity-glow')
+function hasTouchListener(observing: boolean, tracks: TouchTrack[], cameraTilt: boolean) {
+  return observing && (cameraTilt || tracks.some(({ kind }) => kind !== 'proximity-glow'))
 }
 
-export function useTouch(bound: CompiledDeclaration | undefined, active: boolean, parts: KuiParts | undefined) {
+export function useTouch(bound: CompiledDeclaration | undefined, active: boolean, parts: KuiParts | undefined, cameraTilt: boolean) {
   const device = useDevice()
   const { focused } = useContext(KuiContext)
   const { tracks, group, spacing } = useMemo(() => {
@@ -203,8 +203,8 @@ export function useTouch(bound: CompiledDeclaration | undefined, active: boolean
   const tracking = useMemo(() => ({ bounds, point, finger, trail, show, spacing }), [bounds, point, finger, trail, spacing])
   const enabled = active && focused && device.active
   const live = enabled && !device.reducedMotion
-  const observing = observeTouch(enabled, live, { tracks, group })
-  const listener = hasTouchListener(observing, tracks) ? tracking : undefined
+  const observing = observeTouch(enabled, live, cameraTilt, { tracks, group })
+  const listener = hasTouchListener(observing, tracks, cameraTilt) ? tracking : undefined
   const read = useCallback((rect: LayoutRectangle) => { bounds.value = toRect(rect) }, [bounds])
   useLayoutEffect(() => {
     if (!listener) return

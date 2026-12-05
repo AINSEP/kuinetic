@@ -77,10 +77,11 @@ at its top and the owner amendments at its bottom win over the plan body.
 | B34 | Feedback style tracks, loading indicators, bounded bursts, copy confirmation and refresh | (pending) | GitHub CI pending |
 | B47 | Bounded SVG particle and fluid simulation and Simulation example | (pending) | GitHub CI pending |
 | B39 | Measured touch geometry, group and proximity effects, clipped cursor overlays and Interaction grid | (pending) | GitHub CI pending |
+| B46 | Keyed scene windows and projected time, scroll, touch and audio camera layers | (pending) | GitHub CI pending |
 
 ## Next
 
-- B14 (plan commit 22) adds the inside ring and spatial variants.
+- B47 (plan commit 54) covers bounded SVG particle and fluid simulation and is already integrated. B48 follows renderer integration.
 - Next independent review: after B09 (covering plan rows 10–17).
 - Cascade notes (commit 10): group = direct Kui/Kui.Text/Kui.Pressable children with a
   declaration and no `motion`, ranked in render order (src/native/cascade.tsx); nested groups
@@ -107,6 +108,9 @@ at its top and the owner amendments at its bottom win over the plan body.
   4.8.0, which needs Worklets 0.14 (ERESOLVE). Confirm the RNGH pin against a real build.
 
 ## Device verification pending
+
+- B46: On iOS and Android, verify projected paint and sibling hit order, touch response,
+  audio-to-camera latency and frame headroom in Scenes.
 
 - B39: On iOS and Android, check mouse and stylus delivery, difference blending and its solid-dot
   fallback, hit pass-through during a press or scroll, and sampling latency while dragging.

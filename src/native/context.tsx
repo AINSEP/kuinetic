@@ -1,4 +1,4 @@
-import { createContext } from 'react'
+import { createContext, useContext, useEffect, useRef } from 'react'
 import type { KuiController } from './playhead/index.js'
 import type { ParsedValue } from '../shared/types.js'
 import type { CompiledDeclaration, prepareDeclaration } from './compile/index.js'
@@ -39,3 +39,17 @@ export interface KuiDeclaration {
 
 /** The playhead driving this host (its own, or the `motion` controller it was given), for the style layers. */
 export const KuiPlayheadContext = createContext<KuiController | undefined>(undefined)
+
+/** Report each development diagnostic once per mount. */
+export function useWarnings(messages: readonly string[] | undefined): void {
+  const { reporter } = useContext(KuiContext)
+  const reported = useRef(new Set<string>())
+  useEffect(() => {
+    if (!__DEV__ || !messages) return
+    for (const message of messages) {
+      if (reported.current.has(message)) continue
+      reported.current.add(message)
+      reporter.warn(message)
+    }
+  }, [messages, reporter])
+}
