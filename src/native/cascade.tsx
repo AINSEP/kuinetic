@@ -24,6 +24,8 @@ export interface Cascade {
 }
 
 /** The start delay (ms) a Kui host owes its parent group; `undefined` outside any group. */
+export type DecorateChild = (item: ReactNode, paint: ReactNode) => ReactElement | undefined
+
 export const KuiDelayContext = createContext<number | undefined>(undefined)
 
 /** What a group needs from the declaration: the five hoisted keys. */
@@ -32,7 +34,7 @@ const keysOf = ({ cascade, spread, order, cols, along }: ParsedValue): StaggerGr
 
 /**
  * The group a declaration makes, or `undefined` when it hoists no group key. Messages (grammar
- * problems from shared, a time native cannot read, `cols:auto`) go to `warn`.
+ * problems from shared or a time native cannot read) go to `warn`.
  */
 export function resolveCascade(parsed: ParsedValue | undefined, warn: (message: string) => void): Cascade | undefined {
   const warnings: string[] = []
@@ -48,21 +50,21 @@ export function resolveCascade(parsed: ParsedValue | undefined, warn: (message: 
   const spread = read('spread', config.spread)
   if (cascade !== undefined) out.cascade = cascade
   if (spread !== undefined) out.spread = spread
-  if (config.cols === 'auto') {
-    warnings.push('"cols:auto" needs measured columns, which native does not do yet: ranking over child order (give a column count)')
-    delete out.config.cols
-  }
   warnings.forEach(warn)
   return out
 }
 
 /** Each of `count` children's start offset in ms, through shared's ranks and offsets. */
-export function cascadeDelays(cascade: Cascade, count: number, warn: (message: string) => void): number[] {
+export function cascadeDelays(
+  cascade: Cascade, count: number, warn: (message: string) => void, measured?: number | null,
+): number[] {
   const { config } = cascade
   const warnings: string[] = []
-  const layout = typeof config.cols === 'number' ? { cols: config.cols, along: config.along } : undefined
+  const cols = config.cols === 'auto' ? measured : config.cols
+  const layout = cols == null ? undefined : { cols, along: config.along }
+  if (config.cols === 'auto' && measured === null) warnings.push('"cols:auto" could not infer columns: ranking over child order (give a column count)')
   const ranks = staggerRanks(count, config.from, warnings, layout)
-  if (config.along && !layout) warnings.push(`"along:${config.along}" needs a column count (cols:n): ranking over child order`)
+  if (config.along && !layout && (config.cols !== 'auto' || measured === null)) warnings.push(`"along:${config.along}" needs a column count (cols:n): ranking over child order`)
   warnings.forEach(warn)
   return staggerOffsetsMs(ranks, { cascade: cascade.cascade, spread: cascade.spread })
 }
@@ -78,7 +80,7 @@ export function markHost<C extends object>(component: C): C {
 type HostProps = { fx?: unknown; 'data-kui'?: unknown; motion?: unknown }
 
 /** A Kui host with its own declaration (a `motion` controller plays itself, so it is not ranked). */
-const animated = (node: ReactNode): node is ReactElement<HostProps> =>
+export const isCascadeChild = (node: ReactNode): node is ReactElement<HostProps> =>
   isValidElement<HostProps>(node) && typeof node.type === 'object' && HOST in node.type &&
   (node.props.fx !== undefined || node.props['data-kui'] !== undefined) && node.props.motion === undefined
 
@@ -89,8 +91,8 @@ const animated = (node: ReactNode): node is ReactElement<HostProps> =>
  * own they come back untouched. Rank order is the order of `children`.
  */
 export function useCascade(
-  declaration: KuiDeclaration | undefined, nodes: ReactNode,
-): { delay: number | undefined; children: ReactNode } {
+  declaration: KuiDeclaration | undefined, nodes: ReactNode, measured: number | null | undefined,
+): { delay: number | undefined; children: ReactNode; autoColumns: boolean; decorate: DecorateChild } {
   const parsed = declaration?.parsed
   const delay = useContext(KuiDelayContext)
   const base = delay ?? 0
@@ -101,11 +103,12 @@ export function useCascade(
     return { value: resolveCascade(parsed, (message) => messages.push(message)), messages }
   }, [parsed])
   const items = cascade.value ? Children.toArray(nodes) : []
-  const count = items.filter(animated).length
+  const keys = items.filter(isCascadeChild).map((item) => item.key)
+  const count = keys.length
   const delays = useMemo(() => {
     const messages: string[] = []
-    return { values: cascade.value ? cascadeDelays(cascade.value, count, (m) => messages.push(m)) : [], messages }
-  }, [cascade, count])
+    return { values: cascade.value ? cascadeDelays(cascade.value, count, (m) => messages.push(m), measured) : [], messages }
+  }, [cascade, count, measured])
   useEffect(() => {
     if (!__DEV__) return
     for (const message of [...cascade.messages, ...delays.messages]) {
@@ -114,10 +117,13 @@ export function useCascade(
       reporter.warn(message)
     }
   }, [cascade, delays, reporter])
-  if (!cascade.value) return { delay, children: nodes }
-  let rank = 0
-  const wrapped = items.map((item) => animated(item)
-    ? <KuiDelayContext.Provider key={item.key} value={base + delays.values[rank++]!}>{item}</KuiDelayContext.Provider>
-    : item)
-  return { delay, children: wrapped }
+  const offsets = new Map(keys.map((key, rank) => [key, base + delays.values[rank]!]))
+  const decorate: DecorateChild = (item, paint) => {
+    const offset = isCascadeChild(item) ? offsets.get(item.key) : undefined
+    return offset === undefined ? undefined : (
+      <KuiDelayContext.Provider key={(item as ReactElement).key} value={offset}>{paint}</KuiDelayContext.Provider>
+    )
+  }
+  const autoColumns = cascade.value?.config.cols === 'auto'
+  return { delay, children: cascade.value && !autoColumns ? items.map((item) => decorate(item, item) ?? item) : nodes, autoColumns, decorate }
 }

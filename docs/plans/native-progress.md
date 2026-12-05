@@ -55,6 +55,7 @@ at its top and the owner amendments at its bottom win over the plan body.
 | B15 | Single-surface flips, accessible flip card, fold and book turn | (pending) | GitHub CI pending |
 | B17 | Text splitting, measured line reveals and Text example | (pending) | GitHub CI pending |
 | B20 | Scroll and view timelines, progress indicators and Scroll example | (pending) | GitHub CI pending |
+| B25 | Keyed FLIP, measured cascade columns and Layout example | (pending) | GitHub CI pending |
 
 ## Next
 
@@ -92,6 +93,8 @@ at its top and the owner amendments at its bottom win over the plan body.
   clipping and line metrics, Dynamic Type changes, and a single complete VoiceOver/TalkBack label.
 - B20: On iOS and Android, verify native insets, horizontal RTL offsets, scroll and layout event
   order, overscroll, nested scroll sources and UI-thread response in the Scroll example.
+- B25: On iOS and Android, verify Fabric measurement order, interruption continuity, keyed
+  mount/unmount and stagger timing after responsive grid changes.
 
 - Review 1: On iOS and Android, scroll with a Reanimated handler and confirm the app's scroll
   and drag callbacks fire alongside visibility updates. Scroll a horizontal list below the fold

@@ -8,7 +8,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler'
 import GestureHandlerRootViewContext from 'react-native-gesture-handler/src/GestureHandlerRootViewContext'
 import { normalizeFx } from '../shared/fx.js'
 import type { Fx } from '../shared/fx.js'
-import { KuiDelayContext, markHost, useCascade } from './cascade.js'
+import { KuiDelayContext, markHost } from './cascade.js'
 import { Carousel } from './carousel/Carousel.js'
 import type { CarouselProps } from './carousel/Carousel.js'
 import { cadencePeriod, useCadence } from './cadence.js'
@@ -24,6 +24,7 @@ import { HostGestures } from './gesture/index.js'
 import { panRange, REST_PAN } from './gesture/pan.js'
 import type { PanState } from './gesture/pan.js'
 import type { KuiInputs } from './gesture/release.js'
+import { useLayoutCascade } from './layout/index.js'
 import { usePathTravel } from './path/travel.js'
 import { usePlayhead, usePlayheadBinding } from './playhead/index.js'
 import type { Attachment, HostKind, KuiParts } from './renderers.js'
@@ -308,9 +309,10 @@ function host<Ref, Props extends KuiDeclarationProps>(
       spec: activationOf(declaration, toggle, hasFlip ? 'manual' : undefined), threshold: declaration?.parsed.threshold,
     }), [declaration, toggle, hasFlip])
     const mountedPresent = useRef(present).current // absent at mount: nothing plays until it enters
-    const { delay, children } = useCascade(declaration, contentText)
+    const cascade = useLayoutCascade(declaration, contentText)
+    const immediate = mountPlayback(spec)
     const local = motion ? {} : { declaration, bound }
-    const own = usePlayhead(local.declaration, mountedPresent && mountPlayback(spec), delay, local.bound)
+    const own = usePlayhead(local.declaration, mountedPresent && immediate, cascade.delay, local.bound)
     usePlayheadBinding(motion, bound)
     const playhead = motion ?? own
     const director = useDirector(declaration, spec, playhead, toggle)
@@ -324,6 +326,7 @@ function host<Ref, Props extends KuiDeclarationProps>(
       active, spec: observedActivation(spec), threshold, edge: director.edge, playhead, onVisibility,
     })
     useCadence({ active, period, onscreen, finite, playhead, director })
+    const { children } = cascade.render(bound, playhead, motion !== undefined, immediate)
     const card = flipCardChildren(flip, { parts, playhead, director, active, children: text.text ?? children })
     const paint = scrollPaint(bound, scroll, playhead, card.children)
     const style = useHostStyle(bound, layout.style, { ...playhead, samples: paint.samples }, { paths: travel.paths, pan })

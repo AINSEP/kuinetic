@@ -10,6 +10,7 @@ import type { CompiledStep, RendererName, StyleTrack } from './compile/types.js'
 import { DRAGGABLE_DESCRIPTOR, PRESSABLE_DESCRIPTOR, SWIPEABLE_DESCRIPTOR } from '../shared/gesture/descriptors.js'
 import type { Axis } from '../shared/gesture/math.js'
 import type { Timeline } from '../shared/types.js'
+import { FLIP_CONTAINER_DESCRIPTOR, flipVariantPlan } from '../shared/layout/flip.js'
 import { MOTION_PATH_DESCRIPTOR } from '../shared/path/motion-path.js'
 import { preparePan } from './gesture/pan.js'
 import { prepareTravel } from './path/travel.js'
@@ -44,6 +45,7 @@ const RENDERERS: Readonly<Record<RendererName, Requirements>> = {
   split: { hosts: ['text'], parts: [] },
   'scroll-ring': { hosts: ['view'], parts: [] },
   'scroll-progress': { hosts: ['view', 'text', 'pressable', 'scroll', 'carousel'], parts: [] },
+  flip: { hosts: ['view'], parts: [] },
 }
 
 const EMPTY_STYLE: StyleTrack = { channels: [] }
@@ -51,6 +53,7 @@ const INPUT_RENDERERS = new Set<RendererName>(['swipe', 'hold', 'scroll-progress
 
 function hasTimelineDriver(renderer: RendererName, timeline: Timeline): boolean {
   const scroll = timeline === 'scroll' || timeline === 'view'
+  if (renderer === 'flip') return timeline === 'time'
   if (renderer === 'scroll-ring') return scroll
   return !scroll || renderer === 'style' || renderer === 'scroll-progress'
 }
@@ -101,6 +104,15 @@ function prepareGestureRenderer(effect: ResolvedEffect) {
   }
 }
 
+function prepareFlipRenderer(effect: ResolvedEffect) {
+  const { attribute, nested, leave } = effect.params
+  const variant = flipVariantPlan(nested === 'true', leave === 'fade')
+  if (attribute) return refuse([`"${effect.spec.name}": parameter "attribute" watches the DOM; update keyed children on native`])
+  if (nested === 'true') return refuse([`"${effect.spec.name}": ${variant.warning ?? 'native FLIP measures direct children'}`])
+  return { renderer: 'flip' as const, style: EMPTY_STYLE,
+    channels: [...effect.primitive.channels, ...(variant.channels ?? [])], problems: [] }
+}
+
 function prepareStyleRenderer(effect: ResolvedEffect) {
   if (!effect.keyframed && effect.primitive.id !== 'rotate-static') {
     return refuse([`"${effect.spec.name}": unsupported on native (no renderer)`])
@@ -131,6 +143,7 @@ export function prepareRenderer(effect: ResolvedEffect) {
     return { renderer: 'carousel' as const, style: { channels: [], carousel },
       channels: [...effect.primitive.channels], problems: warnings }
   }
+  if (effect.primitive.id === FLIP_CONTAINER_DESCRIPTOR.id && effect.spec.name !== 'expand-to-modal') return prepareFlipRenderer(effect)
   const gesture = prepareGestureRenderer(effect)
   if (gesture) return gesture
   if (effect.tween) return prepareTweenRenderer(effect)
