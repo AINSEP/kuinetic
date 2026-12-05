@@ -65,6 +65,7 @@ at its top and the owner amendments at its bottom win over the plan body.
 | B19 | Measured text paint and SVG typography in the Text example | (pending) | GitHub CI pending |
 | B22 | Locale-aware counters, rolling digit columns, formatted tokens and Numbers example | (pending) | GitHub CI pending |
 | B23 | Scroll pinning, stacking cards, horizontal strips and Scroll presets | (pending) | GitHub CI pending |
+| B26 | Measured accordion, anchored expansion and tab-indicator Layout presets | (pending) | GitHub CI pending |
 
 ## Next
 
@@ -114,6 +115,9 @@ at its top and the owner amendments at its bottom win over the plan body.
 
 - B20: On iOS and Android, verify native insets, horizontal RTL offsets, scroll and layout event
   order, overscroll, nested scroll sources and UI-thread response in the Scroll example.
+- B26: On iOS and Android, verify nested accordion content and font scaling, measured anchor
+  alignment across resizes, and focus when opening and closing the expansion overlay.
+
 - B25: On iOS and Android, verify Fabric measurement order, interruption continuity, keyed
   mount/unmount and stagger timing after responsive grid changes.
 - B27: On iOS and Android, verify keyboard focus and blur with an empty and a filled TextInput,

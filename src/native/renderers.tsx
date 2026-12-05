@@ -11,6 +11,8 @@ import { DRAGGABLE_DESCRIPTOR, PRESSABLE_DESCRIPTOR, SWIPEABLE_DESCRIPTOR } from
 import type { Axis } from '../shared/gesture/math.js'
 import type { Timeline } from '../shared/types.js'
 import { FLIP_CONTAINER_DESCRIPTOR, flipVariantPlan } from '../shared/layout/flip.js'
+import { FLIP_INDICATOR_DESCRIPTOR } from '../shared/layout/indicator.js'
+import { AUTO_HEIGHT_DESCRIPTOR, sizeAxisFor } from '../shared/layout/size.js'
 import { MOTION_PATH_DESCRIPTOR } from '../shared/path/motion-path.js'
 import { AUDIO_SOURCE_DESCRIPTOR } from '../shared/simulation/audio.js'
 import { formParts, prepareField } from './forms/index.js'
@@ -62,12 +64,15 @@ const RENDERERS: Readonly<Record<RendererName, Requirements>> = {
   'text-playback': { hosts: ['text'], parts: [] },
   'text-paint': { hosts: ['text'], parts: [] },
   numbers: { hosts: ['text'], parts: [] },
+  accordion: { hosts: ['view'], parts: ['content'] },
+  expand: { hosts: ['view'], parts: ['anchor', 'destination'] },
+  indicator: { hosts: ['view'], parts: ['indicator'] },
 }
 
 const EMPTY_STYLE: StyleTrack = { channels: [] }
 const INPUT_RENDERERS = new Set<RendererName>(['swipe', 'hold', 'scroll-progress', 'audio'])
 
-const TIME_RENDERERS = new Set<RendererName>(['flip', 'form', 'split', 'svg', 'audio', 'text-paint', 'numbers'])
+const TIME_RENDERERS = new Set<RendererName>(['flip', 'form', 'split', 'svg', 'audio', 'text-paint', 'numbers', 'accordion', 'expand', 'indicator'])
 const SCROLL_RENDERERS = new Set<RendererName>(['style', 'scroll-progress', 'scroll-ring', 'scroll-pin'])
 const SCROLL_TIMELINES = new Set<Timeline>(['scroll', 'view'])
 
@@ -137,6 +142,30 @@ function prepareFlipRenderer(effect: ResolvedEffect) {
     channels: [...effect.primitive.channels, ...(variant.channels ?? [])], problems: [] }
 }
 
+function prepareExpansion(effect: ResolvedEffect) {
+  const { attribute, nested, leave } = effect.params
+  if (attribute || nested === 'true' || leave === 'fade') {
+    return refuse(['"expand-to-modal": native expansion uses controlled open and sibling anchor and destination parts'])
+  }
+  return { renderer: 'expand' as const, style: EMPTY_STYLE, channels: [...effect.primitive.channels], problems: [] }
+}
+
+function prepareLayoutRenderer(effect: ResolvedEffect) {
+  const { spec, primitive, params } = effect
+  const layout = (renderer: RendererName, channels = [...primitive.channels]) =>
+    ({ renderer, style: EMPTY_STYLE, channels, problems: [] })
+  switch (primitive.id) {
+    case FLIP_CONTAINER_DESCRIPTOR.id:
+      return spec.name === 'expand-to-modal' ? prepareExpansion(effect) : prepareFlipRenderer(effect)
+    case AUTO_HEIGHT_DESCRIPTOR.id:
+      if (spec.params.attribute) return refuse([`"${spec.name}": use inputs.open instead of attribute:`])
+      return layout('accordion', [...primitive.channels, sizeAxisFor(params.axis === 'width')])
+    case FLIP_INDICATOR_DESCRIPTOR.id:
+      if (params.follow || spec.params.attribute) return refuse([`"${spec.name}": use inputs.activeKey instead of follow: or attribute:`])
+      return layout('indicator')
+  }
+}
+
 function prepareStyleRenderer(effect: ResolvedEffect) {
   if (!effect.keyframed && effect.primitive.id !== 'rotate-static') {
     return refuse([`"${effect.spec.name}": unsupported on native (no renderer)`])
@@ -167,7 +196,6 @@ function prepareContentRenderer(effect: ResolvedEffect) {
     return { renderer: 'carousel' as const, style: { channels: [], carousel },
       channels: [...effect.primitive.channels], problems: warnings }
   }
-  if (effect.primitive.id === FLIP_CONTAINER_DESCRIPTOR.id && effect.spec.name !== 'expand-to-modal') return prepareFlipRenderer(effect)
 }
 
 /** Route shared presets and tracks to a native renderer. */
@@ -180,7 +208,7 @@ export function prepareRenderer(effect: ResolvedEffect) {
   const scroll = prepareScrollRenderer(effect)
   if (scroll) return scroll
   if (effect.primitive.id === MOTION_PATH_DESCRIPTOR.id) return preparePathRenderer(effect)
-  const renderer = prepareContentRenderer(effect) ?? prepareGestureRenderer(effect)
+  const renderer = prepareContentRenderer(effect) ?? prepareLayoutRenderer(effect) ?? prepareGestureRenderer(effect)
   if (renderer) return renderer
   if (svgPresets.has(effect.spec.name)) {
     return { renderer: 'svg' as const, style: EMPTY_STYLE,

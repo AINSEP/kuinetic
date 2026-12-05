@@ -25,9 +25,10 @@ import type { Fx } from './fx.js'
 import { HostGestures } from './gesture/index.js'
 import { panRange, REST_PAN } from './gesture/pan.js'
 import type { PanState } from './gesture/pan.js'
-import type { KuiInputs } from './gesture/release.js'
+import type { KuiInputs as GestureInputs } from './gesture/release.js'
 import { useLayoutCascade } from './layout/index.js'
 import { svgContent } from './svg/index.js'
+import type { LayoutInputs } from './layout/size.js'
 import { usePathTravel } from './path/travel.js'
 import { usePlayhead, usePlayheadBinding } from './playhead/index.js'
 import type { Attachment, HostKind, KuiParts } from './renderers.js'
@@ -52,6 +53,8 @@ const AnimatedPressable = Animated.createAnimatedComponent(Pressable)
 type ViewRef = ComponentRef<typeof View>
 type TextRef = ComponentRef<typeof Text>
 
+export type KuiInputs = GestureInputs & LayoutInputs & { onScrollProgress?: (value: ScrollProgress) => void }
+
 /** The declaration and runtime props shared by the native hosts. */
 export interface KuiDeclarationProps {
   /** A `data-kui` string, one step object or an array of steps. */
@@ -62,8 +65,8 @@ export interface KuiDeclarationProps {
   motion?: KuiController
   /** Named React content for effects that render into parts. */
   parts?: KuiParts
-  /** Controlled host data and callbacks. Effect options belong in the declaration. */
-  inputs?: KuiInputs & { onScrollProgress?: (value: ScrollProgress) => void }
+  /** Controlled state and host callbacks. Animation options belong in the declaration. */
+  inputs?: KuiInputs
   /**
    * Runtime state, not description. While `false` the host stays mounted and plays its exit (the
    * entrance in reverse), then renders nothing and calls `onExited`. Turning it back `true`, even
@@ -365,7 +368,7 @@ function host<Ref, Props extends KuiDeclarationProps>(
     const bound = useBoundDeclaration(declaration, { kind, parts, svg: inputs?.svg, inline }, authoredStyle, text)
     const audio = useHostAudio(bound, inputs)
     const { period, onscreen, onVisibility, finite, cycle, onCycle } = useHostCadence(declaration, bound)
-    const cascade = useLayoutCascade(declaration, contentText)
+    const cascade = useLayoutCascade(declaration, contentText, { parts, inputs })
     const { flip, spec, threshold, immediate, playhead, director } =
       useHostPlayback(declaration, bound, { kind, present, motion }, cascade.delay)
     const gone = usePresence(present, onExited, playhead, director)
