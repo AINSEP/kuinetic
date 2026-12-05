@@ -24,6 +24,7 @@ import { HostGestures } from './gesture/index.js'
 import { panRange, REST_PAN } from './gesture/pan.js'
 import type { PanState } from './gesture/pan.js'
 import type { KuiInputs } from './gesture/release.js'
+import { svgContent } from './svg/index.js'
 import { usePathTravel } from './path/travel.js'
 import { usePlayhead, usePlayheadBinding } from './playhead/index.js'
 import type { HostKind, KuiParts } from './renderers.js'
@@ -52,7 +53,7 @@ export interface KuiDeclarationProps {
   motion?: KuiController
   /** Named React content for effects that render into parts. */
   parts?: KuiParts
-  /** Callbacks for gesture results on this host. Gesture options belong in the declaration. */
+  /** Runtime artwork, data and callbacks. Animation options belong in the declaration. */
   inputs?: KuiInputs
   /**
    * Runtime state, not description. While `false` the host stays mounted and plays its exit (the
@@ -138,12 +139,13 @@ function useDeclaration(
   return declaration
 }
 
-function useBoundDeclaration(declaration: KuiDeclaration | undefined, kind: HostKind, parts: KuiParts | undefined, authored: StyleLike) {
+function useBoundDeclaration(declaration: KuiDeclaration | undefined, kind: HostKind, authored: StyleLike, { parts, inputs }: { parts?: KuiParts; inputs?: KuiInputs }) {
+  const svg = inputs?.svg
   const prepared = useMemo(() => declaration && (declaration.prepared ?? prepareDeclaration(declaration.parsed)), [declaration])
   const bound = useMemo(() => prepared?.bind({
-    kind, parts, styleFunction: typeof authored === 'function',
+    kind, parts, svg, styleFunction: typeof authored === 'function',
     style: typeof authored !== 'function' ? authored : undefined,
-  }), [prepared, kind, parts, authored])
+  }), [prepared, kind, parts, authored, svg])
   useWarnings(bound?.diagnostics)
   return bound
 }
@@ -265,7 +267,7 @@ function host<Ref, Props extends KuiDeclarationProps>(
     const { style: authoredStyle, onLayout, disabled } = rest as {
       style?: StyleLike; onLayout?: ViewProps['onLayout']; disabled?: boolean | null
     }
-    const bound = useBoundDeclaration(declaration, kind, parts, authoredStyle)
+    const bound = useBoundDeclaration(declaration, kind, authoredStyle, { parts, inputs })
     const { period, onscreen, onVisibility, finite } = useHostCadence(declaration, bound)
     const toggle = pressableToggle(kind, bound)
     const { spec, threshold } = useMemo(() => ({
@@ -286,7 +288,7 @@ function host<Ref, Props extends KuiDeclarationProps>(
     })
     useCadence({ active, period, onscreen, finite, playhead, director })
     const style = useHostStyle(bound, layout.style, playhead, { paths: travel.paths, pan })
-    const props = { ...rest, ...layout.props, children, style } as Omit<Props, keyof KuiDeclarationProps>
+    const props = { ...rest, ...layout.props, ...svgContent(children, bound, parts, playhead), style } as Omit<Props, keyof KuiDeclarationProps>
     const node = render(props, layout.ref, director.edge, { inputs, active })
     const content = useHostContent(gestureHost, node, layout, {
       ...gestures, active: active && !disabled, inputs, testID: (rest as ViewProps).testID,

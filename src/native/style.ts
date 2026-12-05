@@ -238,7 +238,7 @@ export function useKuiStyle(
   const key = JSON.stringify(base)
   const dir = inlineDirection()
   const { reducedMotion } = useDevice()
-  const policy = reducedMotion && steps.length > 0 ? compiled!.reducedMotion : undefined
+  const policy = reducedMotion && (steps.length > 0 || compiled?.steps.some((step) => step.renderer === 'svg')) ? compiled!.reducedMotion : undefined
   const reduced = policy === 'crossfade' || policy === 'disable' ? policy : undefined
   const input = useMemo(() => ({ reduced, steps, base: JSON.parse(key) as StyleBase, dir, paths }), [reduced, steps, key, dir, paths])
   const { samples, state, progress } = playhead // explicit deps below switch off Reanimated's closure deps, so the shared values are listed

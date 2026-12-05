@@ -13,6 +13,8 @@ import type { Timeline } from '../shared/types.js'
 import { MOTION_PATH_DESCRIPTOR } from '../shared/path/motion-path.js'
 import { preparePan } from './gesture/pan.js'
 import { prepareTravel } from './path/travel.js'
+import { bindSvg, svgPresets } from './svg/draw.js'
+import type { SvgInputs } from './svg/draw.js'
 
 export type HostKind = 'view' | 'text' | 'pressable' | 'scroll' | 'carousel'
 export type KuiParts = Readonly<Record<string, ReactNode>>
@@ -20,6 +22,7 @@ export type KuiParts = Readonly<Record<string, ReactNode>>
 export interface Attachment {
   kind: HostKind
   parts: KuiParts | undefined
+  svg?: SvgInputs
   styleFunction: boolean
   style?: StyleProp<object>
 }
@@ -35,6 +38,7 @@ const RENDERERS: Readonly<Record<RendererName, Requirements>> = {
   swipe: { hosts: ['view', 'pressable'], parts: [] },
   hold: { hosts: ['view', 'pressable'], parts: [] },
   carousel: { hosts: ['carousel'], parts: [] },
+  svg: { hosts: ['view', 'pressable'], parts: [] },
 }
 
 const EMPTY_STYLE: StyleTrack = { channels: [] }
@@ -114,6 +118,10 @@ export function prepareRenderer(effect: ResolvedEffect) {
   }
   const gesture = prepareGestureRenderer(effect)
   if (gesture) return gesture
+  if (svgPresets.has(effect.spec.name)) {
+    return { renderer: 'svg' as const, style: EMPTY_STYLE,
+      channels: effect.primitive.channels.map((channel) => `svg:${channel}`), problems: [] }
+  }
   if (effect.tween) return prepareTweenRenderer(effect)
   return prepareStyleRenderer(effect)
 }
@@ -125,10 +133,19 @@ export function bindRenderer(step: CompiledStep, host: Attachment, timeline: Tim
   const inputOnly = step.renderer === 'swipe' || step.renderer === 'hold'
   const problem = attachmentProblem(RENDERERS[step.renderer], inputOnly ? { ...host, styleFunction: false } : host)
   const problems = problem ? [problem] : []
+  if (!problem && step.renderer === 'svg') return bindSvgRenderer(step, host, timeline, diagnostics)
   const style = problem ? step.style : bindStyle(step.style, host, timeline, problems)
   if (problems.length === 0) return { ...step, style, target: { kind: 'host' } }
   diagnostics.push(...problems.map((message) => `"${step.effect}": ${message}`))
   return withoutRenderer(step, 'unsupported')
+}
+
+function bindSvgRenderer(step: CompiledStep, host: Attachment, timeline: Timeline, diagnostics: string[]): CompiledStep {
+  const problems: string[] = []
+  if (timeline !== 'time') problems.push(`timeline:${timeline} has no native driver`)
+  const svg = timeline === 'time' ? bindSvg(step, host.svg, host.parts, problems) : undefined
+  diagnostics.push(...problems.map((message) => `"${step.effect}": ${message}`))
+  return svg ? { ...step, style: { ...step.style, svg }, target: { kind: 'host' } } : withoutRenderer(step, 'unsupported')
 }
 
 function bindStyle(style: StyleTrack, host: Attachment, timeline: Timeline, problems: string[]): StyleTrack {

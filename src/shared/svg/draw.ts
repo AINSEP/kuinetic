@@ -208,6 +208,7 @@ export interface DashState {
  * `-0`) once complete.
  */
 export function dashAt(length: number, progress: number, reverse = false): DashState {
+  'worklet'
   if (!Number.isFinite(length) || length <= 0) return { dasharray: 0, dashoffset: 0 }
   const remaining = length * (1 - clamp01(progress))
   return { dasharray: length, dashoffset: reverse && remaining !== 0 ? -remaining : remaining }
