@@ -91,6 +91,7 @@ export function ringSpacing(arcDeg: number, count: number): number {
 
 /** A slot's angle from the camera: its offset less the ring's drift, times the spacing. */
 export function ringAngle(offset: number, drift: number, spacingDeg: number): number {
+  'worklet'
   return (offset - drift) * spacingDeg
 }
 
@@ -153,6 +154,7 @@ export interface OrbitPose {
 }
 
 export function orbitPose(angleDeg: number, radius: number, facing: string): OrbitPose {
+  'worklet'
   const after: Record<string, number> = { inward: 180, camera: -angleDeg }
   return { rotate: angleDeg, translateY: -radius, rotateAfter: after[facing] ?? 0 }
 }

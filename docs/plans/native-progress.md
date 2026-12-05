@@ -60,6 +60,7 @@ at its top and the owner amendments at its bottom win over the plan body.
 | B27 | Controlled form field visuals and Forms example | (pending) | GitHub CI pending |
 | B31 | SVG stroke drawing, fills, charts, keyed logos and Svg example | (pending) | GitHub CI pending |
 | B45 | App-supplied PCM and spectrum, scoped audio bands and Audio example | (pending) | GitHub CI pending |
+| B12 | Keyed `carousel-stack` and flat `carousel-orbit` with pose-based paint, tap and accessibility eligibility | (pending) | GitHub CI pending |
 
 ## Next
 
@@ -91,6 +92,7 @@ at its top and the owner amendments at its bottom win over the plan body.
 
 ## Device verification pending
 
+- B12: On iOS and Android, verify sibling z order, viewport clipping, overlapping hit targets and VoiceOver/TalkBack traversal.
 - B11: On iOS and Android, check for seam flashes, viewport clipping and resize during a drag.
 - B15: On iOS and Android, verify face culling, front/back text orientation, and focus and touch
   handoff with VoiceOver and TalkBack. Check the book and fold hinges and watch for reversal flicker.

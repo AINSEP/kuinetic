@@ -147,9 +147,8 @@ function prepareStyleRenderer(effect: ResolvedEffect) {
 
 function prepareContentRenderer(effect: ResolvedEffect) {
   if (effect.primitive.id === 'split-text' || effect.primitive.id === 'split-text-motion') return prepareSplit(effect)
-  const loop = effect.spec.name === 'carousel-loop'
-  if (loop || ['carousel', 'carousel-slide', 'carousel-fade'].includes(effect.spec.name)) {
-    const { carousel, warnings } = prepareCarousel(effect.params, loop)
+  if (['carousel', 'carousel-slide', 'carousel-fade', 'carousel-loop', 'carousel-stack', 'carousel-orbit'].includes(effect.spec.name)) {
+    const { carousel, warnings } = prepareCarousel(effect.params, effect.spec.name)
     if (!carousel) return refuse(warnings)
     return { renderer: 'carousel' as const, style: { channels: [], carousel },
       channels: [...effect.primitive.channels], problems: warnings }
