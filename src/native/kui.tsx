@@ -1,4 +1,4 @@
-import { forwardRef, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
+import { forwardRef, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { ComponentProps, ComponentRef, ForwardedRef, ForwardRefExoticComponent, ReactElement, ReactNode, RefAttributes, RefObject } from 'react'
 import { Pressable, unstable_TextAncestorContext, View } from 'react-native'
 import type { FlatList, PressableProps, ScrollView, Text, ViewProps } from 'react-native'
@@ -29,6 +29,7 @@ import type { KuiInputs as GestureInputs } from './gesture/release.js'
 import { useLayoutCascade } from './layout/index.js'
 import { svgContent } from './svg/index.js'
 import type { LayoutInputs } from './layout/size.js'
+import { navigationAccessibility, useScrollNavigation } from './navigation.js'
 import { usePathTravel } from './path/travel.js'
 import { usePlayhead, usePlayheadBinding } from './playhead/index.js'
 import type { Attachment, HostKind, KuiParts } from './renderers.js'
@@ -53,7 +54,10 @@ const AnimatedPressable = Animated.createAnimatedComponent(Pressable)
 type ViewRef = ComponentRef<typeof View>
 type TextRef = ComponentRef<typeof Text>
 
-export type KuiInputs = GestureInputs & LayoutInputs & { onScrollProgress?: (value: ScrollProgress) => void }
+export type KuiInputs = GestureInputs & LayoutInputs & { onScrollProgress?: (value: ScrollProgress) => void
+  /** Called after a controlled navigation entrance finishes and the host is ready for app focus. */
+  onOpened?: () => void
+}
 
 /** The declaration and runtime props shared by the native hosts. */
 export interface KuiDeclarationProps {
@@ -172,33 +176,60 @@ function useTextBinding(kind: HostKind, children: ReactNode) {
 }
 
 /** Retention for `present`: stays mounted while the exit plays, then `gone`; re-entry resumes forward. */
-function usePresence(present: boolean, onExited: (() => void) | undefined, playhead: KuiController, director: Director): boolean {
-  const [gone, setGone] = useState(!present)
+function usePresence(
+  present: boolean, { onExited, onOpened, navigation }: { onExited?: () => void; onOpened?: () => void; navigation: boolean },
+  playhead: KuiController, director: Director,
+): boolean {
+  const [presence, setPresence] = useState<'retained' | 'opened' | 'closed' | 'exited'>(present ? 'retained' : 'closed')
+  const gone = presence === 'closed' || presence === 'exited'
   const exiting = useRef(false)
+  const entering = useRef(present)
   const last = useRef(present)
-  const exited = useRef(onExited)
-  exited.current = onExited
+  const callbacks = useRef({ onExited, onOpened })
+  callbacks.current = { onExited, onOpened }
   const leave = () => {
     exiting.current = false
-    setGone(true)
-    exited.current?.()
+    setPresence('exited')
   }
-  useEffect(() => playhead.onComplete(() => {
+  useLayoutEffect(() => playhead.onComplete(() => {
     if (exiting.current) leave()
+    else if (entering.current && callbacks.current.onOpened) {
+      entering.current = false
+      setPresence('opened')
+    }
   }), [playhead])
+  useLayoutEffect(() => {
+    if (presence === 'opened' && present) callbacks.current.onOpened?.()
+    if (presence === 'exited' && !present) callbacks.current.onExited?.()
+  }, [presence, present])
   useEffect(() => {
     if (present === last.current) return
     last.current = present
     if (present) {
       exiting.current = false
-      setGone(false)
-      director.forward()
+      entering.current = true
+      setPresence('retained')
+      if (navigation && gone) director.restart()
+      else director.forward()
     } else {
+      entering.current = false
       exiting.current = true
       if (!director.backward()) leave() // nothing has played, so there is nothing to reverse
     }
   }, [present])
   return gone
+}
+
+function useHostNavigation(
+  bound: ReturnType<typeof useBoundDeclaration>, kind: HostKind,
+  { present, onExited, inputs }: Pick<KuiDeclarationProps, 'onExited' | 'inputs'> & { present: boolean },
+  { playhead, director }: { playhead: KuiController; director: Director },
+) {
+  const open = bound?.steps.some((step) => step.style.navigationOpen) ?? false
+  const gone = usePresence(present, { onExited, onOpened: open ? inputs?.onOpened : undefined, navigation: open }, playhead, director)
+  const navigation = useScrollNavigation(bound, kind === 'text')
+  useWarnings(navigation.warning)
+  return { gone, paint: navigation.paint, access: navigationAccessibility(navigation.hidden || (open && !present)) }
 }
 
 const SCROLL_LAYOUT = { flexGrow: 1, flexShrink: 1 }
@@ -371,7 +402,7 @@ function host<Ref, Props extends KuiDeclarationProps>(
     const cascade = useLayoutCascade(declaration, contentText, { parts, inputs })
     const { flip, spec, threshold, immediate, playhead, director } =
       useHostPlayback(declaration, bound, { kind, present, motion }, cascade.delay)
-    const gone = usePresence(present, onExited, playhead, director)
+    const { gone, paint: navigation, access } = useHostNavigation(bound, kind, { present, onExited, inputs }, { playhead, director })
     const active = present && !gone
     const { travel, pan, gestures } = useEffectLayers(bound, onLayout)
     useWarnings(travel.warnings)
@@ -385,9 +416,9 @@ function host<Ref, Props extends KuiDeclarationProps>(
     const card = flipCardChildren(flip, { parts, playhead, director, active, children: text.text ?? children })
     const paint = scrollPaint(bound, scroll, playhead, card.children)
     const form = useFormRuntime(bound, playhead, { inputs, parts, motion, autoplay: immediate, active, press: rest as PressableProps })
-    const style = useHostStyle(bound, layout.style, { ...playhead, samples: paint.samples }, { paths: travel.paths, pan, invalid: form.invalid, pin: paint.pin })
+    const style = useHostStyle(bound, layout.style, { ...playhead, samples: paint.samples }, { paths: travel.paths, pan, invalid: form.invalid, pin: paint.pin, navigation })
     const { children: artwork } = svgContent(paint.children, bound, parts, playhead)
-    const props = { ...rest, ...layout.props, ...form.pressProps, ...formChildren(artwork, form.fields, gestureHost), style } as Omit<Props, keyof KuiDeclarationProps>
+    const props = { ...rest, ...layout.props, ...form.pressProps, ...access, ...formChildren(artwork, form.fields, gestureHost), style } as Omit<Props, keyof KuiDeclarationProps>
     const node = render(props, layout.ref, director.edge, { inputs, active, onLines: text.onLines, cycle })
     const content = useHostContent(gestureHost, node, layout, {
       ...gestures, active: active && !disabled, inputs, testID: (rest as ViewProps).testID,

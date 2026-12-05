@@ -66,6 +66,7 @@ export interface StyleTrack {
   paint?: PaintTrack
   numbers?: NumberTrack
   pin?: PinTrack
+  navigationOpen?: true
   tween?: {
     groups: { ease: string; intervals: number }[]
     toggle: boolean
@@ -76,11 +77,10 @@ export interface StyleTrack {
 /** Where a step's motion lands. Keyed parts join `host` in a later commit. */
 export type CompiledTarget = { kind: 'host' }
 
-export type RendererName = 'style' | 'pan' | 'swipe' | 'hold' | 'carousel' | 'flip-card' | 'split' | 'scroll-ring' | 'scroll-progress' | 'flip' | 'form' | 'svg' | 'audio' | 'text-playback' | 'text-paint' | 'numbers' | 'scroll-pin' | 'accordion' | 'expand' | 'indicator'
-
+export type RendererName = 'style' | 'pan' | 'swipe' | 'hold' | 'carousel' | 'flip-card' | 'split' | 'scroll-ring' | 'scroll-progress' | 'flip' | 'form' | 'svg' | 'audio' | 'text-playback' | 'text-paint' | 'numbers' | 'scroll-pin' | 'accordion' | 'expand' | 'indicator' | 'navigation-scroll'
 
 export function usesPlayhead(renderer: RendererName | null): boolean {
-  return renderer !== 'hold' && renderer !== 'scroll-progress' && renderer !== 'scroll-pin'
+  return renderer !== 'hold' && renderer !== 'scroll-progress' && renderer !== 'scroll-pin' && renderer !== 'navigation-scroll'
 }
 
 export type StepSupport = 'supported' | 'unsupported' | 'dropped'

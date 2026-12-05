@@ -139,6 +139,7 @@ export interface HeaderShrink {
 
 /** Progress through `offset` pixels of scroll; a non-positive offset is shrunk from the first frame. */
 export function headerShrinkAt(scrollTop: number, offset: number): HeaderShrink {
+  'worklet'
   const progress = offset > 0 ? clamp01(scrollTop / offset) : 1
   return { progress, shrunk: progress >= 1 }
 }
@@ -154,6 +155,7 @@ export interface HeaderHide {
  * from the last decided position is jitter and decides nothing (`null`), so `last` holds.
  */
 export function headerHideAt(scrollTop: number, last: number, minDelta: number): HeaderHide | null {
+  'worklet'
   const delta = scrollTop - last
   if (Math.abs(delta) < minDelta) return null
   return { hidden: delta > 0 && scrollTop > minDelta, last: scrollTop }
@@ -161,5 +163,6 @@ export function headerHideAt(scrollTop: number, last: number, minDelta: number):
 
 /** `back-to-top-fade` shows once the page has scrolled strictly past `offset`. */
 export function backToTopVisible(scrollTop: number, offset: number): boolean {
+  'worklet'
   return scrollTop > offset
 }

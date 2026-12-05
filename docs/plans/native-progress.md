@@ -67,6 +67,7 @@ at its top and the owner amendments at its bottom win over the plan body.
 | B23 | Scroll pinning, stacking cards, horizontal strips and Scroll presets | (pending) | GitHub CI pending |
 | B26 | Measured accordion, anchored expansion and tab-indicator Layout presets | (pending) | GitHub CI pending |
 | B28 | Form strength, keyed step progress, submit feedback and Forms presets | (pending) | GitHub CI pending |
+| B29 | Controlled navigation and discrete presence, scroll-linked headers and Navigation example | (pending) | GitHub CI pending |
 
 ## Next
 
@@ -113,6 +114,8 @@ at its top and the owner amendments at its bottom win over the plan body.
   clipping and line metrics, Dynamic Type changes, and a single complete VoiceOver/TalkBack label.
 - B23: On iOS and Android, verify sticky release and scroll jumps, nested native scroll ownership,
   and overlapping card draw order on Android. Check horizontal strip alignment during resize.
+- B29: On iOS and Android, verify focus handoff at panel edges, keyboard layout with an open
+  panel, and platform clipping during drawer, dropdown and sticky header travel.
 
 - B20: On iOS and Android, verify native insets, horizontal RTL offsets, scroll and layout event
   order, overscroll, nested scroll sources and UI-thread response in the Scroll example.

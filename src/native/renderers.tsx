@@ -16,6 +16,7 @@ import { AUTO_HEIGHT_DESCRIPTOR, sizeAxisFor } from '../shared/layout/size.js'
 import { MOTION_PATH_DESCRIPTOR } from '../shared/path/motion-path.js'
 import { AUDIO_SOURCE_DESCRIPTOR } from '../shared/simulation/audio.js'
 import { formParts, isSubmit, prepareField } from './forms/index.js'
+import { prepareNavigationRenderer } from './navigation.js'
 import { preparePan } from './gesture/pan.js'
 import { prepareTravel } from './path/travel.js'
 import { prepareSpatial } from './spatial/flip.js'
@@ -67,6 +68,7 @@ const RENDERERS: Readonly<Record<RendererName, Requirements>> = {
   accordion: { hosts: ['view'], parts: ['content'] },
   expand: { hosts: ['view'], parts: ['anchor', 'destination'] },
   indicator: { hosts: ['view'], parts: ['indicator'] },
+  'navigation-scroll': { hosts: ['view', 'text', 'pressable'], parts: [] },
 }
 
 const EMPTY_STYLE: StyleTrack = { channels: [] }
@@ -79,6 +81,8 @@ const SCROLL_TIMELINES = new Set<Timeline>(['scroll', 'view'])
 function timelineProblem(renderer: RendererName, style: StyleTrack, timeline: Timeline): string | undefined {
   const scroll = SCROLL_TIMELINES.has(timeline)
   const timed = timeline === 'time'
+  if (!timed && style.navigationOpen) return `timeline:${timeline} has no native driver for controlled presence`
+  if (!timed && renderer === 'navigation-scroll') return `timeline:${timeline} has no native driver for this renderer`
   const spatial = style.turn ?? style.flipCard
   if (spatial && !timed) return `timeline:${timeline} has no native spatial driver`
   const timeOnly = TIME_RENDERERS.has(renderer) || (style.path && !scroll)
@@ -204,6 +208,8 @@ export function prepareRenderer(effect: ResolvedEffect) {
   }
   const scroll = prepareScrollRenderer(effect)
   if (scroll) return scroll
+  const navigation = prepareNavigationRenderer(effect)
+  if (navigation) return navigation
   if (effect.primitive.id === MOTION_PATH_DESCRIPTOR.id) return preparePathRenderer(effect)
   const renderer = prepareContentRenderer(effect) ?? prepareLayoutRenderer(effect) ?? prepareGestureRenderer(effect)
   if (renderer) return renderer
@@ -213,20 +219,6 @@ export function prepareRenderer(effect: ResolvedEffect) {
   }
   if (effect.tween) return prepareTweenRenderer(effect)
   return prepareSpatial(effect) ?? prepareField(effect) ?? prepareStyleRenderer(effect)
-}
-
-function prepareDeck(params: Record<string, string>, channels: string[]) {
-  const { carousel, warnings } = prepareCarousel(params)
-  if (!carousel) return refuse(warnings)
-  return { renderer: 'carousel' as const, style: { channels: [], carousel }, channels, problems: warnings }
-}
-
-function bindDeckAlias(step: CompiledStep, kind: HostKind, diagnostics: string[]): CompiledStep {
-  if (step.renderer !== 'form' || step.effect !== 'carousel' || kind !== 'carousel') return step
-  const deck = prepareDeck(step.params, step.channels)
-  diagnostics.push(...deck.problems)
-  if (deck.renderer === null) return withoutRenderer(step, 'unsupported')
-  return { ...step, renderer: deck.renderer, style: deck.style, channels: deck.channels }
 }
 
 function prepareDeck(params: Record<string, string>, name: string, channels: string[]) {
