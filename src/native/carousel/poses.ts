@@ -3,10 +3,12 @@ import { nextStep, prevStep } from '../../shared/carousel/indexing.js'
 import { fadeOpacity, slideOffsetPercent } from '../../shared/carousel/transition.js'
 import { autoplayPlan } from '../../shared/showcase/slides.js'
 import { toMilliseconds } from '../../shared/js-params.js'
+import { OUTWARD_RING_NAMES, prepareRing } from './ring.js'
 import { prepareDepth } from './stack-orbit.js'
 import type { DepthTrack } from './stack-orbit.js'
 
-export type CarouselTrack = ({ transition: 'slide' | 'fade' | 'loop' } | DepthTrack) & {
+type Transition = { transition: 'slide' | 'fade' | 'loop' } | DepthTrack
+export type CarouselTrack = Transition & {
   controls: string
   intervalMs: number
   swipe: boolean
@@ -23,22 +25,25 @@ export function destinationIndex(destination: Destination, from: number, count: 
 }
 
 export function prepareCarousel(params: Record<string, string>, name: string): { carousel?: CarouselTrack; warnings: string[] } {
-  const { controls, autoplay, swipe, grab, shape } = params
-  const loop = name === 'carousel-loop'
-  const depth = name === 'carousel-stack' || name === 'carousel-orbit'
+  const { track, warnings } = prepareTransition(params, name)
+  if (!track) return { warnings }
+  const { controls, autoplay, swipe, grab } = params
   const auto = autoplayPlan(toMilliseconds(autoplay!, 0), controls!)
-  const options = { controls: controls!, intervalMs: auto.intervalMs, swipe: (loop || depth ? grab : swipe) === 'true' }
-  if (depth) {
-    const { track, warnings } = prepareDepth(params, name)
-    if (!track) return { warnings }
-    return { carousel: { ...track, ...options }, warnings: [...auto.warnings] }
-  }
+  const linear = track.transition === 'slide' || track.transition === 'fade'
+  return { carousel: { ...track, controls: controls!, intervalMs: auto.intervalMs, swipe: (linear ? swipe : grab) === 'true' },
+    warnings: [...auto.warnings] }
+}
+
+function prepareTransition(params: Record<string, string>, name: string): { track?: Transition; warnings: string[] } {
+  if (name === 'carousel-stack' || name === 'carousel-orbit') return prepareDepth(params, name)
+  if (OUTWARD_RING_NAMES.includes(name)) return prepareRing(params, name)
+  const loop = name === 'carousel-loop'
   const transition = loop ? 'loop' : params.transition
-  if (loop && shape !== 'row') return { warnings: ['carousel-loop: only shape:row is supported here'] }
+  if (loop && params.shape !== 'row') return { warnings: ['carousel-loop: only shape:row is supported here'] }
   if (!isLinearTransition(transition)) {
     return { warnings: ['carousel: only slide and fade transitions are supported here'] }
   }
-  return { carousel: { transition, ...options }, warnings: [...auto.warnings] }
+  return { track: { transition }, warnings: [] }
 }
 
 function isLinearTransition(transition: string | undefined): transition is 'loop' | 'slide' | 'fade' {

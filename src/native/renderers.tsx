@@ -2,6 +2,7 @@ import { Children } from 'react'
 import type { ReactNode } from 'react'
 import type { StyleProp } from 'react-native'
 import { prepareCarousel } from './carousel/poses.js'
+import { OUTWARD_RING_NAMES } from './carousel/ring.js'
 import { browserOnlyValues } from './compile/capabilities.js'
 import type { ResolvedEffect } from './compile/resolve.js'
 import { styleTrackOf } from './compile/styles.js'
@@ -200,7 +201,7 @@ function prepareContentRenderer(effect: ResolvedEffect) {
   if (paint) return paint
   const textPlayback = prepareTextPlayback(effect)
   if (textPlayback) return textPlayback
-  if (['carousel-slide', 'carousel-fade', 'carousel-loop', 'carousel-stack', 'carousel-orbit'].includes(effect.spec.name)) {
+  if (['carousel-slide', 'carousel-fade', 'carousel-loop', 'carousel-stack', 'carousel-orbit', ...OUTWARD_RING_NAMES].includes(effect.spec.name)) {
     return prepareDeck(effect.params, effect.spec.name, [...effect.primitive.channels])
   }
 }
