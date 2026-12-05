@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Button, ScrollView, StyleSheet, Text, View } from 'react-native'
+import { Button, StyleSheet, Text, View } from 'react-native'
 import { Kui } from 'kuinetic/native'
 
 export const title = 'Ambient'
@@ -17,7 +17,7 @@ export default function Ambient() {
   const [point, setPoint] = useState<{ x: number; y: number }>()
   const [size, setSize] = useState({ width: 1, height: 1 })
   return (
-    <ScrollView contentContainerStyle={styles.content}>
+    <Kui.ScrollView contentContainerStyle={styles.content}>
       <Button title={hidden ? 'Show preview' : 'Move preview offscreen'} onPress={() => setHidden(!hidden)} />
       {preset === 'glass' && <Button title={blur ? 'Use tint fallback' : 'Show app blur slot'} onPress={() => setBlur(!blur)} />}
       <View style={styles.stage}>
@@ -35,7 +35,7 @@ export default function Ambient() {
         </Kui>
       </View>
       {presets.map((name) => <Button key={name} title={name} disabled={name === preset} onPress={() => setPreset(name)} />)}
-    </ScrollView>
+    </Kui.ScrollView>
   )
 }
 
