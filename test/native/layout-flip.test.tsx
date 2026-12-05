@@ -291,6 +291,9 @@ it('binds the six keyed FLIP presets from the web registry', () => {
   for (const name of ['flip-reorder', 'flip-filter', 'flip-sort', 'flip-shuffle', 'grid-to-list', 'masonry-reflow']) {
     expect(bind(name).steps[0]).toMatchObject({ renderer: 'flip', channels: ['translate', 'scale'], durationMs: 400, support: 'supported' })
   }
+  const expansionWithoutParts = bind('expand-to-modal')
+  expect(expansionWithoutParts.steps[0]?.support).toBe('unsupported')
+  expect(expansionWithoutParts.diagnostics).toContain('"expand-to-modal": missing required parts: "anchor", "destination"')
   expect(bind('flip-reorder', 'text').diagnostics).toContain('"flip-reorder": no renderer for the "text" host')
   expect(bind('flip-reorder timeline:scroll').diagnostics).toContain('"flip-reorder": timeline:scroll has no native driver')
   expect(bind('flip-filter attribute:class').diagnostics).toContain('"flip-filter": parameter "attribute" watches the DOM; update keyed children on native')

@@ -76,11 +76,11 @@ export function curveOf(ease: string | undefined, warn: (message: string) => voi
 
 /** Compile-time data for the sampler. Messages for easings shared cannot evaluate go to `warn`. */
 export function buildPlan(compiled: CompiledDeclaration | undefined, warn: (message: string) => void): Plan {
+  const scroll = compiled?.scroll !== undefined
   const steps = (compiled?.steps ?? []).map((step): PlanStep => {
     const live = step.support === 'supported' && usesPlayhead(step.renderer)
     const ease = step.style.numbers?.defaultEase ? undefined : step.ease
     const curve = live ? curveOf(ease, warn) : LINEAR_CURVE
-    const scroll = compiled?.scroll !== undefined
     return {
       live, startMs: scroll ? 0 : step.startMs, endMs: scroll ? 1 : step.endMs,
       shape: {

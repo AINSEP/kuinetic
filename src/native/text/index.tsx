@@ -19,7 +19,7 @@ import type { PaintLine } from './paint.js'
 import { NumberText } from './numbers.js'
 import { SplitRun, splitRuns } from './split.js'
 import type { Run, SplitPolicy } from './split.js'
-import { typography } from './typography.js'
+import { TEXT_STYLE_KEYS, typography } from './typography.js'
 
 type TextProps = ComponentProps<typeof Animated.Text>
 type TextRef = ComponentRef<typeof Animated.Text>
@@ -139,7 +139,7 @@ function paintGeometry(lines: PaintLine[] | undefined, clock: NonNullable<Contex
 function paintBox(style: TextProps['style']) {
   const [authored, animated] = style as [ViewStyle | undefined, ViewStyle]
   const box = { ...StyleSheet.flatten(authored) }
-  for (const key of [...METRICS, ...PAINT]) delete (box as TextStyle)[key]
+  for (const key of TEXT_STYLE_KEYS) delete (box as TextStyle)[key]
   return [box, animated]
 }
 

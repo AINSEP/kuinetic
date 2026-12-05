@@ -257,6 +257,20 @@ interface EffectLayers {
   navigation?: NavigationPaint
 }
 
+function useStylePolicy(compiled: CompiledDeclaration | undefined, hasStyleSurface: boolean) {
+  const { reducedMotion } = useDevice()
+  const policy = reducedMotion && (hasStyleSurface || compiled?.steps.some((step) => step.renderer === 'svg')) ? compiled!.reducedMotion : undefined
+  return policy === 'crossfade' || policy === 'disable' ? policy : undefined
+}
+
+function withHostTransforms(painted: Record<string, unknown>, pan: EffectLayers['pan'], pin: EffectLayers['pin'], clearPin: boolean) {
+  'worklet'
+  if (!pan && !pin) return clearPin ? { transform: [], ...painted } : painted
+  const offset: object[] = pan ? panTransform(pan.state.value, pan.options, pan.range) : []
+  if (pin) offset.unshift({ translateY: pin.value.offset })
+  return { ...painted, transform: [...offset, ...((painted.transform as object[] | undefined) ?? [])] }
+}
+
 /** The animated style for a host: `style` is the author's, `samples` and `state` the playhead's shared values. */
 export function useKuiStyle(
   compiled: CompiledDeclaration | undefined, style: StyleProp<object>,
@@ -267,9 +281,7 @@ export function useKuiStyle(
   const base = baseOf(style)
   const key = JSON.stringify(navigation ? { ...base, ...navigationBase(style) } : base)
   const dir = inlineDirection()
-  const { reducedMotion } = useDevice()
-  const policy = reducedMotion && (steps.length > 0 || surface === 'box' || compiled?.steps.some((step) => step.renderer === 'svg')) ? compiled!.reducedMotion : undefined
-  const reduced = policy === 'crossfade' || policy === 'disable' ? policy : undefined
+  const reduced = useStylePolicy(compiled, steps.length > 0 || surface === 'box')
   const input = useMemo(() => ({ reduced, steps, base: JSON.parse(key) as StyleBase & ReturnType<typeof navigationBase>, dir, paths }), [reduced, steps, key, dir, paths])
   const wasPinned = useRef(false)
   wasPinned.current ||= pin !== undefined
@@ -280,10 +292,7 @@ export function useKuiStyle(
     const painted = navigation ? paintNavigation(navigation, style, input.base) : style
     if (surface === 'ink') return 'color' in painted ? { color: painted.color } : {}
     if (surface === 'box') delete painted.color
-    if (!pan && !pin) return clearPin ? { transform: [], ...painted } : painted
-    const offset: object[] = pan ? panTransform(pan.state.value, pan.options, pan.range) : []
-    if (pin) offset.unshift({ translateY: pin.value.offset })
-    return { ...painted, transform: [...offset, ...((painted.transform as object[] | undefined) ?? [])] }
+    return withHostTransforms(painted, pan, pin, clearPin)
   }, [input, samples, state, progress, pan, surface, pin, clearPin, navigation])
 }
 

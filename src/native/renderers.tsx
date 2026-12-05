@@ -74,17 +74,23 @@ const RENDERERS: Readonly<Record<RendererName, Requirements>> = {
 const EMPTY_STYLE: StyleTrack = { channels: [] }
 const INPUT_RENDERERS = new Set<RendererName>(['swipe', 'hold', 'scroll-progress', 'audio'])
 
-const TIME_RENDERERS = new Set<RendererName>(['flip', 'form', 'split', 'svg', 'audio', 'text-paint', 'numbers', 'accordion', 'expand', 'indicator'])
+const TIME_RENDERERS = new Set<RendererName>(['flip', 'form', 'split', 'svg', 'audio', 'text-playback', 'text-paint', 'numbers', 'accordion', 'expand', 'indicator'])
 const SCROLL_RENDERERS = new Set<RendererName>(['style', 'scroll-progress', 'scroll-ring', 'scroll-pin'])
 const SCROLL_TIMELINES = new Set<Timeline>(['scroll', 'view'])
 
-function timelineProblem(renderer: RendererName, style: StyleTrack, timeline: Timeline): string | undefined {
-  const scroll = SCROLL_TIMELINES.has(timeline)
+function controlledTimelineProblem(renderer: RendererName, style: StyleTrack, timeline: Timeline): string | undefined {
   const timed = timeline === 'time'
   if (!timed && style.navigationOpen) return `timeline:${timeline} has no native driver for controlled presence`
   if (!timed && renderer === 'navigation-scroll') return `timeline:${timeline} has no native driver for this renderer`
   const spatial = style.turn ?? style.flipCard
   if (spatial && !timed) return `timeline:${timeline} has no native spatial driver`
+}
+
+function timelineProblem(renderer: RendererName, style: StyleTrack, timeline: Timeline): string | undefined {
+  const controlled = controlledTimelineProblem(renderer, style, timeline)
+  if (controlled) return controlled
+  const scroll = SCROLL_TIMELINES.has(timeline)
+  const timed = timeline === 'time'
   const timeOnly = TIME_RENDERERS.has(renderer) || (style.path && !scroll)
   if (timeOnly && !timed) return `timeline:${timeline} has no native driver`
   const driven = scroll ? SCROLL_RENDERERS.has(renderer) : renderer !== 'scroll-ring'
@@ -199,10 +205,7 @@ function prepareContentRenderer(effect: ResolvedEffect) {
   }
 }
 
-/** Route shared presets and tracks to a native renderer. */
-export function prepareRenderer(effect: ResolvedEffect) {
-  const browserOnly = browserOnlyValues(effect)
-  if (browserOnly.length > 0) return refuse(browserOnly)
+function prepareSourceRenderer(effect: ResolvedEffect) {
   if (effect.primitive.id === AUDIO_SOURCE_DESCRIPTOR.id) {
     return { renderer: 'audio' as const, style: EMPTY_STYLE, channels: [...AUDIO_SOURCE_DESCRIPTOR.channels], problems: [] }
   }
@@ -211,7 +214,13 @@ export function prepareRenderer(effect: ResolvedEffect) {
   const navigation = prepareNavigationRenderer(effect)
   if (navigation) return navigation
   if (effect.primitive.id === MOTION_PATH_DESCRIPTOR.id) return preparePathRenderer(effect)
-  const renderer = prepareContentRenderer(effect) ?? prepareLayoutRenderer(effect) ?? prepareGestureRenderer(effect)
+}
+
+/** Route shared presets and tracks to a native renderer. */
+export function prepareRenderer(effect: ResolvedEffect) {
+  const browserOnly = browserOnlyValues(effect)
+  if (browserOnly.length > 0) return refuse(browserOnly)
+  const renderer = prepareSourceRenderer(effect) ?? prepareContentRenderer(effect) ?? prepareLayoutRenderer(effect) ?? prepareGestureRenderer(effect)
   if (renderer) return renderer
   if (svgPresets.has(effect.spec.name)) {
     return { renderer: 'svg' as const, style: EMPTY_STYLE,
@@ -246,7 +255,8 @@ export function bindRenderer(prepared: CompiledStep, host: Attachment, timeline:
   const problems = problem ? [problem] : []
   const driver = timelineProblem(step.renderer, step.style, timeline)
   if (driver) problems.push(driver)
-  const style = problem || (driver && step.renderer === 'svg') ? step.style : bindStyle(step, host, timeline, problems)
+  if (problems.length === 0 && step.renderer === 'svg') return bindSvgRenderer(step, host, diagnostics)
+  const style = problem ? step.style : bindStyle(step, host, problems)
   if (problems.length === 0) return { ...step, style, target: { kind: 'host' } }
   diagnostics.push(...problems.map((message) => `"${step.effect}": ${message}`))
   return withoutRenderer(step, 'unsupported')
@@ -257,13 +267,16 @@ function requirementsOf(renderer: RendererName, effect: string): Requirements {
   return renderer === 'form' ? { ...requirements, parts: formParts(effect) } : requirements
 }
 
-function bindStyle(step: CompiledStep, host: Attachment, timeline: Timeline, problems: string[]): StyleTrack {
+function bindSvgRenderer(step: CompiledStep, host: Attachment, diagnostics: string[]): CompiledStep {
+  const problems: string[] = []
+  const svg = bindSvg(step, host.svg, host.parts, problems)
+  diagnostics.push(...problems.map((message) => `"${step.effect}": ${message}`))
+  return svg ? { ...step, style: { ...step.style, svg }, target: { kind: 'host' } } : withoutRenderer(step, 'unsupported')
+}
+
+function bindStyle(step: CompiledStep, host: Attachment, problems: string[]): StyleTrack {
   const { style } = step
-  if (step.renderer === 'svg') {
-    const svg = bindSvg(step, host.svg, host.parts, problems)
-    return { ...style, svg }
-  }
-  if (style.textPlayback) return { ...style, textPlayback: bindTextPlayback(step, host.text, timeline, problems) }
+  if (style.textPlayback) return { ...style, textPlayback: bindTextPlayback(step, host.text, problems) }
   if (style.paint) problems.push(...paintProblems(host))
   if (style.split) {
     const problem = splitProblem(style.split, host.text)

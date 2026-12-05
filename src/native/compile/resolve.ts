@@ -135,12 +135,15 @@ function parameterDefaults(name: string, found: Found, keyframed: boolean) {
   return { schema: merged, defaults: { ...defaults, ...found.preset?.params, ...slide?.params } }
 }
 
-function resolveOne(raw: EffectSpec, found: Found, timeline: Timeline): ResolvedEffect {
-  const timing = fieldTiming(raw.name)
-  if (timing) {
-    const primitive = found.primitive
-    found = { ...found, primitive: { ...primitive, parameters: { ...timing, ...primitive.parameters } } }
-  }
+function withFieldTiming(name: string, found: Found): Found {
+  const timing = fieldTiming(name)
+  if (!timing) return found
+  const { primitive } = found
+  return { ...found, primitive: { ...primitive, parameters: { ...timing, ...primitive.parameters } } }
+}
+
+function resolveOne(raw: EffectSpec, preset: Found, timeline: Timeline): ResolvedEffect {
+  const found = withFieldTiming(raw.name, preset)
   const diagnostics: string[] = []
   const warn = (message: string) => diagnostics.push(message)
   raw = foldScrollParams(raw, found.primitive.id, warn)

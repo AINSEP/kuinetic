@@ -12,7 +12,6 @@ import {
 } from '../../shared/text/playback.js'
 import { segmentGraphemes } from '../../shared/text/segments.js'
 import { timeMs } from '../../shared/timing/sequence.js'
-import type { Timeline } from '../../shared/types.js'
 import type { ResolvedEffect } from '../compile/resolve.js'
 import type { CompiledStep } from '../compile/types.js'
 import { deviceAllowsMotion, deviceSnapshot, useDevice } from '../device.js'
@@ -127,9 +126,8 @@ function wordProgram(params: Record<string, string>): Program {
 }
 
 export function bindTextPlayback(
-  step: CompiledStep, text: string | undefined, timeline: Timeline, problems: string[],
+  step: CompiledStep, text: string | undefined, problems: string[],
 ): TextPlaybackTrack | undefined {
-  if (timeline !== 'time') problems.push(`timeline:${timeline} has no native driver`)
   if (text === undefined) problems.push('text playback requires string children')
   else if (typeof globalThis.Intl.Segmenter !== 'function') problems.push('text playback requires Intl.Segmenter')
   else if (step.primitive === 'word-cycler' && wordList(step.params).length === 0) problems.push('word-cycler requires words:')

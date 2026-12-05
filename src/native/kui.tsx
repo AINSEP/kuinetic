@@ -366,7 +366,7 @@ function useHostPlayback(
     spec: activationOf(declaration, toggle, hasFlip ? 'manual' : undefined), threshold: declaration?.parsed.threshold,
   }), [declaration, toggle, hasFlip])
   const mountedPresent = useRef(present).current // absent at mount: nothing plays until it enters
-  const immediate = (kind !== 'carousel' || bound?.steps.some(({ renderer }) => renderer === 'audio')) && startsOnMount(spec)
+  const immediate = (kind !== 'carousel' || Boolean(bound?.steps.some(({ renderer }) => renderer === 'audio'))) && startsOnMount(spec)
   const local = motion ? {} : { declaration, bound }
   const own = usePlayhead(local.declaration, mountedPresent && immediate, delay, local.bound)
   usePlayheadBinding(motion, bound)
