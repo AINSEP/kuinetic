@@ -9,6 +9,7 @@ import type { ResolvedEffect } from './compile/resolve.js'
 import { styleTrackOf } from './compile/styles.js'
 import { bindTweenStyle, prepareTween } from './compile/tween.js'
 import type { CompiledStep, RendererName, StyleTrack } from './compile/types.js'
+import { feedbackStyle, prepareFeedback } from './feedback/index.js'
 import { DRAGGABLE_DESCRIPTOR, PRESSABLE_DESCRIPTOR, SWIPEABLE_DESCRIPTOR } from '../shared/gesture/descriptors.js'
 import type { Axis } from '../shared/gesture/math.js'
 import type { Timeline } from '../shared/types.js'
@@ -81,6 +82,7 @@ const RENDERERS: Readonly<Record<RendererName, Requirements>> = {
   'scroll-navigation': { hosts: ['scroll'], parts: [] },
   'scroll-scrub': { hosts: ['view'], parts: [] },
   ambient: { hosts: ['view', 'pressable'], parts: [] },
+  feedback: { hosts: ['view', 'pressable', 'scroll'], parts: [] },
 }
 
 const EMPTY_STYLE: StyleTrack = { channels: [] }
@@ -242,7 +244,7 @@ export function prepareRenderer(effect: ResolvedEffect) {
   if (ambient) return { renderer: 'ambient' as const, style: { channels: [], ambient }, channels: ambientChannels(ambient), problems: [] }
   if (interactionPreset(effect.spec.name)) return prepareInteraction(effect)
   if (effect.tween) return prepareTweenRenderer(effect)
-  return prepareSpatial(effect) ?? prepareField(effect) ?? prepareMediaRenderer(effect) ?? prepareStyleRenderer(effect)
+  return prepareSpatial(effect) ?? prepareField(effect) ?? prepareMediaRenderer(effect) ?? prepareFeedback(effect) ?? prepareStyleRenderer(feedbackStyle(effect))
 }
 
 function prepareDeck(params: Record<string, string>, name: string, channels: string[]) {
@@ -266,11 +268,28 @@ function prepareMediaRenderer(effect: ResolvedEffect) {
   }
 }
 
+function feedbackProblem(mark: NonNullable<StyleTrack['feedback']>, host: Attachment, timeline: Timeline) {
+  if (timeline !== 'time') return `timeline:${timeline} has no native driver`
+  if (mark.kind === 'refresh') return host.kind === 'scroll' ? undefined : 'requires a Kui scroll host'
+  if (mark.kind === 'copy') return host.kind === 'pressable' ? undefined : 'requires Kui.Pressable'
+  if (host.kind === 'scroll') return 'no feedback overlay for a Kui scroll host'
+}
+
+function bindFeedbackRenderer(step: CompiledStep, host: Attachment, timeline: Timeline, diagnostics: string[]): CompiledStep {
+  const mark = step.style.feedback!
+  const problem = attachmentProblem(RENDERERS.feedback, { ...host, styleFunction: mark.kind === 'particles' && host.styleFunction })
+    ?? feedbackProblem(mark, host, timeline)
+  if (!problem) return { ...step, target: { kind: 'host' } }
+  diagnostics.push(`"${step.effect}": ${problem}`)
+  return withoutRenderer(step, 'unsupported')
+}
+
 /** Bind the renderer to the host before it can claim channels. */
 export function bindRenderer(prepared: CompiledStep, host: Attachment, timeline: Timeline, diagnostics: string[]): CompiledStep {
   const step = bindDeckAlias(prepared, host.kind, diagnostics)
   diagnostics.push(...step.bindingProblems)
   if (step.renderer === null) return step
+  if (step.renderer === 'feedback') return bindFeedbackRenderer(step, host, timeline, diagnostics)
   const inputOnly = INPUT_RENDERERS.has(step.renderer)
   const requirements = isSubmit(step) ? { hosts: ['pressable'] as const, parts: [] } : requirementsOf(step.renderer, step.effect)
   const problem = attachmentProblem(requirements, inputOnly ? { ...host, styleFunction: false } : host)

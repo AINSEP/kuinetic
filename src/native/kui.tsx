@@ -23,6 +23,7 @@ import { consoleReporter, diagnose } from './diagnostics.js'
 import type { Reporter } from './diagnostics.js'
 import { formChildren, useFormRuntime } from './forms/index.js'
 import type { Fx } from './fx.js'
+import { feedbackProps, feedbackWaits, useFeedback } from './feedback/index.js'
 import { HostGestures } from './gesture/index.js'
 import { panRange, REST_PAN } from './gesture/pan.js'
 import type { PanState } from './gesture/pan.js'
@@ -384,7 +385,7 @@ function useHostPlayback(
 ) {
   const flip = flipCardBinding(bound)
   const toggle = pressableToggle(kind, bound, iconClick)
-  const { spec, mask, mixed } = useInputActivation(declaration, bound, toggle, flip ? 'manual' : undefined)
+  const { spec, mask, mixed } = useInputActivation(declaration, bound, toggle, flip ? 'manual' : feedbackWaits(bound, kind === 'pressable'))
   const threshold = declaration?.parsed.threshold
   const mountedPresent = useRef(present).current // absent at mount: nothing plays until it enters
   const immediate = (kind !== 'carousel' || Boolean(bound?.steps.some(({ renderer }) => renderer === 'audio'))) && startsOnMount(spec)
@@ -405,7 +406,7 @@ function host<Ref, Props extends KuiDeclarationProps>(
   name: string,
   kind: HostKind,
   render: (props: Omit<Props, keyof KuiDeclarationProps>, ref: ForwardedRef<Ref>, edge: (edge: Edge) => void,
-    runtime: { inputs: Props['inputs']; parts: KuiParts | undefined; active: boolean; onLines: (layout: LineLayout | undefined) => void; cycle?: TextCycle }) => ReactElement,
+    runtime: { inputs: Props['inputs']; parts: KuiParts | undefined; active: boolean; onLines: (layout: LineLayout | undefined) => void; cycle?: TextCycle; feedback: ReturnType<typeof useFeedback> }) => ReactElement,
 ) {
   const gestureHost = kind === 'view' || kind === 'pressable'
   const fallback = kind === 'carousel' ? 'carousel' : undefined
@@ -447,8 +448,10 @@ function host<Ref, Props extends KuiDeclarationProps>(
     const ambient = ambientContent(mediaArtwork, bound, playhead, { parts, inputs, style: layout.style as StyleProp<ViewStyle> })
     const { children: fields } = formChildren(ambient.children, form.fields, gestureHost)
     const interactive = interactionContent(fields, bound, { playhead, mask, input })
-    const props = { ...rest, ...layout.props, ...(gestureHost && pointerEvents(rest as ViewProps, edge)), ...form.pressProps, ...access, ...icon.props, ...interactive, style } as Omit<Props, keyof KuiDeclarationProps>
-    const node = render(props, layout.ref, icon.wrapEdge(edge, { active, disabled, spec }), { inputs, parts, active, onLines: text.onLines, cycle })
+    const feedback = useFeedback({ bound, playhead, inputs: inputs?.feedback, parts, active: active && !disabled, restart: director.restart })
+    const accessibilityState = { ...(rest as ViewProps).accessibilityState, ...access.accessibilityState, ...icon.props?.accessibilityState }
+    const props = { ...rest, ...layout.props, ...(gestureHost && pointerEvents(rest as ViewProps, edge)), ...form.pressProps, ...access, ...icon.props, ...feedbackProps(feedback, interactive.children, accessibilityState), style } as Omit<Props, keyof KuiDeclarationProps>
+    const node = render(props, layout.ref, icon.wrapEdge(edge, { active, disabled, spec }), { inputs, parts, active, onLines: text.onLines, cycle, feedback })
     const content = useHostContent(gestureHost, node, layout, {
       gestures: { ...gestures, active: active && !disabled, inputs, testID: (rest as ViewProps).testID }, media,
     })
@@ -502,7 +505,7 @@ function tap<E>(edge: () => void, user?: ((event: E) => void) | null) {
 }
 
 /** A `Pressable` host where press, release or cancel, focus and blur drive `on:`. */
-const KuiPressable = host<ViewRef, KuiPressableProps>('Kui.Pressable', 'pressable', (props, ref, edge) => {
+const KuiPressable = host<ViewRef, KuiPressableProps>('Kui.Pressable', 'pressable', (props, ref, edge, { feedback }) => {
   const { onPressIn, onPressOut, onPress, onFocus, onBlur, ...rest } = props
   // Reanimated wraps style callbacks in an array, so Pressable would never call them.
   const PressableHost = typeof rest.style === 'function' ? Pressable : AnimatedPressable
@@ -510,9 +513,17 @@ const KuiPressable = host<ViewRef, KuiPressableProps>('Kui.Pressable', 'pressabl
     <PressableHost
       {...rest}
       ref={ref}
-      onPressIn={tap(() => edge('pressIn'), onPressIn)}
+      onPressIn={(event) => {
+        feedback.pressIn?.(event)
+        edge('pressIn')
+        onPressIn?.(event)
+      }}
       onPressOut={tap(() => edge('pressOut'), onPressOut)}
-      onPress={tap(() => edge('press'), onPress)}
+      onPress={(event) => {
+        feedback.press?.(event)
+        edge('press')
+        onPress?.(event)
+      }}
       onFocus={tap(() => edge('focus'), onFocus)}
       onBlur={tap(() => edge('blur'), onBlur)}
     />
