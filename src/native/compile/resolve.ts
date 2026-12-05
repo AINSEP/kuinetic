@@ -149,6 +149,12 @@ function resolvedTiming(spec: EffectSpec, params: Record<string, string>, id: st
     media: framingTiming(id, params, durationMs, spec) }
 }
 
+function compareTiming({ autoplay, loop }: Record<string, string>, duration: number, diagnostics: string[]) {
+  if (autoplay === 'never') return { durationMs: 0 }
+  if (duration < 250) diagnostics.push('"compare": sweep duration clamped to 250ms')
+  return { durationMs: 2 * Math.max(250, duration), ease: 'linear', repeat: loop === 'true' ? 'infinite' : undefined }
+}
+
 function resolveOne(raw: EffectSpec, preset: Found, timeline: Timeline): ResolvedEffect {
   const found = withFieldTiming(raw.name, preset)
   const diagnostics: string[] = []
@@ -170,6 +176,7 @@ function resolveOne(raw: EffectSpec, preset: Found, timeline: Timeline): Resolve
     ...(found.primitive.id === 'split-text-motion' && splitMotion(params)),
     ...(textPlaybackLoops(found.primitive.id, params) && { repeat: 'infinite' }),
     ...media,
+    ...(found.primitive.id === 'compare' && compareTiming(params, timing.durationMs, diagnostics)),
   }
 }
 

@@ -12,6 +12,7 @@ import type { NumberTrack } from '../text/numbers.js'
 import type { SplitTrack } from '../text/split.js'
 import type { PinTrack } from '../scroll/pin.js'
 import type { ProgressTrack, ScrollTimeline } from '../scroll/timeline.js'
+import type { ShowcaseTrack } from '../showcase/widgets.js'
 import type { SvgTrack } from '../svg/draw.js'
 import type { PaintTrack } from '../text/paint.js'
 
@@ -65,6 +66,7 @@ export interface StyleTrack {
   scrollRing?: number
   scrollProgress?: ProgressTrack
   svg?: SvgTrack
+  showcase?: ShowcaseTrack
   textPlayback?: TextPlaybackTrack
   paint?: PaintTrack
   numbers?: NumberTrack
@@ -83,7 +85,7 @@ export interface StyleTrack {
 /** Where a step's motion lands. Keyed parts join `host` in a later commit. */
 export type CompiledTarget = { kind: 'host' }
 
-export type RendererName = 'style' | 'pan' | 'swipe' | 'hold' | 'carousel' | 'flip-card' | 'split' | 'scroll-ring' | 'scroll-progress' | 'flip' | 'form' | 'svg' | 'audio' | 'text-playback' | 'text-paint' | 'numbers' | 'scroll-pin' | 'accordion' | 'expand' | 'indicator' | 'navigation-scroll'
+export type RendererName = 'style' | 'pan' | 'swipe' | 'hold' | 'carousel' | 'flip-card' | 'split' | 'scroll-ring' | 'scroll-progress' | 'flip' | 'form' | 'svg' | 'audio' | 'text-playback' | 'text-paint' | 'numbers' | 'scroll-pin' | 'accordion' | 'expand' | 'indicator' | 'navigation-scroll' | 'showcase'
 
 export function usesPlayhead(renderer: RendererName | null): boolean {
   return renderer !== 'hold' && renderer !== 'scroll-progress' && renderer !== 'scroll-pin' && renderer !== 'navigation-scroll'

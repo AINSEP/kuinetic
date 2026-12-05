@@ -26,6 +26,8 @@ import { bindTextPlayback, prepareTextPlayback } from './text/playback.js'
 import { numbersProblem, prepareNumbers } from './text/numbers.js'
 import { prepareSplit, splitProblem } from './text/split.js'
 import { prepareScrollRenderer } from './scroll/renderer.js'
+import { bindShowcase, showcaseRenderer } from './showcase/index.js'
+import type { ShowcaseInputs } from './showcase/index.js'
 import { bindSvg, svgPresets } from './svg/draw.js'
 import type { SvgInputs } from './svg/draw.js'
 import { preparePaint } from './text/paint.js'
@@ -38,6 +40,7 @@ export interface Attachment {
   parts: KuiParts | undefined
   svg?: SvgInputs
   media?: MediaInputs
+  showcase?: ShowcaseInputs
   styleFunction: boolean
   style?: StyleProp<object>
   text?: string
@@ -63,6 +66,7 @@ const RENDERERS: Readonly<Record<RendererName, Requirements>> = {
   'scroll-progress': { hosts: ['view', 'text', 'pressable', 'scroll', 'carousel'], parts: [] },
   flip: { hosts: ['view'], parts: [] },
   form: { hosts: ['view', 'pressable'], parts: [] },
+  showcase: { hosts: ['view'], parts: [] },
   svg: { hosts: ['view', 'pressable'], parts: [] },
   audio: { hosts: ['view', 'text', 'pressable', 'scroll', 'carousel'], parts: [] },
   'text-playback': { hosts: ['text'], parts: [] },
@@ -77,7 +81,7 @@ const RENDERERS: Readonly<Record<RendererName, Requirements>> = {
 const EMPTY_STYLE: StyleTrack = { channels: [] }
 const INPUT_RENDERERS = new Set<RendererName>(['swipe', 'hold', 'scroll-progress', 'audio'])
 
-const TIME_RENDERERS = new Set<RendererName>(['flip', 'form', 'split', 'svg', 'audio', 'text-playback', 'text-paint', 'numbers', 'accordion', 'expand', 'indicator'])
+const TIME_RENDERERS = new Set<RendererName>(['flip', 'form', 'split', 'svg', 'audio', 'text-playback', 'text-paint', 'numbers', 'accordion', 'expand', 'indicator', 'showcase'])
 const SCROLL_RENDERERS = new Set<RendererName>(['style', 'scroll-progress', 'scroll-ring', 'scroll-pin'])
 const SCROLL_TIMELINES = new Set<Timeline>(['scroll', 'view'])
 
@@ -217,7 +221,7 @@ function prepareSourceRenderer(effect: ResolvedEffect) {
   const navigation = prepareNavigationRenderer(effect)
   if (navigation) return navigation
   if (effect.primitive.id === MOTION_PATH_DESCRIPTOR.id) return preparePathRenderer(effect)
-  return prepareMediaRenderer(effect)
+  return showcaseRenderer(effect) ?? prepareMediaRenderer(effect)
 }
 
 /** Route shared presets and tracks to a native renderer. */
@@ -269,6 +273,10 @@ export function bindRenderer(prepared: CompiledStep, host: Attachment, timeline:
   const driver = timelineProblem(step.renderer, step.style, timeline)
   if (driver) problems.push(driver)
   if (problems.length === 0 && step.renderer === 'svg') return bindSvgRenderer(step, host, diagnostics)
+  if (problems.length === 0 && step.renderer === 'showcase') {
+    const showcase = bindShowcase(step, host, diagnostics)
+    return showcase ? { ...step, style: { ...step.style, showcase }, target: { kind: 'host' } } : withoutRenderer(step, 'unsupported')
+  }
   const style = problem ? step.style : bindStyle(step, host, problems)
   if (problems.length === 0) return { ...step, style, target: { kind: 'host' } }
   diagnostics.push(...problems.map((message) => `"${step.effect}": ${message}`))

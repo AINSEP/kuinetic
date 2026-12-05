@@ -28,7 +28,8 @@ export interface Scheduled {
 
 function memberOf(effect: ResolvedEffect, repeat: string | undefined, duration: number | undefined): SequenceMember {
   const { spec, primitive } = effect
-  const measured = duration === undefined ? spec.duration : `${duration}ms`
+  const override = duration ?? (primitive.id === 'compare' ? effect.durationMs : undefined)
+  const measured = override === undefined ? spec.duration : `${override}ms`
   return {
     name: spec.name,
     primitiveId: primitive.id,
