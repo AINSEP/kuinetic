@@ -12,6 +12,7 @@ import type { Axis } from '../shared/gesture/math.js'
 import type { Timeline } from '../shared/types.js'
 import { FLIP_CONTAINER_DESCRIPTOR, flipVariantPlan } from '../shared/layout/flip.js'
 import { MOTION_PATH_DESCRIPTOR } from '../shared/path/motion-path.js'
+import { AUDIO_SOURCE_DESCRIPTOR } from '../shared/simulation/audio.js'
 import { formParts, prepareField } from './forms/index.js'
 import { preparePan } from './gesture/pan.js'
 import { prepareTravel } from './path/travel.js'
@@ -52,12 +53,13 @@ const RENDERERS: Readonly<Record<RendererName, Requirements>> = {
   flip: { hosts: ['view'], parts: [] },
   form: { hosts: ['view', 'pressable'], parts: [] },
   svg: { hosts: ['view', 'pressable'], parts: [] },
+  audio: { hosts: ['view', 'text', 'pressable', 'scroll', 'carousel'], parts: [] },
 }
 
 const EMPTY_STYLE: StyleTrack = { channels: [] }
-const INPUT_RENDERERS = new Set<RendererName>(['swipe', 'hold', 'scroll-progress'])
+const INPUT_RENDERERS = new Set<RendererName>(['swipe', 'hold', 'scroll-progress', 'audio'])
 
-const TIME_RENDERERS = new Set<RendererName>(['flip', 'form', 'split', 'svg'])
+const TIME_RENDERERS = new Set<RendererName>(['flip', 'form', 'split', 'svg', 'audio'])
 const SCROLL_RENDERERS = new Set<RendererName>(['style', 'scroll-progress', 'scroll-ring'])
 const SCROLL_TIMELINES = new Set<Timeline>(['scroll', 'view'])
 
@@ -159,6 +161,9 @@ function prepareContentRenderer(effect: ResolvedEffect) {
 export function prepareRenderer(effect: ResolvedEffect) {
   const browserOnly = browserOnlyValues(effect)
   if (browserOnly.length > 0) return refuse(browserOnly)
+  if (effect.primitive.id === AUDIO_SOURCE_DESCRIPTOR.id) {
+    return { renderer: 'audio' as const, style: EMPTY_STYLE, channels: [...AUDIO_SOURCE_DESCRIPTOR.channels], problems: [] }
+  }
   const scroll = prepareScrollRenderer(effect)
   if (scroll) return scroll
   if (effect.primitive.id === MOTION_PATH_DESCRIPTOR.id) return preparePathRenderer(effect)
@@ -181,7 +186,7 @@ export function bindRenderer(step: CompiledStep, host: Attachment, timeline: Tim
   const problems = problem ? [problem] : []
   const driver = timelineProblem(step.renderer, step.style, timeline)
   if (driver) problems.push(driver)
-  const style = problem || driver ? step.style : bindStyle(step, host, problems)
+  const style = problem || (driver && step.renderer === 'svg') ? step.style : bindStyle(step, host, problems)
   if (problems.length === 0) return { ...step, style, target: { kind: 'host' } }
   diagnostics.push(...problems.map((message) => `"${step.effect}": ${message}`))
   return withoutRenderer(step, 'unsupported')

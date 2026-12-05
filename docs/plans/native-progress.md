@@ -59,6 +59,7 @@ at its top and the owner amendments at its bottom win over the plan body.
 | B25 | Keyed FLIP, measured cascade columns and Layout example | (pending) | GitHub CI pending |
 | B27 | Controlled form field visuals and Forms example | (pending) | GitHub CI pending |
 | B31 | SVG stroke drawing, fills, charts, keyed logos and Svg example | (pending) | GitHub CI pending |
+| B45 | App-supplied PCM and spectrum, scoped audio bands and Audio example | (pending) | GitHub CI pending |
 
 ## Next
 
@@ -102,6 +103,8 @@ at its top and the owner amendments at its bottom win over the plan body.
 - B27: On iOS and Android, verify keyboard focus and blur with an empty and a filled TextInput,
   switch semantics, and single checked-state announcements and range adjustment with TalkBack and VoiceOver.
 - B31: On iOS and Android, verify animated dash, stroke color and fill repaint, logo transform origins, chart baselines and SVG clipping.
+- B45: On iOS and Android, verify Expo playback sample delivery and cadence, audio route changes,
+  interruption and resume, and end-to-end latency in the Audio example.
 
 - Review 1: On iOS and Android, scroll with a Reanimated handler and confirm the app's scroll
   and drag callbacks fire alongside visibility updates. Scroll a horizontal list below the fold

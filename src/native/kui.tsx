@@ -7,7 +7,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler'
 // RNGH uses this context for both its standalone root and the root mounted by Kui.Provider.
 import GestureHandlerRootViewContext from 'react-native-gesture-handler/src/GestureHandlerRootViewContext'
 import { normalizeFx } from '../shared/fx.js'
-import type { Fx } from '../shared/fx.js'
+import { AudioScope } from './audio.js'
 import { KuiDelayContext, markHost } from './cascade.js'
 import { Carousel } from './carousel/Carousel.js'
 import type { CarouselProps } from './carousel/Carousel.js'
@@ -21,6 +21,7 @@ import { useDevice } from './device.js'
 import { consoleReporter, diagnose } from './diagnostics.js'
 import type { Reporter } from './diagnostics.js'
 import { formChildren, formRuntime } from './forms/index.js'
+import type { Fx } from './fx.js'
 import { HostGestures } from './gesture/index.js'
 import { panRange, REST_PAN } from './gesture/pan.js'
 import type { PanState } from './gesture/pan.js'
@@ -246,6 +247,13 @@ function useHostCadence(declaration: KuiDeclaration | undefined, bound: ReturnTy
   return { period, onscreen: onscreen === true, onVisibility: period > 0 ? setOnscreen : undefined, finite: (bound?.spanMs ?? 0) > 0 }
 }
 
+function useHostAudio(bound: ReturnType<typeof useBoundDeclaration>, inputs: KuiInputs | undefined) {
+  const step = bound?.steps.find((step) => step.renderer === 'audio')
+  const source = inputs?.audio
+  useWarnings(step && !source ? [`"${step.effect}": missing inputs.audio; using silence`] : undefined)
+  return { step, source }
+}
+
 function pressableToggle(kind: HostKind, bound: ReturnType<typeof useBoundDeclaration>): boolean {
   return kind === 'pressable' && Boolean(bound?.steps.some((step) => step.style.tween?.toggle))
 }
@@ -297,7 +305,7 @@ function useHostPlayback(
     spec: activationOf(declaration, toggle, hasFlip ? 'manual' : undefined), threshold: declaration?.parsed.threshold,
   }), [declaration, toggle, hasFlip])
   const mountedPresent = useRef(present).current // absent at mount: nothing plays until it enters
-  const immediate = kind !== 'carousel' && startsOnMount(spec)
+  const immediate = (kind !== 'carousel' || bound?.steps.some(({ renderer }) => renderer === 'audio')) && startsOnMount(spec)
   const local = motion ? {} : { declaration, bound }
   const own = usePlayhead(local.declaration, mountedPresent && immediate, delay, local.bound)
   usePlayheadBinding(motion, bound)
@@ -322,6 +330,7 @@ function host<Ref, Props extends KuiDeclarationProps>(
     const contentText = (rest as { children?: ReactNode }).children
     const text = useTextBinding(kind, contentText)
     const bound = useBoundDeclaration(declaration, { kind, parts, svg: inputs?.svg }, authoredStyle, text)
+    const audio = useHostAudio(bound, inputs)
     const { period, onscreen, onVisibility, finite } = useHostCadence(declaration, bound)
     const cascade = useLayoutCascade(declaration, contentText)
     const { flip, spec, threshold, immediate, playhead, director } =
@@ -352,7 +361,9 @@ function host<Ref, Props extends KuiDeclarationProps>(
         <KuiCompiledContext.Provider value={bound}>
           <KuiPlayheadContext.Provider value={playhead}>
             <KuiDelayContext.Provider value={undefined}>
-              {gone ? null : <>{travel.overlay}{content}</>}
+              <AudioScope {...audio} playhead={playhead} active={active}>
+                {gone ? null : <>{travel.overlay}{content}</>}
+              </AudioScope>
             </KuiDelayContext.Provider>
           </KuiPlayheadContext.Provider>
         </KuiCompiledContext.Provider>
