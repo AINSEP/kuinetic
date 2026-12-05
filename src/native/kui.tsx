@@ -26,6 +26,7 @@ import { panRange, REST_PAN } from './gesture/pan.js'
 import type { PanState } from './gesture/pan.js'
 import type { KuiInputs } from './gesture/release.js'
 import { useLayoutCascade } from './layout/index.js'
+import { svgContent } from './svg/index.js'
 import { usePathTravel } from './path/travel.js'
 import { usePlayhead, usePlayheadBinding } from './playhead/index.js'
 import type { Attachment, HostKind, KuiParts } from './renderers.js'
@@ -144,14 +145,14 @@ function useDeclaration(
   return declaration
 }
 
-function useBoundDeclaration(declaration: KuiDeclaration | undefined, host: Pick<Attachment, 'kind' | 'parts'>,
+function useBoundDeclaration(declaration: KuiDeclaration | undefined, host: Pick<Attachment, 'kind' | 'parts' | 'svg'>,
   authored: StyleLike, { text, textLines }: Pick<Attachment, 'text' | 'textLines'>) {
-  const { kind, parts } = host
+  const { kind, parts, svg } = host
   const prepared = useMemo(() => declaration && (declaration.prepared ?? prepareDeclaration(declaration.parsed)), [declaration])
   const bound = useMemo(() => prepared?.bind({
-    kind, parts, styleFunction: typeof authored === 'function',
+    kind, parts, svg, styleFunction: typeof authored === 'function',
     style: typeof authored !== 'function' ? authored : undefined, text, textLines,
-  }), [prepared, kind, parts, authored, text, textLines])
+  }), [prepared, kind, parts, svg, authored, text, textLines])
   useWarnings(bound?.diagnostics)
   return bound
 }
@@ -320,7 +321,7 @@ function host<Ref, Props extends KuiDeclarationProps>(
     }
     const contentText = (rest as { children?: ReactNode }).children
     const text = useTextBinding(kind, contentText)
-    const bound = useBoundDeclaration(declaration, { kind, parts }, authoredStyle, text)
+    const bound = useBoundDeclaration(declaration, { kind, parts, svg: inputs?.svg }, authoredStyle, text)
     const { period, onscreen, onVisibility, finite } = useHostCadence(declaration, bound)
     const cascade = useLayoutCascade(declaration, contentText)
     const { flip, spec, threshold, immediate, playhead, director } =
@@ -340,7 +341,8 @@ function host<Ref, Props extends KuiDeclarationProps>(
     const paint = scrollPaint(bound, scroll, playhead, card.children)
     const form = formRuntime(bound, playhead, { inputs, parts, motion, autoplay: immediate })
     const style = useHostStyle(bound, layout.style, { ...playhead, samples: paint.samples }, { paths: travel.paths, pan, invalid: form.invalid })
-    const props = { ...rest, ...layout.props, ...formChildren(paint.children, form.fields, gestureHost), style } as Omit<Props, keyof KuiDeclarationProps>
+    const { children: artwork } = svgContent(paint.children, bound, parts, playhead)
+    const props = { ...rest, ...layout.props, ...formChildren(artwork, form.fields, gestureHost), style } as Omit<Props, keyof KuiDeclarationProps>
     const node = render(props, layout.ref, director.edge, { inputs, active, onLines: text.onLines })
     const content = useHostContent(gestureHost, node, layout, {
       ...gestures, active: active && !disabled, inputs, testID: (rest as ViewProps).testID,

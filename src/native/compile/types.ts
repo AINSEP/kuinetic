@@ -6,6 +6,7 @@ import type { PathTrack } from '../path/travel.js'
 import type { FlipCardTrack, TurnTrack } from '../spatial/flip.js'
 import type { SplitTrack } from '../text/split.js'
 import type { ProgressTrack, ScrollTimeline } from '../scroll/timeline.js'
+import type { SvgTrack } from '../svg/draw.js'
 
 /**
  * The compiler's output: plain numbers, strings, arrays and objects only, so a worklet playhead
@@ -56,6 +57,7 @@ export interface StyleTrack {
   split?: SplitTrack
   scrollRing?: number
   scrollProgress?: ProgressTrack
+  svg?: SvgTrack
   tween?: {
     groups: { ease: string; intervals: number }[]
     toggle: boolean
@@ -66,7 +68,7 @@ export interface StyleTrack {
 /** Where a step's motion lands. Keyed parts join `host` in a later commit. */
 export type CompiledTarget = { kind: 'host' }
 
-export type RendererName = 'style' | 'pan' | 'swipe' | 'hold' | 'carousel' | 'flip-card' | 'split' | 'scroll-ring' | 'scroll-progress' | 'flip' | 'form'
+export type RendererName = 'style' | 'pan' | 'swipe' | 'hold' | 'carousel' | 'flip-card' | 'split' | 'scroll-ring' | 'scroll-progress' | 'flip' | 'form' | 'svg'
 
 export type StepSupport = 'supported' | 'unsupported' | 'dropped'
 

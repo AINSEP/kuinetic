@@ -18,6 +18,8 @@ import { prepareTravel } from './path/travel.js'
 import { prepareSpatial } from './spatial/flip.js'
 import { prepareSplit, splitProblem } from './text/split.js'
 import { prepareScrollRenderer } from './scroll/renderer.js'
+import { bindSvg, svgPresets } from './svg/draw.js'
+import type { SvgInputs } from './svg/draw.js'
 
 export type HostKind = 'view' | 'text' | 'pressable' | 'scroll' | 'carousel'
 export type KuiParts = Readonly<Record<string, ReactNode>>
@@ -25,6 +27,7 @@ export type KuiParts = Readonly<Record<string, ReactNode>>
 export interface Attachment {
   kind: HostKind
   parts: KuiParts | undefined
+  svg?: SvgInputs
   styleFunction: boolean
   style?: StyleProp<object>
   text?: string
@@ -48,12 +51,13 @@ const RENDERERS: Readonly<Record<RendererName, Requirements>> = {
   'scroll-progress': { hosts: ['view', 'text', 'pressable', 'scroll', 'carousel'], parts: [] },
   flip: { hosts: ['view'], parts: [] },
   form: { hosts: ['view', 'pressable'], parts: [] },
+  svg: { hosts: ['view', 'pressable'], parts: [] },
 }
 
 const EMPTY_STYLE: StyleTrack = { channels: [] }
 const INPUT_RENDERERS = new Set<RendererName>(['swipe', 'hold', 'scroll-progress'])
 
-const TIME_RENDERERS = new Set<RendererName>(['flip', 'form', 'split'])
+const TIME_RENDERERS = new Set<RendererName>(['flip', 'form', 'split', 'svg'])
 const SCROLL_RENDERERS = new Set<RendererName>(['style', 'scroll-progress', 'scroll-ring'])
 const SCROLL_TIMELINES = new Set<Timeline>(['scroll', 'view'])
 
@@ -160,6 +164,10 @@ export function prepareRenderer(effect: ResolvedEffect) {
   if (effect.primitive.id === MOTION_PATH_DESCRIPTOR.id) return preparePathRenderer(effect)
   const renderer = prepareContentRenderer(effect) ?? prepareGestureRenderer(effect)
   if (renderer) return renderer
+  if (svgPresets.has(effect.spec.name)) {
+    return { renderer: 'svg' as const, style: EMPTY_STYLE,
+      channels: effect.primitive.channels.map((channel) => `svg:${channel}`), problems: [] }
+  }
   if (effect.tween) return prepareTweenRenderer(effect)
   return prepareSpatial(effect) ?? prepareField(effect) ?? prepareStyleRenderer(effect)
 }
@@ -173,7 +181,7 @@ export function bindRenderer(step: CompiledStep, host: Attachment, timeline: Tim
   const problems = problem ? [problem] : []
   const driver = timelineProblem(step.renderer, step.style, timeline)
   if (driver) problems.push(driver)
-  const style = problem ? step.style : bindStyle(step.style, host, problems)
+  const style = problem || driver ? step.style : bindStyle(step, host, problems)
   if (problems.length === 0) return { ...step, style, target: { kind: 'host' } }
   diagnostics.push(...problems.map((message) => `"${step.effect}": ${message}`))
   return withoutRenderer(step, 'unsupported')
@@ -184,7 +192,12 @@ function requirementsOf(renderer: RendererName, effect: string): Requirements {
   return renderer === 'form' ? { ...requirements, parts: formParts(effect) } : requirements
 }
 
-function bindStyle(style: StyleTrack, host: Attachment, problems: string[]): StyleTrack {
+function bindStyle(step: CompiledStep, host: Attachment, problems: string[]): StyleTrack {
+  const { style } = step
+  if (step.renderer === 'svg') {
+    const svg = bindSvg(step, host.svg, host.parts, problems)
+    return { ...style, svg }
+  }
   if (style.split) {
     const problem = splitProblem(style.split, host.text)
     if (problem) problems.push(problem)
