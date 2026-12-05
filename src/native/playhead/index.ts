@@ -55,13 +55,14 @@ export interface KuiController {
 
 const INTERNAL = Symbol('nativePlayhead')
 type NativeController = KuiController & {
-  [INTERNAL]: { restore(): void; state(): PlayheadState; attach(binding: PlaybackBinding): () => void }
+  [INTERNAL]: { restore(): void; state(): PlayheadState; attach(binding: PlaybackBinding): () => void; runId: SharedValue<number> }
 }
 
 /** Keep one transport for all attached hosts, including steps only some of them can paint. */
 export function usePlayheadBinding(motion: KuiController | undefined, compiled: CompiledDeclaration | undefined) {
   const mask = compiled?.steps.map((step) => step.support === 'supported' ? '1' : '0').join('')
-  const encoded = JSON.stringify(compiled?.steps.map((step) => step.renderer === 'split' && step.endMs !== null ? step.durationMs : null))
+  const encoded = JSON.stringify(compiled?.steps.map((step) =>
+    (step.renderer === 'split' || step.renderer === 'text-playback') && step.endMs !== null ? step.durationMs : null))
   useLayoutEffect(() => {
     if (motion && mask !== undefined) return (motion as NativeController)[INTERNAL].attach({ mask, durations: JSON.parse(encoded!) })
   }, [motion, mask, encoded])
@@ -75,6 +76,11 @@ export function restorePlayhead(playhead: KuiController): void {
 /** Read transport intent on JS, including controls queued for the UI thread. */
 export function cadenceState(playhead: KuiController): PlayheadState {
   return (playhead as NativeController)[INTERNAL].state()
+}
+
+/** Playback generations let JS text distinguish a replay at time zero from an old frame. */
+export function playbackRunId(playhead: KuiController): SharedValue<number> {
+  return (playhead as NativeController)[INTERNAL].runId
 }
 
 function transportState(host: Host): PlayheadState {
@@ -209,9 +215,9 @@ export function usePlayhead(declaration: KuiDeclaration | undefined, autoplay: b
   const controller = useMemo(
     (): NativeController => ({
       ...transport(core), ...tuning(core), elapsed, progress, state, samples, declaration,
-      [INTERNAL]: { restore: () => settleRun(core, true, false), state: () => transportState(host), attach },
+      [INTERNAL]: { restore: () => settleRun(core, true, false), state: () => transportState(host), attach, runId },
     }),
-    [core, elapsed, progress, state, samples, declaration, host, attach],
+    [core, elapsed, progress, state, samples, declaration, host, attach, runId],
   )
 
   useEffect(() => {

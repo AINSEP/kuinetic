@@ -1,4 +1,4 @@
-import { forwardRef, useContext, useEffect, useMemo, useRef, useState } from 'react'
+import { forwardRef, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import type { ComponentProps, ComponentRef, ForwardedRef, ForwardRefExoticComponent, ReactElement, ReactNode, RefAttributes, RefObject } from 'react'
 import { Pressable, unstable_TextAncestorContext, View } from 'react-native'
 import type { FlatList, ScrollView, Text, ViewProps } from 'react-native'
@@ -36,6 +36,7 @@ import type { StyleLike } from './style.js'
 import type { KuiController } from './playhead/index.js'
 import { TextHost } from './text/index.js'
 import type { LineLayout } from './text/index.js'
+import type { TextCycle } from './text/playback.js'
 import { useMeasureRef, useVisibility, visibilityStyles } from './visibility.js'
 import type { Measurable } from './visibility.js'
 
@@ -222,10 +223,15 @@ function useHostCadence(declaration: KuiDeclaration | undefined, bound: ReturnTy
   const every = declaration?.parsed.every
   const cadence = useMemo(() => cadencePeriod(every), [every])
   useWarnings(cadence.warnings)
-  const canRender = bound && cadence.period > 0 && bound.steps.some((step) => step.support === 'supported')
+  const canRender = bound?.steps.some((step) => step.support === 'supported')
   const period = canRender ? cadence.period : 0
   const [onscreen, setOnscreen] = useState<boolean>()
-  return { period, onscreen: onscreen === true, onVisibility: period > 0 ? setOnscreen : undefined, finite: (bound?.spanMs ?? 0) > 0 }
+  const cycle = useRef<(() => void) | undefined>(undefined)
+  const advance = useCallback(() => cycle.current?.(), [])
+  const wordCadence = period > 0 && bound?.steps.some((step) => step.style.textPlayback?.program?.kind === 'words')
+  const textCycle = wordCadence ? { cycle, onCycle: advance } : { cycle: undefined, onCycle: undefined }
+  return { period, onscreen: onscreen === true, onVisibility: period > 0 ? setOnscreen : undefined,
+    finite: (bound?.spanMs ?? 0) > 0, ...textCycle }
 }
 
 function pressableToggle(kind: HostKind, bound: ReturnType<typeof useBoundDeclaration>): boolean {
@@ -265,7 +271,7 @@ function host<Ref, Props extends KuiDeclarationProps>(
   name: string,
   kind: HostKind,
   render: (props: Omit<Props, keyof KuiDeclarationProps>, ref: ForwardedRef<Ref>, edge: (edge: Edge) => void,
-    runtime: { inputs: Props['inputs']; active: boolean; onLines: (layout: LineLayout | undefined) => void }) => ReactElement,
+    runtime: { inputs: Props['inputs']; active: boolean; onLines: (layout: LineLayout | undefined) => void; cycle?: TextCycle }) => ReactElement,
 ) {
   const gestureHost = kind === 'view' || kind === 'pressable'
   const fallback = kind === 'carousel' ? 'carousel' : undefined
@@ -278,7 +284,7 @@ function host<Ref, Props extends KuiDeclarationProps>(
     const contentText = (rest as { children?: ReactNode }).children
     const text = useTextBinding(kind, contentText)
     const bound = useBoundDeclaration(declaration, { kind, parts }, authoredStyle, text)
-    const { period, onscreen, onVisibility, finite } = useHostCadence(declaration, bound)
+    const { period, onscreen, onVisibility, finite, cycle, onCycle } = useHostCadence(declaration, bound)
     const toggle = pressableToggle(kind, bound)
     const { spec, threshold } = useMemo(() => ({
       spec: activationOf(declaration, toggle), threshold: declaration?.parsed.threshold,
@@ -297,10 +303,10 @@ function host<Ref, Props extends KuiDeclarationProps>(
     const layout = useHostLayout(ref, { style: authoredStyle, onLayout: travel.onLayout, kind }, {
       active, spec: observedActivation(spec), threshold, edge: director.edge, playhead, onVisibility,
     })
-    useCadence({ active, period, onscreen, finite, playhead, director })
+    useCadence({ active, period, onscreen, finite, playhead, director, cycle: onCycle })
     const style = useHostStyle(bound, layout.style, playhead, { paths: travel.paths, pan })
     const props = { ...rest, ...layout.props, children: text.text ?? children, style } as Omit<Props, keyof KuiDeclarationProps>
-    const node = render(props, layout.ref, director.edge, { inputs, active, onLines: text.onLines })
+    const node = render(props, layout.ref, director.edge, { inputs, active, onLines: text.onLines, cycle })
     const content = useHostContent(gestureHost, node, layout, {
       ...gestures, active: active && !disabled, inputs, testID: (rest as ViewProps).testID,
     })
@@ -324,8 +330,8 @@ const KuiView = host<ViewRef, KuiProps>('Kui', 'view', (props, ref) => (
   <Animated.View {...props} ref={ref} />
 ))
 
-const KuiText = host<TextRef, KuiTextProps>('Kui.Text', 'text', (props, ref, _edge, { onLines }) => (
-  <TextHost {...props} ref={ref} onLines={onLines} />
+const KuiText = host<TextRef, KuiTextProps>('Kui.Text', 'text', (props, ref, _edge, { onLines, cycle }) => (
+  <TextHost {...props} ref={ref} onLines={onLines} cycle={cycle} />
 ))
 
 const KuiScrollView = host<ScrollRef, KuiScrollViewProps>('Kui.ScrollView', 'scroll', (props, ref) => (

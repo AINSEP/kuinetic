@@ -7,9 +7,12 @@ import { staggerOffsetsMs } from '../../shared/stagger.js'
 import { bucketByLine } from '../../shared/text/segments.js'
 import type { ReducedMotionPolicy } from '../../shared/types.js'
 import type { CompiledStep } from '../compile/types.js'
-import { KuiCompiledContext, KuiPlayheadContext } from '../context.js'
+import { KuiCompiledContext, KuiContext, KuiPlayheadContext } from '../context.js'
 import { useDevice } from '../device.js'
+import { playbackRunId } from '../playhead/index.js'
 import { curveOf } from '../playhead/sample.js'
+import { PlaybackText } from './playback.js'
+import type { TextCycle } from './playback.js'
 import { SplitRun, splitRuns } from './split.js'
 import type { Run, SplitPolicy } from './split.js'
 
@@ -79,10 +82,15 @@ function typography(props: NativeTextProps, fontScale: number) {
   return { key, scaling, font, em: (font.fontSize ?? 14) * scale }
 }
 
-type TextHostProps = TextProps & { onLines: (layout: LineLayout | undefined) => void }
+type TextHostProps = TextProps & { onLines: (layout: LineLayout | undefined) => void; cycle?: TextCycle }
 
-export const TextHost: ForwardRefExoticComponent<TextHostProps & RefAttributes<TextRef>> = forwardRef<TextRef, TextHostProps>(({ onLines, ...props }, ref) => {
+export const TextHost: ForwardRefExoticComponent<TextHostProps & RefAttributes<TextRef>> = forwardRef<TextRef, TextHostProps>(({ onLines, cycle, ...props }, ref) => {
   const compiled = useContext(KuiCompiledContext)
+  const clock = useContext(KuiPlayheadContext)!
+  const { focused } = useContext(KuiContext)
+  const playback = compiled?.steps.find((candidate) => candidate.renderer === 'text-playback')
+  if (playback) return <PlaybackText {...props} hostRef={ref} step={playback} cycle={cycle}
+    clock={clock} runId={playbackRunId(clock)} focused={focused} />
   const step = compiled?.steps.find((candidate) => candidate.renderer === 'split')
   if (!step) return <Animated.Text {...props} ref={ref} />
   return <SplitText {...props} hostRef={ref} step={step} onLines={onLines} policy={compiled!.reducedMotion} />

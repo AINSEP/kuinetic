@@ -13,6 +13,7 @@ import type { Timeline } from '../shared/types.js'
 import { MOTION_PATH_DESCRIPTOR } from '../shared/path/motion-path.js'
 import { preparePan } from './gesture/pan.js'
 import { prepareTravel } from './path/travel.js'
+import { bindTextPlayback, prepareTextPlayback } from './text/playback.js'
 import { prepareSplit, splitProblem } from './text/split.js'
 
 export type HostKind = 'view' | 'text' | 'pressable' | 'scroll' | 'carousel'
@@ -39,6 +40,7 @@ const RENDERERS: Readonly<Record<RendererName, Requirements>> = {
   hold: { hosts: ['view', 'pressable'], parts: [] },
   carousel: { hosts: ['carousel'], parts: [] },
   split: { hosts: ['text'], parts: [] },
+  'text-playback': { hosts: ['text'], parts: [] },
 }
 
 const EMPTY_STYLE: StyleTrack = { channels: [] }
@@ -111,6 +113,8 @@ export function prepareRenderer(effect: ResolvedEffect) {
   if (browserOnly.length > 0) return refuse(browserOnly)
   if (effect.primitive.id === MOTION_PATH_DESCRIPTOR.id) return preparePathRenderer(effect)
   if (effect.primitive.id === 'split-text' || effect.primitive.id === 'split-text-motion') return prepareSplit(effect)
+  const textPlayback = prepareTextPlayback(effect)
+  if (textPlayback) return textPlayback
   if (['carousel', 'carousel-slide', 'carousel-fade'].includes(effect.spec.name)) {
     const { carousel, warnings } = prepareCarousel(effect.params)
     if (!carousel) return refuse(warnings)
@@ -130,7 +134,8 @@ export function bindRenderer(step: CompiledStep, host: Attachment, timeline: Tim
   const inputOnly = step.renderer === 'swipe' || step.renderer === 'hold'
   const problem = attachmentProblem(RENDERERS[step.renderer], inputOnly ? { ...host, styleFunction: false } : host)
   const problems = problem ? [problem] : []
-  const style = problem ? step.style : bindStyle(step.style, host, timeline, problems)
+  let style = problem ? step.style : bindStyle(step.style, host, timeline, problems)
+  if (!problem && style.textPlayback) style = { ...style, textPlayback: bindTextPlayback(step, host.text, timeline, problems) }
   if (problems.length === 0) return { ...step, style, target: { kind: 'host' } }
   diagnostics.push(...problems.map((message) => `"${step.effect}": ${message}`))
   return withoutRenderer(step, 'unsupported')
