@@ -3,7 +3,7 @@ import type { TextProps, TextStyle } from 'react-native'
 
 // Text styles cross a View attachment, but box styles belong to the host.
 const METRICS = [
-  'fontFamily', 'fontSize', 'fontStyle', 'fontWeight', 'fontVariant', 'includeFontPadding',
+  'fontFamily', 'fontSize', 'fontStyle', 'fontWeight', 'fontVariant', 'fontVariationSettings', 'includeFontPadding',
   'letterSpacing', 'lineHeight', 'textAlign', 'textAlignVertical', 'textTransform', 'writingDirection',
 ] as const
 const PAINT = [

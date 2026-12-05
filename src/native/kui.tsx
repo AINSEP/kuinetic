@@ -445,7 +445,7 @@ type HostRender<Ref, Props extends KuiDeclarationProps> = (
   props: Omit<Props, keyof KuiDeclarationProps>, ref: ForwardedRef<Ref>, edge: (edge: Edge) => void,
   runtime: {
     inputs: Props['inputs']; parts: KuiParts | undefined; active: boolean
-    onLines: (layout: LineLayout | undefined) => void; cycle?: TextCycle; feedback: ReturnType<typeof useFeedback>
+    onLines: (layout: LineLayout | undefined) => void; cycle?: TextCycle; samples: ReturnType<typeof scrollPaint>['samples']; feedback: ReturnType<typeof useFeedback>
   },
 ) => ReactElement
 
@@ -492,7 +492,7 @@ function host<Ref, Props extends KuiDeclarationProps>(name: string, kind: HostKi
     const hostProps = { ...rest, ...layout.props, ...form.pressProps, ...access, ...icon.props, style }
     const pointer = pointerEvents(rest as ViewProps, edge, gestureHost ? spec : undefined)
     const props = { ...hostProps, ...pointer, ...feedbackProps(feedback, interactive.children, (hostProps as ViewProps).accessibilityState) } as Omit<Props, keyof KuiDeclarationProps>
-    const node = render(props, layout.ref, icon.wrapEdge(edge, { active, disabled, spec }), { inputs, parts, active, onLines: text.onLines, cycle, feedback })
+    const node = render(props, layout.ref, icon.wrapEdge(edge, { active, disabled, spec }), { inputs, parts, active, onLines: text.onLines, cycle, samples: paint.samples, feedback })
     const content = useHostContent(gestureHost, node, layout, {
       gestures: { ...gestures, active: simulation.active, inputs, simulationTouch: simulation.input, testID: (rest as ViewProps).testID }, media,
     })
@@ -511,8 +511,8 @@ const KuiView = host<ViewRef, KuiProps>('Kui', 'view', (props, ref, edge) => {
   return <Animated.View {...props} ref={ref} onFocus={tap(() => edge('focus'), onFocus)} onBlur={tap(() => edge('blur'), onBlur)} />
 })
 
-const KuiText = host<TextRef, KuiTextProps>('Kui.Text', 'text', (props, ref, _edge, { onLines, cycle }) => (
-  <TextHost {...props} ref={ref} onLines={onLines} cycle={cycle} />
+const KuiText = host<TextRef, KuiTextProps>('Kui.Text', 'text', (props, ref, _edge, { onLines, cycle, samples }) => (
+  <TextHost {...props} ref={ref} onLines={onLines} cycle={cycle} samples={samples} />
 ))
 
 const KuiScrollView = host<ScrollRef, KuiScrollViewProps>('Kui.ScrollView', 'scroll', (props, ref, _edge, { inputs, parts }) => (

@@ -76,6 +76,7 @@ at its top and the owner amendments at its bottom win over the plan body.
 | B38 | Press, hover and focus poses, SVG accents and Interaction example | (pending) | GitHub CI pending |
 | B34 | Feedback style tracks, loading indicators, bounded bursts, copy confirmation and refresh | (pending) | GitHub CI pending |
 | B47 | Bounded SVG particle and fluid simulation and Simulation example | (pending) | GitHub CI pending |
+| B21 | Variable font axes, measured marquee, projected extrusion and Text presets | (pending) | GitHub CI pending |
 
 ## Next
 
@@ -117,6 +118,9 @@ at its top and the owner amendments at its bottom win over the plan body.
 - B24: On iOS and Android, verify keyed snap settling, deceleration, nested scroller ownership,
   and seek behavior with a real player.
 - B13: On iOS and Android, verify perspective, edge-on flicker and overlapping hit order. Check Android z order and clipping during rotation.
+- B21: In Text on iOS and Android, verify Fabric applies axes on an app-supplied variable font,
+  check marquee seam continuity and clipping during resize and scrolling, and inspect extrusion
+  glyph quality and VoiceOver/TalkBack output.
 - B12: On iOS and Android, verify sibling z order, viewport clipping, overlapping hit targets and VoiceOver/TalkBack traversal.
 - B11: On iOS and Android, check for seam flashes, viewport clipping and resize during a drag.
 - B15: On iOS and Android, verify face culling, front/back text orientation, and focus and touch

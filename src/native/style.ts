@@ -46,7 +46,7 @@ export interface StyleBase {
 
 function isStyleStep({ renderer, style }: CompiledDeclaration['steps'][number], invalid?: boolean): boolean {
   if (renderer === 'interaction') return true
-  const paintsHost = renderer === 'style' || style.feedback?.kind === 'particles' || (renderer === 'form' && invalid)
+  const paintsHost = renderer === 'style' || style.moving?.kind === 'extrusion' || style.feedback?.kind === 'particles' || (renderer === 'form' && invalid)
   return Boolean(paintsHost && (style.channels.length > 0 || style.origin || style.path || style.turn))
 }
 
@@ -286,7 +286,7 @@ interface EffectLayers {
 
 function useStylePolicy(compiled: CompiledDeclaration | undefined, hasStyleSurface: boolean) {
   const { reducedMotion } = useDevice()
-  const policy = reducedMotion && (hasStyleSurface || compiled?.steps.some((step) => step.renderer === 'svg')) ? compiled!.reducedMotion : undefined
+  const policy = reducedMotion && (hasStyleSurface || compiled?.steps.some((step) => step.renderer === 'svg' || step.style.moving)) ? compiled!.reducedMotion : undefined
   return policy === 'crossfade' || policy === 'disable' ? policy : undefined
 }
 
@@ -334,7 +334,7 @@ export function useHostStyle(
   playhead: Parameters<typeof useKuiStyle>[2], layers: EffectLayers,
 ): unknown {
   const isFunction = typeof authored === 'function'
-  const surface = compiled?.steps.some(({ style }) => style.paint) ? 'box' : undefined
+  const surface = compiled?.steps.some(({ style }) => style.paint || (style.moving && style.moving.kind !== 'axis')) ? 'box' : undefined
   const animated = useKuiStyle(compiled, isFunction ? undefined : authored, playhead, { ...layers, surface })
   const merged = isFunction ? authored : [authored, animated]
   return merged

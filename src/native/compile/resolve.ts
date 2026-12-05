@@ -9,6 +9,7 @@ import { resolvePlayback } from '../../shared/repeat.js'
 import { SCROLL_PROGRESS_RING_TRACK } from '../../shared/scroll/tracks.js'
 import { resolveRepeatGap } from '../../shared/timing/playback.js'
 import { CSS_TIMING_PARAMETERS } from '../../shared/timing/parameters.js'
+import { VAR_AXIS_DESCRIPTOR, varAxisVariant } from '../../shared/text/tracks.js'
 import { cascadeTime, timeMs } from '../../shared/timing/sequence.js'
 import { readTween } from '../../shared/tween/model.js'
 import type { TweenDirection, TweenRead } from '../../shared/tween/model.js'
@@ -38,6 +39,7 @@ export interface ResolvedEffect {
   repeatDelayMs: number
   yoyo: boolean
   diagnostics: string[]
+  rejectedParams: ReadonlySet<string>
 }
 
 export interface Lookup {
@@ -105,7 +107,7 @@ function playbackOf(spec: EffectSpec, found: Found & { keyframed: boolean }, tim
 }
 
 /** Keep named values in parameter form, including the schema fallback for a rejected value. */
-function validatedParams(spec: EffectSpec, schema: ParameterSchema, warn: (message: string) => void): Record<string, string> {
+function validatedParams(spec: EffectSpec, schema: ParameterSchema, warn: (message: string) => void, rejected: Set<string>): Record<string, string> {
   const params: Record<string, string> = {}
   for (const [key, raw] of Object.entries(spec.params)) {
     const param = Object.hasOwn(schema, key) ? schema[key] : undefined
@@ -120,7 +122,10 @@ function validatedParams(spec: EffectSpec, schema: ParameterSchema, warn: (messa
     }
     const result = validate(raw, param)
     params[key] = result.value
-    if (!result.ok) warn(`"${spec.name}": parameter "${key}": ${result.reason} — got "${raw}", using default "${param.default}"`)
+    if (!result.ok) {
+      rejected.add(key)
+      warn(`"${spec.name}": parameter "${key}": ${result.reason} — got "${raw}", using default "${param.default}"`)
+    }
   }
   return params
 }
@@ -165,6 +170,14 @@ function withFieldTiming(name: string, found: Found): Found {
   return { ...found, primitive: { ...primitive, parameters: { ...timing, ...primitive.parameters } } }
 }
 
+function readParameters(raw: EffectSpec, found: Found, schema: ParameterSchema, warn: (message: string) => void) {
+  const axis = found.primitive.id === VAR_AXIS_DESCRIPTOR.id ? varAxisVariant(raw, warn) : undefined
+  const rejectedParams = new Set(axis?.params && !axis.schema ? ['axis'] : [])
+  const authored = { ...raw, params: axis?.params ?? raw.params }
+  const params = validatedParams(authored, { ...schema, ...axis?.schema }, warn, rejectedParams)
+  return { params, rejectedParams }
+}
+
 function resolveOne(raw: EffectSpec, preset: Found, timeline: Timeline): ResolvedEffect {
   const found = withFieldTiming(raw.name, preset)
   const diagnostics: string[] = []
@@ -173,12 +186,13 @@ function resolveOne(raw: EffectSpec, preset: Found, timeline: Timeline): Resolve
   const tween = readEffectTween(raw, found, warn)
   const keyframed = found.tracks.length > 0 || tween !== undefined
   const { schema, defaults } = parameterDefaults(raw.name, found, keyframed)
-  const spec = { ...raw, params: validatedParams(tween ? { ...raw, params: tween.params } : raw, schema, warn) }
+  const named = readParameters(tween ? { ...raw, params: tween.params } : raw, found, schema, warn)
+  const spec = { ...raw, params: named.params }
   const params = { ...defaults, ...spec.params }
   const { legs, ...timing } = effectTiming(spec, params, found, schema)
   const playback = playbackOf(spec, { ...found, keyframed }, timeline, warn)
   if (legs && timeline === 'time') playback.repeat ??= 'infinite'
-  return { ...found, keyframed, tween, params, diagnostics, ...timing, ...playback,
+  return { ...found, keyframed, tween, params, diagnostics, rejectedParams: named.rejectedParams, ...timing, ...playback,
     ...(found.primitive.id === 'split-text-motion' && splitMotion(params)),
     ...(textPlaybackLoops(found.primitive.id, params) && { repeat: 'infinite' }),
   }

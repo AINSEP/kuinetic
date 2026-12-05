@@ -19,6 +19,7 @@ import type { ProgressTrack, ScrollTimeline } from '../scroll/timeline.js'
 import type { SimulationTrack } from '../simulation.js'
 import type { SvgTrack } from '../svg/draw.js'
 import type { PaintTrack } from '../text/paint.js'
+import type { MovingTrack } from '../text/moving.js'
 
 /**
  * The compiler's output: plain numbers, strings, arrays and objects only, so a worklet playhead
@@ -72,6 +73,7 @@ export interface StyleTrack {
   svg?: SvgTrack
   textPlayback?: TextPlaybackTrack
   paint?: PaintTrack
+  moving?: MovingTrack
   numbers?: NumberTrack
   pin?: PinTrack
   navigationOpen?: true
@@ -93,7 +95,7 @@ export interface StyleTrack {
 /** Where a step's motion lands. Keyed parts join `host` in a later commit. */
 export type CompiledTarget = { kind: 'host' }
 
-export type RendererName = 'style' | 'pan' | 'swipe' | 'hold' | 'carousel' | 'flip-card' | 'split' | 'scroll-ring' | 'scroll-progress' | 'flip' | 'form' | 'svg' | 'audio' | 'text-playback' | 'text-paint' | 'numbers' | 'scroll-pin' | 'accordion' | 'expand' | 'indicator' | 'navigation-scroll' | 'scroll-navigation' | 'scroll-scrub' | 'ambient' | 'interaction' | 'feedback' | 'simulation'
+export type RendererName = 'style' | 'pan' | 'swipe' | 'hold' | 'carousel' | 'flip-card' | 'split' | 'scroll-ring' | 'scroll-progress' | 'flip' | 'form' | 'svg' | 'audio' | 'text-playback' | 'text-paint' | 'text-moving' | 'numbers' | 'scroll-pin' | 'accordion' | 'expand' | 'indicator' | 'navigation-scroll' | 'scroll-navigation' | 'scroll-scrub' | 'ambient' | 'interaction' | 'feedback' | 'simulation'
 
 export function usesPlayhead(renderer: RendererName | null): boolean {
   return renderer !== 'hold' && renderer !== 'scroll-progress' && renderer !== 'scroll-pin' && renderer !== 'navigation-scroll'

@@ -10,6 +10,7 @@ import type { CompiledDeclaration, CompiledStep } from '../compile/types.js'
 import { KuiCompiledContext, KuiContext, KuiPlayheadContext } from '../context.js'
 import { useDevice } from '../device.js'
 import { playbackRunId } from '../playhead/index.js'
+import type { KuiController } from '../playhead/index.js'
 import { curveOf } from '../playhead/sample.js'
 import { PlaybackText } from './playback.js'
 import type { TextCycle } from './playback.js'
@@ -20,6 +21,7 @@ import { NumberText } from './numbers.js'
 import { SplitRun, splitRuns } from './split.js'
 import type { Run, SplitPolicy } from './split.js'
 import { TEXT_STYLE_KEYS, typography } from './typography.js'
+import { depthCopies, Marquee, useFontAxes } from './moving.js'
 
 type TextProps = ComponentProps<typeof Animated.Text>
 type TextRef = ComponentRef<typeof Animated.Text>
@@ -63,23 +65,60 @@ function useLines(props: NativeTextProps, text: string, key: string, mode: 'pain
 }
 
 type TextHostProps = TextProps & { onLines: (layout: LineLayout | undefined) => void; cycle?: TextCycle }
+type TextBindingProps = TextHostProps & { samples: KuiController['samples'] }
 
-export const TextHost: ForwardRefExoticComponent<TextHostProps & RefAttributes<TextRef>> = forwardRef<TextRef, TextHostProps>(({ onLines, cycle, ...props }, ref) => {
+export const TextHost: ForwardRefExoticComponent<TextBindingProps & RefAttributes<TextRef>> = forwardRef<TextRef, TextBindingProps>(({ onLines, cycle, samples, ...props }, ref) => {
   const compiled = useContext(KuiCompiledContext)
   const clock = useContext(KuiPlayheadContext)!
   const { focused } = useContext(KuiContext)
+  const { reducedMotion } = useDevice()
+  const reduced = reducedMotion && compiled?.reducedMotion !== 'shorten'
+  const axes = useFontAxes(compiled, samples, props.style, reduced)
+  const raw = { ...props, animatedProps: [props.animatedProps ?? [], ...axes] }
   const playback = compiled?.steps.find((candidate) => candidate.renderer === 'text-playback')
-  if (playback) return <PlaybackText {...props} hostRef={ref} step={playback} cycle={cycle}
+  if (playback) return <PlaybackText {...raw} hostRef={ref} step={playback} cycle={cycle}
     clock={clock} runId={playbackRunId(clock)} focused={focused} />
   const numberIndex = compiled?.steps.findIndex((candidate) => candidate.renderer === 'numbers') ?? -1
-  if (numberIndex >= 0) return <NumberText {...props} hostRef={ref} index={numberIndex} track={compiled!.steps[numberIndex]!.style.numbers!} />
-  const step = compiled?.steps.find((candidate) => candidate.renderer === 'split')
-  if (compiled?.steps.some(({ style }) => style.paint)) {
-    return <PaintText {...props} hostRef={ref} compiled={compiled} split={step} onLines={onLines} />
-  }
-  if (!step) return <Animated.Text {...props} ref={ref} />
-  return <SplitText {...props} hostRef={ref} step={step} onLines={onLines} policy={compiled!.reducedMotion} />
+  if (numberIndex >= 0) return <NumberText {...raw} hostRef={ref} index={numberIndex} track={compiled!.steps[numberIndex]!.style.numbers!} />
+  return textLayout(raw, { compiled, clock, samples, reduced, onLines, hostRef: ref })
 })
+
+function textLayout(props: TextProps, { compiled, clock, samples, reduced, onLines, hostRef }: {
+  compiled: CompiledDeclaration | undefined; clock: KuiController; samples: KuiController['samples']; reduced: boolean;
+  onLines: TextHostProps['onLines']; hostRef: ForwardedRef<TextRef>
+}) {
+  const step = compiled?.steps.find((candidate) => candidate.renderer === 'split')
+  const moving = compiled?.steps.findIndex(({ style }) => style.moving && style.moving.kind !== 'axis') ?? -1
+  if (moving >= 0 && !reduced) {
+    return <MovingText {...props} hostRef={hostRef} compiled={compiled!} clock={{ ...clock, samples }} index={moving} />
+  }
+  if (compiled?.steps.some(({ style }) => style.paint)) {
+    return <PaintText {...props} hostRef={hostRef} compiled={compiled} split={step} onLines={onLines} />
+  }
+  if (!step) return <Animated.Text {...props} ref={hostRef} />
+  return <SplitText {...props} hostRef={hostRef} step={step} onLines={onLines} policy={compiled!.reducedMotion} />
+}
+
+function MovingText({ hostRef, compiled, clock, index, ...props }: Readonly<TextProps & {
+  hostRef: ForwardedRef<TextRef>; compiled: CompiledDeclaration; clock: KuiController; index: number
+}>) {
+  const { fontScale } = useWindowDimensions()
+  const type = typography(props as NativeTextProps, fontScale)
+  const ink = useKuiStyle(compiled, type.font, clock, { paths: undefined, pan: undefined, surface: 'ink' })
+  const text = props.children as string
+  const track = compiled.steps[index]!.style.moving!
+  const box = paintBox(props.style)
+  if (track.kind === 'marquee') {
+    return <Marquee key={JSON.stringify([text, type.key])} {...props} {...label(props, text)} hostRef={hostRef}
+      box={box} ink={[type.font, ink]} samples={clock.samples} index={index} fraction={track.fraction} />
+  }
+  return (
+    <Animated.View style={box}>
+      {depthCopies(text, type.font, props as NativeTextProps)}
+      <Animated.Text {...props} {...label(props, text)} ref={hostRef} style={[type.font, ink]} />
+    </Animated.View>
+  )
+}
 
 function PaintText({ hostRef, compiled, split, onLines, ...props }: Readonly<TextHostProps & {
   hostRef: ForwardedRef<TextRef>; compiled: CompiledDeclaration; split: CompiledStep | undefined

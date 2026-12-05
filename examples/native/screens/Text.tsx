@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Button, StyleSheet } from 'react-native'
+import { Button, Platform, StyleSheet, View } from 'react-native'
 import { Kui, useKui } from 'kuinetic/native'
 
 export const title = 'Text'
@@ -33,6 +33,7 @@ export default function Text() {
       <Kui.Text fx="glitch 900ms" style={styles.text}>Glitch</Kui.Text>
       <Kui.Text fx="word-cycler words:First|Second swap:scramble every:3s" style={styles.text}>Word cycle</Kui.Text>
       <PaintPresets narrow={narrow} />
+      <MovingPresets />
     </Kui.ScrollView>
   )
 }
@@ -51,10 +52,34 @@ function PaintPresets({ narrow }: Readonly<{ narrow: boolean }>) {
   )
 }
 
+function MovingPresets() {
+  const [custom, setCustom] = useState(false)
+  const axes = useKui(custom ? 'var-axis axis:GRAD from:0 to:150 1000ms linear' : 'var-weight from:300 to:700 1000ms linear')
+  // An app can select its registered variable font here. The example ships with system text.
+  const fontFamily = Platform.select({ ios: 'System', android: 'sans-serif' })
+  return (
+    <>
+      <Kui.Text motion={axes} style={[styles.text, { fontFamily }]}>{custom ? 'Custom font · GRAD' : 'Font axis · Weight'}</Kui.Text>
+      <Button title={custom ? 'Show weight axis' : 'Show custom axis'} onPress={() => setCustom(!custom)} />
+      <Button title="Replay font axis" onPress={axes.restart} />
+      <Kui.Text fx="marquee 5s linear" style={styles.text}>Time marquee · Time marquee · </Kui.Text>
+      <Kui.ScrollView style={styles.marqueeViewport} stickyHeaderIndices={[0]}>
+        <View style={styles.paint}>
+          <Kui.Text fx="marquee-scroll-linked timeline:scroll" style={styles.text}>Scroll marquee · Scroll marquee · </Kui.Text>
+        </View>
+        <Kui.Text style={styles.marqueeContent}>Scroll this panel to move the marquee.</Kui.Text>
+      </Kui.ScrollView>
+      <Kui.Text fx="text-3d-extrude 800ms" style={styles.text}>Projected extrusion</Kui.Text>
+    </>
+  )
+}
+
 const styles = StyleSheet.create({
   content: { gap: 16, padding: 24 },
   narrow: { width: 180 },
   text: { fontSize: 25, lineHeight: 34 },
   paint: { color: '#13223d', backgroundColor: '#fff', padding: 8 },
   rtl: { writingDirection: 'rtl', textAlign: 'right' },
+  marqueeViewport: { height: 110 },
+  marqueeContent: { height: 250, padding: 8 },
 })
