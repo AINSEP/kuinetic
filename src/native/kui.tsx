@@ -32,6 +32,7 @@ import { ViewableFlatList, useRowVisibility } from './scroll/FlatList.js'
 import type { ViewableFlatListProps } from './scroll/FlatList.js'
 import { MeasuredScrollView } from './scroll/ScrollView.js'
 import type { ScrollRef } from './scroll/ScrollView.js'
+import { simulationContent, useHostSimulation } from './simulation.js'
 import { useHostStyle } from './style.js'
 import type { StyleLike } from './style.js'
 import type { KuiController } from './playhead/index.js'
@@ -244,7 +245,7 @@ function useHostContent(
 ) {
   const gestureRoot = useContext(GestureHandlerRootViewContext)
   if (inline) return node
-  const hasGestures = [gestures.options, gestures.swipe, gestures.hold].some((value) => value !== undefined)
+  const hasGestures = [gestures.options, gestures.swipe, gestures.hold, gestures.simulationTouch].some((value) => value !== undefined)
   const paint = (gestureHost && gestureRoot) || hasGestures ? <HostGestures {...gestures}>{node}</HostGestures> : node
   return (
     <View {...box} style={box?.style ?? CONTENTS} collapsable={false} pointerEvents={box && 'box-none'}>
@@ -288,10 +289,12 @@ function host<Ref, Props extends KuiDeclarationProps>(
     })
     useCadence({ active, period, onscreen, finite, playhead, director })
     const style = useHostStyle(bound, layout.style, playhead, { paths: travel.paths, pan })
-    const props = { ...rest, ...layout.props, ...svgContent(children, bound, parts, playhead), style } as Omit<Props, keyof KuiDeclarationProps>
+    const simulation = useHostSimulation(bound, playhead, active && !disabled)
+    const artwork = svgContent(children, bound, parts, playhead)
+    const props = { ...rest, ...layout.props, ...simulationContent(artwork.children, simulation), style } as Omit<Props, keyof KuiDeclarationProps>
     const node = render(props, layout.ref, director.edge, { inputs, active })
     const content = useHostContent(gestureHost, node, layout, {
-      ...gestures, active: active && !disabled, inputs, testID: (rest as ViewProps).testID,
+      ...gestures, active: simulation.active, inputs, testID: (rest as ViewProps).testID, simulationTouch: simulation.input,
     })
     return (
       <KuiDeclarationContext.Provider value={declaration?.parsed}>

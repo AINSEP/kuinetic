@@ -10,6 +10,8 @@ import { applyAxis, swipeDirection } from '../../shared/gesture/math.js'
 import type { Axis, Direction } from '../../shared/gesture/math.js'
 import { KuiContext, KuiScrollContext } from '../context.js'
 import { useDevice } from '../device.js'
+import { simulationTouchEvents } from '../simulation.js'
+import type { SimulationTouch } from '../simulation.js'
 import type { ScrollViewport } from '../visibility.js'
 import { movePan, REST_PAN, settlePan } from './pan.js'
 import type { PanOptions, PanState } from './pan.js'
@@ -36,6 +38,7 @@ interface GestureProps {
   state: SharedValue<PanState>
   active: boolean
   inputs: KuiInputs | undefined
+  simulationTouch?: SharedValue<SimulationTouch>
   testID?: string
   children: ReactElement
 }
@@ -80,13 +83,13 @@ function useReleaseState({ options, range, state }: GestureProps, runtime: Relea
   }, [reduced, runtime, state])
 }
 
-function useGesturePan({ options, range, state, swipe, testID }: GestureProps, runtime: ReleaseRuntime,
+function useGesturePan({ options, range, state, swipe, testID, simulationTouch }: GestureProps, runtime: ReleaseRuntime,
   { enabled, reduced, emitSwipe }: { enabled: boolean; reduced: boolean; emitSwipe: (direction: Direction) => void },
 ) {
   const viewport = useContext(KuiScrollContext)
   const { generation } = runtime
   const gesture = options ?? swipe
-  const hasPan = Boolean(gesture)
+  const hasPan = Boolean(gesture ?? simulationTouch)
   const axis = gesture?.axis ?? 'both'
   const config: PanGestureConfig = {
     testID: hasPan ? testID : undefined,
@@ -114,7 +117,7 @@ function useGesturePan({ options, range, state, swipe, testID }: GestureProps, r
     },
   }
   // The Worklets plugin rejects spreads in gesture hook config literals.
-  Object.assign(config, directionConfig(axis, viewport))
+  Object.assign(config, directionConfig(axis, viewport), simulationTouchEvents(simulationTouch, !gesture))
   return usePanGesture(config)
 }
 
@@ -165,7 +168,7 @@ export function HostGestures(props: Readonly<GestureProps>) {
   const { focused } = useContext(KuiContext)
   const device = useDevice()
   const enabled = active && focused && device.active
-  const hasPan = Boolean(options ?? swipe)
+  const hasPan = Boolean(options ?? swipe ?? props.simulationTouch)
   const { runtime, emitSwipe, emitHold } = useGestureCallbacks(props, enabled)
   useReleaseState(props, runtime, device.reducedMotion, enabled)
   const pan = useGesturePan(props, runtime, { enabled, reduced: device.reducedMotion, emitSwipe })

@@ -13,6 +13,7 @@ import type { Timeline } from '../shared/types.js'
 import { MOTION_PATH_DESCRIPTOR } from '../shared/path/motion-path.js'
 import { preparePan } from './gesture/pan.js'
 import { prepareTravel } from './path/travel.js'
+import { prepareSimulation } from './simulation.js'
 import { bindSvg, svgPresets } from './svg/draw.js'
 import type { SvgInputs } from './svg/draw.js'
 
@@ -39,6 +40,7 @@ const RENDERERS: Readonly<Record<RendererName, Requirements>> = {
   hold: { hosts: ['view', 'pressable'], parts: [] },
   carousel: { hosts: ['carousel'], parts: [] },
   svg: { hosts: ['view', 'pressable'], parts: [] },
+  simulation: { hosts: ['view', 'pressable'], parts: [] },
 }
 
 const EMPTY_STYLE: StyleTrack = { channels: [] }
@@ -122,6 +124,9 @@ export function prepareRenderer(effect: ResolvedEffect) {
     return { renderer: 'svg' as const, style: EMPTY_STYLE,
       channels: effect.primitive.channels.map((channel) => `svg:${channel}`), problems: [] }
   }
+  const simulation = prepareSimulation(effect.spec.name, effect.params)
+  if (simulation) return { renderer: 'simulation' as const, style: { channels: [], simulation },
+    channels: ['svg:simulation'], problems: [] }
   if (effect.tween) return prepareTweenRenderer(effect)
   return prepareStyleRenderer(effect)
 }
@@ -149,7 +154,7 @@ function bindSvgRenderer(step: CompiledStep, host: Attachment, timeline: Timelin
 }
 
 function bindStyle(style: StyleTrack, host: Attachment, timeline: Timeline, problems: string[]): StyleTrack {
-  if (style.path && timeline !== 'time') problems.push(`timeline:${timeline} has no native driver`)
+  if ((style.path || style.simulation) && timeline !== 'time') problems.push(`timeline:${timeline} has no native driver`)
   if (!style.tween) return style
   if (host.kind !== 'text' && style.channels.some(({ channel }) => channel === 'color')) problems.push('parameter "color" requires Kui.Text')
   return bindTweenStyle(style, host.style, problems)
