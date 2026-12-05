@@ -160,9 +160,10 @@ function useDeclaration(
   return declaration
 }
 
-function useBoundDeclaration(declaration: KuiDeclaration | undefined, host: Pick<Attachment, 'kind' | 'parts' | 'svg' | 'media' | 'showcase' | 'inline'>,
+function useBoundDeclaration(declaration: KuiDeclaration | undefined, host: Pick<Attachment, 'kind' | 'parts' | 'inline'> & { inputs?: KuiInputs },
   authored: StyleLike, { text, textLines }: Pick<Attachment, 'text' | 'textLines'>) {
-  const { kind, parts, svg, media, showcase, inline } = host
+  const { kind, parts, inputs, inline } = host
+  const { svg, media, showcase } = inputs ?? {}
   const prepared = useMemo(() => declaration && (declaration.prepared ?? prepareDeclaration(declaration.parsed)), [declaration])
   const bound = useMemo(() => prepared?.bind({
     kind, parts, svg, media, showcase, inline, styleFunction: typeof authored === 'function',
@@ -382,6 +383,13 @@ function withPinSpace(content: ReactElement, kind: HostKind, scroll: ReturnType<
   return <PinSpace distance={scroll.pin?.space ?? 0} zIndex={zIndex}>{content}</PinSpace>
 }
 
+function hostArtwork(children: ReactNode, media: ReturnType<typeof mediaSurface>,
+  runtime: Parameters<typeof showcaseContent>[2] & { inputs?: KuiInputs }) {
+  const artwork = svgContent(children, media.bound, runtime.parts, runtime.playhead)
+  const painted = mediaContent(artwork.children, media, runtime.parts)
+  return showcaseContent(painted.children, media.bound, { ...runtime, gallery: runtime.inputs?.showcase?.lightbox })
+}
+
 function host<Ref, Props extends KuiDeclarationProps>(
   name: string,
   kind: HostKind,
@@ -398,7 +406,7 @@ function host<Ref, Props extends KuiDeclarationProps>(
     const contentText = (rest as { children?: ReactNode }).children
     const text = useTextBinding(kind, contentText)
     const inline = useInlineText(kind)
-    const bound = useBoundDeclaration(declaration, { kind, parts, svg: inputs?.svg, media: inputs?.media, showcase: inputs?.showcase, inline }, authoredStyle, text)
+    const bound = useBoundDeclaration(declaration, { kind, parts, inputs, inline }, authoredStyle, text)
     const audio = useHostAudio(bound, inputs)
     const { period, onscreen, onVisibility, finite, cycle, onCycle } = useHostCadence(declaration, bound)
     const cascade = useLayoutCascade(declaration, contentText, { parts, inputs })
@@ -419,11 +427,9 @@ function host<Ref, Props extends KuiDeclarationProps>(
     const paint = scrollPaint(bound, scroll, playhead, card.children)
     const form = useFormRuntime(bound, playhead, { inputs, parts, motion, autoplay: immediate, active, press: rest as PressableProps })
     const style = useHostStyle(bound, layout.style, { ...playhead, samples: paint.samples }, { paths: travel.paths, pan, invalid: form.invalid, pin: paint.pin, navigation })
-    const { children: artwork } = svgContent(paint.children, bound, parts, playhead)
     const media = mediaSurface(bound, inputs, paint.samples, playhead.elapsed)
-    const painted = mediaContent(artwork, media, parts)
-    const widgets = showcaseContent(painted.children, bound, { parts, playhead, active, testID: (rest as ViewProps).testID })
-    const props = { ...rest, ...layout.props, ...form.pressProps, ...access, ...formChildren(widgets.children, form.fields, gestureHost), style } as Omit<Props, keyof KuiDeclarationProps>
+    const { children: artwork } = hostArtwork(paint.children, media, { parts, playhead, active, testID: (rest as ViewProps).testID, inputs })
+    const props = { ...rest, ...layout.props, ...form.pressProps, ...access, ...formChildren(artwork, form.fields, gestureHost), style } as Omit<Props, keyof KuiDeclarationProps>
     const node = render(props, layout.ref, director.edge, { inputs, active, onLines: text.onLines, cycle })
     const content = useHostContent(gestureHost, node, layout, { media,
       gestures: { ...gestures, active: active && !disabled, inputs, testID: (rest as ViewProps).testID } })

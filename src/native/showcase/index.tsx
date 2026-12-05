@@ -9,10 +9,13 @@ import { quantity } from '../compile/styles.js'
 import type { CompiledDeclaration, CompiledStep } from '../compile/types.js'
 import type { KuiController } from '../playhead/index.js'
 import type { Attachment, KuiParts } from '../renderers.js'
+import { bindLightbox, Lightbox, prepareLightbox } from './lightbox.js'
+import type { LightboxInputs } from './lightbox.js'
 import { Widgets } from './widgets.js'
 import type { CompareTrack, FrameTrack, HotspotsTrack, ShowcaseTrack } from './widgets.js'
 
 export interface ShowcaseInputs {
+  lightbox?: LightboxInputs
   /** Ordered keys into parts for compare. Each part renders into the same full-size box. */
   media?: readonly string[]
   /** Note keys into parts, with coordinates in whole or fractional percentages of the media box. */
@@ -21,8 +24,9 @@ export interface ShowcaseInputs {
 
 const presets = new Set([COMPARE_DESCRIPTOR.id, ...[...DEVICE_FRAME_PRESET_DESCRIPTORS, ...HOTSPOTS_PRESET_DESCRIPTORS].map(p => p.name)])
 
-export function showcaseRenderer({ spec, primitive }: ResolvedEffect) {
-  if (!presets.has(spec.name)) return
+export function showcaseRenderer(effect: ResolvedEffect) {
+  const { spec, primitive } = effect
+  if (!presets.has(spec.name)) return prepareLightbox(effect)
   return {
     renderer: 'showcase' as const, style: { channels: [] },
     channels: primitive.channels.map(channel => channel === SUBTREE_CHANNEL ? `showcase:${spec.name}` : channel),
@@ -80,6 +84,7 @@ function bindHotspots({ params }: CompiledStep, { parts, showcase }: Attachment,
 }
 
 export function bindShowcase(step: CompiledStep, host: Attachment, diagnostics: string[]): ShowcaseTrack | undefined {
+  if (step.style.showcase?.type === 'lightbox') return bindLightbox(step, host.showcase?.lightbox, diagnostics)
   if (step.effect === 'device-frame') return frame(step.params, diagnostics)
   return step.effect === 'compare' ? bindCompare(step, host, diagnostics) : bindHotspots(step, host, diagnostics)
 }
@@ -88,15 +93,18 @@ export const showcaseActivation = (bound: CompiledDeclaration | undefined) =>
   bound?.steps.some(({ style }) => style.showcase?.type === 'compare' && style.showcase.autoplay === 'in-view')
     ? resolveNativeActivation('enter') : undefined
 
-type Runtime = { parts: KuiParts | undefined; playhead: KuiController; active: boolean; testID: string | undefined }
+type Runtime = { parts: KuiParts | undefined; playhead: KuiController; active: boolean; testID: string | undefined; gallery?: LightboxInputs }
 
-export function showcaseContent(children: ReactNode, bound: CompiledDeclaration | undefined, { parts, playhead, active, testID }: Runtime) {
+export function showcaseContent(children: ReactNode, bound: CompiledDeclaration | undefined, { parts, playhead, active, testID, gallery }: Runtime) {
   const steps = (bound?.steps ?? []).flatMap(({ style }, step) => style.showcase ? [{ track: style.showcase, step }] : [])
   if (!steps.length) return { children }
   const frameTrack = steps.find(({ track }) => track.type === 'frame')?.track as FrameTrack | undefined
   const compare = steps.find(({ track }) => track.type === 'compare') as { track: CompareTrack; step: number } | undefined
   const hotspots = steps.find(({ track }) => track.type === 'hotspots')?.track as HotspotsTrack | undefined
+  const lightbox = steps.find(({ track }) => track.type === 'lightbox')
+  const content = lightbox?.track.type === 'lightbox' && gallery ? <Lightbox track={lightbox.track} step={bound!.steps[lightbox.step]!}
+    reducedMotion={bound!.reducedMotion} gallery={gallery}>{children}</Lightbox> : children
   return { children: <Widgets frame={frameTrack} compare={compare} hotspots={hotspots} parts={parts} samples={playhead.samples} active={active} testID={testID}>
-    {children}
+    {content}
   </Widgets> }
 }

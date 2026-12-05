@@ -272,15 +272,20 @@ export function bindRenderer(prepared: CompiledStep, host: Attachment, timeline:
   const problems = problem ? [problem] : []
   const driver = timelineProblem(step.renderer, step.style, timeline)
   if (driver) problems.push(driver)
-  if (problems.length === 0 && step.renderer === 'svg') return bindSvgRenderer(step, host, diagnostics)
-  if (problems.length === 0 && step.renderer === 'showcase') {
-    const showcase = bindShowcase(step, host, diagnostics)
-    return showcase ? { ...step, style: { ...step.style, showcase }, target: { kind: 'host' } } : withoutRenderer(step, 'unsupported')
-  }
+  const family = problems.length === 0 ? bindFamily(step, host, diagnostics) : undefined
+  if (family) return family
   const style = problem ? step.style : bindStyle(step, host, problems)
   if (problems.length === 0) return { ...step, style, target: { kind: 'host' } }
   diagnostics.push(...problems.map((message) => `"${step.effect}": ${message}`))
   return withoutRenderer(step, 'unsupported')
+}
+
+function bindFamily(step: CompiledStep, host: Attachment, diagnostics: string[]): CompiledStep | undefined {
+  if (step.renderer === 'svg') return bindSvgRenderer(step, host, diagnostics)
+  if (step.renderer === 'showcase') {
+    const showcase = bindShowcase(step, host, diagnostics)
+    return showcase ? { ...step, style: { ...step.style, showcase }, target: { kind: 'host' } } : withoutRenderer(step, 'unsupported')
+  }
 }
 
 function requirementsOf(renderer: RendererName, effect: string): Requirements {

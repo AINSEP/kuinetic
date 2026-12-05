@@ -12,7 +12,7 @@ import type { NumberTrack } from '../text/numbers.js'
 import type { SplitTrack } from '../text/split.js'
 import type { PinTrack } from '../scroll/pin.js'
 import type { ProgressTrack, ScrollTimeline } from '../scroll/timeline.js'
-import type { ShowcaseTrack } from '../showcase/widgets.js'
+import type { ShowcaseTrack } from '../../native/showcase/widgets.js'
 import type { SvgTrack } from '../svg/draw.js'
 import type { PaintTrack } from '../text/paint.js'
 

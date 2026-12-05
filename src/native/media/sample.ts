@@ -26,3 +26,8 @@ export function activePaint<T>(paints: Paint<T>[], samples: StepSample[]) {
   }
   return current
 }
+
+export function mix(a: number, b: number, p: number) {
+  'worklet'
+  return a + (b - a) * p
+}

@@ -71,10 +71,11 @@ at its top and the owner amendments at its bottom win over the plan body.
 | B35 | Native wipes, SVG media filters and Media example | (pending) | GitHub CI pending |
 | B36 | Framed media, paired wipes, slats, measured image flights and prepared boil frames | (pending) | GitHub CI pending |
 | B41 | Native device frames, accessible comparisons, hotspots and Widgets example | (pending) | GitHub CI pending |
+| B42 | Keyed image lightbox, accessible modal controls and measured opening flight | (pending) | GitHub CI pending |
 
 ## Next
 
-- B42 (plan commit 50) adds the image lightbox and opening flight after B36 and B41.
+- B43 (plan commit 51) adds video, media backgrounds and showcase decks.
 - Next independent review: after B09 (covering plan rows 10–17).
 - Cascade notes (commit 10): group = direct Kui/Kui.Text/Kui.Pressable children with a
   declaration and no `motion`, ranked in render order (src/native/cascade.tsx); nested groups
@@ -101,6 +102,9 @@ at its top and the owner amendments at its bottom win over the plan body.
   4.8.0, which needs Worklets 0.14 (ERESOLVE). Confirm the RNGH pin against a real build.
 
 ## Device verification pending
+
+- B42: Verify modal focus and focus return, swipe versus pinch and scroll, hardware Back,
+  and opening-flight clipping on iOS and Android.
 
 - B41: On iOS and Android, verify divider drag versus parent scroll, media clipping after resize,
   and divider and hotspot focus with VoiceOver and TalkBack.
