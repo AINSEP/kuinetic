@@ -9,6 +9,7 @@ import { CSS_TIMING_PARAMETERS } from '../../shared/timing/parameters.js'
 import { cascadeTime, timeMs } from '../../shared/timing/sequence.js'
 import { readTween } from '../../shared/tween/model.js'
 import type { TweenDirection, TweenRead } from '../../shared/tween/model.js'
+import { foldScrollParams } from '../scroll/timeline.js'
 import type { EffectSpec, ParameterSchema, Timeline } from '../../shared/types.js'
 import { splitMotion } from '../text/split.js'
 
@@ -134,6 +135,7 @@ function parameterDefaults(name: string, found: Found, keyframed: boolean) {
 function resolveOne(raw: EffectSpec, found: Found, timeline: Timeline): ResolvedEffect {
   const diagnostics: string[] = []
   const warn = (message: string) => diagnostics.push(message)
+  raw = foldScrollParams(raw, found.primitive.id, warn)
   const tween = readEffectTween(raw, found, warn)
   const keyframed = found.tracks.length > 0 || tween !== undefined
   const { schema, defaults } = parameterDefaults(raw.name, found, keyframed)

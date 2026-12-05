@@ -27,6 +27,7 @@ import type { KuiInputs } from './gesture/release.js'
 import { usePathTravel } from './path/travel.js'
 import { usePlayhead, usePlayheadBinding } from './playhead/index.js'
 import type { Attachment, HostKind, KuiParts } from './renderers.js'
+import { ScrollRing, useScrollBinding, type ScrollProgress } from './scroll/bindings.js'
 import { ViewableFlatList, useRowVisibility } from './scroll/FlatList.js'
 import type { ViewableFlatListProps } from './scroll/FlatList.js'
 import { MeasuredScrollView } from './scroll/ScrollView.js'
@@ -55,8 +56,8 @@ export interface KuiDeclarationProps {
   motion?: KuiController
   /** Named React content for effects that render into parts. */
   parts?: KuiParts
-  /** Callbacks for gesture results on this host. Gesture options belong in the declaration. */
-  inputs?: KuiInputs
+  /** Runtime callbacks for gestures and scroll progress. Options belong in the declaration. */
+  inputs?: KuiInputs & { onScrollProgress?: (value: ScrollProgress) => void }
   /**
    * Runtime state, not description. While `false` the host stays mounted and plays its exit (the
    * entrance in reverse), then renders nothing and calls `onExited`. Turning it back `true`, even
@@ -193,29 +194,42 @@ const SCROLL_LAYOUT = { flexGrow: 1, flexShrink: 1 }
 const CONTENTS = { display: 'contents' } as const
 
 type VisibilityOptions = Parameters<typeof useRowVisibility>[0]
-type HostLayout = { style?: StyleLike; onLayout?: ViewProps['onLayout']; kind: HostKind }
+type ScrollTarget = ReturnType<typeof useScrollBinding>['target']
+type HostLayout = { style?: StyleLike; onLayout?: ViewProps['onLayout']; kind: HostKind; scroll: ScrollTarget }
+
+function useLayoutRefs<Ref>(ref: ForwardedRef<Ref>, subject: NonNullable<ScrollTarget>['subject'] | undefined, boxed: boolean) {
+  const box = useMeasureRef(boxed ? subject ?? null : null)
+  const paint = useMeasureRef(ref)
+  const inline = boxed ? undefined : subject
+  const attach = useMemo(() => inline ? (value: Ref | null) => {
+    inline(value as ViewRef | null)
+    return paint.attach(value)
+  } : paint.attach, [inline, paint.attach])
+  return { box, attach, node: (boxed ? box.node : paint.node) as RefObject<Measurable | null> }
+}
+
+function hostLayers(style: StyleLike, inline: boolean | null) {
+  return inline || typeof style === 'function' ? undefined : visibilityStyles(style)
+}
 
 function useHostLayout<Ref>(
-  ref: ForwardedRef<Ref>, { style, onLayout, kind }: HostLayout, options: VisibilityOptions,
+  ref: ForwardedRef<Ref>, { style, onLayout, kind, scroll }: HostLayout, options: VisibilityOptions,
 ) {
   const inRow = useRowVisibility(options)
   const observation = inRow ? { ...options, spec: undefined, onVisibility: undefined } : options
   const inline = useContext(unstable_TextAncestorContext) && kind === 'text'
   const observed = [observation.spec, observation.onVisibility].some(Boolean)
   // Keep the outer box laid out even before observation, so Fabric never reparents the paint view.
-  const layers = inline || typeof style === 'function' ? undefined : visibilityStyles(style)
-  const box = useRef<ViewRef>(null)
-  const paint = useMeasureRef(ref)
-  // A Pressable style callback and inline text keep their layout on the paint view.
-  const measureNode = layers ? box : paint.node as RefObject<Measurable | null>
-  const dirty = useVisibility(measureNode, observation)
-  const notifyLayout = observed ? tap(dirty, onLayout) : onLayout
-  if (!layers) return {
-    inline, ref: paint.attach, style, props: { onLayout: notifyLayout, ...(observed && { collapsable: false }) },
-  }
+  const layers = hostLayers(style, inline)
+  const { box, attach, node } = useLayoutRefs(ref, scroll?.subject, Boolean(layers))
+  const dirty = useVisibility(node, observation)
+  const notify = scroll ? tap(scroll.layout, onLayout) : onLayout
+  const notifyLayout = observed ? tap(dirty, notify) : notify
+  const needsNativeBox = [observed, scroll].some(Boolean)
+  if (!layers) return { inline, ref: attach, style, props: { onLayout: notifyLayout, ...(needsNativeBox && { collapsable: false }) } }
   return {
-    box: { ref: box, style: kind === 'scroll' ? [SCROLL_LAYOUT, layers.outer] : layers.outer, onLayout: notifyLayout },
-    inline, ref: paint.attach, style: layers.inner, props: { onLayout: undefined },
+    box: { ref: box.attach, style: kind === 'scroll' ? [SCROLL_LAYOUT, layers.outer] : layers.outer, onLayout: notifyLayout },
+    inline, ref: attach, style: layers.inner, props: { onLayout: undefined },
   }
 }
 
@@ -262,6 +276,13 @@ function useHostContent(
   )
 }
 
+function scrollPaint(bound: ReturnType<typeof useBoundDeclaration>, scroll: ReturnType<typeof useScrollBinding>, playhead: KuiController, children: ReactNode) {
+  const samples = scroll.samples ?? playhead.samples
+  const ring = bound?.steps.findIndex((step) => step.renderer === 'scroll-ring') ?? -1
+  return { samples, children: ring < 0 ? children : <>{children}<ScrollRing samples={samples} step={ring}
+    length={bound!.steps[ring]!.style.scrollRing!} reduced={scroll.reducedMotion} /></> }
+}
+
 function host<Ref, Props extends KuiDeclarationProps>(
   name: string,
   kind: HostKind,
@@ -297,14 +318,16 @@ function host<Ref, Props extends KuiDeclarationProps>(
     const active = present && !gone
     const { travel, pan, gestures } = useEffectLayers(bound, onLayout)
     useWarnings(travel.warnings)
-    const layout = useHostLayout(ref, { style: authoredStyle, onLayout: travel.onLayout, kind }, {
+    const scroll = useScrollBinding(bound, inputs?.onScrollProgress)
+    useWarnings(scroll.warning)
+    const layout = useHostLayout(ref, { style: authoredStyle, onLayout: travel.onLayout, kind, scroll: scroll.target }, {
       active, spec: observedActivation(spec), threshold, edge: director.edge, playhead, onVisibility,
     })
     useCadence({ active, period, onscreen, finite, playhead, director })
-    const style = useHostStyle(bound, layout.style, playhead, { paths: travel.paths, pan })
-    const props = { ...rest, ...layout.props, style,
-      ...flipCardChildren(flip, { parts, playhead, director, active, children: text.text ?? children }),
-    } as Omit<Props, keyof KuiDeclarationProps>
+    const card = flipCardChildren(flip, { parts, playhead, director, active, children: text.text ?? children })
+    const paint = scrollPaint(bound, scroll, playhead, card.children)
+    const style = useHostStyle(bound, layout.style, { ...playhead, samples: paint.samples }, { paths: travel.paths, pan })
+    const props = { ...rest, ...layout.props, children: paint.children, style } as Omit<Props, keyof KuiDeclarationProps>
     const node = render(props, layout.ref, director.edge, { inputs, active, onLines: text.onLines })
     const content = useHostContent(gestureHost, node, layout, {
       ...gestures, active: active && !disabled, inputs, testID: (rest as ViewProps).testID,

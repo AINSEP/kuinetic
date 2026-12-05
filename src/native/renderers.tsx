@@ -15,6 +15,7 @@ import { preparePan } from './gesture/pan.js'
 import { prepareTravel } from './path/travel.js'
 import { prepareSpatial } from './spatial/flip.js'
 import { prepareSplit, splitProblem } from './text/split.js'
+import { prepareScrollRenderer } from './scroll/renderer.js'
 
 export type HostKind = 'view' | 'text' | 'pressable' | 'scroll' | 'carousel'
 export type KuiParts = Readonly<Record<string, ReactNode>>
@@ -41,9 +42,18 @@ const RENDERERS: Readonly<Record<RendererName, Requirements>> = {
   carousel: { hosts: ['carousel'], parts: [] },
   'flip-card': { hosts: ['view'], parts: ['front', 'back'] },
   split: { hosts: ['text'], parts: [] },
+  'scroll-ring': { hosts: ['view'], parts: [] },
+  'scroll-progress': { hosts: ['view', 'text', 'pressable', 'scroll', 'carousel'], parts: [] },
 }
 
 const EMPTY_STYLE: StyleTrack = { channels: [] }
+const INPUT_RENDERERS = new Set<RendererName>(['swipe', 'hold', 'scroll-progress'])
+
+function hasTimelineDriver(renderer: RendererName, timeline: Timeline): boolean {
+  const scroll = timeline === 'scroll' || timeline === 'view'
+  if (renderer === 'scroll-ring') return scroll
+  return !scroll || renderer === 'style' || renderer === 'scroll-progress'
+}
 
 /** Check a family's required surfaces where the declaration is attached. */
 export function attachmentProblem(requirements: Requirements, host: Attachment): string | undefined {
@@ -111,6 +121,8 @@ function prepareStyleRenderer(effect: ResolvedEffect) {
 export function prepareRenderer(effect: ResolvedEffect) {
   const browserOnly = browserOnlyValues(effect)
   if (browserOnly.length > 0) return refuse(browserOnly)
+  const scroll = prepareScrollRenderer(effect)
+  if (scroll) return scroll
   if (effect.primitive.id === MOTION_PATH_DESCRIPTOR.id) return preparePathRenderer(effect)
   if (effect.primitive.id === 'split-text' || effect.primitive.id === 'split-text-motion') return prepareSplit(effect)
   if (['carousel', 'carousel-slide', 'carousel-fade'].includes(effect.spec.name)) {
@@ -131,9 +143,10 @@ export function prepareRenderer(effect: ResolvedEffect) {
 export function bindRenderer(step: CompiledStep, host: Attachment, timeline: Timeline, diagnostics: string[]): CompiledStep {
   diagnostics.push(...step.bindingProblems)
   if (step.renderer === null) return step
-  const inputOnly = step.renderer === 'swipe' || step.renderer === 'hold'
+  const inputOnly = INPUT_RENDERERS.has(step.renderer)
   const problem = attachmentProblem(RENDERERS[step.renderer], inputOnly ? { ...host, styleFunction: false } : host)
   const problems = problem ? [problem] : []
+  if (!hasTimelineDriver(step.renderer, timeline)) problems.push(`timeline:${timeline} has no native driver for this renderer`)
   const style = problem ? step.style : bindStyle(step.style, host, timeline, problems)
   if (problems.length === 0) return { ...step, style, target: { kind: 'host' } }
   diagnostics.push(...problems.map((message) => `"${step.effect}": ${message}`))
@@ -141,7 +154,8 @@ export function bindRenderer(step: CompiledStep, host: Attachment, timeline: Tim
 }
 
 function bindStyle(style: StyleTrack, host: Attachment, timeline: Timeline, problems: string[]): StyleTrack {
-  if ((style.path || style.split) && timeline !== 'time') problems.push(`timeline:${timeline} has no native driver`)
+  if (style.path && timeline !== 'time' && timeline !== 'scroll' && timeline !== 'view') problems.push(`timeline:${timeline} has no native driver`)
+  if (style.split && timeline !== 'time') problems.push(`timeline:${timeline} has no native driver`)
   if (style.split) {
     const problem = splitProblem(style.split, host.text)
     if (problem) problems.push(problem)

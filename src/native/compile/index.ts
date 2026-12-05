@@ -1,8 +1,9 @@
-import type { ParsedValue, ReducedMotionPolicy, Timeline } from '../../shared/types.js'
+import type { ParsedValue, ReducedMotionPolicy } from '../../shared/types.js'
 import { loopPolicy, resolvedPolicy, strictestPolicy } from '../../shared/reduced-motion.js'
 import { splitRevealFinishMs } from '../../shared/text/reveal.js'
 import { bindGestureAxes, bindRenderer, prepareRenderer, withoutRenderer } from '../renderers.js'
 import type { Attachment } from '../renderers.js'
+import { readTimeline } from '../scroll/timeline.js'
 import { resolveEffects } from './resolve.js'
 import { compose, sequence } from './schedule.js'
 import type { Scheduled } from './schedule.js'
@@ -66,7 +67,7 @@ function splitDuration(step: CompiledStep, host: Attachment): number | null {
 /** Schedule authored steps and include measured durations when a host provides them. */
 export function prepareDeclaration(parsed: ParsedValue) {
   const sequenceWarnings: string[] = []
-  const timeline = (parsed.timeline ?? 'time') as Timeline
+  const { timeline, scroll } = readTimeline(parsed, (message) => sequenceWarnings.push(message))
   const resolved = resolveEffects(parsed.specs, timeline)
   const scheduled = sequence(resolved, timeline, (message) => sequenceWarnings.push(message))
   const prepared = scheduled.map((step) => compileStep(step, prepareRenderer(step.effect)))
@@ -85,8 +86,9 @@ export function prepareDeclaration(parsed: ParsedValue) {
       'shorten' as ReducedMotionPolicy,
     )
     const reducedMotion = resolvedPolicy(policy, parsed.rm, diagnostics)
-    const spanMs = live.some((step) => step.endMs === null) ? null : Math.max(0, ...live.map((step) => step.endMs!))
-    return { steps, spanMs, reducedMotion, diagnostics }
+    const timed = scroll ? [] : live.filter((step) => step.renderer !== 'scroll-progress')
+    const spanMs = timed.some((step) => step.endMs === null) ? null : Math.max(0, ...timed.map((step) => step.endMs!))
+    return { steps, spanMs, reducedMotion, diagnostics, ...(scroll && { scroll }) }
   }
   const bind = (host?: Attachment) => {
     const attachmentWarnings: string[] = []

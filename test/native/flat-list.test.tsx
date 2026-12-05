@@ -496,7 +496,7 @@ it('waits for the list native ref before delivering cached viewability', () => {
   )} />)
   visible(tree, [A])
   expect(pose('a')).toEqual(['idle', 0])
-  act(() => { nativeProps(tree).onLayout!({} as Parameters<NonNullable<Props['onLayout']>>[0]) })
+  act(() => { nativeProps(tree).onLayout!({ nativeEvent: { layout: { x: 0, y: 0, width: 100, height: 30 } } } as Parameters<NonNullable<Props['onLayout']>>[0]) })
   measureWindow()
   expect(pose('a')).toEqual(['running', 0])
 })

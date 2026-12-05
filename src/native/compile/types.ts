@@ -5,6 +5,7 @@ import type { SwipeOptions } from '../gesture/release.js'
 import type { PathTrack } from '../path/travel.js'
 import type { FlipCardTrack, TurnTrack } from '../spatial/flip.js'
 import type { SplitTrack } from '../text/split.js'
+import type { ProgressTrack, ScrollTimeline } from '../scroll/timeline.js'
 
 /**
  * The compiler's output: plain numbers, strings, arrays and objects only, so a worklet playhead
@@ -22,7 +23,7 @@ export interface CompiledTrack {
 
 /** The native style channels a step writes. */
 export type StyleChannel = 'opacity' | 'translateX' | 'translateY' | 'translateZ' | 'scale' | 'scaleX' | 'scaleY'
-  | 'rotate' | 'color' | 'backgroundColor' | 'borderRadius'
+  | 'rotate' | 'skewY' | 'color' | 'backgroundColor' | 'borderRadius'
 
 /** One point of a channel: `at` is 0 to 1 along the step. A stop the track omits is absent, so the host's own value fills it. */
 export interface StyleStop {
@@ -53,6 +54,8 @@ export interface StyleTrack {
   turn?: TurnTrack
   flipCard?: FlipCardTrack
   split?: SplitTrack
+  scrollRing?: number
+  scrollProgress?: ProgressTrack
   tween?: {
     groups: { ease: string; intervals: number }[]
     toggle: boolean
@@ -63,7 +66,7 @@ export interface StyleTrack {
 /** Where a step's motion lands. Keyed parts join `host` in a later commit. */
 export type CompiledTarget = { kind: 'host' }
 
-export type RendererName = 'style' | 'pan' | 'swipe' | 'hold' | 'carousel' | 'flip-card' | 'split'
+export type RendererName = 'style' | 'pan' | 'swipe' | 'hold' | 'carousel' | 'flip-card' | 'split' | 'scroll-ring' | 'scroll-progress'
 
 export type StepSupport = 'supported' | 'unsupported' | 'dropped'
 
@@ -100,6 +103,7 @@ export interface CompiledStep {
 
 export interface CompiledDeclaration {
   steps: CompiledStep[]
+  scroll?: ScrollTimeline
   /** Whole declaration, in ms; `null` when any supported step loops forever. */
   spanMs: number | null
   /** The element-wide reduced-motion policy: the strictest of the live steps' (a loop counts as `disable`), then `rm:`. */
