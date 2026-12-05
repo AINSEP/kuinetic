@@ -55,7 +55,21 @@ export interface KuiController {
 
 const INTERNAL = Symbol('nativePlayhead')
 type NativeController = KuiController & {
-  [INTERNAL]: { restore(): void; state(): PlayheadState; attach(mask: string): () => void }
+  [INTERNAL]: { restore(): void; state(): PlayheadState; attach(mask: string): () => void; intent: ReturnType<typeof transportIntent> }
+}
+
+function transportIntent(host: Host) {
+  return {
+    getSnapshot: () => !host.paused && (host.live || host.done) ? host.runs : 0,
+    subscribe(listener: () => void) {
+      host.intentListeners.add(listener)
+      return () => { host.intentListeners.delete(listener) }
+    },
+  }
+}
+
+export function playbackIntent(playhead: KuiController) {
+  return (playhead as NativeController)[INTERNAL].intent
 }
 
 /** Keep one transport for all attached hosts, including steps only some of them can paint. */
@@ -87,7 +101,7 @@ function useHost(reporter: Reporter, compiled: CompiledDeclaration | undefined, 
   const { focused } = useContext(KuiContext)
   const device = useDevice()
   const host = useRef<Host>({
-    plan, runs: 0, listeners: new Set(), frame: undefined, reporter, held: false, live: false, paused: false, done: false, reduce: undefined, delayMs,
+    plan, runs: 0, listeners: new Set(), intentListeners: new Set(), frame: undefined, reporter, held: false, live: false, paused: false, done: false, reduce: undefined, delayMs,
   }).current
   host.plan = plan
   host.reporter = reporter
@@ -173,6 +187,7 @@ export function usePlayhead(declaration: KuiDeclaration | undefined, autoplay: b
   const runId = useSharedValue(0)
   const boost = useSharedValue(1)
   const host = useHost(reporter, compiled, delayMs, plan)
+  const intent = useMemo(() => transportIntent(host), [host])
 
   // Runs on the JS thread when a run ends. A restart or cancel since then makes `id` stale.
   const finish = useCallback((id: number) => {
@@ -208,9 +223,9 @@ export function usePlayhead(declaration: KuiDeclaration | undefined, autoplay: b
   const controller = useMemo(
     (): NativeController => ({
       ...transport(core), ...tuning(core), elapsed, progress, state, samples, declaration,
-      [INTERNAL]: { restore: () => settleRun(core, true, false), state: () => transportState(host), attach },
+      [INTERNAL]: { restore: () => settleRun(core, true, false), state: () => transportState(host), attach, intent },
     }),
-    [core, elapsed, progress, state, samples, declaration, host, attach],
+    [core, elapsed, progress, state, samples, declaration, host, attach, intent],
   )
 
   useEffect(() => {

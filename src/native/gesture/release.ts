@@ -4,15 +4,18 @@ import { applyAxis, endVector, releasePlan } from '../../shared/gesture/math.js'
 import type { Axis, Direction, GestureVector } from '../../shared/gesture/math.js'
 import { isSettled, MAX_SETTLE_MS, stepSpring } from '../../shared/spring.js'
 import type { SpringConfig } from '../../shared/spring.js'
+import type { KuiAudioSource } from '../audio.js'
 import { settlePan } from './pan.js'
 import type { PanOptions, PanState } from './pan.js'
 
-/** Gesture results delivered on the React Native thread. */
+/** App data and callbacks on the React Native thread. */
 export interface KuiInputs {
   /** Called when a released drag reaches its resting position. */
   onGestureComplete?: () => void
   onSwipe?: (direction: Direction) => void
   onLongPress?: () => void
+  /** App-supplied frames for an audio declaration on this host. */
+  audio?: KuiAudioSource
 }
 
 export interface SwipeOptions {

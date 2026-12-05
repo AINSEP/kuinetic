@@ -12,6 +12,7 @@ export interface Host {
   /** Bumped by every play, restart and cancel, so a finish still in flight can tell it is stale. */
   runs: number
   listeners: Set<() => void>
+  intentListeners: Set<() => void>
   frame: FrameCallback | undefined
   reporter: Reporter
   /** The app is backgrounded or the screen unfocused: the frame loop stays off and `play` only arms it. */
@@ -43,6 +44,11 @@ export interface Core {
 type Transport = Pick<KuiController, 'play' | 'pause' | 'restart' | 'cancel' | 'reverse'>
 type Tuning = Pick<KuiController, 'rate' | 'seek' | 'onComplete'>
 
+/** Continuous inputs follow JS transport intent even after the timed tracks finish. */
+function publishIntent(host: Host) {
+  for (const listener of host.intentListeners) listener()
+}
+
 /**
  * Reduced motion's `disable`: jump to the end the playhead is heading for (the start, when
  * reversing) and complete at once. A loop rests where its finite steps end. A recycled row
@@ -63,6 +69,7 @@ export function settleRun({ host, frame, elapsed, state, direction, runId }: Cor
     state.value = 'finished'
   })
   frame.setActive(false)
+  publishIntent(host)
   if (notify) for (const listener of [...host.listeners]) listener()
 }
 
@@ -80,6 +87,7 @@ function rewinds({ host, frame, elapsed, state, direction }: Core, begin: () => 
       host.live = false
       host.paused = false
       frame.setActive(false)
+      publishIntent(host)
     },
     reverse() {
       scheduleOnUI(() => {
@@ -101,6 +109,7 @@ export function transport(core: Core): Transport {
   const start = () => {
     host.live = true
     if (!host.held) frame.setActive(true)
+    publishIntent(host)
   }
   return {
     play() {
@@ -130,6 +139,7 @@ export function transport(core: Core): Transport {
       host.live = false
       host.paused = true
       frame.setActive(false)
+      publishIntent(host)
     },
     restart() {
       host.paused = false
@@ -171,6 +181,7 @@ export function tuning({ host, elapsed, state, speed }: Core): Tuning {
         elapsed.value = to
         if (state.value !== 'running') state.value = 'paused'
       })
+      publishIntent(host)
     },
     onComplete(listener) {
       host.listeners.add(listener)

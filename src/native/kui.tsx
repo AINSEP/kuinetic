@@ -7,7 +7,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler'
 // RNGH uses this context for both its standalone root and the root mounted by Kui.Provider.
 import GestureHandlerRootViewContext from 'react-native-gesture-handler/src/GestureHandlerRootViewContext'
 import { normalizeFx } from '../shared/fx.js'
-import type { Fx } from '../shared/fx.js'
+import { AudioScope } from './audio.js'
 import { KuiDelayContext, markHost, useCascade } from './cascade.js'
 import { Carousel } from './carousel/Carousel.js'
 import type { CarouselProps } from './carousel/Carousel.js'
@@ -20,6 +20,7 @@ import type { KuiDeclaration } from './context.js'
 import { useDevice } from './device.js'
 import { consoleReporter, diagnose } from './diagnostics.js'
 import type { Reporter } from './diagnostics.js'
+import type { Fx } from './fx.js'
 import { HostGestures } from './gesture/index.js'
 import { panRange, REST_PAN } from './gesture/pan.js'
 import type { PanState } from './gesture/pan.js'
@@ -52,7 +53,7 @@ export interface KuiDeclarationProps {
   motion?: KuiController
   /** Named React content for effects that render into parts. */
   parts?: KuiParts
-  /** Callbacks for gesture results on this host. Gesture options belong in the declaration. */
+  /** App-provided runtime data and callbacks. Effect options belong in the declaration. */
   inputs?: KuiInputs
   /**
    * Runtime state, not description. While `false` the host stays mounted and plays its exit (the
@@ -218,6 +219,13 @@ function useHostCadence(declaration: KuiDeclaration | undefined, bound: ReturnTy
   return { period, onscreen: onscreen === true, onVisibility: period > 0 ? setOnscreen : undefined, finite: (bound?.spanMs ?? 0) > 0 }
 }
 
+function useHostAudio(bound: ReturnType<typeof useBoundDeclaration>, inputs: KuiInputs | undefined) {
+  const step = bound?.steps.find((step) => step.renderer === 'audio')
+  const source = inputs?.audio
+  useWarnings(step && !source ? [`"${step.effect}": missing inputs.audio; using silence`] : undefined)
+  return { step, source }
+}
+
 function pressableToggle(kind: HostKind, bound: ReturnType<typeof useBoundDeclaration>): boolean {
   return kind === 'pressable' && Boolean(bound?.steps.some((step) => step.style.tween?.toggle))
 }
@@ -259,13 +267,16 @@ function host<Ref, Props extends KuiDeclarationProps>(
 ) {
   const gestureHost = kind === 'view' || kind === 'pressable'
   const fallback = kind === 'carousel' ? 'carousel' : undefined
-  const mountPlayback = kind === 'carousel' ? () => false : startsOnMount
+  const mountPlayback = kind === 'carousel'
+    ? (spec: ReturnType<typeof activationOf>, audio: boolean) => audio && startsOnMount(spec)
+    : startsOnMount
   const Component = forwardRef<Ref, Props>(({ fx, 'data-kui': dataKui, motion, parts, inputs, present = true, onExited, ...rest }, ref) => {
     const declaration = useDeclaration(fx, dataKui, motion, fallback)
     const { style: authoredStyle, onLayout, disabled } = rest as {
       style?: StyleLike; onLayout?: ViewProps['onLayout']; disabled?: boolean | null
     }
     const bound = useBoundDeclaration(declaration, kind, parts, authoredStyle)
+    const audio = useHostAudio(bound, inputs)
     const { period, onscreen, onVisibility, finite } = useHostCadence(declaration, bound)
     const toggle = pressableToggle(kind, bound)
     const { spec, threshold } = useMemo(() => ({
@@ -273,7 +284,7 @@ function host<Ref, Props extends KuiDeclarationProps>(
     }), [declaration, toggle])
     const mountedPresent = useRef(present).current // absent at mount: nothing plays until it enters
     const { delay, children } = useCascade(declaration, (rest as { children?: ReactNode }).children)
-    const own = usePlayhead(motion ? undefined : declaration, mountedPresent && mountPlayback(spec), delay, motion ? undefined : bound)
+    const own = usePlayhead(motion ? undefined : declaration, mountedPresent && mountPlayback(spec, audio.step !== undefined), delay, motion ? undefined : bound)
     usePlayheadBinding(motion, bound)
     const playhead = motion ?? own
     const director = useDirector(declaration, spec, playhead, toggle)
@@ -296,7 +307,9 @@ function host<Ref, Props extends KuiDeclarationProps>(
         <KuiCompiledContext.Provider value={bound}>
           <KuiPlayheadContext.Provider value={playhead}>
             <KuiDelayContext.Provider value={undefined}>
-              {gone ? null : <>{travel.overlay}{content}</>}
+              <AudioScope {...audio} playhead={playhead} active={active}>
+                {gone ? null : <>{travel.overlay}{content}</>}
+              </AudioScope>
             </KuiDelayContext.Provider>
           </KuiPlayheadContext.Provider>
         </KuiCompiledContext.Provider>

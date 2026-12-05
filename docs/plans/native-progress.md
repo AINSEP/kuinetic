@@ -52,6 +52,7 @@ at its top and the owner amendments at its bottom win over the plan body.
 | B09 | UI-thread gesture release, swipe and long press with typed inputs and Gestures presets | (pending) | GitHub CI pending |
 | B10 | Keyed `Kui.Carousel`, slide and fade, accessible navigation, swipe and autoplay | (pending) | GitHub CI pending |
 | Review 1 | Review 1 fixes | (pending) | GitHub CI pending |
+| B45 | App-supplied PCM and spectrum, scoped audio bands and Audio example | (pending) | GitHub CI pending |
 
 ## Next
 
@@ -83,6 +84,8 @@ at its top and the owner amendments at its bottom win over the plan body.
 
 ## Device verification pending
 
+- B45: On iOS and Android, verify Expo playback sample delivery and cadence, audio route changes,
+  interruption and resume, and end-to-end latency in the Audio example.
 - Review 1: On iOS and Android, scroll with a Reanimated handler and confirm the app's scroll
   and drag callbacks fire alongside visibility updates. Scroll a horizontal list below the fold
   into and out of view and check row activation and cadence.

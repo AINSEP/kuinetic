@@ -11,6 +11,7 @@ import { DRAGGABLE_DESCRIPTOR, PRESSABLE_DESCRIPTOR, SWIPEABLE_DESCRIPTOR } from
 import type { Axis } from '../shared/gesture/math.js'
 import type { Timeline } from '../shared/types.js'
 import { MOTION_PATH_DESCRIPTOR } from '../shared/path/motion-path.js'
+import { AUDIO_SOURCE_DESCRIPTOR } from '../shared/simulation/audio.js'
 import { preparePan } from './gesture/pan.js'
 import { prepareTravel } from './path/travel.js'
 
@@ -35,6 +36,7 @@ const RENDERERS: Readonly<Record<RendererName, Requirements>> = {
   swipe: { hosts: ['view', 'pressable'], parts: [] },
   hold: { hosts: ['view', 'pressable'], parts: [] },
   carousel: { hosts: ['carousel'], parts: [] },
+  audio: { hosts: ['view', 'text', 'pressable', 'scroll', 'carousel'], parts: [] },
 }
 
 const EMPTY_STYLE: StyleTrack = { channels: [] }
@@ -105,6 +107,9 @@ function prepareStyleRenderer(effect: ResolvedEffect) {
 export function prepareRenderer(effect: ResolvedEffect) {
   const browserOnly = browserOnlyValues(effect)
   if (browserOnly.length > 0) return refuse(browserOnly)
+  if (effect.primitive.id === AUDIO_SOURCE_DESCRIPTOR.id) {
+    return { renderer: 'audio' as const, style: EMPTY_STYLE, channels: [...AUDIO_SOURCE_DESCRIPTOR.channels], problems: [] }
+  }
   if (effect.primitive.id === MOTION_PATH_DESCRIPTOR.id) return preparePathRenderer(effect)
   if (['carousel', 'carousel-slide', 'carousel-fade'].includes(effect.spec.name)) {
     const { carousel, warnings } = prepareCarousel(effect.params)
@@ -122,9 +127,10 @@ export function prepareRenderer(effect: ResolvedEffect) {
 export function bindRenderer(step: CompiledStep, host: Attachment, timeline: Timeline, diagnostics: string[]): CompiledStep {
   diagnostics.push(...step.bindingProblems)
   if (step.renderer === null) return step
-  const inputOnly = step.renderer === 'swipe' || step.renderer === 'hold'
+  const inputOnly = step.renderer === 'swipe' || step.renderer === 'hold' || step.renderer === 'audio'
   const problem = attachmentProblem(RENDERERS[step.renderer], inputOnly ? { ...host, styleFunction: false } : host)
   const problems = problem ? [problem] : []
+  if (step.renderer === 'audio' && timeline !== 'time') problems.push(`timeline:${timeline} has no native driver`)
   const style = problem ? step.style : bindStyle(step.style, host, timeline, problems)
   if (problems.length === 0) return { ...step, style, target: { kind: 'host' } }
   diagnostics.push(...problems.map((message) => `"${step.effect}": ${message}`))
