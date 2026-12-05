@@ -203,3 +203,26 @@ it('discards a late copy result after the host unmounts', async () => {
   await act(async () => { resolve() })
   expect(motion.state.value).toBe('idle')
 })
+
+it('does not restart copy confirmation after cancellation before settlement', async () => {
+  let resolve!: () => void
+  let motion!: KuiController
+  const onCopy = jest.fn()
+    .mockImplementationOnce(() => new Promise<void>((done) => { resolve = done }))
+    .mockResolvedValueOnce(undefined)
+  function Scene() {
+    motion = useKui('copy-confirm 1000ms linear')
+    return <Kui.Pressable motion={motion} inputs={{ feedback: { onCopy } }} />
+  }
+  const tree = render(<Scene />)
+  const press = () => pressTarget(tree).props.onPress(gesture)
+  act(() => press())
+  act(() => { motion.cancel(); motion.seek(0.25) })
+  await act(async () => { resolve() })
+  expect(motion.state.value).toBe('paused')
+  expect(motion.elapsed.value).toBe(250)
+  expect(painted(tree)).toContainEqual(expect.objectContaining({ opacity: 0 }))
+  await act(async () => { press() })
+  expect(motion.state.value).toBe('running')
+  expect(onCopy).toHaveBeenCalledTimes(2)
+})

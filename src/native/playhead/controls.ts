@@ -11,6 +11,7 @@ export interface Host {
   plan: Plan
   /** Bumped by every play, restart and cancel, so a finish still in flight can tell it is stale. */
   runs: number
+  cancellations: number
   listeners: Set<() => void>
   intentListeners: Set<() => void>
   frame: FrameCallback | undefined
@@ -80,6 +81,7 @@ export function settleRun({ host, frame, elapsed, state, direction, runId }: Cor
 function rewinds({ host, frame, elapsed, state, direction }: Core, begin: () => number): Pick<KuiController, 'cancel' | 'reverse'> {
   return {
     cancel() {
+      host.cancellations += 1
       begin()
       host.forward = true
       scheduleOnUI(() => {
