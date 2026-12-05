@@ -23,6 +23,7 @@ import { prepareNavigationRenderer } from './navigation.js'
 import { preparePan } from './gesture/pan.js'
 import { mediaProblem, mediaTimelineProblem, prepareMedia } from './media/index.js'
 import type { MediaInputs } from './media/index.js'
+import { prepareTouch, touchPreset } from './interaction/touch.js'
 import { bindInteraction, interactionPreset, prepareInteraction } from './interaction/tracks.js'
 import { prepareTravel } from './path/travel.js'
 import { bindCube } from './spatial/cube.js'
@@ -78,6 +79,7 @@ const RENDERERS: Readonly<Record<RendererName, Requirements>> = {
   'scroll-progress': { hosts: ['view', 'text', 'pressable', 'scroll', 'carousel'], parts: [] },
   flip: { hosts: ['view'], parts: [] },
   form: { hosts: ['view', 'pressable'], parts: [] },
+  touch: { hosts: ['view', 'pressable'], parts: [] },
   interaction: { hosts: ['view', 'pressable'], parts: [] },
   showcase: { hosts: ['view'], parts: [] },
   svg: { hosts: ['view', 'pressable'], parts: [] },
@@ -107,6 +109,7 @@ const SCROLL_TIMELINES = new Set<Timeline>(['scroll', 'view'])
 
 function controlledTimelineProblem(renderer: RendererName, style: StyleTrack, timeline: Timeline): string | undefined {
   const timed = timeline === 'time'
+  if (renderer === 'touch' && !timed && timeline !== 'pointer') return `timeline:${timeline} has no native touch driver`
   if (style.moving) return movingTimelineProblem(style.moving, timeline)
   if (!timed && style.navigationOpen) return `timeline:${timeline} has no native driver for controlled presence`
   if (!timed && renderer === 'navigation-scroll') return `timeline:${timeline} has no native driver for this renderer`
@@ -257,6 +260,7 @@ function prepareArtworkRenderer(effect: ResolvedEffect) {
   }
   const ambient = prepareAmbient(effect)
   if (ambient) return { renderer: 'ambient' as const, style: { channels: [], ambient }, channels: ambientChannels(ambient), problems: [] }
+  if (touchPreset(effect.spec.name)) return prepareTouch(effect)
   if (interactionPreset(effect.spec.name)) return prepareInteraction(effect)
   const simulation = prepareSimulation(effect.spec.name, effect.params)
   if (simulation) return { renderer: 'simulation' as const, style: { channels: [], simulation },

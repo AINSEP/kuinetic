@@ -12,6 +12,8 @@ import { panTransform } from './gesture/pan.js'
 import type { PanOptions, PanState } from './gesture/pan.js'
 import { navigationBase, paintNavigation } from './navigation.js'
 import type { NavigationPaint } from './navigation.js'
+import { touchTransform } from './interaction/touch.js'
+import type { useTouchPaint } from './interaction/touch.js'
 import { pressProgress, shadowAt } from './interaction/tracks.js'
 import { pathTransform } from './path/travel.js'
 import type { PaintedPath } from './path/travel.js'
@@ -278,6 +280,7 @@ interface EffectLayers {
   paths: StyleInput['paths']
   pan: DragStyle | undefined
   interaction?: StyleInput['interaction']
+  touch?: ReturnType<typeof useTouchPaint>
   invalid?: boolean
   surface?: 'ink' | 'box'
   pin?: SharedValue<PinFrame>
@@ -290,11 +293,13 @@ function useStylePolicy(compiled: CompiledDeclaration | undefined, hasStyleSurfa
   return policy === 'crossfade' || policy === 'disable' ? policy : undefined
 }
 
-function withHostTransforms(painted: Record<string, unknown>, pan: EffectLayers['pan'], pin: EffectLayers['pin'], clearPin: boolean) {
+function withHostTransforms(painted: Record<string, unknown>, pan: EffectLayers['pan'], pin: EffectLayers['pin'], clearPin: boolean, touch: EffectLayers['touch']) {
   'worklet'
-  if (!pan && !pin) return clearPin ? { transform: [], ...painted } : painted
+  if (!pan && !pin && !touch) return clearPin ? { transform: [], ...painted } : painted
   const offset: object[] = pan ? panTransform(pan.state.value, pan.options, pan.range) : []
   if (pin) offset.unshift({ translateY: pin.value.offset })
+  if (touch) offset.push(...touchTransform(touch.tracks, touch.tracking, touch.layered, touch.input.value))
+  if (!offset.length && !clearPin) return painted
   return { ...painted, transform: [...offset, ...((painted.transform as object[] | undefined) ?? [])] }
 }
 
@@ -302,7 +307,7 @@ function withHostTransforms(painted: Record<string, unknown>, pan: EffectLayers[
 export function useKuiStyle(
   compiled: CompiledDeclaration | undefined, style: StyleProp<object>,
   playhead: { samples: { value: StepSample[] }; state: { value: string }; progress: { value: number | undefined } },
-  { paths, pan, invalid, surface, pin, navigation, interaction }: EffectLayers,
+  { paths, pan, invalid, surface, pin, navigation, interaction, touch }: EffectLayers,
 ) {
   const steps = useMemo(() => styleSet(compiled, invalid), [compiled, invalid])
   const base = baseOf(style)
@@ -319,8 +324,8 @@ export function useKuiStyle(
     const painted = navigation ? paintNavigation(navigation, style, input.base) : style
     if (surface === 'ink') return 'color' in painted ? { color: painted.color } : {}
     if (surface === 'box') delete painted.color
-    return withHostTransforms(painted, pan, pin, clearPin)
-  }, [input, samples, state, progress, pan, surface, pin, clearPin, navigation])
+    return withHostTransforms(painted, pan, pin, clearPin, touch)
+  }, [input, samples, state, progress, pan, surface, pin, clearPin, navigation, touch])
 }
 
 /** A host's `style` prop: an object, an array, or (on a `Pressable`) a function of its state. */

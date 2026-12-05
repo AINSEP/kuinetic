@@ -83,9 +83,11 @@ at its top and the owner amendments at its bottom win over the plan body.
 | B16 | Six keyed cube faces, quarter turn and three-axis tumble in Spatial | (pending) | GitHub CI pending |
 | B36 | Framed media, paired wipes, slats, measured image flights and prepared boil frames | (pending) | GitHub CI pending |
 | B41 | Native device frames, accessible comparisons, hotspots and Widgets example | (pending) | GitHub CI pending |
+| B39 | Measured touch geometry, group and proximity effects, clipped cursor overlays and Interaction grid | (pending) | GitHub CI pending |
 
 ## Next
 
+- B40 (plan commit 49) adds label swaps, previews and search after B39 and B26.
 - B42 (plan commit 50) adds the image lightbox and opening flight after B36 and B41.
 - Next independent review: after B09 (covering plan rows 10–17).
 - Cascade notes (commit 10): group = direct Kui/Kui.Text/Kui.Pressable children with a
@@ -116,6 +118,11 @@ at its top and the owner amendments at its bottom win over the plan body.
 
 - B47: On iOS and Android, verify sustainable SVG node budgets, repaint during touch, battery and thermal cost, and touch latency.
 - B34: On iOS and Android, verify press coordinates and clipping, native pull-to-refresh gestures, app clipboard behavior and particle throughput.
+- B39: On iOS and Android, check mouse and stylus delivery, difference blending and its solid-dot
+  fallback, hit pass-through during a press or scroll, and sampling latency while dragging.
+  The native spotlight uses radial paint. Trail content comes from `parts.trail` and parallax
+  layers use `parts["layer:<depth>"]`. Proximity glow adapts edge lighting to a distance-faded ring.
+
 - B38: On iOS and Android, check focus and hover ordering, mouse and stylus hover,
   press cancellation, platform shadow differences and animated SVG beam repaint.
 - B37: On iOS and Android, check gradient cost, SVG quality during resize, blur stacking and platform appearance.

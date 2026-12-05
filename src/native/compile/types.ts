@@ -7,6 +7,7 @@ import type { SwipeOptions } from '../gesture/release.js'
 import type { FramingTrack } from '../media/framing.js'
 import type { FilterTrack } from '../media/filters.js'
 import type { MaskTrack } from '../media/masks.js'
+import type { TouchTrack } from '../interaction/touch.js'
 import type { InteractionTrack } from '../interaction/tracks.js'
 import type { PathTrack } from '../path/travel.js'
 import type { CubeTrack } from '../spatial/cube.js'
@@ -93,6 +94,7 @@ export interface StyleTrack {
   interaction?: InteractionTrack
   feedback?: FeedbackTrack
   simulation?: SimulationTrack
+  touch?: TouchTrack
   tween?: {
     groups: { ease: string; intervals: number }[]
     toggle: boolean
@@ -103,7 +105,7 @@ export interface StyleTrack {
 /** Where a step's motion lands. Keyed parts join `host` in a later commit. */
 export type CompiledTarget = { kind: 'host' }
 
-export type RendererName = 'style' | 'pan' | 'swipe' | 'hold' | 'carousel' | 'flip-card' | 'cube' | 'split' | 'scroll-ring' | 'scroll-progress' | 'flip' | 'form' | 'svg' | 'audio' | 'text-playback' | 'text-paint' | 'text-moving' | 'numbers' | 'scroll-pin' | 'accordion' | 'expand' | 'indicator' | 'navigation-scroll' | 'scroll-navigation' | 'scroll-scrub' | 'ambient' | 'interaction' | 'feedback' | 'simulation' | 'page' | 'showcase'
+export type RendererName = 'style' | 'pan' | 'swipe' | 'hold' | 'carousel' | 'flip-card' | 'cube' | 'split' | 'scroll-ring' | 'scroll-progress' | 'flip' | 'form' | 'svg' | 'audio' | 'text-playback' | 'text-paint' | 'text-moving' | 'numbers' | 'scroll-pin' | 'accordion' | 'expand' | 'indicator' | 'navigation-scroll' | 'scroll-navigation' | 'scroll-scrub' | 'ambient' | 'interaction' | 'feedback' | 'simulation' | 'page' | 'showcase' | 'touch'
 
 export function usesPlayhead(renderer: RendererName | null): boolean {
   return renderer !== 'hold' && renderer !== 'scroll-progress' && renderer !== 'scroll-pin' && renderer !== 'navigation-scroll'

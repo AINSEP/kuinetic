@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { Registry } from '../src/core/registry.js'
 import { registerGestures } from '../src/effects/gestures/index.js'
 import { registerInteraction } from '../src/effects/catalog/interaction.js'
-import { cursorDotTarget, distanceSampler, hostLocalPoint } from '../src/shared/pointer/cursor.js'
+import { cursorDotTarget, distanceSampler, hostLocalPoint, sampleDistanceMove } from '../src/shared/pointer/cursor.js'
 import {
   CURSOR_FOLLOW_DESCRIPTOR,
   CURSOR_TRAIL_DESCRIPTOR,
@@ -95,6 +95,15 @@ describe('distanceSampler', () => {
   })
   it('follows a diagonal path', () => {
     expect(run(5, [[0, 0], [6, 8]])).toEqual([[0, 0], [3, 4], [6, 8]])
+  })
+  it('advances the same spacing with explicit state for a host that cannot retain a closure', () => {
+    const emit = (point: { x: number; y: number }) => points.push(point)
+    const points: { x: number; y: number }[] = []
+    const sample = { spacing: 10, emit }
+    expect(sampleDistanceMove(undefined, { x: 2, y: 3 }, 0, sample)).toBe(0)
+    expect(sampleDistanceMove({ x: 2, y: 3 }, { x: 8, y: 3 }, 0, sample)).toBe(6)
+    expect(sampleDistanceMove({ x: 8, y: 3 }, { x: 14, y: 3 }, 6, sample)).toBe(2)
+    expect(points).toEqual([{ x: 2, y: 3 }, { x: 12, y: 3 }])
   })
   it('starts over after a reset', () => {
     const out: number[][] = []

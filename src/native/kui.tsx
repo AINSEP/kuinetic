@@ -31,6 +31,7 @@ import type { KuiInputs as GestureInputs } from './gesture/release.js'
 import { useLayoutCascade } from './layout/index.js'
 import { mediaClip, mediaContent, mediaSurface } from './media/index.js'
 import type { MediaSurface } from './media/index.js'
+import { touchContent, touchOverlay, useTouch, useTouchPaint } from './interaction/touch.js'
 import { interactionContent, pointerEvents, useInputActivation, useInteractionEdges } from './interaction/index.js'
 import { svgContent } from './svg/index.js'
 import type { MeterInputs } from './svg/meters.js'
@@ -290,7 +291,7 @@ function useHostLayout<Ref>(
 ) {
   const inRow = useRowVisibility(options)
   const observation = inRow ? { ...options, spec: undefined, onVisibility: undefined } : options
-  const observed = [observation.spec, observation.onVisibility].some(Boolean)
+  const observed = [observation.spec, observation.onVisibility, observation.onBounds].some(Boolean)
   // Keep the outer box laid out even before observation, so Fabric never reparents the paint view.
   const layers = hostLayers(style, inline, pinned)
   const { box, attach, node } = useLayoutRefs(ref, scroll?.subject, Boolean(layers))
@@ -354,14 +355,16 @@ function useEffectLayers(bound: ReturnType<typeof useBoundDeclaration>, onLayout
 
 function useHostContent(
   gestureHost: boolean, node: ReactElement, { box, inline }: Pick<ReturnType<typeof useHostLayout>, 'box' | 'inline'>,
-  { gestures, media }: { gestures: Omit<Parameters<typeof HostGestures>[0], 'children'>; media: MediaSurface },
+  { gestures, media, overlay }: { gestures: Omit<Parameters<typeof HostGestures>[0], 'children'>; media: MediaSurface; overlay: ReactNode },
 ) {
   const gestureRoot = useContext(GestureHandlerRootViewContext)
   if (inline) return node
-  const hasGestures = [gestures.options, gestures.swipe, gestures.hold, gestures.simulationTouch].some((value) => value !== undefined)
+  const hasGestures = [gestures.options, gestures.swipe, gestures.hold, gestures.simulationTouch, gestures.touch].some((value) => value !== undefined)
   const paint = (gestureHost && gestureRoot) || hasGestures ? <HostGestures {...gestures}>{node}</HostGestures> : node
   return (
-    <View {...box} style={box?.style ?? CONTENTS} collapsable={false} pointerEvents={box && 'box-none'} {...mediaClip(paint, media)} />
+    <View {...box} style={box?.style ?? CONTENTS} collapsable={false} pointerEvents={box && 'box-none'}>
+      {mediaClip(paint, media).children}{overlay}
+    </View>
   )
 }
 
@@ -479,12 +482,13 @@ function host<Ref, Props extends KuiDeclarationProps>(name: string, kind: HostKi
     const enabled = active && !disabled
     const { edge, input } = useInteractionEdges(director.edge, mask, enabled)
     const interaction = useMemo(() => ({ input, mixed }), [input, mixed])
+    const touch = useTouch(bound, enabled, parts)
     const { travel, pan, gestures } = useEffectLayers(bound, onLayout)
     useWarnings(travel.warnings)
     const scroll = useScrollBinding(bound, inputs?.onScrollProgress)
     useWarnings(scroll.warning)
     const layout = useHostLayout(ref, { style: authoredStyle, onLayout: travel.onLayout, kind, scroll: scroll.target, inline, pinned: scroll.pin !== undefined }, {
-      active, spec: observedActivation(spec), threshold, edge: director.edge, playhead, onVisibility,
+      active, spec: observedActivation(spec), threshold, edge: director.edge, playhead, onVisibility, onBounds: touch.onBounds,
     })
     useCadence({ active, period, onscreen, finite, playhead, director, cycle: onCycle })
     const { children } = cascade.render(bound, playhead, motion !== undefined, immediate)
@@ -493,16 +497,16 @@ function host<Ref, Props extends KuiDeclarationProps>(name: string, kind: HostKi
       scroll, parts, inputs, active, enabled, iconOn: icon.on, style: layout.style, restart: director.restart,
     })
     const form = useFormRuntime(bound, playhead, { inputs, parts, motion, autoplay: immediate, active, press: rest as PressableProps })
-    const style = useHostStyle(bound, layout.style, { ...playhead, samples: paint.samples }, { paths: travel.paths, pan, invalid: form.invalid, pin: paint.pin, navigation, interaction })
+    const style = useHostStyle(bound, layout.style, { ...playhead, samples: paint.samples }, { paths: travel.paths, pan, invalid: form.invalid, pin: paint.pin, navigation, interaction, touch: useTouchPaint(touch, input) })
     const { children: fields } = formChildren(effects, form.fields, gestureHost)
-    const interactive = interactionContent(fields, bound, { playhead, mask, input })
+    const interactive = interactionContent(touchContent(fields, touch).children, bound, { playhead, mask, input })
     const widgets = showcaseContent(interactive.children, bound, { parts, playhead, active, testID: (rest as ViewProps).testID })
     const hostProps = { ...rest, ...layout.props, ...form.pressProps, ...access, ...icon.props, style }
-    const pointer = pointerEvents(rest as ViewProps, edge, gestureHost ? spec : undefined)
+    const pointer = gestureHost ? pointerEvents(rest as ViewProps, edge, spec, touch.listener) : undefined
     const props = { ...hostProps, ...pointer, ...feedbackProps(feedback, widgets.children, (hostProps as ViewProps).accessibilityState) } as Omit<Props, keyof KuiDeclarationProps>
     const node = render(props, layout.ref, icon.wrapEdge(edge, { active, disabled, spec }), { inputs, parts, active, onLines: text.onLines, cycle, samples: paint.samples, feedback })
     const content = useHostContent(gestureHost, node, layout, {
-      gestures: { ...gestures, active: simulation.active, inputs, simulationTouch: simulation.input, testID: (rest as ViewProps).testID }, media,
+      gestures: { ...gestures, active: simulation.active, inputs, simulationTouch: simulation.input, touch: touch.listener, testID: (rest as ViewProps).testID }, media, overlay: touchOverlay(touch),
     })
     return (
       <HostScope declaration={declaration} bound={bound} playhead={playhead} audio={audio} active={active}>

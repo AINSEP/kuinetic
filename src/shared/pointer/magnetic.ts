@@ -24,6 +24,7 @@ export function magneticTarget(
   radius: number,
   strength: number,
 ): { x: number; y: number } {
+  'worklet'
   const dx = pointer.x - (rect.left + rect.width / 2)
   const dy = pointer.y - (rect.top + rect.height / 2)
   const inRange = Math.hypot(dx, dy) < radius
