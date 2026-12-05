@@ -15,7 +15,7 @@ import type { MeasuredBox } from '../../shared/showcase/lightbox-flight.js'
 import { mediaSourceOf } from '../../shared/showcase/media-source.js'
 import type { ResolvedEffect } from '../compile/resolve.js'
 import { styleTrackOf } from '../compile/styles.js'
-import type { CompiledDeclaration, CompiledStep } from '../compile/types.js'
+import type { CompiledStep } from '../compile/types.js'
 import { useDevice } from '../device.js'
 import { directionConfig } from '../gesture/index.js'
 import { flightBox, segment } from '../media/flight.js'
@@ -23,7 +23,7 @@ import type { MediaSource } from '../media/framing.js'
 import { contentVideo, VideoPoster, VideoSurface } from '../media/video.js'
 import type { KuiVideoClip } from '../media/video.js'
 import { mix, paintSample } from '../media/sample.js'
-import { usePlayhead } from '../playhead/index.js'
+import type { KuiController } from '../playhead/index.js'
 
 export interface LightboxImage {
   key: string
@@ -50,7 +50,9 @@ type ReadyImage = LightboxImage & { source: MediaSource }
 type NativeView = ComponentRef<typeof View>
 type Session = { opener: NativeView; key: string; items: (ReadyImage | VideoItem)[] }
 type WindowSize = { width: number; height: number }
-type Opening = { plan: CompiledDeclaration; track: LightboxTrack }
+type Opening = { samples: KuiController['samples']; step: number; track: LightboxTrack }
+
+export const animatesOpening = (track: LightboxTrack) => track.flight || track.opening !== 'none'
 
 const imagePreset = LIGHTBOX_PRESET_DESCRIPTORS.find(({ params }) => params?.media === 'image')!.name
 const videoPreset = LIGHTBOX_PRESET_DESCRIPTORS.find(({ params }) => params?.media === 'video')!.name
@@ -128,15 +130,11 @@ function flightFrames(from: MeasuredBox, to: MeasuredBox, viewport: WindowSize) 
   return { clip: { first: clip, last: clip, at: 0 }, image: { first: image, last: image, at: 0 } }
 }
 
-function OpeningImage({ opening, frames, viewport, item }: Readonly<{
+function OpeningImage({ opening: { track: { opening: kind, scale }, samples, step }, frames, viewport, item }: Readonly<{
   opening: Opening; frames?: ReturnType<typeof flightFrames>; viewport: WindowSize; item: ReadyImage
 }>) {
-  const playback = usePlayhead(undefined, false, 0, { bound: opening.plan })
-  useEffect(() => { playback.play() }, [playback])
-  const { samples } = playback
-  const { opening: kind, scale } = opening.track
   const clip = useAnimatedStyle(() => {
-    const p = clamp01(paintSample(samples.value, 0).progress)
+    const p = clamp01(paintSample(samples.value, step).progress)
     if (frames) {
       const box = flightBox(frames.clip, p)
       return { left: box.x, top: box.y, width: box.width, height: box.height }
@@ -144,7 +142,7 @@ function OpeningImage({ opening, frames, viewport, item }: Readonly<{
     return { height: viewport.height, width: kind === 'wipe' ? viewport.width * p : viewport.width, opacity: kind === 'pop' ? p : 1 }
   })
   const image = useAnimatedStyle(() => {
-    const p = clamp01(paintSample(samples.value, 0).progress)
+    const p = clamp01(paintSample(samples.value, step).progress)
     if (frames) {
       const outer = flightBox(frames.clip, p)
       const box = flightBox(frames.image, p)
@@ -248,7 +246,7 @@ function Slide({ item, opening, origin, enter, move }: Readonly<{
   </GestureDetector>
 }
 
-function useGallery(gallery: Gallery, { flight, loop }: LightboxTrack) {
+function useGallery(gallery: Gallery, { flight, loop }: LightboxTrack, startOpening: (() => void) | undefined) {
   const viewport = useWindowDimensions()
   const [viewer, setViewer] = useState<{ session: Session; index: number; enter: boolean }>()
   const [origin, setOrigin] = useState<MeasuredBox | null>()
@@ -281,6 +279,7 @@ function useGallery(gallery: Gallery, { flight, loop }: LightboxTrack) {
     const session = { key: items[initial]!.key, opener, items }
     live.current = session
     setViewer({ session, index: initial, enter: true })
+    startOpening?.()
     if (flight) {
       measuring.current = session
       measure(opener, viewport, box => {
@@ -300,16 +299,12 @@ function useGallery(gallery: Gallery, { flight, loop }: LightboxTrack) {
   return { viewer, origin, hide, returnFocus, open, move }
 }
 
-export function Lightbox({ track, step, reducedMotion, gallery, children }: Readonly<{
-  track: LightboxTrack; step: CompiledStep; reducedMotion: CompiledDeclaration['reducedMotion']; gallery: Gallery; children: ReactNode
+export function Lightbox({ opening, startOpening, gallery, children }: Readonly<{
+  opening: Opening; startOpening?: () => void; gallery: Gallery; children: ReactNode
 }>) {
-  const { viewer, origin, hide, returnFocus, open, move } = useGallery(gallery, track)
+  const { track } = opening
+  const { viewer, origin, hide, returnFocus, open, move } = useGallery(gallery, track, startOpening)
   const closeButton = useRef<NativeView>(null)
-  const opening = useMemo(() => {
-    const durationMs = step.durationMs
-    const entrance: CompiledStep = { ...step, renderer: 'style', startMs: 0, endMs: durationMs, repeat: 1, repeatDelayMs: 0, yoyo: false }
-    return { track, plan: { steps: [entrance], spanMs: durationMs, reducedMotion, diagnostics: [] } }
-  }, [step, track, reducedMotion])
   const item = viewer?.session.items[viewer.index]
   const count = viewer?.session.items.length ?? 0
   const arrows = viewer && galleryArrows(viewer.index, count, track.loop)

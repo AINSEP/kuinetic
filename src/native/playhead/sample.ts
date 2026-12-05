@@ -41,6 +41,8 @@ export interface Plan {
   restMs: number
   /** An input-driven renderer stays available after the timed span finishes. */
   interactive?: true
+  /** The only unbounded tracks are gated hover beams. */
+  gatedHoverLoop?: true
 }
 
 export type StepPhase = 'before' | 'active' | 'after'
@@ -100,7 +102,10 @@ export function buildPlan(compiled: CompiledDeclaration | undefined, warn: (mess
   })
   const ends = steps.flatMap((step) => (step.live && step.endMs !== null ? [step.endMs] : []))
   const interactive = compiled?.steps.some((step) => step.renderer === 'simulation')
-  return { steps, spanMs: compiled ? compiled.spanMs : 0, restMs: Math.max(0, ...ends), ...(interactive && { interactive: true }) }
+  const gatedHoverLoop = compiled?.spanMs === null && steps.every((step, index) =>
+    !step.live || step.endMs !== null || compiled.steps[index]!.effect === 'beam-border')
+  return { steps, spanMs: compiled ? compiled.spanMs : 0, restMs: Math.max(0, ...ends),
+    ...(interactive && { interactive: true }), ...(gatedHoverLoop && { gatedHoverLoop: true }) }
 }
 
 export function applyCurve(curve: Curve, t: number): number {

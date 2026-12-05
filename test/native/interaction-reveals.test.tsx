@@ -1,12 +1,16 @@
 import { useState } from 'react'
 import type { ReactElement } from 'react'
-import { BackHandler, Dimensions, I18nManager, Keyboard, StyleSheet, Text, TextInput, View } from 'react-native'
+import { BackHandler, Dimensions, I18nManager, Keyboard, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native'
+import type { ManualGesture } from 'react-native-gesture-handler'
+import { getByGestureTestId } from 'react-native-gesture-handler/jest-utils'
 import { act, create } from 'react-test-renderer'
 import type { ReactTestInstance, ReactTestRenderer } from 'react-test-renderer'
 import * as worklets from 'react-native-worklets'
 import { Kui, useKui } from '../../src/native/index'
 import type { KuiController } from '../../src/native/index'
 import type { Measurable } from '../../src/native/visibility'
+
+jest.mock('kuinetic/native', () => jest.requireActual('../../src/native/index'), { virtual: true })
 
 const mockFrames: Array<(info: object) => void> = []
 jest.mock('react-native-reanimated', () => {
@@ -277,4 +281,115 @@ it('accepts a controller and keyed parts while rejecting missing parts, unsuppor
     '"anchored-preview": timeline:scroll has no native driver',
   ])
   expect(view('card')).toBeUndefined()
+})
+
+it('waits a full fresh second after leaving at 900ms and re-entering 10ms later', () => {
+  mount(<Kui testID="trigger" fx="hover-intent linear" parts={{ hint: card }} />)
+  measure()
+  layout(preview(), 80, 40)
+  pointer('onPointerEnter')
+  frame(900)
+  pointer('onPointerLeave')
+  frame(10)
+  pointer('onPointerEnter')
+  frame(110)
+  frame(889)
+  expect(previewStyle().opacity).toBe(0)
+  frame(81)
+  expect(previewStyle().opacity).toBe(0.5)
+})
+
+it('does not consume Back for a controlled open search with no dismissal callback', () => {
+  mount(<Kui fx="search-expand" inputs={{ open: true }} parts={{ field: <TextInput value="query" /> }} />)
+  frame(300)
+  expect(back()).toBe(false)
+  expect(tree.root.findByType(TextInput).props.value).toBe('query')
+})
+
+it('reports and declines search-expand width:calc(100% - 12px) before native paint', () => {
+  mount(<Kui fx="search-expand width:calc(100% - 12px)" parts={{ field: <TextInput /> }}><Text>Search</Text></Kui>)
+  expect(text('Search')).toBeDefined()
+  expect(tree.root.findAllByType(TextInput)).toHaveLength(0)
+  expect(warn.mock.calls).toEqual([[expect.stringContaining('parameter "width" is a CSS expression')]])
+})
+
+it('does not misread an unsupported rem width as points', () => {
+  const field = <TextInput value="query" />
+  const search = (open: boolean) => <Kui fx="search-expand width:12rem 200ms linear" inputs={{ open }} parts={{ field }} />
+  const update = mount(search(false))
+  const width = () => paintOf(tree.root.findByType(TextInput).parent!).width
+  expect(width()).toBe(40)
+  update(search(true))
+  frame(200)
+  expect(width()).toBe(240)
+  expect(warn.mock.calls).toEqual([[expect.stringContaining('parameter "width"')]])
+})
+
+it('uses finite defaults for unsupported label and preview lengths', () => {
+  const update = mount(<Kui.Pressable testID="trigger" fx="masked-label-swap-x 200ms linear distance:1rem"
+    parts={{ from: 'Before', to: 'After' }} />)
+  const clip = tree.root.findAllByType(View).find(({ props }) => props.onLayout && StyleSheet.flatten(props.style)?.overflow === 'hidden')!
+  layout(clip, 80, 30)
+  emit(pressable(), 'onPress')
+  frame(100)
+  expect(paintOf(painted(clip)[0]!).transform[0].translateX).toBe(40)
+  expect(warn.mock.calls).toEqual([[expect.stringContaining('parameter "distance"')]])
+  warn.mockClear()
+  update(<Kui testID="trigger" fx="anchored-preview-right gap:2rem distance:1rem radius:3rem 200ms linear" parts={{ preview: card }} />)
+  measure()
+  layout(preview(), 80, 40)
+  expect(StyleSheet.flatten(preview().props.style).left).toBe(-90)
+  pointer('onPointerEnter')
+  frame(100)
+  expect(previewStyle().transform[0].translateX).toBe(5)
+  expect(StyleSheet.flatten(painted(preview())[0]!.props.style).borderRadius).toBe(0)
+  expect(warn.mock.calls).toEqual([[expect.stringContaining('"distance", "gap", "radius"')]])
+})
+
+it('remeasures the shipped Interaction preview and Trail after scrolling 100 points with no child layout event', () => {
+  const Interaction = jest.requireActual<{ default: () => ReactElement }>('../../examples/native/screens/Interaction').default
+  function readBounds(this: { props: { onScroll?: unknown } }, read: Parameters<Measurable['measureInWindow']>[0]) {
+    if (this.props.onScroll) read(0, 0, 320, 640)
+    else read(...rect)
+  }
+  jest.spyOn((ScrollView as unknown as { prototype: Measurable }).prototype, 'measureInWindow').mockImplementation(readBounds)
+  jest.mocked((View as unknown as { prototype: Measurable }).prototype.measureInWindow).mockImplementation(readBounds)
+  rect = [260, 104, 40, 24]
+  mount(<Interaction />)
+  measure()
+  let positioned = text('Flips away from the right edge').parent!
+  while (!positioned.props.onLayout || StyleSheet.flatten(positioned.props.style)?.position !== 'absolute') positioned = positioned.parent!
+  layout(positioned, 80, 40)
+  expect(StyleSheet.flatten(positioned.props.style)).toMatchObject({ left: -90, top: -8 })
+  rect = [260, 4, 40, 24]
+  act(() => tree.root.findByType(ScrollView).props.onScroll?.({ nativeEvent: { contentOffset: { x: 0, y: 100 } } }))
+  measure()
+  const trail = (getByGestureTestId('interaction-trail-touch') as ManualGesture).config.onTouchesDown!
+  act(() => {
+    const point = { id: 1, x: 10, y: 10, absoluteX: 270, absoluteY: 14 }
+    trail({ changedTouches: [point] } as Parameters<typeof trail>[0])
+    jest.runAllTicks()
+  })
+  const marks = tree.root.findAllByType(View).filter(node => StyleSheet.flatten(node.props.style)?.minWidth === 16)
+  expect({ top: StyleSheet.flatten(positioned.props.style).top, marks: marks.map(paintOf) }).toEqual({
+    top: 4, marks: expect.arrayContaining([{ opacity: 1, transform: [{ translateX: 10 }, { translateY: 10 }] }]),
+  })
+})
+
+it('rewinds an entered sibling but starts a new intent delay on re-entry', () => {
+  mount(<Kui testID="trigger" fx="lift 950ms linear, hover-intent linear at:with+1000ms" parts={{ hint: card }} />)
+  measure()
+  layout(preview(), 80, 40)
+  const lift = () => paintOf(view('trigger')).transform[0].translateY
+  pointer('onPointerEnter')
+  frame(900)
+  expect(lift()).toBeCloseTo(-6 * 900 / 950)
+  pointer('onPointerLeave')
+  frame(10)
+  expect(lift()).toBeCloseTo(-6 * 890 / 950)
+  pointer('onPointerEnter')
+  frame(999)
+  expect(previewStyle().opacity).toBe(0)
+  frame(81)
+  expect(previewStyle().opacity).toBe(0.5)
 })

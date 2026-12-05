@@ -25,7 +25,7 @@ import { prepareNavigationRenderer } from './navigation.js'
 import { preparePan } from './gesture/pan.js'
 import { mediaProblem, mediaTimelineProblem, prepareMedia } from './media/index.js'
 import type { MediaInputs } from './media/index.js'
-import { prepareReveal, revealParts } from './interaction/reveals.js'
+import { bindReveal, prepareReveal, revealParts } from './interaction/reveals.js'
 import { prepareTouch, touchPreset } from './interaction/touch.js'
 import { bindInteraction, interactionPreset, prepareInteraction } from './interaction/tracks.js'
 import { prepareTravel } from './path/travel.js'
@@ -383,6 +383,7 @@ function bindPartRenderer(step: CompiledStep, host: Attachment, diagnostics: str
   if (step.renderer === 'svg') return bindSvgRenderer(step, host, diagnostics)
   if (step.renderer === 'showcase') return bindShowcaseRenderer(step, host, diagnostics)
   if (step.renderer === 'interaction') return bindInteractionRenderer(step, host, diagnostics)
+  if (step.renderer === 'reveal') return bindReveal(step, diagnostics)
   if (step.style.cube) {
     const cube = bindCube(step.style.cube, host.parts, diagnostics)
     return { ...step, channels: cube.flat ? [] : step.channels, style: { ...step.style, cube }, target: { kind: 'host' } }

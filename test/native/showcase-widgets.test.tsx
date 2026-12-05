@@ -1,6 +1,6 @@
 import { useContext } from 'react'
 import type { ReactElement } from 'react'
-import { Dimensions, StyleSheet, Text, View } from 'react-native'
+import { Dimensions, Modal, StyleSheet, Text, View } from 'react-native'
 import { createGestureController, getByGestureTestId } from 'react-native-gesture-handler/jest-utils'
 import type { PanGesture, TapGesture } from 'react-native-gesture-handler'
 import { act, create } from 'react-test-renderer'
@@ -101,7 +101,7 @@ it('grabs the later coincident divider at the original touch point and never cro
   act(() => drag.update({ x: 60, y: 10 }))
   expect(view.positions()).toEqual([50, 50])
   act(() => drag.cancel())
-  for (const fn of [config.onActivate, config.onUpdate, boundsOf, nearestDivider, startPhase, sweepPercent]) {
+  for (const fn of [config.onBegin, config.onActivate, config.onUpdate, boundsOf, nearestDivider, startPhase, sweepPercent]) {
     expect(fn).toHaveProperty('__workletHash', expect.any(Number))
   }
 })
@@ -298,4 +298,28 @@ it('starts an in-view sweep only after a positive intersection', () => {
   flush()
   advance()
   expect(view.positions()).toEqual([100])
+})
+
+it('picks the divider at x=97 before Android activates at x=103 with zero translation', () => {
+  const view = mount(scene("compare positions:'48% 52%'"))
+  view.measure()
+  const drag = pan()
+  act(() => {
+    drag.begin({ x: 97, y: 10 })
+    drag.activate({ x: 103, y: 10, translationX: 0, translationY: 0 })
+  })
+  expect(view.positions()).toEqual([52, 52])
+  act(() => drag.update({ x: 80, y: 10 }))
+  expect(view.positions()).toEqual([40, 52])
+})
+
+it('mounts a usable gallery alongside a bound compare', () => {
+  const view = mount(scene('compare, lightbox', { parts, inputs: { showcase: {
+    media: ['a', 'b', 'c'], lightbox: { images: [{ key: 'sun', label: 'Sun', source: { uri: 'sun.png' } }] },
+  } } }))
+  view.measure()
+  expect(view.positions()).toEqual([33, 67])
+  const opener = view.root.findAll(node => node.props.accessibilityLabel === 'Open Sun' && typeof node.props.onPress === 'function')[0]!
+  act(() => opener.props.onPress())
+  expect(view.root.findByType(Modal).props.visible).toBe(true)
 })

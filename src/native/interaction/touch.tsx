@@ -30,7 +30,8 @@ const PRESETS = new Set([
 ].map(({ name }) => name))
 
 export const touchPreset = (name: string) => PRESETS.has(name)
-const supportsDifference = () => Platform.OS === 'ios' || (Platform.OS === 'android' && Number(Platform.Version) >= 29)
+// On Android the clipped overlay's blend layer does not contain the host content.
+const supportsDifference = () => Platform.OS === 'ios'
 
 function nativeLength(value: string, key: string, fallback: number, warn: (message: string) => void) {
   if (/^-?(?:\d+(?:\.\d+)?|\.\d+)(?:px)?$/.test(value)) return parseFloat(value)

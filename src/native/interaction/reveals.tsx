@@ -5,15 +5,17 @@ import type { LayoutRectangle, PressableProps } from 'react-native'
 import Animated, { useAnimatedReaction, useAnimatedStyle } from 'react-native-reanimated'
 import { scheduleOnRN } from 'react-native-worklets'
 import {
-  ANCHORED_PREVIEW_DESCRIPTOR, HOVER_INTENT_DESCRIPTOR, LABEL_SWAP_DESCRIPTOR,
-  REVEAL_PRESET_DESCRIPTORS, SEARCH_EXPAND_DESCRIPTOR,
+  ANCHORED_PREVIEW_DESCRIPTOR, ANCHORED_PREVIEW_PARAMETERS, HOVER_INTENT_DESCRIPTOR, HOVER_INTENT_PARAMETERS,
+  LABEL_SWAP_DESCRIPTOR, LABEL_SWAP_PARAMETERS, REVEAL_PRESET_DESCRIPTORS, SEARCH_EXPAND_DESCRIPTOR, SEARCH_EXPAND_PARAMETERS,
 } from '../../shared/pointer/descriptors.js'
 import { chooseSide, HIDDEN, isShown, isSide, nextLabelTap, nextShown, previewSide, shiftWithin } from '../../shared/pointer/reveal.js'
 import type { ShownEvent, Side } from '../../shared/pointer/reveal.js'
 import { clamp01 } from '../../shared/scroll/progress.js'
 import type { Director, Edge } from '../activation.js'
 import type { ResolvedEffect } from '../compile/resolve.js'
+import { quantity } from '../compile/styles.js'
 import type { CompiledDeclaration, CompiledStep } from '../compile/types.js'
+import { usesPlayhead } from '../compile/types.js'
 import { KuiContext } from '../context.js'
 import { useDevice } from '../device.js'
 import type { KuiController, StepSample } from '../playhead/index.js'
@@ -42,6 +44,34 @@ const PARTS: Readonly<Record<string, readonly string[]>> = {
 export const revealParts = (step: CompiledStep) => PARTS[step.primitive]!
 export const hasReveal = (bound: CompiledDeclaration | undefined) => bound?.steps.some(({ renderer }) => renderer === 'reveal')
 
+const LENGTH_DEFAULTS: Readonly<Record<string, Record<string, string>>> = {
+  [LABEL]: { distance: LABEL_SWAP_PARAMETERS.distance.default },
+  [INTENT]: { distance: HOVER_INTENT_PARAMETERS.distance.default, radius: HOVER_INTENT_PARAMETERS.radius.default },
+  [ANCHORED_PREVIEW_DESCRIPTOR.id]: {
+    distance: ANCHORED_PREVIEW_PARAMETERS.distance.default, gap: ANCHORED_PREVIEW_PARAMETERS.gap.default,
+    radius: ANCHORED_PREVIEW_PARAMETERS.radius.default,
+  },
+  [SEARCH]: { collapsed: SEARCH_EXPAND_PARAMETERS.collapsed.default, width: SEARCH_EXPAND_PARAMETERS.width.default },
+}
+
+function nativeRevealLength(raw: string) {
+  const em = raw.endsWith('em')
+  const parsed = quantity(em ? raw.slice(0, -2) : raw, 'length')
+  if ('value' in parsed && Number.isFinite(parsed.value.value)) return `${parsed.value.value}${em ? 'em' : parsed.value.unit}`
+}
+
+export function bindReveal(step: CompiledStep, diagnostics: string[]): CompiledStep {
+  const params = { ...step.params }
+  const unsupported: string[] = []
+  for (const [key, fallback] of Object.entries(LENGTH_DEFAULTS[step.primitive]!)) {
+    const native = nativeRevealLength(params[key]!)
+    params[key] = native ?? fallback
+    if (native === undefined) unsupported.push(`"${key}"`)
+  }
+  if (unsupported.length) diagnostics.push(`"${step.effect}": parameter ${unsupported.join(', ')} needs a native length; using defaults`)
+  return { ...step, params, target: { kind: 'host' } }
+}
+
 /** Controlled open state uses the same inputs.open as measured layout. */
 export interface RevealInputs {
   /** A tap, accessibility escape or Android Back explicitly dismissed an open reveal. */
@@ -53,25 +83,46 @@ const edges: Partial<Record<Edge, ShownEvent>> = {
   focus: { type: 'focusin' }, blur: { type: 'focusout', within: false },
 }
 
-function useRevealState({ enabled, automatic, open, director, onDismiss }: {
+function pendingIntentExit(bound: CompiledDeclaration | undefined, playhead: KuiController) {
+  const steps = bound?.steps
+  const intent = steps?.find(({ primitive, renderer }) => primitive === INTENT && renderer === 'reveal')
+  if (!intent) return
+  const elapsed = playhead.elapsed.value
+  if (elapsed > intent.startMs) return
+  // A sibling that already moved still gets an exit, but the next intent starts fresh.
+  return steps!.some(step => step !== intent && step.support === 'supported' && usesPlayhead(step.renderer) && elapsed > step.startMs)
+    ? 'rewind' : 'reset'
+}
+
+function useRevealState({ enabled, automatic, open, director, onDismiss, playhead, bound }: {
   enabled: boolean; automatic: boolean; open?: boolean; director: Director; onDismiss?: () => void
+  playhead: KuiController; bound: CompiledDeclaration | undefined
 }) {
   const held = useRef(HIDDEN)
   const requested = useRef(false)
   const dismissed = useRef(false)
+  const freshIntent = useRef(false)
   const drive = useCallback((shown: boolean) => {
     if (shown === requested.current) return
     requested.current = shown
     dismissed.current = false
-    if (shown) director.forward()
-    else director.backward()
-  }, [director])
+    if (shown) {
+      if (freshIntent.current) director.restart()
+      else director.forward()
+      freshIntent.current = false
+      return
+    }
+    const pending = pendingIntentExit(bound, playhead)
+    if (pending === 'reset') return playhead.cancel()
+    freshIntent.current = pending === 'rewind'
+    director.backward()
+  }, [bound, director, playhead])
   useLayoutEffect(() => {
     if (!enabled) held.current = HIDDEN
     if (automatic) drive(enabled && (open ?? isShown(held.current)))
   }, [automatic, drive, enabled, open])
   const dismiss = useCallback(() => {
-    if (!requested.current || dismissed.current) return false
+    if (!requested.current || dismissed.current || (open !== undefined && !onDismiss)) return false
     held.current = HIDDEN
     // A controlled parent may wait to close. Consume the dismissal once and let it own the pose.
     if (open === undefined) drive(false)
@@ -100,13 +151,13 @@ function useRevealState({ enabled, automatic, open, director, onDismiss }: {
 }
 
 export function useReveals(bound: CompiledDeclaration | undefined, state: {
-  active: boolean; automatic: boolean; director: Director; inputs?: RevealInputs & { open?: boolean }
+  active: boolean; automatic: boolean; director: Director; playhead: KuiController; inputs?: RevealInputs & { open?: boolean }
 }) {
   const [anchor, setAnchor] = useState<LayoutRectangle>()
   const { focused } = useContext(KuiContext)
   const { active } = useDevice()
   const boundReveal = hasReveal(bound)
-  const control = useRevealState({ ...state, enabled: Boolean(boundReveal && state.active && focused && active),
+  const control = useRevealState({ ...state, bound, enabled: Boolean(boundReveal && state.active && focused && active),
     open: state.inputs?.open, onDismiss: state.inputs?.onDismiss })
   const measure = bound?.steps.some(({ renderer, primitive }) => renderer === 'reveal' && primitive !== LABEL)
   return { ...control, anchor, onBounds: measure ? setAnchor : undefined, enabled: boundReveal }
@@ -141,22 +192,18 @@ function content(part: ReactNode, color?: string) {
   return <>{typeof part === 'string' || typeof part === 'number' ? <Text style={{ color }}>{part}</Text> : part}</>
 }
 
-function length(value: string, basis: number, em = 16) {
+function length(value: string, basis: number, em: number) {
   const amount = Number.parseFloat(value)
   if (value.endsWith('%')) return amount * basis / 100
   return value.endsWith('em') ? amount * em : amount
 }
 
-function labelStyle(distance: string, size: Size, axis: string, direction: number) {
-  const x = axis !== 'masked-label-swap' ? -length(distance, size.width) * direction : 0
-  const y = axis !== 'masked-label-swap-x' ? length(distance, size.height) : 0
-  return { x, y }
-}
-
 function Label({ part, incoming, index, samples, step }: Paint & Readonly<{ incoming: ReactNode }>) {
   const [size, setSize] = useState<Size>({ width: 0, height: 0 })
   const [fromHeight, setFromHeight] = useState(0)
-  const { x, y } = labelStyle(step.params.distance!, size, step.effect, inlineDirection())
+  const em = 16 * useWindowDimensions().fontScale
+  const x = step.effect !== 'masked-label-swap' ? -length(step.params.distance!, size.width, em) * inlineDirection() : 0
+  const y = step.effect !== 'masked-label-swap-x' ? length(step.params.distance!, size.height, em) : 0
   const from = useAnimatedStyle(() => {
     const p = progressAt(samples.value, index)
     return { transform: [{ translateX: -x * p }, { translateY: -y * p }] }
@@ -205,10 +252,11 @@ function usePreview({ index, samples, step, anchor }: Omit<Paint, 'part'> & Read
   const window = useWindowDimensions()
   const [shown, setShown] = useState(false)
   const hint = step.primitive === INTENT
-  const gap = Number.parseFloat(hint ? step.params.distance! : step.params.gap!)
+  const em = 16 * window.fontScale
+  const gap = length(hint ? step.params.distance! : step.params.gap!, 0, em)
   const place = anchor && size && position({ preferred: preferredSide(step), gap }, anchor, size, window)
   const [x, y] = OFFSETS[place?.side ?? 'top']
-  const distance = Number.parseFloat(step.params.distance!)
+  const distance = length(step.params.distance!, 0, em)
   const scale = hint ? 1 : Number(step.params.scale)
   useAnimatedReaction(() => progressAt(samples.value, index) > 0, (open, previous) => {
     'worklet'
@@ -232,7 +280,7 @@ function Preview({ part, ...paint }: Paint & Readonly<{ anchor?: LayoutRectangle
       style={{ position: 'absolute', left: place?.left ?? 0, top: place?.top ?? 0, zIndex: 1,
         maxWidth: Math.max(0, window.width - 2 * VIEWPORT_MARGIN), maxHeight: Math.max(0, window.height - 2 * VIEWPORT_MARGIN) }}>
       <Animated.View style={[clip, { backgroundColor: step.params['bg-color'],
-        borderRadius: Number.parseFloat(step.params.radius!) }, style]}>{content(part, color)}</Animated.View>
+        borderRadius: Math.max(0, length(step.params.radius!, 0, 16 * window.fontScale)) }, style]}>{content(part, color)}</Animated.View>
     </View>
   )
 }
@@ -254,8 +302,8 @@ function Search({ part, index, samples, step, anchor }: Paint & Readonly<{ ancho
   const bottom = useKeyboardBottom()
   const available = Math.max(0, width - (anchor?.x ?? 0))
   const em = fontScale * 16
-  const from = Math.min(available, length(step.params.collapsed!, available, em))
-  const to = Math.min(available, length(step.params.width!, available, em))
+  const from = Math.max(0, Math.min(available, length(step.params.collapsed!, available, em)))
+  const to = Math.max(0, Math.min(available, length(step.params.width!, available, em)))
   const shift = anchor ? Math.min(0, Math.min(height, bottom ?? height) - anchor.y - anchor.height) : 0
   const style = useAnimatedStyle(() => {
     const p = clamp01(progressAt(samples.value, index))

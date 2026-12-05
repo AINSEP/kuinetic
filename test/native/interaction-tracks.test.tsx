@@ -8,18 +8,25 @@ import { Kui, useKui } from '../../src/native/index'
 import type { KuiController } from '../../src/native/index'
 import { answerOs } from './os'
 
-const mockFrames: Array<(info: object) => void> = []
+interface Frame {
+  read(info: object): void
+  active: boolean
+  setActive(active: boolean): void
+}
+const mockFrames = new Set<Frame>()
 jest.mock('react-native-reanimated', () => {
-  const frame = { setActive() {} }
-  return { __esModule: true, ...jest.requireActual('react-native-reanimated'), useFrameCallback: (callback: (info: object) => void) => {
-    mockFrames.push(callback)
+  const { useRef } = jest.requireActual('react')
+  return { __esModule: true, ...jest.requireActual('react-native-reanimated'), useFrameCallback: (read: Frame['read']) => {
+    const frame: Frame = useRef({ read, active: false, setActive(active: boolean) { this.active = active } }).current
+    frame.read = read
+    mockFrames.add(frame)
     return frame
   } }
 })
 
 const trees: ReactTestRenderer[] = []
 beforeEach(() => {
-  mockFrames.length = 0
+  mockFrames.clear()
   answerOs(false)
   jest.spyOn(worklets, 'scheduleOnUI').mockImplementation((fn: (...args: unknown[]) => void, ...args: unknown[]) => fn(...args))
   jest.spyOn(worklets, 'scheduleOnRN').mockImplementation((fn: (...args: unknown[]) => void, ...args: unknown[]) => fn(...args))
@@ -41,7 +48,8 @@ const pressable = (tree: ReactTestRenderer) => tree.root.find((node) => node.pro
 const press = (tree: ReactTestRenderer, event: string) => act(() => pressable(tree).props[event]({}))
 const pointer = (tree: ReactTestRenderer, event: string, pointerType: string) =>
   act(() => paintedHost(tree).props[event]({ nativeEvent: { pointerType } }))
-const frame = (ms: number) => act(() => mockFrames.at(-1)!({ timeSincePreviousFrame: ms }))
+const activeFrames = () => [...mockFrames].filter(({ active }) => active)
+const frame = (ms: number) => act(() => activeFrames().forEach(({ read }) => read({ timeSincePreviousFrame: ms })))
 
 function mount(fx: string, extras = {}) {
   let motion!: KuiController
@@ -257,4 +265,33 @@ it('suppresses the automatic beam under reduced motion and keeps the shortened o
   measure(outline.tree, 32, 22)
   outline.seek(0.5)
   expect(svgPaint(outline.tree)).toMatchObject({ strokeDashoffset: 50 })
+})
+
+it.each([
+  ['shine-sweep angle:calc(90deg + 25deg)', 'angle'],
+  ['beam-border arc:var(--beam-angle)', 'arc'],
+])('keeps readable content when native cannot evaluate %s', (fx, key) => {
+  const { tree, warn } = mount(fx)
+  expect(tree.root.findByType(Text).props.children).toBe('Label')
+  expect(tree.root.findAllByType(Rect)).toHaveLength(0)
+  expect(warn.mock.calls).toEqual([[expect.stringContaining(`parameter "${key}" is a CSS expression`)]])
+})
+
+it('stops a beam after five minutes and rewinds a finite sibling only through its own exit', () => {
+  const solo = mount('beam-border 100ms')
+  pointer(solo.tree, 'onPointerEnter', 'mouse')
+  frame(300_000)
+  pointer(solo.tree, 'onPointerLeave', 'mouse')
+  expect(activeFrames()).toHaveLength(0)
+  expect(solo.controller.elapsed.value).toBe(0)
+  const mixed = mount('lift 100ms linear, beam-border 100ms at:with')
+  pointer(mixed.tree, 'onPointerEnter', 'mouse')
+  frame(300_000)
+  expect(paintedHost(mixed.tree)).toHaveAnimatedStyle({ transform: [{ translateY: -6 }] })
+  pointer(mixed.tree, 'onPointerLeave', 'mouse')
+  frame(50)
+  expect(paintedHost(mixed.tree)).toHaveAnimatedStyle({ transform: [{ translateY: -3 }] })
+  frame(50)
+  expect(paintedHost(mixed.tree)).toHaveAnimatedStyle({ transform: [{ translateY: 0 }] })
+  expect(activeFrames()).toHaveLength(0)
 })

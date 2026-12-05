@@ -56,7 +56,7 @@ import { MeasuredScrollView } from './scroll/ScrollView.js'
 import type { ScrollRef } from './scroll/ScrollView.js'
 import { flipCardBinding, spatialChildren } from './spatial/index.js'
 import { simulationContent, useHostSimulation } from './simulation.js'
-import { showcaseActivation, showcaseContent } from './showcase-widgets/index.js'
+import { defaultShowcaseOpening, showcaseActivation, showcaseContent } from './showcase-widgets/index.js'
 import { useHostStyle } from './style.js'
 import type { StyleLike } from './style.js'
 import type { KuiController } from './playhead/index.js'
@@ -412,8 +412,9 @@ function useHostPlayback(
   const own = usePlayhead(local.declaration, mountedPresent && immediate, delay, { bound: local.bound, visible })
   usePlayheadBinding(motion, bound, visible)
   const playhead = motion ?? own
-  const director = useDirector(declaration, spec, playhead, toggle)
-  return { flip, spec, threshold, mask, mixed, immediate, playhead, director }
+  const director = useDirector(declaration, spec, playhead, { toggle, hoverPair: mask !== 0 })
+  const startOpening = defaultShowcaseOpening(local.declaration, director.restart)
+  return { flip, spec, threshold, mask, mixed, immediate, playhead, director, startOpening }
 }
 
 function withPinSpace(content: ReactElement, kind: HostKind, scroll: ReturnType<typeof useScrollBinding>, { zIndex, projected }: {
@@ -459,11 +460,11 @@ function HostScope({ declaration, bound, playhead, audio, active, children }: Re
 }
 
 function useHostInput(bound: ReturnType<typeof useBoundDeclaration>, args: {
-  declaration: KuiDeclaration | undefined; director: Director; mask: number; enabled: boolean; inputs?: KuiInputs
+  declaration: KuiDeclaration | undefined; director: Director; playhead: KuiController; mask: number; enabled: boolean; inputs?: KuiInputs
 }) {
-  const { declaration, director, mask, enabled, inputs } = args
+  const { declaration, director, playhead, mask, enabled, inputs } = args
   const { edge: interactionEdge, input } = useInteractionEdges(director.edge, mask, enabled)
-  const reveal = useReveals(bound, { active: enabled, automatic: declaration?.parsed.activation === undefined, director, inputs })
+  const reveal = useReveals(bound, { active: enabled, automatic: declaration?.parsed.activation === undefined, director, playhead, inputs })
   const revealEdge = reveal.edge
   const edge = useCallback((event: Edge) => {
     interactionEdge(event)
@@ -528,12 +529,12 @@ function host<Ref, Props extends KuiDeclarationProps>(name: string, kind: HostKi
     const { contentText, text, inline, bound, icon, audio } = useHostAttachment(declaration, rest as ViewProps, authoredStyle, { kind, name, parts, inputs })
     const { period, onscreen, onVisibility, visible, finite, cycle, onCycle } = useHostVisibility(declaration, bound, present)
     const cascade = useLayoutCascade(declaration, contentText, { parts, inputs })
-    const { flip, spec, threshold, mask, mixed, immediate, playhead, director } =
+    const { flip, spec, threshold, mask, mixed, immediate, playhead, director, startOpening } =
       useHostPlayback(declaration, bound, { kind, present, motion, iconClick: icon.click, visible }, cascade.delay)
     const { gone, paint: navigation, access } = useHostNavigation(bound, kind, { present, onExited, inputs }, { playhead, director })
     const active = present && !gone
     const enabled = active && !disabled
-    const { edge, input, reveal, revealHover } = useHostInput(bound, { declaration, director, mask, enabled, inputs })
+    const { edge, input, reveal, revealHover } = useHostInput(bound, { declaration, director, playhead, mask, enabled, inputs })
     const interaction = useMemo(() => ({ input, mixed }), [input, mixed])
     const scene = sceneBindings(bound)
     const touch = useTouch(bound, enabled, parts, scene.tilt)
@@ -552,7 +553,7 @@ function host<Ref, Props extends KuiDeclarationProps>(name: string, kind: HostKi
     })
     const form = useFormRuntime(bound, playhead, { inputs, parts, motion, autoplay: immediate, active, press: rest as PressableProps })
     const style = useHostStyle(bound, layout.style, { ...playhead, samples: paint.samples }, { paths: travel.paths, pan, invalid: form.invalid, pin: paint.pin, navigation, interaction, touch: useTouchPaint(touch, input) })
-    const widgets = showcaseContent(effects, bound, { parts, playhead, active, testID: (rest as ViewProps).testID, inputs: inputs?.showcase })
+    const widgets = showcaseContent(effects, bound, { parts, playhead, active, testID: (rest as ViewProps).testID, inputs: inputs?.showcase, startOpening })
     const { children: fields } = formChildren(touchContent(widgets.children, touch).children, form.fields, gestureHost)
     const layers = revealLayers(bound, { parts, playhead, anchor: reveal.anchor })
     const interactive = interactionContent(fields, bound, { playhead, mask, input, reveal: layers.content })
