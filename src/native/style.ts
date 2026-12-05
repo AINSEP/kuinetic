@@ -44,10 +44,15 @@ export interface StyleBase {
   boxShadow?: ViewStyle['boxShadow']
 }
 
+function isStyleStep({ renderer, style }: CompiledDeclaration['steps'][number], invalid?: boolean): boolean {
+  if (renderer === 'interaction') return true
+  const paintsHost = renderer === 'style' || style.feedback?.kind === 'particles' || (renderer === 'form' && invalid)
+  return Boolean(paintsHost && (style.channels.length > 0 || style.origin || style.path || style.turn))
+}
+
 /** The live steps of a compiled declaration that paint something. */
 export function styleSet(compiled: CompiledDeclaration | undefined, invalid?: boolean): StyleStep[] {
-  return (compiled?.steps ?? []).flatMap((step, i) => ((step.renderer === 'interaction' || (step.renderer === 'style' || step.style.feedback?.kind === 'particles' || (step.renderer === 'form' && invalid))
-    && (step.style.channels.length > 0 || step.style.origin || step.style.path || step.style.turn))
+  return (compiled?.steps ?? []).flatMap((step, i) => (isStyleStep(step, invalid)
     ? [{ step: i, infinite: step.repeat === 'infinite', additive: step.composite === 'add', track: step.style }]
     : []))
 }

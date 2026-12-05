@@ -94,7 +94,8 @@ export function prepareDeclaration(parsed: ParsedValue) {
     const reducedMotion = resolvedPolicy(policy, parsed.rm, diagnostics)
     const timed = scroll ? [] : live.filter((step) => usesPlayhead(step.renderer))
     const spanMs = timed.some((step) => step.endMs === null) ? null : Math.max(0, ...timed.map((step) => step.endMs!))
-    return { steps, spanMs, reducedMotion, diagnostics, ...(scroll && live.length > 0 && { scroll }) }
+    const scrollDriven = scroll && live.some((step) => step.style.ambient?.kind !== 'glass')
+    return { steps, spanMs, reducedMotion, diagnostics, ...(scrollDriven && { scroll }) }
   }
   const bind = (host?: Attachment) => {
     const attachmentWarnings: string[] = []

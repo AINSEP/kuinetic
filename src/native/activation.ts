@@ -84,6 +84,10 @@ function hit(trigger: ActivationTrigger | undefined, edge: Edge) {
   return trigger?.kind === 'events' && trigger.types.some((type) => EDGE_EVENTS[edge].includes(type))
 }
 
+export function pointerActivation(spec: ActivationSpec | undefined): boolean {
+  return [spec?.start, spec?.end].some((trigger) => hit(trigger, 'hoverIn') || hit(trigger, 'hoverOut'))
+}
+
 function startVerb(toggle: boolean, edge: Edge, run: { started: boolean; forward: boolean }): 'play' | 'reverse' {
   return toggle && edge === 'press' && run.forward && run.started ? 'reverse' : 'play'
 }

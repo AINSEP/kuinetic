@@ -232,12 +232,7 @@ function prepareSourceRenderer(effect: ResolvedEffect) {
   if (effect.primitive.id === MOTION_PATH_DESCRIPTOR.id) return preparePathRenderer(effect)
 }
 
-/** Route shared presets and tracks to a native renderer. */
-export function prepareRenderer(effect: ResolvedEffect) {
-  const browserOnly = browserOnlyValues(effect)
-  if (browserOnly.length > 0) return refuse(browserOnly)
-  const renderer = prepareSourceRenderer(effect) ?? prepareContentRenderer(effect) ?? prepareLayoutRenderer(effect) ?? prepareGestureRenderer(effect)
-  if (renderer) return renderer
+function prepareArtworkRenderer(effect: ResolvedEffect) {
   if (svgPresets.has(effect.spec.name)) {
     return { renderer: 'svg' as const, style: EMPTY_STYLE,
       channels: effect.primitive.channels.map((channel) => `svg:${channel}`), problems: [] }
@@ -248,6 +243,17 @@ export function prepareRenderer(effect: ResolvedEffect) {
   const simulation = prepareSimulation(effect.spec.name, effect.params)
   if (simulation) return { renderer: 'simulation' as const, style: { channels: [], simulation },
     channels: ['svg:simulation'], problems: [] }
+}
+
+/** Route shared presets and tracks to a native renderer. */
+export function prepareRenderer(effect: ResolvedEffect) {
+  const browserOnly = browserOnlyValues(effect)
+  if (browserOnly.length > 0) return refuse(browserOnly)
+  return prepareSourceRenderer(effect) ?? prepareContentRenderer(effect) ?? prepareLayoutRenderer(effect)
+    ?? prepareGestureRenderer(effect) ?? prepareArtworkRenderer(effect) ?? prepareTrackRenderer(effect)
+}
+
+function prepareTrackRenderer(effect: ResolvedEffect) {
   if (effect.tween) return prepareTweenRenderer(effect)
   return prepareSpatial(effect) ?? prepareField(effect) ?? prepareMediaRenderer(effect) ?? prepareFeedback(effect) ?? prepareStyleRenderer(feedbackStyle(effect))
 }
@@ -295,18 +301,23 @@ export function bindRenderer(prepared: CompiledStep, host: Attachment, timeline:
   diagnostics.push(...step.bindingProblems)
   if (step.renderer === null) return step
   if (step.renderer === 'feedback') return bindFeedbackRenderer(step, host, timeline, diagnostics)
-  const inputOnly = INPUT_RENDERERS.has(step.renderer)
-  const requirements = isSubmit(step) ? { hosts: ['pressable'] as const, parts: [] } : requirementsOf(step.renderer, step.effect)
-  const problem = attachmentProblem(requirements, inputOnly ? { ...host, styleFunction: false } : host)
-  const problems = problem ? [problem] : []
-  const driver = timelineProblem(step.renderer, step.style, timeline)
-  if (driver) problems.push(driver)
+  const { problem, problems } = rendererProblems(step, step.renderer, host, timeline)
   if (problems.length === 0 && step.renderer === 'svg') return bindSvgRenderer(step, host, diagnostics)
   if (problems.length === 0 && step.renderer === 'interaction') return bindInteractionRenderer(step, host, diagnostics)
   const style = problem ? step.style : bindStyle(step, host, problems)
   if (problems.length === 0) return { ...step, style, target: { kind: 'host' } }
   diagnostics.push(...problems.map((message) => `"${step.effect}": ${message}`))
   return withoutRenderer(step, 'unsupported')
+}
+
+function rendererProblems(step: CompiledStep, renderer: RendererName, host: Attachment, timeline: Timeline) {
+  const inputOnly = INPUT_RENDERERS.has(renderer)
+  const requirements = isSubmit(step) ? { hosts: ['pressable'] as const, parts: [] } : requirementsOf(renderer, step.effect)
+  const problem = attachmentProblem(requirements, inputOnly ? { ...host, styleFunction: false } : host)
+  const problems = problem ? [problem] : []
+  const driver = timelineProblem(renderer, step.style, timeline)
+  if (driver) problems.push(driver)
+  return { problem, problems }
 }
 
 function requirementsOf(renderer: RendererName, effect: string): Requirements {
@@ -336,13 +347,7 @@ function bindSvgRenderer(step: CompiledStep, host: Attachment, diagnostics: stri
 function bindStyle(step: CompiledStep, host: Attachment, problems: string[]): StyleTrack {
   const { style } = step
   if (style.textPlayback) return { ...style, textPlayback: bindTextPlayback(step, host.text, problems) }
-  if (style.paint) problems.push(...paintProblems(host))
-  if (style.split) {
-    const problem = splitProblem(style.split, host.text)
-    if (problem) problems.push(problem)
-  }
-  const numberProblem = numbersProblem(style.numbers, host.text)
-  if (numberProblem) problems.push(numberProblem)
+  checkTextStyle(style, host, problems)
   if (style.navigation) {
     const problem = navigationProblem(style.navigation, host.scrollAxis)
     if (problem) problems.push(problem)
@@ -352,6 +357,16 @@ function bindStyle(step: CompiledStep, host: Attachment, problems: string[]): St
   if (!style.tween) return style
   if (host.kind !== 'text' && style.channels.some(({ channel }) => channel === 'color')) problems.push('parameter "color" requires Kui.Text')
   return bindTweenStyle(style, host.style, problems)
+}
+
+function checkTextStyle(style: StyleTrack, host: Attachment, problems: string[]) {
+  if (style.paint) problems.push(...paintProblems(host))
+  if (style.split) {
+    const problem = splitProblem(style.split, host.text)
+    if (problem) problems.push(problem)
+  }
+  const numberProblem = numbersProblem(style.numbers, host.text)
+  if (numberProblem) problems.push(numberProblem)
 }
 
 function paintProblems({ inline, text }: Attachment) {

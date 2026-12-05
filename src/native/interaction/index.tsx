@@ -7,7 +7,8 @@ import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg'
 import type { RectProps } from 'react-native-svg'
 import { clamp01 } from '../../shared/scroll/progress.js'
 import { dashAt } from '../../shared/svg/draw.js'
-import { activationOf } from '../activation.js'
+import { activationOf, pointerActivation } from '../activation.js'
+import type { ActivationSpec } from '../../shared/activation.js'
 import type { Edge } from '../activation.js'
 import type { KuiDeclaration } from '../context.js'
 import type { CompiledDeclaration } from '../compile/types.js'
@@ -58,7 +59,8 @@ export function useInputActivation(declaration: KuiDeclaration | undefined, boun
   return { spec, mask: hoverPair ? continuous : 0, mixed: implicit && hoverPair }
 }
 
-export function pointerEvents(props: ViewProps, edge: (edge: Edge) => void): Pick<ViewProps, 'onPointerEnter' | 'onPointerLeave'> {
+export function pointerEvents(props: ViewProps, edge: (edge: Edge) => void, spec: ActivationSpec | undefined): Pick<ViewProps, 'onPointerEnter' | 'onPointerLeave'> | undefined {
+  if (!pointerActivation(spec)) return
   return {
     onPointerEnter(event) {
       if (['mouse', 'pen'].includes(event.nativeEvent.pointerType)) edge('hoverIn')

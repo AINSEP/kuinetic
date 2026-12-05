@@ -139,18 +139,22 @@ function parameterDefaults(name: string, found: Found, keyframed: boolean) {
   return { schema: merged, defaults: { ...defaults, ...found.preset?.params, ...slide?.params } }
 }
 
+function effectEase(spec: EffectSpec, params: Record<string, string>, legs: number): string {
+  const ease = spec.easing ?? params.ease ?? CSS_TIMING_PARAMETERS.ease!.default
+  if (legs > 1) params.ease = ease
+  return legs > 1 || linearInteraction(spec.name) ? 'linear' : ease
+}
+
 function effectTiming(spec: EffectSpec, params: Record<string, string>, found: Found, schema: ParameterSchema) {
   const authoredTime = (key: 'duration' | 'delay') =>
     cascadeTime([spec.params[key], found.preset?.params?.[key], schema[key]?.default])
   const legs = morphPresets.has(spec.name) ? svgLoopLegs(found.primitive.id, params) : 0
   const duration = timeMs(spec.duration ?? authoredTime('duration') ?? '') ?? 0
   const durationMs = duration * Math.max(legs, 1)
-  const ease = spec.easing ?? params.ease ?? CSS_TIMING_PARAMETERS.ease!.default
-  if (legs > 1) params.ease = ease
   return {
     spec: legs > 1 ? { ...spec, duration: `${durationMs}ms` } : spec,
     cascadeDuration: authoredTime('duration'), cascadeDelay: authoredTime('delay'),
-    durationMs, ease: legs > 1 || linearInteraction(spec.name) ? 'linear' : ease, legs,
+    durationMs, ease: effectEase(spec, params, legs), legs,
   }
 }
 

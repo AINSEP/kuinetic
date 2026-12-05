@@ -131,6 +131,12 @@ function useHost(reporter: Reporter, compiled: CompiledDeclaration | undefined, 
   // frames it might have to settle, and the policy applies once the answer lands.
   host.held = !deviceAllowsMotion(device, focused && visible)
   host.reduce = device.reducedMotion && compiled ? REDUCED_MS[compiled.reducedMotion] : undefined
+  // Detach: stop the frame callback and drop completion listeners.
+  useEffect(() => () => {
+    host.runs += 1
+    host.frame!.setActive(false)
+    host.listeners.clear()
+  }, [host])
   return host
 }
 
@@ -175,7 +181,7 @@ function useBindings() {
   const hosts = [...bindings.values()]
   const painting = hosts.filter(({ mask }) => mask.includes('1'))
   // Visibility changes keep the playback plan stable. Only a host that paints can keep it running.
-  const bindingsForPlan = hosts.map(({ mask, durations }) => JSON.stringify({ mask, durations })).sort()
+  const bindingsForPlan = hosts.map(({ mask, durations }) => JSON.stringify({ mask, durations })).sort((a, b) => a.localeCompare(b))
   return { attach, encodedBindings: hosts.length ? `[${bindingsForPlan.join(',')}]` : undefined,
     visible: painting.length === 0 || painting.some(({ visible }) => visible) }
 }
@@ -262,11 +268,5 @@ export function usePlayhead(
   }, [warnings, reporter])
   useInitialPlayback(controller, compiled?.scroll ? false : autoplay)
   useDeviceEffects(host, boost, core)
-  // Detach: stop the frame callback and drop completion listeners.
-  useEffect(() => () => {
-    host.runs += 1
-    host.frame!.setActive(false)
-    host.listeners.clear()
-  }, [host])
   return controller
 }

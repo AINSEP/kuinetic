@@ -301,6 +301,13 @@ function useHostLayout<Ref>(
   }
 }
 
+function useWordCadence(bound: ReturnType<typeof useBoundDeclaration>, period: number) {
+  const cycle = useRef<(() => void) | undefined>(undefined)
+  const advance = useCallback(() => cycle.current?.(), [])
+  const wordCadence = period > 0 && bound?.steps.some((step) => step.style.textPlayback?.program?.kind === 'words')
+  return wordCadence ? { cycle, onCycle: advance } : { cycle: undefined, onCycle: undefined }
+}
+
 function useHostVisibility(declaration: KuiDeclaration | undefined, bound: ReturnType<typeof useBoundDeclaration>, present: boolean) {
   const every = declaration?.parsed.every
   const cadence = useMemo(() => cadencePeriod(every), [every])
@@ -308,10 +315,7 @@ function useHostVisibility(declaration: KuiDeclaration | undefined, bound: Retur
   const canRender = bound?.steps.some((step) => step.support === 'supported')
   const period = canRender ? cadence.period : 0
   const [onscreen, setOnscreen] = useState<boolean>()
-  const cycle = useRef<(() => void) | undefined>(undefined)
-  const advance = useCallback(() => cycle.current?.(), [])
-  const wordCadence = period > 0 && bound?.steps.some((step) => step.style.textPlayback?.program?.kind === 'words')
-  const textCycle = wordCadence ? { cycle, onCycle: advance } : { cycle: undefined, onCycle: undefined }
+  const textCycle = useWordCadence(bound, period)
   const ambient = hasAmbientMotion(bound)
   // A retained exit still needs to reverse after visibility observation is disabled.
   return { visible: !ambient || onscreen === true || !present, period, onscreen: onscreen === true, onVisibility: period > 0 || ambient ? setOnscreen : undefined,
@@ -403,12 +407,49 @@ function withPinSpace(content: ReactElement, kind: HostKind, scroll: ReturnType<
   return <PinSpace distance={scroll.pin?.space ?? 0} zIndex={zIndex}>{content}</PinSpace>
 }
 
-function host<Ref, Props extends KuiDeclarationProps>(
-  name: string,
-  kind: HostKind,
-  render: (props: Omit<Props, keyof KuiDeclarationProps>, ref: ForwardedRef<Ref>, edge: (edge: Edge) => void,
-    runtime: { inputs: Props['inputs']; parts: KuiParts | undefined; active: boolean; onLines: (layout: LineLayout | undefined) => void; cycle?: TextCycle; feedback: ReturnType<typeof useFeedback> }) => ReactElement,
+function useHostPaint(
+  bound: ReturnType<typeof useBoundDeclaration>, playhead: KuiController, children: ReactNode,
+  { scroll, parts, inputs, active, enabled, iconOn, style, restart }: {
+    scroll: ReturnType<typeof useScrollBinding>; parts?: KuiParts; inputs?: KuiInputs
+    active: boolean; enabled: boolean; iconOn: boolean; style: StyleLike; restart: Director['restart']
+  },
 ) {
+  const paint = withScrub(scrollPaint(bound, scroll, playhead, children), scroll.scrub, { inputs, parts, active })
+  const { children: artwork } = svgContent(paint.children, bound, { parts, playhead, iconOn })
+  const media = mediaSurface(bound, inputs, paint.samples)
+  const { children: mediaArtwork } = mediaContent(artwork, media, parts)
+  const ambient = ambientContent(mediaArtwork, bound, playhead, { parts, inputs, style: style as StyleProp<ViewStyle> })
+  const simulation = useHostSimulation(bound, playhead, enabled)
+  const feedback = useFeedback({ bound, playhead, inputs: inputs?.feedback, parts, active: enabled, restart })
+  return { paint, media, simulation, feedback, ...simulationContent(ambient.children, simulation) }
+}
+
+function HostScope({ declaration, bound, playhead, audio, active, children }: Readonly<{
+  declaration: KuiDeclaration | undefined; bound: ReturnType<typeof useBoundDeclaration>; playhead: KuiController
+  audio: ReturnType<typeof useHostAudio>; active: boolean; children: ReactNode
+}>) {
+  return (
+    <KuiDeclarationContext.Provider value={declaration?.parsed}>
+      <KuiCompiledContext.Provider value={bound}>
+        <KuiPlayheadContext.Provider value={playhead}>
+          <KuiDelayContext.Provider value={undefined}>
+            <AudioScope {...audio} playhead={playhead} active={active}>{children}</AudioScope>
+          </KuiDelayContext.Provider>
+        </KuiPlayheadContext.Provider>
+      </KuiCompiledContext.Provider>
+    </KuiDeclarationContext.Provider>
+  )
+}
+
+type HostRender<Ref, Props extends KuiDeclarationProps> = (
+  props: Omit<Props, keyof KuiDeclarationProps>, ref: ForwardedRef<Ref>, edge: (edge: Edge) => void,
+  runtime: {
+    inputs: Props['inputs']; parts: KuiParts | undefined; active: boolean
+    onLines: (layout: LineLayout | undefined) => void; cycle?: TextCycle; feedback: ReturnType<typeof useFeedback>
+  },
+) => ReactElement
+
+function host<Ref, Props extends KuiDeclarationProps>(name: string, kind: HostKind, render: HostRender<Ref, Props>) {
   const gestureHost = kind === 'view' || kind === 'pressable'
   const fallback = kind === 'carousel' ? 'carousel' : undefined
   const Component = forwardRef<Ref, Props>(({ fx, 'data-kui': dataKui, motion, parts, inputs, present = true, onExited, ...rest }, ref) => {
@@ -428,7 +469,8 @@ function host<Ref, Props extends KuiDeclarationProps>(
       useHostPlayback(declaration, bound, { kind, present, motion, iconClick: icon.click, visible }, cascade.delay)
     const { gone, paint: navigation, access } = useHostNavigation(bound, kind, { present, onExited, inputs }, { playhead, director })
     const active = present && !gone
-    const { edge, input } = useInteractionEdges(director.edge, mask, active && !disabled)
+    const enabled = active && !disabled
+    const { edge, input } = useInteractionEdges(director.edge, mask, enabled)
     const interaction = useMemo(() => ({ input, mixed }), [input, mixed])
     const { travel, pan, gestures } = useEffectLayers(bound, onLayout)
     useWarnings(travel.warnings)
@@ -440,36 +482,24 @@ function host<Ref, Props extends KuiDeclarationProps>(
     useCadence({ active, period, onscreen, finite, playhead, director, cycle: onCycle })
     const { children } = cascade.render(bound, playhead, motion !== undefined, immediate)
     const card = flipCardChildren(flip, { parts, playhead, director, active, children: text.text ?? children })
-    const paint = withScrub(scrollPaint(bound, scroll, playhead, card.children), scroll.scrub, { inputs, parts, active })
+    const { paint, media, simulation, feedback, children: effects } = useHostPaint(bound, playhead, card.children, {
+      scroll, parts, inputs, active, enabled, iconOn: icon.on, style: layout.style, restart: director.restart,
+    })
     const form = useFormRuntime(bound, playhead, { inputs, parts, motion, autoplay: immediate, active, press: rest as PressableProps })
     const style = useHostStyle(bound, layout.style, { ...playhead, samples: paint.samples }, { paths: travel.paths, pan, invalid: form.invalid, pin: paint.pin, navigation, interaction })
-    const { children: artwork } = svgContent(paint.children, bound, { parts, playhead, iconOn: icon.on })
-    const media = mediaSurface(bound, inputs, paint.samples)
-    const { children: mediaArtwork } = mediaContent(artwork, media, parts)
-    const ambient = ambientContent(mediaArtwork, bound, playhead, { parts, inputs, style: layout.style as StyleProp<ViewStyle> })
-    const simulation = useHostSimulation(bound, playhead, active && !disabled)
-    const { children: effects } = simulationContent(ambient.children, simulation)
     const { children: fields } = formChildren(effects, form.fields, gestureHost)
     const interactive = interactionContent(fields, bound, { playhead, mask, input })
-    const feedback = useFeedback({ bound, playhead, inputs: inputs?.feedback, parts, active: active && !disabled, restart: director.restart })
-    const accessibilityState = { ...(rest as ViewProps).accessibilityState, ...access.accessibilityState, ...icon.props?.accessibilityState }
-    const props = { ...rest, ...layout.props, ...(gestureHost && pointerEvents(rest as ViewProps, edge)), ...form.pressProps, ...access, ...icon.props, ...feedbackProps(feedback, interactive.children, accessibilityState), style } as Omit<Props, keyof KuiDeclarationProps>
+    const hostProps = { ...rest, ...layout.props, ...form.pressProps, ...access, ...icon.props, style }
+    const pointer = pointerEvents(rest as ViewProps, edge, gestureHost ? spec : undefined)
+    const props = { ...hostProps, ...pointer, ...feedbackProps(feedback, interactive.children, (hostProps as ViewProps).accessibilityState) } as Omit<Props, keyof KuiDeclarationProps>
     const node = render(props, layout.ref, icon.wrapEdge(edge, { active, disabled, spec }), { inputs, parts, active, onLines: text.onLines, cycle, feedback })
     const content = useHostContent(gestureHost, node, layout, {
       gestures: { ...gestures, active: simulation.active, inputs, simulationTouch: simulation.input, testID: (rest as ViewProps).testID }, media,
     })
     return (
-      <KuiDeclarationContext.Provider value={declaration?.parsed}>
-        <KuiCompiledContext.Provider value={bound}>
-          <KuiPlayheadContext.Provider value={playhead}>
-            <KuiDelayContext.Provider value={undefined}>
-              <AudioScope {...audio} playhead={playhead} active={active}>
-                {gone ? null : <>{travel.overlay}{withPinSpace(content, kind, scroll, layout.zIndex)}</>}
-              </AudioScope>
-            </KuiDelayContext.Provider>
-          </KuiPlayheadContext.Provider>
-        </KuiCompiledContext.Provider>
-      </KuiDeclarationContext.Provider>
+      <HostScope declaration={declaration} bound={bound} playhead={playhead} audio={audio} active={active}>
+        {gone ? null : <>{travel.overlay}{withPinSpace(content, kind, scroll, layout.zIndex)}</>}
+      </HostScope>
     )
   })
   Component.displayName = name
