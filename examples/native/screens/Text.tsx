@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Button, ScrollView, StyleSheet } from 'react-native'
+import { Button, StyleSheet } from 'react-native'
 import { Kui, useKui } from 'kuinetic/native'
 
 export const title = 'Text'
@@ -7,10 +7,12 @@ export const title = 'Text'
 export default function Text() {
   const [narrow, setNarrow] = useState(true)
   const [rtl, setRtl] = useState(false)
+  const [replacement, setReplacement] = useState(false)
   const lines = useKui('text-reveal-mask 600ms stagger:160ms')
   const words = useKui('text-reveal-up 600ms')
+  const typing = useKui('typewriter rhythm:natural step:180ms')
   return (
-    <ScrollView contentContainerStyle={styles.content}>
+    <Kui.ScrollView contentContainerStyle={styles.content}>
       <Button title={rtl ? 'Show multiline' : 'Show RTL'} onPress={() => setRtl(!rtl)} />
       <Button title={narrow ? 'Widen text' : 'Narrow text'} onPress={() => setNarrow(!narrow)} />
       {rtl ? (
@@ -23,7 +25,14 @@ export default function Text() {
         </Kui.Text>
       )}
       <Button title="Replay text" onPress={rtl ? words.restart : lines.restart} />
-    </ScrollView>
+      <Kui.Text motion={typing} style={styles.text}>{replacement ? 'OK' : 'A👩🏽‍💻'}</Kui.Text>
+      <Button title="Replay typing" onPress={typing.restart} />
+      <Button title={replacement ? 'Restore typing text' : 'Replace typing text'} onPress={() => setReplacement(!replacement)} />
+      <Kui.Text fx="scramble 900ms" style={styles.text}>Scramble</Kui.Text>
+      <Kui.Text fx="decode 900ms" style={styles.text}>Decode</Kui.Text>
+      <Kui.Text fx="glitch 900ms" style={styles.text}>Glitch</Kui.Text>
+      <Kui.Text fx="word-cycler words:First|Second swap:scramble every:3s" style={styles.text}>Word cycle</Kui.Text>
+    </Kui.ScrollView>
   )
 }
 

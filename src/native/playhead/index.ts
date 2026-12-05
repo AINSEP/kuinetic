@@ -57,7 +57,7 @@ const INTERNAL = Symbol('nativePlayhead')
 type NativeController = KuiController & {
   [INTERNAL]: {
     restore(): void; state(): PlayheadState; attach(binding: PlaybackBinding): () => void
-    forward(): boolean; direction: SharedValue<number>; intent: ReturnType<typeof transportIntent>
+    forward(): boolean; direction: SharedValue<number>; intent: ReturnType<typeof transportIntent>; runId: SharedValue<number>
   }
 }
 
@@ -78,7 +78,8 @@ export function playbackIntent(playhead: KuiController) {
 /** Keep one transport for all attached hosts, including steps only some of them can paint. */
 export function usePlayheadBinding(motion: KuiController | undefined, compiled: CompiledDeclaration | undefined) {
   const mask = compiled?.steps.map((step) => step.support === 'supported' ? '1' : '0').join('')
-  const encoded = JSON.stringify(compiled?.steps.map((step) => step.renderer === 'split' && step.endMs !== null ? step.durationMs : null))
+  const encoded = JSON.stringify(compiled?.steps.map((step) =>
+    (step.renderer === 'split' || step.renderer === 'text-playback') && step.endMs !== null ? step.durationMs : null))
   useLayoutEffect(() => {
     if (motion && mask !== undefined) return (motion as NativeController)[INTERNAL].attach({ mask, durations: JSON.parse(encoded!) })
   }, [motion, mask, encoded])
@@ -100,6 +101,11 @@ export function playbackForward(playhead: KuiController): boolean {
 
 export function playbackDirection(playhead: KuiController): SharedValue<number> {
   return (playhead as NativeController)[INTERNAL].direction
+}
+
+/** Playback generations let JS text distinguish a replay at time zero from an old frame. */
+export function playbackRunId(playhead: KuiController): SharedValue<number> {
+  return (playhead as NativeController)[INTERNAL].runId
 }
 
 function transportState(host: Host): PlayheadState {
@@ -236,9 +242,9 @@ export function usePlayhead(declaration: KuiDeclaration | undefined, autoplay: b
     (): NativeController => ({
       ...transport(core), ...tuning(core), elapsed, progress, state, samples, declaration,
       [INTERNAL]: { restore: () => settleRun(core, true, false), state: () => transportState(host), attach,
-        forward: () => host.forward, direction, intent },
+        forward: () => host.forward, direction, intent, runId },
     }),
-    [core, elapsed, progress, state, samples, declaration, host, attach, direction, intent],
+    [core, elapsed, progress, state, samples, declaration, host, attach, direction, intent, runId],
   )
 
   useEffect(() => {

@@ -4,6 +4,7 @@ import type { PanOptions } from '../gesture/pan.js'
 import type { SwipeOptions } from '../gesture/release.js'
 import type { PathTrack } from '../path/travel.js'
 import type { FlipCardTrack, TurnTrack } from '../spatial/flip.js'
+import type { TextPlaybackTrack } from '../text/playback.js'
 import type { SplitTrack } from '../text/split.js'
 import type { ProgressTrack, ScrollTimeline } from '../scroll/timeline.js'
 import type { SvgTrack } from '../svg/draw.js'
@@ -58,6 +59,7 @@ export interface StyleTrack {
   scrollRing?: number
   scrollProgress?: ProgressTrack
   svg?: SvgTrack
+  textPlayback?: TextPlaybackTrack
   tween?: {
     groups: { ease: string; intervals: number }[]
     toggle: boolean
@@ -68,7 +70,7 @@ export interface StyleTrack {
 /** Where a step's motion lands. Keyed parts join `host` in a later commit. */
 export type CompiledTarget = { kind: 'host' }
 
-export type RendererName = 'style' | 'pan' | 'swipe' | 'hold' | 'carousel' | 'flip-card' | 'split' | 'scroll-ring' | 'scroll-progress' | 'flip' | 'form' | 'svg' | 'audio'
+export type RendererName = 'style' | 'pan' | 'swipe' | 'hold' | 'carousel' | 'flip-card' | 'split' | 'scroll-ring' | 'scroll-progress' | 'flip' | 'form' | 'svg' | 'audio' | 'text-playback'
 
 export type StepSupport = 'supported' | 'unsupported' | 'dropped'
 

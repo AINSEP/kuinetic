@@ -12,6 +12,7 @@ import { readTween } from '../../shared/tween/model.js'
 import type { TweenDirection, TweenRead } from '../../shared/tween/model.js'
 import { foldScrollParams } from '../scroll/timeline.js'
 import type { EffectSpec, ParameterSchema, Timeline } from '../../shared/types.js'
+import { textPlaybackLoops } from '../text/playback.js'
 import { splitMotion } from '../text/split.js'
 import { fieldTiming } from '../forms/index.js'
 
@@ -158,6 +159,7 @@ function resolveOne(raw: EffectSpec, found: Found, timeline: Timeline): Resolved
     ease: spec.easing ?? params.ease ?? CSS_TIMING_PARAMETERS.ease!.default,
     ...playbackOf(spec, { ...found, keyframed }, timeline, warn),
     ...(found.primitive.id === 'split-text-motion' && splitMotion(params)),
+    ...(textPlaybackLoops(found.primitive.id, params) && { repeat: 'infinite' }),
   }
 }
 

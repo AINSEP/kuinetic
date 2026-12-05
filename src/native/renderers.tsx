@@ -17,6 +17,7 @@ import { formParts, prepareField } from './forms/index.js'
 import { preparePan } from './gesture/pan.js'
 import { prepareTravel } from './path/travel.js'
 import { prepareSpatial } from './spatial/flip.js'
+import { bindTextPlayback, prepareTextPlayback } from './text/playback.js'
 import { prepareSplit, splitProblem } from './text/split.js'
 import { prepareScrollRenderer } from './scroll/renderer.js'
 import { bindSvg, svgPresets } from './svg/draw.js'
@@ -54,6 +55,7 @@ const RENDERERS: Readonly<Record<RendererName, Requirements>> = {
   form: { hosts: ['view', 'pressable'], parts: [] },
   svg: { hosts: ['view', 'pressable'], parts: [] },
   audio: { hosts: ['view', 'text', 'pressable', 'scroll', 'carousel'], parts: [] },
+  'text-playback': { hosts: ['text'], parts: [] },
 }
 
 const EMPTY_STYLE: StyleTrack = { channels: [] }
@@ -147,6 +149,8 @@ function prepareStyleRenderer(effect: ResolvedEffect) {
 
 function prepareContentRenderer(effect: ResolvedEffect) {
   if (effect.primitive.id === 'split-text' || effect.primitive.id === 'split-text-motion') return prepareSplit(effect)
+  const textPlayback = prepareTextPlayback(effect)
+  if (textPlayback) return textPlayback
   if (['carousel', 'carousel-slide', 'carousel-fade', 'carousel-loop', 'carousel-stack', 'carousel-orbit'].includes(effect.spec.name)) {
     const { carousel, warnings } = prepareCarousel(effect.params, effect.spec.name)
     if (!carousel) return refuse(warnings)
@@ -185,7 +189,7 @@ export function bindRenderer(step: CompiledStep, host: Attachment, timeline: Tim
   const problems = problem ? [problem] : []
   const driver = timelineProblem(step.renderer, step.style, timeline)
   if (driver) problems.push(driver)
-  const style = problem || (driver && step.renderer === 'svg') ? step.style : bindStyle(step, host, problems)
+  const style = problem || (driver && step.renderer === 'svg') ? step.style : bindStyle(step, host, timeline, problems)
   if (problems.length === 0) return { ...step, style, target: { kind: 'host' } }
   diagnostics.push(...problems.map((message) => `"${step.effect}": ${message}`))
   return withoutRenderer(step, 'unsupported')
@@ -196,12 +200,13 @@ function requirementsOf(renderer: RendererName, effect: string): Requirements {
   return renderer === 'form' ? { ...requirements, parts: formParts(effect) } : requirements
 }
 
-function bindStyle(step: CompiledStep, host: Attachment, problems: string[]): StyleTrack {
+function bindStyle(step: CompiledStep, host: Attachment, timeline: Timeline, problems: string[]): StyleTrack {
   const { style } = step
   if (step.renderer === 'svg') {
     const svg = bindSvg(step, host.svg, host.parts, problems)
     return { ...style, svg }
   }
+  if (style.textPlayback) return { ...style, textPlayback: bindTextPlayback(step, host.text, timeline, problems) }
   if (style.split) {
     const problem = splitProblem(style.split, host.text)
     if (problem) problems.push(problem)

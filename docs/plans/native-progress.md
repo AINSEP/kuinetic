@@ -61,6 +61,7 @@ at its top and the owner amendments at its bottom win over the plan body.
 | B31 | SVG stroke drawing, fills, charts, keyed logos and Svg example | (pending) | GitHub CI pending |
 | B45 | App-supplied PCM and spectrum, scoped audio bands and Audio example | (pending) | GitHub CI pending |
 | B12 | Keyed `carousel-stack` and flat `carousel-orbit` with pose-based paint, tap and accessibility eligibility | (pending) | GitHub CI pending |
+| B18 | Typing, scramble, decode, glitch and word cycling in the Text example | (pending) | GitHub CI pending |
 
 ## Next
 
@@ -96,6 +97,9 @@ at its top and the owner amendments at its bottom win over the plan body.
 - B11: On iOS and Android, check for seam flashes, viewport clipping and resize during a drag.
 - B15: On iOS and Android, verify face culling, front/back text orientation, and focus and touch
   handoff with VoiceOver and TalkBack. Check the book and fold hinges and watch for reversal flicker.
+- B18: On iOS and Android, check JS-to-text update cost, visible shaping during playback, and
+  VoiceOver/TalkBack announcements during word cycling and text replacement.
+
 - B17: In Text on iOS and Android, verify shaping and ligatures, bidirectional order and wrapping,
   clipping and line metrics, Dynamic Type changes, and a single complete VoiceOver/TalkBack label.
 - B20: On iOS and Android, verify native insets, horizontal RTL offsets, scroll and layout event

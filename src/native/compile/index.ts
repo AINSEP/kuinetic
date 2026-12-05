@@ -64,6 +64,11 @@ function splitDuration(step: CompiledStep, host: Attachment): number | null {
   return splitRevealFinishMs({ ...split, delayMs: 0, staggerMs: Math.max(0, split.staggerMs) }, count)
 }
 
+function textDuration(step: CompiledStep, host: Attachment): number | null {
+  if (step.endMs === null) return null
+  return step.style.textPlayback?.program?.duration ?? splitDuration(step, host)
+}
+
 /** Schedule authored steps and include measured durations when a host provides them. */
 export function prepareDeclaration(parsed: ParsedValue) {
   const sequenceWarnings: string[] = []
@@ -94,7 +99,7 @@ export function prepareDeclaration(parsed: ParsedValue) {
     const attachmentWarnings: string[] = []
     const available = host ? bindGestureAxes(prepared.map((step) => bindRenderer(step, host, timeline, attachmentWarnings)), attachmentWarnings)
       : prepared
-    const durations = host ? available.map((step) => splitDuration(step, host)) : []
+    const durations = host ? available.map((step) => textDuration(step, host)) : []
     const diagnostics: string[] = []
     const timed = withDurations(durations, diagnostics)
     const paintable = timed.flatMap((step, i) => available[i]!.renderer === null ? [] : [{ ...step, channels: available[i]!.channels }])
