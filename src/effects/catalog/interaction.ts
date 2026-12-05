@@ -472,6 +472,23 @@ function cursorOver(node: HTMLElement, dot: HTMLElement, params: EffectParams, c
   }
 }
 
+// Enhanced targets route focus through descendants, not just through the host.
+function bindCursorTargetFocus(node: HTMLElement, onFocus: (event: Event) => void, hide: Cleanup): Cleanup {
+  function onFocusOut(event: FocusEvent): void {
+    if (!node.contains(event.relatedTarget as Node | null)) hide()
+  }
+  function onFocusIn(event: FocusEvent): void {
+    if ((event.target as Element).matches(':focus-visible')) onFocus(event)
+  }
+
+  node.addEventListener('focusin', onFocusIn)
+  node.addEventListener('focusout', onFocusOut)
+  return () => {
+    node.removeEventListener('focusin', onFocusIn)
+    node.removeEventListener('focusout', onFocusOut)
+  }
+}
+
 /**
  * Spring a synthetic dot toward the pointer while hovering, powering `cursor-follow` (tight
  * spring), `cursor-lag` (loose spring, a visible trail), `cursor-label` (same follow, with text),
@@ -517,28 +534,15 @@ function prepareCursorDot(el: Element, params: EffectParams, ctx: PrepareContext
     runners.y.set(cy)
     writeDotPosition(dot, cx, cy)
   }
-  function onFocusOut(event: FocusEvent): void {
-    if (!node.contains(event.relatedTarget as Node | null)) hide()
-  }
-  function onFocusIn(event: FocusEvent): void {
-    if ((event.target as Element).matches(':focus-visible')) onFocus(event)
-  }
-
   node.addEventListener('pointermove', onMove, { passive: true })
   node.addEventListener('pointerleave', hide, { passive: true })
   node.addEventListener('focus', onFocus)
   node.addEventListener('blur', hide)
-  if (over) {
-    node.addEventListener('focusin', onFocusIn)
-    node.addEventListener('focusout', onFocusOut)
-  }
+  const releaseTargetFocus = over ? bindCursorTargetFocus(node, onFocus, hide) : undefined
 
   return () => {
     over?.reset()
-    if (over) {
-      node.removeEventListener('focusin', onFocusIn)
-      node.removeEventListener('focusout', onFocusOut)
-    }
+    releaseTargetFocus?.()
     node.removeEventListener('pointermove', onMove)
     node.removeEventListener('pointerleave', hide)
     node.removeEventListener('focus', onFocus)

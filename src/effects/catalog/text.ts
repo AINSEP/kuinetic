@@ -414,6 +414,14 @@ function prepareTypewriter(el: Element, params: EffectParams, ctx: PrepareContex
   const layers = installSplitLayers(el, el.ownerDocument)
   layers.decorative.classList.add('kui-typewriter')
   if (params.is('erase', 'scatter')) return prepareScatterTypewriter(layers, params, ctx, words)
+  return runTypewriter(layers, params, ctx, { el, words, loop })
+}
+
+function runTypewriter(layers: SplitLayers, params: EffectParams, ctx: PrepareContext, { el, words, loop }: {
+  el: Element
+  words: string[]
+  loop: boolean
+}): SetupResult {
   const wordGraphemes = (words.length > 0 ? words : [layers.originalText]).map((word) => segmentGraphemes(word))
   const totals = wordGraphemes.map((graphemes) => graphemes.length)
   let state: TypewriterState = { index: 0, deleting: false, wordIndex: 0, rest: 0 }
@@ -466,25 +474,7 @@ function prepareTypewriter(el: Element, params: EffectParams, ctx: PrepareContex
   }
 }
 
-/**
- * Resolve the element's text from a random charset, a few graphemes at a time — the shared shape
- * behind `scramble`, `decode`, and `glitch`, which differ only in which charset they draw from.
- *
- * @complexity O(n) time per tick in grapheme count; O(n) space for the retained array.
- * @overallScore 100
- */
-function prepareScramble(el: Element, params: EffectParams, ctx: PrepareContext): SetupResult {
-  if (hasInteractiveDescendant(el)) {
-    ctx.warn(
-      'scramble-text would remove the link or control inside this element — apply it to a leaf element instead',
-    )
-    return () => {}
-  }
-  // `charset` is a closed `keyword` param (`scrambleParams` below) validated against exactly
-  // `SCRAMBLE_CHARSETS`'s three keys before this ever runs, so the lookup always hits.
-  const charset = SCRAMBLE_CHARSETS[params.text('charset', 'upper')]!
-  const revealEvery = Math.max(1, Math.round(params.num('revealEvery', 2)))
-
+function lockScrambleSize(el: Element, ctx: PrepareContext): Cleanup {
   // Every tick swaps each unresolved grapheme for a random same-count substitute — the digit
   // charset behind `decode` renders at a fixed advance width under `.kui-scramble`'s
   // `tabular-nums`, but `upper`/`symbols` (`scramble`/`glitch`) have no such guarantee, so the
@@ -504,10 +494,32 @@ function prepareScramble(el: Element, params: EffectParams, ctx: PrepareContext)
   // a pixel `min-width` for the rest of the page's life and could never lay out narrower than its
   // first-paint width. Writing the author's own value back (empty routes through `removeProperty`)
   // rather than removing outright, because an authored inline `min-width` is theirs to keep.
-  const releaseSizeLock = (): void => {
+  return () => {
     ctx.style.set('min-width', authoredMinWidth)
     ctx.style.set('min-height', authoredMinHeight)
   }
+}
+
+/**
+ * Resolve the element's text from a random charset, a few graphemes at a time — the shared shape
+ * behind `scramble`, `decode`, and `glitch`, which differ only in which charset they draw from.
+ *
+ * @complexity O(n) time per tick in grapheme count; O(n) space for the retained array.
+ * @overallScore 100
+ */
+function prepareScramble(el: Element, params: EffectParams, ctx: PrepareContext): SetupResult {
+  if (hasInteractiveDescendant(el)) {
+    ctx.warn(
+      'scramble-text would remove the link or control inside this element — apply it to a leaf element instead',
+    )
+    return () => {}
+  }
+  // `charset` is a closed `keyword` param (`scrambleParams` below) validated against exactly
+  // `SCRAMBLE_CHARSETS`'s three keys before this ever runs, so the lookup always hits.
+  const charset = SCRAMBLE_CHARSETS[params.text('charset', 'upper')]!
+  const revealEvery = Math.max(1, Math.round(params.num('revealEvery', 2)))
+
+  const releaseSizeLock = lockScrambleSize(el, ctx)
 
   const layers = installSplitLayers(el, el.ownerDocument)
   layers.decorative.classList.add('kui-scramble')
@@ -618,10 +630,14 @@ function prepareWordCycler(el: Element, params: EffectParams, ctx: PrepareContex
   if (words.length === 0) return () => {}
   if (params.text('swap', 'fade') === 'scramble') return prepareScrambleCycle(el, params, ctx, words)
 
+  return prepareFadeCycle(el, params, ctx, words)
+}
+
+function prepareFadeCycle(el: Element, params: EffectParams, ctx: PrepareContext, words: string[]): SetupResult {
   const layers = installSplitLayers(el, el.ownerDocument)
   const swapMs = WORD_SWAP_MS
   let index = 0
-  // The `words.length === 0` guard just above means `words` is non-empty here.
+  // The `words.length === 0` guard in `prepareWordCycler` means `words` is non-empty here.
   layers.decorative.textContent = words[0]!
 
   /*
@@ -654,7 +670,7 @@ function prepareWordCycler(el: Element, params: EffectParams, ctx: PrepareContex
       const handle = ctx.win.setTimeout(() => {
         pendingSwaps.delete(handle)
         index = nextWordIndex(index, words.length)
-        // `words.length` is always >= 1 (guard above), so `index` stays in bounds.
+        // `words.length` is always >= 1 (checked by the caller), so `index` stays in bounds.
         layers.decorative.textContent = words[index]!
         el.classList.remove('kui-word-cycler-swap')
       }, swapMs)

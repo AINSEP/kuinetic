@@ -334,6 +334,15 @@ function prepareSlideshow(el: Element, params: EffectParams, ctx: PrepareContext
     ctx.warn('slideshow slides must share one list inside the host')
     return continuousSetup(() => {})
   }
+  return bindSlideshow(el, params, ctx, { slides, resolveSteps })
+}
+
+// Retain the live resolver for navigation while rendering the original, validated set of slides.
+function bindSlideshow(el: Element, params: EffectParams, ctx: PrepareContext, options: {
+  slides: Element[]
+  resolveSteps: () => Element[]
+}): SetupResult {
+  const { slides, resolveSteps } = options
   const authoredControls = ['next', 'prev', 'jump'].some((name) => params.text(name) !== '')
   const mode = authoredControls ? 'none' : params.text('controls', 'auto')
   const interval = autoplayInterval(params, ctx, mode)
