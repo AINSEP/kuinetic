@@ -52,6 +52,8 @@ import { MeasuredScrollView } from './scroll/ScrollView.js'
 import type { ScrollRef } from './scroll/ScrollView.js'
 import { flipCardBinding, spatialChildren } from './spatial/index.js'
 import { simulationContent, useHostSimulation } from './simulation.js'
+import { playbackControlContent } from './showcase-widgets/playback-controls.js'
+import type { PlaybackControlInputs } from './showcase-widgets/playback-controls.js'
 import { showcaseActivation, showcaseContent } from './showcase-widgets/index.js'
 import { useHostStyle } from './style.js'
 import type { StyleLike } from './style.js'
@@ -69,7 +71,7 @@ const AnimatedPressable = Animated.createAnimatedComponent(Pressable)
 type ViewRef = ComponentRef<typeof View>
 type TextRef = ComponentRef<typeof Text>
 
-export type KuiInputs = GestureInputs & LayoutInputs & ScrollNavigationInputs & PageInputs & {
+export type KuiInputs = GestureInputs & LayoutInputs & ScrollNavigationInputs & PageInputs & PlaybackControlInputs & {
   player?: KuiPlayer
   onScrollProgress?: (value: ScrollProgress) => void
   /** Called after a controlled navigation entrance finishes and the host is ready for app focus. */
@@ -507,9 +509,11 @@ function host<Ref, Props extends KuiDeclarationProps>(name: string, kind: HostKi
     const widgets = showcaseContent(effects, bound, { parts, playhead, active, testID: (rest as ViewProps).testID, inputs: inputs?.showcase })
     const { children: fields } = formChildren(touchContent(widgets.children, touch).children, form.fields, gestureHost)
     const interactive = interactionContent(fields, bound, { playhead, mask, input })
+    const playback = typeof interactive.children === 'function' ? interactive.children
+      : playbackControlContent(interactive.children, bound, { parts, inputs, active }).children
     const hostProps = { ...rest, ...layout.props, ...form.pressProps, ...access, ...icon.props, style }
     const pointer = gestureHost ? pointerEvents(rest as ViewProps, edge, spec, touch.listener) : undefined
-    const props = { ...hostProps, ...pointer, ...feedbackProps(feedback, interactive.children, (hostProps as ViewProps).accessibilityState) } as Omit<Props, keyof KuiDeclarationProps>
+    const props = { ...hostProps, ...pointer, ...feedbackProps(feedback, playback, (hostProps as ViewProps).accessibilityState) } as Omit<Props, keyof KuiDeclarationProps>
     const node = render(props, layout.ref, icon.wrapEdge(edge, { active, disabled, spec }), { inputs, parts, active, onLines: text.onLines, cycle, samples: paint.samples, feedback })
     const content = useHostContent(gestureHost, node, layout, {
       gestures: { ...gestures, active: simulation.active, inputs, simulationTouch: simulation.input, touch: touch.listener, testID: (rest as ViewProps).testID }, media, overlay: touchOverlay(touch),

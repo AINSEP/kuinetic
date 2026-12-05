@@ -6,7 +6,7 @@ import Svg, { Image } from 'react-native-svg'
 import { focalPosition, isVideoSource, paintsOverlay } from '../../shared/media/background.js'
 import { BACKGROUND_MEDIA_DESCRIPTOR, VIDEO_DESCRIPTOR } from '../../shared/media/descriptors.js'
 import type { ResolvedEffect } from '../compile/resolve.js'
-import { KuiContext } from '../context.js'
+import { KuiContext, KuiPlaybackScope } from '../context.js'
 import { deviceAllowsMotion, useDevice } from '../device.js'
 import type { Attachment } from '../renderers.js'
 import type { KuiVideoPlayer, KuiVideoStatus } from './player.js'
@@ -90,7 +90,8 @@ function useVideoPlayback(player: KuiVideoPlayer | undefined, { active, muted, r
 }) {
   const device = useDevice()
   const { focused } = useContext(KuiContext)
-  const playing = active && deviceAllowsMotion(device, focused) && (manual || !device.reducedMotion)
+  const { paused: scopePaused } = useContext(KuiPlaybackScope)
+  const playing = active && deviceAllowsMotion(device, focused, scopePaused) && (manual || !device.reducedMotion)
   useLayoutEffect(() => { player?.setMuted(muted) }, [player, muted])
   // React cleans up outgoing layout effects before starting incoming ones in the same commit.
   useLayoutEffect(() => {

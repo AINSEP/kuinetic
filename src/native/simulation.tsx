@@ -14,7 +14,7 @@ import { PARTICLE_PRESET_DESCRIPTORS, spawnParticlesGrid, stepParticle } from '.
 import type { Particle } from '../shared/simulation/particles.js'
 import { MAX_FRAME_MS } from '../shared/timing/cadence.js'
 import type { CompiledDeclaration } from './compile/types.js'
-import { KuiContext } from './context.js'
+import { KuiContext, KuiPlaybackScope } from './context.js'
 import { deviceAllowsMotion, deviceSnapshot, useDevice } from './device.js'
 import type { KuiController, PlayheadState } from './playhead/index.js'
 
@@ -178,8 +178,9 @@ function useSimulationInput(
 function useSimulation(props: SimulationProps) {
   const { timed, touch, playhead: { state, elapsed }, active } = props
   const { focused } = useContext(KuiContext)
+  const { paused: scopePaused } = useContext(KuiPlaybackScope)
   const device = useDevice()
-  const enabled = active && !device.reducedMotion && deviceAllowsMotion(device, focused)
+  const enabled = active && !device.reducedMotion && deviceAllowsMotion(device, focused, scopePaused)
   const awake = useSharedValue(false)
   const bounds = useSharedValue<Bounds>({ width: 0, height: 0 })
   const world = useSharedValue<World>(EMPTY_WORLD)

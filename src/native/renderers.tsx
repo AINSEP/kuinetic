@@ -36,6 +36,7 @@ import { prepareSplit, splitProblem } from './text/split.js'
 import { navigationProblem } from './scroll/navigation.js'
 import { prepareScrollRenderer } from './scroll/renderer.js'
 import { prepareSimulation } from './simulation.js'
+import { bindPlaybackControl, preparePlaybackControl } from './showcase-widgets/playback-controls.js'
 import { bindShowcase, showcaseRenderer } from './showcase-widgets/index.js'
 import type { ShowcaseInputs } from './showcase-widgets/index.js'
 import { bindSvg, svgPresets } from './svg/draw.js'
@@ -84,6 +85,7 @@ const RENDERERS: Readonly<Record<RendererName, Requirements>> = {
   form: { hosts: ['view', 'pressable'], parts: [] },
   touch: { hosts: ['view', 'pressable'], parts: [] },
   interaction: { hosts: ['view', 'pressable'], parts: [] },
+  'playback-control': { hosts: ['view'], parts: [] },
   showcase: { hosts: ['view'], parts: [] },
   svg: { hosts: ['view', 'pressable'], parts: [] },
   audio: { hosts: ['view', 'text', 'pressable', 'scroll', 'carousel'], parts: [] },
@@ -106,7 +108,7 @@ const RENDERERS: Readonly<Record<RendererName, Requirements>> = {
 const EMPTY_STYLE: StyleTrack = { channels: [] }
 const INPUT_RENDERERS = new Set<RendererName>(['swipe', 'hold', 'scroll-progress', 'audio'])
 
-const TIME_RENDERERS = new Set<RendererName>(['flip', 'form', 'split', 'svg', 'audio', 'text-playback', 'text-paint', 'numbers', 'accordion', 'expand', 'indicator', 'interaction', 'simulation', 'page', 'showcase'])
+const TIME_RENDERERS = new Set<RendererName>(['flip', 'form', 'split', 'svg', 'audio', 'text-playback', 'text-paint', 'numbers', 'accordion', 'expand', 'indicator', 'interaction', 'simulation', 'page', 'showcase', 'playback-control'])
 const SCROLL_RENDERERS = new Set<RendererName>(['style', 'scroll-progress', 'scroll-ring', 'scroll-pin', 'ambient', 'text-moving'])
 const SCROLL_TIMELINES = new Set<Timeline>(['scroll', 'view'])
 
@@ -286,7 +288,7 @@ export function prepareRenderer(effect: ResolvedEffect) {
 
 function prepareTrackRenderer(effect: ResolvedEffect) {
   if (effect.tween) return prepareTweenRenderer(effect)
-  return prepareSpatial(effect) ?? prepareField(effect) ?? showcaseRenderer(effect) ?? prepareMediaRenderer(effect) ?? prepareFeedback(effect) ?? prepareStyleRenderer(feedbackStyle(effect))
+  return prepareSpatial(effect) ?? prepareField(effect) ?? preparePlaybackControl(effect) ?? showcaseRenderer(effect) ?? prepareMediaRenderer(effect) ?? prepareFeedback(effect) ?? prepareStyleRenderer(feedbackStyle(effect))
 }
 
 function prepareMediaRenderer(effect: ResolvedEffect) {
@@ -375,6 +377,9 @@ function bindInteractionRenderer(step: CompiledStep, host: Attachment, diagnosti
 
 function bindPartRenderer(step: CompiledStep, host: Attachment, diagnostics: string[]): CompiledStep | undefined {
   if (step.renderer === 'svg') return bindSvgRenderer(step, host, diagnostics)
+  if (step.renderer === 'playback-control') {
+    return bindPlaybackControl(step, host.parts, diagnostics) ? { ...step, target: { kind: 'host' } } : withoutRenderer(step, 'unsupported')
+  }
   if (step.renderer === 'showcase') return bindShowcaseRenderer(step, host, diagnostics)
   if (step.renderer === 'interaction') return bindInteractionRenderer(step, host, diagnostics)
   if (step.style.cube) {

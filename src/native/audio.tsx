@@ -4,7 +4,7 @@ import { computeFrequencyBands } from '../shared/simulation/audio.js'
 import type { AudioBands } from '../shared/simulation/audio.js'
 import { pcmSpectrum, smoothAudioBands } from '../shared/simulation/audio-frames.js'
 import type { CompiledStep } from './compile/types.js'
-import { KuiContext } from './context.js'
+import { KuiContext, KuiPlaybackScope } from './context.js'
 import { deviceAllowsMotion, deviceSnapshot, useDevice } from './device.js'
 import { playbackIntent } from './playhead/index.js'
 import type { KuiController } from './playhead/index.js'
@@ -91,10 +91,11 @@ function audioAllowed(device: ReturnType<typeof useDevice>, focused: boolean) {
 
 function AudioFeed({ step, source, playhead, active, scope }: Readonly<FeedProps>) {
   const { focused } = useContext(KuiContext)
+  const { paused: scopePaused } = useContext(KuiPlaybackScope)
   const device = useDevice()
   const intent = playbackIntent(playhead)
   const run = useSyncExternalStore(intent.subscribe, intent.getSnapshot)
-  const enabled = active && run !== 0 && audioAllowed(device, focused)
+  const enabled = active && !scopePaused && run !== 0 && audioAllowed(device, focused)
   const { fft, smoothing } = step.params
   useLayoutEffect(() => {
     if (!source || !enabled) return

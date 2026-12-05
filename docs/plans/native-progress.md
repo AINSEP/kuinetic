@@ -86,11 +86,12 @@ at its top and the owner amendments at its bottom win over the plan body.
 | B39 | Measured touch geometry, group and proximity effects, clipped cursor overlays and Interaction grid | (pending) | GitHub CI pending |
 | B42 | Keyed image lightbox, accessible modal controls and measured opening flight | (pending) | GitHub CI pending |
 | B43 | Native video, backgrounds, keyed video lightbox and hero decks, and SVG warp | (pending) | GitHub CI pending |
+| B44 | Sticky keyed scroll story, slow motion, nested pause scopes and switcher | (pending) | GitHub CI pending |
 
 ## Next
 
 - B40 (plan commit 49) adds label swaps, previews and search after B39 and B26.
-- B44 (plan commit 52) adds scroll story, slow motion, pause scope and switcher.
+- B45 follows B44 in the batch list (already recorded above).
 - Next independent review: after B09 (covering plan rows 10–17).
 - Cascade notes (commit 10): group = direct Kui/Kui.Text/Kui.Pressable children with a
   declaration and no `motion`, ranked in render order (src/native/cascade.tsx); nested groups
@@ -117,6 +118,8 @@ at its top and the owner amendments at its bottom win over the plan body.
   4.8.0, which needs Worklets 0.14 (ERESOLVE). Confirm the RNGH pin against a real build.
 
 ## Device verification pending
+
+- B44: On iOS and Android, verify sticky media boundaries, active surface focus and resume timing after nested holds or foregrounding.
 
 - B43: Verify real iOS and Android video builds, surface stacking, playback/seek/mute, background audio and teardown.
 

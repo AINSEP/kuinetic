@@ -18,6 +18,9 @@ export interface KuiContextValue {
 /** What `Kui` sees outside a `Kui.Provider`. */
 export const KuiContext = createContext<KuiContextValue>({ reporter: consoleReporter, focused: true })
 
+/** Inherited holds and speed override for native timed motion. */
+export const KuiPlaybackScope = createContext<{ paused: boolean; rate?: number }>({ paused: false })
+
 /** The nearest library scroll viewport, if any. */
 export const KuiScrollContext = createContext<ScrollViewport | null>(null)
 
