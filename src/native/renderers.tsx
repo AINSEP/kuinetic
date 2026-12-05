@@ -34,8 +34,8 @@ import { prepareSplit, splitProblem } from './text/split.js'
 import { navigationProblem } from './scroll/navigation.js'
 import { prepareScrollRenderer } from './scroll/renderer.js'
 import { prepareSimulation } from './simulation.js'
-import { bindShowcase, showcaseRenderer } from './showcase/index.js'
-import type { ShowcaseInputs } from './showcase/index.js'
+import { bindShowcase, showcaseRenderer } from './showcase-widgets/index.js'
+import type { ShowcaseInputs } from './showcase-widgets/index.js'
 import { bindSvg, svgPresets } from './svg/draw.js'
 import type { SvgInputs } from './svg/draw.js'
 import { bindMeter, meterPresets } from './svg/meters.js'
@@ -109,16 +109,20 @@ const SCROLL_TIMELINES = new Set<Timeline>(['scroll', 'view'])
 
 function controlledTimelineProblem(renderer: RendererName, style: StyleTrack, timeline: Timeline): string | undefined {
   const timed = timeline === 'time'
-  if (renderer === 'touch' && !timed && timeline !== 'pointer') return `timeline:${timeline} has no native touch driver`
-  if (style.moving) return movingTimelineProblem(style.moving, timeline)
   if (!timed && style.navigationOpen) return `timeline:${timeline} has no native driver for controlled presence`
   if (!timed && renderer === 'navigation-scroll') return `timeline:${timeline} has no native driver for this renderer`
   const spatial = style.turn ?? style.flipCard ?? style.cube
   if (spatial && !timed) return `timeline:${timeline} has no native spatial driver`
 }
 
+function rendererDriverProblem(renderer: RendererName, style: StyleTrack, timeline: Timeline): string | undefined {
+  if (renderer === 'touch' && timeline !== 'time' && timeline !== 'pointer') return `timeline:${timeline} has no native touch driver`
+  if (style.moving) return movingTimelineProblem(style.moving, timeline)
+  return controlledTimelineProblem(renderer, style, timeline) ?? mediaTimelineProblem(style.framing, timeline)
+}
+
 function timelineProblem(renderer: RendererName, style: StyleTrack, timeline: Timeline): string | undefined {
-  const controlled = controlledTimelineProblem(renderer, style, timeline) ?? mediaTimelineProblem(style.framing, timeline)
+  const controlled = rendererDriverProblem(renderer, style, timeline)
   if (controlled) return controlled
   const scroll = SCROLL_TIMELINES.has(timeline)
   const timed = timeline === 'time'

@@ -116,18 +116,14 @@ export default tseslint.config(
           patterns: [
             {
               group: [
-                '**/core', '**/core/**', '**/effects', '**/effects/**',
+                '**/core', '**/core/**', '**/effects', '**/effects/**', '**/showcase', '**/showcase/**',
                 '**/advanced', '**/advanced/**', '**/3d', '**/3d/**', '**/browser', '**/browser/**',
                 '**/notes', '**/notes/**', '../react', '../react/**', 'react-dom', 'react-dom/**',
                 'node:*',
+                // src/shared has its own showcase/, 3d-named and similar folders; they are host-free.
                 '!**/shared/**',
               ],
               message: 'src/native may only import from src/shared and the React Native libraries.',
-            },
-            {
-              // Distinguish the internal and shared showcase families from the web directory.
-              regex: '^(?!(?:\\./|.*/(?:shared|native)/)showcase(?:/|$)).*(?:^|/)showcase(?:/|$)',
-              message: 'src/native cannot import the web showcase runtime.',
             },
           ],
         },

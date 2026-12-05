@@ -140,6 +140,17 @@ describe('values native cannot map', () => {
     expect(reasons(fake([declare('opacity', { param: 'missing' })]))).toEqual(['"x": parameter "missing" is not defined (in "opacity")'])
   })
 
+  it('reports an unmapped property once when both track endpoints use it', () => {
+    const track: TrackDescriptor = {
+      id: 'unmapped-transform',
+      stops: [
+        { at: 'from', declarations: [{ property: 'transform', values: [{ literal: 'rotateY(0deg)' }] }] },
+        { at: 'to', declarations: [{ property: 'transform', values: [{ literal: 'rotateY(90deg)' }] }] },
+      ],
+    }
+    expect(styleTrackOf(fake([track])).problems).toEqual(['"x": property "transform" has no native style mapping yet'])
+  })
+
   it('refuses a channel that mixes units, but lets a zero fit any unit', () => {
     const track: TrackDescriptor = {
       id: 't',

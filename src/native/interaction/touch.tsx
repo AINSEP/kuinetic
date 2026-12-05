@@ -13,28 +13,16 @@ import { MAGNETIC_PRESETS } from '../../shared/gesture/descriptors.js'
 import { STATE_PRESET_DESCRIPTORS } from '../../shared/motion/states.js'
 import { cursorDotTarget, hostLocalPoint, sampleDistanceMove } from '../../shared/pointer/cursor.js'
 import { POINTER_PRESET_DESCRIPTORS } from '../../shared/pointer/descriptors.js'
-import { magneticTarget } from '../../shared/pointer/magnetic.js'
 import type { PointerRect } from '../../shared/pointer/magnetic.js'
 import { PROXIMITY_FIELD_PRESET_DESCRIPTORS, PROXIMITY_GLOW_PRESET_DESCRIPTORS } from '../../shared/pointer/proximity.js'
-import { focusTiltAngles, layerOffset, parallaxOffset, tiltAngles } from '../../shared/pointer/tilt.js'
+import { layerOffset, parallaxOffset } from '../../shared/pointer/tilt.js'
 import type { ResolvedEffect } from '../compile/resolve.js'
 import type { CompiledDeclaration } from '../compile/types.js'
 import { KuiContext } from '../context.js'
 import { useDevice } from '../device.js'
 import type { KuiParts } from '../renderers.js'
-import { FOCUS } from './tracks.js'
-
-type Point = { x: number; y: number }
-type Spring = { stiffness: number; damping: number; mass: number }
-type Group = { kind: 'group-dim' | 'group-expand'; factor: number; duration: number }
-type Trail = { kind: 'cursor-trail'; spacing: number }
-type Dot = { kind: 'dot'; spring: Spring; center: boolean; label: string; invert: boolean }
-type Glow = { kind: 'proximity-glow'; radius: number; width: number; outset: number; color: string }
-export type TouchTrack = Group | Trail | Dot | Glow
-  | { kind: 'magnetic'; radius: number; strength: number; spring: Spring }
-  | { kind: 'tilt-3d'; angle: number; perspective: number }
-  | { kind: 'tilt-parallax'; strength: number }
-  | { kind: 'proximity-field' | 'cursor-spotlight' }
+import { hasPoint, inside, INSETS, ZERO } from './touch-paint.js'
+import type { Dot, Glow, Group, Point, Spring, TouchState, TouchTrack, Trail } from './touch-paint.js'
 
 const PRESETS = new Set([
   ...MAGNETIC_PRESETS, ...POINTER_PRESET_DESCRIPTORS, ...PROXIMITY_FIELD_PRESET_DESCRIPTORS,
@@ -93,14 +81,8 @@ export function prepareTouch(effect: ResolvedEffect) {
   return { renderer: 'touch' as const, style: { channels: [], touch }, channels: [...effect.primitive.channels], problems }
 }
 
-const ZERO = { x: 0, y: 0 }
-const INSETS = { scrollLeft: 0, scrollTop: 0, clientLeft: 0, clientTop: 0 }
 const TRAIL_SLOTS = [0, 1, 2, 3]
 const toRect = ({ x, y, width, height }: LayoutRectangle) => ({ left: x, top: y, width, height })
-type TouchState = {
-  bounds: SharedValue<PointerRect | undefined>
-  point: SharedValue<Point | undefined>
-}
 type Tracking = TouchState & {
   finger: SharedValue<number | undefined>
   trail: SharedValue<{ previous?: Point; remainder: number; points: Point[] }>
@@ -108,18 +90,6 @@ type Tracking = TouchState & {
   show: (shown: boolean) => void
 }
 const Field = createContext<TouchState | undefined>(undefined)
-
-function hasPoint(rect: PointerRect, { x, y }: Point) {
-  'worklet'
-  return x >= rect.left && x < rect.left + rect.width && y >= rect.top && y < rect.top + rect.height
-}
-
-function inside({ bounds, point }: TouchState): Point | undefined {
-  'worklet'
-  const p = point.value
-  const box = bounds.value
-  return p && box && hasPoint(box, p) ? p : undefined
-}
 
 const EMPTY_TRAIL = { remainder: 0, points: [] }
 
@@ -220,40 +190,6 @@ export function useTouch(bound: CompiledDeclaration | undefined, active: boolean
   return { tracks, group, tracking, listener, onBounds: observing ? read : undefined, live, shown, field, parts }
 }
 type TouchRuntime = ReturnType<typeof useTouch>
-
-function tiltPose(angle: number, focus: number, box: PointerRect | undefined, point: Point | undefined) {
-  'worklet'
-  if (box && point) return tiltAngles(point, box, angle)
-  return focus & FOCUS ? focusTiltAngles(angle) : { rotateX: 0, rotateY: 0 }
-}
-
-function magneticPose(track: Extract<TouchTrack, { kind: 'magnetic' }>, box: PointerRect | undefined, p: Point | undefined) {
-  'worklet'
-  const offset = box && p ? magneticTarget(p, box, track.radius, track.strength) : ZERO
-  return [{ translateX: withSpring(offset.x, track.spring) }, { translateY: withSpring(offset.y, track.spring) }]
-}
-
-function livePose(track: TouchTrack, { point, bounds }: TouchState, layered: boolean, focus: number): object[] {
-  'worklet'
-  const box = bounds.value
-  if (track.kind === 'magnetic') return magneticPose(track, box, point.value)
-  const p = inside({ bounds, point })
-  const local = p && hostLocalPoint(p, box!, INSETS)
-  if (track.kind === 'tilt-3d') {
-    const tilt = tiltPose(track.angle, focus, box, local)
-    return [{ perspective: track.perspective }, { rotateX: `${tilt.rotateX}deg` }, { rotateY: `${tilt.rotateY}deg` }]
-  }
-  if (track.kind === 'tilt-parallax' && !layered) {
-    const offset = local ? parallaxOffset(local, box!, track.strength) : ZERO
-    return [{ translateX: offset.x }, { translateY: offset.y }]
-  }
-  return []
-}
-
-export function touchTransform(tracks: TouchTrack[], tracking: TouchState, layered: boolean, focus: number): object[] {
-  'worklet'
-  return tracks.flatMap((track) => livePose(track, tracking, layered, focus))
-}
 
 function parallaxParts(parts: KuiParts | undefined) {
   return Object.entries(parts ?? {}).flatMap(([key, content]) => {

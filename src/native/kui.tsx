@@ -52,7 +52,7 @@ import { MeasuredScrollView } from './scroll/ScrollView.js'
 import type { ScrollRef } from './scroll/ScrollView.js'
 import { flipCardBinding, spatialChildren } from './spatial/index.js'
 import { simulationContent, useHostSimulation } from './simulation.js'
-import { showcaseActivation, showcaseContent } from './showcase/index.js'
+import { showcaseActivation, showcaseContent } from './showcase-widgets/index.js'
 import { useHostStyle } from './style.js'
 import type { StyleLike } from './style.js'
 import type { KuiController } from './playhead/index.js'
@@ -361,9 +361,10 @@ function useHostContent(
   if (inline) return node
   const hasGestures = [gestures.options, gestures.swipe, gestures.hold, gestures.simulationTouch, gestures.touch].some((value) => value !== undefined)
   const paint = (gestureHost && gestureRoot) || hasGestures ? <HostGestures {...gestures}>{node}</HostGestures> : node
+  const clipped = mediaClip(paint, media).children
   return (
     <View {...box} style={box?.style ?? CONTENTS} collapsable={false} pointerEvents={box && 'box-none'}>
-      {mediaClip(paint, media).children}{overlay}
+      {overlay ? <>{clipped}{overlay}</> : clipped}
     </View>
   )
 }
@@ -498,12 +499,12 @@ function host<Ref, Props extends KuiDeclarationProps>(name: string, kind: HostKi
     })
     const form = useFormRuntime(bound, playhead, { inputs, parts, motion, autoplay: immediate, active, press: rest as PressableProps })
     const style = useHostStyle(bound, layout.style, { ...playhead, samples: paint.samples }, { paths: travel.paths, pan, invalid: form.invalid, pin: paint.pin, navigation, interaction, touch: useTouchPaint(touch, input) })
-    const { children: fields } = formChildren(effects, form.fields, gestureHost)
-    const interactive = interactionContent(touchContent(fields, touch).children, bound, { playhead, mask, input })
-    const widgets = showcaseContent(interactive.children, bound, { parts, playhead, active, testID: (rest as ViewProps).testID })
+    const widgets = showcaseContent(effects, bound, { parts, playhead, active, testID: (rest as ViewProps).testID })
+    const { children: fields } = formChildren(touchContent(widgets.children, touch).children, form.fields, gestureHost)
+    const interactive = interactionContent(fields, bound, { playhead, mask, input })
     const hostProps = { ...rest, ...layout.props, ...form.pressProps, ...access, ...icon.props, style }
     const pointer = gestureHost ? pointerEvents(rest as ViewProps, edge, spec, touch.listener) : undefined
-    const props = { ...hostProps, ...pointer, ...feedbackProps(feedback, widgets.children, (hostProps as ViewProps).accessibilityState) } as Omit<Props, keyof KuiDeclarationProps>
+    const props = { ...hostProps, ...pointer, ...feedbackProps(feedback, interactive.children, (hostProps as ViewProps).accessibilityState) } as Omit<Props, keyof KuiDeclarationProps>
     const node = render(props, layout.ref, icon.wrapEdge(edge, { active, disabled, spec }), { inputs, parts, active, onLines: text.onLines, cycle, samples: paint.samples, feedback })
     const content = useHostContent(gestureHost, node, layout, {
       gestures: { ...gestures, active: simulation.active, inputs, simulationTouch: simulation.input, touch: touch.listener, testID: (rest as ViewProps).testID }, media, overlay: touchOverlay(touch),

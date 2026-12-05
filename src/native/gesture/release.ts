@@ -1,7 +1,7 @@
 import type { SharedValue } from 'react-native-reanimated'
 import type { AmbientPoint } from '../ambient.js'
 import type { SvgInputs } from '../svg/draw.js'
-import type { ShowcaseInputs } from '../../native/showcase/index.js'
+import type { ShowcaseInputs } from '../showcase-widgets/index.js'
 import type { MediaInputs } from '../media/index.js'
 import type { FeedbackInputs } from '../feedback/index.js'
 import type { DragPoint, DragRange } from '../../shared/gesture/drag.js'

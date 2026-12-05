@@ -12,7 +12,7 @@ import { panTransform } from './gesture/pan.js'
 import type { PanOptions, PanState } from './gesture/pan.js'
 import { navigationBase, paintNavigation } from './navigation.js'
 import type { NavigationPaint } from './navigation.js'
-import { touchTransform } from './interaction/touch.js'
+import { touchTransform } from './interaction/touch-paint.js'
 import type { useTouchPaint } from './interaction/touch.js'
 import { pressProgress, shadowAt } from './interaction/tracks.js'
 import { pathTransform } from './path/travel.js'
@@ -293,13 +293,14 @@ function useStylePolicy(compiled: CompiledDeclaration | undefined, hasStyleSurfa
   return policy === 'crossfade' || policy === 'disable' ? policy : undefined
 }
 
-function withHostTransforms(painted: Record<string, unknown>, pan: EffectLayers['pan'], pin: EffectLayers['pin'], clearPin: boolean, touch: EffectLayers['touch']) {
+function withHostTransforms(
+  painted: Record<string, unknown>, { pan, pin, touch, clearPin }: Pick<EffectLayers, 'pan' | 'pin' | 'touch'> & { clearPin: boolean },
+) {
   'worklet'
-  if (!pan && !pin && !touch) return clearPin ? { transform: [], ...painted } : painted
   const offset: object[] = pan ? panTransform(pan.state.value, pan.options, pan.range) : []
   if (pin) offset.unshift({ translateY: pin.value.offset })
   if (touch) offset.push(...touchTransform(touch.tracks, touch.tracking, touch.layered, touch.input.value))
-  if (!offset.length && !clearPin) return painted
+  if (offset.length === 0) return clearPin ? { transform: [], ...painted } : painted
   return { ...painted, transform: [...offset, ...((painted.transform as object[] | undefined) ?? [])] }
 }
 
@@ -324,7 +325,7 @@ export function useKuiStyle(
     const painted = navigation ? paintNavigation(navigation, style, input.base) : style
     if (surface === 'ink') return 'color' in painted ? { color: painted.color } : {}
     if (surface === 'box') delete painted.color
-    return withHostTransforms(painted, pan, pin, clearPin, touch)
+    return withHostTransforms(painted, { pan, pin, clearPin, touch })
   }, [input, samples, state, progress, pan, surface, pin, clearPin, navigation, touch])
 }
 

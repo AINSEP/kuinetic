@@ -27,7 +27,7 @@ export function planeBasis(pitch: number, yaw: number, localPitch = 0): PlaneBas
 /** Project a centred sibling plane. Dimensions and camera distance are in points. */
 export function projectBasis(
   [x, y, z]: Vector, [right, down, normal]: PlaneBasis, perspective: number,
-  { width, height }: { width: number; height: number }, scale = 1,
+  { width, height, scale = 1 }: { width: number; height: number; scale?: number },
 ) {
   'worklet'
   // A visible centre is insufficient when a corner reaches the camera.
@@ -45,5 +45,5 @@ export function projectBasis(
 
 export function projectPlane({ x, y, z, pitch, yaw, localPitch, scale }: Plane, perspective: number, width: number, height: number) {
   'worklet'
-  return projectBasis([x, y, z], planeBasis(pitch, yaw, localPitch), perspective, { width, height }, scale)
+  return projectBasis([x, y, z], planeBasis(pitch, yaw, localPitch), perspective, { width, height, scale })
 }

@@ -40,7 +40,7 @@ export default function Media() {
   const motion = useKui(declaration)
   const media = framed ? { viewBox: '0 0 200 120', image: frames[0], after: frames[1], frames,
     destinations: { detail: destinations[target]! } } : { viewBox: '0 0 200 120' }
-  const physical = samples.indexOf(effect) < 3
+  const physical = !framed && samples.indexOf(effect) < 3
   return <Kui.ScrollView contentContainerStyle={styles.content}>
     <Kui motion={motion} style={styles.stage} {...(!physical && { inputs: { media }, parts: framed ? undefined : artwork })}>
       {physical && <View style={styles.card}><Text style={styles.label}>Native card</Text></View>}
