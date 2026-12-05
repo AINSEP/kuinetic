@@ -28,6 +28,7 @@ import type { PanState } from './gesture/pan.js'
 import type { KuiInputs as GestureInputs } from './gesture/release.js'
 import { useLayoutCascade } from './layout/index.js'
 import { svgContent } from './svg/index.js'
+import type { MeterInputs } from './svg/meters.js'
 import type { LayoutInputs } from './layout/size.js'
 import { navigationAccessibility, useScrollNavigation } from './navigation.js'
 import { usePathTravel } from './path/travel.js'
@@ -57,6 +58,7 @@ type TextRef = ComponentRef<typeof Text>
 export type KuiInputs = GestureInputs & LayoutInputs & { onScrollProgress?: (value: ScrollProgress) => void
   /** Called after a controlled navigation entrance finishes and the host is ready for app focus. */
   onOpened?: () => void
+  meter?: MeterInputs
 }
 
 /** The declaration and runtime props shared by the native hosts. */
@@ -417,7 +419,7 @@ function host<Ref, Props extends KuiDeclarationProps>(
     const paint = scrollPaint(bound, scroll, playhead, card.children)
     const form = useFormRuntime(bound, playhead, { inputs, parts, motion, autoplay: immediate, active, press: rest as PressableProps })
     const style = useHostStyle(bound, layout.style, { ...playhead, samples: paint.samples }, { paths: travel.paths, pan, invalid: form.invalid, pin: paint.pin, navigation })
-    const { children: artwork } = svgContent(paint.children, bound, parts, playhead)
+    const { children: artwork } = svgContent(paint.children, bound, parts, { playhead, meter: inputs?.meter })
     const props = { ...rest, ...layout.props, ...form.pressProps, ...access, ...formChildren(artwork, form.fields, gestureHost), style } as Omit<Props, keyof KuiDeclarationProps>
     const node = render(props, layout.ref, director.edge, { inputs, active, onLines: text.onLines, cycle })
     const content = useHostContent(gestureHost, node, layout, {

@@ -26,6 +26,7 @@ import { prepareSplit, splitProblem } from './text/split.js'
 import { prepareScrollRenderer } from './scroll/renderer.js'
 import { bindSvg, svgPresets } from './svg/draw.js'
 import type { SvgInputs } from './svg/draw.js'
+import { bindMeter, meterPresets } from './svg/meters.js'
 import { preparePaint } from './text/paint.js'
 
 export type HostKind = 'view' | 'text' | 'pressable' | 'scroll' | 'carousel'
@@ -216,16 +217,23 @@ function prepareSourceRenderer(effect: ResolvedEffect) {
   if (effect.primitive.id === MOTION_PATH_DESCRIPTOR.id) return preparePathRenderer(effect)
 }
 
-/** Route shared presets and tracks to a native renderer. */
-export function prepareRenderer(effect: ResolvedEffect) {
-  const browserOnly = browserOnlyValues(effect)
-  if (browserOnly.length > 0) return refuse(browserOnly)
-  const renderer = prepareSourceRenderer(effect) ?? prepareContentRenderer(effect) ?? prepareLayoutRenderer(effect) ?? prepareGestureRenderer(effect)
-  if (renderer) return renderer
+function prepareSvgRenderer(effect: ResolvedEffect) {
+  if (meterPresets.has(effect.spec.name)) {
+    return { renderer: 'svg' as const, style: EMPTY_STYLE, channels: [`svg:meter:${effect.spec.name}`], problems: [] }
+  }
   if (svgPresets.has(effect.spec.name)) {
     return { renderer: 'svg' as const, style: EMPTY_STYLE,
       channels: effect.primitive.channels.map((channel) => `svg:${channel}`), problems: [] }
   }
+}
+
+/** Route shared presets and tracks to a native renderer. */
+export function prepareRenderer(effect: ResolvedEffect) {
+  const browserOnly = browserOnlyValues(effect)
+  if (browserOnly.length > 0) return refuse(browserOnly)
+  const renderer = prepareSourceRenderer(effect) ?? prepareContentRenderer(effect) ?? prepareLayoutRenderer(effect) ??
+    prepareGestureRenderer(effect) ?? prepareSvgRenderer(effect)
+  if (renderer) return renderer
   if (effect.tween) return prepareTweenRenderer(effect)
   return prepareSpatial(effect) ?? prepareField(effect) ?? prepareStyleRenderer(effect)
 }
@@ -269,9 +277,12 @@ function requirementsOf(renderer: RendererName, effect: string): Requirements {
 
 function bindSvgRenderer(step: CompiledStep, host: Attachment, diagnostics: string[]): CompiledStep {
   const problems: string[] = []
-  const svg = bindSvg(step, host.svg, host.parts, problems)
+  const artwork = meterPresets.has(step.effect) ? { meter: bindMeter(step, host.svg, problems) }
+    : { svg: bindSvg(step, host.svg, host.parts, problems) }
   diagnostics.push(...problems.map((message) => `"${step.effect}": ${message}`))
-  return svg ? { ...step, style: { ...step.style, svg }, target: { kind: 'host' } } : withoutRenderer(step, 'unsupported')
+  return artwork.meter || artwork.svg
+    ? { ...step, style: { ...step.style, ...artwork }, target: { kind: 'host' } }
+    : withoutRenderer(step, 'unsupported')
 }
 
 function bindStyle(step: CompiledStep, host: Attachment, problems: string[]): StyleTrack {

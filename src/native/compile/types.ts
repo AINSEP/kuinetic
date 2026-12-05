@@ -10,6 +10,7 @@ import type { SplitTrack } from '../text/split.js'
 import type { PinTrack } from '../scroll/pin.js'
 import type { ProgressTrack, ScrollTimeline } from '../scroll/timeline.js'
 import type { SvgTrack } from '../svg/draw.js'
+import type { MeterTrack } from '../svg/meters.js'
 import type { PaintTrack } from '../text/paint.js'
 
 /**
@@ -62,6 +63,7 @@ export interface StyleTrack {
   scrollRing?: number
   scrollProgress?: ProgressTrack
   svg?: SvgTrack
+  meter?: MeterTrack
   textPlayback?: TextPlaybackTrack
   paint?: PaintTrack
   numbers?: NumberTrack

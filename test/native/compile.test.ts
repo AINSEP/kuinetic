@@ -99,7 +99,7 @@ describe('resolution', () => {
     expect(firstValue(0)).toEqual({ literal: 'var(--kui-path-length, var(--kui-svg-path-length, 100))' })
     expect(firstValue(1)).toEqual({ param: 'length' })
     expect(compile('progress-ring, scroll-progress-ring timeline:scroll').steps.map((s) => [s.primitive, s.support])).toEqual([
-      ['stroke-sweep', 'unsupported'], ['progress-stroke', 'supported'],
+      ['stroke-sweep', 'supported'], ['progress-stroke', 'supported'],
     ])
   })
 
