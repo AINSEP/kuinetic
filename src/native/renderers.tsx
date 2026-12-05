@@ -139,8 +139,9 @@ export function prepareRenderer(effect: ResolvedEffect) {
   if (scroll) return scroll
   if (effect.primitive.id === MOTION_PATH_DESCRIPTOR.id) return preparePathRenderer(effect)
   if (effect.primitive.id === 'split-text' || effect.primitive.id === 'split-text-motion') return prepareSplit(effect)
-  if (['carousel', 'carousel-slide', 'carousel-fade'].includes(effect.spec.name)) {
-    const { carousel, warnings } = prepareCarousel(effect.params)
+  const loop = effect.spec.name === 'carousel-loop'
+  if (loop || ['carousel', 'carousel-slide', 'carousel-fade'].includes(effect.spec.name)) {
+    const { carousel, warnings } = prepareCarousel(effect.params, loop)
     if (!carousel) return refuse(warnings)
     return { renderer: 'carousel' as const, style: { channels: [], carousel },
       channels: [...effect.primitive.channels], problems: warnings }

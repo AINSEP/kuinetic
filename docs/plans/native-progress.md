@@ -51,6 +51,7 @@ at its top and the owner amendments at its bottom win over the plan body.
 | B08-fix | Build the pan hook configuration without a spread in the workletized object | (pending) | GitHub CI pending |
 | B09 | UI-thread gesture release, swipe and long press with typed inputs and Gestures presets | (pending) | GitHub CI pending |
 | B10 | Keyed `Kui.Carousel`, slide and fade, accessible navigation, swipe and autoplay | (pending) | GitHub CI pending |
+| B11 | Measured mixed-width `carousel-loop`, bounded short decks and Carousel presets | (pending) | GitHub CI pending |
 | Review 1 | Review 1 fixes | (pending) | GitHub CI pending |
 | B15 | Single-surface flips, accessible flip card, fold and book turn | (pending) | GitHub CI pending |
 | B17 | Text splitting, measured line reveals and Text example | (pending) | GitHub CI pending |
@@ -88,6 +89,7 @@ at its top and the owner amendments at its bottom win over the plan body.
 
 ## Device verification pending
 
+- B11: On iOS and Android, check for seam flashes, viewport clipping and resize during a drag.
 - B15: On iOS and Android, verify face culling, front/back text orientation, and focus and touch
   handoff with VoiceOver and TalkBack. Check the book and fold hinges and watch for reversal flicker.
 - B17: In Text on iOS and Android, verify shaping and ligatures, bidirectional order and wrapping,

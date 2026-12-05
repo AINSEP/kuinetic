@@ -18,7 +18,7 @@ import type { KuiInputs, ReleaseRuntime, SwipeOptions } from './release.js'
 
 const SLOP: [number, number] = [-4, 4]
 
-function directionConfig(axis: Axis, viewport: ScrollViewport | null): PanGestureConfig {
+export function directionConfig(axis: Axis, viewport: ScrollViewport | null): PanGestureConfig {
   if (axis === 'x') return {
     activeOffsetX: SLOP, ...(viewport?.horizontal === false && { failOffsetY: SLOP, block: viewport.gesture }),
   }
