@@ -288,6 +288,7 @@ interface EffectLayers {
   invalid?: boolean
   validation?: { index: number; shake: { value: StepSample | undefined } }
   surface?: 'ink' | 'box'
+  rest?: boolean
   pin?: SharedValue<PinFrame>
   navigation?: NavigationPaint
 }
@@ -313,7 +314,7 @@ function withHostTransforms(
 export function useKuiStyle(
   compiled: CompiledDeclaration | undefined, style: StyleProp<object>,
   playhead: { samples: { value: StepSample[] }; state: { value: string }; progress: { value: number | undefined } },
-  { paths, pan, invalid, validation, surface, pin, navigation, interaction, touch }: EffectLayers,
+  { paths, pan, invalid, validation, surface, pin, navigation, interaction, touch, rest }: EffectLayers,
 ) {
   const steps = useMemo(() => styleSet(compiled, invalid), [compiled, invalid])
   const base = baseOf(style)
@@ -321,11 +322,19 @@ export function useKuiStyle(
   const dir = inlineDirection()
   const reduced = useStylePolicy(compiled, steps.length > 0 || surface === 'box')
   const input = useMemo(() => ({ reduced, steps, base: JSON.parse(key) as StyleBase & ReturnType<typeof navigationBase>, dir, paths, interaction }), [reduced, steps, key, dir, paths, interaction])
+  const restStyle = useMemo<Record<string, unknown> | undefined>(() => {
+    if (!rest) return
+    const { opacity, transform, transformOrigin, color, backgroundColor, borderRadius, boxShadow, paddingVertical, fontSize } =
+      { ...StyleSheet.flatten(style) } as ViewStyle & { color?: string; fontSize?: number }
+    // Reanimated retains prior values when an animated style simply stops returning a key.
+    return { opacity: opacity ?? 1, transform, transformOrigin, color, backgroundColor, borderRadius, boxShadow: boxShadow ?? [], paddingVertical, fontSize }
+  }, [rest, style])
   const wasPinned = useRef(false)
   wasPinned.current ||= pin !== undefined
   const clearPin = wasPinned.current && !pin
   const { samples, state, progress } = playhead // explicit deps below switch off Reanimated's closure deps, so the shared values are listed
   return useAnimatedStyle(() => {
+    if (restStyle) return restStyle
     const baseSamples = samples.value
     const shake = validation?.shake.value
     const current = shake ? baseSamples.map((sample, index) => index === validation!.index ? shake : sample) : baseSamples
@@ -334,7 +343,7 @@ export function useKuiStyle(
     if (surface === 'ink') return 'color' in painted ? { color: painted.color } : {}
     if (surface === 'box') delete painted.color
     return withHostTransforms(painted, { pan, pin, clearPin, touch })
-  }, [input, samples, state, progress, pan, surface, pin, clearPin, navigation, touch, validation])
+  }, [input, samples, state, progress, pan, surface, pin, clearPin, navigation, touch, validation, restStyle])
 }
 
 /** A host's `style` prop: an object, an array, or (on a `Pressable`) a function of its state. */

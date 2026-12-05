@@ -7,6 +7,8 @@ import type { ReactTestRenderer } from 'react-test-renderer'
 import * as worklets from 'react-native-worklets'
 import { Kui, useKui } from '../../src/native/index'
 import type { KuiController, MediaInputs } from '../../src/native/index'
+import { segment } from '../../src/native/media/flight'
+import { flightStart } from '../../src/shared/media/flight'
 import { answerOs } from './os'
 
 type Worklet = (() => unknown) & { __workletHash?: number; __closure?: readonly unknown[] }
@@ -107,7 +109,7 @@ const tick = (ms: number) => act(() => {
 it.each([
   ['ken-burns 1000ms linear distance:40px scale:1.1', 1, [1.4, 0, -40]],
   ['ken-burns-out 1000ms linear distance:40px scale:1.6', 0, [1.6, -100, -30]],
-])('keeps a 200×100 crop covered at the maximum pan in %s', (fx, progress, expected) => {
+])('[preset %s] keeps a 200×100 crop covered at the maximum pan in', (fx, progress, expected) => {
   const [scale, left, top] = expected as number[]
   const view = mount(fx)
   view.measure(200, 100)
@@ -122,7 +124,7 @@ it.each([
   expect(y! + sy! * 100).toBeGreaterThanOrEqual(100)
 })
 
-it('drives framed parallax from real scroll samples and keeps fixed overscan after resizing', () => {
+it('[preset image-parallax-frame] drives framed parallax from real scroll samples and keeps fixed overscan after resizing', () => {
   const view = mount('image-parallax-frame timeline:scroll distance:25% linear', media, true)
   view.measure(200, 100)
   const receive = view.tree.root.findByType(Animated.ScrollView).props.onScrollWorklet.workletEventHandler.worklet
@@ -148,7 +150,7 @@ it('drives framed parallax from real scroll samples and keeps fixed overscan aft
   expect(view.tree.root.findAllByType(SvgImage)).toHaveLength(0)
 })
 
-it('uses the B35 mask for a 50% foreground wipe, leaving the base image underneath', () => {
+it('[preset before-after-wipe] uses the B35 mask for a 50% foreground wipe, leaving the base image underneath', () => {
   const view = mount('before-after-wipe 1000ms linear', { ...media, after: alternate })
   view.measure(200, 100)
   view.seek(0.5)
@@ -173,7 +175,7 @@ it('hands off sequential framing effects while an ordinary host step shares the 
   expect(view.tree.root.findByType(RNSVGPath).props.jestAnimatedProps.value.d).toBe('M0,0 H100 V100 H0 Z')
 })
 
-it('covers the fitted image without gaps and honors the outside-alternating stagger ranks', () => {
+it('[preset slat-assemble] covers the fitted image without gaps and honors the outside-alternating stagger ranks', () => {
   const view = mount('slat-assemble slats:4 200ms stagger:100ms linear', media)
   view.measure(200, 100)
   expect(view.tree.root.findAllByType(SvgImage).map(({ props }) => [props.width, props.height, props.preserveAspectRatio]))
@@ -234,7 +236,7 @@ it('paints folding horizontal bands and settles decorative motion at the OS pref
   expect(slats.tree.root.findAllByType(View).filter(({ props }) => props.jestAnimatedStyle?.value.transform?.length === 2 && props.jestAnimatedStyle.value.opacity === 1)).toHaveLength(2)
 })
 
-it('reuses the last displayed flight box, including lift, and never swaps to a source that did not decode', () => {
+it('[preset image-flight] reuses the last displayed flight box, including lift, and never swaps to a source that did not decode', () => {
   const from = { ...media, destinations: { detail: rect(100, 40, 300, 160) } }
   const view = mount('image-flight destination:detail lift:20px 1000ms linear', from)
   view.measure(200, 100)
@@ -278,7 +280,7 @@ it('lands a reduced-motion flight without traversing the overlay path', () => {
   expect(view.images()[0]!.props.jestAnimatedStyle.value).toEqual({ left: 90, top: 30, width: 80, height: 55 })
 })
 
-it('cycles decoded drawings by fps and does not advance on a focus or playhead hold', () => {
+it('[preset line-boil] cycles decoded drawings by fps and does not advance on a focus or playhead hold', () => {
   const source = { ...media, frames: [original, alternate, { uri: 'frame-three.png' }] }
   const view = mount('line-boil fps:10', source)
   view.measure(200, 100)
@@ -418,4 +420,11 @@ it('shows the first usable boil frame when frame zero errors and keeps the last 
   expect(poses()).toEqual([0, 0, 1])
   tick(100)
   expect(poses()).toEqual([0, 0, 1])
+})
+
+
+it('keeps the shared numeric flight start inside the native retarget worklet closure', () => {
+  const retarget = segment as unknown as Worklet
+  expect(Object.values(retarget.__closure ?? {})).toContain(flightStart)
+  expect(typeof (flightStart as unknown as Worklet).__workletHash).toBe('number')
 })

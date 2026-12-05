@@ -60,7 +60,7 @@ afterEach(() => {
   jest.useRealTimers()
 })
 
-it('queues a keyed jump until layout, uses measured center offsets, and recomputes on resize', () => {
+it('[preset scroll-snap-y,smooth-scroll-to] queues a keyed jump until layout, uses measured center offsets, and recomputes on resize', () => {
   const ref = createRef<ComponentRef<typeof ScrollView>>()
   const onActiveSectionChange = jest.fn()
   const onScroll = jest.fn()
@@ -95,7 +95,7 @@ it('queues a keyed jump until layout, uses measured center offsets, and recomput
   expect(ref.current!.scrollTo).toHaveBeenCalledTimes(1)
 })
 
-it('spies on its own scroller and emits keys without recursively issuing echoed jumps', () => {
+it('[preset scroll-spy] spies on its own scroller and emits keys without recursively issuing echoed jumps', () => {
   const ref = createRef<ComponentRef<typeof ScrollView>>()
   const outputs = jest.fn()
   let jump!: () => void
@@ -148,7 +148,7 @@ it('forgets a removed section and measures a replacement before jumping to the s
   expect(ref.current!.scrollTo).toHaveBeenLastCalledWith({ y: 150, animated: true })
 })
 
-it.each(['android', 'ios'] as const)('uses platform-specific RTL snap and command offsets with an animated %s scroller', (os) => {
+it.each(['android', 'ios'] as const)('[preset scroll-snap-x] uses platform-specific RTL snap and command offsets with an animated %s scroller', (os) => {
   jest.replaceProperty(Platform, 'OS', os)
   jest.spyOn(I18nManager, 'getConstants').mockReturnValue({ isRTL: true, doLeftAndRightSwapInRTL: true })
   const ref = createRef<ComponentRef<typeof ScrollView>>()
@@ -223,7 +223,7 @@ function scrubOffset(tree: ReactTestRenderer) {
   }
 }
 
-it('selects the final keyed frame at progress 1 and keeps the B23 spacer and reduced-motion fallback', () => {
+it('[preset sequence-scrub] selects the final keyed frame at progress 1 and keeps the B23 spacer and reduced-motion fallback', () => {
   const frames = { one: <View testID="one" />, two: <View testID="two" />, three: <View testID="three" />, four: <View testID="four" /> }
   const tree = mount(<Kui.ScrollView><Kui testID="scrub" fx="sequence-scrub distance:200px offset-top:10px"
     style={{ height: 100 }} parts={frames} /></Kui.ScrollView>)
@@ -250,7 +250,7 @@ it('uses the shared zero-padded source pattern for a spacerless sequence', () =>
   expect(tree.root.findAllByType(View).some((view) => view.props['aria-hidden'])).toBe(false)
 })
 
-it('seeks a 20-second player to 5 seconds at .25 and discards old work after replacement', async () => {
+it('[preset video-scrub] seeks a 20-second player to 5 seconds at .25 and discards old work after replacement', async () => {
   let resolve = () => {}
   const held = new Promise<void>((done) => { resolve = done })
   const seek = jest.fn((time: number) => time === 5 ? held : undefined)
@@ -311,4 +311,26 @@ it('serializes seeks when metadata doubles the same player duration from 20 to 4
   expect(seek.mock.calls).toEqual([[0], [5], [10]])
   await act(async () => { completions.get(10)!() })
   expect(position).toBe(10)
+})
+
+it('finishes at 10 seconds after detaching and reattaching the same player during a 5-second seek', async () => {
+  const completions = new Map<number, () => void>()
+  let position = 0
+  const player = { duration: 20, seek: jest.fn((time: number) => new Promise<void>(resolve => {
+    completions.set(time, () => { completions.delete(time); position = time; resolve() })
+  })) }
+  const old = bindPlayer(player, 20)
+  old.update(0.25)
+  old.update(0.75) // This queued 15-second seek belongs to the detached host.
+  old.dispose()
+  const attached = bindPlayer(player, 20)
+  attached.update(0.5)
+  old.update(0.95) // A late detached reaction must not replace the new request.
+  // The reviewer completed the newer seek first whenever it was issued concurrently.
+  await act(async () => { completions.get(10)?.() })
+  await act(async () => { completions.get(5)!() })
+  await act(async () => {
+    completions.get(10)?.()
+  })
+  expect({ position, calls: player.seek.mock.calls }).toEqual({ position: 10, calls: [[5], [10]] })
 })

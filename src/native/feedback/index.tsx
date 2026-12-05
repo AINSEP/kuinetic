@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef } from 'react'
-import type { ComponentRef, ReactNode, RefObject } from 'react'
+import type { ReactNode } from 'react'
 import { RefreshControl, StyleSheet, Text, View } from 'react-native'
 import type { GestureResponderEvent, PressableStateCallbackType, ViewProps } from 'react-native'
 import Animated, { useAnimatedStyle, useSharedValue } from 'react-native-reanimated'
@@ -205,7 +205,6 @@ interface FeedbackRuntime {
   active: boolean
   restart: () => void
   spec: ActivationSpec | undefined
-  node: RefObject<Pick<ComponentRef<typeof View>, 'measure'> | null>
 }
 
 export function feedbackWaits(bound: CompiledDeclaration | undefined, pressable: boolean) {
@@ -238,28 +237,13 @@ function useAction(scope: object | undefined, succeeded: ReturnType<typeof useSh
   }
 }
 
-/** Convert the root-space touch to the Pressable's paint space before starting the burst. */
-function useBurstOrigin(origin: BurstFrame['origin'], scope: object | undefined, node: FeedbackRuntime['node']) {
-  const version = useRef(0)
-  useLayoutEffect(() => () => { version.current += 1 }, [scope])
-  return ({ nativeEvent: { pageX, pageY } }: GestureResponderEvent, activate: () => void) => {
-    const request = ++version.current
-    const host = node.current
-    if (!Number.isFinite(pageX) || !Number.isFinite(pageY) || !host) {
-      origin.value = null
-      activate()
-      return
-    }
-    host.measure((...[, , , , left, top]) => {
-      if (request !== version.current) return
-      origin.value = { x: pageX - left, y: pageY - top }
-      activate()
-    })
-  }
+function pointerOrigin({ nativeEvent: { pageX, pageY } }: GestureResponderEvent, capture: BurstFrame['origin']) {
+  return Number.isFinite(pageX) && Number.isFinite(pageY) ? capture.value : null
 }
 
-export function useFeedback({ bound, playhead, inputs, parts, active, restart, spec, node }: FeedbackRuntime) {
+export function useFeedback({ bound, playhead, inputs, parts, active, restart, spec }: FeedbackRuntime) {
   const origin = useSharedValue<Point | null>(null)
+  const capture = useSharedValue<Point | null>(null)
   const succeeded = useSharedValue(false)
   const layers = (bound?.steps ?? []).flatMap((step, index) => step.style.feedback ? [{ step, index }] : [])
   const refresh = layers.some(({ step }) => step.style.feedback!.kind === 'refresh')
@@ -267,10 +251,10 @@ export function useFeedback({ bound, playhead, inputs, parts, active, restart, s
   const busy = paint.some(({ step }) => step.style.feedback!.kind === 'indicator')
   const copy = paint.some(({ step }) => step.style.feedback!.kind === 'copy')
   const bursts = paint.map(({ step }) => step.style.feedback!).filter(isBurst)
-  const pointer = bursts.some(({ pointer }) => pointer)
+  const pointer = bursts.some(mark => mark.pointer && active)
   const scope = active ? playhead : undefined
   const action = useAction(scope, succeeded)
-  const atOrigin = useBurstOrigin(origin, scope, node)
+  useLayoutEffect(() => { capture.value = null }, [capture, scope])
   const implicit = bursts.length > 0 && playhead.declaration?.parsed.activation === undefined
   const press = (event: GestureResponderEvent, edge: Edge, activate: () => void) => {
     if (!active) return activate()
@@ -288,12 +272,13 @@ export function useFeedback({ bound, playhead, inputs, parts, active, restart, s
       if (automatic) restart()
       activate()
     }
-    if (pointer && (automatic || startsOnEdge(spec, edge))) atOrigin(event, start)
-    else start()
+    if (pointer && (automatic || startsOnEdge(spec, edge))) origin.value = pointerOrigin(event, capture)
+    start()
   }
   const refreshing = inputs?.refreshing === true
   return {
     busy,
+    capture: pointer ? capture : undefined,
     press,
     layer: paint.length > 0 ? <Layers layers={paint} playhead={playhead} origin={origin} succeeded={succeeded} parts={parts} /> : null,
     refreshControl: refresh ? <RefreshControl refreshing={refreshing} onRefresh={() => {

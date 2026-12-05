@@ -1,7 +1,7 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { ComponentRef, ReactNode } from 'react'
 import { AccessibilityInfo, Image, Modal, Platform, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native'
-import type { LayoutRectangle } from 'react-native'
+import type { LayoutChangeEvent, LayoutRectangle } from 'react-native'
 import { GestureDetector, GestureHandlerRootView, usePanGesture, usePinchGesture, useSimultaneousGestures } from 'react-native-gesture-handler'
 import type { PanGestureConfig } from 'react-native-gesture-handler'
 import Animated, { useAnimatedStyle, useSharedValue } from 'react-native-reanimated'
@@ -50,6 +50,7 @@ type ReadyImage = LightboxImage & { source: MediaSource }
 type NativeView = ComponentRef<typeof View>
 type Session = { opener: NativeView; key: string; items: (ReadyImage | VideoItem)[] }
 type WindowSize = { width: number; height: number }
+type LocalOpening = { reset: () => void; start: () => void }
 type Opening = { samples: KuiController['samples']; step: number; track: LightboxTrack }
 
 export const animatesOpening = (track: LightboxTrack) => track.flight || track.opening !== 'none'
@@ -216,8 +217,27 @@ function useFlightGeometry({ intrinsic, source, size, origin, destination, viewp
   return { frames, photo }
 }
 
-function Slide({ item, opening, origin, enter, move }: Readonly<{
-  item: ReadyImage; opening: Opening; origin: MeasuredBox | null | undefined; enter: boolean; move: (delta: number) => void
+function openingReady(size: WindowSize, flight: boolean, origin: MeasuredBox | null | undefined, destination: MeasuredBox | null | undefined) {
+  if (size.width <= 0 || size.height <= 0) return false
+  return !flight || origin === null || destination === null || (origin !== undefined && destination !== undefined)
+}
+
+function useOpeningStart(animated: boolean, start?: () => void) {
+  const started = useRef(false)
+  useLayoutEffect(() => {
+    if (!animated || started.current || !start) return
+    started.current = true
+    start()
+  }, [animated, start])
+}
+
+function openingPaint(timed: boolean, ready: boolean, hasPose: boolean) {
+  const animated = timed && ready && hasPose
+  return { animated, hidden: timed && (!ready || animated) }
+}
+
+function Slide({ item, opening, origin, enter, move, start }: Readonly<{
+  item: ReadyImage; opening: Opening; origin: MeasuredBox | null | undefined; enter: boolean; move: (delta: number) => void; start?: () => void
 }>) {
   const viewport = useWindowDimensions()
   const { reducedMotion } = useDevice()
@@ -228,25 +248,31 @@ function Slide({ item, opening, origin, enter, move }: Readonly<{
   const { zoom, gesture } = useSlideGesture(move)
   const { frames, photo } = useFlightGeometry({ intrinsic, source: item.source, size, origin, destination, viewport })
   const shown = useAnimatedStyle(() => ({ transform: [{ scale: zoom.value }] }))
-  const animated = enter && !reducedMotion && size.width > 0 && size.height > 0 && Boolean(frames || opening.track.opening !== 'none')
+  const { track } = opening
+  const ready = openingReady(size, track.flight, origin, destination)
+  const timed = enter && !reducedMotion && animatesOpening(track)
+  const { animated, hidden } = openingPaint(timed, ready, Boolean(frames || track.opening !== 'none'))
+  useOpeningStart(animated, start)
+  const bounds = frames ? photo : size
+  const onLayout = ({ nativeEvent: { layout } }: LayoutChangeEvent) => {
+    setSize({ width: layout.width, height: layout.height })
+    if (enter && track.flight && ref.current) measure(ref.current, viewport, setDestination)
+  }
   return <GestureDetector gesture={gesture}>
-    <View ref={ref} collapsable={false} style={styles.stage} testID="lightbox-stage" onLayout={({ nativeEvent: { layout } }) => {
-      setSize({ width: layout.width, height: layout.height })
-      if (enter && opening.track.flight && ref.current) measure(ref.current, viewport, setDestination)
-    }}>
+    <View ref={ref} collapsable={false} style={styles.stage} testID="lightbox-stage" onLayout={onLayout}>
       <Animated.View style={[StyleSheet.absoluteFill, styles.photo, shown]}>
         <Image source={item.source} resizeMode="contain" accessibilityLabel={item.label}
-          style={[StyleSheet.absoluteFill, animated && styles.hidden]}
+          style={[StyleSheet.absoluteFill, hidden && styles.hidden]}
           onLoad={({ nativeEvent: { source } }) => setIntrinsic({ width: source.width, height: source.height })} />
-        {animated && <View pointerEvents="none" style={frames ? photo : size}>
-          <OpeningImage opening={opening} frames={frames} viewport={frames ? photo : size} item={item} />
+        {animated && <View pointerEvents="none" style={bounds}>
+          <OpeningImage opening={opening} frames={frames} viewport={bounds} item={item} />
         </View>}
       </Animated.View>
     </View>
   </GestureDetector>
 }
 
-function useGallery(gallery: Gallery, { flight, loop }: LightboxTrack, startOpening: (() => void) | undefined) {
+function useGallery(gallery: Gallery, { flight, loop }: LightboxTrack, startOpening: LocalOpening | undefined) {
   const viewport = useWindowDimensions()
   const [viewer, setViewer] = useState<{ session: Session; index: number; enter: boolean }>()
   const [origin, setOrigin] = useState<MeasuredBox | null>()
@@ -278,8 +304,8 @@ function useGallery(gallery: Gallery, { flight, loop }: LightboxTrack, startOpen
     const items = kept.map(i => candidates[i]! as ReadyImage | VideoItem)
     const session = { key: items[initial]!.key, opener, items }
     live.current = session
+    startOpening?.reset()
     setViewer({ session, index: initial, enter: true })
-    startOpening?.()
     if (flight) {
       measuring.current = session
       measure(opener, viewport, box => {
@@ -300,7 +326,7 @@ function useGallery(gallery: Gallery, { flight, loop }: LightboxTrack, startOpen
 }
 
 export function Lightbox({ opening, startOpening, gallery, children }: Readonly<{
-  opening: Opening; startOpening?: () => void; gallery: Gallery; children: ReactNode
+  opening: Opening; startOpening?: LocalOpening; gallery: Gallery; children: ReactNode
 }>) {
   const { track } = opening
   const { viewer, origin, hide, returnFocus, open, move } = useGallery(gallery, track, startOpening)
@@ -320,7 +346,7 @@ export function Lightbox({ opening, startOpening, gallery, children }: Readonly<
           <Pressable ref={closeButton} accessibilityRole="button" onPress={hide} style={styles.control}><Text>Close</Text></Pressable>
           {'clip' in item ? <View style={styles.stage} key={item.key}>
             <VideoSurface clip={item.clip} track={contentVideo} active controls manual />
-          </View> : <Slide key={item.key} item={item} origin={origin} opening={opening} enter={viewer!.enter} move={delta => move(viewer!, delta)} />}
+          </View> : <Slide key={item.key} item={item} origin={origin} opening={opening} start={startOpening?.start} enter={viewer!.enter} move={delta => move(viewer!, delta)} />}
           <View style={styles.controls}>
             <Pressable accessibilityRole="button" disabled={arrows!.previous} onPress={() => move(viewer!, -1)} style={styles.control}><Text>Previous</Text></Pressable>
             <Text accessibilityLiveRegion="polite" style={styles.counter}>{galleryCounter(viewer!.index, count).replace(' of ', ' / ')}</Text>

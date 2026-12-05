@@ -4,8 +4,8 @@ import { Image, Line } from 'react-native-svg'
 import { act, create } from 'react-test-renderer'
 import type { ReactTestRenderer } from 'react-test-renderer'
 import * as worklets from 'react-native-worklets'
-import { Kui } from '../../src/native/index'
-import type { KuiVideoClip, KuiVideoPlayer, KuiVideoStatus } from '../../src/native/index'
+import { Kui, useKui } from '../../src/native/index'
+import type { KuiController, KuiVideoClip, KuiVideoPlayer, KuiVideoStatus } from '../../src/native/index'
 import type { Measurable } from '../../src/native/visibility'
 import { answerOs } from './os'
 
@@ -113,7 +113,7 @@ const keys = ['A', 'B', 'C']
 const keyExtractor = (key: string) => key
 const renderItem = ({ item }: { item: string }) => <Text>{`slide ${item}`}</Text>
 
-it('hands off both directions in order, mutes the selected player, and releases each attachment once', () => {
+it('[preset video-hero-slideshow] hands off both directions in order, mutes the selected player, and releases each attachment once', () => {
   const events: string[] = []
   const a = fake('A', events)
   const b = fake('B', events)
@@ -170,7 +170,7 @@ it('keeps a failed deck poster, can leave it, and stops video when the viewport 
   expect(a.player.play).toHaveBeenCalledTimes(1)
 })
 
-it('paints image backgrounds with focal crop and scrim, or keeps a declared poster without an adapter', () => {
+it('[preset bg,background] paints image backgrounds with focal crop and scrim, or keeps a declared poster without an adapter', () => {
   const bg = mount(<Kui fx="bg src:/cover.png focus:top-right overlay:black overlay-opacity:25%"><Text>Title</Text></Kui>)
   expect(bg.root.findByType(Image).props).toMatchObject({ href: { uri: '/cover.png' }, preserveAspectRatio: 'xMaxYMin slice' })
   expect(bg.root.findAllByType(View).some(node => node.props.style?.[1]?.opacity === 0.25)).toBe(true)
@@ -191,7 +191,7 @@ it('paints image backgrounds with focal crop and scrim, or keeps a declared post
   ]))
 })
 
-it('honors authored hero transport, foreground focus and autoplay modes, and ignores stale readiness on replacement', () => {
+it('[preset video,video-backdrop,video-hero] honors authored hero transport, foreground focus and autoplay modes, and ignores stale readiness on replacement', () => {
   const events: string[] = []
   const a = fake('A', events)
   const b = fake('B', events, 'loading')
@@ -232,7 +232,7 @@ it('does not autoplay a video under reduced motion', () => {
   expect(deck.root.findByType(Image).props.href).toEqual({ uri: 'A.png' })
 })
 
-it('reuses the lightbox controls, skips embed links and keeps the failed poster navigable', () => {
+it('[preset video-lightbox] reuses the lightbox controls, skips embed links and keeps the failed poster navigable', () => {
   answerOs(true)
   const events: string[] = []
   const a = fake('A', events, 'error')
@@ -261,7 +261,7 @@ it('reuses the lightbox controls, skips embed links and keeps the failed poster 
   expect(warn).toHaveBeenCalledWith(expect.stringContaining('distinct video keys'))
 })
 
-it('uses the existing playhead for keyed warp layers and bounded SVG streaks', () => {
+it('[preset carousel-warp] uses the existing playhead for keyed warp layers and bounded SVG streaks', () => {
   const deck = mount(<Kui.Carousel fx="carousel-warp 1000ms linear" data={keys} {...{ keyExtractor, renderItem }} />)
   expect(deck.animated('warp-A')).toMatchObject({ opacity: 1, transform: [{ scale: 1 }] })
   expect(deck.animated('warp-B')).toBeUndefined()
@@ -285,4 +285,35 @@ it('uses the existing playhead for keyed warp layers and bounded SVG streaks', (
   expect(deck.animated('warp-A')).toBeUndefined()
   expect(deck.animated('warp-streaks')).toBeUndefined()
   expect(deck.animated('warp-B').opacity).toBe(1)
+})
+
+it('does not play a ready always-autoplay hero until its manual start', () => {
+  const a = fake('A', [])
+  let motion!: KuiController
+  function Scene() {
+    motion = useKui('video-hero on:manual autoplay:always')
+    return <Kui motion={motion} inputs={{ video: a.clip }} />
+  }
+  mount(<Scene />)
+  expect(a.player.play).not.toHaveBeenCalled()
+  act(() => motion.seek(0.5))
+  expect(a.player.play).not.toHaveBeenCalled()
+  act(() => motion.play())
+  expect(a.player.play).toHaveBeenCalledTimes(1)
+  act(() => motion.pause())
+  expect(a.player.pause).toHaveBeenCalledTimes(1)
+  act(() => motion.play())
+  expect(a.player.play).toHaveBeenCalledTimes(2)
+  act(() => motion.cancel())
+  expect(a.player.pause).toHaveBeenCalledTimes(2)
+})
+
+it('does not play an always-autoplay hero below the fold before its entry edge', () => {
+  top = 740
+  const a = fake('A', [])
+  const deck = mount(<Kui fx="video-hero on:enter autoplay:always" inputs={{ video: a.clip }} />)
+  measure(740)
+  expect(a.player.play).not.toHaveBeenCalled()
+  deck.layout(20)
+  expect(a.player.play).toHaveBeenCalledTimes(1)
 })

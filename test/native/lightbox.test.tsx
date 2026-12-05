@@ -1,5 +1,5 @@
 import type { ReactElement } from 'react'
-import { AccessibilityInfo, Image, Modal, Platform, Text, View } from 'react-native'
+import { AccessibilityInfo, Image, Modal, Platform, StyleSheet, Text, View } from 'react-native'
 import { createGestureController, getByGestureTestId } from 'react-native-gesture-handler/jest-utils'
 import type { PanGesture, PinchGesture } from 'react-native-gesture-handler'
 import { act, create } from 'react-test-renderer'
@@ -174,7 +174,7 @@ it('returns iOS focus when native dismissal finishes, without reopening during d
   expect(g.copy()).toContain('1 / 2')
 })
 
-it('animates the measured crop from thumbnail to viewer with a continuous center-cover image', () => {
+it('[preset lightbox] animates the measured crop from thumbnail to viewer with a continuous center-cover image', () => {
   const pending: Measure[] = []
   jest.spyOn(prototype, 'measureInWindow').mockImplementation(read => { pending.push(read) })
   const g = gallery('lightbox flight:true 200ms linear')
@@ -196,7 +196,7 @@ it('animates the measured crop from thumbnail to viewer with a continuous center
   expect(g.copy()).toContain('2 / 2')
 })
 
-it('paints the declared lightbox-open pop and wipe on the modal', () => {
+it('[preset lightbox-open] paints the declared lightbox-open pop and wipe on the modal', () => {
   const g = gallery('lightbox-open 200ms linear scale:0.8')
   g.press('Open Sun')
   g.layout(0, 0)
@@ -283,4 +283,45 @@ it('opens discretely while paused and follows the controller’s authored delay 
   act(() => motion.seek(7 / 12))
   expect(g.animated('lightbox-opening-clip').opacity).toBe(0.5)
   expect(g.animated('lightbox-opening-image').transform).toEqual([{ scale: 0.9 }])
+})
+
+it('keeps a cached destination hidden during delayed layout and starts the flight from the thumbnail', () => {
+  const pending: Measure[] = []
+  jest.spyOn(prototype, 'measureInWindow').mockImplementation(read => { pending.push(read) })
+  const g = gallery('lightbox flight:true 200ms linear')
+  g.press('Open Sun')
+  act(() => pending[0]!(20, 250, 84, 64))
+  tick(300)
+  const photo = () => g.root.findAllByType(Image).find(node => node.props.accessibilityLabel === 'Sun')!
+  expect(StyleSheet.flatten(photo().props.style).opacity).toBe(0)
+  expect(g.animated('lightbox-opening-clip')).toBeUndefined()
+  g.layout()
+  tick(300)
+  expect(StyleSheet.flatten(photo().props.style).opacity).toBe(0)
+  act(() => pending[1]!(40, 100, 200, 100))
+  expect(g.animated('lightbox-opening-clip')).toEqual({ left: -20, top: 150, width: 84, height: 64 })
+  tick(100)
+  expect(g.animated('lightbox-opening-clip')).toEqual({ left: -10, top: 75, width: 142, height: 82 })
+})
+
+it('paints the measured flight at the paused controller seek without starting a local clock', () => {
+  const pending: Measure[] = []
+  jest.spyOn(prototype, 'measureInWindow').mockImplementation(read => { pending.push(read) })
+  let motion!: KuiController
+  function Scene() {
+    motion = useKui('lightbox flight:true 200ms linear on:manual')
+    return <Kui motion={motion} inputs={{ showcase: { lightbox: { images } } }} />
+  }
+  const g = mount(<Kui.Provider><Scene /></Kui.Provider>)
+  act(() => motion.pause())
+  g.press('Open Sun')
+  act(() => { pending[0]!(20, 250, 84, 64); motion.seek(0.5) })
+  const photo = g.root.findAllByType(Image).find(node => node.props.accessibilityLabel === 'Sun')!
+  expect(StyleSheet.flatten(photo.props.style).opacity).toBe(0)
+  g.layout()
+  act(() => pending[1]!(40, 100, 200, 100))
+  tick(300)
+  expect(g.animated('lightbox-opening-clip')).toEqual({ left: -10, top: 75, width: 142, height: 82 })
+  act(() => motion.seek(0))
+  expect(g.animated('lightbox-opening-clip')).toEqual({ left: -20, top: 150, width: 84, height: 64 })
 })

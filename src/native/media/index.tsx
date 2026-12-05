@@ -216,10 +216,10 @@ export function mediaInView(bound: CompiledDeclaration | undefined) {
 }
 
 export function mediaContent(children: ReactNode, { bound, inputs, samples, elapsed }: MediaSurface, parts: KuiParts | undefined,
-  { clip, active, onscreen }: { clip?: KuiVideoClip; active: boolean; onscreen: boolean },
+  { clip, active, onscreen, playhead, waits }: { clip?: KuiVideoClip; active: boolean; onscreen: boolean; playhead: KuiController; waits: boolean },
 ) {
   const video = bound?.steps.find(({ style }) => style.video)?.style.video
-  if (video) children = videoContent(children, video, clip, { active, onscreen })
+  if (video) children = videoContent(children, video, clip, { active, onscreen, playhead, waits })
   if (inputs && bound?.steps.some(({ style }) => style.framing)) {
     return { children: <FramedSurface {...{ children, bound, samples, elapsed }} media={inputs} /> }
   }

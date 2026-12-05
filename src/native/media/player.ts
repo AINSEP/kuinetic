@@ -6,32 +6,52 @@ export interface KuiPlayer {
   seek(seconds: number): void | Promise<void>
 }
 
-/** Keep one seek in flight per binding and retain only the newest requested time. */
-export function bindPlayer(player: KuiPlayer, duration: number) {
-  let requested = NaN
-  let sent = NaN
-  let waiting = false
-  let disposed = false
-  async function drain() {
-    if (disposed || waiting || !shouldSeek(duration, requested, sent)) return
-    waiting = true
-    sent = requested
+type SeekQueue = { waiting: boolean; next?: { owner: object; send: () => void | Promise<void> } }
+const seeks = new WeakMap<KuiPlayer, SeekQueue>()
+
+async function drain(queue: SeekQueue) {
+  if (queue.waiting) return
+  queue.waiting = true
+  while (queue.next) {
+    const { send } = queue.next
+    queue.next = undefined
     try {
-      await player.seek(sent)
+      const pending = send()
+      if (pending) await pending
     } catch {
       // A player can reject while loading or closing. A later scroll can request another time.
-    } finally {
-      waiting = false
-      void drain()
     }
   }
+  queue.waiting = false
+}
+
+/** Keep one seek in flight per player, even when React replaces its scroll binding. */
+export function bindPlayer(player: KuiPlayer, duration: number) {
+  let queue = seeks.get(player)
+  if (!queue) {
+    queue = { waiting: false }
+    seeks.set(player, queue)
+  }
+  const shared = queue
+  const owner = {}
+  let disposed = false
+  let sent = NaN
   return {
     update(progress: number, nextDuration = duration) {
+      if (disposed) return
       duration = nextDuration
-      requested = mediaTimeAt(duration, progress)
-      void drain()
+      const requested = mediaTimeAt(duration, progress)
+      shared.next = { owner, send: () => {
+        if (!shouldSeek(nextDuration, requested, sent)) return
+        sent = requested
+        return player.seek(sent)
+      } }
+      void drain(shared)
     },
-    dispose() { disposed = true },
+    dispose() {
+      disposed = true
+      if (shared.next?.owner === owner) shared.next = undefined
+    },
   }
 }
 

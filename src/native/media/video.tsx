@@ -1,4 +1,4 @@
-import { useContext, useEffect, useLayoutEffect, useState } from 'react'
+import { useContext, useEffect, useLayoutEffect, useState, useSyncExternalStore } from 'react'
 import type { ReactNode } from 'react'
 import { Button, StyleSheet, View } from 'react-native'
 import type { ImageSourcePropType } from 'react-native'
@@ -8,6 +8,8 @@ import { BACKGROUND_MEDIA_DESCRIPTOR, VIDEO_DESCRIPTOR } from '../../shared/medi
 import type { ResolvedEffect } from '../compile/resolve.js'
 import { KuiContext, KuiPlaybackScope } from '../context.js'
 import { deviceAllowsMotion, useDevice } from '../device.js'
+import { playbackIntent } from '../playhead/index.js'
+import type { KuiController } from '../playhead/index.js'
 import type { Attachment } from '../renderers.js'
 import type { KuiVideoPlayer, KuiVideoStatus } from './player.js'
 
@@ -132,15 +134,23 @@ export function VideoSurface({ clip, track, active, controls, manual, children }
   </>
 }
 
+function AuthoredVideo({ clip, track, children, active, playhead, waits }: Readonly<{
+  clip: KuiVideoClip; track: VideoTrack; children: ReactNode; active: boolean; playhead: KuiController; waits: boolean
+}>) {
+  const intent = playbackIntent(playhead)
+  const started = useSyncExternalStore(intent.subscribe, intent.getSnapshot) !== 0
+  return <VideoSurface {...{ clip, track, children }} active={active && (!waits || started)} controls={track.kind === 'direct'} />
+}
+
 export function videoContent(children: ReactNode, track: VideoTrack, clip: KuiVideoClip | undefined,
-  { active, onscreen }: { active: boolean; onscreen: boolean },
+  { active, onscreen, playhead, waits }: { active: boolean; onscreen: boolean; playhead: KuiController; waits: boolean },
 ) {
   if (!clip) {
     const still = isVideoSource(track.src) ? track.poster : track.src
     return <>{Boolean(still) && <VideoPoster source={{ uri: still }} frame={track} />}<Scrim track={track} />{children}</>
   }
   const playing = active && (track.autoplay === 'always' || (track.autoplay === 'in-view' && onscreen))
-  return <VideoSurface {...{ clip, track, children }} active={playing} controls={track.kind === 'direct'} />
+  return <AuthoredVideo {...{ clip, track, children, playhead, waits }} active={playing} />
 }
 
 const hidden = { opacity: 0 }

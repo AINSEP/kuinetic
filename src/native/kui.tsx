@@ -16,7 +16,7 @@ import { cadencePeriod, useCadence } from './cadence.js'
 import { observedActivation, startsOnMount, useDirector } from './activation.js'
 import type { Director, Edge } from './activation.js'
 import { prepareDeclaration } from './compile/index.js'
-import { KuiCompiledContext, KuiContext, KuiDeclarationContext, KuiPlayheadContext, useWarnings } from './context.js'
+import { KuiCompiledContext, KuiContext, KuiDeclarationContext, KuiPlayheadContext, KuiStageReplay, useWarnings } from './context.js'
 import type { KuiDeclaration } from './context.js'
 import { useDevice } from './device.js'
 import { consoleReporter, diagnose } from './diagnostics.js'
@@ -42,7 +42,7 @@ import { navigationAccessibility, useScrollNavigation } from './navigation.js'
 import type { KuiPlayer } from './media/player.js'
 import { useSvgIcon } from './svg/morph.js'
 import { usePathTravel } from './path/travel.js'
-import { useForwardEndpoint, usePlayhead, usePlayheadBinding } from './playhead/index.js'
+import { useForwardEndpoint, useCrossScopeMotion, usePlayhead, usePlayheadBinding } from './playhead/index.js'
 import type { Attachment, HostKind, KuiParts } from './renderers.js'
 import { SceneScope, SceneSurface } from './scene.js'
 import { sceneBindings } from './scene-track.js'
@@ -255,7 +255,7 @@ function useLayoutRefs<Ref>(ref: ForwardedRef<Ref>, subject: NonNullable<ScrollT
     inline(value as ViewRef | null)
     return paint.attach(value)
   } : paint.attach, [inline, paint.attach])
-  return { box, attach, paint: paint.node as RefObject<ViewRef | null>, node: (boxed ? box.node : paint.node) as RefObject<Measurable | null> }
+  return { box, attach, node: (boxed ? box.node : paint.node) as RefObject<Measurable | null> }
 }
 
 function hostLayers(style: StyleLike, inline: boolean | null, pinned: boolean) {
@@ -284,16 +284,16 @@ function useHostLayout<Ref>(
   const observed = [observation.spec, observation.onVisibility, observation.onBounds].some(Boolean)
   // Keep the outer box laid out even before observation, so Fabric never reparents the paint view.
   const layers = hostLayers(style, inline, pinned)
-  const { box, attach, node, paint } = useLayoutRefs(ref, scroll?.subject, Boolean(layers))
+  const { box, attach, node } = useLayoutRefs(ref, scroll?.subject, Boolean(layers))
   const dirty = useVisibility(node, observation)
   const notify = scrollLayout(scroll, onLayout)
   const notifyLayout = observed ? tap(dirty, notify) : notify
   const needsNativeBox = [observed, scroll].some(Boolean)
-  if (!layers) return { inline, ref: attach, style, paint, props: { onLayout: notifyLayout, ...(needsNativeBox && { collapsable: false }) } }
+  if (!layers) return { inline, ref: attach, style, props: { onLayout: notifyLayout, ...(needsNativeBox && { collapsable: false }) } }
   return {
     zIndex: layers.outer.zIndex,
     box: { ref: box.attach, style: kind === 'scroll' ? [SCROLL_LAYOUT, layers.outer] : layers.outer, onLayout: notifyLayout },
-    inline, ref: attach, paint, style: layers.inner, props: { onLayout: undefined },
+    inline, ref: attach, style: layers.inner, props: { onLayout: undefined },
   }
 }
 
@@ -412,10 +412,16 @@ function useHostPlayback(
   const immediate = hostStartsOnMount(kind, bound, spec)
   const local = motion ? {} : { declaration, bound }
   const own = usePlayhead(local.declaration, mountedPresent && immediate && delay !== null, delay ?? 0, { bound: local.bound, visible })
-  usePlayheadBinding(motion, bound, visible)
   const playhead = motion ?? own
   const director = useDirector(declaration, spec, playhead, { toggle, hoverPair: mask !== 0 })
-  const startOpening = defaultShowcaseOpening(local.declaration, director.restart)
+  const replay = useContext(KuiStageReplay)
+  const lastReplay = useRef(replay)
+  useLayoutEffect(() => {
+    const requested = replay !== lastReplay.current
+    lastReplay.current = replay
+    if (requested && !motion && present && immediate && delay !== null) director.restart()
+  }, [replay, motion, present, immediate, delay, director])
+  const startOpening = defaultShowcaseOpening(local.declaration, director.restart, playhead.cancel)
   return { flip, spec, threshold, mask, mixed, immediate, playhead, director, startOpening }
 }
 
@@ -428,19 +434,19 @@ function withPinSpace(content: ReactElement, kind: HostKind, scroll: ReturnType<
 
 function useHostPaint(
   bound: ReturnType<typeof useBoundDeclaration>, playhead: KuiController, children: ReactNode,
-  { scroll, parts, inputs, active, enabled, iconOn, style, restart, onscreen, spec, node }: {
+  { scroll, parts, inputs, active, enabled, iconOn, style, restart, onscreen, spec }: {
     scroll: ReturnType<typeof useScrollBinding>; parts?: KuiParts; inputs?: KuiInputs
-    active: boolean; enabled: boolean; onscreen: boolean; iconOn: boolean; style: StyleLike; restart: Director['restart']; spec: ReturnType<typeof observedActivation>; node: RefObject<ViewRef | null>
+    active: boolean; enabled: boolean; onscreen: boolean; iconOn: boolean; style: StyleLike; restart: Director['restart']; spec: ReturnType<typeof observedActivation>
   },
 ) {
   const paint = withScrub(scrollPaint(bound, scroll, playhead, children), scroll.scrub, { inputs, parts, active })
   const { children: artwork } = svgContent(paint.children, bound, { parts, playhead, iconOn, meter: inputs?.meter })
   const page = pageContent(artwork, bound, playhead, { parts, onSwap: inputs?.onSwap })
   const media = mediaSurface(bound, inputs, paint.samples, playhead.elapsed)
-  const { children: mediaArtwork } = mediaContent(page, media, parts, { clip: inputs?.video, active, onscreen })
+  const { children: mediaArtwork } = mediaContent(page, media, parts, { clip: inputs?.video, active, onscreen, playhead, waits: !startsOnMount(spec) })
   const ambient = ambientContent(mediaArtwork, bound, playhead, { parts, inputs, style: style as StyleProp<ViewStyle> })
   const simulation = useHostSimulation(bound, playhead, enabled)
-  const feedback = useFeedback({ bound, playhead, inputs: inputs?.feedback, parts, active: enabled, restart, spec, node })
+  const feedback = useFeedback({ bound, playhead, inputs: inputs?.feedback, parts, active: enabled, restart, spec })
   return { paint, media, simulation, feedback, ...simulationContent(ambient.children, simulation) }
 }
 
@@ -453,7 +459,9 @@ function HostScope({ declaration, bound, playhead, audio, active, children }: Re
       <KuiCompiledContext.Provider value={bound}>
         <KuiPlayheadContext.Provider value={playhead}>
           <KuiDelayContext.Provider value={undefined}>
-            <AudioScope {...audio} playhead={playhead} active={active}>{children}</AudioScope>
+            <KuiStageReplay.Provider value={0}>
+              <AudioScope {...audio} playhead={playhead} active={active}>{children}</AudioScope>
+            </KuiStageReplay.Provider>
           </KuiDelayContext.Provider>
         </KuiPlayheadContext.Provider>
       </KuiCompiledContext.Provider>
@@ -508,16 +516,26 @@ function withSceneContent(children: ReturnType<typeof interactionContent>['child
   </SceneScope> }
 }
 
-function useHostAttachment(declaration: KuiDeclaration | undefined, props: ViewProps, style: StyleLike, {
-  kind, name, parts, inputs,
-}: { kind: HostKind; name: string; parts?: KuiParts; inputs?: KuiInputs }) {
+function useHostAttachment(
+  { fx, dataKui, requestedMotion, fallback }: { fx?: Fx; dataKui?: Fx; requestedMotion?: KuiController; fallback?: Fx },
+  props: ViewProps, style: StyleLike, { kind, name, parts, inputs }: { kind: HostKind; name: string; parts?: KuiParts; inputs?: KuiInputs },
+) {
+  const requested = useDeclaration(fx, dataKui, requestedMotion, fallback)
+  const rejected = useCrossScopeMotion(requestedMotion)
+  const declaration = rejected ? undefined : requested
+  const motion = rejected ? undefined : requestedMotion
   const contentText = props.children
   const text = useTextBinding(kind, contentText)
   const inline = useInlineText(kind)
-  const bound = useBoundDeclaration(declaration, { kind, parts, ...attachmentInputs(inputs), inline, scrollAxis: scrollHostAxis(name, props) }, style, text)
+  const attachment = useBoundDeclaration(requested, { kind, parts, ...attachmentInputs(inputs), inline, scrollAxis: scrollHostAxis(name, props) }, style, text)
+  const bound = rejected ? undefined : attachment
   const icon = useSvgIcon(bound, declaration, props)
   const audio = useHostAudio(bound, inputs)
-  return { contentText, text, inline, bound, icon, audio }
+  return { declaration, rejected, motion, contentText, text, inline, attachment, bound, icon, audio }
+}
+
+function feedbackCapture(kind: HostKind, feedback: ReturnType<typeof useFeedback>) {
+  return kind === 'pressable' ? feedback.capture : undefined
 }
 
 function autoplayTokens(motion: KuiController | undefined, enabled: boolean, immediate: boolean) {
@@ -527,13 +545,14 @@ function autoplayTokens(motion: KuiController | undefined, enabled: boolean, imm
 function host<Ref, Props extends KuiDeclarationProps>(name: string, kind: HostKind, render: HostRender<Ref, Props>) {
   const gestureHost = kind === 'view' || kind === 'pressable'
   const fallback = kind === 'carousel' ? 'carousel' : undefined
-  const Component = forwardRef<Ref, Props>(({ fx, 'data-kui': dataKui, motion, parts, inputs, present = true, onExited, ...rest }, ref) => {
-    const declaration = useDeclaration(fx, dataKui, motion, fallback)
+  const Component = forwardRef<Ref, Props>(({ fx, 'data-kui': dataKui, motion: requestedMotion, parts, inputs, present = true, onExited, ...rest }, ref) => {
     const { style: authoredStyle, onLayout, disabled } = rest as {
       style?: StyleLike; onLayout?: ViewProps['onLayout']; disabled?: boolean | null
     }
-    const { contentText, text, inline, bound, icon, audio } = useHostAttachment(declaration, rest as ViewProps, authoredStyle, { kind, name, parts, inputs })
+    const { declaration, rejected, motion, contentText, text, inline, attachment, bound, icon, audio } =
+      useHostAttachment({ fx, dataKui, requestedMotion, fallback }, rest as ViewProps, authoredStyle, { kind, name, parts, inputs })
     const { period, onscreen, onVisibility, visible, finite, cycle, onCycle } = useHostVisibility(declaration, bound, present)
+    usePlayheadBinding(requestedMotion, attachment, visible)
     const cascade = useLayoutCascade(declaration, contentText, { parts, inputs })
     const { flip, spec, threshold, mask, mixed, immediate, playhead, director, startOpening } =
       useHostPlayback(declaration, bound, { kind, present, motion, iconClick: icon.click, visible }, cascade.delay)
@@ -555,10 +574,10 @@ function host<Ref, Props extends KuiDeclarationProps>(name: string, kind: HostKi
     const { children } = cascade.render(bound, playhead, motion !== undefined, immediate)
     const spatial = spatialChildren(bound, flip, { parts, playhead, director, active, children: text.text ?? children })
     const { paint, media, simulation, feedback, children: effects } = useHostPaint(bound, playhead, spatial.children, {
-      scroll, parts, inputs, active, enabled, onscreen, iconOn: icon.on, style: layout.style, restart: director.restart, spec, node: layout.paint,
+      scroll, parts, inputs, active, enabled, onscreen, iconOn: icon.on, style: layout.style, restart: director.restart, spec,
     })
     const form = useFormRuntime(bound, playhead, { inputs, parts, motion, autoplay: immediate, active, press: rest as PressableProps })
-    const style = useHostStyle(bound, layout.style, { ...playhead, samples: paint.samples }, { paths: travel.paths, pan, invalid: form.invalid, validation: form.validation, pin: paint.pin, navigation, interaction, touch: useTouchPaint(touch, input) })
+    const style = useHostStyle(bound, layout.style, { ...playhead, samples: paint.samples }, { paths: travel.paths, pan, invalid: form.invalid, validation: form.validation, pin: paint.pin, navigation, interaction, rest: rejected, touch: useTouchPaint(touch, input) })
     const widgets = showcaseContent(effects, bound, { parts, playhead, active, testID: (rest as ViewProps).testID, inputs: inputs?.showcase, startOpening })
     const { children: fields } = formChildren(touchContent(widgets.children, touch).children, form.fields, gestureHost)
     const layers = revealLayers(bound, { parts, playhead, anchor: reveal.anchor })
@@ -571,7 +590,7 @@ function host<Ref, Props extends KuiDeclarationProps>(name: string, kind: HostKi
       ...feedbackProps(feedback, playback, (hostProps as ViewProps).accessibilityState) } as Omit<Props, keyof KuiDeclarationProps>
     const node = render(props, layout.ref, icon.wrapEdge(edge, { active, disabled, spec }), { inputs, parts, active, onLines: text.onLines, cycle, visible, autoTokens: autoplayTokens(motion, enabled, immediate), samples: paint.samples, feedback })
     const content = useHostContent(gestureHost, node, layout, {
-      gestures: { ...gestures, active: simulation.active, inputs, simulationTouch: simulation.input, touch: touch.listener, testID: (rest as ViewProps).testID }, media, overlay: revealOverlay(layers.overlay, touch), layer: scene.layer,
+      gestures: { ...gestures, active: simulation.active, inputs, simulationTouch: simulation.input, touch: touch.listener, burst: feedbackCapture(kind, feedback), testID: (rest as ViewProps).testID }, media, overlay: revealOverlay(layers.overlay, touch), layer: scene.layer,
     })
     return (
       <HostScope declaration={declaration} bound={bound} playhead={playhead} audio={audio} active={active}>

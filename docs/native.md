@@ -69,7 +69,9 @@ typed `inputs` for app state, sources and callbacks. Put a `cascade:65ms` declar
 `Kui` to stagger its keyed Kui children. Use `present` and `onExited` for controlled presence.
 
 `useKui(fx)` starts idle and controls the whole declaration on the host that takes
-`motion={controller}`. That declaration wins over any declaration props on the same host.
+`motion={controller}`. That declaration wins over any declaration props on the same host. Share a controller only
+among hosts in the same playback scope. Attachments across different `pause-scope` or
+`slow-mo` scopes stay unanimated and report a development diagnostic.
 Use `play()`, `pause()`, `restart()`, `cancel()`, `reverse()` and `rate(multiplier)`.
 `seek(0…1)` works for a finite run and is a diagnostic no-op on an unbounded run.
 `onComplete(listener)` returns an unsubscribe.
@@ -81,7 +83,7 @@ records distinguish **58 full**, **270 adapted** and **18 unsupported** effects.
 implemented software contract on the named surface, not device certification. Adapted effects
 use the listed native surface or app inputs in place of browser behavior. Unsupported effects
 report a reason in development and do not stop unrelated valid steps. The example's **Preset
-catalog** filters the same manifest and links supported effects to the relevant family.
+catalog** filters the same manifest and opens the selected declaration in its family.
 
 | Surface | What the native implementation expects or changes |
 | --- | --- |

@@ -1,7 +1,7 @@
 import { useContext, useLayoutEffect, useMemo, useRef } from 'react'
 import type { ReactElement } from 'react'
-import { GestureDetector, useCompetingGestures, useLongPressGesture, usePanGesture, useSimultaneousGestures } from 'react-native-gesture-handler'
-import type { PanGestureConfig } from 'react-native-gesture-handler'
+import { GestureDetector, GestureStateManager, useCompetingGestures, useLongPressGesture, useManualGesture, usePanGesture, useSimultaneousGestures } from 'react-native-gesture-handler'
+import type { GestureTouchEvent, PanGestureConfig } from 'react-native-gesture-handler'
 import { useSharedValue } from 'react-native-reanimated'
 import type { SharedValue } from 'react-native-reanimated'
 import { scheduleOnRN, scheduleOnUI } from 'react-native-worklets'
@@ -42,6 +42,7 @@ interface GestureProps {
   simulationTouch?: SharedValue<SimulationTouch>
   testID?: string
   touch?: Parameters<typeof useTouchGesture>[0]
+  burst?: SharedValue<{ x: number; y: number } | null>
   children: ReactElement
 }
 
@@ -165,6 +166,38 @@ function useGestureHold(hold: number | undefined, testID: string | undefined, en
   })
 }
 
+/** Observe local coordinates in the same native view that paints the burst, without winning the press. */
+function useBurstTouch(capture: GestureProps['burst'], testID: string | undefined) {
+  const sample = ({ changedTouches }: GestureTouchEvent) => {
+    'worklet'
+    const touch = changedTouches[0]
+    if (touch) capture!.value = { x: touch.x, y: touch.y }
+  }
+  return useManualGesture({
+    enabled: capture !== undefined, testID: capture ? testID : undefined,
+    onTouchesDown: sample,
+    onTouchesMove: sample,
+    onTouchesUp: event => {
+      'worklet'
+      sample(event)
+      GestureStateManager.fail(event.handlerTag)
+    },
+    onTouchesCancel: ({ handlerTag }) => {
+      'worklet'
+      capture!.value = null
+      GestureStateManager.fail(handlerTag)
+    },
+  })
+}
+
+function useHostObservers(actions: ReturnType<typeof useCompetingGestures>, props: GestureProps) {
+  const { testID, touch: tracking, burst: capture } = props
+  const touch = useTouchGesture(tracking, testID && `${testID}-touch`)
+  const burst = useBurstTouch(capture, testID && `${testID}-burst`)
+  const simultaneous = useSimultaneousGestures(actions, touch, burst)
+  return tracking || capture ? simultaneous : actions
+}
+
 export function HostGestures(props: Readonly<GestureProps>) {
   const { options, swipe, hold, active, testID, children } = props
   const { focused } = useContext(KuiContext)
@@ -177,8 +210,6 @@ export function HostGestures(props: Readonly<GestureProps>) {
   const holdID = hasPan && testID ? `${testID}-hold` : testID
   const press = useGestureHold(hold, hold === undefined ? undefined : holdID, enabled, emitHold)
   const actions = useCompetingGestures(pan, press)
-  const touch = useTouchGesture(props.touch, testID && `${testID}-touch`)
-  const simultaneous = useSimultaneousGestures(actions, touch)
-  const gesture = props.touch ? simultaneous : actions
+  const gesture = useHostObservers(actions, props)
   return <GestureDetector gesture={gesture}>{children}</GestureDetector>
 }

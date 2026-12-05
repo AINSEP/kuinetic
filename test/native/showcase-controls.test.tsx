@@ -1,6 +1,6 @@
-import { useContext, useEffect } from 'react'
-import type { ReactElement } from 'react'
-import { AccessibilityInfo, AppState, Text, View } from 'react-native'
+import { useContext, useEffect, useRef } from 'react'
+import type { ComponentRef, ReactElement } from 'react'
+import { AccessibilityInfo, AppState, StyleSheet, Text, TextInput, View } from 'react-native'
 import Animated from 'react-native-reanimated'
 import { act, create } from 'react-test-renderer'
 import type { ReactTestRenderer } from 'react-test-renderer'
@@ -69,7 +69,7 @@ const step = (ms: number) => act(() => mockFrames.forEach(({ active, run }) => {
 }))
 const elapsed = (controller: KuiController) => controller.elapsed.value
 
-it('does not lift an outer, app, or user hold when an inner hold is lifted', () => {
+it('[preset pause-scope] does not lift an outer, app, or user hold when an inner hold is lifted', () => {
   const app = jest.spyOn(AppState, 'addEventListener')
   let motion!: KuiController
   function Scene() {
@@ -106,7 +106,7 @@ it('does not lift an outer, app, or user hold when an inner hold is lifted', () 
   expect(elapsed(motion)).toBe(200)
 })
 
-it('slows a 1.25× playhead, restores its rate without losing direction, and preserves an absolute override', () => {
+it('[preset slow-mo] slows a 1.25× playhead, restores its rate without losing direction, and preserves an absolute override', () => {
   let motion!: KuiController
   function Scene() {
     motion = useKui('fade-in 2s linear')
@@ -185,7 +185,7 @@ const layout = (y: number, height: number) => ({ nativeEvent: { layout: { x: 0, 
 const section = (tree: ReactTestRenderer, testID: string) =>
   tree.root.findAllByType(View).find(node => node.props.onLayout && node.props.children?.props?.testID === testID)!
 
-it('hands off story video at the measured line, pins within the story, and holds it when hidden or reduced', () => {
+it('[preset scroll-story] hands off story video at the measured line, pins within the story, and holds it when hidden or reduced', () => {
   const events: string[] = []
   const parts = {
     'chapter:A': <View testID="section-a" />, 'chapter:B': <View testID="section-b" />, 'chapter:C': <Text>Still only</Text>,
@@ -259,7 +259,7 @@ it('does not replay a plain or unchanged attribute stage, but replays a stage wi
   expect(record.mock.calls).toEqual([['plain'], ['attribute']])
   press(tree, 1)
   press(tree, 1)
-  expect(record.mock.calls.slice(2)).toEqual([['motion'], ['motion']])
+  expect(record.mock.calls.slice(2)).toEqual([['motion']])
   expect(buttons(tree).slice(0, 3).map(node => node.props.accessibilityState.selected)).toEqual([false, true, false])
   press(tree, 2)
   press(tree, 3)
@@ -311,4 +311,61 @@ it('warns for missing keyed parts, unsupported web-only controls and non-vertica
     '"pause-scope": native scopes render their own control; pause: selectors are unavailable',
     '"scroll-story": sticky media require a vertical Kui.ScrollView ancestor',
   ]))
+})
+
+it.each([
+  ['pause-scope paused:true', true], ['pause-scope paused:true', false],
+  ['slow-mo rate:0.25 controls:none', true], ['slow-mo rate:0.25 controls:none', false],
+])('rejects both cross-scope attachments for %s (inside first: %s), then recovers the remaining host', (scope, insideFirst) => {
+  let motion!: KuiController
+  function Scene({ shared = true }: Readonly<{ shared?: boolean }>) {
+    motion = useKui('fade-in 2s linear')
+    const inside = shared && <Kui key="scope" fx={scope}><Kui testID="inside" motion={motion} style={insideFirst ? { opacity: 0.75 } : undefined} /></Kui>
+    const outside = <Kui key="outside" testID="outside" motion={motion} style={{ opacity: 0.85 }} />
+    return <>{insideFirst ? [inside, outside] : [outside, inside]}</>
+  }
+  const tree = mount(<Scene />)
+  const opacity = (id: string) => {
+    const node = tree.root.findAllByType(View).find(({ props }) => props.testID === id)!
+    return node.props.jestAnimatedStyle?.value.opacity ?? StyleSheet.flatten(node.props.style)?.opacity
+  }
+  act(() => motion.play())
+  step(500)
+  expect([opacity('inside'), opacity('outside')]).toEqual([insideFirst ? 0.75 : 1, 0.85])
+  expect(warn).toHaveBeenCalledWith(expect.stringMatching(/different playback scopes/))
+  act(() => tree.update(<Kui.Provider reporter={reporter}><Scene shared={false} /></Kui.Provider>))
+  act(() => motion.restart())
+  step(500)
+  expect(opacity('outside')).toBe(0.2125)
+})
+
+it.each([true, false])('[preset switcher] replays only stage motion while preserving an uncontrolled input (attached: %s)', (attached) => {
+  let stageClock: KuiController | undefined
+  function Scene() {
+    const motion = useKui('fade-in 2s linear')
+    const ref = useRef<ComponentRef<typeof TextInput>>(null)
+    const edit = (value: string) => ref.current?.setNativeProps({ text: value })
+    return <Kui fx="switcher" parts={{ 'choice:A': <Text>A</Text>, 'stage:A':
+      <Kui {...(attached ? { motion } : { fx: 'fade-in 2s linear' })}>
+        <ReadClock />
+        <TextInput ref={ref} defaultValue="initial" onChangeText={edit} />
+      </Kui> }} />
+  }
+  function ReadClock() {
+    stageClock = useContext(KuiPlayheadContext)
+    return null
+  }
+  const tree = mount(<Scene />)
+  const field = () => tree.root.findByType(TextInput)
+  const instance = field().instance as ComponentRef<typeof TextInput>
+  const nativeText = jest.spyOn(instance, 'setNativeProps')
+  if (attached) act(() => stageClock!.play())
+  act(() => field().props.onChangeText('typed text'))
+  step(500)
+  expect(elapsed(stageClock!)).toBe(500)
+  press(tree, 0)
+  expect(field().instance === instance).toBe(true)
+  expect(nativeText.mock.calls.filter(([props]) => 'text' in props).at(-1)).toEqual([{ text: 'typed text' }])
+  expect(elapsed(stageClock!)).toBe(0)
+  expect(stageClock!.state.value).toBe('running')
 })

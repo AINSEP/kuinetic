@@ -96,6 +96,7 @@ at its top and the owner amendments at its bottom win over the plan body.
 | Review 2 | Review 2 fixes (family E) | (pending) | GitHub CI pending |
 | B48 | Native catalog support, observable case index, generated declaration types and Catalog example | (pending) | GitHub CI and device verification pending |
 | B49 | Native guide, catalog-to-family preset picker, packed route and web isolation gates | (pending) | Reviewed SHA and GitHub CI pending |
+| Final review fixes | Repair scrub, scope, media and replay behavior, enforce preset coverage and expose device fixtures | (pending) | Software checks in Cloud, device verification pending |
 
 ## Next
 
@@ -124,6 +125,31 @@ at its top and the owner amendments at its bottom win over the plan body.
   4.8.0, which needs Worklets 0.14 (ERESOLVE). Confirm the RNGH pin against a real build.
 
 ## Device verification pending
+
+- Final review, lightbox: On iOS and Android Fabric, use a cached 200×100 source,
+  an 84×64 opener and `lightbox flight:true 200ms linear`. Delay delivery of the modal
+  stage layout or window measurement by 300ms. Record the opening in slow motion. No
+  destination image may flash during the wait. The first painted box must be the thumbnail
+  and the next 200ms must carry it to the viewer. Repeat with a paused controller, seek to
+  50% before releasing the delayed layout, and confirm the first painted frame is the
+  midpoint, then seek back to the thumbnail.
+- Final review, bursts: On both Fabric platforms, put a 100×80 ripple Pressable in a
+  2×-scaled ancestor. Offset a hit-testable label 40 points right. Tap 12 points into
+  the label and 24 points down from the host top. The circle must start at host-local
+  (52, 24), which is the touch itself. Repeat unscaled and with focus/accessibility
+  activation (the latter must use the host center). Confirm release still delivers
+  the app's ordinary press and the observer does not capture a parent scroll.
+- Final review, marquee: In the installed Expo example, choose `marquee` from Catalog.
+  On both platforms wait for “Native line includes the suffix,” then press “Seek marquee
+  to 50%.” Capture the 80-point clip. Assert the painted clip shows `SUFFIX!!` in full
+  and no ellipsis. The example supplies no rail width, and the measurement must come
+  from the native text line. A truncated 80-point rail must fail this check.
+- Final review, switcher: Put an uncontrolled TextInput in a local animated stage
+  and then in a stage with an attached controller. Type text, focus the field and
+  reselect the same stage. Motion should replay without losing the text or remounting
+  the input. Use a keyboard/accessibility stage control to verify focus is not reset
+  by the replay itself.
+
 
 - B49: On physical iOS and Android devices, build the installed-tarball example with the SDK 58
   tuple. Verify that Catalog search results open the right family, unsupported rows have no launch

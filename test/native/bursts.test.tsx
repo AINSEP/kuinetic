@@ -1,5 +1,8 @@
 import type { ReactElement } from 'react'
 import { StyleSheet, Text, View } from 'react-native'
+import { GestureStateManager } from 'react-native-gesture-handler'
+import type { GestureTouchEvent, ManualGesture } from 'react-native-gesture-handler'
+import { getByGestureTestId } from 'react-native-gesture-handler/jest-utils'
 import { Circle, Path } from 'react-native-svg'
 import { act, create } from 'react-test-renderer'
 import type { ReactTestRenderer } from 'react-test-renderer'
@@ -32,11 +35,9 @@ const pressTarget = (tree: ReactTestRenderer) => tree.root.findAll((node) =>
   node.type !== Kui.Pressable && typeof node.props.onPressIn === 'function')[0]!
 
 const trees = new Set<ReactTestRenderer>()
-type Measure = { measure: (read: (...bounds: number[]) => void) => void }
-const prototype = (View as unknown as { prototype: Measure }).prototype
 
 beforeEach(() => {
-  jest.spyOn(prototype, 'measure').mockImplementation((read) => read(0, 0, 100, 80, 0, 0))
+  jest.spyOn(GestureStateManager, 'fail').mockImplementation(() => {})
   jest.spyOn(worklets, 'scheduleOnUI').mockImplementation((fn: (...args: unknown[]) => void, ...args: unknown[]) => fn(...args))
   jest.spyOn(worklets, 'scheduleOnRN').mockImplementation((fn: (...args: unknown[]) => void, ...args: unknown[]) => fn(...args))
 })
@@ -49,9 +50,17 @@ afterEach(() => {
 
 function render(node: ReactElement) {
   let tree!: ReactTestRenderer
-  act(() => { tree = create(node) })
+  act(() => { tree = create(<Kui.Provider>{node}</Kui.Provider>) })
   trees.add(tree)
   return tree
+}
+
+const burstGesture = (testID = 'burst') => getByGestureTestId(`${testID}-burst`) as ManualGesture
+const rawPoint = (x: number, y: number, absoluteX: number, absoluteY: number) => ({
+  handlerTag: burstGesture().handlerTag, changedTouches: [{ id: 1, x, y, absoluteX, absoluteY }],
+}) as GestureTouchEvent
+function rawTouch(x: number, y: number, absoluteX = x, absoluteY = y) {
+  burstGesture().config.onTouchesDown!(rawPoint(x, y, absoluteX, absoluteY))
 }
 
 const pressable = (tree: ReactTestRenderer) => pressTarget(tree).props
@@ -67,17 +76,17 @@ function measure(tree: ReactTestRenderer, width: number, height: number) {
   act(() => layer.props.onLayout({ nativeEvent: { layout: { width, height } } }))
 }
 
-it('paints a pointer ripple at the tap, then fades, and falls back to the measured center for activation without coordinates', () => {
+it('[preset ripple] paints a pointer ripple at the tap, then fades, and falls back to the measured center for activation without coordinates', () => {
   const onPressIn = jest.fn()
   const onPress = jest.fn()
-  const tree = render(<Kui.Pressable fx="ripple 500ms linear origin:pointer strength:40% color:#f00"
+  const tree = render(<Kui.Pressable testID="burst" fx="ripple 500ms linear origin:pointer strength:40% color:#f00"
     onPress={onPress} onPressIn={onPressIn} />)
   measure(tree, 100, 80)
   expect(ripple(tree)).toMatchObject({ cx: 50, cy: 40, opacity: 0 })
   act(() => { pressable(tree).onPressIn(point(12, 24)); pressable(tree).onPressOut(point(12, 24)) })
   expect(onPressIn).toHaveBeenCalledTimes(1)
   expect(ripple(tree).opacity).toBe(0)
-  act(() => pressable(tree).onPress(point(12, 24)))
+  act(() => { rawTouch(12, 24); pressable(tree).onPress(point(12, 24)) })
   advance(40)
   expect(ripple(tree)).toMatchObject({ cx: 12, cy: 24, opacity: 0.4 })
   expect(ripple(tree).r).toBeCloseTo(3.024)
@@ -101,17 +110,17 @@ it('honours explicit press-in and center activation', () => {
   expect(ripple(tree).opacity).toBeCloseTo(0.3)
 })
 
-it('reuses a bounded confetti pool after repeated taps, supports cancel and clears frame work on detach', () => {
+it('[preset confetti-burst] reuses a bounded confetti pool after repeated taps, supports cancel and clears frame work on detach', () => {
   let motion!: KuiController
   function Scene() {
     motion = useKui('confetti-burst 1000ms linear origin:pointer pieces:7 size:8px fan:0 color1:#f00')
-    return <Kui.Pressable motion={motion} />
+    return <Kui.Pressable testID="burst" motion={motion} />
   }
   const tree = render(<Scene />)
   const pool = pieces(tree)
   expect(pool).toHaveLength(7)
   expect(colors(tree).filter((color) => color === '#f00')).toHaveLength(2)
-  for (let i = 0; i < 25; i += 1) act(() => pressable(tree).onPress(point(12, 24)))
+  for (let i = 0; i < 25; i += 1) act(() => { rawTouch(12, 24); pressable(tree).onPress(point(12, 24)) })
   advance(400)
   expect(pieces(tree)).toEqual(pool)
   expect(pool[0]!.props.jestAnimatedStyle.value).toMatchObject({
@@ -119,14 +128,14 @@ it('reuses a bounded confetti pool after repeated taps, supports cancel and clea
   })
   act(() => motion.cancel())
   expect(pool[0]!.props.jestAnimatedStyle.value.opacity).toBe(0)
-  act(() => pressable(tree).onPress(point(1, 2)))
+  act(() => { rawTouch(1, 2); pressable(tree).onPress(point(1, 2)) })
   expect(mockFrames.size).toBeGreaterThan(0)
   act(() => tree.unmount())
   trees.delete(tree)
   expect(mockFrames.size).toBe(0)
 })
 
-it('paints five hearts and five default confetti pieces with a safe size for unsupported native units', () => {
+it('[preset heart-burst] paints five hearts and five default confetti pieces with a safe size for unsupported native units', () => {
   const hearts = render(<Kui.Pressable fx="heart-burst 1000ms linear" />)
   expect(hearts.root.findAllByType(Path)).toHaveLength(5)
   const confetti = render(<Kui fx="confetti-burst size:2em" />)
@@ -143,7 +152,7 @@ it('suppresses burst particles when the OS requests reduced motion', () => {
   let motion!: KuiController
   function Scene() {
     motion = useKui('confetti-burst 1000ms linear')
-    return <Kui.Pressable motion={motion} />
+    return <Kui.Pressable testID="burst" motion={motion} />
   }
   const tree = render(<Scene />)
   act(() => { pressable(tree).onPress(point(12, 24)); motion.seek(0.5) })
@@ -151,15 +160,14 @@ it('suppresses burst particles when the OS requests reduced motion', () => {
 })
 
 it('latches a pointer origin in the paint host when an offset label gets the hit', () => {
-  const tree = render(<Kui.Pressable fx="ripple 500ms linear on:press origin:pointer">
+  const tree = render(<Kui.Pressable testID="burst" fx="ripple 500ms linear on:press origin:pointer">
     <Text style={{ marginLeft: 40 }}>Offset label</Text>
   </Kui.Pressable>)
   measure(tree, 100, 80)
-  jest.mocked(prototype.measure).mockImplementation((read) => read(0, 0, 100, 80, 100, 200))
   const labelTap = {
     nativeEvent: { locationX: 12, locationY: 24, pageX: 152, pageY: 224, target: 42 },
   }
-  act(() => pressable(tree).onPressIn(labelTap))
+  act(() => { rawTouch(52, 24, 152, 224); pressable(tree).onPressIn(labelTap) })
   advance(40)
   expect(ripple(tree)).toMatchObject({ cx: 52, cy: 24, opacity: 0.6 })
   const release = { ...labelTap, nativeEvent: { ...labelTap.nativeEvent, pageX: 164, locationX: 24 } }
@@ -167,14 +175,39 @@ it('latches a pointer origin in the paint host when an offset label gets the hit
   expect(ripple(tree)).toMatchObject({ cx: 52, cy: 24 })
 })
 
-it('ignores a superseded host measurement instead of moving the newer burst', () => {
-  const tree = render(<Kui.Pressable fx="ripple 500ms linear origin:pointer" />)
-  let first!: (...bounds: number[]) => void
-  jest.mocked(prototype.measure).mockImplementationOnce((read) => { first = read })
-  act(() => pressable(tree).onPress(point(12, 24)))
-  act(() => pressable(tree).onPress(point(32, 44)))
+it('ignores empty samples, records the release point and discards a cancelled pointer', () => {
+  const tree = render(<Kui.Pressable testID="burst" fx="ripple 500ms linear on:release origin:pointer" />)
+  measure(tree, 100, 80)
+  const gesture = burstGesture().config
+  const start = rawPoint(12, 24, 112, 224)
+  const end = rawPoint(32, 44, 132, 244)
+  act(() => {
+    gesture.onTouchesDown!(start)
+    gesture.onTouchesMove!({ ...start, changedTouches: [] })
+    gesture.onTouchesUp!(end)
+    pressable(tree).onPressOut(point(132, 244))
+  })
   advance(40)
   expect(ripple(tree)).toMatchObject({ cx: 32, cy: 44, opacity: 0.6 })
-  act(() => first(0, 0, 100, 80, 0, 0))
-  expect(ripple(tree)).toMatchObject({ cx: 32, cy: 44, opacity: 0.6 })
+  act(() => {
+    gesture.onTouchesDown!(start)
+    gesture.onTouchesCancel!(start)
+    pressable(tree).onPressOut(point(112, 224))
+  })
+  expect(ripple(tree)).toMatchObject({ cx: 50, cy: 40 })
+})
+
+it('uses host-local (52, 24), not page delta (104, 48), under a 2× ancestor scale and offset-label hit', () => {
+  const tree = render(<View style={{ transform: [{ scale: 2 }] }}>
+    <Kui.Pressable testID="burst" fx="ripple 500ms linear on:press origin:pointer">
+      <Text style={{ marginLeft: 40 }}>Offset label</Text>
+    </Kui.Pressable>
+  </View>)
+  measure(tree, 100, 80)
+  act(() => {
+    rawTouch(52, 24, 204, 248)
+    pressable(tree).onPressIn({ nativeEvent: { locationX: 12, locationY: 24, pageX: 204, pageY: 248, target: 42 } })
+  })
+  advance(40)
+  expect(ripple(tree)).toMatchObject({ cx: 52, cy: 24, opacity: 0.6 })
 })

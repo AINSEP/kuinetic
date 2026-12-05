@@ -19,7 +19,10 @@ export interface KuiContextValue {
 export const KuiContext = createContext<KuiContextValue>({ reporter: consoleReporter, focused: true })
 
 /** Inherited holds and speed override for native timed motion. */
-export const KuiPlaybackScope = createContext<{ paused: boolean; rate?: number }>({ paused: false })
+export const KuiPlaybackScope = createContext<{ paused: boolean; rate?: number; id?: symbol }>({ paused: false })
+
+/** A switcher replay request consumed by the stage host, not by its children. */
+export const KuiStageReplay = createContext(0)
 
 /** The nearest library scroll viewport, if any. */
 export const KuiScrollContext = createContext<ScrollViewport | null>(null)

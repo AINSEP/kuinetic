@@ -87,7 +87,7 @@ it.each([
   ['var-slant 100ms linear to:0.25turn', "'slnt' 0", "'slnt' -45", "'slnt' -90"],
   [{ effect: 'var-axis', axis: 'GRAD', from: 0, to: 150, duration: 100, ease: 'linear' }, "'GRAD' 0", "'GRAD' 75", "'GRAD' 150"],
   ['var-axis 100ms linear', "'wght' 100", "'wght' 500", "'wght' 900"],
-] as const)('interpolates the Fabric axis for %j', (fx, start, half, end) => {
+] as const)('[preset var-weight,var-width,var-slant,var-axis] interpolates the Fabric axis for %j', (fx, start, half, end) => {
   const view = controlled(fx, { children: 'Weight', style: { fontFamily: 'AppVariable' } })
   expect(StyleSheet.flatten(view.label().props.style).fontFamily).toBe('AppVariable')
   expect(axis(view.tree)).toBe(start)
@@ -131,7 +131,7 @@ it('reports rejected tags and endpoints and restores the authored variation afte
   ])
 })
 
-it('loops one measured repeat and replaces the measurement when text changes', () => {
+it('[preset marquee] loops one measured repeat and replaces the measurement when text changes', () => {
   const view = controlled('marquee 100ms linear repeat:1', { children: 'Loop', accessibilityLabel: 'One loop' })
   act(() => clip(view.tree).props.onLayout(layout(80)))
   act(() => view.label().props.onLayout(layout(160)))
@@ -172,7 +172,7 @@ it('loops one measured repeat and replaces the measurement when text changes', (
   expect(rail(autoplay)).toHaveAnimatedStyle({ transform: [{ translateX: 0 }] })
 })
 
-it('moves half the measured width at the midpoint of its owning scroll source', () => {
+it('[preset marquee-scroll-linked] moves half the measured width at the midpoint of its owning scroll source', () => {
   const tree = mount(
     <Kui.ScrollView>
       <Kui.Text fx="marquee-scroll-linked timeline:scroll" testID="moving">Scroll</Kui.Text>
@@ -194,7 +194,7 @@ it('moves half the measured width at the midpoint of its owning scroll source', 
   expect(rail(tree)).toHaveAnimatedStyle({ transform: [{ translateX: 0 }] })
 })
 
-it('projects six decorative depth copies under one accessible extrusion face', () => {
+it('[preset text-3d-extrude] projects six decorative depth copies under one accessible extrusion face', () => {
   const view = controlled('text-3d-extrude 100ms linear', { children: 'Depth',
     style: { color: '#364152', fontSize: 24 }, allowFontScaling: false, numberOfLines: 2 })
   const copies = view.tree.root.findAllByType(Text).filter(({ props }) => !props.testID)
@@ -256,7 +256,7 @@ it('never installs an axis mapper for plain or non-axis animated labels', () => 
   expect(mockAxisMappers).not.toHaveBeenCalled()
 })
 
-it('measures a full 160pt single-line repeat outside the 80pt viewport constraint', () => {
+it('shifts a reported 160pt repeat by 80pt at the midpoint in the 80pt clip', () => {
   const text = 'PREFIX--SUFFIX!!'
   const view = controlled('marquee 100ms linear repeat:1', { children: text, style: { width: 80 } })
   expect(view.tree.root.findByType(ScrollView).props).toMatchObject({ horizontal: true, scrollEnabled: false })
@@ -267,6 +267,6 @@ it('measures a full 160pt single-line repeat outside the 80pt viewport constrain
   expect(StyleSheet.flatten(copies[1]!.props.style).width).toBe(160)
   view.seek(0.5)
   expect(rail(view.tree)).toHaveAnimatedStyle({ transform: [{ translateX: -80 }] })
-  // With 10pt glyphs the last eight characters now occupy the whole clip.
+  // This verifies source content, not native shaping. The physical fixture verifies the visible suffix.
   expect(copies[0]!.props.children.slice(8)).toBe('SUFFIX!!')
 })

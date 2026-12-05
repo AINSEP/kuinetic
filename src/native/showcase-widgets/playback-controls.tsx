@@ -1,4 +1,4 @@
-import { Fragment, isValidElement, useContext, useEffect, useState } from 'react'
+import { isValidElement, useContext, useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { Pressable, StyleSheet, Text, View } from 'react-native'
 import Animated, { measure, useAnimatedReaction, useAnimatedRef, useAnimatedStyle, useDerivedValue } from 'react-native-reanimated'
@@ -11,7 +11,7 @@ import { SWITCHER_DESCRIPTOR, switcherAttributeChanges, switcherCaption, switche
 import { SUBTREE_CHANNEL } from '../../shared/types.js'
 import type { ResolvedEffect } from '../compile/resolve.js'
 import type { CompiledDeclaration, CompiledStep } from '../compile/types.js'
-import { KuiContext, KuiPlaybackScope } from '../context.js'
+import { KuiContext, KuiPlaybackScope, KuiStageReplay } from '../context.js'
 import { useDevice } from '../device.js'
 import type { KuiDeclarationProps } from '../kui.js'
 import { contentVideo, VideoSurface } from '../media/video.js'
@@ -87,18 +87,19 @@ function PlaybackScope({ track, children }: Readonly<{
   track: Extract<PlaybackControlTrack, { kind: 'pause' | 'slow' }>; children: ReactNode
 }>) {
   const parent = useContext(KuiPlaybackScope)
+  const id = useRef(Symbol()).current
   const [override, setOverride] = useState<boolean>()
   const enabled = track.kind === 'pause' ? override ?? track.paused : !track.button || override === true
   const toggle = () => setOverride(!enabled)
   if (track.kind === 'pause') {
     const control = pauseControlState(enabled)
-    return <KuiPlaybackScope.Provider value={{ ...parent, paused: parent.paused || enabled }}>
+    return <KuiPlaybackScope.Provider value={{ ...parent, id, paused: parent.paused || enabled }}>
       <Toggle label={control.label} checked={control.pressed === 'true'} onPress={toggle}>{control.text}</Toggle>
       {children}
     </KuiPlaybackScope.Provider>
   }
   const label = slowMoLabel(track.rate)
-  return <KuiPlaybackScope.Provider value={{ ...parent, rate: enabled ? track.rate : parent.rate }}>
+  return <KuiPlaybackScope.Provider value={{ ...parent, id, rate: enabled ? track.rate : parent.rate }}>
     {track.button && <Toggle label={label} checked={enabled} onPress={toggle}>{label}</Toggle>}
     {children}
   </KuiPlaybackScope.Provider>
@@ -197,7 +198,7 @@ function replayStage(stage: ReactNode) {
   if (motion) {
     if (!motion.declaration?.parsed.specs.length) return false
     motion.restart()
-    return true
+    return false
   }
   const authored = dataKui ?? fx
   const source = authored === undefined ? null : fxToSource(authored as Parameters<typeof fxToSource>[0])
@@ -218,10 +219,13 @@ function Switcher({ track, parts, onValue, children }: Readonly<{
     if (track.attribute) {
       if (!switcherAttributeChanges(key, next)) return
       onValue?.(next)
-    } else if (replayStage(stageFor(next))) {
-      setSelection(last => ({ key: next, replay: (last?.replay ?? 0) + 1 }))
-      return
-    } else if (next === key) return
+    } else {
+      const replay = replayStage(stageFor(next))
+      if (next === key) {
+        if (replay) setSelection(last => ({ key: next, replay: (last?.replay ?? 0) + 1 }))
+        return
+      }
+    }
     setSelection({ key: next, replay: 0 })
   }
   return <>
@@ -231,7 +235,9 @@ function Switcher({ track, parts, onValue, children }: Readonly<{
         {parts[`choice:${choice}`]}
       </Pressable>)}</View>
     {Boolean(track.print) && <Text nativeID={track.print}>{caption}</Text>}
-    <Fragment key={track.attribute ? track.stage : JSON.stringify([key, selection?.replay ?? 0])}>{stageFor(key)}</Fragment>
+    <KuiStageReplay.Provider key={track.attribute ? track.stage : key} value={selection?.replay ?? 0}>
+      {stageFor(key)}
+    </KuiStageReplay.Provider>
   </>
 }
 

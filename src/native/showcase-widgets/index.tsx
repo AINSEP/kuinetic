@@ -95,14 +95,14 @@ export function showcaseActivation(bound: CompiledDeclaration | undefined) {
   if (bound?.steps.some(({ style }) => style.showcase?.type === 'lightbox' && animatesOpening(style.showcase))) return 'manual'
 }
 
-/** Only an implicit, locally owned declaration starts from a thumbnail press. */
-export function defaultShowcaseOpening(local: KuiDeclaration | undefined, restart: () => void) {
-  if (local && local.parsed.activation === undefined) return restart
+/** A locally owned opening resets on press, but starts only when the modal can paint it. */
+export function defaultShowcaseOpening(local: KuiDeclaration | undefined, start: () => void, reset: () => void) {
+  if (local && local.parsed.activation === undefined) return { start, reset }
 }
 
 type Runtime = {
   parts: KuiParts | undefined; playhead: KuiController; active: boolean; testID: string | undefined
-  inputs?: ShowcaseInputs; startOpening?: () => void
+  inputs?: ShowcaseInputs; startOpening?: ReturnType<typeof defaultShowcaseOpening>
 }
 
 export function showcaseContent(children: ReactNode, bound: CompiledDeclaration | undefined, { parts, playhead, active, testID, inputs, startOpening }: Runtime) {
