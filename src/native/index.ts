@@ -8,10 +8,16 @@
  * `present` retains a host while its exit plays. A host plays its declaration on one playhead; `useKui(fx)` returns a controller
  * (play, pause, seek, reverse, ...) to attach with `motion`. Renderer families can use named `parts`.
  */
-export type { EffectName, Fx, FxStep } from '../shared/fx.js'
+export type { EffectName, Fx, FxStep } from './fx.js'
 export { Kui, useKui } from './kui.js'
 export type { KuiController, PlayheadState, StepSample } from './playhead/index.js'
 export type { KuiCarouselProps, KuiDeclarationProps, KuiFlatListProps, KuiPressableProps, KuiProps, KuiProviderProps, KuiScrollViewProps, KuiTextProps } from './kui.js'
 export type { Reporter } from './diagnostics.js'
 export type { KuiParts } from './renderers.js'
-export type { KuiInputs } from './gesture/release.js'
+export type { KuiInputs } from './kui.js'
+export type { FormInputs } from './forms/index.js'
+export type { SvgInputs } from './svg/draw.js'
+export { useKuiAudioBands } from './audio.js'
+export type { KuiAudioFrame, KuiAudioSource } from './audio.js'
+export type { AudioBands } from '../shared/simulation/audio.js'
+export type { FormSteps } from './forms/progress.js'

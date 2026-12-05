@@ -14,6 +14,7 @@ import type { LengthBasis } from '../js-params.js'
  * @overallScore 100
  */
 export function clamp01(value: number): number {
+  'worklet'
   if (Number.isNaN(value)) return 0
   return Math.min(1, Math.max(0, value))
 }
@@ -29,6 +30,7 @@ export function clamp01(value: number): number {
  * @overallScore 100
  */
 export function progressBetween(start: number, end: number, position: number): number {
+  'worklet'
   const span = end - start
   if (span <= 0) return 0
   return clamp01((position - start) / span)
@@ -44,6 +46,7 @@ export function progressBetween(start: number, end: number, position: number): n
  * @overallScore 100
  */
 export function progressFrom(top: number, span: number): number {
+  'worklet'
   if (span <= 0) return 0
   return clamp01(-top / span)
 }
@@ -92,6 +95,7 @@ export function pinTop(offset: string, step: string): string {
  * Progress alone is arithmetic on a scroll offset; an author's `!important` can still beat sticky.
  */
 export function isPinHolding(progress: number, resolvedSticky: boolean): boolean {
+  'worklet'
   return progress > 0 && progress < 1 && resolvedSticky
 }
 
@@ -105,6 +109,7 @@ export function normalizeStepCount(authored: number): number {
  * With no steps there is no index.
  */
 export function stepIndexAt(progress: number, steps: number): number {
+  'worklet'
   if (steps <= 0) return 0
   return Math.min(steps - 1, Math.floor(progress * steps))
 }

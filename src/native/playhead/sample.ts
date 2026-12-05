@@ -3,6 +3,7 @@ import { resolveEasing } from '../../shared/numbers/playback.js'
 import { sampleElapsed } from '../../shared/timing/playback.js'
 import type { PlaybackShape } from '../../shared/timing/playback.js'
 import type { CompiledDeclaration } from '../compile/index.js'
+import { usesPlayhead } from '../compile/types.js'
 
 /**
  * The playhead's sampler. `buildPlan` runs once on the JS thread and turns a compiled declaration
@@ -64,10 +65,10 @@ function stairs(ease: string): Curve | undefined {
 }
 
 /** An authored easing as a `Curve`. Anything shared cannot evaluate falls back with a `warn`. */
-export function curveOf(ease: string, warn: (message: string) => void): Curve {
-  const staircase = stairs(ease)
+export function curveOf(ease: string | undefined, warn: (message: string) => void): Curve {
+  const staircase = stairs(ease ?? '')
   if (staircase) return staircase
-  const spring = springEasingSamples(ease === 'spring' ? 'spring()' : ease)
+  const spring = springEasingSamples(ease === 'spring' ? 'spring()' : ease ?? '')
   if (spring) return { table: spring, steps: 0, start: false }
   const evaluate = resolveEasing(ease, warn)
   return { table: Array.from({ length: TABLE_STOPS + 1 }, (_, i) => evaluate(i / TABLE_STOPS)), steps: 0, start: false }
@@ -75,13 +76,15 @@ export function curveOf(ease: string, warn: (message: string) => void): Curve {
 
 /** Compile-time data for the sampler. Messages for easings shared cannot evaluate go to `warn`. */
 export function buildPlan(compiled: CompiledDeclaration | undefined, warn: (message: string) => void): Plan {
+  const scroll = compiled?.scroll !== undefined
   const steps = (compiled?.steps ?? []).map((step): PlanStep => {
-    const live = step.support === 'supported' && step.renderer !== 'hold'
-    const curve = live ? curveOf(step.ease, warn) : LINEAR_CURVE
+    const live = step.support === 'supported' && usesPlayhead(step.renderer)
+    const ease = step.style.numbers?.defaultEase ? undefined : step.ease
+    const curve = live ? curveOf(ease, warn) : LINEAR_CURVE
     return {
-      live, startMs: step.startMs, endMs: step.endMs,
+      live, startMs: scroll ? 0 : step.startMs, endMs: scroll ? 1 : step.endMs,
       shape: {
-        durationMs: step.durationMs,
+        durationMs: scroll ? 1 : step.durationMs,
         count: step.repeat === 'infinite' ? Infinity : step.repeat,
         gapMs: step.repeatDelayMs,
         yoyo: step.yoyo,

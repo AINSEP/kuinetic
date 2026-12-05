@@ -51,10 +51,24 @@ at its top and the owner amendments at its bottom win over the plan body.
 | B08-fix | Build the pan hook configuration without a spread in the workletized object | (pending) | GitHub CI pending |
 | B09 | UI-thread gesture release, swipe and long press with typed inputs and Gestures presets | (pending) | GitHub CI pending |
 | B10 | Keyed `Kui.Carousel`, slide and fade, accessible navigation, swipe and autoplay | (pending) | GitHub CI pending |
-| Review 1 | Review 1 fixes | (pending) | GitHub CI pending |
 | B11 | Measured mixed-width `carousel-loop`, bounded short decks and Carousel presets | (pending) | GitHub CI pending |
+| Review 1 | Review 1 fixes | (pending) | GitHub CI pending |
+| B15 | Single-surface flips, accessible flip card, fold and book turn | (pending) | GitHub CI pending |
+| B17 | Text splitting, measured line reveals and Text example | (pending) | GitHub CI pending |
+| B20 | Scroll and view timelines, progress indicators and Scroll example | (pending) | GitHub CI pending |
+| B25 | Keyed FLIP, measured cascade columns and Layout example | (pending) | GitHub CI pending |
+| B27 | Controlled form field visuals and Forms example | (pending) | GitHub CI pending |
+| B31 | SVG stroke drawing, fills, charts, keyed logos and Svg example | (pending) | GitHub CI pending |
+| B45 | App-supplied PCM and spectrum, scoped audio bands and Audio example | (pending) | GitHub CI pending |
 | B12 | Keyed `carousel-stack` and flat `carousel-orbit` with pose-based paint, tap and accessibility eligibility | (pending) | GitHub CI pending |
 | B13 | Projected outward ring with high and low presets, measured fit and shared paint and tap ordering | (pending) | GitHub CI pending |
+| B18 | Typing, scramble, decode, glitch and word cycling in the Text example | (pending) | GitHub CI pending |
+| B19 | Measured text paint and SVG typography in the Text example | (pending) | GitHub CI pending |
+| B22 | Locale-aware counters, rolling digit columns, formatted tokens and Numbers example | (pending) | GitHub CI pending |
+| B23 | Scroll pinning, stacking cards, horizontal strips and Scroll presets | (pending) | GitHub CI pending |
+| B26 | Measured accordion, anchored expansion and tab-indicator Layout presets | (pending) | GitHub CI pending |
+| B28 | Form strength, keyed step progress, submit feedback and Forms presets | (pending) | GitHub CI pending |
+| B29 | Controlled navigation and discrete presence, scroll-linked headers and Navigation example | (pending) | GitHub CI pending |
 
 ## Next
 
@@ -89,6 +103,38 @@ at its top and the owner amendments at its bottom win over the plan body.
 - B13: On iOS and Android, verify perspective, edge-on flicker and overlapping hit order. Check Android z order and clipping during rotation.
 - B12: On iOS and Android, verify sibling z order, viewport clipping, overlapping hit targets and VoiceOver/TalkBack traversal.
 - B11: On iOS and Android, check for seam flashes, viewport clipping and resize during a drag.
+- B15: On iOS and Android, verify face culling, front/back text orientation, and focus and touch
+  handoff with VoiceOver and TalkBack. Check the book and fold hinges and watch for reversal flicker.
+- B18: On iOS and Android, check JS-to-text update cost, visible shaping during playback, and
+  VoiceOver/TalkBack announcements during word cycling and text replacement.
+- B19: In Text on iOS and Android, verify SVG glyph metrics and baseline, contrast, clipping after
+  wrapping or resizing, Dynamic Type changes, and a single VoiceOver/TalkBack reading.
+- B22: In Numbers on iOS and Android, verify Hermes locale formatting, digit widths and alignment,
+  rollover readability, and VoiceOver/TalkBack announcement cadence.
+
+- B17: In Text on iOS and Android, verify shaping and ligatures, bidirectional order and wrapping,
+  clipping and line metrics, Dynamic Type changes, and a single complete VoiceOver/TalkBack label.
+- B23: On iOS and Android, verify sticky release and scroll jumps, nested native scroll ownership,
+  and overlapping card draw order on Android. Check horizontal strip alignment during resize.
+- B29: On iOS and Android, verify focus handoff at panel edges, keyboard layout with an open
+  panel, and platform clipping during drawer, dropdown and sticky header travel.
+
+- B20: On iOS and Android, verify native insets, horizontal RTL offsets, scroll and layout event
+  order, overscroll, nested scroll sources and UI-thread response in the Scroll example.
+- B26: On iOS and Android, verify nested accordion content and font scaling, measured anchor
+  alignment across resizes, and focus when opening and closing the expansion overlay.
+
+- B25: On iOS and Android, verify Fabric measurement order, interruption continuity, keyed
+  mount/unmount and stagger timing after responsive grid changes.
+- B28: On iOS and Android, verify busy-state announcements with VoiceOver and TalkBack
+  and focus retention after successful and rejected asynchronous submissions.
+
+- B27: On iOS and Android, verify keyboard focus and blur with an empty and a filled TextInput,
+  switch semantics, and single checked-state announcements and range adjustment with TalkBack and VoiceOver.
+- B31: On iOS and Android, verify animated dash, stroke color and fill repaint, logo transform origins, chart baselines and SVG clipping.
+- B45: On iOS and Android, verify Expo playback sample delivery and cadence, audio route changes,
+  interruption and resume, and end-to-end latency in the Audio example.
+
 - Review 1: On iOS and Android, scroll with a Reanimated handler and confirm the app's scroll
   and drag callbacks fire alongside visibility updates. Scroll a horizontal list below the fold
   into and out of view and check row activation and cadence.

@@ -98,8 +98,8 @@ describe('resolution', () => {
     const firstValue = (index: number) => effects.get(index)?.tracks[0]?.stops[0]?.declarations[0]?.values[0]
     expect(firstValue(0)).toEqual({ literal: 'var(--kui-path-length, var(--kui-svg-path-length, 100))' })
     expect(firstValue(1)).toEqual({ param: 'length' })
-    expect(compile('progress-ring, scroll-progress-ring').steps.map((s) => [s.primitive, s.support])).toEqual([
-      ['stroke-sweep', 'unsupported'], ['progress-stroke', 'unsupported'],
+    expect(compile('progress-ring, scroll-progress-ring timeline:scroll').steps.map((s) => [s.primitive, s.support])).toEqual([
+      ['stroke-sweep', 'unsupported'], ['progress-stroke', 'supported'],
     ])
   })
 
@@ -123,8 +123,8 @@ describe('resolution', () => {
   })
 
   it('gives an effect with no timing parameters zero duration and the shared default easing', () => {
-    expect(compile('label-float').steps[0]).toMatchObject({ durationMs: 0, endMs: 0, ease: 'ease-out' })
-    expect(compile('label-float unexpected:1').diagnostics).toEqual(['"label-float": unknown parameter "unexpected" (known: none)'])
+    expect(compile('native-state').steps[0]).toMatchObject({ durationMs: 0, endMs: 0, ease: 'ease-out' })
+    expect(compile('native-state unexpected:1').diagnostics).toEqual(['"native-state": unknown parameter "unexpected" (known: none)'])
   })
 
   it('is plain data a worklet can receive', () => {

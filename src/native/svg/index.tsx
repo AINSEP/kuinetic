@@ -1,0 +1,164 @@
+import { useId, useMemo } from 'react'
+import type { ReactNode } from 'react'
+import Animated, { interpolateColor, processColor, useAnimatedProps } from 'react-native-reanimated'
+import Svg, { ClipPath, Defs, G, Path, Rect, RNSVGGroup } from 'react-native-svg'
+import type { PathProps } from 'react-native-svg'
+import { dashAt } from '../../shared/svg/draw.js'
+import type { ViewBox } from '../../shared/svg/draw.js'
+import { clamp01 } from '../../shared/scroll/progress.js'
+import type { CompiledDeclaration } from '../compile/types.js'
+import { useDevice } from '../device.js'
+import type { KuiController, StepSample } from '../playhead/index.js'
+import type { KuiParts } from '../renderers.js'
+import type { FillPaint, PathPaint, SvgMark, SvgTrack } from './draw.js'
+
+const AnimatedPath = Animated.createAnimatedComponent(Path)
+const AnimatedRect = Animated.createAnimatedComponent(Rect)
+const AnimatedGroup = Animated.createAnimatedComponent(RNSVGGroup)
+
+interface Paint<T> {
+  mark: T
+  step: number
+}
+type PathMark = Extract<SvgMark, { kind: 'path' }>
+type BarMark = Extract<SvgMark, { kind: 'bar' }>
+type LogoMark = Extract<SvgMark, { kind: 'logo' }>
+interface Layer<T> {
+  paints: Paint<T>[]
+  samples: KuiController['samples']
+  settle: boolean
+}
+
+function paintAt<T>(paints: Paint<T>[], samples: StepSample[], settle: boolean) {
+  'worklet'
+  let current = paints[0]!
+  for (const paint of paints) {
+    if (samples[paint.step]?.state === 'before') continue
+    current = paint
+  }
+  const progress = settle ? 1 : samples[current.step]?.progress ?? 0
+  return { mark: current.mark, progress }
+}
+
+function adaptStroke(props: Record<string, unknown>) {
+  'worklet'
+  if (typeof props.stroke === 'string') props.stroke = { type: 0, payload: processColor(props.stroke) }
+}
+
+function StrokePath({ props, paints, samples, settle }: Layer<PathPaint> & { props: PathProps }) {
+  const gradient = paints.find(({ mark }) => mark.kind === 'color')?.mark as Extract<PathPaint, { kind: 'color' }> | undefined
+  const dashes = paints.some(({ mark }) => mark.kind === 'dash')
+  const animatedProps = useAnimatedProps<PathProps>(() => {
+    const { mark, progress } = paintAt(paints, samples.value, settle)
+    if (mark.kind === 'color') {
+      const stroke = interpolateColor(clamp01(progress), [0, 0.5, 1], mark.colors, 'RGB', { gamma: 1 })
+      return { stroke, ...(dashes && { strokeDasharray: [mark.length, mark.length], strokeDashoffset: 0 }) }
+    }
+    const { dasharray, dashoffset } = dashAt(mark.length, progress)
+    return { strokeDasharray: dasharray > 0 ? [dasharray, dasharray] : undefined, strokeDashoffset: dashoffset,
+      ...(gradient && { stroke: gradient.base }) }
+  }, [paints, samples, settle, gradient, dashes], adaptStroke)
+  return <AnimatedPath fill="none" stroke="#176181" {...props} animatedProps={animatedProps} />
+}
+
+function FillClip({ box, id, paints, samples, settle }: Layer<FillPaint> & { box: ViewBox; id: string }) {
+  const animatedProps = useAnimatedProps(() => {
+    const { mark, progress } = paintAt(paints, samples.value, settle)
+    const fraction = clamp01(progress)
+    const { horizontal } = mark
+    return {
+      x: box.left, y: box.top + (horizontal ? 0 : box.height * (1 - fraction)),
+      width: box.width * (horizontal ? fraction : 1), height: box.height * (horizontal ? 1 : fraction),
+    }
+  }, [box, paints, samples, settle])
+  return <Defs><ClipPath id={id}><AnimatedRect animatedProps={animatedProps} /></ClipPath></Defs>
+}
+
+function PaintedPath({ box, paints, samples, settle }: Layer<PathMark> & { box: ViewBox }) {
+  const id = useId()
+  const { strokes, fills } = useMemo(() => {
+    const strokes: Paint<PathPaint>[] = []
+    const fills: Paint<FillPaint>[] = []
+    for (const { mark: { paint }, step } of paints) {
+      if (paint.kind === 'fill') fills.push({ mark: paint, step })
+      else strokes.push({ mark: paint, step })
+    }
+    return { strokes, fills }
+  }, [paints])
+  const { props } = paints[0]!.mark
+  const outline = fills.some(({ mark }) => mark.outline)
+  const strokeKinds = strokes[0]?.mark.kind
+  const path = strokeKinds ? <StrokePath key={strokeKinds} props={props} paints={strokes} samples={samples} settle={settle} /> : <Path {...props} />
+  if (fills.length === 0) return path
+  return (
+    <>
+      <FillClip box={box} id={id} paints={fills} samples={samples} settle={settle} />
+      {outline && <Path {...props} fill="none" stroke={props.stroke ?? '#176181'} />}
+      <G clipPath={`url(#${id})`}>{path}</G>
+    </>
+  )
+}
+
+function PaintedBar({ paints, samples, settle }: Readonly<Layer<BarMark>>) {
+  const animatedProps = useAnimatedProps(() => {
+    const { mark: { bar, from }, progress } = paintAt(paints, samples.value, settle)
+    const height = Math.max(0, bar.height * (from + (1 - from) * progress))
+    return { x: bar.x, y: bar.y + bar.height - height, width: bar.width, height }
+  }, [paints, samples, settle])
+  return <AnimatedRect fill="#176181" rx={1} animatedProps={animatedProps} />
+}
+
+function PaintedLogo({ box, paints, samples, settle, children }: Readonly<Layer<LogoMark> & { box: ViewBox; children: ReactNode }>) {
+  const animatedProps = useAnimatedProps(() => {
+    const { mark: { poses }, progress } = paintAt(paints, samples.value, settle)
+    const [opacity, scale, rotate] = poses[0]!.map((from, i) => from + (poses[1]![i]! - from) * progress)
+    const angle = rotate! * Math.PI / 180
+    const a = scale! * Math.cos(angle)
+    const b = scale! * Math.sin(angle)
+    const x = box.left + box.width / 2
+    const y = box.top + box.height / 2
+    return { opacity: clamp01(opacity!), matrix: [a, b, -b, a, x - a * x + b * y, y - b * x - a * y] }
+  }, [box, paints, samples, settle])
+  return <AnimatedGroup animatedProps={animatedProps}>{children}</AnimatedGroup>
+}
+
+function collectArtwork(bound: CompiledDeclaration) {
+  const layers = new Map<string, Paint<SvgMark>[]>()
+  bound.steps.forEach(({ style: { svg } }, step) => {
+    if (!svg) return
+    for (const mark of svg.marks) {
+      const key = `${mark.kind}:${mark.key}`
+      if (!layers.has(key)) layers.set(key, [])
+      layers.get(key)!.push({ mark, step })
+    }
+  })
+  return layers
+}
+
+function SvgArtwork({ bound, viewport, parts, playhead }: Readonly<{
+  bound: CompiledDeclaration; viewport: SvgTrack; parts: KuiParts | undefined; playhead: KuiController
+}>) {
+  const layers = useMemo(() => collectArtwork(bound), [bound])
+  const { reducedMotion } = useDevice()
+  const settle = reducedMotion === true && bound.reducedMotion !== 'shorten'
+  const { samples } = playhead
+  const { box, viewBox } = viewport
+  return (
+    <Svg width="100%" height="100%" viewBox={viewBox}>
+      {[...layers].map(([key, paints]) => {
+        const { mark } = paints[0]!
+        if (mark.kind === 'path') return <PaintedPath key={key} box={box} paints={paints as Paint<PathMark>[]} samples={samples} settle={settle} />
+        if (mark.kind === 'bar') return <PaintedBar key={key} paints={paints as Paint<BarMark>[]} samples={samples} settle={settle} />
+        return <PaintedLogo key={key} box={box} paints={paints as Paint<LogoMark>[]} samples={samples} settle={settle}>{parts![mark.key]}</PaintedLogo>
+      })}
+    </Svg>
+  )
+}
+
+/** SVG artwork paints inside its existing Kui host and uses that host's playhead. */
+export function svgContent(children: ReactNode, bound: CompiledDeclaration | undefined, parts: KuiParts | undefined, playhead: KuiController) {
+  const viewport = bound?.steps.find((step) => step.style.svg)?.style.svg
+  return { children: viewport
+    ? <>{children}<SvgArtwork bound={bound!} viewport={viewport} parts={parts} playhead={playhead} /></>
+    : children }
+}

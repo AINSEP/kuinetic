@@ -1,3 +1,4 @@
+import { svgParameters } from '../svg/draw.js'
 import { ADVANCED_TIER_CATALOG, DEFAULT_TIER_CATALOG, THREE_D_TIER_CATALOG } from '../../shared/catalog/index.js'
 import type { PresetDescriptor, PrimitiveDescriptor, TrackDescriptor } from '../../shared/motion/descriptors.js'
 import { PROGRESS_RING_TRACK } from '../../shared/motion/meters.js'
@@ -9,7 +10,11 @@ import { CSS_TIMING_PARAMETERS } from '../../shared/timing/parameters.js'
 import { cascadeTime, timeMs } from '../../shared/timing/sequence.js'
 import { readTween } from '../../shared/tween/model.js'
 import type { TweenDirection, TweenRead } from '../../shared/tween/model.js'
+import { foldScrollParams } from '../scroll/timeline.js'
 import type { EffectSpec, ParameterSchema, Timeline } from '../../shared/types.js'
+import { fieldTiming } from '../forms/fields.js'
+import { textPlaybackLoops } from '../text/playback.js'
+import { splitMotion } from '../text/split.js'
 
 /** One spec, resolved against the shared catalogs and ready to sequence. */
 export interface ResolvedEffect {
@@ -124,15 +129,24 @@ function readEffectTween(raw: EffectSpec, found: Found, warn: (message: string) 
 function parameterDefaults(name: string, found: Found, keyframed: boolean) {
   // The step-progress alias keeps its identity. Deck options come from the slide preset.
   const slide = name === 'carousel' ? catalogs().presets.get('carousel-slide') : undefined
-  const schema = schemaOf(found.primitive, keyframed)
+  const schema = { ...schemaOf(found.primitive, keyframed), ...svgParameters(found) }
   const merged = slide ? { ...schema, ...catalogs().primitives.get(slide.primitive)!.parameters } : schema
   const defaults = Object.fromEntries(Object.entries(merged).map(([key, param]) => [key, param.default]))
   return { schema: merged, defaults: { ...defaults, ...found.preset?.params, ...slide?.params } }
 }
 
-function resolveOne(raw: EffectSpec, found: Found, timeline: Timeline): ResolvedEffect {
+function withFieldTiming(name: string, found: Found): Found {
+  const timing = fieldTiming(name)
+  if (!timing) return found
+  const { primitive } = found
+  return { ...found, primitive: { ...primitive, parameters: { ...timing, ...primitive.parameters } } }
+}
+
+function resolveOne(raw: EffectSpec, preset: Found, timeline: Timeline): ResolvedEffect {
+  const found = withFieldTiming(raw.name, preset)
   const diagnostics: string[] = []
   const warn = (message: string) => diagnostics.push(message)
+  raw = foldScrollParams(raw, found.primitive.id, warn)
   const tween = readEffectTween(raw, found, warn)
   const keyframed = found.tracks.length > 0 || tween !== undefined
   const { schema, defaults } = parameterDefaults(raw.name, found, keyframed)
@@ -147,6 +161,8 @@ function resolveOne(raw: EffectSpec, found: Found, timeline: Timeline): Resolved
     durationMs: timeMs(spec.duration ?? authoredTime('duration') ?? '') ?? 0,
     ease: spec.easing ?? params.ease ?? CSS_TIMING_PARAMETERS.ease!.default,
     ...playbackOf(spec, { ...found, keyframed }, timeline, warn),
+    ...(found.primitive.id === 'split-text-motion' && splitMotion(params)),
+    ...(textPlaybackLoops(found.primitive.id, params) && { repeat: 'infinite' }),
   }
 }
 

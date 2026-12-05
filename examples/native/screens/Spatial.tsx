@@ -1,0 +1,35 @@
+import { Alert, Button, ScrollView, StyleSheet, Text, View } from 'react-native'
+import { Kui, useKui } from 'kuinetic/native'
+
+export const title = 'Spatial'
+
+export default function Spatial() {
+  const book = useKui('book-page-turn 900ms ease-in-out')
+  const fold = useKui('fold-panel 650ms ease-out')
+  const flip = useKui('card-flip-y 900ms ease-in-out')
+  return (
+    <ScrollView contentContainerStyle={styles.content}>
+      <Kui parts={{
+        front: <View style={[styles.surface, styles.front]}><Button title="Front action" onPress={() => Alert.alert('Front action')} /></View>,
+        back: <View style={[styles.surface, styles.back]}><Button title="Back action" onPress={() => Alert.alert('Back action')} /></View>,
+      }} fx="flip-card 700ms" />
+      <Kui style={[styles.surface, styles.front]} motion={book}><Text>Left-bound page</Text></Kui>
+      <View style={styles.controls}>
+        <Button title="Turn page" onPress={book.restart} />
+        <Button title="Reverse page" onPress={() => { book.reverse(); book.play() }} />
+      </View>
+      <Kui style={[styles.surface, styles.back]} motion={fold}><Text>Top-hinged panel</Text></Kui>
+      <Button title="Unfold panel" onPress={fold.restart} />
+      <Kui.Text style={[styles.surface, styles.front]} motion={flip}>Single surface</Kui.Text>
+      <Button title="Spin single surface" onPress={flip.restart} />
+    </ScrollView>
+  )
+}
+
+const styles = StyleSheet.create({
+  content: { gap: 12, padding: 16 },
+  surface: { minHeight: 72, padding: 16, justifyContent: 'center', borderRadius: 8 },
+  front: { backgroundColor: '#b9dbf5' },
+  back: { backgroundColor: '#fec86a' },
+  controls: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
+})
