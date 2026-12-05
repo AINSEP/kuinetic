@@ -1176,6 +1176,12 @@ function surfaceTime(surface: ShaderSurface, now: number): number {
   return surface.time
 }
 
+function isSurfaceInViewport(el: HTMLElement, win: AnyWindow): boolean {
+  const view = { left: 0, top: 0, right: win?.innerWidth ?? 1000, bottom: win?.innerHeight ?? 800 }
+  const overlap = intersectBox(el.getBoundingClientRect(), view)
+  return overlap.left < overlap.right && overlap.top < overlap.bottom
+}
+
 /**
  * Singleton WebGL2 Renderer.
  */
@@ -1441,7 +1447,9 @@ export class SharedShaderRenderer {
 
   private observeSurface(id: string, el: HTMLElement, onExit?: () => void): void {
     const existing = this.targets.get(el)
-    const visible = existing ? existing.values().next().value!.visible : !this.observer
+    // The observer can deliver its first entry after the first paint. Seed from the viewport
+    // so a visible activation draws on the next frame, then let the observer track changes.
+    const visible = existing ? existing.values().next().value!.visible : !this.observer || isSurfaceInViewport(el, this.window)
     const surface = { el, onExit, visible }
     this.surfaces.set(id, surface)
     if (!visible) this.offscreen++

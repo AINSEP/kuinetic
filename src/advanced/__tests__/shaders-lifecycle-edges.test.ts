@@ -62,7 +62,7 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-function visibilityFixture() {
+function visibilityFixture(viewport?: { innerWidth: number; innerHeight: number }) {
   let deliver!: IntersectionObserverCallback
   const observer = { observe: vi.fn(), unobserve: vi.fn(), disconnect: vi.fn() }
   class Observer {
@@ -85,11 +85,11 @@ function visibilityFixture() {
     createCanvas: () => canvas,
     raf,
     caf: (id) => { frames.delete(id!) },
-    window: { innerWidth: 1000, innerHeight: 800, IntersectionObserver: Observer } as unknown as Window,
+    window: { ...viewport, IntersectionObserver: Observer } as unknown as Window,
   })
   setSharedShaderRenderer(renderer)
-  const add = () => {
-    const el = document.body.appendChild(loadedImage())
+  const add = (left = 10, top = 10) => {
+    const el = document.body.appendChild(loadedImage({ left, top, width: 100, height: 100 }))
     const inst = prepareShaders(el, paramsFor({ mode: 'liquid' }), createRealPrepareContext(el))
     inst.activate()
     return { el, inst }
@@ -117,15 +117,28 @@ function visibilityFixture() {
 }
 
 describe('shader surface frame scheduling', () => {
-  it('queues nothing until on screen and resumes on the next frame without catching up', () => {
-    const f = visibilityFixture()
-    const { el, inst } = f.add()
-    expect(f.raf).not.toHaveBeenCalled()
+  it.each([[601, 10], [10, 451]])('queues nothing at (%i, %i) until the surface enters the viewport', (left, top) => {
+    const f = visibilityFixture({ innerWidth: 600, innerHeight: 450 })
+    const { el, inst } = f.add(left, top)
     expect(f.observer.observe).toHaveBeenCalledWith(el)
     f.move(el, false)
-    expect(f.frames.size).toBe(0)
+    expect(f.raf).not.toHaveBeenCalled()
+    el.getBoundingClientRect = loadedImage().getBoundingClientRect
     f.move(el, true)
+    expect(f.frames.size).toBe(1)
     f.frame(1000)
+    expect(f.gl.drawArrays).toHaveBeenCalledOnce()
+    inst.destroy()
+  })
+
+  it('draws on the first frame before observer delivery and resumes without catching up', () => {
+    const f = visibilityFixture()
+    const { el, inst } = f.add()
+    expect(f.observer.observe).toHaveBeenCalledWith(el)
+    expect(f.frames.size).toBe(1)
+    f.frame(1000)
+    expect(f.gl.drawArrays).toHaveBeenCalledOnce()
+    f.move(el, true)
     f.frame(1250)
     const phase = f.time()
     expect(phase).toBeTypeOf('number')
