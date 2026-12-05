@@ -3,7 +3,7 @@ import { useDerivedValue, useFrameCallback, useSharedValue } from 'react-native-
 import type { FrameInfo, SharedValue } from 'react-native-reanimated'
 import { scheduleOnRN } from 'react-native-worklets'
 import type { ReducedMotionPolicy } from '../../shared/types.js'
-import type { CompiledDeclaration } from '../compile/index.js'
+import type { CompiledDeclaration, PlaybackBinding } from '../compile/index.js'
 import type { Reporter } from '../diagnostics.js'
 import type { KuiDeclaration } from '../context.js'
 import type { Core, Host, PlayheadState } from './controls.js'
@@ -56,7 +56,7 @@ export interface KuiController {
 const INTERNAL = Symbol('nativePlayhead')
 type NativeController = KuiController & {
   [INTERNAL]: {
-    restore(): void; state(): PlayheadState; attach(mask: string): () => void
+    restore(): void; state(): PlayheadState; attach(binding: PlaybackBinding): () => void
     forward(): boolean; direction: SharedValue<number>
   }
 }
@@ -64,9 +64,10 @@ type NativeController = KuiController & {
 /** Keep one transport for all attached hosts, including steps only some of them can paint. */
 export function usePlayheadBinding(motion: KuiController | undefined, compiled: CompiledDeclaration | undefined) {
   const mask = compiled?.steps.map((step) => step.support === 'supported' ? '1' : '0').join('')
+  const encoded = JSON.stringify(compiled?.steps.map((step) => step.renderer === 'split' && step.endMs !== null ? step.durationMs : null))
   useLayoutEffect(() => {
-    if (motion && mask !== undefined) return (motion as NativeController)[INTERNAL].attach(mask)
-  }, [motion, mask])
+    if (motion && mask !== undefined) return (motion as NativeController)[INTERNAL].attach({ mask, durations: JSON.parse(encoded!) })
+  }, [motion, mask, encoded])
 }
 
 /** Reapply a retained row's finished pose without starting or completing a run. */
@@ -139,10 +140,10 @@ function useInitialPlayback(controller: KuiController, autoplay: boolean): void 
 }
 
 function useBindings() {
-  const [bindings, setBindings] = useState<ReadonlyMap<symbol, string>>(() => new Map())
-  const attach = useCallback((mask: string) => {
+  const [bindings, setBindings] = useState<ReadonlyMap<symbol, PlaybackBinding>>(() => new Map())
+  const attach = useCallback((binding: PlaybackBinding) => {
     const key = Symbol()
-    setBindings((current) => new Map(current).set(key, mask))
+    setBindings((current) => new Map(current).set(key, binding))
     return () => setBindings((current) => {
       const rest = new Map(current)
       rest.delete(key)
@@ -153,7 +154,7 @@ function useBindings() {
 }
 
 function usePlaybackPlan(
-  declaration: KuiDeclaration | undefined, bound: CompiledDeclaration | undefined, bindings: ReadonlyMap<symbol, string>,
+  declaration: KuiDeclaration | undefined, bound: CompiledDeclaration | undefined, bindings: ReadonlyMap<symbol, PlaybackBinding>,
 ) {
   const compiled = useMemo(() => {
     if (bindings.size > 0 && declaration?.prepared) return declaration.prepared.attachedPlayback([...bindings.values()])

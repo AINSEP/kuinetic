@@ -1,11 +1,13 @@
 import type { ParsedValue, ReducedMotionPolicy, Timeline } from '../../shared/types.js'
 import { loopPolicy, resolvedPolicy, strictestPolicy } from '../../shared/reduced-motion.js'
+import { splitRevealFinishMs } from '../../shared/text/reveal.js'
 import { bindGestureAxes, bindRenderer, prepareRenderer, withoutRenderer } from '../renderers.js'
 import type { Attachment } from '../renderers.js'
 import { resolveEffects } from './resolve.js'
 import { compose, sequence } from './schedule.js'
 import type { Scheduled } from './schedule.js'
 import type { CompiledDeclaration, CompiledStep } from './types.js'
+import { splitRuns } from '../text/split.js'
 
 export type { CompiledDeclaration } from './types.js'
 
@@ -47,12 +49,34 @@ function compileStep(step: Scheduled, rendered: ReturnType<typeof prepareRendere
   }
 }
 
-/** Schedule authored steps once, then compose only the renderers available at each attachment. */
+export interface PlaybackBinding {
+  mask: string
+  durations: (number | null)[]
+}
+
+function splitDuration(step: CompiledStep, host: Attachment): number | null {
+  const split = step.style.split
+  if (!split || step.endMs === null) return null
+  const count = split.unit === 'lines' ? host.textLines ?? 1
+    : splitRuns(host.text!, split.unit).filter(({ animated }) => animated).length
+  // A negative stagger starts later runs early, so the first run still determines the end.
+  return splitRevealFinishMs({ ...split, delayMs: 0, staggerMs: Math.max(0, split.staggerMs) }, count)
+}
+
+/** Schedule authored steps and include measured durations when a host provides them. */
 export function prepareDeclaration(parsed: ParsedValue) {
   const sequenceWarnings: string[] = []
   const timeline = (parsed.timeline ?? 'time') as Timeline
-  const scheduled = sequence(resolveEffects(parsed.specs, timeline), timeline, (message) => sequenceWarnings.push(message))
+  const resolved = resolveEffects(parsed.specs, timeline)
+  const scheduled = sequence(resolved, timeline, (message) => sequenceWarnings.push(message))
   const prepared = scheduled.map((step) => compileStep(step, prepareRenderer(step.effect)))
+  const withDurations = (durations: readonly (number | null)[], diagnostics: string[]) => {
+    if (durations.some((duration) => duration !== null)) return sequence(resolved, timeline, (message) => diagnostics.push(message), durations)
+    diagnostics.push(...sequenceWarnings)
+    return scheduled
+  }
+  const retime = (step: CompiledStep, { startMs, endMs }: Scheduled, duration: number | null) =>
+    ({ ...step, startMs, endMs, durationMs: duration ?? step.durationMs })
   const policies = new Map(scheduled.map(({ index, effect, repeat }) => [index, loopPolicy(effect.primitive.reducedMotion ?? 'shorten', repeat)]))
   const playback = (steps: CompiledStep[], diagnostics: string[]): CompiledDeclaration => {
     const live = steps.filter((step) => step.support === 'supported' && step.renderer !== 'hold')
@@ -68,21 +92,33 @@ export function prepareDeclaration(parsed: ParsedValue) {
     const attachmentWarnings: string[] = []
     const available = host ? bindGestureAxes(prepared.map((step) => bindRenderer(step, host, timeline, attachmentWarnings)), attachmentWarnings)
       : prepared
-    const diagnostics = [...sequenceWarnings]
-    const paintable = scheduled.flatMap((step, i) => available[i]!.renderer === null ? [] : [{ ...step, channels: available[i]!.channels }])
+    const durations = host ? available.map((step) => splitDuration(step, host)) : []
+    const diagnostics: string[] = []
+    const timed = withDurations(durations, diagnostics)
+    const paintable = timed.flatMap((step, i) => available[i]!.renderer === null ? [] : [{ ...step, channels: available[i]!.channels }])
     const composed = new Map(compose(paintable, timeline, (message) => diagnostics.push(message)).map((step) => [step.index, step]))
     const steps = available.map((step, i) => {
       const result = composed.get(step.index)
       if (result?.dropped) return withoutRenderer(step, 'dropped')
       diagnostics.push(...scheduled[i]!.effect.diagnostics)
-      return result?.composite ? { ...step, composite: result.composite } : step
+      const painted = timed === scheduled ? step : retime(step, timed[i]!, durations[i]!)
+      return result?.composite ? { ...painted, composite: result.composite } : painted
     })
     diagnostics.push(...attachmentWarnings)
     return playback(steps, diagnostics)
   }
   // A controller uses the union of the steps its attached hosts can paint on the same clock.
-  const attachedPlayback = (bindings: readonly string[]) => playback(prepared.map((step, i) =>
-    bindings.some((mask) => mask[i] === '1') ? step : withoutRenderer(step, 'unsupported')), [])
+  const attachedPlayback = (bindings: readonly PlaybackBinding[]) => {
+    const durations = prepared.map((_, i) => {
+      const maximum = Math.max(-1, ...bindings.map((binding) => binding.durations[i] ?? -1))
+      return maximum < 0 ? null : maximum
+    })
+    const timed = withDurations(durations, [])
+    return playback(prepared.map((step, i) => {
+      if (!bindings.some(({ mask }) => mask[i] === '1')) return withoutRenderer(step, 'unsupported')
+      return timed === scheduled ? step : retime(step, timed[i]!, durations[i]!)
+    }), [])
+  }
   return { bind, attachedPlayback }
 }
 
