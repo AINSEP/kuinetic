@@ -3,7 +3,7 @@ import { useDerivedValue, useFrameCallback, useSharedValue } from 'react-native-
 import type { FrameInfo, SharedValue } from 'react-native-reanimated'
 import { scheduleOnRN } from 'react-native-worklets'
 import type { ReducedMotionPolicy } from '../../shared/types.js'
-import type { CompiledDeclaration } from '../compile/index.js'
+import type { CompiledDeclaration, PlaybackBinding } from '../compile/index.js'
 import type { Reporter } from '../diagnostics.js'
 import type { KuiDeclaration } from '../context.js'
 import type { Core, Host, PlayheadState } from './controls.js'
@@ -53,17 +53,38 @@ export interface KuiController {
   readonly declaration: KuiDeclaration | undefined
 }
 
+type VisibleBinding = PlaybackBinding & { visible: boolean }
+
 const INTERNAL = Symbol('nativePlayhead')
 type NativeController = KuiController & {
-  [INTERNAL]: { restore(): void; state(): PlayheadState; attach(mask: string): () => void }
+  [INTERNAL]: {
+    restore(): void; state(): PlayheadState; attach(binding: VisibleBinding): () => void
+    forward(): boolean; direction: SharedValue<number>; intent: ReturnType<typeof transportIntent>; runId: SharedValue<number>
+  }
+}
+
+function transportIntent(host: Host) {
+  return {
+    getSnapshot: () => !host.paused && (host.live || host.done) ? host.runs : 0,
+    subscribe(listener: () => void) {
+      host.intentListeners.add(listener)
+      return () => { host.intentListeners.delete(listener) }
+    },
+  }
+}
+
+export function playbackIntent(playhead: KuiController) {
+  return (playhead as NativeController)[INTERNAL].intent
 }
 
 /** Keep one transport for all attached hosts, including steps only some of them can paint. */
-export function usePlayheadBinding(motion: KuiController | undefined, compiled: CompiledDeclaration | undefined) {
+export function usePlayheadBinding(motion: KuiController | undefined, compiled: CompiledDeclaration | undefined, visible: boolean) {
   const mask = compiled?.steps.map((step) => step.support === 'supported' ? '1' : '0').join('')
+  const encoded = JSON.stringify(compiled?.steps.map((step) =>
+    (step.renderer === 'split' || step.renderer === 'text-playback') && step.endMs !== null ? step.durationMs : null))
   useLayoutEffect(() => {
-    if (motion && mask !== undefined) return (motion as NativeController)[INTERNAL].attach(mask)
-  }, [motion, mask])
+    if (motion && mask !== undefined) return (motion as NativeController)[INTERNAL].attach({ mask, durations: JSON.parse(encoded!), visible })
+  }, [motion, mask, encoded, visible])
 }
 
 /** Reapply a retained row's finished pose without starting or completing a run. */
@@ -76,6 +97,19 @@ export function cadenceState(playhead: KuiController): PlayheadState {
   return (playhead as NativeController)[INTERNAL].state()
 }
 
+export function playbackForward(playhead: KuiController): boolean {
+  return (playhead as NativeController)[INTERNAL].forward()
+}
+
+export function playbackDirection(playhead: KuiController): SharedValue<number> {
+  return (playhead as NativeController)[INTERNAL].direction
+}
+
+/** Playback generations let JS text distinguish a replay at time zero from an old frame. */
+export function playbackRunId(playhead: KuiController): SharedValue<number> {
+  return (playhead as NativeController)[INTERNAL].runId
+}
+
 function transportState(host: Host): PlayheadState {
   if (host.paused) return 'paused'
   if (host.live) return 'running'
@@ -83,11 +117,11 @@ function transportState(host: Host): PlayheadState {
 }
 
 /** The JS-side bookkeeping, refreshed each render with the reporter and what the OS and screen say now. */
-function useHost(reporter: Reporter, compiled: CompiledDeclaration | undefined, delayMs: number, plan: Plan): Host {
+function useHost(reporter: Reporter, compiled: CompiledDeclaration | undefined, plan: Plan, { delayMs, visible }: { delayMs: number; visible: boolean }): Host {
   const { focused } = useContext(KuiContext)
   const device = useDevice()
   const host = useRef<Host>({
-    plan, runs: 0, listeners: new Set(), frame: undefined, reporter, held: false, live: false, paused: false, done: false, reduce: undefined, delayMs,
+    plan, runs: 0, listeners: new Set(), intentListeners: new Set(), frame: undefined, reporter, held: false, live: false, paused: false, done: false, forward: true, reduce: undefined, delayMs,
   }).current
   host.plan = plan
   host.reporter = reporter
@@ -95,8 +129,14 @@ function useHost(reporter: Reporter, compiled: CompiledDeclaration | undefined, 
   // Offscreen (an unfocused screen) and hidden (a backgrounded app) are shared's own pause reasons.
   // So is `held`, used here until the OS has said whether reduced motion is on: nothing plays
   // frames it might have to settle, and the policy applies once the answer lands.
-  host.held = !deviceAllowsMotion(device, focused)
+  host.held = !deviceAllowsMotion(device, focused && visible)
   host.reduce = device.reducedMotion && compiled ? REDUCED_MS[compiled.reducedMotion] : undefined
+  // Detach: stop the frame callback and drop completion listeners.
+  useEffect(() => () => {
+    host.runs += 1
+    host.frame!.setActive(false)
+    host.listeners.clear()
+  }, [host])
   return host
 }
 
@@ -128,26 +168,31 @@ function useInitialPlayback(controller: KuiController, autoplay: boolean): void 
 }
 
 function useBindings() {
-  const [bindings, setBindings] = useState<ReadonlyMap<symbol, string>>(() => new Map())
-  const attach = useCallback((mask: string) => {
+  const [bindings, setBindings] = useState<ReadonlyMap<symbol, VisibleBinding>>(() => new Map())
+  const attach = useCallback((binding: VisibleBinding) => {
     const key = Symbol()
-    setBindings((current) => new Map(current).set(key, mask))
+    setBindings((current) => new Map(current).set(key, binding))
     return () => setBindings((current) => {
       const rest = new Map(current)
       rest.delete(key)
       return rest
     })
   }, [])
-  return { bindings, attach }
+  const hosts = [...bindings.values()]
+  const painting = hosts.filter(({ mask }) => mask.includes('1'))
+  // Visibility changes keep the playback plan stable. Only a host that paints can keep it running.
+  const bindingsForPlan = hosts.map(({ mask, durations }) => JSON.stringify({ mask, durations })).sort((a, b) => a.localeCompare(b))
+  return { attach, encodedBindings: hosts.length ? `[${bindingsForPlan.join(',')}]` : undefined,
+    visible: painting.length === 0 || painting.some(({ visible }) => visible) }
 }
 
 function usePlaybackPlan(
-  declaration: KuiDeclaration | undefined, bound: CompiledDeclaration | undefined, bindings: ReadonlyMap<symbol, string>,
+  declaration: KuiDeclaration | undefined, bound: CompiledDeclaration | undefined, encodedBindings: string | undefined,
 ) {
   const compiled = useMemo(() => {
-    if (bindings.size > 0 && declaration?.prepared) return declaration.prepared.attachedPlayback([...bindings.values()])
+    if (encodedBindings !== undefined && declaration?.prepared) return declaration.prepared.attachedPlayback(JSON.parse(encodedBindings))
     return bound ?? declaration?.compiled
-  }, [bound, declaration, bindings])
+  }, [bound, declaration, encodedBindings])
   const { plan, warnings } = useMemo(() => {
     const messages: string[] = []
     return { plan: buildPlan(compiled, (message) => messages.push(message)), warnings: messages }
@@ -162,17 +207,21 @@ function usePlaybackPlan(
  * playhead reaches 0 (a parent cascade's offset): read when a run starts, so a changed delay never
  * replays a host that already ran.
  */
-export function usePlayhead(declaration: KuiDeclaration | undefined, autoplay: boolean, delayMs = 0, bound?: CompiledDeclaration): KuiController {
+export function usePlayhead(
+  declaration: KuiDeclaration | undefined, autoplay: boolean, delayMs = 0,
+  { bound, visible = true }: { bound?: CompiledDeclaration; visible?: boolean } = {},
+): KuiController {
   const { reporter } = useContext(KuiContext)
-  const { bindings, attach } = useBindings()
-  const { compiled, plan, warnings } = usePlaybackPlan(declaration, bound, bindings)
+  const { attach, encodedBindings, visible: bindingVisible } = useBindings()
+  const { compiled, plan, warnings } = usePlaybackPlan(declaration, bound, encodedBindings)
   const elapsed = useSharedValue(0)
   const state = useSharedValue<PlayheadState>('idle')
   const speed = useSharedValue(1)
   const direction = useSharedValue(1)
   const runId = useSharedValue(0)
   const boost = useSharedValue(1)
-  const host = useHost(reporter, compiled, delayMs, plan)
+  const host = useHost(reporter, compiled, plan, { delayMs, visible: visible && bindingVisible })
+  const intent = useMemo(() => transportIntent(host), [host])
 
   // Runs on the JS thread when a run ends. A restart or cancel since then makes `id` stale.
   const finish = useCallback((id: number) => {
@@ -208,21 +257,16 @@ export function usePlayhead(declaration: KuiDeclaration | undefined, autoplay: b
   const controller = useMemo(
     (): NativeController => ({
       ...transport(core), ...tuning(core), elapsed, progress, state, samples, declaration,
-      [INTERNAL]: { restore: () => settleRun(core, true, false), state: () => transportState(host), attach },
+      [INTERNAL]: { restore: () => settleRun(core, true, false), state: () => transportState(host), attach,
+        forward: () => host.forward, direction, intent, runId },
     }),
-    [core, elapsed, progress, state, samples, declaration, host, attach],
+    [core, elapsed, progress, state, samples, declaration, host, attach, direction, intent, runId],
   )
 
   useEffect(() => {
     if (__DEV__) for (const message of warnings) reporter.warn(message)
   }, [warnings, reporter])
-  useInitialPlayback(controller, autoplay)
+  useInitialPlayback(controller, compiled?.scroll ? false : autoplay)
   useDeviceEffects(host, boost, core)
-  // Detach: stop the frame callback and drop completion listeners.
-  useEffect(() => () => {
-    host.runs += 1
-    host.frame!.setActive(false)
-    host.listeners.clear()
-  }, [host])
   return controller
 }

@@ -7,7 +7,8 @@ import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg'
 import type { RectProps } from 'react-native-svg'
 import { clamp01 } from '../../shared/scroll/progress.js'
 import { dashAt } from '../../shared/svg/draw.js'
-import { activationOf } from '../activation.js'
+import { activationOf, pointerActivation } from '../activation.js'
+import type { ActivationSpec } from '../../shared/activation.js'
 import type { Edge } from '../activation.js'
 import type { KuiDeclaration } from '../context.js'
 import type { CompiledDeclaration } from '../compile/types.js'
@@ -50,8 +51,8 @@ export function useInteractionEdges(deliver: (edge: Edge) => void, mask: number,
   return { edge, input }
 }
 
-export function useInputActivation(declaration: KuiDeclaration | undefined, bound: CompiledDeclaration | undefined, toggle: boolean) {
-  const fallback = interactionActivation(bound)
+export function useInputActivation(declaration: KuiDeclaration | undefined, bound: CompiledDeclaration | undefined, toggle: boolean, fallbackActivation?: string) {
+  const fallback = fallbackActivation ?? interactionActivation(bound)
   const spec = useMemo(() => activationOf(declaration, toggle, fallback), [declaration, toggle, fallback])
   const implicit = declaration?.parsed.activation === undefined
   const hoverPair = spec?.names.join('/') === 'hover/unhover'
@@ -59,7 +60,8 @@ export function useInputActivation(declaration: KuiDeclaration | undefined, boun
   return { spec, mask: hoverPair ? continuous : 0, mixed: implicit && hoverPair }
 }
 
-export function pointerEvents(props: ViewProps, edge: (edge: Edge) => void, touch?: Parameters<typeof touchPointer>[0]): ViewProps {
+export function pointerEvents(props: ViewProps, edge: (edge: Edge) => void, spec: ActivationSpec | undefined, touch?: Parameters<typeof touchPointer>[0]): ViewProps | undefined {
+  if (!touch && !pointerActivation(spec)) return
   return {
     ...(touch && passiveTouch(props, touch)),
     onPointerEnter(event) {

@@ -109,6 +109,7 @@ export interface RecycleInput {
  * @complexity O(1) time and space.
  */
 export function recycleShift(input: RecycleInput): number | undefined {
+  'worklet'
   const { centre, cycle, nextPixel, shown, reach, looping, instant, previous } = input
   const midpoint = instant ? nextPixel : (nextPixel + shown) / 2
   const shift = (looping ? Math.floor((midpoint - centre + cycle / 2) / cycle) : 0) * cycle

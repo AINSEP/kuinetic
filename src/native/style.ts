@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { useMemo, useRef } from 'react'
 import { I18nManager, StyleSheet } from 'react-native'
 import type { StyleProp, ViewStyle } from 'react-native'
 import { interpolateColor, useAnimatedStyle } from 'react-native-reanimated'
@@ -10,12 +10,17 @@ import type { StyleChannel, StyleChannelTrack, StyleTrack } from './compile/type
 import { useDevice } from './device.js'
 import { panTransform } from './gesture/pan.js'
 import type { PanOptions, PanState } from './gesture/pan.js'
-import { touchTransform } from './interaction/touch.js'
+import { navigationBase, paintNavigation } from './navigation.js'
+import type { NavigationPaint } from './navigation.js'
+import { touchTransform } from './interaction/touch-pose.js'
 import type { useTouchPaint } from './interaction/touch.js'
 import { pressProgress, shadowAt } from './interaction/tracks.js'
 import { pathTransform } from './path/travel.js'
 import type { PaintedPath } from './path/travel.js'
+import type { PinFrame } from './scroll/pin.js'
 import type { StepSample } from './playhead/sample.js'
+import { turnTransform } from './spatial/flip.js'
+import type { TurnTrack } from './spatial/flip.js'
 
 /**
  * The style renderer. `styleSet` runs once on the JS thread and keeps each live step's style track
@@ -41,9 +46,15 @@ export interface StyleBase {
   boxShadow?: ViewStyle['boxShadow']
 }
 
+function isStyleStep({ renderer, style }: CompiledDeclaration['steps'][number], invalid?: boolean): boolean {
+  if (renderer === 'interaction') return true
+  const paintsHost = renderer === 'style' || style.feedback?.kind === 'particles' || (renderer === 'form' && invalid)
+  return Boolean(paintsHost && (style.channels.length > 0 || style.origin || style.path || style.turn))
+}
+
 /** The live steps of a compiled declaration that paint something. */
-export function styleSet(compiled: CompiledDeclaration | undefined): StyleStep[] {
-  return (compiled?.steps ?? []).flatMap((step, i) => (((step.renderer === 'style' && (step.style.channels.length > 0 || step.style.origin || step.style.path)) || step.renderer === 'interaction')
+export function styleSet(compiled: CompiledDeclaration | undefined, invalid?: boolean): StyleStep[] {
+  return (compiled?.steps ?? []).flatMap((step, i) => (isStyleStep(step, invalid)
     ? [{ step: i, infinite: step.repeat === 'infinite', additive: step.composite === 'add', track: step.style }]
     : []))
 }
@@ -60,7 +71,7 @@ export function baseOf(style: StyleProp<object>): StyleBase {
 export const inlineDirection = (): 1 | -1 => (I18nManager.getConstants().isRTL ? -1 : 1)
 
 /** A channel's value at eased `progress`; an end the track omits is `base`. Extrapolates past 0 and 1 (springs, back curves). */
-function valueAt(track: StyleChannelTrack, progress: number, base: number, dir: number): number {
+export function valueAt(track: StyleChannelTrack, progress: number, base: number, dir: number): number {
   'worklet'
   const points = track.stops.map((s) => ({ at: s.at, value: s.inline ? s.value * dir : s.value }))
   if (points[0]!.at > 0) points.unshift({ at: 0, value: base })
@@ -157,15 +168,19 @@ function authoredTransforms(values: Running, transform: object[]): object[] {
 }
 
 /** Project first, then translate, rotate and scale in CSS individual-property order. */
-function transformOf(values: Running, base: StyleBase): object[] {
+function transformOf(values: Running, base: StyleBase, turn: TrackPose<TurnTrack> | undefined): object[] {
   'worklet'
   const remaining = { ...values }
   const authored = authoredTransforms(remaining, base.transform)
   const out: object[] = []
   if (values.translateZ) out.push({ scale: values.translateZ.value })
-  for (const channel of ['perspective', 'translateX', 'translateY', 'rotate', 'rotateX', 'scale', 'flapScale', 'scaleX', 'scaleY'] as const) {
+  for (const channel of ['perspective', 'translateX', 'translateY', 'rotate', 'rotateX', 'skewY', 'scale', 'flapScale', 'scaleX', 'scaleY'] as const) {
     const value = remaining[channel]
     if (value) out.push(styleEntry(channel, value))
+  }
+  if (turn) {
+    const { axis, perspective, from, to } = turn.track
+    out.push(...turnTransform(perspective, axis, from + (to - from) * turn.sample.progress))
   }
   return [...out, ...authored]
 }
@@ -191,10 +206,26 @@ function paintOf({ values, boxShadow }: Paint, transform: object[], origin: stri
   return style
 }
 
-/** The first path supplies the initial pose. Later paths take over when they start. */
-function nextPath(current: { path: PaintedPath; sample: StepSample } | undefined, path: PaintedPath | undefined, sample: StepSample) {
+interface TrackPose<T> {
+  track: T
+  sample: StepSample
+}
+
+/** The first track supplies the initial pose. Later tracks take over when they start. */
+function nextPose<T>(current: TrackPose<T> | undefined, track: T | undefined, sample: StepSample): TrackPose<T> | undefined {
   'worklet'
-  return path && (!current || sample.state !== 'before') ? { path, sample } : current
+  return track && (!current || sample.state !== 'before') ? { track, sample } : current
+}
+
+function paintTransforms(output: Paint, base: StyleBase, layers: {
+  origin: string | undefined; path: TrackPose<PaintedPath> | undefined; turn: TrackPose<TurnTrack> | undefined
+}) {
+  'worklet'
+  const { origin, path, turn } = layers
+  const pivot = turn?.track.origin ?? origin
+  const transform = transformOf(output.values, base, turn)
+  if (path) transform.unshift(...pathTransform(path.track, path.sample, pivot ?? base.origin))
+  return paintOf(output, transform, pivot)
 }
 
 interface Paint {
@@ -226,17 +257,17 @@ export function styleAt(input: StyleInput, samples: StepSample[], settled: boole
   if (input.reduced) return reducedAt(input.base, input.reduced, progress)
   const output: Paint = { values: {} }
   let origin: string | undefined
-  let path: ReturnType<typeof nextPath>
+  let path: TrackPose<PaintedPath> | undefined
+  let turn: TrackPose<TurnTrack> | undefined
   for (const live of input.steps) {
     const sample = samples[live.step]
     if (!sample || (settled && live.infinite)) continue
     origin = live.track.origin ?? origin
-    path = nextPath(path, input.paths?.[live.step], sample)
+    path = nextPose(path, input.paths?.[live.step], sample)
+    turn = nextPose(turn, live.track.turn, sample)
     applyPaint(live, sample, input, output)
   }
-  const transform = transformOf(output.values, input.base)
-  if (path) transform.unshift(...pathTransform(path.path, path.sample, origin ?? input.base.origin))
-  return paintOf(output, transform, origin)
+  return paintTransforms(output, input.base, { origin, path, turn })
 }
 
 interface DragStyle {
@@ -249,30 +280,52 @@ interface EffectLayers {
   paths: StyleInput['paths']
   pan: DragStyle | undefined
   interaction?: StyleInput['interaction']
+  invalid?: boolean
+  surface?: 'ink' | 'box'
+  pin?: SharedValue<PinFrame>
+  navigation?: NavigationPaint
   touch?: ReturnType<typeof useTouchPaint>
+}
+
+function useStylePolicy(compiled: CompiledDeclaration | undefined, hasStyleSurface: boolean) {
+  const { reducedMotion } = useDevice()
+  const policy = reducedMotion && (hasStyleSurface || compiled?.steps.some((step) => step.renderer === 'svg')) ? compiled!.reducedMotion : undefined
+  return policy === 'crossfade' || policy === 'disable' ? policy : undefined
+}
+
+function withHostTransforms(painted: Record<string, unknown>, pan: EffectLayers['pan'], pin: EffectLayers['pin'], clearPin: boolean) {
+  'worklet'
+  if (!pan && !pin) return clearPin ? { transform: [], ...painted } : painted
+  const offset: object[] = pan ? panTransform(pan.state.value, pan.options, pan.range) : []
+  if (pin) offset.unshift({ translateY: pin.value.offset })
+  return { ...painted, transform: [...offset, ...((painted.transform as object[] | undefined) ?? [])] }
 }
 
 /** The animated style for a host: `style` is the author's, `samples` and `state` the playhead's shared values. */
 export function useKuiStyle(
   compiled: CompiledDeclaration | undefined, style: StyleProp<object>,
   playhead: { samples: { value: StepSample[] }; state: { value: string }; progress: { value: number | undefined } },
-  { paths, pan, interaction, touch }: EffectLayers,
+  { paths, pan, invalid, surface, pin, navigation, interaction, touch }: EffectLayers,
 ) {
-  const steps = useMemo(() => styleSet(compiled), [compiled])
+  const steps = useMemo(() => styleSet(compiled, invalid), [compiled, invalid])
   const base = baseOf(style)
-  const key = JSON.stringify(base)
+  const key = JSON.stringify(navigation ? { ...base, ...navigationBase(style) } : base)
   const dir = inlineDirection()
-  const { reducedMotion } = useDevice()
-  const policy = reducedMotion && (steps.length > 0 || compiled?.steps.some((step) => step.renderer === 'svg')) ? compiled!.reducedMotion : undefined
-  const reduced = policy === 'crossfade' || policy === 'disable' ? policy : undefined
-  const input = useMemo(() => ({ reduced, steps, base: JSON.parse(key) as StyleBase, dir, paths, interaction }), [reduced, steps, key, dir, paths, interaction])
+  const reduced = useStylePolicy(compiled, steps.length > 0 || surface === 'box')
+  const input = useMemo(() => ({ reduced, steps, base: JSON.parse(key) as StyleBase & ReturnType<typeof navigationBase>, dir, paths, interaction }), [reduced, steps, key, dir, paths, interaction])
+  const wasPinned = useRef(false)
+  wasPinned.current ||= pin !== undefined
+  const clearPin = wasPinned.current && !pin
   const { samples, state, progress } = playhead // explicit deps below switch off Reanimated's closure deps, so the shared values are listed
   return useAnimatedStyle(() => {
-    const painted = styleAt(input, samples.value, state.value === 'finished', progress.value)
+    const style = styleAt(input, samples.value, state.value === 'finished', progress.value)
+    const painted = navigation ? paintNavigation(navigation, style, input.base) : style
+    if (surface === 'ink') return 'color' in painted ? { color: painted.color } : {}
+    if (surface === 'box') delete painted.color
     const live = touch ? touchTransform(touch.tracks, touch.tracking, touch.layered, touch.input.value) : []
-    if (pan) live.unshift(...panTransform(pan.state.value, pan.options, pan.range))
-    return live.length > 0 ? { ...painted, transform: [...live, ...((painted.transform as object[] | undefined) ?? [])] } : painted
-  }, [input, samples, state, progress, pan, touch])
+    const layered = live.length > 0 ? { ...painted, transform: [...live, ...((painted.transform as object[] | undefined) ?? [])] } : painted
+    return withHostTransforms(layered, pan, pin, clearPin)
+  }, [input, samples, state, progress, pan, surface, pin, clearPin, navigation, touch])
 }
 
 /** A host's `style` prop: an object, an array, or (on a `Pressable`) a function of its state. */
@@ -286,7 +339,8 @@ export function useHostStyle(
   playhead: Parameters<typeof useKuiStyle>[2], layers: EffectLayers,
 ): unknown {
   const isFunction = typeof authored === 'function'
-  const animated = useKuiStyle(compiled, isFunction ? undefined : authored, playhead, layers)
+  const surface = compiled?.steps.some(({ style }) => style.paint) ? 'box' : undefined
+  const animated = useKuiStyle(compiled, isFunction ? undefined : authored, playhead, { ...layers, surface })
   const merged = isFunction ? authored : [authored, animated]
   return merged
 }

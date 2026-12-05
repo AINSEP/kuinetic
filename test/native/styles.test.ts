@@ -127,12 +127,13 @@ describe('values native cannot map', () => {
   })
 
   it('names CSS expressions that arrive through a track literal', () => {
-    expect(compile('wobble').steps[0]!.bindingProblems[0]).toMatch(/is a CSS expression, which native cannot evaluate/)
+    expect(styleTrackOf(fake([declare('translate', { literal: 'calc(2px * var(--s))' })])).problems[0])
+      .toMatch(/is a CSS expression, which native cannot evaluate/)
   })
 
   it('reports a property, a value list and a value count with no mapping', () => {
     const reasons = (effect: ResolvedEffect) => styleTrackOf(effect).problems
-    expect(compile('flip-in-x').steps[0]!.bindingProblems).toEqual(['"flip-in-x": property "transform" has no native style mapping yet'])
+    expect(compile('cube-rotate').steps[0]!.bindingProblems).toEqual(['"cube-rotate": property "transform" has no native style mapping yet'])
     expect(reasons(fake([declare('scale', { literal: '1 1 1 1' })]))).toEqual(['"x": property "scale" with 4 values has no native style mapping yet'])
     expect(reasons(fake([declare('opacity', { list: [] })]))).toEqual(['"x": a transform function or value list (in "opacity")'])
     expect(reasons(fake([declare('opacity', { param: 'missing' })]))).toEqual(['"x": parameter "missing" is not defined (in "opacity")'])

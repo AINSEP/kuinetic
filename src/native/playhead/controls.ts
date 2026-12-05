@@ -12,6 +12,7 @@ export interface Host {
   /** Bumped by every play, restart and cancel, so a finish still in flight can tell it is stale. */
   runs: number
   listeners: Set<() => void>
+  intentListeners: Set<() => void>
   frame: FrameCallback | undefined
   reporter: Reporter
   /** The app is backgrounded or the screen unfocused: the frame loop stays off and `play` only arms it. */
@@ -22,6 +23,8 @@ export interface Host {
   paused: boolean
   /** The current run has completed (or settled), so a settle that follows it must not complete again. */
   done: boolean
+  /** Direction requested on JS, including a reverse queued for the UI thread. */
+  forward: boolean
   /** Reduced motion: `settle` jumps to the end; a number runs the whole declaration in that many ms. */
   reduce: 'settle' | number | undefined
   /** Lead-in (ms) a run starting from 0 waits before the declaration begins: the parent cascade's offset. */
@@ -43,6 +46,11 @@ export interface Core {
 type Transport = Pick<KuiController, 'play' | 'pause' | 'restart' | 'cancel' | 'reverse'>
 type Tuning = Pick<KuiController, 'rate' | 'seek' | 'onComplete'>
 
+/** Continuous inputs follow JS transport intent even after the timed tracks finish. */
+function publishIntent(host: Host) {
+  for (const listener of host.intentListeners) listener()
+}
+
 /**
  * Reduced motion's `disable`: jump to the end the playhead is heading for (the start, when
  * reversing) and complete at once. A loop rests where its finite steps end. A recycled row
@@ -53,6 +61,7 @@ export function settleRun({ host, frame, elapsed, state, direction, runId }: Cor
   const id = host.runs
   host.done = true
   host.live = false
+  if (forward) host.forward = true
   const { restMs, spanMs } = host.plan
   const rest = notify ? restMs : spanMs ?? restMs
   scheduleOnUI(() => {
@@ -63,6 +72,7 @@ export function settleRun({ host, frame, elapsed, state, direction, runId }: Cor
     state.value = 'finished'
   })
   frame.setActive(false)
+  publishIntent(host)
   if (notify) for (const listener of [...host.listeners]) listener()
 }
 
@@ -71,6 +81,7 @@ function rewinds({ host, frame, elapsed, state, direction }: Core, begin: () => 
   return {
     cancel() {
       begin()
+      host.forward = true
       scheduleOnUI(() => {
         'worklet'
         direction.value = 1
@@ -80,8 +91,10 @@ function rewinds({ host, frame, elapsed, state, direction }: Core, begin: () => 
       host.live = false
       host.paused = false
       frame.setActive(false)
+      publishIntent(host)
     },
     reverse() {
+      host.forward = !host.forward
       scheduleOnUI(() => {
         'worklet'
         direction.value = -direction.value
@@ -101,6 +114,7 @@ export function transport(core: Core): Transport {
   const start = () => {
     host.live = true
     if (!host.held) frame.setActive(true)
+    publishIntent(host)
   }
   return {
     play() {
@@ -123,16 +137,20 @@ export function transport(core: Core): Transport {
       start()
     },
     pause() {
+      const { interactive } = host.plan
       scheduleOnUI(() => {
         'worklet'
-        if (state.value === 'running') state.value = 'paused'
+        // A touch simulation remains interactive after its authored time span has ended.
+        if (state.value === 'running' || (interactive && state.value === 'finished')) state.value = 'paused'
       })
       host.live = false
       host.paused = true
       frame.setActive(false)
+      publishIntent(host)
     },
     restart() {
       host.paused = false
+      host.forward = true
       if (host.reduce === 'settle') return settleRun(core, true)
       const id = begin()
       const lead = 0 - host.delayMs
@@ -171,6 +189,7 @@ export function tuning({ host, elapsed, state, speed }: Core): Tuning {
         elapsed.value = to
         if (state.value !== 'running') state.value = 'paused'
       })
+      publishIntent(host)
     },
     onComplete(listener) {
       host.listeners.add(listener)

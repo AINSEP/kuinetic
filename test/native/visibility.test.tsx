@@ -296,6 +296,14 @@ it('gives reveal-once its own observed default and honors an explicit activation
   expect(frames.size).toBe(0)
 })
 
+it('keeps the reveal-once entrance when composed with an implicit hover effect', () => {
+  boxes.set('host', [0, 0, 20, 20])
+  mount(<Kui testID="host" fx="reveal-once 400ms, lift"><Probe /></Kui>)
+  expect(state()).toBe('idle')
+  flush()
+  expect(state()).toBe('running')
+})
+
 it('routes observed edges through a controller and honors shared actions', () => {
   boxes.set('host', [0, 0, 20, 20])
   function Controlled() {

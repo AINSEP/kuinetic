@@ -10,6 +10,7 @@ import type { ScrollViewport } from './visibility.js'
 export interface KuiContextValue {
   readonly reporter: Reporter
   readonly gestureRoot?: true
+  readonly locale?: string
   /** Whether the screen the app is showing is focused; `false` pauses motion like a background app. */
   readonly focused: boolean
 }

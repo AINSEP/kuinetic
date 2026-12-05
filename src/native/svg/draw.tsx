@@ -13,6 +13,8 @@ import type { ParameterSchema } from '../../shared/types.js'
 import type { CompiledStep } from '../compile/types.js'
 import { preparePathGeometry } from '../path/geometry.js'
 import type { KuiParts } from '../renderers.js'
+import { morphMarks, morphPresets } from './morph.js'
+import type { MorphMark } from './morph.js'
 
 export interface SvgInputs {
   /** Four SVG viewBox numbers defining the artwork and the extent of its fill reveal. */
@@ -21,11 +23,14 @@ export interface SvgInputs {
   paths?: Readonly<Record<string, PathProps & { d: string; pathLength?: number }>>
   /** Nonnegative chart data in display order, keyed by datum identity. */
   values?: readonly { readonly key: string; readonly value: number }[]
+  /** The label painted along the text-path curve. */
+  text?: string
 }
 
 export type PathPaint = { kind: 'dash'; length: number } | { kind: 'color'; length: number; colors: [string, string, string]; base: string }
 export type FillPaint = { kind: 'fill'; horizontal: boolean; outline: boolean }
 export type SvgMark =
+  | MorphMark
   | { kind: 'path'; key: string; props: PathProps; paint: PathPaint | FillPaint }
   | { kind: 'bar'; key: string; bar: ChartBar; from: number }
   | { kind: 'logo'; key: string; poses: typeof LOGO_POSES }
@@ -36,7 +41,7 @@ export interface SvgTrack {
   marks: SvgMark[]
 }
 
-export const svgPresets = new Set(SVG_DRAW_PRESET_DESCRIPTORS.map(({ name }) => name))
+export const svgPresets = new Set([...SVG_DRAW_PRESET_DESCRIPTORS.map(({ name }) => name), ...morphPresets])
 const CHART_TRACKS = new Set([CHART_LINE_DRAW_TRACK.id, CHART_AREA_FILL_TRACK.id, CHART_BAR_GROW_TRACK.id])
 const LOGO_POSES = LOGO_BUILD_TRACK.stops.map(({ declarations }) =>
   declarations.map(({ values }) => Number.parseFloat((values[0] as { literal: string }).literal)))
@@ -123,7 +128,7 @@ export function bindSvg(step: CompiledStep, svg: SvgInputs | undefined, parts: K
     problems.push('inputs.svg requires a valid viewBox')
     return undefined
   }
-  const marks = marksFor(step, svg!, { box, parts }, problems)
+  const marks = morphPresets.has(step.effect) ? morphMarks(step, svg!, problems) : marksFor(step, svg!, { box, parts }, problems)
   if (marks.length > 0) return { box, viewBox: svg!.viewBox, marks }
-  if (problems.length === 0) problems.push(step.tracks[0]!.id === LOGO_BUILD_TRACK.id ? 'requires keyed SVG parts' : 'requires SVG path artwork')
+  if (problems.length === 0) problems.push(step.tracks[0]?.id === LOGO_BUILD_TRACK.id ? 'requires keyed SVG parts' : 'requires SVG path artwork')
 }

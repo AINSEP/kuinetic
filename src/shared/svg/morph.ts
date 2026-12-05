@@ -75,6 +75,7 @@ export function loopPosition(
   count: number,
   ease: (t: number) => number,
 ): LoopPosition {
+  'worklet'
   const phase = (elapsed / duration) % count
   const index = Math.floor(phase)
   const progress = Math.min(1, Math.max(0, ease(phase - index)))
