@@ -73,9 +73,9 @@ export function deviceSnapshot(): DeviceState {
 }
 
 /** The device and screen holds shared by timed playback and automatic cadence. */
-export function deviceAllowsMotion(device: DeviceState, onscreen: boolean): boolean {
+export function deviceAllowsMotion(device: DeviceState, onscreen: boolean, scopePaused = false): boolean {
   return motionActive({
     userPaused: false, hovered: false, focused: false, onscreen, gesture: false, held: !device.reducedKnown,
-    viewing: false, scopePaused: false, hidden: !device.active,
+    viewing: false, scopePaused, hidden: !device.active,
   })
 }

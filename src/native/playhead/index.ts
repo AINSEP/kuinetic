@@ -2,12 +2,13 @@ import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, u
 import { useAnimatedReaction, useDerivedValue, useFrameCallback, useSharedValue } from 'react-native-reanimated'
 import type { FrameInfo, SharedValue } from 'react-native-reanimated'
 import { scheduleOnRN, scheduleOnUI } from 'react-native-worklets'
+import { restoredRate, slowedRate } from '../../shared/showcase/controls.js'
 import type { ReducedMotionPolicy } from '../../shared/types.js'
 import type { CompiledDeclaration, PlaybackBinding } from '../compile/index.js'
 import type { Reporter } from '../diagnostics.js'
 import type { KuiDeclaration } from '../context.js'
 import type { Core, Host, PlayheadState } from './controls.js'
-import { KuiContext } from '../context.js'
+import { KuiContext, KuiPlaybackScope } from '../context.js'
 import { deviceAllowsMotion, useDevice } from '../device.js'
 import { settleRun, transport, tuning } from './controls.js'
 import { buildPlan, normalizedProgress, sampleDeclaration } from './sample.js'
@@ -53,7 +54,7 @@ export interface KuiController {
   readonly declaration: KuiDeclaration | undefined
 }
 
-type VisibleBinding = PlaybackBinding & { visible: boolean }
+type VisibleBinding = PlaybackBinding & { visible: boolean; rate?: number }
 
 const INTERNAL = Symbol('nativePlayhead')
 type NativeController = KuiController & {
@@ -80,6 +81,7 @@ export function playbackIntent(playhead: KuiController) {
 
 /** Keep one transport for all attached hosts, including steps only some of them can paint. */
 export function usePlayheadBinding(motion: KuiController | undefined, compiled: CompiledDeclaration | undefined, visible: boolean) {
+  const { paused, rate } = useContext(KuiPlaybackScope)
   const mask = compiled?.steps.map((step) => {
     if (step.support === 'supported') return '1'
     return step.omitFromSequence ? 'x' : '0'
@@ -88,8 +90,8 @@ export function usePlayheadBinding(motion: KuiController | undefined, compiled: 
   const encoded = JSON.stringify(compiled?.steps.map((step) =>
     (step.renderer === 'split' || step.renderer === 'text-playback') && step.endMs !== null ? step.durationMs : null))
   useLayoutEffect(() => {
-    if (motion && mask !== undefined) return (motion as NativeController)[INTERNAL].attach({ mask, durations: JSON.parse(encoded!), visible, awaitingTextLayout })
-  }, [motion, mask, encoded, visible, awaitingTextLayout])
+    if (motion && mask !== undefined) return (motion as NativeController)[INTERNAL].attach({ mask, durations: JSON.parse(encoded!), visible: visible && !paused, awaitingTextLayout, rate })
+  }, [motion, mask, encoded, visible, awaitingTextLayout, paused, rate])
 }
 
 /** Reapply a retained row's finished pose without starting or completing a run. */
@@ -180,9 +182,10 @@ function useHost(reporter: Reporter, compiled: CompiledDeclaration | undefined, 
   { delayMs, visible, awaitingTextLayout }: { delayMs: number; visible: boolean; awaitingTextLayout: boolean },
 ): Host {
   const { focused } = useContext(KuiContext)
+  const { paused } = useContext(KuiPlaybackScope)
   const device = useDevice()
   const host = useRef<Host>({
-    plan, runs: 0, cancellations: 0, listeners: new Set(), intentListeners: new Set(), frame: undefined, reporter, held: false, awaitingTextLayout: false, live: false, paused: false, done: false, forward: true, reduce: undefined, delayMs,
+    plan, runs: 0, cancellations: 0, listeners: new Set(), intentListeners: new Set(), frame: undefined, reporter, held: false, awaitingTextLayout: false, live: false, paused: false, done: false, forward: true, rate: 1, reduce: undefined, delayMs,
   }).current
   host.plan = plan
   host.reporter = reporter
@@ -191,7 +194,7 @@ function useHost(reporter: Reporter, compiled: CompiledDeclaration | undefined, 
   // So is `held`, used here until the OS has said whether reduced motion is on: nothing plays
   // frames it might have to settle, and the policy applies once the answer lands.
   host.awaitingTextLayout = awaitingTextLayout
-  host.held = awaitingTextLayout || !deviceAllowsMotion(device, focused && visible)
+  host.held = awaitingTextLayout || !deviceAllowsMotion(device, focused && visible, paused)
   host.reduce = device.reducedMotion && compiled ? REDUCED_MS[compiled.reducedMotion] : undefined
   // Detach: stop the frame callback and drop completion listeners.
   useEffect(() => () => {
@@ -253,7 +256,7 @@ function useBindings() {
   const bindingsForPlan = hosts.map(({ mask, durations }) => JSON.stringify({ mask, durations })).sort((a, b) => a.localeCompare(b))
   return { attach, encodedBindings: hosts.length ? `[${bindingsForPlan.join(',')}]` : undefined,
     awaitingTextLayout: painting.some((binding) => binding.awaitingTextLayout),
-    visible: painting.length === 0 || painting.some(({ visible }) => visible) }
+    visible: painting.length === 0 || painting.some(({ visible }) => visible), rate: painting[0]?.rate }
 }
 
 function usePlaybackPlan(
@@ -270,6 +273,18 @@ function usePlaybackPlan(
   return { compiled, plan, warnings }
 }
 
+function useScopedRate(host: Host, controller: KuiController, rate: number | undefined) {
+  useLayoutEffect(() => {
+    if (rate === undefined) return
+    const prior = host.rate
+    controller.rate(slowedRate(prior, rate))
+    return () => {
+      const restored = restoredRate(host.rate, prior, rate)
+      if (restored !== null) controller.rate(restored)
+    }
+  }, [rate, host, controller])
+}
+
 /**
  * The playhead for a declaration: shared values on the UI thread, a frame callback that advances
  * them while running, and the controls. `autoplay` plays on mount (and again when the declaration
@@ -282,7 +297,8 @@ export function usePlayhead(
   { bound, visible = true }: { bound?: CompiledDeclaration; visible?: boolean } = {},
 ): KuiController {
   const { reporter } = useContext(KuiContext)
-  const { attach, encodedBindings, visible: bindingVisible, awaitingTextLayout: bindingPending } = useBindings()
+  const { rate: scopedRate } = useContext(KuiPlaybackScope)
+  const { attach, encodedBindings, visible: bindingVisible, awaitingTextLayout: bindingPending, rate: bindingRate } = useBindings()
   const { compiled, plan, warnings } = usePlaybackPlan(declaration, bound, encodedBindings)
   const elapsed = useSharedValue(0)
   const state = useSharedValue<PlayheadState>('idle')
@@ -338,5 +354,7 @@ export function usePlayhead(
   }, [warnings, reporter])
   useInitialPlayback(controller, compiled?.scroll ? false : autoplay)
   useDeviceEffects(host, boost, core)
+  const rate = compiled?.scroll ? undefined : bindingRate ?? scopedRate
+  useScopedRate(host, controller, rate)
   return controller
 }

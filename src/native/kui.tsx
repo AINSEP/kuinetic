@@ -56,6 +56,8 @@ import { MeasuredScrollView } from './scroll/ScrollView.js'
 import type { ScrollRef } from './scroll/ScrollView.js'
 import { flipCardBinding, spatialChildren } from './spatial/index.js'
 import { simulationContent, useHostSimulation } from './simulation.js'
+import { playbackControlContent } from './showcase-widgets/playback-controls.js'
+import type { PlaybackControlInputs } from './showcase-widgets/playback-controls.js'
 import { defaultShowcaseOpening, showcaseActivation, showcaseContent } from './showcase-widgets/index.js'
 import { useHostStyle } from './style.js'
 import type { StyleLike } from './style.js'
@@ -73,7 +75,7 @@ const AnimatedPressable = Animated.createAnimatedComponent(Pressable)
 type ViewRef = ComponentRef<typeof View>
 type TextRef = ComponentRef<typeof Text>
 
-export type KuiInputs = GestureInputs & LayoutInputs & RevealInputs & ScrollNavigationInputs & PageInputs & {
+export type KuiInputs = GestureInputs & LayoutInputs & RevealInputs & ScrollNavigationInputs & PageInputs & PlaybackControlInputs & {
   player?: KuiPlayer
   onScrollProgress?: (value: ScrollProgress) => void
   /** Called after a controlled navigation entrance finishes and the host is ready for app focus. */
@@ -562,9 +564,11 @@ function host<Ref, Props extends KuiDeclarationProps>(name: string, kind: HostKi
     const layers = revealLayers(bound, { parts, playhead, anchor: reveal.anchor })
     const interactive = interactionContent(fields, bound, { playhead, mask, input, reveal: layers.content })
     const { children: contentWithScene } = withSceneContent(interactive.children, scene, { parts, playhead, scroll, touch, bound })
+    const playback = typeof contentWithScene === 'function' ? contentWithScene
+      : playbackControlContent(contentWithScene, bound, { parts, inputs, active }).children
     const hostProps = { ...rest, ...layout.props, ...form.pressProps, ...access, ...icon.props, style }
     const props = { ...hostProps, ...hostInputProps(rest as PressableProps, kind, edge, { spec, touch: touch.listener, reveal, revealHover }),
-      ...feedbackProps(feedback, contentWithScene, (hostProps as ViewProps).accessibilityState) } as Omit<Props, keyof KuiDeclarationProps>
+      ...feedbackProps(feedback, playback, (hostProps as ViewProps).accessibilityState) } as Omit<Props, keyof KuiDeclarationProps>
     const node = render(props, layout.ref, icon.wrapEdge(edge, { active, disabled, spec }), { inputs, parts, active, onLines: text.onLines, cycle, visible, autoTokens: autoplayTokens(motion, enabled, immediate), samples: paint.samples, feedback })
     const content = useHostContent(gestureHost, node, layout, {
       gestures: { ...gestures, active: simulation.active, inputs, simulationTouch: simulation.input, touch: touch.listener, testID: (rest as ViewProps).testID }, media, overlay: revealOverlay(layers.overlay, touch), layer: scene.layer,

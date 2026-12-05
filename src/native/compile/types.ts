@@ -21,6 +21,7 @@ import type { ScrubTrack } from '../scroll/scrub.js'
 import type { ProgressTrack, ScrollTimeline } from '../scroll/timeline.js'
 import type { SceneTrack } from '../scene-track.js'
 import type { SimulationTrack } from '../simulation.js'
+import type { PlaybackControlTrack } from '../showcase-widgets/playback-controls.js'
 import type { VideoTrack } from '../media/video.js'
 import type { ShowcaseTrack } from '../showcase-widgets/widgets.js'
 import type { SvgTrack } from '../svg/draw.js'
@@ -88,6 +89,7 @@ export interface StyleTrack {
   navigationOpen?: true
   framing?: FramingTrack
   video?: VideoTrack
+  playbackControl?: PlaybackControlTrack
   navigation?: NavigationTrack
   scrub?: ScrubTrack
   showcase?: ShowcaseTrack
@@ -109,11 +111,11 @@ export interface StyleTrack {
 /** Where a step's motion lands. Keyed parts join `host` in a later commit. */
 export type CompiledTarget = { kind: 'host' }
 
-export type RendererName = 'style' | 'pan' | 'swipe' | 'hold' | 'carousel' | 'flip-card' | 'cube' | 'split' | 'scroll-ring' | 'scroll-progress' | 'flip' | 'form' | 'svg' | 'audio' | 'text-playback' | 'text-paint' | 'text-moving' | 'numbers' | 'scroll-pin' | 'accordion' | 'expand' | 'indicator' | 'navigation-scroll' | 'scroll-navigation' | 'scroll-scrub' | 'ambient' | 'interaction' | 'feedback' | 'simulation' | 'page' | 'showcase' | 'touch' | 'reveal' | 'scene'
+export type RendererName = 'style' | 'pan' | 'swipe' | 'hold' | 'carousel' | 'flip-card' | 'cube' | 'split' | 'scroll-ring' | 'scroll-progress' | 'flip' | 'form' | 'svg' | 'audio' | 'text-playback' | 'text-paint' | 'text-moving' | 'numbers' | 'scroll-pin' | 'accordion' | 'expand' | 'indicator' | 'navigation-scroll' | 'scroll-navigation' | 'scroll-scrub' | 'ambient' | 'interaction' | 'feedback' | 'simulation' | 'page' | 'showcase' | 'touch' | 'reveal' | 'scene' | 'playback-control'
 
 export function usesPlayhead(renderer: RendererName | null): boolean {
   return renderer !== 'hold' && renderer !== 'scroll-progress' && renderer !== 'scroll-pin' && renderer !== 'navigation-scroll'
-    && renderer !== 'scroll-navigation' && renderer !== 'scroll-scrub'
+    && renderer !== 'scroll-navigation' && renderer !== 'scroll-scrub' && renderer !== 'playback-control'
 }
 
 export type StepSupport = 'supported' | 'unsupported' | 'dropped'

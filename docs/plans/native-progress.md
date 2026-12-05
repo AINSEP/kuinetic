@@ -88,6 +88,7 @@ at its top and the owner amendments at its bottom win over the plan body.
 | B42 | Keyed image lightbox, accessible modal controls and measured opening flight | (pending) | GitHub CI pending |
 | B46 | Keyed scene windows and projected time, scroll, touch and audio camera layers | (pending) | GitHub CI pending |
 | B43 | Native video, backgrounds, keyed video lightbox and hero decks, and SVG warp | (pending) | GitHub CI pending |
+| B44 | Sticky keyed scroll story, slow motion, nested pause scopes and switcher | (pending) | GitHub CI pending |
 | B10–B16 | Review 2 fixes (family A) | (pending) | Cloud software checks, device verification pending |
 | — | Review 2 fixes (family B) | (pending) | GitHub CI pending |
 | Review 2 fixes (family C) | Scroll, layout, form and navigation regressions | (pending) | GitHub CI and device verification pending |
@@ -96,7 +97,6 @@ at its top and the owner amendments at its bottom win over the plan body.
 
 ## Next
 
-- B44 (plan commit 52) adds scroll story, slow motion, pause scope and switcher.
 - B48 follows renderer integration.
 - Next independent review: after B09 (covering plan rows 10–17).
 - Cascade notes (commit 10): group = direct Kui/Kui.Text/Kui.Pressable children with a
@@ -190,6 +190,7 @@ at its top and the owner amendments at its bottom win over the plan body.
 - Review 2 E (B45–B47): Verify a failed Expo sample subscription logs once and leaves zero bands.
   In a horizontal Kui scroller, check scene and camera poses at entry, midpoint and exit. With the
   fluid trail active, background and unmount the screen and verify frame work remains off.
+- B44: On iOS and Android, verify sticky media boundaries, active surface focus and resume timing after nested holds or foregrounding.
 
 - B43: Verify real iOS and Android video builds, surface stacking, playback/seek/mute, background audio and teardown.
 - B46: On iOS and Android, verify projected paint and sibling hit order, touch response,

@@ -28,6 +28,8 @@ export interface Host {
   done: boolean
   /** Direction requested on JS, including a reverse queued for the UI thread. */
   forward: boolean
+  /** Last effective speed requested on JS. Direction is tracked independently. */
+  rate: number
   /** Reduced motion: `settle` jumps to the end; a number runs the whole declaration in that many ms. */
   reduce: 'settle' | number | undefined
   /** Lead-in (ms) a run starting from 0 waits before the declaration begins: the parent cascade's offset. */
@@ -192,6 +194,7 @@ export function tuning({ host, elapsed, state, speed }: Core): Tuning {
         if (__DEV__) host.reporter.warn(`rate(${next}) ignored: the rate must be a number above 0`)
         return
       }
+      host.rate = next
       speed.value = next
     },
     seek(at) {

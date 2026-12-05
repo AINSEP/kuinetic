@@ -8,7 +8,7 @@ import { reconcileActiveIndex } from '../../shared/carousel/indexing.js'
 import { SWIPEABLE_PARAMETERS } from '../../shared/gesture/descriptors.js'
 import type { Direction } from '../../shared/gesture/math.js'
 import type { Director } from '../activation.js'
-import { KuiCompiledContext, KuiContext, KuiPlayheadContext } from '../context.js'
+import { KuiCompiledContext, KuiContext, KuiPlaybackScope, KuiPlayheadContext } from '../context.js'
 import { deviceAllowsMotion, deviceSnapshot, useDevice } from '../device.js'
 import type { DeviceState } from '../device.js'
 import { contentVideo, VideoSurface } from '../media/video.js'
@@ -190,12 +190,13 @@ function useAutoplay({ active, media, period, playhead, paused, index, device, e
   const node = useRef<ComponentRef<typeof View>>(null)
   const [onscreen, setOnscreen] = useState<boolean>()
   const { focused } = useContext(KuiContext)
+  const { paused: scopePaused } = useContext(KuiPlaybackScope)
   const timed = active && period > 0
   const onVisibility = timed || media ? setOnscreen : undefined
   const options = { active: active || media, spec: undefined, threshold: undefined, edge }
   const row = useRowVisibility({ ...options, playhead, onVisibility })
   const onLayout = useVisibility(node, { ...options, onVisibility: row ? undefined : onVisibility })
-  const eligible = timed && !paused && !device.reducedMotion && deviceAllowsMotion(device, onscreen === true && focused)
+  const eligible = timed && !paused && !device.reducedMotion && deviceAllowsMotion(device, onscreen === true && focused, scopePaused)
 
   useLayoutEffect(() => {
     if (!eligible) return

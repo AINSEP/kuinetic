@@ -1,7 +1,7 @@
 import { useContext, useLayoutEffect } from 'react'
 import { cadenceAction, clampPeriod, everyToMs, MIN_PERIOD_MS } from '../shared/timing/cadence.js'
 import type { Director } from './activation.js'
-import { KuiContext } from './context.js'
+import { KuiContext, KuiPlaybackScope } from './context.js'
 import { deviceAllowsMotion, deviceSnapshot, useDevice } from './device.js'
 import { cadenceState } from './playhead/index.js'
 import type { KuiController } from './playhead/index.js'
@@ -28,8 +28,9 @@ interface CadenceOptions {
 /** Run one timer per eligible attachment. After a hold the next tick needs a full period. */
 export function useCadence({ active, period, onscreen, playhead, director, finite, cycle }: CadenceOptions): void {
   const { focused } = useContext(KuiContext)
+  const { paused } = useContext(KuiPlaybackScope)
   const device = useDevice()
-  const eligible = active && period > 0 && !device.reducedMotion && deviceAllowsMotion(device, onscreen && focused)
+  const eligible = active && period > 0 && !device.reducedMotion && deviceAllowsMotion(device, onscreen && focused, paused)
   useLayoutEffect(() => {
     if (!eligible) return
     let timer = globalThis.setTimeout(tick, period)
