@@ -13,6 +13,16 @@ module.exports = {
   setupFiles: ['<rootDir>/test/native/setup-worklets.ts', 'react-native-gesture-handler/jestSetup'],
   setupFilesAfterEnv: ['<rootDir>/test/native/setup.ts'],
   testResultsProcessor: '<rootDir>/scripts/native-catalog-results.mjs',
-  collectCoverageFrom: ['src/native/**/*.{ts,tsx}', '!src/native/**/*.d.ts', '!src/native/path/vendor/**'],
-  coverageThreshold: { global: { branches: 100, functions: 100, lines: 100, statements: 100 } },
+  collectCoverageFrom: [
+    'src/native/**/*.{ts,tsx,js}',
+    '!src/native/**/*.d.ts', // Declarations emit no runtime code.
+    '!src/native/fx-params.generated.ts', // Generated parameter declarations, not runtime code.
+    '!src/native/fx.ts', // Type-only native effect declarations.
+    '!src/native/index.ts', // Pure re-export barrel; verify:native loads the published entry in Metro.
+    '!src/native/path/vendor/**', // Vendored upstream code and its declarations, including the shipped JS.
+  ],
+  // Jest evaluates a glob against each matched file. A directory prefix would aggregate them.
+  coverageThreshold: {
+    './src/native/**/*.{ts,tsx,js}': { branches: 100, functions: 100, lines: 100, statements: 100 },
+  },
 }

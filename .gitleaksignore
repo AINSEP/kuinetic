@@ -1,0 +1,2 @@
+# The historical test expectation is a pair of generated CSS animation names, not an API key.
+1371bc80fb0847dbbde8a2d2c84eb89da2546c6d:test/tween-waypoints.test.ts:generic-api-key:49
