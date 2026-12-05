@@ -1,6 +1,6 @@
-import { useMemo, useRef, useState } from 'react'
+import { useState } from 'react'
 import type { ComponentProps, ComponentRef, ForwardedRef } from 'react'
-import { StyleSheet, Text, View } from 'react-native'
+import { ScrollView, StyleSheet, Text, View } from 'react-native'
 import type { StyleProp, TextProps as NativeTextProps, TextStyle } from 'react-native'
 import Animated, { useAnimatedProps, useAnimatedStyle } from 'react-native-reanimated'
 import {
@@ -10,7 +10,7 @@ import type { Timeline } from '../../shared/types.js'
 import { paramText, quantity, styleTrackOf } from '../compile/styles.js'
 import type { Quantity } from '../compile/styles.js'
 import type { ResolvedEffect } from '../compile/resolve.js'
-import type { CompiledDeclaration, StyleTrack } from '../compile/types.js'
+import type { StyleTrack } from '../compile/types.js'
 import type { KuiController } from '../playhead/index.js'
 import { hiddenRun } from './split.js'
 
@@ -85,16 +85,14 @@ function variationString(settings: TextStyle['fontVariationSettings']) {
   }).join(', ')
 }
 
+export type BoundAxis = AxisTrack & { index: number }
+
 /** Fabric consumes a raw string. Reanimated 4.7's animated style builder filters out this property. */
-export function useFontAxes(compiled: CompiledDeclaration | undefined, samples: Samples,
-  style: TextProps['style'], reduced: boolean): NonNullable<TextProps['animatedProps']>[] {
-  const axes = useMemo(() => compiled?.steps.flatMap(({ style: { moving } }, index) =>
-    moving?.kind === 'axis' ? [{ index, ...moving }] : []) ?? [], [compiled])
-  const live = useRef(false)
-  live.current ||= axes.length > 0
+export function useFontAxes(axes: BoundAxis[], samples: Samples,
+  style: TextProps['style'], reduced: boolean) {
   const base = variationString(StyleSheet.flatten(style as StyleProp<TextStyle>)?.fontVariationSettings)
-  const animated = useAnimatedProps<Pick<TextStyle, 'fontVariationSettings'>>(() => {
-    if (reduced || axes.length === 0) return { fontVariationSettings: base }
+  return useAnimatedProps<Pick<TextStyle, 'fontVariationSettings'>>(() => {
+    if (reduced) return { fontVariationSettings: base }
     let axis = axes[0]!
     for (let i = 1; i < axes.length; i += 1) {
       const candidate = axes[i]!
@@ -104,7 +102,6 @@ export function useFontAxes(compiled: CompiledDeclaration | undefined, samples: 
     const progress = samples.value[axis.index]?.progress ?? 0
     return { fontVariationSettings: `'${axis.tag}' ${axis.from + (axis.to - axis.from) * progress}` }
   })
-  return live.current ? [animated as NonNullable<TextProps['animatedProps']>] : []
 }
 
 type Copies = Pick<NativeTextProps, 'allowFontScaling' | 'maxFontSizeMultiplier' | 'dynamicTypeRamp' |
@@ -114,6 +111,7 @@ type Copies = Pick<NativeTextProps, 'allowFontScaling' | 'maxFontSizeMultiplier'
 const depths = [0.7, 0.6, 0.5, 0.4, 0.3, 0.35]
 const styles = StyleSheet.create({
   clip: { overflow: 'hidden' },
+  measure: { flexGrow: 0, direction: 'ltr' },
   rail: { flexDirection: 'row', alignSelf: 'flex-start', direction: 'ltr' },
   depth: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 },
 })
@@ -145,13 +143,17 @@ export function Marquee({ samples, index, fraction, box, ink, hostRef, ...props 
   const item = [ink, { minWidth: viewport, flexShrink: 0 }]
   return (
     <Animated.View style={[box, styles.clip]} onLayout={(event) => setViewport(event.nativeEvent.layout.width)}>
-      <Animated.View style={[styles.rail, shift]}>
-        <Animated.Text {...props} ref={hostRef} numberOfLines={1} style={item}
-          onLayout={(event) => setPeriod(event.nativeEvent.layout.width)} />
-        <Animated.Text {...hiddenRun} pointerEvents="none" allowFontScaling={props.allowFontScaling}
-          maxFontSizeMultiplier={props.maxFontSizeMultiplier} dynamicTypeRamp={props.dynamicTypeRamp}
-          numberOfLines={1} style={item} animatedProps={props.animatedProps}>{props.children}</Animated.Text>
-      </Animated.View>
+      {/* Horizontal scroll content measures intrinsically rather than with the clip width. */}
+      <ScrollView horizontal scrollEnabled={false} showsHorizontalScrollIndicator={false}
+        automaticallyAdjustContentInsets={false} removeClippedSubviews={false} style={styles.measure}>
+        <Animated.View style={[styles.rail, shift]}>
+          <Animated.Text {...props} ref={hostRef} numberOfLines={1} style={item}
+            onLayout={(event) => setPeriod(event.nativeEvent.layout.width)} />
+          <Animated.Text {...hiddenRun} pointerEvents="none" allowFontScaling={props.allowFontScaling}
+            maxFontSizeMultiplier={props.maxFontSizeMultiplier} dynamicTypeRamp={props.dynamicTypeRamp}
+            numberOfLines={1} style={[item, { width: period || undefined }]} animatedProps={props.animatedProps}>{props.children}</Animated.Text>
+        </Animated.View>
+      </ScrollView>
     </Animated.View>
   )
 }

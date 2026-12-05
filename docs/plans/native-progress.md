@@ -89,6 +89,7 @@ at its top and the owner amendments at its bottom win over the plan body.
 | B46 | Keyed scene windows and projected time, scroll, touch and audio camera layers | (pending) | GitHub CI pending |
 | B43 | Native video, backgrounds, keyed video lightbox and hero decks, and SVG warp | (pending) | GitHub CI pending |
 | B10–B16 | Review 2 fixes (family A) | (pending) | Cloud software checks, device verification pending |
+| — | Review 2 fixes (family B) | (pending) | GitHub CI pending |
 
 ## Next
 
@@ -140,6 +141,17 @@ at its top and the owner amendments at its bottom win over the plan body.
   flip with labelled front and back controls while JS is stalled for 500 ms across the
   89°–91° crossover. Confirm the hidden control stops accepting focus or taps at the
   paint crossover and the back becomes eligible. Reverse across the crossover and repeat.
+- Review 2 B17/B19 (iOS and Android Fabric): load a narrow two-line `split-lines 10ms stagger:200ms`
+  before the first text-layout event. Verify the second line starts at 200ms and completion fires
+  once at 210ms after layout. With manual redaction still untriggered, record mount and a wide/narrow
+  rotation frame by frame. Verify no uncovered glyphs and a single VoiceOver/TalkBack label.
+- Review 2 B21 (iOS and Android Fabric): place a 160pt single-line marquee in an 80pt viewport.
+  Verify the full suffix passes through at half a repeat, the seam shows no ellipsis or gap,
+  and the same behavior holds after rotating or changing type size. Remove a live font-axis
+  declaration and verify the authored axis value returns on the next commit.
+- Review 2 B18 (iOS and Android Fabric): scroll several automatic `typewriter-loop` labels
+  out of and back into a `Kui.ScrollView`. Verify no offscreen JS label deliveries and a
+  resumed phase without a burst of updates.
 
 - B43: Verify real iOS and Android video builds, surface stacking, playback/seek/mute, background audio and teardown.
 - B46: On iOS and Android, verify projected paint and sibling hit order, touch response,

@@ -79,12 +79,16 @@ export function playbackIntent(playhead: KuiController) {
 
 /** Keep one transport for all attached hosts, including steps only some of them can paint. */
 export function usePlayheadBinding(motion: KuiController | undefined, compiled: CompiledDeclaration | undefined, visible: boolean) {
-  const mask = compiled?.steps.map((step) => step.support === 'supported' ? '1' : '0').join('')
+  const mask = compiled?.steps.map((step) => {
+    if (step.support === 'supported') return '1'
+    return step.omitFromSequence ? 'x' : '0'
+  }).join('')
+  const awaitingTextLayout = compiled?.awaitingTextLayout
   const encoded = JSON.stringify(compiled?.steps.map((step) =>
     (step.renderer === 'split' || step.renderer === 'text-playback') && step.endMs !== null ? step.durationMs : null))
   useLayoutEffect(() => {
-    if (motion && mask !== undefined) return (motion as NativeController)[INTERNAL].attach({ mask, durations: JSON.parse(encoded!), visible })
-  }, [motion, mask, encoded, visible])
+    if (motion && mask !== undefined) return (motion as NativeController)[INTERNAL].attach({ mask, durations: JSON.parse(encoded!), visible, awaitingTextLayout })
+  }, [motion, mask, encoded, visible, awaitingTextLayout])
 }
 
 /** Reapply a retained row's finished pose without starting or completing a run. */
@@ -117,11 +121,13 @@ function transportState(host: Host): PlayheadState {
 }
 
 /** The JS-side bookkeeping, refreshed each render with the reporter and what the OS and screen say now. */
-function useHost(reporter: Reporter, compiled: CompiledDeclaration | undefined, plan: Plan, { delayMs, visible }: { delayMs: number; visible: boolean }): Host {
+function useHost(reporter: Reporter, compiled: CompiledDeclaration | undefined, plan: Plan,
+  { delayMs, visible, awaitingTextLayout }: { delayMs: number; visible: boolean; awaitingTextLayout: boolean },
+): Host {
   const { focused } = useContext(KuiContext)
   const device = useDevice()
   const host = useRef<Host>({
-    plan, runs: 0, listeners: new Set(), intentListeners: new Set(), frame: undefined, reporter, held: false, live: false, paused: false, done: false, forward: true, reduce: undefined, delayMs,
+    plan, runs: 0, listeners: new Set(), intentListeners: new Set(), frame: undefined, reporter, held: false, awaitingTextLayout: false, live: false, paused: false, done: false, forward: true, reduce: undefined, delayMs,
   }).current
   host.plan = plan
   host.reporter = reporter
@@ -129,7 +135,8 @@ function useHost(reporter: Reporter, compiled: CompiledDeclaration | undefined, 
   // Offscreen (an unfocused screen) and hidden (a backgrounded app) are shared's own pause reasons.
   // So is `held`, used here until the OS has said whether reduced motion is on: nothing plays
   // frames it might have to settle, and the policy applies once the answer lands.
-  host.held = !deviceAllowsMotion(device, focused && visible)
+  host.awaitingTextLayout = awaitingTextLayout
+  host.held = awaitingTextLayout || !deviceAllowsMotion(device, focused && visible)
   host.reduce = device.reducedMotion && compiled ? REDUCED_MS[compiled.reducedMotion] : undefined
   // Detach: stop the frame callback and drop completion listeners.
   useEffect(() => () => {
@@ -148,11 +155,18 @@ function useHost(reporter: Reporter, compiled: CompiledDeclaration | undefined, 
  */
 function useDeviceEffects(host: Host, boost: SharedValue<number>, core: Core): void {
   const { spanMs } = host.plan
+  const { awaitingTextLayout } = host
   useEffect(() => {
     const target = host.reduce
     boost.value = typeof target === 'number' && spanMs ? Math.max(1, spanMs / target) : 1
-    if (target === 'settle' && host.live) settleRun(core)
-  }, [host.reduce, spanMs, boost, core, host])
+    if (!awaitingTextLayout && target === 'settle' && host.live) settleRun(core)
+  }, [host.reduce, spanMs, boost, core, host, awaitingTextLayout])
+  useEffect(() => {
+    if (awaitingTextLayout) return
+    const start = host.pendingStart
+    host.pendingStart = undefined
+    start?.()
+  }, [awaitingTextLayout, host])
   useEffect(() => {
     if (host.held) host.frame!.setActive(false)
     else if (host.live) host.frame!.setActive(true)
@@ -183,6 +197,7 @@ function useBindings() {
   // Visibility changes keep the playback plan stable. Only a host that paints can keep it running.
   const bindingsForPlan = hosts.map(({ mask, durations }) => JSON.stringify({ mask, durations })).sort((a, b) => a.localeCompare(b))
   return { attach, encodedBindings: hosts.length ? `[${bindingsForPlan.join(',')}]` : undefined,
+    awaitingTextLayout: painting.some((binding) => binding.awaitingTextLayout),
     visible: painting.length === 0 || painting.some(({ visible }) => visible) }
 }
 
@@ -212,7 +227,7 @@ export function usePlayhead(
   { bound, visible = true }: { bound?: CompiledDeclaration; visible?: boolean } = {},
 ): KuiController {
   const { reporter } = useContext(KuiContext)
-  const { attach, encodedBindings, visible: bindingVisible } = useBindings()
+  const { attach, encodedBindings, visible: bindingVisible, awaitingTextLayout: bindingPending } = useBindings()
   const { compiled, plan, warnings } = usePlaybackPlan(declaration, bound, encodedBindings)
   const elapsed = useSharedValue(0)
   const state = useSharedValue<PlayheadState>('idle')
@@ -220,7 +235,7 @@ export function usePlayhead(
   const direction = useSharedValue(1)
   const runId = useSharedValue(0)
   const boost = useSharedValue(1)
-  const host = useHost(reporter, compiled, plan, { delayMs, visible: visible && bindingVisible })
+  const host = useHost(reporter, compiled, plan, { delayMs, visible: visible && bindingVisible, awaitingTextLayout: compiled?.awaitingTextLayout === true || bindingPending })
   const intent = useMemo(() => transportIntent(host), [host])
 
   // Runs on the JS thread when a run ends. A restart or cancel since then makes `id` stale.

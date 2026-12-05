@@ -39,12 +39,12 @@ function mount(element: React.ReactElement) {
   return tree
 }
 
-function controlled(fx: Parameters<typeof useKui>[0], initial: KuiTextProps) {
+function controlled(fx: Parameters<typeof useKui>[0], initial: KuiTextProps, warn = jest.fn()) {
   let motion!: KuiController
   function Scene(props: KuiTextProps) {
     const controller = useKui(fx)
     useLayoutEffect(() => { motion = controller }, [controller])
-    return <Kui.Text {...props} motion={controller} testID="paint-label" />
+    return <Kui.Provider reporter={{ warn }}><Kui.Text {...props} motion={controller} testID="paint-label" /></Kui.Provider>
   }
   const tree = mount(<Scene {...initial} />)
   return {
@@ -53,6 +53,7 @@ function controlled(fx: Parameters<typeof useKui>[0], initial: KuiTextProps) {
     update: (props: KuiTextProps) => act(() => tree.update(<Scene {...props} />)),
     seek: (p: number) => act(() => motion.seek(p)),
     clearSamples: () => act(() => { motion.samples.value = [] }),
+    get elapsed() { return motion.elapsed.value },
     get progress() { return motion.progress.value },
   }
 }
@@ -137,7 +138,13 @@ it('draws exactly half a two-point underline at an authored position and respect
 })
 
 it('keeps the original accessible text under a redaction and uncovers it from the left', () => {
-  const view = controlled([{ effect: 'redaction-reveal', duration: 100, ease: 'linear' }], { children: 'Private text' })
+  const view = controlled([{ effect: 'redaction-reveal', duration: 100, ease: 'linear', on: 'manual' }], { children: 'Private text', style: { color: '#334455' } })
+  expect(view.title().props.accessibilityLabel).toBe('Private text')
+  expect(bars(view.tree, 'redaction')).toHaveLength(0)
+  expect(view.title()).toHaveAnimatedStyle({ color: 'transparent' })
+  expect(StyleSheet.flatten(view.title().props.style).opacity).not.toBe(0)
+  act(() => view.title().props.onLayout(place(130)))
+  const old = view.title().props.onTextLayout
   textLayout(view, ['Private text', 0, 0, 130])
   const cover = bars(view.tree, 'redaction')[0]
   expect(cover).toHaveAnimatedStyle({ width: 130, left: 0, backgroundColor: '#111', height: 24 })
@@ -147,6 +154,16 @@ it('keeps the original accessible text under a redaction and uncovers it from th
   expect(cover).toHaveAnimatedStyle({ width: 0, left: 130 })
   expect(view.title().props.children).toBe('Private text')
   expectOneLabel(view.tree, 'Private text')
+  view.seek(0)
+  act(() => view.title().props.onLayout(place(200)))
+  act(() => old(measured(['Private text', 0, 0, 130])))
+  expect(bars(view.tree, 'redaction')).toHaveLength(0)
+  expect(view.title()).toHaveAnimatedStyle({ color: 'transparent' })
+  expect(StyleSheet.flatten(view.title().props.style).opacity).not.toBe(0)
+  expect(view.title().props.accessibilityLabel).toBe('Private text')
+  textLayout(view, ['Private text', 0, 0, 145])
+  expect(bars(view.tree, 'redaction')[0]).toHaveAnimatedStyle({ width: 145 })
+  expect(view.title()).toHaveAnimatedStyle({ color: '#334455' })
 })
 
 it('holds the measured SVG outline while the fill animates and remeasures on text scaling', () => {
@@ -255,3 +272,17 @@ it('crossfades the accessible text as a whole when reduced motion replaces paint
   expect(bars(view.tree, 'underline')).toHaveLength(0)
   expect(view.title().props.accessibilityLabel).toBe('Ink')
 })
+
+it.each([['', 150, 0.5], [', rotate-in 100ms linear angle:90deg at:after', 200, 2 / 3]])(
+  'refuses the split/outline pair and removes the refused step from the timeline (%s)', (next, elapsed, opacity) => {
+    const warn = jest.fn()
+    const view = controlled(`split-lines 300ms linear, text-outline-fill 300ms at:after${next}`,
+      { children: 'One two' }, warn)
+    expect(warn).toHaveBeenCalledWith('"text-outline-fill": cannot combine SVG text paint with split runs on one Kui.Text')
+    textLayout(view, ['One two', 0, 0, 90])
+    view.seek(0.5)
+    expect(view.elapsed).toBe(elapsed)
+    expect(view.title().findAllByType(Text).at(-1)).toHaveAnimatedStyle({ opacity })
+    expect(view.tree.root.findAllByType(Svg)).toHaveLength(0)
+  },
+)

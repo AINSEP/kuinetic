@@ -112,8 +112,8 @@ it('rolls both existing columns through 99 to 100 and keys rollover separators f
   const [tens, ones] = columns(view.tree)
   expect(digits(view.tree)).toBe('99')
   view.seek(0.5)
-  expect(columns(view.tree).map(offset)).toEqual([-12, -12])
-  expect(columns(view.tree).map((column) => column.findAllByType(Text)[1]!.props.children)).toEqual(['0', '0'])
+  expect(columns(view.tree).map(offset)).toEqual([-12, -12, -12])
+  expect(columns(view.tree).map((column) => column.findAllByType(Text)[1]!.props.children)).toEqual(['1', '0', '0'])
   view.seek(1)
   expect(digits(view.tree)).toBe('100')
   expect(columns(view.tree).slice(1)).toEqual([tens, ones])
@@ -123,8 +123,15 @@ it('rolls both existing columns through 99 to 100 and keys rollover separators f
   separator.seek(1)
   expect(digits(separator.tree)).toBe('1000')
   expect(runs(separator.tree).filter((run) => run.props.children === ',')).toHaveLength(1)
-  separator.seek(0.5)
-  expect(runs(separator.tree).filter((run) => run.props.children === ',')).toHaveLength(0)
+  const reverse = controlled(rollover(1000, 999))
+  for (const [roll, sample] of [[separator, 0.75], [reverse, 0.25]] as const) {
+    roll.seek(sample)
+    expect(runs(roll.tree).map((run) => run.props.children)).toEqual(['\u00a0', '1', ',', '9', '0', '9', '0', '9', '0'])
+    expect(columns(roll.tree).map(offset)).toEqual([-18, -18, -18, -18])
+  }
+  reverse.seek(1)
+  expect(digits(reverse.tree)).toBe('999')
+  expect(runs(reverse.tree).filter((run) => run.props.children === ',')).toHaveLength(0)
   expect(label(separator.tree).props.accessibilityLabel).toBe('1,000')
 })
 
@@ -238,4 +245,28 @@ it('keeps the exact endpoint when interpolation would lose its precision', () =>
   view.seek(1)
   act(() => { view.clock().samples.value = [] })
   expect(textOf(view.tree)).toBe('1')
+})
+
+it('leaves a paused caller and its sibling track at 40ms after a price token changes', () => {
+  const fx = 'number-formatting 100ms linear on:manual, fade-in 100ms linear at:with'
+  const view = controlled({ fx, text: { children: '$99' } })
+  view.play()
+  frame(40)
+  act(() => view.clock().pause())
+  view.update({ fx, text: { children: '$199' } })
+  frame(30)
+  expect(view.clock().state.value).toBe('paused')
+  expect(view.clock().elapsed.value).toBe(40)
+  expect(label(view.tree)).toHaveAnimatedStyle({ opacity: 0.4 })
+  expect(runs(view.tree)[1]).toHaveAnimatedStyle({ opacity: 0.4 })
+})
+
+it.each(['', ' on:manual'])('only restarts locally mounted token effects when their activation is automatic (%s)', (on) => {
+  const scene = (price: string) => <Kui.Text fx={`number-formatting 100ms linear${on}`} testID="number">{price}</Kui.Text>
+  const tree = mount(scene('$99'))
+  frame(100)
+  act(() => tree.update(scene('$199')))
+  expect(runs(tree)[1]).toHaveAnimatedStyle({ opacity: 0 })
+  frame(50)
+  expect(runs(tree)[1]).toHaveAnimatedStyle({ opacity: on ? 0 : 0.5 })
 })

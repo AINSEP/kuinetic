@@ -1,6 +1,6 @@
 import { useLayoutEffect } from 'react'
 import type { ReactElement } from 'react'
-import { AccessibilityInfo, AppState, Dimensions, StyleSheet, Text, View } from 'react-native'
+import { AccessibilityInfo, AppState, Dimensions, ScrollView, StyleSheet, Text, View } from 'react-native'
 import type { EmitterSubscription } from 'react-native'
 import { act, create } from 'react-test-renderer'
 import type { ReactTestRenderer } from 'react-test-renderer'
@@ -175,15 +175,20 @@ it('replays replacement at time zero and settles transient text when reduced mot
 })
 
 it.each([
-  ['scramble', /^[A-Z]{2}$/],
-  ['decode', /^[01]{2}$/],
-  ['glitch', /^[^a-z0-9\s]{2}$/i],
-])('paints a deterministic %s frame and resolves to the original string', (effect, noisy) => {
+  // Mulberry32 seeds 0 and 1, with a draw only for each unresolved glyph.
+  ['scramble', 'GA', 'AQ'],
+  ['decode', '00', 'A1'],
+  ['glitch', '_!', 'A='],
+])('paints a pinned %s frame and resolves to the original string', (effect, noisy, intermediate) => {
   const view = controlled(`${effect} step:100ms revealEvery:1`, { children: 'AB', accessibilityLabel: 'Read me', accessible: false })
   view.control((motion) => motion.play())
-  expect(ink(view.tree)).toMatch(noisy)
+  expect(ink(view.tree)).toBe(noisy)
   frame(100)
-  expect(ink(view.tree)).toMatch(/^A./)
+  expect(ink(view.tree)).toBe(intermediate)
+  frame(100)
+  view.control((motion) => motion.restart())
+  frame(100)
+  expect(ink(view.tree)).toBe(intermediate)
   frame(100)
   expect(label(view.tree).props).toMatchObject({ children: 'AB', accessibilityLabel: 'Read me', accessible: false })
 })
@@ -197,7 +202,9 @@ it('uses the registry’s 700ms default and honors an authored scramble duration
 })
 
 it('erases and cycles words, including the scatter erase and wrap', () => {
+  const bounds = visibility()
   const loop = mount(<Kui.Text fx="typewriter-loop step:100ms" testID="label">AB</Kui.Text>)
+  bounds.flush()
   frame(200)
   expect(ink(loop)).toBe('AB')
   frame(100)
@@ -205,6 +212,7 @@ it('erases and cycles words, including the scatter erase and wrap', () => {
   frame(100)
   expect(ink(loop)).toBe('')
   const scatter = mount(<Kui.Text fx="typewriter words:A|B step:100ms interval:200ms erase:scatter" testID="label">Label</Kui.Text>)
+  bounds.flush()
   frame(100)
   expect(ink(scatter)).toBe('A')
   frame(300)
@@ -237,8 +245,11 @@ it('holds text through background and resume without a burst, including a queued
 })
 
 it('swaps words with fade and scramble while exposing only the original spoken value', () => {
+  const bounds = visibility()
   const fade = mount(<Kui.Text fx="word-cycler words:One|Two interval:500ms" testID="label" style={{ opacity: 0.8 }}>Changing word</Kui.Text>)
   const scramble = mount(<Kui.Text fx="word-cycler words:AB|CD swap:scramble from:end interval:500ms step:100ms" testID="label">Changing word</Kui.Text>)
+  bounds.flush()
+  sample()
   expect(ink(fade)).toBe('One')
   expect(ink(scramble)).toBe('AB')
   frame(600)
@@ -308,4 +319,90 @@ it('keeps authored text for reduced motion, missing words, and unsupported text 
   } finally {
     Object.defineProperty(Intl, 'Segmenter', descriptor)
   }
+})
+
+function visibility() {
+  const raf: Parameters<typeof globalThis.requestAnimationFrame>[0][] = []
+  jest.spyOn(globalThis, 'requestAnimationFrame').mockImplementation((read) => raf.push(read))
+  jest.spyOn(Dimensions, 'get').mockReturnValue({ width: 100, height: 100, scale: 1, fontScale: 1 })
+  let y = 0
+  type MeasuredNode = Measurable & { props: { testID?: string } }
+  const view = (View as unknown as { prototype: MeasuredNode }).prototype
+  const scroll = (ScrollView as unknown as { prototype: MeasuredNode }).prototype
+  function measure(this: MeasuredNode, read: Parameters<Measurable['measureInWindow']>[0]) {
+    if (this.props.testID === 'viewport') read(0, 0, 100, 50)
+    else read(0, y, 20, 20)
+  }
+  jest.spyOn(view, 'measureInWindow').mockImplementation(measure)
+  jest.spyOn(scroll, 'measureInWindow').mockImplementation(measure)
+  return {
+    move: (at: number) => { y = at },
+    flush: () => act(() => raf.splice(0).forEach((read) => read(0))),
+  }
+}
+
+it('lets the 500ms scramble settle before a 1s cadence tick can advance it again', () => {
+  jest.useFakeTimers({ doNotFake: ['requestAnimationFrame', 'cancelAnimationFrame'] })
+  const bounds = visibility()
+  const warn = jest.fn()
+  const tree = mount(<Kui.Provider reporter={{ warn }}>
+    <Kui.Text fx="word-cycler words:ALPHA|BRAVO|CHARLIE swap:scramble step:500ms every:1s" testID="label">Label</Kui.Text>
+  </Kui.Provider>)
+  expect(warn).toHaveBeenCalledWith('every: minimum is 2s; clamped to 2s')
+  bounds.flush()
+  const tick = () => act(() => jest.advanceTimersByTime(2000))
+  frame(2000)
+  tick()
+  frame(500)
+  expect(ink(tree)).not.toBe('ALPHA')
+  frame(1500)
+  tick()
+  frame(2000)
+  tick()
+  frame(1500)
+  expect(ink(tree)).toBe('BRAVO')
+  frame(500)
+  expect(ink(tree)).toBe('BRAVO')
+  tick()
+  frame(500)
+  expect(ink(tree)).not.toBe('BRAVO')
+})
+
+it('stops automatic typewriter deliveries outside its scroll viewport and resumes the same phase', () => {
+  const bounds = visibility()
+  const tree = mount(<Kui.ScrollView testID="viewport"><Kui.Text fx="typewriter-loop step:100ms" testID="label">ABCD</Kui.Text></Kui.ScrollView>)
+  bounds.flush()
+  frame(100)
+  expect(ink(tree)).toBe('A')
+  const scrollTo = (y: number) => {
+    bounds.move(y)
+    const event = { nativeEvent: { contentOffset: { x: 0, y: Math.abs(y) },
+      contentSize: { width: 100, height: 500 }, layoutMeasurement: { width: 100, height: 50 } } }
+    act(() => tree.root.findByType(ScrollView).props.onScroll(event))
+    bounds.flush()
+  }
+  paints.mockClear()
+  scrollTo(60)
+  frame(10000)
+  frame(10000)
+  expect(paints).not.toHaveBeenCalled()
+  expect(ink(tree)).toBe('A')
+  scrollTo(0)
+  frame(100)
+  expect(ink(tree)).toBe('AB')
+  expect(paints).toHaveBeenCalledTimes(1)
+})
+
+it('resets a cadence-driven word to the first value when the caller restarts', () => {
+  jest.useFakeTimers({ doNotFake: ['requestAnimationFrame', 'cancelAnimationFrame'] })
+  const bounds = visibility()
+  const view = controlled('word-cycler words:One|Two every:2s', { children: 'Label' })
+  bounds.flush()
+  view.control((motion) => motion.play())
+  frame(2000)
+  act(() => jest.advanceTimersByTime(2000))
+  frame(300)
+  expect(ink(view.tree)).toBe('Two')
+  view.control((motion) => motion.restart())
+  expect(ink(view.tree)).toBe('One')
 })

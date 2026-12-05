@@ -17,6 +17,8 @@ export interface Host {
   reporter: Reporter
   /** The app is backgrounded or the screen unfocused: the frame loop stays off and `play` only arms it. */
   held: boolean
+  awaitingTextLayout: boolean
+  pendingStart?: () => void
   /** A run is going (started and not paused, finished or cancelled), so releasing a hold restarts the frame loop. */
   live: boolean
   /** Explicit pause, independent of whether the device is holding the run. */
@@ -80,6 +82,7 @@ export function settleRun({ host, frame, elapsed, state, direction, runId }: Cor
 function rewinds({ host, frame, elapsed, state, direction }: Core, begin: () => number): Pick<KuiController, 'cancel' | 'reverse'> {
   return {
     cancel() {
+      host.pendingStart = undefined
       begin()
       host.forward = true
       scheduleOnUI(() => {
@@ -103,6 +106,20 @@ function rewinds({ host, frame, elapsed, state, direction }: Core, begin: () => 
   }
 }
 
+function pauseRun({ host, frame, state }: Core) {
+  host.pendingStart = undefined
+  const { interactive } = host.plan
+  scheduleOnUI(() => {
+    'worklet'
+    // A touch simulation remains interactive after its authored time span has ended.
+    if (state.value === 'running' || (interactive && state.value === 'finished')) state.value = 'paused'
+  })
+  host.live = false
+  host.paused = true
+  frame.setActive(false)
+  publishIntent(host)
+}
+
 /** Each control mutates the shared values in a UI-thread worklet, so it never reads them from JS. */
 export function transport(core: Core): Transport {
   const { host, frame, elapsed, state, direction, runId } = core
@@ -116,8 +133,12 @@ export function transport(core: Core): Transport {
     if (!host.held) frame.setActive(true)
     publishIntent(host)
   }
-  return {
+  const controls: Transport = {
     play() {
+      if (host.awaitingTextLayout) {
+        host.pendingStart = controls.play
+        return
+      }
       host.paused = false
       if (host.reduce === 'settle') return settleRun(core)
       const span = host.plan.spanMs
@@ -136,19 +157,12 @@ export function transport(core: Core): Transport {
       })
       start()
     },
-    pause() {
-      const { interactive } = host.plan
-      scheduleOnUI(() => {
-        'worklet'
-        // A touch simulation remains interactive after its authored time span has ended.
-        if (state.value === 'running' || (interactive && state.value === 'finished')) state.value = 'paused'
-      })
-      host.live = false
-      host.paused = true
-      frame.setActive(false)
-      publishIntent(host)
-    },
+    pause: () => pauseRun(core),
     restart() {
+      if (host.awaitingTextLayout) {
+        host.pendingStart = controls.restart
+        return
+      }
       host.paused = false
       host.forward = true
       if (host.reduce === 'settle') return settleRun(core, true)
@@ -165,6 +179,7 @@ export function transport(core: Core): Transport {
     },
     ...rewinds(core, begin),
   }
+  return controls
 }
 
 export function tuning({ host, elapsed, state, speed }: Core): Tuning {
