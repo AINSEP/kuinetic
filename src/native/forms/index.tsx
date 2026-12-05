@@ -1,7 +1,8 @@
-import { useLayoutEffect, useRef } from 'react'
+import { useLayoutEffect, useMemo, useRef } from 'react'
 import type { ReactNode } from 'react'
 import type { PressableProps, PressableStateCallbackType } from 'react-native'
-import { useSharedValue } from 'react-native-reanimated'
+import { useDerivedValue, useSharedValue } from 'react-native-reanimated'
+import type { SharedValue } from 'react-native-reanimated'
 import { scheduleOnUI } from 'react-native-worklets'
 import { FORMS_PRESET_DESCRIPTORS, STEP_PROGRESS_DESCRIPTOR, SUBMIT_FLOW_DESCRIPTOR } from '../../shared/forms/descriptors.js'
 import { computeStrength, rangePercent, snapRangeValue } from '../../shared/forms/logic.js'
@@ -10,11 +11,13 @@ import type { ResolvedEffect } from '../compile/resolve.js'
 import { styleTrackOf } from '../compile/styles.js'
 import { useDevice } from '../device.js'
 import type { KuiInputs } from '../gesture/release.js'
+import { usePlayhead } from '../playhead/index.js'
 import type { KuiController } from '../playhead/index.js'
-import type { StepSample } from '../playhead/sample.js'
+import { buildPlan, sampleStep } from '../playhead/sample.js'
+import type { PlanStep, StepSample } from '../playhead/sample.js'
 import type { KuiParts } from '../renderers.js'
-import { FieldCheck, FieldPart, FieldToggle, fieldAmount } from './fields.js'
-import type { FieldMotion, FieldTarget, FieldTransitions, FieldVisual } from './fields.js'
+import { FieldCheck, FieldPart, FieldToggle, amountAt } from './fields.js'
+import type { FieldMotion, FieldTarget, FieldTransition, FieldTransitions, FieldVisual } from './fields.js'
 import { SegmentMeter, StepControls, SubmitFeedback, submitPressProps, useFormSteps, useSubmit } from './progress.js'
 import type { FormSteps } from './progress.js'
 
@@ -67,7 +70,11 @@ const presets = new Map(FORMS_PRESET_DESCRIPTORS.flatMap(({ name }) => FIELDS[na
 
 export function prepareField(effect: ResolvedEffect) {
   if (effect.primitive.id === SUBMIT_FLOW_DESCRIPTOR.id) {
-    return { renderer: 'form' as const, style: { channels: [] }, channels: [...SUBMIT_FLOW_DESCRIPTOR.channels], problems: [] }
+    const { spec, params } = effect
+    const problems = []
+    if (params.start === 'submit') problems.push(`"${spec.name}": start:submit is unavailable on native. The press invokes inputs.form.onSubmit.`)
+    if (Object.hasOwn(spec.params, 'load')) problems.push(`"${spec.name}": load: is unavailable on native. The submission promise controls loading time.`)
+    return { renderer: 'form' as const, style: { channels: [] }, channels: [...SUBMIT_FLOW_DESCRIPTOR.channels], problems }
   }
   const field = presets.get(effect.spec.name)
   if (!field) return
@@ -108,15 +115,33 @@ function initialPositions(targets: FieldTarget[], automatic: boolean): FieldTran
   return Object.fromEntries(targets.map((target) => [target.index, atRest(target, automatic)]))
 }
 
-function resumePositions(targets: FieldTarget[], painted: FieldTransitions, samples: StepSample[], reduced: boolean) {
+function fieldSample(step: PlanStep, offset: number, elapsed: number): StepSample {
   'worklet'
-  const positions: FieldTransitions = {}
-  for (const { index, to } of targets) {
-    const last = painted[index]
-    const from = reduced ? last?.to : last && fieldAmount(last, samples)
-    positions[index] = { index, from: from ?? to, to }
-  }
-  return positions
+  return sampleStep(step, Math.max(0, elapsed + offset), 1)
+}
+
+type FieldSnapshot = { samples: StepSample[]; elapsed: number; steps: PlanStep[]; reduced: boolean }
+
+function resumePosition({ index, to }: FieldTarget, last: FieldTransition | undefined, snapshot: FieldSnapshot): FieldTransition {
+  'worklet'
+  if (!last) return { index, from: to, to }
+  const { elapsed, samples, steps, reduced } = snapshot
+  const { offset } = last
+  if (last.to === to) return offset === undefined ? last : { ...last, offset: offset + elapsed }
+  const sample = offset === undefined ? samples[index] : fieldSample(steps[index]!, offset, elapsed)
+  return { index, from: reduced ? last.to : amountAt(last, sample), to, offset: 0 }
+}
+
+function resumePositions(targets: FieldTarget[], painted: FieldTransitions, snapshot: FieldSnapshot): FieldTransitions {
+  'worklet'
+  return Object.fromEntries(targets.map((target) => [target.index, resumePosition(target, painted[target.index], snapshot)]))
+}
+
+function fieldPlayback(compiled: CompiledDeclaration): CompiledDeclaration {
+  const steps = compiled.steps.map((step) => step.renderer === 'form' && !isSubmit(step) ? step : { ...step, renderer: null, support: 'unsupported' as const })
+  const active = steps.filter(({ renderer }) => renderer !== null)
+  return { steps, spanMs: active.some(({ endMs }) => endMs === null) ? null : Math.max(0, ...active.map(({ endMs }) => endMs!)),
+    reducedMotion: compiled.reducedMotion, diagnostics: [] }
 }
 
 interface FormFieldsProps {
@@ -125,41 +150,58 @@ interface FormFieldsProps {
   inputs?: FormInputs
   parts?: KuiParts
   automatic: boolean
+  shake: SharedValue<StepSample | undefined>
 }
 
-function useFieldTransitions(targets: FieldTarget[], playhead: KuiController, automatic: boolean, reduced: boolean) {
+function useFieldTransitions(targets: FieldTarget[], {
+  playhead, compiled, automatic, reduced,
+}: Pick<FormFieldsProps, 'playhead' | 'compiled' | 'automatic'> & { reduced: boolean }) {
+  const bound = useMemo(() => fieldPlayback(compiled), [compiled])
+  const { steps } = useMemo(() => buildPlan(bound, () => {}), [bound])
+  const local = usePlayhead(undefined, false, 0, { bound })
+  const { elapsed } = local
   const key = JSON.stringify(targets)
   const transitions = useSharedValue(initialPositions(targets, automatic))
   const previous = useRef({ key, playhead, automatic })
   const { samples } = playhead
   useLayoutEffect(() => {
     const last = previous.current
-    if (last.key === key && last.playhead === playhead && last.automatic === automatic) return
+    const sameBinding = last.playhead === playhead && last.automatic === automatic
+    if (sameBinding && last.key === key) return
     previous.current = { key, playhead, automatic }
     const next = JSON.parse(key) as FieldTarget[]
-    const replay = automatic && last.playhead === playhead && last.automatic
+    const replay = automatic && sameBinding
     const initial = initialPositions(next, automatic)
     scheduleOnUI(() => {
       'worklet'
-      // Snapshot the painted position before rewinding, including rapid changes during a transition.
-      transitions.value = replay ? resumePositions(next, transitions.value, samples.value, reduced) : initial
+      transitions.value = replay ? resumePositions(next, transitions.value, { samples: samples.value, elapsed: elapsed.value, steps, reduced }) : initial
     })
-    if (replay) playhead.restart()
-  }, [key, automatic, playhead, reduced, samples, transitions])
-  return transitions
+    if (replay) local.restart()
+    else local.cancel()
+  }, [key, automatic, elapsed, local, playhead, reduced, samples, steps, transitions])
+  const fieldSamples = useDerivedValue(() => samples.value.map((sample, index) => {
+    const offset = transitions.value[index]?.offset
+    return offset === undefined ? sample : fieldSample(steps[index]!, offset, elapsed.value)
+  }))
+  return { transitions, samples: fieldSamples }
 }
 
-function FormFields({ compiled, playhead, inputs = {}, parts, automatic }: Readonly<FormFieldsProps>) {
+function FormFields({ compiled, playhead, inputs = {}, parts, automatic, shake }: Readonly<FormFieldsProps>) {
   const progress = compiled.steps.find((step) => step.renderer === 'form' && step.primitive === STEP_PROGRESS_DESCRIPTOR.id)
   const selection = useFormSteps(inputs.steps, Number(progress?.params.steps || 0))
   const steps = controlSteps(compiled, inputs, selection.position)
   const { reducedMotion } = useDevice()
   const reduced = reducedMotion && compiled.reducedMotion !== 'shorten'
-  const transitions = useFieldTransitions(steps.map(({ target }) => target), playhead, automatic, reduced)
+  const timing = useFieldTransitions(steps.map(({ target }) => target), { playhead, compiled, automatic, reduced })
+  const shakeIndex = steps.find(({ field }) => field.visual === 'shake')?.target.index
+  const { samples } = timing
+  useDerivedValue(() => {
+    if (shakeIndex !== undefined) shake.value = samples.value[shakeIndex]
+  })
   return steps.map(({ step, field, target }) => {
     const { visual } = field
     if (visual === 'shake') return null
-    const motion = { initial: atRest(target, automatic), samples: playhead.samples, transitions, reduced }
+    const motion = { initial: atRest(target, automatic), ...timing, reduced }
     if (visual === 'check') return <FieldCheck key={step.index} motion={motion} />
     if (visual === 'strength') return <SegmentMeter key={step.index} label="Password strength" motion={motion} />
     if (visual === 'steps') return (
@@ -189,19 +231,28 @@ interface FormRuntime {
   press: Pick<PressableProps, 'onPress' | 'accessibilityState' | 'disabled'>
 }
 
+function validationPaint(compiled: CompiledDeclaration | undefined, invalid: boolean | undefined, shake: SharedValue<StepSample | undefined>) {
+  if (!compiled || !invalid) return undefined
+  const index = compiled.steps.findIndex(({ effect, renderer }) => effect === 'validate-shake' && renderer === 'form')
+  return index < 0 ? undefined : { index, shake }
+}
+
 export function useFormRuntime(compiled: CompiledDeclaration | undefined, playhead: KuiController, runtime: FormRuntime) {
   const { inputs, parts, motion, autoplay, active, press } = runtime
   const state = inputs?.form
   const invalid = state?.invalid
+  const shake = useSharedValue<StepSample | undefined>(undefined)
+  const validation = validationPaint(compiled, invalid, shake)
   const submitStep = compiled?.steps.find(isSubmit)
   const { stage, activate } = useSubmit(submitStep, state?.onSubmit, active && !press.disabled)
-  const fields = compiled?.steps.some((step) => step.renderer === 'form')
-    ? <FormFields compiled={compiled} playhead={playhead} inputs={state} parts={parts} automatic={!motion && autoplay} />
+  const fields = compiled?.steps.some((step) => step.renderer === 'form' && !isSubmit(step))
+    ? <FormFields compiled={compiled} playhead={playhead} inputs={state} parts={parts} automatic={!motion && autoplay} shake={shake} />
     : null
-  if (!submitStep) return { fields, invalid }
+  if (!submitStep) return { fields, invalid, validation }
   return {
     fields: <>{fields}<SubmitFeedback stage={stage} step={submitStep} /></>,
     invalid,
+    validation,
     pressProps: submitPressProps(press, stage, activate),
   }
 }

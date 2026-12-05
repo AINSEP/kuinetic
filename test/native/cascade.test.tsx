@@ -149,6 +149,9 @@ describe('parent cascade', () => {
       </Kui.Provider>
     )
     const tree = render(groups(null))
+    // An ambiguous first native layout deliberately resolves to the fallback.
+    const cell = tree.root.findAllByType(View).find(({ props }) => props.collapsable === false && typeof props.onLayout === 'function')!
+    act(() => cell.props.onLayout({ nativeEvent: { layout: { x: 0, y: 0, width: 0, height: 40 } } }))
     act(() => pending.splice(0).forEach((callback) => callback(0)))
     act(() => tree.update(groups(child('d')))) // re-ranked with the same complaints: not repeated
     expect(messages.filter((m) => m.includes('not a plain time'))).toHaveLength(2)

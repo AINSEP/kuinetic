@@ -3,6 +3,7 @@ import type { ReactElement } from 'react'
 import { StyleSheet, View } from 'react-native'
 import type { LayoutRectangle } from 'react-native'
 import * as reanimated from 'react-native-reanimated'
+import type { LayoutAnimationFunction } from 'react-native-reanimated'
 import { act, create } from 'react-test-renderer'
 import type { ReactTestRenderer } from 'react-test-renderer'
 import * as worklets from 'react-native-worklets'
@@ -121,6 +122,71 @@ it('inverts keyed layout from x=10 to x=110 and rebases a new reorder from the d
   expect(view.paint('a').transform).toBeUndefined()
 })
 
+function nativePose(view: ReturnType<typeof mount>, id: string, from: LayoutRectangle, to: LayoutRectangle) {
+  const nativeLayout = view.cell(id).parent?.props.layout as LayoutAnimationFunction
+  expect(nativeLayout).toEqual(expect.any(Function))
+  let pose!: ReturnType<LayoutAnimationFunction>
+  act(() => {
+    pose = nativeLayout({
+      currentOriginX: from.x, currentOriginY: from.y, currentWidth: from.width, currentHeight: from.height,
+      currentGlobalOriginX: from.x, currentGlobalOriginY: from.y, currentBorderRadius: 0,
+      targetOriginX: to.x, targetOriginY: to.y, targetWidth: to.width, targetHeight: to.height,
+      targetGlobalOriginX: to.x, targetGlobalOriginY: to.y, targetBorderRadius: 0, windowWidth: 400, windowHeight: 800,
+    })
+  })
+  return pose
+}
+
+it('installs the inverse in the x=10 to x=110 Fabric transaction before JS layout delivery', () => {
+  const view = mount(row(['a', 'b']))
+  view.layout('a', box(10))
+  view.layout('b', box(110))
+  flush()
+  act(() => mockFrames[0]!({ timeSincePreviousFrame: 400 }))
+  view.update(row(['b', 'a']))
+  const first = nativePose(view, 'a', box(10), box(110))
+  expect(first.initialValues).toMatchObject({ originX: 110, transform: inverse(-100) })
+  expect(first.animations.transform).toEqual(inverse(-100))
+  expect(view.paint('a').transform).toEqual(inverse(-100))
+  view.layout('a', box(110))
+  expect(view.paint('a').transform).toEqual(inverse(-100))
+  view.layout('b', box(10))
+  flush()
+  expect(view.paint('a').transform).toEqual(inverse(-100))
+  act(() => heads.get('a')!.seek(0.5))
+  expect(view.paint('a').transform).toEqual(inverse(-50))
+
+  view.update(row(['a', 'b']))
+  expect(nativePose(view, 'a', box(110), box(10)).initialValues.transform).toEqual(inverse(50))
+  view.layout('a', box(10))
+  view.layout('b', box(110))
+  flush()
+  act(() => mockFrames[0]!({ timeSincePreviousFrame: 400 }))
+  expect(view.paint('a').transform).toBeUndefined()
+
+  view.update(row(['b', 'a']))
+  expect(nativePose(view, 'a', box(10), box(80)).initialValues.transform).toEqual(inverse(-70))
+  // Another native commit before any JS reports must use the same held x=10.
+  expect(nativePose(view, 'a', box(80), box(110)).initialValues.transform).toEqual(inverse(-100))
+  expect(view.paint('a').transform).toEqual(inverse(-100))
+})
+
+it('captures a scaled resize before JS measurement and skips subpixel motion', () => {
+  const view = mount(row(['a'], 'grid-to-list 400ms ease:linear'))
+  const end = box(10, 20, 200, 80)
+  const first = nativePose(view, 'a', box(10), end)
+  expect(first.initialValues).toMatchObject({ originY: 20, width: 200, height: 80, transform: inverse(0, -20, 0.5, 0.5) })
+  expect(view.paint('a').transform).toEqual(inverse(0, -20, 0.5, 0.5))
+  view.layout('a', end)
+  flush()
+  expect(view.paint('a').transform).toBeUndefined()
+
+  // Yoga can reposition this wrapper under a new parent without a matching prior transaction.
+  const rest = box(40, 20, 200, 80)
+  expect(nativePose(view, 'a', rest, { ...rest, x: 40.25 }).initialValues.transform).toEqual(inverse(0))
+  expect(view.paint('a').transform).toBeUndefined()
+})
+
 it('pins a live filter departure to its displayed box and fades it while siblings move', () => {
   const fx = 'flip-filter 400ms ease:linear leave:fade'
   const view = mount(row(['a', 'b', 'c'], fx))
@@ -234,12 +300,12 @@ it('takes new measured cascade ranks on the next play after a two-column grid be
   const view = mount(grid(['a', 'b', 'c', 'd']))
   const delays = () => ['a', 'b', 'c', 'd'].map((id) => 0 - heads.get(id)!.elapsed.value)
   const restart = () => act(() => ['a', 'b', 'c', 'd'].forEach((id) => heads.get(id)!.restart()))
+  expect(heads.get('b')!.state.value).toBe('idle')
   view.layout('d', box(110, 50))
   view.layout('b', box(110))
   view.layout('a', box(0))
   view.layout('c', box(0, 50))
   flush()
-  restart()
   expect(delays()).toEqual([0, 0, 100, 100])
   expect(view.cell('unranked')).toBeUndefined()
 

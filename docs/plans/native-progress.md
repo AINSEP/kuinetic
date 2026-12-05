@@ -88,6 +88,7 @@ at its top and the owner amendments at its bottom win over the plan body.
 | B42 | Keyed image lightbox, accessible modal controls and measured opening flight | (pending) | GitHub CI pending |
 | B46 | Keyed scene windows and projected time, scroll, touch and audio camera layers | (pending) | GitHub CI pending |
 | B43 | Native video, backgrounds, keyed video lightbox and hero decks, and SVG warp | (pending) | GitHub CI pending |
+| Review 2 fixes (family C) | Scroll, layout, form and navigation regressions | (pending) | GitHub CI and device verification pending |
 
 ## Next
 
@@ -119,6 +120,19 @@ at its top and the owner amendments at its bottom win over the plan body.
   4.8.0, which needs Worklets 0.14 (ERESOLVE). Confirm the RNGH pin against a real build.
 
 ## Device verification pending
+
+- Review 2 C / B24: On iOS Fabric in RTL, use 800-point content and a 300-point viewport.
+  Center a 100-point section at logical offset 100. Fling to physical 400 and confirm it
+  selects the same section as an explicit jump reporting logical 100. Repeat on Android to
+  confirm its logical snap offsets still settle correctly.
+- Review 2 C / B25: On iOS and Android Fabric, capture the first presented frame when a keyed
+  cell moves from x=10 to x=110 with JS onLayout delivery delayed by several display frames.
+  It should present x=10 with inverse x=−100, hold during the delay, then move continuously
+  to x=110. Repeat mid-animation and on a scaled grid/list resize.
+- Review 2 C / B20: On iOS Fabric with a 44-point automatic top inset, confirm a dev warning
+  explains the unsupported mode. Switch to `contentInsetAdjustmentBehavior="never"` and
+  authored `contentInset={{ top: 44 }}`. Confirm the timeline advances from zero as
+  `contentOffset.y` moves from −44 to 0.
 
 - B43: Verify real iOS and Android video builds, surface stacking, playback/seek/mute, background audio and teardown.
 - B46: On iOS and Android, verify projected paint and sibling hit order, touch response,

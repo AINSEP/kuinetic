@@ -77,16 +77,17 @@ export function settleRun({ host, frame, elapsed, state, direction, runId }: Cor
 }
 
 /** Cancel and reverse. */
-function rewinds({ host, frame, elapsed, state, direction }: Core, begin: () => number): Pick<KuiController, 'cancel' | 'reverse'> {
+function rewinds({ host, frame, elapsed, state, direction, runId }: Core, begin: () => number): Pick<KuiController, 'cancel' | 'reverse'> {
   return {
     cancel() {
-      begin()
+      const id = begin()
       host.forward = true
       scheduleOnUI(() => {
         'worklet'
         direction.value = 1
         elapsed.value = 0
         state.value = 'idle'
+        runId.value = id
       })
       host.live = false
       host.paused = false

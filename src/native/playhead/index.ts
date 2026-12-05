@@ -1,5 +1,5 @@
 import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { useDerivedValue, useFrameCallback, useSharedValue } from 'react-native-reanimated'
+import { useAnimatedReaction, useDerivedValue, useFrameCallback, useSharedValue } from 'react-native-reanimated'
 import type { FrameInfo, SharedValue } from 'react-native-reanimated'
 import { scheduleOnRN } from 'react-native-worklets'
 import type { ReducedMotionPolicy } from '../../shared/types.js'
@@ -59,7 +59,7 @@ const INTERNAL = Symbol('nativePlayhead')
 type NativeController = KuiController & {
   [INTERNAL]: {
     restore(): void; state(): PlayheadState; attach(binding: VisibleBinding): () => void
-    forward(): boolean; direction: SharedValue<number>; intent: ReturnType<typeof transportIntent>; runId: SharedValue<number>
+    forward(): boolean; direction: SharedValue<number>; intent: ReturnType<typeof transportIntent>; runId: SharedValue<number>; generation(): number
   }
 }
 
@@ -108,6 +108,36 @@ export function playbackDirection(playhead: KuiController): SharedValue<number> 
 /** Playback generations let JS text distinguish a replay at time zero from an old frame. */
 export function playbackRunId(playhead: KuiController): SharedValue<number> {
   return (playhead as NativeController)[INTERNAL].runId
+}
+
+/** Check a queued UI message against JS intent, even before a restart reaches the UI. */
+export function isPlaybackRun(playhead: KuiController, id: number): boolean {
+  return (playhead as NativeController)[INTERNAL].generation() === id
+}
+
+/** Focus follows the panel's endpoint, even when a disjoint track is still running. */
+export function useForwardEndpoint(playhead: KuiController, end: number | null | undefined, present: boolean, onOpened?: () => void) {
+  const attachment = useMemo(() => ({}), [playhead, end, present])
+  const latest = useRef<{ attachment?: object; opened: boolean; onOpened?: () => void }>({ opened: false }).current
+  useLayoutEffect(() => {
+    latest.attachment = attachment
+    if (!present) latest.opened = false
+    return () => { latest.attachment = undefined }
+  }, [attachment, latest, present])
+  useLayoutEffect(() => { latest.onOpened = onOpened }, [latest, onOpened])
+  const { elapsed, state } = playhead
+  const run = playbackRunId(playhead)
+  const direction = playbackDirection(playhead)
+  const receive = (id: number) => {
+    if (latest.attachment !== attachment || latest.opened || !isPlaybackRun(playhead, id) || !playbackForward(playhead)) return
+    latest.opened = true
+    latest.onOpened?.()
+  }
+  useAnimatedReaction(() =>
+    present && end != null && direction.value > 0 && state.value !== 'idle' && elapsed.value >= end ? run.value : null,
+  (id, previous) => {
+    if (id !== null && id !== previous) scheduleOnRN(receive, id)
+  })
 }
 
 function transportState(host: Host): PlayheadState {
@@ -258,7 +288,7 @@ export function usePlayhead(
     (): NativeController => ({
       ...transport(core), ...tuning(core), elapsed, progress, state, samples, declaration,
       [INTERNAL]: { restore: () => settleRun(core, true, false), state: () => transportState(host), attach,
-        forward: () => host.forward, direction, intent, runId },
+        forward: () => host.forward, direction, intent, runId, generation: () => host.runs },
     }),
     [core, elapsed, progress, state, samples, declaration, host, attach, direction, intent, runId],
   )

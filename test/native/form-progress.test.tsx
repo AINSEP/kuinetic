@@ -235,3 +235,18 @@ it('composes onPress and respects absent or disabled submission inputs', () => {
   view.update(<Kui fx="submit-to-spinner-to-check" inputs={{ form: { onSubmit } }} />)
   expect(view.reporter.warn).toHaveBeenCalledWith('"submit-to-spinner-to-check": no renderer for the "view" host')
 })
+
+it('diagnoses web submit triggers and simulated loading without replacing the promise lifecycle', async () => {
+  const run = deferred()
+  const onSubmit = jest.fn(() => run.promise)
+  const view = mount(<Kui.Pressable fx="submit-to-spinner-to-check start:submit load:10ms"
+    inputs={{ form: { onSubmit } }} />)
+  expect(view.reporter.warn).toHaveBeenCalledWith(expect.stringContaining('start:submit'))
+  expect(view.reporter.warn).toHaveBeenCalledWith(expect.stringContaining('load:'))
+  act(() => view.press().props.onPress({}))
+  act(() => { jest.advanceTimersByTime(1000) })
+  expect(onSubmit).toHaveBeenCalledTimes(1)
+  expect(view.press().props.accessibilityState.busy).toBe(true)
+  await act(async () => { run.resolve() })
+  expect(view.check()).toHaveLength(1)
+})

@@ -321,3 +321,38 @@ it('Babel workletizes each measured renderer and its interpolation closure', () 
     for (const helper of helpers) expect(helper).toHaveProperty('__workletHash', expect.any(Number))
   }
 })
+
+it('measures original keyed tabs with cols:auto and follows a selection from x=10 to x=70', () => {
+  const scene = (activeKey: string, includeB = true) => (
+    <Kui fx="tab-indicator-slide 400ms linear cascade:65ms cols:auto" inputs={{ activeKey }} parts={indicatorParts}>
+      <Probe />
+      <Kui key="a" testID="a" fx="fade-in" />
+      {includeB && <View key="b" testID="b" collapsable={false} />}
+    </Kui>
+  )
+  const view = mount(scene('a'))
+  const indicator = () => view.host('indicator', (p) => p.pointerEvents === 'none')
+  view.layout('a', box(10, 40, 30))
+  view.layout('b', box(70, 60, 30))
+  flush()
+  expect(indicator()).toBeDefined()
+  expect(getAnimatedStyle(indicator()!).transform).toEqual([{ translateX: 10 }])
+  view.update(scene('b'))
+  flush()
+  seek(1)
+  expect(getAnimatedStyle(indicator()!)).toMatchObject({ width: 60, transform: [{ translateX: 70 }] })
+  view.update(scene('b', false))
+  flush()
+  expect(indicator()).toBeUndefined()
+})
+
+it('keeps measured accordion content alongside a ranked sibling group', () => {
+  const view = mount(<Kui fx="accordion-height 400ms linear cascade:65ms cols:auto" inputs={{ open: true }} parts={accordionParts}>
+    <Kui key="item" testID="item" fx="fade-in" />
+  </Kui>)
+  view.layout('item', box(0, 100, 40))
+  view.layout('content', box(0, 120, 80))
+  flush()
+  const clip = view.host('content', (p) => StyleSheet.flatten(p.style)?.overflow === 'hidden')!
+  expect(getAnimatedStyle(clip).height).toBe(80)
+})

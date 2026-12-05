@@ -323,3 +323,32 @@ it('diagnoses unsupported DOM options, missing pairs, wrong hosts and timelines'
   expect(compileDeclaration(normalizeFx('curtain')).spanMs).toBe(450)
   expect(compileDeclaration(normalizeFx('view-morph')).spanMs).toBe(400)
 })
+
+it('ignores a midpoint queued by the controller previously attached to a live host', () => {
+  const fx = 'view-swap 400ms linear'
+  const a = jest.fn()
+  const b = jest.fn()
+  let first!: KuiController
+  let second!: KuiController
+  function Scene({ replace }: Readonly<{ replace: boolean }>) {
+    first = useKui(fx)
+    second = useKui(fx)
+    return <Kui motion={replace ? second : first} inputs={{ onSwap: replace ? b : a }} parts={parts} />
+  }
+  const tree = render(<Scene replace={false} />)
+  const source = tree.root.findByProps({ testID: 'source' })
+  const queue: (() => void)[] = []
+  jest.mocked(worklets.scheduleOnRN).mockImplementation((fn, ...args) => { queue.push(() => fn(...args)) })
+  act(() => first.play())
+  advance(200)
+  act(() => tree.update(<Scene replace />))
+  expect(tree.root.findByProps({ testID: 'source' })).toBe(source)
+  expect(second.state.value).toBe('idle')
+  act(() => queue.splice(0).forEach((fn) => fn()))
+  expect(a).not.toHaveBeenCalled()
+  expect(b).not.toHaveBeenCalled()
+  act(() => second.play())
+  advance(200)
+  act(() => queue.splice(0).forEach((fn) => fn()))
+  expect(b).toHaveBeenCalledTimes(1)
+})

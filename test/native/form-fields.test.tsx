@@ -108,15 +108,21 @@ it('floats an empty focused input and keeps a filled label floating after blur',
 })
 
 it('reverses a half-floated label smoothly when focus is lost before the animation completes', () => {
-  const field = (focused: boolean) => <Kui fx="label-float 200ms linear" inputs={{ form: { focused } }} parts={{ label }} />
+  const field = (focused: boolean) => <Kui testID="field" fx="fade-in 1000ms linear, label-float 200ms linear at:with"
+    inputs={{ form: { focused, invalid: true } }} parts={{ label }} />
   const view = mount(field(false))
+  const opacity = () => view.views().find(({ props }) => props.testID === 'field')?.props.jestAnimatedStyle.value.opacity
+  advance(1000)
+  expect(opacity()).toBe(1)
   view.update(field(true))
+  expect(opacity()).toBe(1)
   advance(100)
   expect(view.style('label').transform[0].translateY).toBeCloseTo(-10.8)
   view.update(field(false))
   expect(view.style('label').transform[0].translateY).toBeCloseTo(-10.8)
   advance(100)
   expect(view.style('label').transform[0].translateY).toBeCloseTo(-5.4)
+  expect(opacity()).toBe(1)
   advance(100)
   expect(view.style('label').transform[0].translateY).toBe(-0)
 })
@@ -293,4 +299,21 @@ it('uses data-kui when both declarations are supplied', () => {
   const view = mount(<Kui {...props} />)
   expect(view.style('label').transform[0].translateY).toBeCloseTo(-21.6)
   expect(view.reporter.warn).toHaveBeenCalledWith('both `fx` and `data-kui` are set: `data-kui` wins')
+})
+
+it('keeps a repeating invalid shake isolated and uses the default ease when a field easing is unsupported', () => {
+  const scene = (focused: boolean) => <Kui testID="field"
+    fx="fade-in 1000ms linear, validate-shake 100ms linear repeat:infinite at:with, label-float 200ms ease:bounce at:with"
+    inputs={{ form: { focused, invalid: focused } }} parts={{ label }} />
+  const view = mount(scene(false))
+  const host = () => view.views().find(({ props }) => props.testID === 'field')?.props.jestAnimatedStyle.value
+  advance(1000)
+  view.update(scene(true))
+  advance(100)
+  // Unrecognized easing falls back to ease-out cubic, so 1 − (1 − 0.5)^3 = 0.875.
+  expect(view.style('label').transform[0].translateY).toBeCloseTo(-18.9)
+  expect(host().opacity).toBe(1)
+  expect(view.reporter.warn).toHaveBeenCalledWith(expect.stringContaining('easing "bounce"'))
+  advance(40)
+  expect(host().transform[0].translateX).toBeCloseTo(4)
 })

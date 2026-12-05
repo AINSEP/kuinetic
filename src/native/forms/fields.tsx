@@ -35,12 +35,18 @@ export interface FieldTarget {
 }
 export interface FieldTransition extends FieldTarget {
   from: number
+  offset?: number
 }
 
-export function fieldAmount({ from, to, index }: FieldTransition, samples: StepSample[]): number {
+export function amountAt({ from, to }: FieldTransition, sample: StepSample | undefined): number {
   'worklet'
-  const progress = Math.min(1, Math.max(0, samples[index]?.progress ?? 0))
+  const progress = Math.min(1, Math.max(0, sample?.progress ?? 0))
   return from + (to - from) * progress
+}
+
+export function fieldAmount(transition: FieldTransition, samples: StepSample[]): number {
+  'worklet'
+  return amountAt(transition, samples[transition.index])
 }
 
 export type FieldTransitions = Record<number, FieldTransition | undefined>
