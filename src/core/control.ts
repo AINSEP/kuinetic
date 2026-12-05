@@ -444,15 +444,7 @@ export function control(request: ControlRequest): ControlHandle {
     timeScale: (rate) =>
       Number.isFinite(rate) ? each((instance) => instance.rate(rate)) : reject('timeScale()', rate),
     get progress() {
-      let lowest = 1
-      let found = false
-      for (const bound of bounds) {
-        for (const instance of bound.controls) {
-          lowest = Math.min(lowest, instance.progress)
-          found = true
-        }
-      }
-      return found ? lowest : 0
+      return lowestProgress(bounds)
     },
     get state() {
       return mergePlayStates(
@@ -461,6 +453,19 @@ export function control(request: ControlRequest): ControlHandle {
     },
   }
   return handle
+}
+
+// Keep progress aggregation separate from dispatching commands to the bound instances.
+function lowestProgress(bounds: Bound[]): number {
+  let lowest = 1
+  let found = false
+  for (const bound of bounds) {
+    for (const instance of bound.controls) {
+      lowest = Math.min(lowest, instance.progress)
+      found = true
+    }
+  }
+  return found ? lowest : 0
 }
 
 /**

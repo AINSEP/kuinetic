@@ -377,8 +377,7 @@ function absorbHoist<K extends HoistKey>(
  * @complexity O(p) time and space in the merged parameter count.
  * @overallScore 100
  */
-// Eleven independent field overlays keep each precedence rule explicit.
-// eslint-disable-next-line complexity
+// Independent field overlays keep each precedence rule explicit.
 function overlay(member: EffectSpec, ref: EffectSpec): EffectSpec {
   return {
     ...member,
@@ -389,11 +388,18 @@ function overlay(member: EffectSpec, ref: EffectSpec): EffectSpec {
     split: ref.split ?? member.split,
     rows: ref.rows ?? member.rows,
     gate: ref.gate ?? member.gate,
+    ...overlayRepeat(member, ref),
+    params: { ...member.params, ...ref.params },
+    hoists: overlayHoists(member.hoists, ref.hoists),
+  }
+}
+
+// Keep the three repeat settings together without changing their per-field precedence.
+function overlayRepeat(member: EffectSpec, ref: EffectSpec) {
+  return {
     repeat: ref.repeat ?? member.repeat,
     repeatDelay: ref.repeatDelay ?? member.repeatDelay,
     yoyo: ref.yoyo ?? member.yoyo,
-    params: { ...member.params, ...ref.params },
-    hoists: overlayHoists(member.hoists, ref.hoists),
   }
 }
 

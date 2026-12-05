@@ -747,7 +747,7 @@ export class Animator {
   private install(request: InstallRequest): void {
     if (this.installedAsHost(request)) return
 
-    const { el, fingerprint, parsed, config, document } = request
+    const { el, parsed, config, document } = request
 
     // Resolved before anything else touches the DOM — every group's selector against the live
     // document, once, warning by name for any that is invalid, too broad, or simply empty (see
@@ -791,6 +791,28 @@ export class Animator {
       elementHasCssAnimation,
     })
 
+    const state = this.registerInstalledState(request, { ledger, attributes, ledgers, controller }, elementStylePlan.gate)
+    const context: GroupInstall = {
+      el,
+      state,
+      ledgers,
+      config,
+      signal: controller.signal,
+      elementHasCssAnimation,
+    }
+    for (const group of groups) this.installGroup(group, context)
+    warnNamedEasings(el, state.specs, this.reporter)
+
+    this.openGate({ el, state, stylePlan: elementStylePlan, config, plan: groups[0]!.target.plan })
+  }
+
+  // Publish the shared lifecycle state before any group writes its own styles or instances.
+  private registerInstalledState(
+    request: InstallRequest,
+    ownership: Pick<InstanceState, 'ledger' | 'attributes' | 'ledgers' | 'controller'>,
+    gate: StylePlan['gate'],
+  ): InstanceState {
+    const { el, fingerprint, parsed, config, document } = request
     const state: InstanceState = {
       fingerprint,
       specs: parsed.specs,
@@ -803,12 +825,9 @@ export class Animator {
           .map((entry) => entry.spec.name),
       ),
       progressDriven:
-        elementStylePlan.gate === 'scrubbed' || elementStylePlan.gate === 'native-timeline',
+        gate === 'scrubbed' || gate === 'native-timeline',
       instances: [],
-      ledger,
-      attributes,
-      ledgers,
-      controller,
+      ...ownership,
       status: 'ready',
     }
     // Set only on a derived install (2a) — a HEAD install's `request` never carries either field,
@@ -824,20 +843,8 @@ export class Animator {
     // (`installedAsHost` already diverted it to `installWithTargets`), so unlike the D6-era comment
     // this replaced, there is no "elsewhere" `data-kui-state` could have gone instead: every group
     // `install` sees here is the host's own, and this is that host's one lifecycle marker.
-    attributes.set(ATTR.state, 'ready')
-
-    const context: GroupInstall = {
-      el,
-      state,
-      ledgers,
-      config,
-      signal: controller.signal,
-      elementHasCssAnimation,
-    }
-    for (const group of groups) this.installGroup(group, context)
-    warnNamedEasings(el, state.specs, this.reporter)
-
-    this.openGate({ el, state, stylePlan: elementStylePlan, config, plan: groups[0]!.target.plan })
+    state.attributes.set(ATTR.state, 'ready')
+    return state
   }
 
   /**
