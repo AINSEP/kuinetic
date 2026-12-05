@@ -5,6 +5,7 @@ import type { SwipeOptions } from '../gesture/release.js'
 import type { FilterTrack } from '../media/filters.js'
 import type { MaskTrack } from '../media/masks.js'
 import type { PathTrack } from '../path/travel.js'
+import type { ShowcaseTrack } from '../../native/showcase/widgets.js'
 import type { SvgTrack } from '../svg/draw.js'
 
 /**
@@ -52,6 +53,7 @@ export interface StyleTrack {
   swipe?: SwipeOptions
   carousel?: CarouselTrack
   svg?: SvgTrack
+  showcase?: ShowcaseTrack
   mask?: MaskTrack
   filter?: FilterTrack
   tween?: {
@@ -64,7 +66,7 @@ export interface StyleTrack {
 /** Where a step's motion lands. Keyed parts join `host` in a later commit. */
 export type CompiledTarget = { kind: 'host' }
 
-export type RendererName = 'style' | 'pan' | 'swipe' | 'hold' | 'carousel' | 'svg'
+export type RendererName = 'style' | 'pan' | 'swipe' | 'hold' | 'carousel' | 'svg' | 'showcase'
 
 export type StepSupport = 'supported' | 'unsupported' | 'dropped'
 

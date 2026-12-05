@@ -131,6 +131,14 @@ function parameterDefaults(name: string, found: Found, keyframed: boolean) {
   return { schema: merged, defaults: { ...defaults, ...found.preset?.params, ...slide?.params } }
 }
 
+function compareTiming({ autoplay, loop }: Record<string, string>, duration: number, diagnostics: string[]) {
+  if (autoplay === 'never') return { durationMs: 0 }
+  const minimum = 250
+  if (duration < minimum) diagnostics.push(`"compare": sweep duration clamped to ${minimum}ms`)
+  // The native clock gives the sequence of dividers one out-and-back pass.
+  return { durationMs: 2 * Math.max(minimum, duration), ease: 'linear', repeat: loop === 'true' ? 'infinite' : undefined }
+}
+
 function resolveOne(raw: EffectSpec, found: Found, timeline: Timeline): ResolvedEffect {
   const diagnostics: string[] = []
   const warn = (message: string) => diagnostics.push(message)
@@ -141,13 +149,15 @@ function resolveOne(raw: EffectSpec, found: Found, timeline: Timeline): Resolved
   const params = { ...defaults, ...spec.params }
   const authoredTime = (key: 'duration' | 'delay') =>
     cascadeTime([spec.params[key], found.preset?.params?.[key], schema[key]?.default])
+  const durationMs = timeMs(spec.duration ?? authoredTime('duration') ?? '') ?? 0
   return {
     spec, ...found, keyframed, tween, params, diagnostics,
     cascadeDuration: authoredTime('duration'),
     cascadeDelay: authoredTime('delay'),
-    durationMs: timeMs(spec.duration ?? authoredTime('duration') ?? '') ?? 0,
+    durationMs,
     ease: spec.easing ?? params.ease ?? CSS_TIMING_PARAMETERS.ease!.default,
     ...playbackOf(spec, { ...found, keyframed }, timeline, warn),
+    ...(found.primitive.id === 'compare' && compareTiming(params, durationMs, diagnostics)),
   }
 }
 

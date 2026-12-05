@@ -28,12 +28,15 @@ export interface Scheduled {
 
 function memberOf(effect: ResolvedEffect, repeat: string | undefined): SequenceMember {
   const { spec, primitive } = effect
+  let duration = spec.duration
+  if (primitive.id === PRESSABLE_DESCRIPTOR.id) duration = '0ms'
+  if (primitive.id === 'compare') duration = `${effect.durationMs}ms`
   return {
     name: spec.name,
     primitiveId: primitive.id,
     at: spec.at,
     delay: spec.delay,
-    duration: primitive.id === PRESSABLE_DESCRIPTOR.id ? '0ms' : spec.duration,
+    duration,
     cascadeDelay: effect.cascadeDelay,
     cascadeDuration: effect.cascadeDuration,
     repeat,

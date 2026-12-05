@@ -54,10 +54,11 @@ at its top and the owner amendments at its bottom win over the plan body.
 | Review 1 | Review 1 fixes | (pending) | GitHub CI pending |
 | B31 | SVG stroke drawing, fills, charts, keyed logos and Svg example | (pending) | GitHub CI pending |
 | B35 | Native wipes, SVG media filters and Media example | (pending) | GitHub CI pending |
+| B41 | Native device frames, accessible comparisons, hotspots and Widgets example | (pending) | GitHub CI pending |
 
 ## Next
 
-- B36 (plan commit 45) adds media framing, slats, image flights and boil frames.
+- B42 (plan commit 50) adds the image lightbox and opening flight after B36 and B41.
 - Next independent review: after B09 (covering plan rows 10–17).
 - Cascade notes (commit 10): group = direct Kui/Kui.Text/Kui.Pressable children with a
   declaration and no `motion`, ranked in render order (src/native/cascade.tsx); nested groups
@@ -84,6 +85,9 @@ at its top and the owner amendments at its bottom win over the plan body.
   4.8.0, which needs Worklets 0.14 (ERESOLVE). Confirm the RNGH pin against a real build.
 
 ## Device verification pending
+
+- B41: On iOS and Android, verify divider drag versus parent scroll, media clipping after resize,
+  and divider and hotspot focus with VoiceOver and TalkBack.
 
 - B35: Verify SVG filter repaint, prepared versus live image rendering, and Android mask and overflow behavior on devices.
 

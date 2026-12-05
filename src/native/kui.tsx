@@ -34,6 +34,7 @@ import { ViewableFlatList, useRowVisibility } from './scroll/FlatList.js'
 import type { ViewableFlatListProps } from './scroll/FlatList.js'
 import { MeasuredScrollView } from './scroll/ScrollView.js'
 import type { ScrollRef } from './scroll/ScrollView.js'
+import { showcaseActivation, showcaseContent } from './showcase/index.js'
 import { useHostStyle } from './style.js'
 import type { StyleLike } from './style.js'
 import type { KuiController } from './playhead/index.js'
@@ -144,11 +145,12 @@ function useDeclaration(
 function useBoundDeclaration(declaration: KuiDeclaration | undefined, kind: HostKind, authored: StyleLike, { parts, inputs }: { parts?: KuiParts; inputs?: KuiInputs }) {
   const svg = inputs?.svg
   const media = inputs?.media
+  const showcase = inputs?.showcase
   const prepared = useMemo(() => declaration && (declaration.prepared ?? prepareDeclaration(declaration.parsed)), [declaration])
   const bound = useMemo(() => prepared?.bind({
-    kind, parts, svg, media, styleFunction: typeof authored === 'function',
+    kind, parts, svg, media, showcase, styleFunction: typeof authored === 'function',
     style: typeof authored !== 'function' ? authored : undefined,
-  }), [prepared, kind, parts, authored, svg, media])
+  }), [prepared, kind, parts, authored, svg, media, showcase])
   useWarnings(bound?.diagnostics)
   return bound
 }
@@ -271,9 +273,10 @@ function host<Ref, Props extends KuiDeclarationProps>(
     const bound = useBoundDeclaration(declaration, kind, authoredStyle, { parts, inputs })
     const { period, onscreen, onVisibility, finite } = useHostCadence(declaration, bound)
     const toggle = pressableToggle(kind, bound)
+    const widgetActivation = useMemo(() => showcaseActivation(bound), [bound])
     const { spec, threshold } = useMemo(() => ({
-      spec: activationOf(declaration, toggle), threshold: declaration?.parsed.threshold,
-    }), [declaration, toggle])
+      spec: activationOf(declaration, toggle) ?? widgetActivation, threshold: declaration?.parsed.threshold,
+    }), [declaration, toggle, widgetActivation])
     const mountedPresent = useRef(present).current // absent at mount: nothing plays until it enters
     const { delay, children } = useCascade(declaration, (rest as { children?: ReactNode }).children)
     const own = usePlayhead(motion ? undefined : declaration, mountedPresent && mountPlayback(spec), delay, motion ? undefined : bound)
@@ -291,7 +294,9 @@ function host<Ref, Props extends KuiDeclarationProps>(
     const style = useHostStyle(bound, layout.style, playhead, { paths: travel.paths, pan })
     const svg = svgContent(children, bound, parts, playhead)
     const media = mediaSurface(bound, inputs, playhead.samples)
-    const props = { ...rest, ...layout.props, ...mediaContent(svg.children, media, parts), style } as Omit<Props, keyof KuiDeclarationProps>
+    const painted = mediaContent(svg.children, media, parts)
+    const widgets = showcaseContent(painted.children, bound, { parts, playhead, active, testID: (rest as ViewProps).testID })
+    const props = { ...rest, ...layout.props, ...widgets, style } as Omit<Props, keyof KuiDeclarationProps>
     const node = render(props, layout.ref, director.edge, { inputs, active })
     const content = useHostContent(gestureHost, node, layout, {
       gestures: { ...gestures, active: active && !disabled, inputs, testID: (rest as ViewProps).testID }, media,
