@@ -1,4 +1,5 @@
 import type { SharedValue } from 'react-native-reanimated'
+import type { AmbientPoint } from '../ambient.js'
 import type { SvgInputs } from '../svg/draw.js'
 import type { DragPoint, DragRange } from '../../shared/gesture/drag.js'
 import { applyAxis, endVector, releasePlan } from '../../shared/gesture/math.js'
@@ -15,6 +16,8 @@ export interface KuiInputs {
   onSwipe?: (direction: Direction) => void
   onLongPress?: () => void
   svg?: SvgInputs
+  /** Normalized host coordinates for spotlight-follow. */
+  ambientPoint?: AmbientPoint
 }
 
 export interface SwipeOptions {

@@ -1,7 +1,7 @@
 import { forwardRef, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import type { ComponentProps, ComponentRef, ForwardedRef, ForwardRefExoticComponent, ReactElement, ReactNode, RefAttributes, RefObject } from 'react'
 import { Pressable, unstable_TextAncestorContext, View } from 'react-native'
-import type { FlatList, ScrollView, Text, ViewProps } from 'react-native'
+import type { FlatList, ScrollView, StyleProp, Text, ViewProps, ViewStyle } from 'react-native'
 import Animated, { useSharedValue } from 'react-native-reanimated'
 import { GestureHandlerRootView } from 'react-native-gesture-handler'
 // RNGH uses this context for both its standalone root and the root mounted by Kui.Provider.
@@ -9,6 +9,7 @@ import GestureHandlerRootViewContext from 'react-native-gesture-handler/src/Gest
 import { normalizeFx } from '../shared/fx.js'
 import type { Fx } from '../shared/fx.js'
 import { KuiDelayContext, markHost, useCascade } from './cascade.js'
+import { ambientContent, hasAmbientMotion } from './ambient.js'
 import { Carousel } from './carousel/Carousel.js'
 import type { CarouselProps } from './carousel/Carousel.js'
 import { cadencePeriod, useCadence } from './cadence.js'
@@ -210,14 +211,16 @@ function useHostLayout<Ref>(
   }
 }
 
-function useHostCadence(declaration: KuiDeclaration | undefined, bound: ReturnType<typeof useBoundDeclaration>) {
+function useHostVisibility(declaration: KuiDeclaration | undefined, bound: ReturnType<typeof useBoundDeclaration>, present: boolean) {
   const every = declaration?.parsed.every
   const cadence = useMemo(() => cadencePeriod(every), [every])
   useWarnings(cadence.warnings)
-  const canRender = bound && cadence.period > 0 && bound.steps.some((step) => step.support === 'supported')
-  const period = canRender ? cadence.period : 0
+  const period = bound?.steps.some((step) => step.support === 'supported') ? cadence.period : 0
   const [onscreen, setOnscreen] = useState<boolean>()
-  return { period, onscreen: onscreen === true, onVisibility: period > 0 ? setOnscreen : undefined, finite: (bound?.spanMs ?? 0) > 0 }
+  const ambient = hasAmbientMotion(bound)
+  // A retained exit still needs to reverse after visibility observation is disabled.
+  return { period, onscreen: onscreen === true, onVisibility: period > 0 || ambient ? setOnscreen : undefined,
+    visible: !ambient || onscreen === true || !present, finite: (bound?.spanMs ?? 0) > 0 }
 }
 
 function pressableToggle(kind: HostKind, bound: ReturnType<typeof useBoundDeclaration>): boolean {
@@ -268,15 +271,15 @@ function host<Ref, Props extends KuiDeclarationProps>(
       style?: StyleLike; onLayout?: ViewProps['onLayout']; disabled?: boolean | null
     }
     const bound = useBoundDeclaration(declaration, kind, authoredStyle, { parts, inputs })
-    const { period, onscreen, onVisibility, finite } = useHostCadence(declaration, bound)
+    const { period, onscreen, onVisibility, visible, finite } = useHostVisibility(declaration, bound, present)
     const toggle = pressableToggle(kind, bound)
     const { spec, threshold } = useMemo(() => ({
       spec: activationOf(declaration, toggle), threshold: declaration?.parsed.threshold,
     }), [declaration, toggle])
     const mountedPresent = useRef(present).current // absent at mount: nothing plays until it enters
     const { delay, children } = useCascade(declaration, (rest as { children?: ReactNode }).children)
-    const own = usePlayhead(motion ? undefined : declaration, mountedPresent && mountPlayback(spec), delay, motion ? undefined : bound)
-    usePlayheadBinding(motion, bound)
+    const own = usePlayhead(motion ? undefined : declaration, mountedPresent && mountPlayback(spec), delay, { bound: motion ? undefined : bound, visible })
+    usePlayheadBinding(motion, bound, visible)
     const playhead = motion ?? own
     const director = useDirector(declaration, spec, playhead, toggle)
     const gone = usePresence(present, onExited, playhead, director)
@@ -288,7 +291,9 @@ function host<Ref, Props extends KuiDeclarationProps>(
     })
     useCadence({ active, period, onscreen, finite, playhead, director })
     const style = useHostStyle(bound, layout.style, playhead, { paths: travel.paths, pan })
-    const props = { ...rest, ...layout.props, ...svgContent(children, bound, parts, playhead), style } as Omit<Props, keyof KuiDeclarationProps>
+    const artwork = svgContent(children, bound, parts, playhead).children
+    const paint = ambientContent(artwork, bound, playhead, { parts, inputs, style: layout.style as StyleProp<ViewStyle> })
+    const props = { ...rest, ...layout.props, ...paint, style } as Omit<Props, keyof KuiDeclarationProps>
     const node = render(props, layout.ref, director.edge, { inputs, active })
     const content = useHostContent(gestureHost, node, layout, {
       ...gestures, active: active && !disabled, inputs, testID: (rest as ViewProps).testID,

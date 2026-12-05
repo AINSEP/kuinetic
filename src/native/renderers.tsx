@@ -1,6 +1,7 @@
 import { Children } from 'react'
 import type { ReactNode } from 'react'
 import type { StyleProp } from 'react-native'
+import { ambientChannels, prepareAmbient } from './ambient.js'
 import { prepareCarousel } from './carousel/poses.js'
 import { browserOnlyValues } from './compile/capabilities.js'
 import type { ResolvedEffect } from './compile/resolve.js'
@@ -39,6 +40,7 @@ const RENDERERS: Readonly<Record<RendererName, Requirements>> = {
   hold: { hosts: ['view', 'pressable'], parts: [] },
   carousel: { hosts: ['carousel'], parts: [] },
   svg: { hosts: ['view', 'pressable'], parts: [] },
+  ambient: { hosts: ['view', 'pressable'], parts: [] },
 }
 
 const EMPTY_STYLE: StyleTrack = { channels: [] }
@@ -122,6 +124,8 @@ export function prepareRenderer(effect: ResolvedEffect) {
     return { renderer: 'svg' as const, style: EMPTY_STYLE,
       channels: effect.primitive.channels.map((channel) => `svg:${channel}`), problems: [] }
   }
+  const ambient = prepareAmbient(effect)
+  if (ambient) return { renderer: 'ambient' as const, style: { channels: [], ambient }, channels: ambientChannels(ambient), problems: [] }
   if (effect.tween) return prepareTweenRenderer(effect)
   return prepareStyleRenderer(effect)
 }
@@ -149,7 +153,8 @@ function bindSvgRenderer(step: CompiledStep, host: Attachment, timeline: Timelin
 }
 
 function bindStyle(style: StyleTrack, host: Attachment, timeline: Timeline, problems: string[]): StyleTrack {
-  if (style.path && timeline !== 'time') problems.push(`timeline:${timeline} has no native driver`)
+  const timeOnly = style.path || (style.ambient && style.ambient.kind !== 'glass')
+  if (timeOnly && timeline !== 'time') problems.push(`timeline:${timeline} has no native driver`)
   if (!style.tween) return style
   if (host.kind !== 'text' && style.channels.some(({ channel }) => channel === 'color')) problems.push('parameter "color" requires Kui.Text')
   return bindTweenStyle(style, host.style, problems)
