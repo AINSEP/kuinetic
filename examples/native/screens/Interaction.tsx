@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react'
+import type { ComponentRef } from 'react'
 import { Button, StyleSheet, Text, TextInput, View } from 'react-native'
 import { Kui, useKui } from 'kuinetic/native'
 
@@ -46,7 +47,7 @@ function RevealPresets() {
   const [query, setQuery] = useState('')
   const [focused, setFocused] = useState(false)
   const [dismissed, setDismissed] = useState(false)
-  const search = useRef<TextInput>(null)
+  const search = useRef<ComponentRef<typeof TextInput>>(null)
   return <>
     <Kui.Pressable fx="masked-label-swap-x" style={styles.control} accessibilityRole="button"
       accessibilityLabel="Read notes" parts={{ from: 'Read notes', to: 'Open notes' }} />
