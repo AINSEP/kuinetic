@@ -46,6 +46,8 @@ import type { KuiController } from './playhead/index.js'
 import { TextHost } from './text/index.js'
 import type { LineLayout } from './text/index.js'
 import type { TextCycle } from './text/playback.js'
+import { pageContent } from './transitions/pages.js'
+import type { PageInputs } from './transitions/pages.js'
 import { useMeasureRef, useVisibility, visibilityStyles } from './visibility.js'
 import type { Measurable } from './visibility.js'
 
@@ -54,7 +56,7 @@ const AnimatedPressable = Animated.createAnimatedComponent(Pressable)
 type ViewRef = ComponentRef<typeof View>
 type TextRef = ComponentRef<typeof Text>
 
-export type KuiInputs = GestureInputs & LayoutInputs & { onScrollProgress?: (value: ScrollProgress) => void
+export type KuiInputs = GestureInputs & LayoutInputs & PageInputs & { onScrollProgress?: (value: ScrollProgress) => void
   /** Called after a controlled navigation entrance finishes and the host is ready for app focus. */
   onOpened?: () => void
 }
@@ -417,7 +419,7 @@ function host<Ref, Props extends KuiDeclarationProps>(
     const paint = scrollPaint(bound, scroll, playhead, card.children)
     const form = useFormRuntime(bound, playhead, { inputs, parts, motion, autoplay: immediate, active, press: rest as PressableProps })
     const style = useHostStyle(bound, layout.style, { ...playhead, samples: paint.samples }, { paths: travel.paths, pan, invalid: form.invalid, pin: paint.pin, navigation })
-    const { children: artwork } = svgContent(paint.children, bound, parts, playhead)
+    const artwork = pageContent(svgContent(paint.children, bound, parts, playhead).children, bound, playhead, { parts, onSwap: inputs?.onSwap })
     const props = { ...rest, ...layout.props, ...form.pressProps, ...access, ...formChildren(artwork, form.fields, gestureHost), style } as Omit<Props, keyof KuiDeclarationProps>
     const node = render(props, layout.ref, director.edge, { inputs, active, onLines: text.onLines, cycle })
     const content = useHostContent(gestureHost, node, layout, {

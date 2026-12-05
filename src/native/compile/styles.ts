@@ -1,4 +1,5 @@
 import type { TrackDeclaration, TrackValue } from '../../shared/motion/descriptors.js'
+import { BAR_DESCRIPTOR } from '../../shared/geometry/three-d/scenes.js'
 import { PROGRESS_DESCRIPTOR, SKEW_DESCRIPTOR } from '../../shared/scroll/tracks.js'
 import { CSS_EXPRESSION } from './capabilities.js'
 import type { ResolvedEffect } from './resolve.js'
@@ -25,11 +26,13 @@ const PROPERTIES: Readonly<Record<string, { channels: readonly StyleChannel[]; k
   rotate: { channels: ['rotate'], kind: 'angle' },
 }
 
-const SCROLL_PROPERTIES: typeof PROPERTIES = {
+const PRIMITIVE_PROPERTIES: typeof PROPERTIES = {
+  [BAR_DESCRIPTOR.id]: { channels: ['scaleX', 'scaleY'], kind: 'number' },
   [PROGRESS_DESCRIPTOR.id]: { channels: ['scaleX', 'scaleY'], kind: 'number' },
   [SKEW_DESCRIPTOR.id]: { channels: ['skewY'], kind: 'angle' },
 }
-const SCROLL_ORIGINS: Readonly<Record<string, string>> = {
+const PRESET_ORIGINS: Readonly<Record<string, string>> = {
+  'loading-bar': '0% 50%',
   'scroll-progress-bar': '0% 50%',
   'scroll-progress-bar-y': '50% 0%',
 }
@@ -147,7 +150,7 @@ class Builder {
   write(declaration: TrackDeclaration, at: number[]): void {
     const { property } = declaration
     const primitive = this.effect.primitive.id
-    const mapping = SCROLL_PROPERTIES[primitive] ?? PROPERTIES[property]
+    const mapping = PRIMITIVE_PROPERTIES[primitive] ?? PROPERTIES[property]
     // A literal may include several values. The shared skew track wraps its angle in skewY().
     const values = declaration.values.flatMap((value): TrackValue[] => {
       if ('literal' in value) return words(value.literal).map((literal) => ({ literal }))
@@ -194,6 +197,6 @@ export function styleTrackOf(effect: ResolvedEffect): { track: StyleTrack; probl
   const stops = effect.tracks.flatMap((track) => track.stops)
   for (const stop of stops) for (const declaration of stop.declarations) builder.write(declaration, positions(stop.at))
   const rotateOrigin = effect.primitive.id === 'rotate' && effect.params.origin === 'right-angle' ? '0% 0%' : undefined
-  const origin = SCROLL_ORIGINS[effect.spec.name] ?? rotateOrigin
+  const origin = PRESET_ORIGINS[effect.spec.name] ?? rotateOrigin
   return { track: { channels: builder.channels(), ...(origin && { origin }) }, problems: builder.problems }
 }

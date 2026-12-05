@@ -27,6 +27,7 @@ import { prepareScrollRenderer } from './scroll/renderer.js'
 import { bindSvg, svgPresets } from './svg/draw.js'
 import type { SvgInputs } from './svg/draw.js'
 import { preparePaint } from './text/paint.js'
+import { pageParts, preparePageRenderer } from './transitions/compile.js'
 
 export type HostKind = 'view' | 'text' | 'pressable' | 'scroll' | 'carousel'
 export type KuiParts = Readonly<Record<string, ReactNode>>
@@ -69,12 +70,13 @@ const RENDERERS: Readonly<Record<RendererName, Requirements>> = {
   expand: { hosts: ['view'], parts: ['anchor', 'destination'] },
   indicator: { hosts: ['view'], parts: ['indicator'] },
   'navigation-scroll': { hosts: ['view', 'text', 'pressable'], parts: [] },
+  page: { hosts: ['view'], parts: [] },
 }
 
 const EMPTY_STYLE: StyleTrack = { channels: [] }
 const INPUT_RENDERERS = new Set<RendererName>(['swipe', 'hold', 'scroll-progress', 'audio'])
 
-const TIME_RENDERERS = new Set<RendererName>(['flip', 'form', 'split', 'svg', 'audio', 'text-playback', 'text-paint', 'numbers', 'accordion', 'expand', 'indicator'])
+const TIME_RENDERERS = new Set<RendererName>(['flip', 'form', 'split', 'svg', 'audio', 'text-playback', 'text-paint', 'numbers', 'accordion', 'expand', 'indicator', 'page'])
 const SCROLL_RENDERERS = new Set<RendererName>(['style', 'scroll-progress', 'scroll-ring', 'scroll-pin'])
 const SCROLL_TIMELINES = new Set<Timeline>(['scroll', 'view'])
 
@@ -203,6 +205,7 @@ function prepareContentRenderer(effect: ResolvedEffect) {
   if (['carousel-slide', 'carousel-fade', 'carousel-loop', 'carousel-stack', 'carousel-orbit'].includes(effect.spec.name)) {
     return prepareDeck(effect.params, effect.spec.name, [...effect.primitive.channels])
   }
+  return preparePageRenderer(effect)
 }
 
 function prepareSourceRenderer(effect: ResolvedEffect) {
@@ -264,6 +267,7 @@ export function bindRenderer(prepared: CompiledStep, host: Attachment, timeline:
 
 function requirementsOf(renderer: RendererName, effect: string): Requirements {
   const requirements = RENDERERS[renderer]
+  if (renderer === 'page') return { ...requirements, parts: pageParts(effect) }
   return renderer === 'form' ? { ...requirements, parts: formParts(effect) } : requirements
 }
 

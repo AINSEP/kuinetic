@@ -68,10 +68,11 @@ at its top and the owner amendments at its bottom win over the plan body.
 | B26 | Measured accordion, anchored expansion and tab-indicator Layout presets | (pending) | GitHub CI pending |
 | B28 | Form strength, keyed step progress, submit feedback and Forms presets | (pending) | GitHub CI pending |
 | B29 | Controlled navigation and discrete presence, scroll-linked headers and Navigation example | (pending) | GitHub CI pending |
+| B30 | Page tracks, scoped curtains, cancellable live swaps and Pages example | (pending) | GitHub CI pending |
 
 ## Next
 
-- B11 (plan commit 19) adds the mixed-width loop carousel after B10 clears review and CI.
+- B32 (plan row 40) adds SVG morphs, icon toggles and path text after B31.
 - Next independent review: after B09 (covering plan rows 10–17).
 - Cascade notes (commit 10): group = direct Kui/Kui.Text/Kui.Pressable children with a
   declaration and no `motion`, ranked in render order (src/native/cascade.tsx); nested groups
@@ -116,6 +117,8 @@ at its top and the owner amendments at its bottom win over the plan body.
   and overlapping card draw order on Android. Check horizontal strip alignment during resize.
 - B29: On iOS and Android, verify focus handoff at panel edges, keyboard layout with an open
   panel, and platform clipping during drawer, dropdown and sticky header travel.
+- B30: In Pages on iOS and Android, verify live overlay placement, route focus after a swap,
+  and orientation changes before and after the commit point.
 
 - B20: On iOS and Android, verify native insets, horizontal RTL offsets, scroll and layout event
   order, overscroll, nested scroll sources and UI-thread response in the Scroll example.
