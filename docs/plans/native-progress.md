@@ -94,10 +94,11 @@ at its top and the owner amendments at its bottom win over the plan body.
 | Review 2 fixes (family C) | Scroll, layout, form and navigation regressions | (pending) | GitHub CI and device verification pending |
 | Review 2 fixes (family D) | SVG handoffs and geometry, meter accessibility, feedback, media and ambient scroll holds | (pending) | GitHub CI and device verification pending |
 | Review 2 | Review 2 fixes (family E) | (pending) | GitHub CI pending |
+| B48 | Native catalog support, observable case index, generated declaration types and Catalog example | (pending) | GitHub CI and device verification pending |
 
 ## Next
 
-- B48 follows renderer integration.
+- B49 follows the catalog gate.
 - Next independent review: after B09 (covering plan rows 10–17).
 - Cascade notes (commit 10): group = direct Kui/Kui.Text/Kui.Pressable children with a
   declaration and no `motion`, ranked in render order (src/native/cascade.tsx); nested groups
@@ -124,6 +125,9 @@ at its top and the owner amendments at its bottom win over the plan body.
   4.8.0, which needs Worklets 0.14 (ERESOLVE). Confirm the RNGH pin against a real build.
 
 ## Device verification pending
+
+- B48: Confirm the Catalog example and its typed scene paint on iOS and Android. Full and adapted
+  statuses describe software fixtures only. The per-family device checks below still apply.
 
 - Review 2 A (B13/B14/B16): On Android Fabric, seek a 120-point cube with pressable
   front/left faces and a linear 90° turn to 45° on the baseline. Inspect the shared

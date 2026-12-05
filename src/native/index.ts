@@ -9,6 +9,8 @@
  * (play, pause, seek, reverse, ...) to attach with `motion`. Renderer families can use named `parts`.
  */
 export type { EffectName, Fx, FxStep } from './fx.js'
+export { nativeCatalog } from './catalog-status.js'
+export type { NativeCatalogEntry } from './catalog-status.js'
 export { Kui, useKui } from './kui.js'
 export type { KuiController, PlayheadState, StepSample } from './playhead/index.js'
 export type { KuiCarouselProps, KuiDeclarationProps, KuiFlatListProps, KuiPressableProps, KuiProps, KuiProviderProps, KuiScrollViewProps, KuiTextProps } from './kui.js'

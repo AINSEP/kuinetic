@@ -1,14 +1,14 @@
 /**
- * Generate `src/shared/fx-params.generated.ts`, the per-effect parameter types behind the typed
- * `fx` object. The text comes from `src/effects/fx-types-source.ts`, bundled here the way
- * `generate-preset-css.mjs` bundles the catalog, so the registry is the one source of truth.
+ * Generate the default catalog's fx types and the native supplement for the opt-in tiers.
+ * Both use the same registry-based renderer; native imports only the resulting types.
  */
 import { execFileSync } from 'node:child_process'
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 
 const root = fileURLToPath(new URL('..', import.meta.url))
 const outputPath = 'src/shared/fx-params.generated.ts'
+const nativePath = 'src/native/fx-params.generated.ts'
 
 function bundle(entry, outfile) {
   execFileSync('npx', ['esbuild', entry, '--bundle', '--format=esm', `--outfile=${outfile}`], { stdio: 'pipe' })
@@ -16,32 +16,46 @@ function bundle(entry, outfile) {
 
 async function renderTypes() {
   const tmpDir = mkdtempSync(`${root}.generated-fx-`)
-  const catalogBundle = `${tmpDir}/effects.mjs`
-  const sourceBundle = `${tmpDir}/fx-types-source.mjs`
+  const entry = `${tmpDir}/entry.ts`
+  const bundled = `${tmpDir}/types.mjs`
   try {
-    bundle(`${root}src/effects/index.ts`, catalogBundle)
-    bundle(`${root}src/effects/fx-types-source.ts`, sourceBundle)
-    const { createRegistry } = await import(catalogBundle)
-    const { renderEffectParamsMap } = await import(sourceBundle)
-    return renderEffectParamsMap(createRegistry())
+    writeFileSync(entry, `
+      import { Registry } from '../src/core/registry.ts'
+      import { createRegistry } from '../src/effects/index.ts'
+      import { renderEffectParamsMap } from '../src/effects/fx-types-source.ts'
+      import { registerAdvanced } from '../src/advanced/index.ts'
+      import { register3D } from '../src/3d/index.ts'
+      const extra = new Registry()
+      register3D(extra)
+      registerAdvanced(extra)
+      export const shared = renderEffectParamsMap(createRegistry())
+      export const native = renderEffectParamsMap(extra).replace("'./fx-value.js'", "'../shared/fx-value.js'")
+    `)
+    bundle(entry, bundled)
+    const { shared, native } = await import(bundled)
+    // The renderer emits a lint directive for empty interfaces. This tier may have none.
+    const supplemental = native.includes('{\n\n}') ? native : native.slice(native.indexOf('\n') + 1)
+    return [[outputPath, shared], [nativePath, supplemental]]
   } finally {
     rmSync(tmpDir, { recursive: true, force: true })
   }
 }
 
 async function main() {
-  const generated = await renderTypes()
-  if (process.argv.includes('--check')) {
-    const committed = execFileSync('git', ['show', `HEAD:${outputPath}`], { cwd: root, encoding: 'utf8' })
-    if (generated !== committed) {
-      throw new Error(`${outputPath} is stale in HEAD. Run npm run generate:fx and commit the result.`)
+  for (const [path, generated] of await renderTypes()) {
+    if (process.argv.includes('--check')) {
+      // Preserve the web pin against HEAD. Check the native supplement in the worktree so
+      // builders can verify it before committing (CI checks a clean checkout).
+      const existing = path === outputPath
+        ? execFileSync('git', ['show', `HEAD:${path}`], { cwd: root, encoding: 'utf8' })
+        : readFileSync(`${root}${path}`, 'utf8')
+      if (generated !== existing) throw new Error(`${path} is stale. Run npm run generate:fx and commit the result.`)
+      console.log(`checked ${path}`)
+    } else {
+      writeFileSync(`${root}${path}`, generated)
+      console.log(`wrote ${path}`)
     }
-    console.log(`checked ${outputPath}`)
-    return
   }
-
-  writeFileSync(`${root}${outputPath}`, generated)
-  console.log(`wrote ${outputPath}`)
 }
 
 main().catch((error) => {

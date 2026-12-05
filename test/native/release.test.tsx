@@ -203,9 +203,9 @@ it('settles slow or non-finite integration at a finite target', () => {
   expect(onGestureComplete).toHaveBeenCalledTimes(2)
 })
 
-it('uses the swipe release velocity and axis, and ignores slow and canceled swipes', () => {
+it.each(['swipe', 'swipe-y'])('%s uses release velocity and ignores slow or cancelled swipes', (name) => {
   const onSwipe = jest.fn()
-  mount(handle({ fx: 'swipe-y velocity:500', inputs: { onSwipe } }))
+  mount(handle({ fx: `${name} velocity:500${name === 'swipe' ? ' axis:y' : ''}`, inputs: { onSwipe } }))
   const pan = getPan()
   pickup(pan)
   move(pan, 10, 20)

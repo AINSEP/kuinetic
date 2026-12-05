@@ -47,6 +47,7 @@ import { bindMeter, meterPresets } from './svg/meters.js'
 import { preparePaint } from './text/paint.js'
 import { movingProblem, movingTimelineProblem, prepareMoving } from './text/moving.js'
 import { pageParts, preparePageRenderer } from './transitions/compile.js'
+import { unsupportedNative } from './catalog-status.js'
 
 export type HostKind = 'view' | 'text' | 'pressable' | 'scroll' | 'carousel'
 export type KuiParts = Readonly<Record<string, ReactNode>>
@@ -284,6 +285,8 @@ function prepareArtworkRenderer(effect: ResolvedEffect) {
 
 /** Route shared presets and tracks to a native renderer. */
 export function prepareRenderer(effect: ResolvedEffect) {
+  const reason = unsupportedNative.get(effect.spec.name)
+  if (reason) return refuse([`"${effect.spec.name}": unsupported on native (${reason})`])
   const browserOnly = browserOnlyValues(effect)
   if (browserOnly.length > 0) return refuse(browserOnly)
   return prepareScene(effect) ?? prepareSourceRenderer(effect) ?? prepareContentRenderer(effect) ?? prepareLayoutRenderer(effect)

@@ -217,6 +217,17 @@ it('keeps the first active touch ahead of hover, paints labels and clears the ov
   expect(scene.overlays()).toHaveLength(0)
 })
 
+it.each(['cursor-follow', 'cursor-lag'])('%s paints a dot at the host-local pointer and removes it on leave', (fx) => {
+  const scene = mount(<Kui testID="target" fx={fx} />)
+  measure([100, 80, 100, 80])
+  pointer(scene.host(), 'Move', 'mouse', [110, 105])
+  const dot = scene.overlays()[0]!.findAllByType(View)[1]!
+  act(() => jest.advanceTimersByTime(1600))
+  expect(styleOf(dot)).toMatchObject({ opacity: 1, transform: [{ translateX: { current: 10 } }, { translateY: { current: 25 } }] })
+  pointer(scene.host(), 'Leave', 'mouse')
+  expect(scene.overlays()).toHaveLength(0)
+})
+
 it('paints a clipped spotlight, and preserves a high-contrast dot on Android API 29', () => {
   const spot = mount(<Kui testID="target" fx="cursor-spotlight gradient:conic" />)
   measure([100, 80, 100, 80])

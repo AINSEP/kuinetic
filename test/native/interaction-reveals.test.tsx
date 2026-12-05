@@ -147,8 +147,8 @@ it('cancels default intent before 1000ms and holds the hint while keyboard focus
   expect(previewStyle().opacity).toBe(0)
 })
 
-it('does not open from a short touch-down when composed with lift, and clears on leaving the screen', () => {
-  const node = <Kui.Pressable testID="trigger" fx="lift, anchored-preview-bottom 220ms at:with, tilt-3d"
+it.each(['anchored-preview-bottom', 'anchored-preview place:bottom'])('%s opens on a long press and clears offscreen', (fx) => {
+  const node = <Kui.Pressable testID="trigger" fx={`lift, ${fx} 220ms at:with, tilt-3d`}
     parts={{ preview: card }} />
   const update = mount(node)
   measure()

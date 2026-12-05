@@ -89,8 +89,9 @@ function mount(node: ReactElement) {
   return { tree, cell, layout, update, reporter, paint: (id: string) => getAnimatedStyle(cell(id)) }
 }
 
-it('inverts keyed layout from x=10 to x=110 and rebases a new reorder from the displayed x=60', () => {
-  const view = mount(row(['a', 'b']))
+it.each(['flip-reorder', 'flip-sort', 'flip-shuffle'])('%s inverts keyed layout and rebases a reorder from x=60', (name) => {
+  const tiles = (ids: string[]) => row(ids, `${name} 400ms ease:linear`)
+  const view = mount(tiles(['a', 'b']))
   view.layout('a', box(10))
   view.layout('b', box(110))
   flush()
@@ -98,7 +99,7 @@ it('inverts keyed layout from x=10 to x=110 and rebases a new reorder from the d
   act(() => mockFrames[0]!({ timeSincePreviousFrame: 400 }))
   expect(StyleSheet.flatten(view.cell('a').props.style)).toMatchObject({ width: 100, height: 40 })
 
-  view.update(row(['b', 'a', 'new']))
+  view.update(tiles(['b', 'a', 'new']))
   view.layout('new', box(220))
   view.layout('b', box(10))
   view.layout('a', box(110))
@@ -109,7 +110,7 @@ it('inverts keyed layout from x=10 to x=110 and rebases a new reorder from the d
   act(() => heads.get('a')!.seek(0.5))
   expect(view.paint('a').transform).toEqual(inverse(-50))
 
-  view.update(row(['a', 'b', 'new']))
+  view.update(tiles(['a', 'b', 'new']))
   view.layout('a', box(10))
   view.layout('b', box(110))
   flush()

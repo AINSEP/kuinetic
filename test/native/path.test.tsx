@@ -199,6 +199,14 @@ it.each([
   expectOffset(view, endX, endY, '0deg')
 })
 
+it('paints the opposite end of path-loop at half progress even though its endpoints coincide', () => {
+  const view = mount('path-loop')
+  view.layout()
+  // The web preset has two equal reflected cubics meeting at (110, 0).
+  view.seek(0.5)
+  expectOffset(view, 110, 0, '0deg')
+})
+
 it.each([
   ['motion-path path:"M0 0 L0 0" guide:true', /zero length/],
   [`${LINE} viewbox:"0 0 0 100"`, /viewbox expects/],
