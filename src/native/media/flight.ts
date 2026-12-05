@@ -1,10 +1,11 @@
 import type { LayoutRectangle } from 'react-native'
-import { scaledFrames } from '../../shared/media/flight.js'
+import type { FlightFrame } from '../../shared/media/flight.js'
 import { mix } from './sample.js'
 
-export function segment(from: LayoutRectangle, to: LayoutRectangle, lift: number, frame = scaledFrames(
-  { ...from, left: from.x, top: from.y }, { ...to, left: to.x, top: to.y },
-)[0]!) {
+export function segment(from: LayoutRectangle, to: LayoutRectangle, lift: number, frame?: FlightFrame) {
+  'worklet'
+  // Numeric form of the first scaledFrames pose. Lightbox may supply an adjusted web frame.
+  if (!frame) return { to, dx: from.x - to.x, dy: from.y - to.y, sx: from.width / to.width, sy: from.height / to.height, lift }
   const [dx, dy] = frame.translate.split(' ').map(Number.parseFloat)
   const [sx, sy = sx] = frame.scale.split(' ').map(Number)
   return { to, dx: dx!, dy: dy!, sx: sx!, sy: sy!, lift }

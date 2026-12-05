@@ -9,9 +9,10 @@ import { WIPE_PRESETS } from '../../shared/motion/reveals.js'
 import { clamp01 } from '../../shared/scroll/progress.js'
 import { DESATURATE_TRACK } from '../../shared/scroll/tracks.js'
 import { parseViewBox } from '../../shared/svg/draw.js'
+import type { ViewBox } from '../../shared/svg/draw.js'
 import { styleTrackOf } from '../compile/styles.js'
 import type { ResolvedEffect } from '../compile/resolve.js'
-import type { CompiledDeclaration, StyleTrack } from '../compile/types.js'
+import type { CompiledDeclaration, CompiledStep, StyleTrack } from '../compile/types.js'
 import { useDevice } from '../device.js'
 import type { Attachment, KuiParts } from '../renderers.js'
 import { filterAmount, presetFilter, SvgFilters } from './filters.js'
@@ -75,6 +76,11 @@ export function mediaTimelineProblem(framing: FramingTrack | undefined, timeline
   if (timeline !== 'time' && framing && ['slats', 'flight', 'boil'].includes(framing.kind)) {
     return `timeline:${timeline} has no native media driver`
   }
+}
+
+/** These surfaces have no single SVG destination for a declaration-level mask or filter. */
+export function incompatibleFraming(steps: CompiledStep[]) {
+  return steps.find(({ style: { framing } }) => framing && framing.kind !== 'pan' && framing.kind !== 'compare')
 }
 
 function maskArtworkProblem({ filter, mask }: Pick<StyleTrack, 'filter' | 'mask'>, media: MediaInputs | undefined, parts: KuiParts | undefined) {
@@ -147,7 +153,6 @@ function useImageReady(source: Source | undefined) {
 }
 
 function MediaArtwork({ children, bound, samples, media, parts }: SurfaceProps & Readonly<{ media: MediaInputs; parts: KuiParts | undefined }>) {
-  const id = useId()
   const box = useMemo(() => parseViewBox(media.viewBox)!, [media.viewBox])
   const masks = useMemo(() => tracks(bound, 'mask'), [bound])
   const filters = useMemo(() => tracks(bound, 'filter'), [bound])
@@ -158,25 +163,36 @@ function MediaArtwork({ children, bound, samples, media, parts }: SurfaceProps &
   const sharp = useImageReady(image)
   const blurred = useImageReady(preparedSource)
   const bounds = { x: box.left, y: box.top, width: box.width, height: box.height }
-  const clipPath = masks.length > 0 ? `url(#${id}-clip)` : undefined
-  const filter = hasFilter ? `url(#${id}-filter)` : undefined
   // SVG Image reports successful decode only. Until then keep the caller's fallback in flow and unmasked.
   return <>
     <ImageFallback hidden={sharp.ready}>{children}</ImageFallback>
     <View pointerEvents="none" style={StyleSheet.absoluteFill}>
       <Svg width="100%" height="100%" viewBox={media.viewBox}>
-        <Defs>
-          {clipPath && <SvgClip id={`${id}-clip`} box={box} playback={{ ...playback, paints: masks }} />}
-          {filter && <SvgFilters id={`${id}-filter`} playback={{ ...playback, paints: filters }} prepared={prepared} />}
-        </Defs>
-        <G clipPath={clipPath} filter={filter}>
+        <ArtworkEffects {...{ box, masks, filters, playback, prepared, hasFilter }}>
           {parts?.media}
           {image !== undefined && <Image {...bounds} href={image} onLoad={sharp.onLoad} />}
           {preparedSource !== undefined && <PreparedImage bounds={bounds} source={preparedSource} playback={{ ...playback, paints: filters }}
             ready={sharp.ready && blurred.ready} onLoad={blurred.onLoad} />}
-        </G>
+        </ArtworkEffects>
       </Svg>
     </View>
+  </>
+}
+
+function ArtworkEffects({ children, box, masks, filters, playback, prepared, hasFilter }: Readonly<{
+  children: ReactNode; box: ViewBox; masks: ReturnType<typeof tracks<'mask'>>; filters: ReturnType<typeof tracks<'filter'>>;
+  playback: MediaPlayback; prepared: boolean; hasFilter: boolean
+}>) {
+  const id = useId()
+  if (!masks.length && !hasFilter) return <>{children}</>
+  const clipPath = masks.length > 0 ? `url(#${id}-clip)` : undefined
+  const filter = hasFilter ? `url(#${id}-filter)` : undefined
+  return <>
+    <Defs>
+      {clipPath && <SvgClip id={`${id}-clip`} box={box} playback={{ ...playback, paints: masks }} />}
+      {filter && <SvgFilters id={`${id}-filter`} playback={{ ...playback, paints: filters }} prepared={prepared} />}
+    </Defs>
+    <G clipPath={clipPath} filter={filter}>{children}</G>
   </>
 }
 
@@ -186,8 +202,13 @@ function sourceKey(source: Source | undefined): string {
 
 function FramedSurface({ children, bound, samples, media, elapsed }: SurfaceProps & { media: MediaInputs; elapsed: KuiController['elapsed'] }) {
   const { reducedMotion } = useDevice()
+  const masks = useMemo(() => tracks(bound, 'mask'), [bound])
+  const filters = useMemo(() => tracks(bound, 'filter'), [bound])
+  const playback = { samples, reduced: reducedMotion === true && bound.reducedMotion !== 'shorten' }
   return <FramingArtwork {...{ children, media, elapsed }} steps={bound.steps}
-    playback={{ samples, reduced: reducedMotion === true }} />
+    playback={{ samples, reduced: reducedMotion === true }}
+    surface={(size, artwork) => <ArtworkEffects box={{ left: 0, top: 0, ...size }} {...{ masks, filters, playback }}
+      prepared={false} hasFilter={filters.length > 0}>{artwork}</ArtworkEffects>} />
 }
 
 export function mediaInView(bound: CompiledDeclaration | undefined) {

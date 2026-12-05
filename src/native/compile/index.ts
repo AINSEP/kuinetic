@@ -3,6 +3,7 @@ import { loopPolicy, resolvedPolicy, strictestPolicy } from '../../shared/reduce
 import { splitRevealFinishMs } from '../../shared/text/reveal.js'
 import { bindGestureAxes, bindRenderer, prepareRenderer, withoutRenderer } from '../renderers.js'
 import type { Attachment } from '../renderers.js'
+import { incompatibleFraming } from '../media/index.js'
 import { readTimeline } from '../scroll/timeline.js'
 import { resolveEffects } from './resolve.js'
 import { compose, sequence } from './schedule.js'
@@ -70,6 +71,24 @@ function textDuration(step: CompiledStep, host: Attachment): number | null {
   return step.style.textPlayback?.program?.duration ?? splitDuration(step, host)
 }
 
+function bindFramingEffects(steps: CompiledStep[], warnings: string[]) {
+  const conflict = incompatibleFraming(steps)
+  if (!conflict) return steps
+  return steps.map((step) => {
+    if (!step.style.mask && !step.style.filter) return step
+    warnings.push(`"${step.effect}": cannot share one SVG media surface with "${conflict.effect}"`)
+    return withoutRenderer(step, 'unsupported')
+  })
+}
+
+function paintableSteps(timed: Scheduled[], available: CompiledStep[]) {
+  return timed.flatMap((step, i) => {
+    const { renderer, channels, style: { svg } } = available[i]!
+    const svgHandoff = svg?.marks.some(({ kind }) => kind === 'morph' || kind === 'text-path')
+    return renderer === null ? [] : [{ ...step, channels, svgHandoff }]
+  })
+}
+
 /** Schedule authored steps and include measured durations when a host provides them. */
 export function prepareDeclaration(parsed: ParsedValue) {
   const sequenceWarnings: string[] = []
@@ -99,12 +118,12 @@ export function prepareDeclaration(parsed: ParsedValue) {
   }
   const bind = (host?: Attachment) => {
     const attachmentWarnings: string[] = []
-    const available = host ? bindGestureAxes(prepared.map((step) => bindRenderer(step, host, timeline, attachmentWarnings)), attachmentWarnings)
-      : prepared
+    const bound = host ? prepared.map((step) => bindRenderer(step, host, timeline, attachmentWarnings)) : prepared
+    const available = host ? bindGestureAxes(bindFramingEffects(bound, attachmentWarnings), attachmentWarnings) : bound
     const durations = host ? available.map((step) => textDuration(step, host)) : []
     const diagnostics: string[] = []
     const timed = withDurations(durations, diagnostics)
-    const paintable = timed.flatMap((step, i) => available[i]!.renderer === null ? [] : [{ ...step, channels: available[i]!.channels }])
+    const paintable = paintableSteps(timed, available)
     const composed = new Map(compose(paintable, timeline, (message) => diagnostics.push(message)).map((step) => [step.index, step]))
     const steps = available.map((step, i) => {
       const result = composed.get(step.index)

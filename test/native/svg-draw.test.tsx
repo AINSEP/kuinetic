@@ -244,3 +244,46 @@ it('workletizes dashAt and its shared clamp dependency', () => {
   const clamp = Object.values(worklet.__closure).find((value) => typeof value === 'function' && value.name === 'clamp01')
   expect(typeof (clamp as Worklet)?.__workletHash).toBe('number')
 })
+
+it('hands off keyed draws by scheduled start, not declaration order', () => {
+  const view = mount('draw-stroke 100ms linear delay:200ms length:80, draw-stroke 100ms linear at:with-200ms length:100', artwork)
+  const path = view.root.findByType(Path)
+  view.seek(250 / 300)
+  expect(painted(path)).toMatchObject({ strokeDasharray: [80, 80], strokeDashoffset: 40 })
+  view.seek(50 / 300)
+  expect(painted(path)).toMatchObject({ strokeDasharray: [100, 100], strokeDashoffset: 50 })
+  expect(view.warn).not.toHaveBeenCalled()
+})
+
+it('paints a valid 600-segment path with an authored length or a fill', () => {
+  const long = 'M0 0' + Array.from({ length: 600 }, (_, i) => ` H${i + 1}`).join('')
+  const svg = { viewBox: '0 0 600 100', paths: { ink: { d: long, pathLength: 600 } } }
+  const signature = mount('draw-signature 100ms linear', svg)
+  signature.seek(0.5)
+  expect(painted(signature.root.findByType(Path))).toMatchObject({ strokeDasharray: [600, 600], strokeDashoffset: 300 })
+  expect(signature.warn).not.toHaveBeenCalled()
+  const fill = mount('heart-fill 100ms linear', { ...svg, paths: { ink: { d: long + ' V100 H0 Z', fill: '#f00' } } })
+  fill.seek(0.5)
+  expect(painted(fill.root.findByType(Rect))).toMatchObject({ width: 600, height: 50 })
+  expect(fill.warn).not.toHaveBeenCalled()
+  const malformed = mount('draw-stroke length:600', { ...svg, paths: { ink: { d: 'M0 invalid', pathLength: 600 } } })
+  expect(malformed.root.findAllByType(Path)).toHaveLength(0)
+  expect(malformed.warn).toHaveBeenCalledWith(expect.stringMatching(/invalid or empty/))
+})
+
+it.each(['L10 10', 'M0 0 L', 'M0 0 L1', 'M0 0 H1e999', 'M0 0 H,1', 'M0 0 H1,', 'M0 0 Z2', 'M0 0 Z', 'M0 0 A1 1 0 2 1 2 2'])(
+  'keeps the fallback for malformed or empty premeasured artwork (%s)', (path) => {
+    const view = mount('draw-stroke length:600', { ...artwork, paths: { ink: { d: path, pathLength: 600 } } })
+    expect(view.root.findAllByType(Path)).toHaveLength(0)
+    expect(view.warn).toHaveBeenCalledWith(expect.stringMatching(/invalid or empty/))
+  },
+)
+
+it.each(['M0 0 10 10', 'M0 0 A10 10 0 0110 10 S8 8 4 4Z', 'M0 0 H 1.2e+1 V.5'])(
+  'paints valid premeasured SVG syntax without a travel table (%s)', (path) => {
+    const view = mount('draw-stroke length:20', { ...artwork, paths: { ink: { d: path } } })
+    view.seek(0.5)
+    expect(painted(view.root.findByType(Path))).toMatchObject({ strokeDashoffset: 10 })
+    expect(view.warn).not.toHaveBeenCalled()
+  },
+)
