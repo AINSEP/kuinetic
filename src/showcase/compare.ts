@@ -411,6 +411,16 @@ function dividerLabel(el: Element, media: Element[], k: number): string {
   return `Divider ${k + 1} of ${count}: ${before} / ${after}`
 }
 
+function bindDividerRange(range: HTMLInputElement, axis: string, onInput: () => void): () => void {
+  const onKeyDown = verticalKeys(range, axis, onInput)
+  range.addEventListener('input', onInput)
+  range.addEventListener('keydown', onKeyDown)
+  return () => {
+    range.removeEventListener('input', onInput)
+    range.removeEventListener('keydown', onKeyDown)
+  }
+}
+
 /**
  * The N−1 dividers: a range and a handle each, plus the inline clip on every medium after the first.
  *
@@ -446,14 +456,7 @@ function createDividers(el: Element, media: Element[], axis: string, positions: 
     // Range then its handle, so `:focus-visible + .kui-compare-handle` rings the right one and the
     // tab order runs divider 1, 2, 3 across the frame.
     el.append(range, handle)
-    const onInput = (): void => render(k, Number(range.value))
-    const onKeyDown = verticalKeys(range, axis, onInput)
-    range.addEventListener('input', onInput)
-    range.addEventListener('keydown', onKeyDown)
-    cleanups.push(() => {
-      range.removeEventListener('input', onInput)
-      range.removeEventListener('keydown', onKeyDown)
-    })
+    cleanups.push(bindDividerRange(range, axis, () => render(k, Number(range.value))))
   }
   for (let k = 0; k < count; k++) {
     const [lo, hi] = boundsOf(positions, k)
@@ -478,6 +481,13 @@ function createDividers(el: Element, media: Element[], axis: string, positions: 
   }
 }
 
+function surfacePercentAt(el: Element, axis: string, event: PointerEvent): number {
+  const rect = el.getBoundingClientRect()
+  const along = axis === 'y' ? event.clientY - rect.top : event.clientX - rect.left
+  const size = axis === 'y' ? rect.height : rect.width
+  return size > 0 ? (100 * along) / size : 0
+}
+
 /**
  * The one transparent layer that takes the pointer for every divider.
  *
@@ -491,17 +501,11 @@ function bindSurface(el: Element, axis: string, dividers: Dividers): { node: HTM
   let dragging = -1
   let pointerId: number | null = null
 
-  const percentAt = (event: PointerEvent): number => {
-    const rect = el.getBoundingClientRect()
-    const along = axis === 'y' ?event.clientY - rect.top : event.clientX - rect.left
-    const size = axis === 'y' ? rect.height : rect.width
-    return size > 0 ? (100 * along) / size : 0
-  }
   const onPointerDown = (event: PointerEvent): void => {
     // One pointer owns the drag; another finger must not replace its divider or release it.
     if (event.button > 0 || pointerId !== null) return
     pointerId = event.pointerId
-    const percent = percentAt(event)
+    const percent = surfacePercentAt(el, axis, event)
     dragging = dividers.nearest(percent)
     event.preventDefault()
     surface.setPointerCapture?.(event.pointerId)
@@ -509,7 +513,7 @@ function bindSurface(el: Element, axis: string, dividers: Dividers): { node: HTM
     dividers.moveTo(dragging, percent)
   }
   const onPointerMove = (event: PointerEvent): void => {
-    if (dragging >= 0 && event.pointerId === pointerId) dividers.moveTo(dragging, percentAt(event))
+    if (dragging >= 0 && event.pointerId === pointerId) dividers.moveTo(dragging, surfacePercentAt(el, axis, event))
   }
   const onPointerUp = (event: PointerEvent): void => {
     if (event.pointerId !== pointerId) return

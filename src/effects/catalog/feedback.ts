@@ -1,5 +1,5 @@
 import { SUBTREE_CHANNEL, inertInstance } from '../../core/types.js'
-import type { Preset, Primitive } from '../../core/types.js'
+import type { EffectParams, Preset, Primitive } from '../../core/types.js'
 import { timingProperty, type Registry } from '../../core/registry.js'
 import { cssEasingValue } from '../../core/easing.js'
 import { createCssInstance, createJsInstance } from '../../core/instances.js'
@@ -36,14 +36,9 @@ const primitiveFromDescriptor = (descriptor: PrimitiveDescriptor, defaultActivat
   defaultActivation,
 })
 
-const prepareFeedbackOrigin = (kind: 'ripple' | 'confetti-burst'): NonNullable<Primitive['prepare']> => (el, params, ctx) => {
-  const attrs = createAttributeLedger(el)
-  attrs.set('data-kui-feedback-origin', kind)
-  if (ctx.reducedMotion) return createJsInstance({ activate() {}, destroy: attrs.restore })
-
+function createFeedbackLayer(doc: Document, kind: 'ripple' | 'confetti-burst', name: string, params: EffectParams): HTMLElement {
   const id = kind === 'ripple' ? 'feedback-ripple' : 'feedback-burst'
-  const name = `kui-${kind}`
-  const layer = ctx.doc.createElement('span')
+  const layer = doc.createElement('span')
   layer.setAttribute('data-kui-feedback-layer', kind)
   layer.setAttribute('aria-hidden', 'true')
   layer.inert = true
@@ -57,6 +52,16 @@ const prepareFeedbackOrigin = (kind: 'ripple' | 'confetti-burst'): NonNullable<P
   layer.style.animationDelay = `calc(${effectDelayMs(params)}ms + var(--kui-i, 0) * var(--kui-stagger, 0ms))`
   layer.style.animationFillMode = 'both'
   layer.style.animationPlayState = 'paused'
+  return layer
+}
+
+const prepareFeedbackOrigin = (kind: 'ripple' | 'confetti-burst'): NonNullable<Primitive['prepare']> => (el, params, ctx) => {
+  const attrs = createAttributeLedger(el)
+  attrs.set('data-kui-feedback-origin', kind)
+  if (ctx.reducedMotion) return createJsInstance({ activate() {}, destroy: attrs.restore })
+
+  const name = `kui-${kind}`
+  const layer = createFeedbackLayer(ctx.doc, kind, name, params)
   el.append(layer)
 
   let point: { event: Event; x: number; y: number } | undefined

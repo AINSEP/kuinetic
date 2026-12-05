@@ -25,12 +25,8 @@ function appendLetter(container: HTMLElement, grapheme: string, index: number): 
   letter.style.setProperty(SCATTER_PROPERTIES.rotate, `${offset.rotate}deg`)
 }
 
-export function prepareScatterTypewriter(
-  layers: SplitLayers,
-  params: EffectParams,
-  ctx: PrepareContext,
-  words: string[],
-): SetupResult {
+// The timing runner only needs the current phase's delay and tick, not its letter state.
+function createScatterPlayback(layers: SplitLayers, params: EffectParams, words: string[]) {
   const { decorative } = layers
   const loop = params.is('loop') || words.length > 0
   let wordIndex = 0
@@ -66,20 +62,37 @@ export function prepareScatterTypewriter(
     return false
   }
   let action = type
-  const run = createStepRunner(ctx.win, {
-    scope: decorative,
-    delayMs: params.timing.delayMs ?? params.ms('delay', 0),
-    stepMs: step,
+  return {
+    step,
     nextDelay: () => wait,
     tick: () => action(),
+    finish() {
+      delete decorative.dataset.kuiTypewriterPhase
+      while (count < graphemes.length) appendLetter(decorative, graphemes[count]!, count++)
+    },
+  }
+}
+
+export function prepareScatterTypewriter(
+  layers: SplitLayers,
+  params: EffectParams,
+  ctx: PrepareContext,
+  words: string[],
+): SetupResult {
+  const playback = createScatterPlayback(layers, params, words)
+  const run = createStepRunner(ctx.win, {
+    scope: layers.decorative,
+    delayMs: params.timing.delayMs ?? params.ms('delay', 0),
+    stepMs: playback.step,
+    nextDelay: playback.nextDelay,
+    tick: playback.tick,
   })
   return {
     finished: run.finished,
     cleanup: () => { run.stop(); layers.restore() },
     finish: () => {
       run.stop()
-      delete decorative.dataset.kuiTypewriterPhase
-      while (count < graphemes.length) appendLetter(decorative, graphemes[count]!, count++)
+      playback.finish()
     },
   }
 }

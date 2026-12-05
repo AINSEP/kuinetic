@@ -518,6 +518,35 @@ function cardItem(card: Element): LightboxItem | null {
 /** Inside a card, these keep their own click: a "Buy" button on a product card is not a picture. */
 const OWN_CLICK = 'button, input, select, textarea, label, summary, [contenteditable], [data-kui-ring-copy], [data-kui-deck-controls]'
 
+const turnedAway = (card: Element): boolean => card.getAttribute('data-kui-ring-face') === 'back'
+
+type PressedCard = { card: Element; node: Element }
+
+/*
+ * Which card a press landed on, decided at the press and from the point, not from the click.
+ *
+ * Two things make the click's own target the wrong witness on a 3D deck. A concave ring
+ * (`carousel-3d-inside`) pushes its cards hundreds of pixels *behind* the host's plane inside one
+ * `preserve-3d` context, so the host wins the hit test and every click on a card arrives as a
+ * click on the host: nothing opened. And a deck that keeps moving under the pointer (`spin:` with
+ * `hover:none`, or any touch, where there is no hover to pause it) can carry the pressed card
+ * away before the release, so the click lands on the host or a neighbour. `elementsFromPoint`
+ * answers both: every box under the press, top first, so the first one inside one of this deck's
+ * own cards is the card the visitor aimed at, whatever is painted over it in the 3D scene.
+ * `pointer-events: none` on the host would also fix the first and break drag-from-a-gap.
+ */
+function cardUnder(event: PointerEvent, doc: Document, cards: DeckViewerRequest['cards']): PressedCard | null {
+  const all = [...cards()]
+  const hits = typeof doc.elementsFromPoint === 'function' ? doc.elementsFromPoint(event.clientX, event.clientY) : []
+  for (const node of [...hits, event.target as Element]) {
+    const card = all.find((candidate) => candidate.contains(node))
+    // Turned away at the press is never the aim, however it sits by the release. Turned away by
+    // the release (a long press on a moving deck) still is: it is the card that was pressed.
+    if (card) return turnedAway(card) ? null : { card, node }
+  }
+  return null
+}
+
 /**
  * Click-to-view for a deck: `carousel-3d lightbox:true` and every other deck with the parameter.
  * Provided to the decks through `core/deck-viewer.ts` by `registerShowcase`.
@@ -544,9 +573,10 @@ export function attachDeckLightbox(request: DeckViewerRequest): Cleanup {
   const shell = acquireModalShell(doc)
   const options: ViewerOptions = { duration: DEFAULT_DURATION_MS, scale: DEFAULT_SCALE, ease: DEFAULT_EASE,
     reducedMotion, loop: true, aspect: '', arrows: 'bottom-right', arrowGap: '' }
-  /** Open the deck's gallery at the first card `pick` accepts; false when that card is no item. */
-  const turnedAway = (card: Element): boolean => card.getAttribute('data-kui-ring-face') === 'back'
-  /** Open at the first card `pick` accepts; a pressed card was already checked when it was pressed. */
+  /**
+   * Open the deck's gallery at the first card `pick` accepts; false when that card is no item.
+   * A pressed card was already checked when it was pressed.
+   */
   const openAt = (pick: (card: Element) => boolean, faceChecked = false): boolean => {
     const all = [...cards()]
     const card = all.find(pick)
@@ -564,33 +594,9 @@ export function attachDeckLightbox(request: DeckViewerRequest): Cleanup {
     shell.open({ ...galleryContent(items, initial, options), opener: card })
     return true
   }
-  /*
-   * Which card a press landed on, decided at the press and from the point, not from the click.
-   *
-   * Two things make the click's own target the wrong witness on a 3D deck. A concave ring
-   * (`carousel-3d-inside`) pushes its cards hundreds of pixels *behind* the host's plane inside one
-   * `preserve-3d` context, so the host wins the hit test and every click on a card arrives as a
-   * click on the host: nothing opened. And a deck that keeps moving under the pointer (`spin:` with
-   * `hover:none`, or any touch, where there is no hover to pause it) can carry the pressed card
-   * away before the release, so the click lands on the host or a neighbour. `elementsFromPoint`
-   * answers both: every box under the press, top first, so the first one inside one of this deck's
-   * own cards is the card the visitor aimed at, whatever is painted over it in the 3D scene.
-   * `pointer-events: none` on the host would also fix the first and break drag-from-a-gap.
-   */
-  let pressed: { card: Element; node: Element } | null = null
-  const cardUnder = (event: PointerEvent): { card: Element; node: Element } | null => {
-    const all = [...cards()]
-    const hits = typeof doc.elementsFromPoint === 'function' ? doc.elementsFromPoint(event.clientX, event.clientY) : []
-    for (const node of [...hits, event.target as Element]) {
-      const card = all.find((candidate) => candidate.contains(node))
-      // Turned away at the press is never the aim, however it sits by the release. Turned away by
-      // the release (a long press on a moving deck) still is: it is the card that was pressed.
-      if (card) return turnedAway(card) ? null : { card, node }
-    }
-    return null
-  }
+  let pressed: PressedCard | null = null
   const onPress = (event: Event): void => {
-    pressed = (event as PointerEvent).button === 0 ? cardUnder(event as PointerEvent) : null
+    pressed = (event as PointerEvent).button === 0 ? cardUnder(event as PointerEvent, doc, cards) : null
   }
   const onClick = (event: Event): void => {
     // A click with no pointer behind it (`detail` 0: Enter on a link) is about its own target, and

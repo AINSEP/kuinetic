@@ -104,6 +104,16 @@ function placeInGroups(
   return { order, sizes }
 }
 
+function ledgerFor<T extends AttributeLedger | StyleLedger>(
+  node: Element, ledgers: Map<Element, T>, create: (node: Element) => T,
+): T {
+  const existing = ledgers.get(node)
+  if (existing) return existing
+  const ledger = create(node)
+  ledgers.set(node, ledger)
+  return ledger
+}
+
 /**
  * Build a marker over the elements a stepped effect drives.
  *
@@ -180,20 +190,12 @@ export function createStepMarker(
          */
         const local = indexWithin(index, size)
 
-        let ledger = ledgers.get(node)
-        if (!ledger) {
-          ledger = createAttributeLedger(node)
-          ledgers.set(node, ledger)
-        }
+        const ledger = ledgerFor(node, ledgers, createAttributeLedger)
         // The ledger remembers only the value it first replaced, so repeated flips never overwrite
         // the consumer's original with one of this instance's own writes.
         ledger.set(STEP_STATE_ATTR, stepStateFor(position, local))
 
-        let style = styles.get(node)
-        if (!style) {
-          style = createStyleLedger(node)
-          styles.set(node, style)
-        }
+        const style = ledgerFor(node, styles, createStyleLedger)
         /*
          * The ring place goes out twice, as a number and as an attribute — the same pairing
          * `data-kui-step` and `--kui-step` already have, and for the same reason: a custom
