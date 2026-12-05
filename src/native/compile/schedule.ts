@@ -28,13 +28,14 @@ export interface Scheduled {
 
 function memberOf(effect: ResolvedEffect, repeat: string | undefined, duration: number | undefined): SequenceMember {
   const { spec, primitive } = effect
-  const measured = duration === undefined ? spec.duration : `${duration}ms`
+  const measured = (duration ?? (primitive.id === 'compare' ? effect.durationMs : undefined))
+  const authoredDuration = measured === undefined ? spec.duration : `${measured}ms`
   return {
     name: spec.name,
     primitiveId: primitive.id,
     at: spec.at,
     delay: spec.delay,
-    duration: primitive.id === PRESSABLE_DESCRIPTOR.id ? '0ms' : measured,
+    duration: primitive.id === PRESSABLE_DESCRIPTOR.id ? '0ms' : authoredDuration,
     cascadeDelay: effect.cascadeDelay,
     cascadeDuration: effect.cascadeDuration,
     repeat,

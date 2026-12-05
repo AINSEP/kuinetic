@@ -146,6 +146,14 @@ function parameterDefaults(name: string, found: Found, keyframed: boolean) {
   return { schema: merged, defaults: { ...defaults, ...found.preset?.params, ...slide?.params } }
 }
 
+function compareTiming({ autoplay, loop }: Record<string, string>, duration: number, diagnostics: string[]) {
+  if (autoplay === 'never') return { durationMs: 0 }
+  const minimum = 250
+  if (duration < minimum) diagnostics.push(`"compare": sweep duration clamped to ${minimum}ms`)
+  // The native clock gives the sequence of dividers one out-and-back pass.
+  return { durationMs: 2 * Math.max(minimum, duration), ease: 'linear', repeat: loop === 'true' ? 'infinite' : undefined }
+}
+
 function effectEase(spec: EffectSpec, params: Record<string, string>, legs: number): string {
   const ease = spec.easing ?? params.ease ?? CSS_TIMING_PARAMETERS.ease!.default
   if (legs > 1) params.ease = ease
@@ -198,6 +206,7 @@ function resolveOne(raw: EffectSpec, preset: Found, timeline: Timeline): Resolve
     ...(found.primitive.id === 'split-text-motion' && splitMotion(params)),
     ...(textPlaybackLoops(found.primitive.id, params) && { repeat: 'infinite' }),
     ...framingTiming(found.primitive.id, params, timing.durationMs, spec),
+    ...(found.primitive.id === 'compare' && compareTiming(params, timing.durationMs, diagnostics)),
   }
 }
 

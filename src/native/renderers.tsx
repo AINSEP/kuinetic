@@ -33,6 +33,8 @@ import { prepareSplit, splitProblem } from './text/split.js'
 import { navigationProblem } from './scroll/navigation.js'
 import { prepareScrollRenderer } from './scroll/renderer.js'
 import { prepareSimulation } from './simulation.js'
+import { bindShowcase, showcaseRenderer } from './showcase/index.js'
+import type { ShowcaseInputs } from './showcase/index.js'
 import { bindSvg, svgPresets } from './svg/draw.js'
 import type { SvgInputs } from './svg/draw.js'
 import { bindMeter, meterPresets } from './svg/meters.js'
@@ -48,6 +50,7 @@ export interface Attachment {
   parts: KuiParts | undefined
   svg?: SvgInputs
   media?: MediaInputs
+  showcase?: ShowcaseInputs
   styleFunction: boolean
   style?: StyleProp<object>
   text?: string
@@ -76,6 +79,7 @@ const RENDERERS: Readonly<Record<RendererName, Requirements>> = {
   flip: { hosts: ['view'], parts: [] },
   form: { hosts: ['view', 'pressable'], parts: [] },
   interaction: { hosts: ['view', 'pressable'], parts: [] },
+  showcase: { hosts: ['view'], parts: [] },
   svg: { hosts: ['view', 'pressable'], parts: [] },
   audio: { hosts: ['view', 'text', 'pressable', 'scroll', 'carousel'], parts: [] },
   'text-playback': { hosts: ['text'], parts: [] },
@@ -97,7 +101,7 @@ const RENDERERS: Readonly<Record<RendererName, Requirements>> = {
 const EMPTY_STYLE: StyleTrack = { channels: [] }
 const INPUT_RENDERERS = new Set<RendererName>(['swipe', 'hold', 'scroll-progress', 'audio'])
 
-const TIME_RENDERERS = new Set<RendererName>(['flip', 'form', 'split', 'svg', 'audio', 'text-playback', 'text-paint', 'numbers', 'accordion', 'expand', 'indicator', 'interaction', 'simulation', 'page'])
+const TIME_RENDERERS = new Set<RendererName>(['flip', 'form', 'split', 'svg', 'audio', 'text-playback', 'text-paint', 'numbers', 'accordion', 'expand', 'indicator', 'interaction', 'simulation', 'page', 'showcase'])
 const SCROLL_RENDERERS = new Set<RendererName>(['style', 'scroll-progress', 'scroll-ring', 'scroll-pin', 'ambient', 'text-moving'])
 const SCROLL_TIMELINES = new Set<Timeline>(['scroll', 'view'])
 
@@ -269,7 +273,7 @@ export function prepareRenderer(effect: ResolvedEffect) {
 
 function prepareTrackRenderer(effect: ResolvedEffect) {
   if (effect.tween) return prepareTweenRenderer(effect)
-  return prepareSpatial(effect) ?? prepareField(effect) ?? prepareMediaRenderer(effect) ?? prepareFeedback(effect) ?? prepareStyleRenderer(feedbackStyle(effect))
+  return prepareSpatial(effect) ?? prepareField(effect) ?? showcaseRenderer(effect) ?? prepareMediaRenderer(effect) ?? prepareFeedback(effect) ?? prepareStyleRenderer(feedbackStyle(effect))
 }
 
 function prepareMediaRenderer(effect: ResolvedEffect) {
@@ -336,6 +340,11 @@ function rendererProblems(step: CompiledStep, renderer: RendererName, host: Atta
   return { problem, problems }
 }
 
+function bindShowcaseRenderer(step: CompiledStep, host: Attachment, diagnostics: string[]): CompiledStep {
+  const showcase = bindShowcase(step, host, diagnostics)
+  return showcase ? { ...step, style: { ...step.style, showcase }, target: { kind: 'host' } } : withoutRenderer(step, 'unsupported')
+}
+
 function requirementsOf(renderer: RendererName, effect: string): Requirements {
   const requirements = RENDERERS[renderer]
   if (renderer === 'page') return { ...requirements, parts: pageParts(effect) }
@@ -353,6 +362,7 @@ function bindInteractionRenderer(step: CompiledStep, host: Attachment, diagnosti
 
 function bindPartRenderer(step: CompiledStep, host: Attachment, diagnostics: string[]): CompiledStep | undefined {
   if (step.renderer === 'svg') return bindSvgRenderer(step, host, diagnostics)
+  if (step.renderer === 'showcase') return bindShowcaseRenderer(step, host, diagnostics)
   if (step.renderer === 'interaction') return bindInteractionRenderer(step, host, diagnostics)
   if (step.style.cube) {
     const cube = bindCube(step.style.cube, host.parts, diagnostics)
