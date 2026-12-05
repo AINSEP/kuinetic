@@ -17,12 +17,13 @@ import { directionConfig } from '../gesture/index.js'
 import { paintSample } from '../media/sample.js'
 import type { StepSample } from '../playhead/index.js'
 import type { KuiParts } from '../renderers.js'
+import type { LightboxTrack } from './lightbox.js'
 import type { ShowcaseInputs } from './index.js'
 
 export type FrameTrack = { type: 'frame'; kind: 'browser' | 'phone' | 'tablet' | 'laptop'; chrome: ViewStyle; screenRadius: number }
 export type CompareTrack = { type: 'compare'; media: readonly string[]; positions: number[]; vertical: boolean; reverse: boolean; autoplay: 'never' | 'always' | 'in-view' }
 export type HotspotsTrack = { type: 'hotspots'; marker: string; notes: [string, NonNullable<ShowcaseInputs['hotspots']>[string]][] }
-export type ShowcaseTrack = FrameTrack | CompareTrack | HotspotsTrack
+export type ShowcaseTrack = FrameTrack | CompareTrack | HotspotsTrack | LightboxTrack
 
 type Box = { width: number; height: number }
 type Positions = SharedValue<number[]>

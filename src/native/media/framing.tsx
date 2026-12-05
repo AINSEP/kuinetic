@@ -7,7 +7,7 @@ import type { SharedValue } from 'react-native-reanimated'
 import Svg, { ClipPath, Defs, G, Image as SvgImage, Polygon, RNSVGGroup } from 'react-native-svg'
 import { boilIntervalMs, LINE_BOIL_DESCRIPTOR } from '../../shared/media/boil.js'
 import { SLAT_ASSEMBLE_DESCRIPTOR } from '../../shared/media/descriptors.js'
-import { IMAGE_FLIGHT_DESCRIPTOR, scaledFrames } from '../../shared/media/flight.js'
+import { IMAGE_FLIGHT_DESCRIPTOR } from '../../shared/media/flight.js'
 import { slatAngleDegrees, slatBandClip, slatOrder, slatTravelVector } from '../../shared/media/slats.js'
 import type { SlatAxis, SlatFrom } from '../../shared/media/slats.js'
 import { BEFORE_AFTER_WIPE_TRACK, KEN_BURNS_OUT_TRACK, KEN_BURNS_TRACK, PARALLAX_FRAME_TRACK, overscanLength } from '../../shared/motion/media.js'
@@ -20,9 +20,11 @@ import type { CompiledStep, StyleChannelTrack } from '../compile/types.js'
 import { useLayoutFrame } from '../layout/measure.js'
 import { applyCurve, curveOf } from '../playhead/sample.js'
 import type { Curve } from '../playhead/sample.js'
+import { flightBox, segment } from './flight.js'
+import type { FlightPath } from './flight.js'
 import { presetMask, SvgClip } from './masks.js'
 import type { MaskTrack } from './masks.js'
-import { activePaint, paintSample } from './sample.js'
+import { activePaint, mix, paintSample } from './sample.js'
 import type { MediaPlayback, Paint } from './sample.js'
 
 export type MediaSource = ImageURISource | number
@@ -133,11 +135,6 @@ function motionStops({ channels, parallax }: Pan, { width, height }: Size) {
   return { x, y, scale }
 }
 
-function mix(a: number, b: number, p: number) {
-  'worklet'
-  return a + (b - a) * p
-}
-
 function PanImage({ source, size, playback, paint }: Readonly<{
   source: MediaSource; size: Size; playback: MediaPlayback; paint: Paint<Pan>
 }>) {
@@ -201,26 +198,6 @@ function CompareImage({ media, size, playback, paints }: Readonly<{
     <Crop source={media.image!} size={size} />
     <G clipPath={`url(#${id})`}><Crop source={media.after!} size={size} /></G>
   </Svg>
-}
-
-function segment(from: LayoutRectangle, to: LayoutRectangle, lift: number) {
-  const [frame] = scaledFrames({ ...from, left: from.x, top: from.y }, { ...to, left: to.x, top: to.y })
-  const [dx, dy] = frame!.translate.split(' ').map(Number.parseFloat)
-  const [sx, sy] = frame!.scale.split(' ').map(Number)
-  return { to, dx: dx!, dy: dy!, sx: sx!, sy: sy!, lift }
-}
-
-type FlightPath = { first: ReturnType<typeof segment>; last: ReturnType<typeof segment>; at: number }
-
-function flightBox({ first, last, at }: FlightPath, p: number): LayoutRectangle {
-  'worklet'
-  const early = p < at
-  const { to, dx, dy, sx, sy, lift } = early ? first : last
-  const t = early ? p / at : (p - at) / (1 - at)
-  return {
-    x: to.x + dx * (1 - t), y: to.y + dy * (1 - t) - lift * 4 * t * (1 - t),
-    width: to.width * mix(sx, 1, t), height: to.height * mix(sy, 1, t),
-  }
 }
 
 function sourceKey(source: MediaSource) {
