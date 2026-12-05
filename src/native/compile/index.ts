@@ -121,18 +121,13 @@ function paintableSteps(timed: Scheduled[], available: CompiledStep[]) {
   })
 }
 
-/** Schedule authored steps and include measured durations when a host provides them. */
-export function prepareDeclaration(parsed: ParsedValue) {
-  const sequenceWarnings: string[] = []
-  const { timeline, scroll } = readTimeline(parsed, (message) => sequenceWarnings.push(message))
-  const resolved = resolveEffects(parsed.specs, timeline)
-  const scheduled = sequence(resolved, timeline, (message) => sequenceWarnings.push(message))
-  const prepared = scheduled.map((step) => compileStep(step, prepareRenderer(step.effect)))
-  const timing = { resolved, timeline, scheduled, sequenceWarnings }
-  const retime = (step: CompiledStep, { startMs, endMs }: Scheduled, duration: number | null) =>
-    ({ ...step, startMs, endMs, durationMs: duration ?? step.durationMs })
+const retime = (step: CompiledStep, { startMs, endMs }: Scheduled, duration: number | null) =>
+  ({ ...step, startMs, endMs, durationMs: duration ?? step.durationMs })
+
+// Standalone and attached playback use the same authored policies after retiming.
+function declarationPlayback(parsed: ParsedValue, scroll: CompiledDeclaration['scroll'], scheduled: Scheduled[]) {
   const policies = new Map(scheduled.map(({ index, effect, repeat }) => [index, loopPolicy(effect.primitive.reducedMotion ?? 'shorten', repeat)]))
-  const playback = (steps: CompiledStep[], diagnostics: string[]): CompiledDeclaration => {
+  return (steps: CompiledStep[], diagnostics: string[]): CompiledDeclaration => {
     const live = steps.filter((step) => step.support === 'supported' && step.renderer !== 'hold')
     const policy = live.reduce(
       (current, step) => strictestPolicy(current, policies.get(step.index)!),
@@ -144,6 +139,17 @@ export function prepareDeclaration(parsed: ParsedValue) {
     const scrollDriven = scroll && live.some((step) => step.style.ambient?.kind !== 'glass')
     return { steps, spanMs, reducedMotion, diagnostics, ...(scrollDriven && { scroll }) }
   }
+}
+
+/** Schedule authored steps and include measured durations when a host provides them. */
+export function prepareDeclaration(parsed: ParsedValue) {
+  const sequenceWarnings: string[] = []
+  const { timeline, scroll } = readTimeline(parsed, (message) => sequenceWarnings.push(message))
+  const resolved = resolveEffects(parsed.specs, timeline)
+  const scheduled = sequence(resolved, timeline, (message) => sequenceWarnings.push(message))
+  const prepared = scheduled.map((step) => compileStep(step, prepareRenderer(step.effect)))
+  const timing = { resolved, timeline, scheduled, sequenceWarnings }
+  const playback = declarationPlayback(parsed, scroll, scheduled)
   const bind = (host?: Attachment) => {
     const attachmentWarnings: string[] = []
     const attached = host ? prepared.map((step) => bindRenderer(step, host, timeline, attachmentWarnings)) : prepared

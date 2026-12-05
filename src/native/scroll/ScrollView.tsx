@@ -15,6 +15,28 @@ export type ScrollRef = ComponentRef<typeof ScrollView>
 
 type MeasuredProps = ComponentProps<typeof ScrollView> & { inputs?: ScrollNavigationInputs; parts?: KuiParts }
 
+function scrollMeasurements(
+  { layout, contentSize }: Pick<ReturnType<typeof useScrollSource>, 'layout' | 'contentSize'>,
+  navigation: ReturnType<typeof useScrollNavigation>, invalidate: () => void,
+  { onLayout, onContentSizeChange }: Pick<MeasuredProps, 'onLayout' | 'onContentSizeChange'>,
+): Required<Pick<MeasuredProps, 'onLayout' | 'onContentSizeChange'>> {
+  return {
+    onLayout: (event) => {
+      layout(event)
+      const { width, height } = event.nativeEvent.layout
+      navigation.layout({ width, height })
+      invalidate()
+      onLayout?.(event)
+    },
+    onContentSizeChange: (width, height) => {
+      contentSize(width, height)
+      navigation.contentSize({ width, height })
+      invalidate()
+      onContentSizeChange?.(width, height)
+    },
+  }
+}
+
 export const MeasuredScrollView = forwardRef<ScrollRef, MeasuredProps>(function MeasuredScrollView(
   { children, inputs, parts, horizontal = false, onLayout, onScroll, onContentSizeChange, scrollEventThrottle = 16, ...rest }, ref,
 ) {
@@ -36,6 +58,7 @@ export const MeasuredScrollView = forwardRef<ScrollRef, MeasuredProps>(function 
     source.ref(view)
     return attach(view)
   }, [source.ref, attach])
+  const measurements = scrollMeasurements({ layout, contentSize }, navigation, invalidate, { onLayout, onContentSizeChange })
   const scroll = (
     <Animated.ScrollView
       {...rest}
@@ -43,20 +66,9 @@ export const MeasuredScrollView = forwardRef<ScrollRef, MeasuredProps>(function 
       ref={attachSource}
       horizontal={horizontal}
       scrollEventThrottle={scrollEventThrottle}
-      onLayout={(event) => {
-        layout(event)
-        const { width, height } = event.nativeEvent.layout
-        navigation.layout({ width, height })
-        invalidate()
-        onLayout?.(event)
-      }}
+      onLayout={measurements.onLayout}
       {...events}
-      onContentSizeChange={(width, height) => {
-        contentSize(width, height)
-        navigation.contentSize({ width, height })
-        invalidate()
-        onContentSizeChange?.(width, height)
-      }}
+      onContentSizeChange={measurements.onContentSizeChange}
     >
       {children}
       {navigation.sections}

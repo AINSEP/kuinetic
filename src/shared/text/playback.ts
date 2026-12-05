@@ -259,14 +259,12 @@ export const SCRAMBLE_CHARSETS: Record<string, string> = {
  * @param ranks - Optional per-grapheme resolve ranks; omitted keeps left-to-right resolution.
  * @complexity O(n) time and space in grapheme count.
  */
-// The optional fifth argument preserves the existing callers without a union API.
-// eslint-disable-next-line max-params
 export function scrambledFrame(
   graphemes: readonly string[],
   resolved: number,
   charset: string,
-  random: () => number = Math.random,
-  ranks?: readonly number[],
+  // Keep both positional options so web callers can still supply ranks without a union API.
+  ...[random = Math.random, ranks]: [random?: () => number, ranks?: readonly number[]]
 ): string {
   return graphemes
     .map((grapheme, index) => {

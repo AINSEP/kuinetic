@@ -1,5 +1,5 @@
 import { forwardRef, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import type { ComponentProps, ComponentRef, ForwardedRef, ForwardRefExoticComponent, ReactElement, ReactNode, RefAttributes, RefObject } from 'react'
+import type { ComponentProps, ComponentRef, ForwardedRef, ForwardRefExoticComponent, PropsWithoutRef, ReactElement, ReactNode, RefAttributes, RefObject } from 'react'
 import { Pressable, unstable_TextAncestorContext, View } from 'react-native'
 import type { FlatList, PressableProps, ScrollView, StyleProp, Text, ViewProps, ViewStyle } from 'react-native'
 import Animated, { useSharedValue } from 'react-native-reanimated'
@@ -16,6 +16,7 @@ import { cadencePeriod, useCadence } from './cadence.js'
 import { observedActivation, startsOnMount, useDirector } from './activation.js'
 import type { Director, Edge } from './activation.js'
 import { prepareDeclaration } from './compile/index.js'
+import type { CompiledDeclaration } from './compile/index.js'
 import { KuiCompiledContext, KuiContext, KuiDeclarationContext, KuiPlayheadContext, KuiStageReplay, useWarnings } from './context.js'
 import type { KuiDeclaration } from './context.js'
 import { useDevice } from './device.js'
@@ -542,62 +543,80 @@ function autoplayTokens(motion: KuiController | undefined, enabled: boolean, imm
   return !motion && enabled && immediate
 }
 
+function hostPlaybackChildren(
+  children: PressableProps['children'], bound: CompiledDeclaration | undefined,
+  interaction: Omit<Parameters<typeof interactionContent>[2], 'playhead'>,
+  { scene, scroll, touch, parts, playhead, inputs, active }: Omit<Parameters<typeof withSceneContent>[2], 'bound'> & {
+    scene: ReturnType<typeof sceneBindings>; inputs?: KuiInputs; active: boolean
+  },
+) {
+  // Keep the wrapper order and leave any remaining Pressable render prop callable.
+  const interactive = interactionContent(children, bound, { playhead, ...interaction })
+  const { children: content } = withSceneContent(interactive.children, scene, { parts, playhead, scroll, touch, bound })
+  return typeof content === 'function' ? { children: content } : playbackControlContent(content, bound, { parts, inputs, active })
+}
+
+type HostAuthoredProps = { style?: StyleLike; onLayout?: ViewProps['onLayout']; disabled?: boolean | null }
+type HostOptions<Ref, Props extends KuiDeclarationProps> = {
+  name: string; kind: HostKind; render: HostRender<Ref, Props>; gestureHost: boolean; fallback?: Fx
+}
+
+function useHostRender<Ref, Props extends KuiDeclarationProps>(options: HostOptions<Ref, Props>, host: PropsWithoutRef<Props>, ref: ForwardedRef<Ref>) {
+  const { name, kind, render, gestureHost, fallback } = options
+  const { fx, 'data-kui': dataKui, motion: requestedMotion, parts, inputs, present = true, onExited, ...rest } = host
+  const { style: authoredStyle, onLayout, disabled } = rest as HostAuthoredProps
+  const { declaration, rejected, motion, contentText, text, inline, attachment, bound, icon, audio } =
+    useHostAttachment({ fx, dataKui, requestedMotion, fallback }, rest as ViewProps, authoredStyle, { kind, name, parts, inputs })
+  const { period, onscreen, onVisibility, visible, finite, cycle, onCycle } = useHostVisibility(declaration, bound, present)
+  usePlayheadBinding(requestedMotion, attachment, visible)
+  const cascade = useLayoutCascade(declaration, contentText, { parts, inputs })
+  const { flip, spec, threshold, mask, mixed, immediate, playhead, director, startOpening } =
+    useHostPlayback(declaration, bound, { kind, present, motion, iconClick: icon.click, visible }, cascade.delay)
+  const { gone, paint: navigation, access } = useHostNavigation(bound, kind, { present, onExited, inputs }, { playhead, director })
+  const active = present && !gone
+  const enabled = active && !disabled
+  const { edge, input, reveal, revealHover } = useHostInput(bound, { declaration, director, playhead, mask, enabled, inputs })
+  const interaction = useMemo(() => ({ input, mixed }), [input, mixed])
+  const scene = sceneBindings(bound)
+  const touch = useTouch(bound, enabled, parts, scene.tilt)
+  const { travel, pan, gestures } = useEffectLayers(bound, onLayout)
+  useWarnings(travel.warnings)
+  const scroll = useScrollBinding(bound, inputs?.onScrollProgress)
+  useWarnings(scroll.warning)
+  const layout = useHostLayout(ref, { style: authoredStyle, onLayout: travel.onLayout, kind, scroll: scroll.target, inline, pinned: scroll.pin !== undefined }, {
+    active, spec: observedActivation(spec), threshold, edge: director.edge, playhead, onVisibility, onBounds: useBounds(touch.onBounds, reveal.onBounds),
+  })
+  useCadence({ active, period, onscreen, finite, playhead, director, cycle: onCycle })
+  const { children } = cascade.render(bound, playhead, motion !== undefined, immediate)
+  const spatial = spatialChildren(bound, flip, { parts, playhead, director, active, children: text.text ?? children })
+  const { paint, media, simulation, feedback, children: effects } = useHostPaint(bound, playhead, spatial.children, {
+    scroll, parts, inputs, active, enabled, onscreen, iconOn: icon.on, style: layout.style, restart: director.restart, spec,
+  })
+  const form = useFormRuntime(bound, playhead, { inputs, parts, motion, autoplay: immediate, active, press: rest as PressableProps })
+  const style = useHostStyle(bound, layout.style, { ...playhead, samples: paint.samples }, { paths: travel.paths, pan, invalid: form.invalid, validation: form.validation, pin: paint.pin, navigation, interaction, rest: rejected, touch: useTouchPaint(touch, input) })
+  const widgets = showcaseContent(effects, bound, { parts, playhead, active, testID: (rest as ViewProps).testID, inputs: inputs?.showcase, startOpening })
+  const { children: fields } = formChildren(touchContent(widgets.children, touch).children, form.fields, gestureHost)
+  const layers = revealLayers(bound, { parts, playhead, anchor: reveal.anchor })
+  const { children: playback } = hostPlaybackChildren(fields, bound, { mask, input, reveal: layers.content }, { scene, scroll, touch, parts, playhead, inputs, active })
+  const hostProps = { ...rest, ...layout.props, ...form.pressProps, ...access, ...icon.props, style }
+  const props = { ...hostProps, ...hostInputProps(rest as PressableProps, kind, edge, { spec, touch: touch.listener, reveal, revealHover }),
+    ...feedbackProps(feedback, playback, (hostProps as ViewProps).accessibilityState) } as Omit<Props, keyof KuiDeclarationProps>
+  const node = render(props, layout.ref, icon.wrapEdge(edge, { active, disabled, spec }), { inputs, parts, active, onLines: text.onLines, cycle, visible, autoTokens: autoplayTokens(motion, enabled, immediate), samples: paint.samples, feedback })
+  const content = useHostContent(gestureHost, node, layout, {
+    gestures: { ...gestures, active: simulation.active, inputs, simulationTouch: simulation.input, touch: touch.listener, burst: feedbackCapture(kind, feedback), testID: (rest as ViewProps).testID }, media, overlay: revealOverlay(layers.overlay, touch), layer: scene.layer,
+  })
+  return (
+    <HostScope declaration={declaration} bound={bound} playhead={playhead} audio={audio} active={active}>
+      {gone ? null : <>{travel.overlay}{withPinSpace(content, kind, scroll, { zIndex: layout.zIndex, projected: scene.layer?.kind === 'camera-layer' })}</>}
+    </HostScope>
+  )
+}
+
 function host<Ref, Props extends KuiDeclarationProps>(name: string, kind: HostKind, render: HostRender<Ref, Props>) {
   const gestureHost = kind === 'view' || kind === 'pressable'
   const fallback = kind === 'carousel' ? 'carousel' : undefined
-  const Component = forwardRef<Ref, Props>(({ fx, 'data-kui': dataKui, motion: requestedMotion, parts, inputs, present = true, onExited, ...rest }, ref) => {
-    const { style: authoredStyle, onLayout, disabled } = rest as {
-      style?: StyleLike; onLayout?: ViewProps['onLayout']; disabled?: boolean | null
-    }
-    const { declaration, rejected, motion, contentText, text, inline, attachment, bound, icon, audio } =
-      useHostAttachment({ fx, dataKui, requestedMotion, fallback }, rest as ViewProps, authoredStyle, { kind, name, parts, inputs })
-    const { period, onscreen, onVisibility, visible, finite, cycle, onCycle } = useHostVisibility(declaration, bound, present)
-    usePlayheadBinding(requestedMotion, attachment, visible)
-    const cascade = useLayoutCascade(declaration, contentText, { parts, inputs })
-    const { flip, spec, threshold, mask, mixed, immediate, playhead, director, startOpening } =
-      useHostPlayback(declaration, bound, { kind, present, motion, iconClick: icon.click, visible }, cascade.delay)
-    const { gone, paint: navigation, access } = useHostNavigation(bound, kind, { present, onExited, inputs }, { playhead, director })
-    const active = present && !gone
-    const enabled = active && !disabled
-    const { edge, input, reveal, revealHover } = useHostInput(bound, { declaration, director, playhead, mask, enabled, inputs })
-    const interaction = useMemo(() => ({ input, mixed }), [input, mixed])
-    const scene = sceneBindings(bound)
-    const touch = useTouch(bound, enabled, parts, scene.tilt)
-    const { travel, pan, gestures } = useEffectLayers(bound, onLayout)
-    useWarnings(travel.warnings)
-    const scroll = useScrollBinding(bound, inputs?.onScrollProgress)
-    useWarnings(scroll.warning)
-    const layout = useHostLayout(ref, { style: authoredStyle, onLayout: travel.onLayout, kind, scroll: scroll.target, inline, pinned: scroll.pin !== undefined }, {
-      active, spec: observedActivation(spec), threshold, edge: director.edge, playhead, onVisibility, onBounds: useBounds(touch.onBounds, reveal.onBounds),
-    })
-    useCadence({ active, period, onscreen, finite, playhead, director, cycle: onCycle })
-    const { children } = cascade.render(bound, playhead, motion !== undefined, immediate)
-    const spatial = spatialChildren(bound, flip, { parts, playhead, director, active, children: text.text ?? children })
-    const { paint, media, simulation, feedback, children: effects } = useHostPaint(bound, playhead, spatial.children, {
-      scroll, parts, inputs, active, enabled, onscreen, iconOn: icon.on, style: layout.style, restart: director.restart, spec,
-    })
-    const form = useFormRuntime(bound, playhead, { inputs, parts, motion, autoplay: immediate, active, press: rest as PressableProps })
-    const style = useHostStyle(bound, layout.style, { ...playhead, samples: paint.samples }, { paths: travel.paths, pan, invalid: form.invalid, validation: form.validation, pin: paint.pin, navigation, interaction, rest: rejected, touch: useTouchPaint(touch, input) })
-    const widgets = showcaseContent(effects, bound, { parts, playhead, active, testID: (rest as ViewProps).testID, inputs: inputs?.showcase, startOpening })
-    const { children: fields } = formChildren(touchContent(widgets.children, touch).children, form.fields, gestureHost)
-    const layers = revealLayers(bound, { parts, playhead, anchor: reveal.anchor })
-    const interactive = interactionContent(fields, bound, { playhead, mask, input, reveal: layers.content })
-    const { children: contentWithScene } = withSceneContent(interactive.children, scene, { parts, playhead, scroll, touch, bound })
-    const playback = typeof contentWithScene === 'function' ? contentWithScene
-      : playbackControlContent(contentWithScene, bound, { parts, inputs, active }).children
-    const hostProps = { ...rest, ...layout.props, ...form.pressProps, ...access, ...icon.props, style }
-    const props = { ...hostProps, ...hostInputProps(rest as PressableProps, kind, edge, { spec, touch: touch.listener, reveal, revealHover }),
-      ...feedbackProps(feedback, playback, (hostProps as ViewProps).accessibilityState) } as Omit<Props, keyof KuiDeclarationProps>
-    const node = render(props, layout.ref, icon.wrapEdge(edge, { active, disabled, spec }), { inputs, parts, active, onLines: text.onLines, cycle, visible, autoTokens: autoplayTokens(motion, enabled, immediate), samples: paint.samples, feedback })
-    const content = useHostContent(gestureHost, node, layout, {
-      gestures: { ...gestures, active: simulation.active, inputs, simulationTouch: simulation.input, touch: touch.listener, burst: feedbackCapture(kind, feedback), testID: (rest as ViewProps).testID }, media, overlay: revealOverlay(layers.overlay, touch), layer: scene.layer,
-    })
-    return (
-      <HostScope declaration={declaration} bound={bound} playhead={playhead} audio={audio} active={active}>
-        {gone ? null : <>{travel.overlay}{withPinSpace(content, kind, scroll, { zIndex: layout.zIndex, projected: scene.layer?.kind === 'camera-layer' })}</>}
-      </HostScope>
-    )
-  })
+  const hostOptions = { name, kind, render, gestureHost, fallback }
+  const Component = forwardRef<Ref, Props>((props, ref) => useHostRender(hostOptions, props, ref))
   Component.displayName = name
   return markHost(Component)
 }

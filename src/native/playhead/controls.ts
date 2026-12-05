@@ -125,6 +125,19 @@ function pauseRun({ host, frame, state }: Core) {
   publishIntent(host)
 }
 
+function playFromCurrent({ elapsed, state, direction, runId }: Core, id: number, span: number | null, lead: number) {
+  scheduleOnUI(() => {
+    'worklet'
+    runId.value = id
+    if (state.value === 'running') return
+    const forward = direction.value > 0
+    // Resuming at the edge it was heading for starts over from the other end; a fresh run waits its lead-in.
+    if (span !== null && (forward ? elapsed.value >= span : elapsed.value <= 0)) elapsed.value = forward ? lead : span
+    else if (forward && state.value === 'idle') elapsed.value = lead
+    state.value = 'running'
+  })
+}
+
 /** Each control mutates the shared values in a UI-thread worklet, so it never reads them from JS. */
 export function transport(core: Core): Transport {
   const { host, frame, elapsed, state, direction, runId } = core
@@ -150,16 +163,7 @@ export function transport(core: Core): Transport {
       const id = begin()
       // Subtracting the delay keeps elapsed at +0 when there is no lead-in.
       const lead = 0 - host.delayMs
-      scheduleOnUI(() => {
-        'worklet'
-        runId.value = id
-        if (state.value === 'running') return
-        const forward = direction.value > 0
-        // Resuming at the edge it was heading for starts over from the other end; a fresh run waits its lead-in.
-        if (span !== null && (forward ? elapsed.value >= span : elapsed.value <= 0)) elapsed.value = forward ? lead : span
-        else if (forward && state.value === 'idle') elapsed.value = lead
-        state.value = 'running'
-      })
+      playFromCurrent(core, id, span, lead)
       start()
     },
     pause: () => pauseRun(core),
