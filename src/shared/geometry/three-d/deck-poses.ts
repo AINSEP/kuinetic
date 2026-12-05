@@ -18,7 +18,7 @@ interface DeckPlacement {
 }
 
 export function sphereWantedRadius(count: number, width: number, height: number, gap: number): number {
-  // Match the web sphere's 30% surface coverage.
+  // Cover 30% of the sphere to leave room between the cards.
   return Math.sqrt(count * (width + gap) * (height + gap) / (4 * Math.PI * .3))
 }
 
