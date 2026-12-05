@@ -273,7 +273,9 @@ function usePlaybackPlan(
   return { compiled, plan, warnings }
 }
 
-function useScopedRate(host: Host, controller: KuiController, rate: number | undefined) {
+function useScopedRate(host: Host, controller: KuiController, compiled: CompiledDeclaration | undefined, bindingRate?: number) {
+  const { rate: scopedRate } = useContext(KuiPlaybackScope)
+  const rate = compiled?.scroll ? undefined : bindingRate ?? scopedRate
   useLayoutEffect(() => {
     if (rate === undefined) return
     const prior = host.rate
@@ -297,7 +299,6 @@ export function usePlayhead(
   { bound, visible = true }: { bound?: CompiledDeclaration; visible?: boolean } = {},
 ): KuiController {
   const { reporter } = useContext(KuiContext)
-  const { rate: scopedRate } = useContext(KuiPlaybackScope)
   const { attach, encodedBindings, visible: bindingVisible, awaitingTextLayout: bindingPending, rate: bindingRate } = useBindings()
   const { compiled, plan, warnings } = usePlaybackPlan(declaration, bound, encodedBindings)
   const elapsed = useSharedValue(0)
@@ -354,7 +355,6 @@ export function usePlayhead(
   }, [warnings, reporter])
   useInitialPlayback(controller, compiled?.scroll ? false : autoplay)
   useDeviceEffects(host, boost, core)
-  const rate = compiled?.scroll ? undefined : bindingRate ?? scopedRate
-  useScopedRate(host, controller, rate)
+  useScopedRate(host, controller, compiled, bindingRate)
   return controller
 }
