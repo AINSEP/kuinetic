@@ -14,6 +14,7 @@ import { MOTION_PATH_DESCRIPTOR } from '../shared/path/motion-path.js'
 import { preparePan } from './gesture/pan.js'
 import { prepareTravel } from './path/travel.js'
 import { prepareSplit, splitProblem } from './text/split.js'
+import { preparePaint } from './text/paint.js'
 
 export type HostKind = 'view' | 'text' | 'pressable' | 'scroll' | 'carousel'
 export type KuiParts = Readonly<Record<string, ReactNode>>
@@ -25,6 +26,7 @@ export interface Attachment {
   style?: StyleProp<object>
   text?: string
   textLines?: number
+  inline?: boolean
 }
 
 interface Requirements {
@@ -39,6 +41,7 @@ const RENDERERS: Readonly<Record<RendererName, Requirements>> = {
   hold: { hosts: ['view', 'pressable'], parts: [] },
   carousel: { hosts: ['carousel'], parts: [] },
   split: { hosts: ['text'], parts: [] },
+  'text-paint': { hosts: ['text'], parts: [] },
 }
 
 const EMPTY_STYLE: StyleTrack = { channels: [] }
@@ -111,6 +114,8 @@ export function prepareRenderer(effect: ResolvedEffect) {
   if (browserOnly.length > 0) return refuse(browserOnly)
   if (effect.primitive.id === MOTION_PATH_DESCRIPTOR.id) return preparePathRenderer(effect)
   if (effect.primitive.id === 'split-text' || effect.primitive.id === 'split-text-motion') return prepareSplit(effect)
+  const paint = preparePaint(effect)
+  if (paint) return paint
   if (['carousel', 'carousel-slide', 'carousel-fade'].includes(effect.spec.name)) {
     const { carousel, warnings } = prepareCarousel(effect.params)
     if (!carousel) return refuse(warnings)
@@ -137,7 +142,8 @@ export function bindRenderer(step: CompiledStep, host: Attachment, timeline: Tim
 }
 
 function bindStyle(style: StyleTrack, host: Attachment, timeline: Timeline, problems: string[]): StyleTrack {
-  if ((style.path || style.split) && timeline !== 'time') problems.push(`timeline:${timeline} has no native driver`)
+  if ([style.path, style.split, style.paint].some(Boolean) && timeline !== 'time') problems.push(`timeline:${timeline} has no native driver`)
+  if (style.paint) problems.push(...paintProblems(host))
   if (style.split) {
     const problem = splitProblem(style.split, host.text)
     if (problem) problems.push(problem)
@@ -145,6 +151,11 @@ function bindStyle(style: StyleTrack, host: Attachment, timeline: Timeline, prob
   if (!style.tween) return style
   if (host.kind !== 'text' && style.channels.some(({ channel }) => channel === 'color')) problems.push('parameter "color" requires Kui.Text')
   return bindTweenStyle(style, host.style, problems)
+}
+
+function paintProblems({ inline, text }: Attachment) {
+  if (inline) return ['text paint requires a standalone Kui.Text']
+  return text === undefined ? ['text paint requires string children'] : []
 }
 
 export function withoutRenderer(step: CompiledStep, support: 'unsupported' | 'dropped'): CompiledStep {

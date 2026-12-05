@@ -225,29 +225,32 @@ interface DragStyle {
 interface EffectLayers {
   paths: StyleInput['paths']
   pan: DragStyle | undefined
+  surface?: 'ink' | 'box'
 }
 
 /** The animated style for a host: `style` is the author's, `samples` and `state` the playhead's shared values. */
 export function useKuiStyle(
   compiled: CompiledDeclaration | undefined, style: StyleProp<object>,
   playhead: { samples: { value: StepSample[] }; state: { value: string }; progress: { value: number | undefined } },
-  { paths, pan }: EffectLayers,
+  { paths, pan, surface }: EffectLayers,
 ) {
   const steps = useMemo(() => styleSet(compiled), [compiled])
   const base = baseOf(style)
   const key = JSON.stringify(base)
   const dir = inlineDirection()
   const { reducedMotion } = useDevice()
-  const policy = reducedMotion && steps.length > 0 ? compiled!.reducedMotion : undefined
+  const policy = reducedMotion && (steps.length > 0 || surface === 'box') ? compiled!.reducedMotion : undefined
   const reduced = policy === 'crossfade' || policy === 'disable' ? policy : undefined
   const input = useMemo(() => ({ reduced, steps, base: JSON.parse(key) as StyleBase, dir, paths }), [reduced, steps, key, dir, paths])
   const { samples, state, progress } = playhead // explicit deps below switch off Reanimated's closure deps, so the shared values are listed
   return useAnimatedStyle(() => {
     const painted = styleAt(input, samples.value, state.value === 'finished', progress.value)
+    if (surface === 'ink') return 'color' in painted ? { color: painted.color } : {}
+    if (surface === 'box') delete painted.color
     if (!pan) return painted
     const offset = panTransform(pan.state.value, pan.options, pan.range)
     return { ...painted, transform: [...offset, ...((painted.transform as object[] | undefined) ?? [])] }
-  }, [input, samples, state, progress, pan])
+  }, [input, samples, state, progress, pan, surface])
 }
 
 /** A host's `style` prop: an object, an array, or (on a `Pressable`) a function of its state. */
@@ -261,7 +264,8 @@ export function useHostStyle(
   playhead: Parameters<typeof useKuiStyle>[2], layers: EffectLayers,
 ): unknown {
   const isFunction = typeof authored === 'function'
-  const animated = useKuiStyle(compiled, isFunction ? undefined : authored, playhead, layers)
+  const surface = compiled?.steps.some(({ style }) => style.paint) ? 'box' : undefined
+  const animated = useKuiStyle(compiled, isFunction ? undefined : authored, playhead, { ...layers, surface })
   const merged = isFunction ? authored : [authored, animated]
   return merged
 }

@@ -140,14 +140,14 @@ function useDeclaration(
   return declaration
 }
 
-function useBoundDeclaration(declaration: KuiDeclaration | undefined, host: Pick<Attachment, 'kind' | 'parts'>,
+function useBoundDeclaration(declaration: KuiDeclaration | undefined, host: Pick<Attachment, 'kind' | 'parts' | 'inline'>,
   authored: StyleLike, { text, textLines }: Pick<Attachment, 'text' | 'textLines'>) {
-  const { kind, parts } = host
+  const { kind, parts, inline } = host
   const prepared = useMemo(() => declaration && (declaration.prepared ?? prepareDeclaration(declaration.parsed)), [declaration])
   const bound = useMemo(() => prepared?.bind({
-    kind, parts, styleFunction: typeof authored === 'function',
+    kind, parts, inline, styleFunction: typeof authored === 'function',
     style: typeof authored !== 'function' ? authored : undefined, text, textLines,
-  }), [prepared, kind, parts, authored, text, textLines])
+  }), [prepared, kind, parts, inline, authored, text, textLines])
   useWarnings(bound?.diagnostics)
   return bound
 }
@@ -192,14 +192,17 @@ const SCROLL_LAYOUT = { flexGrow: 1, flexShrink: 1 }
 const CONTENTS = { display: 'contents' } as const
 
 type VisibilityOptions = Parameters<typeof useRowVisibility>[0]
-type HostLayout = { style?: StyleLike; onLayout?: ViewProps['onLayout']; kind: HostKind }
+type HostLayout = { style?: StyleLike; onLayout?: ViewProps['onLayout']; kind: HostKind; inline: boolean }
+
+function useInlineText(kind: HostKind) {
+  return useContext(unstable_TextAncestorContext) && kind === 'text'
+}
 
 function useHostLayout<Ref>(
-  ref: ForwardedRef<Ref>, { style, onLayout, kind }: HostLayout, options: VisibilityOptions,
+  ref: ForwardedRef<Ref>, { style, onLayout, kind, inline }: HostLayout, options: VisibilityOptions,
 ) {
   const inRow = useRowVisibility(options)
   const observation = inRow ? { ...options, spec: undefined, onVisibility: undefined } : options
-  const inline = useContext(unstable_TextAncestorContext) && kind === 'text'
   const observed = [observation.spec, observation.onVisibility].some(Boolean)
   // Keep the outer box laid out even before observation, so Fabric never reparents the paint view.
   const layers = inline || typeof style === 'function' ? undefined : visibilityStyles(style)
@@ -277,7 +280,8 @@ function host<Ref, Props extends KuiDeclarationProps>(
     }
     const contentText = (rest as { children?: ReactNode }).children
     const text = useTextBinding(kind, contentText)
-    const bound = useBoundDeclaration(declaration, { kind, parts }, authoredStyle, text)
+    const inline = useInlineText(kind)
+    const bound = useBoundDeclaration(declaration, { kind, parts, inline }, authoredStyle, text)
     const { period, onscreen, onVisibility, finite } = useHostCadence(declaration, bound)
     const toggle = pressableToggle(kind, bound)
     const { spec, threshold } = useMemo(() => ({
@@ -294,7 +298,7 @@ function host<Ref, Props extends KuiDeclarationProps>(
     const active = present && !gone
     const { travel, pan, gestures } = useEffectLayers(bound, onLayout)
     useWarnings(travel.warnings)
-    const layout = useHostLayout(ref, { style: authoredStyle, onLayout: travel.onLayout, kind }, {
+    const layout = useHostLayout(ref, { style: authoredStyle, onLayout: travel.onLayout, kind, inline }, {
       active, spec: observedActivation(spec), threshold, edge: director.edge, playhead, onVisibility,
     })
     useCadence({ active, period, onscreen, finite, playhead, director })

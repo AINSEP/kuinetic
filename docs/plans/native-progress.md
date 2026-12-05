@@ -53,6 +53,7 @@ at its top and the owner amendments at its bottom win over the plan body.
 | B10 | Keyed `Kui.Carousel`, slide and fade, accessible navigation, swipe and autoplay | (pending) | GitHub CI pending |
 | Review 1 | Review 1 fixes | (pending) | GitHub CI pending |
 | B17 | Text splitting, measured line reveals and Text example | (pending) | GitHub CI pending |
+| B19 | Measured text paint and SVG typography in the Text example | (pending) | GitHub CI pending |
 
 ## Next
 
@@ -83,6 +84,9 @@ at its top and the owner amendments at its bottom win over the plan body.
   4.8.0, which needs Worklets 0.14 (ERESOLVE). Confirm the RNGH pin against a real build.
 
 ## Device verification pending
+
+- B19: In Text on iOS and Android, verify SVG glyph metrics and baseline, contrast, clipping after
+  wrapping or resizing, Dynamic Type changes, and a single VoiceOver/TalkBack reading.
 
 - B17: In Text on iOS and Android, verify shaping and ligatures, bidirectional order and wrapping,
   clipping and line metrics, Dynamic Type changes, and a single complete VoiceOver/TalkBack label.
