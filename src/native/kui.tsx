@@ -16,7 +16,7 @@ import { cadencePeriod, useCadence } from './cadence.js'
 import { observedActivation, startsOnMount, useDirector } from './activation.js'
 import type { Director, Edge } from './activation.js'
 import { prepareDeclaration } from './compile/index.js'
-import { KuiCompiledContext, KuiContext, KuiDeclarationContext, KuiPlayheadContext } from './context.js'
+import { KuiCompiledContext, KuiContext, KuiDeclarationContext, KuiPlayheadContext, useWarnings } from './context.js'
 import type { KuiDeclaration } from './context.js'
 import { useDevice } from './device.js'
 import { consoleReporter, diagnose } from './diagnostics.js'
@@ -44,6 +44,8 @@ import { useSvgIcon } from './svg/morph.js'
 import { usePathTravel } from './path/travel.js'
 import { usePlayhead, usePlayheadBinding } from './playhead/index.js'
 import type { Attachment, HostKind, KuiParts } from './renderers.js'
+import { SceneScope, SceneSurface } from './scene.js'
+import { sceneBindings } from './scene-track.js'
 import { ScrollRing, useScrollBinding, type ScrollProgress } from './scroll/bindings.js'
 import { ViewableFlatList, useRowVisibility } from './scroll/FlatList.js'
 import type { ViewableFlatListProps } from './scroll/FlatList.js'
@@ -148,20 +150,6 @@ function useCompiled(chosen: Fx | undefined): KuiDeclaration | undefined {
     cache.current = { key, parsed, prepared, compiled: prepared.bind() }
   }
   return cache.current
-}
-
-/** Report each development diagnostic once per mount. */
-function useWarnings(messages: readonly string[] | undefined): void {
-  const { reporter } = useContext(KuiContext)
-  const reported = useRef(new Set<string>())
-  useEffect(() => {
-    if (!__DEV__ || !messages) return
-    for (const message of messages) {
-      if (reported.current.has(message)) continue
-      reported.current.add(message)
-      reporter.warn(message)
-    }
-  }, [messages, reporter])
 }
 
 /** Resolve declaration precedence and report host-independent diagnostics. */
@@ -369,18 +357,19 @@ function useEffectLayers(bound: ReturnType<typeof useBoundDeclaration>, onLayout
 
 function useHostContent(
   gestureHost: boolean, node: ReactElement, { box, inline }: Pick<ReturnType<typeof useHostLayout>, 'box' | 'inline'>,
-  { gestures, media, overlay }: { gestures: Omit<Parameters<typeof HostGestures>[0], 'children'>; media: MediaSurface; overlay: ReactNode },
+  { gestures, media, overlay, layer }: {
+    gestures: Omit<Parameters<typeof HostGestures>[0], 'children'>; media: MediaSurface; overlay: ReactNode
+    layer: ReturnType<typeof sceneBindings>['layer']
+  },
 ) {
   const gestureRoot = useContext(GestureHandlerRootViewContext)
   if (inline) return node
   const hasGestures = [gestures.options, gestures.swipe, gestures.hold, gestures.simulationTouch, gestures.touch].some((value) => value !== undefined)
   const paint = (gestureHost && gestureRoot) || hasGestures ? <HostGestures {...gestures}>{node}</HostGestures> : node
   const clipped = mediaClip(paint, media).children
-  return (
-    <View {...box} style={box?.style ?? CONTENTS} collapsable={false} pointerEvents={box && 'box-none'}>
-      {overlay ? <>{clipped}{overlay}</> : clipped}
-    </View>
-  )
+  const surface = { ...box, style: box?.style ?? CONTENTS, collapsable: false, pointerEvents: box && 'box-none' as const,
+    children: overlay ? <>{clipped}{overlay}</> : clipped }
+  return layer ? <SceneSurface layer={layer} surface={surface} /> : <View {...surface} />
 }
 
 function scrollPaint(bound: ReturnType<typeof useBoundDeclaration>, scroll: ReturnType<typeof useScrollBinding>, playhead: KuiController, children: ReactNode) {
@@ -426,8 +415,10 @@ function useHostPlayback(
   return { flip, spec, threshold, mask, mixed, immediate, playhead, director }
 }
 
-function withPinSpace(content: ReactElement, kind: HostKind, scroll: ReturnType<typeof useScrollBinding>, zIndex: number | undefined) {
-  if (kind !== 'view' || !scroll.managed) return content
+function withPinSpace(content: ReactElement, kind: HostKind, scroll: ReturnType<typeof useScrollBinding>, { zIndex, projected }: {
+  zIndex: number | undefined; projected: boolean
+}) {
+  if (kind !== 'view' || !scroll.managed || (projected && !scroll.pin)) return content
   return <PinSpace distance={scroll.pin?.space ?? 0} zIndex={zIndex}>{content}</PinSpace>
 }
 
@@ -492,6 +483,19 @@ type HostRender<Ref, Props extends KuiDeclarationProps> = (
   },
 ) => ReactElement
 
+function withSceneContent(children: ReturnType<typeof interactionContent>['children'], binding: ReturnType<typeof sceneBindings>, {
+  parts, playhead, scroll, touch, bound,
+}: {
+  parts?: KuiParts; playhead: KuiController; scroll: ReturnType<typeof useScrollBinding>
+  touch: ReturnType<typeof useTouch>; bound: ReturnType<typeof useBoundDeclaration>
+}) {
+  if (!binding.stage) return children
+  return <SceneScope stage={binding.stage} step={binding.step} samples={playhead.samples} scroll={scroll.progress} scrollDriven={Boolean(bound?.scroll)}
+    tracking={touch.tracking} touching={touch.shown} live={touch.live} reduced={scroll.reducedMotion && bound?.reducedMotion === 'disable'} parts={parts}>
+    {children as ReactNode}
+  </SceneScope>
+}
+
 function host<Ref, Props extends KuiDeclarationProps>(name: string, kind: HostKind, render: HostRender<Ref, Props>) {
   const gestureHost = kind === 'view' || kind === 'pressable'
   const fallback = kind === 'carousel' ? 'carousel' : undefined
@@ -515,7 +519,8 @@ function host<Ref, Props extends KuiDeclarationProps>(name: string, kind: HostKi
     const enabled = active && !disabled
     const { edge, input, reveal } = useHostInput(bound, { declaration, director, mask, enabled, inputs })
     const interaction = useMemo(() => ({ input, mixed }), [input, mixed])
-    const touch = useTouch(bound, enabled, parts)
+    const scene = sceneBindings(bound)
+    const touch = useTouch(bound, enabled, parts, scene.tilt)
     const { travel, pan, gestures } = useEffectLayers(bound, onLayout)
     useWarnings(travel.warnings)
     const scroll = useScrollBinding(bound, inputs?.onScrollProgress)
@@ -535,16 +540,17 @@ function host<Ref, Props extends KuiDeclarationProps>(name: string, kind: HostKi
     const { children: fields } = formChildren(touchContent(widgets.children, touch).children, form.fields, gestureHost)
     const layers = revealLayers(bound, { parts, playhead, anchor: reveal.anchor })
     const interactive = interactionContent(fields, bound, { playhead, mask, input, reveal: layers.content })
+    const contentWithScene = withSceneContent(interactive.children, scene, { parts, playhead, scroll, touch, bound })
     const hostProps = { ...rest, ...layout.props, ...form.pressProps, ...access, ...icon.props, ...revealEvents(reveal, rest as PressableProps, kind === 'pressable'), style }
     const pointer = gestureHost ? pointerEvents(rest as ViewProps, edge, spec, touch.listener) : undefined
-    const props = { ...hostProps, ...pointer, ...feedbackProps(feedback, interactive.children, (hostProps as ViewProps).accessibilityState) } as Omit<Props, keyof KuiDeclarationProps>
+    const props = { ...hostProps, ...pointer, ...feedbackProps(feedback, contentWithScene, (hostProps as ViewProps).accessibilityState) } as Omit<Props, keyof KuiDeclarationProps>
     const node = render(props, layout.ref, icon.wrapEdge(edge, { active, disabled, spec }), { inputs, parts, active, onLines: text.onLines, cycle, samples: paint.samples, feedback })
     const content = useHostContent(gestureHost, node, layout, {
-      gestures: { ...gestures, active: simulation.active, inputs, simulationTouch: simulation.input, touch: touch.listener, testID: (rest as ViewProps).testID }, media, overlay: revealOverlay(layers.overlay, touch),
+      gestures: { ...gestures, active: simulation.active, inputs, simulationTouch: simulation.input, touch: touch.listener, testID: (rest as ViewProps).testID }, media, overlay: revealOverlay(layers.overlay, touch), layer: scene.layer,
     })
     return (
       <HostScope declaration={declaration} bound={bound} playhead={playhead} audio={audio} active={active}>
-        {gone ? null : <>{travel.overlay}{withPinSpace(content, kind, scroll, layout.zIndex)}</>}
+        {gone ? null : <>{travel.overlay}{withPinSpace(content, kind, scroll, { zIndex: layout.zIndex, projected: scene.layer?.kind === 'camera-layer' })}</>}
       </HostScope>
     )
   })

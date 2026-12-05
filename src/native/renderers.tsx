@@ -34,6 +34,7 @@ import { numbersProblem, prepareNumbers } from './text/numbers.js'
 import { prepareSplit, splitProblem } from './text/split.js'
 import { navigationProblem } from './scroll/navigation.js'
 import { prepareScrollRenderer } from './scroll/renderer.js'
+import { prepareScene, sceneTimelineProblem } from './scene-track.js'
 import { prepareSimulation } from './simulation.js'
 import { bindShowcase, showcaseRenderer } from './showcase-widgets/index.js'
 import type { ShowcaseInputs } from './showcase-widgets/index.js'
@@ -80,6 +81,7 @@ const RENDERERS: Readonly<Record<RendererName, Requirements>> = {
   'scroll-progress': { hosts: ['view', 'text', 'pressable', 'scroll', 'carousel'], parts: [] },
   flip: { hosts: ['view'], parts: [] },
   form: { hosts: ['view', 'pressable'], parts: [] },
+  scene: { hosts: ['view'], parts: [] },
   reveal: { hosts: ['view', 'pressable'], parts: [] },
   touch: { hosts: ['view', 'pressable'], parts: [] },
   interaction: { hosts: ['view', 'pressable'], parts: [] },
@@ -124,6 +126,7 @@ function rendererDriverProblem(renderer: RendererName, style: StyleTrack, timeli
 }
 
 function timelineProblem(renderer: RendererName, style: StyleTrack, timeline: Timeline): string | undefined {
+  if (renderer === 'scene') return sceneTimelineProblem(timeline)
   const controlled = rendererDriverProblem(renderer, style, timeline)
   if (controlled) return controlled
   const scroll = SCROLL_TIMELINES.has(timeline)
@@ -277,7 +280,7 @@ function prepareArtworkRenderer(effect: ResolvedEffect) {
 export function prepareRenderer(effect: ResolvedEffect) {
   const browserOnly = browserOnlyValues(effect)
   if (browserOnly.length > 0) return refuse(browserOnly)
-  return prepareSourceRenderer(effect) ?? prepareContentRenderer(effect) ?? prepareLayoutRenderer(effect)
+  return prepareScene(effect) ?? prepareSourceRenderer(effect) ?? prepareContentRenderer(effect) ?? prepareLayoutRenderer(effect)
     ?? prepareGestureRenderer(effect) ?? prepareArtworkRenderer(effect) ?? prepareTrackRenderer(effect)
 }
 

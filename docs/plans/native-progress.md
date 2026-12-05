@@ -86,10 +86,12 @@ at its top and the owner amendments at its bottom win over the plan body.
 | B39 | Measured touch geometry, group and proximity effects, clipped cursor overlays and Interaction grid | (pending) | GitHub CI pending |
 | B40 | Masked labels, intent, anchored previews and search expansion | (pending) | GitHub CI pending |
 | B42 | Keyed image lightbox, accessible modal controls and measured opening flight | (pending) | GitHub CI pending |
+| B46 | Keyed scene windows and projected time, scroll, touch and audio camera layers | (pending) | GitHub CI pending |
 
 ## Next
 
 - B43 (plan commit 51) adds video, media backgrounds and showcase decks.
+- B48 follows renderer integration.
 - Next independent review: after B09 (covering plan rows 10–17).
 - Cascade notes (commit 10): group = direct Kui/Kui.Text/Kui.Pressable children with a
   declaration and no `motion`, ranked in render order (src/native/cascade.tsx); nested groups
@@ -116,6 +118,9 @@ at its top and the owner amendments at its bottom win over the plan body.
   4.8.0, which needs Worklets 0.14 (ERESOLVE). Confirm the RNGH pin against a real build.
 
 ## Device verification pending
+
+- B46: On iOS and Android, verify projected paint and sibling hit order, touch response,
+  audio-to-camera latency and frame headroom in Scenes.
 
 - B42: Verify modal focus and focus return, swipe versus pinch and scroll, hardware Back,
   and opening-flight clipping on iOS and Android.

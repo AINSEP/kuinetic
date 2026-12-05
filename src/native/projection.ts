@@ -1,3 +1,9 @@
+/** Sibling paint order, with keys breaking equal depths without reordering React nodes. */
+export function compareDepth(a: number, b: number, aKey: string, bKey: string) {
+  'worklet'
+  return a - b || Number(aKey > bKey) - Number(aKey < bKey)
+}
+
 type Vector = [number, number, number]
 export type PlaneBasis = [Vector, Vector, Vector]
 

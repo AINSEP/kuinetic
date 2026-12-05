@@ -25,7 +25,7 @@ export function parseDepth(str?: string | null): number {
 
 /** The transform of one layer: its own depth plus half the camera's travel, with optional tilt. */
 export function computeLayerTransform(depthZ: number, cameraZ: number, tiltX = 0, tiltY = 0): string {
-  const zOffset = depthZ + cameraZ * 0.5
+  const zOffset = cameraLayerDepth(depthZ, cameraZ)
   if (tiltX || tiltY) {
     return `translate3d(0, 0, ${zOffset}px) rotateX(${tiltX}deg) rotateY(${tiltY}deg)`
   }
@@ -42,12 +42,14 @@ export function cameraScrollProgress(viewportHeight: number, rectTop: number, re
 
 /** A pointer coordinate as -1..1 across the viewport's extent, 0 at its centre. */
 export function pointerTarget(client: number, viewportExtent: number): number {
+  'worklet'
   const centre = viewportExtent * 0.5
   return (client - centre) / centre
 }
 
 /** The scene container's tilt, in degrees, for the eased pointer position. */
 export function stageTiltFor(x: number, y: number): { rotateX: number; rotateY: number } {
+  'worklet'
   return { rotateX: y * -8, rotateY: x * 8 }
 }
 
@@ -56,12 +58,24 @@ export function stageTiltFor(x: number, y: number): { rotateX: number; rotateY: 
  * within 0.001 of it, snap onto the target and report that nothing is moving.
  */
 export function stepTilt(state: TiltState): { x: number; y: number; moving: boolean } {
+  'worklet'
   const dx = state.targetX - state.x
   const dy = state.targetY - state.y
   if (Math.abs(dx) < 0.001 && Math.abs(dy) < 0.001) {
     return { x: state.targetX, y: state.targetY, moving: false }
   }
   return { x: state.x + dx * 0.08, y: state.y + dy * 0.08, moving: true }
+}
+
+/** A full-scale band advances the camera by another tenth of the perspective distance. */
+export function cameraTravel(progress: number, level: number, depth: number): number {
+  'worklet'
+  return progress * depth + level * depth * 0.1
+}
+
+export function cameraLayerDepth(depthZ: number, cameraZ: number): number {
+  'worklet'
+  return depthZ + cameraZ * 0.5
 }
 
 export const CAMERA_PARAMETERS = {

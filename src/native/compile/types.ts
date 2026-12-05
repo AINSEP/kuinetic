@@ -19,6 +19,7 @@ import type { PinTrack } from '../scroll/pin.js'
 import type { NavigationTrack } from '../scroll/navigation.js'
 import type { ScrubTrack } from '../scroll/scrub.js'
 import type { ProgressTrack, ScrollTimeline } from '../scroll/timeline.js'
+import type { SceneTrack } from '../scene-track.js'
 import type { SimulationTrack } from '../simulation.js'
 import type { ShowcaseTrack } from '../showcase-widgets/widgets.js'
 import type { SvgTrack } from '../svg/draw.js'
@@ -94,6 +95,7 @@ export interface StyleTrack {
   interaction?: InteractionTrack
   feedback?: FeedbackTrack
   simulation?: SimulationTrack
+  scene?: SceneTrack
   touch?: TouchTrack
   tween?: {
     groups: { ease: string; intervals: number }[]
@@ -105,7 +107,7 @@ export interface StyleTrack {
 /** Where a step's motion lands. Keyed parts join `host` in a later commit. */
 export type CompiledTarget = { kind: 'host' }
 
-export type RendererName = 'style' | 'pan' | 'swipe' | 'hold' | 'carousel' | 'flip-card' | 'cube' | 'split' | 'scroll-ring' | 'scroll-progress' | 'flip' | 'form' | 'svg' | 'audio' | 'text-playback' | 'text-paint' | 'text-moving' | 'numbers' | 'scroll-pin' | 'accordion' | 'expand' | 'indicator' | 'navigation-scroll' | 'scroll-navigation' | 'scroll-scrub' | 'ambient' | 'interaction' | 'feedback' | 'simulation' | 'page' | 'showcase' | 'touch' | 'reveal'
+export type RendererName = 'style' | 'pan' | 'swipe' | 'hold' | 'carousel' | 'flip-card' | 'cube' | 'split' | 'scroll-ring' | 'scroll-progress' | 'flip' | 'form' | 'svg' | 'audio' | 'text-playback' | 'text-paint' | 'text-moving' | 'numbers' | 'scroll-pin' | 'accordion' | 'expand' | 'indicator' | 'navigation-scroll' | 'scroll-navigation' | 'scroll-scrub' | 'ambient' | 'interaction' | 'feedback' | 'simulation' | 'page' | 'showcase' | 'touch' | 'reveal' | 'scene'
 
 export function usesPlayhead(renderer: RendererName | null): boolean {
   return renderer !== 'hold' && renderer !== 'scroll-progress' && renderer !== 'scroll-pin' && renderer !== 'navigation-scroll'

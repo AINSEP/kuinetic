@@ -27,6 +27,7 @@ import {
 } from './base.js'
 import {
   cameraScrollProgress,
+  cameraTravel,
   computeLayerTransform,
   parseDepth,
   pointerTarget,
@@ -48,18 +49,6 @@ export interface CameraOptions {
   /** Which `audio-source` band pushes the camera forward, or absent/null for none. */
   audio?: AudioBand | null
 }
-
-/**
- * How far a full-scale band pushes the camera, as a fraction of the scene's own `depth`.
- *
- * Expressed against `depth` rather than in pixels because `depth` is also the container's
- * `perspective`, and the two together are what decide how much closer the scene *looks*. A fixed
- * 60px push is a shove at `depth: 100` and invisible at `depth: 5000`; a tenth of `depth` reads as
- * the same ~5% swell at either end. It is a tenth rather than a half so a beat is a breath, not a
- * lurch: `cameraZ` already spans 0..depth across the scroll, so audio at full scale moves the
- * camera as far as scrolling 10% further through the scene.
- */
-const AUDIO_PUSH_RATIO = 0.1
 
 export class CameraController {
   container: HTMLElement
@@ -352,7 +341,7 @@ export class CameraController {
 
     // `audioLevel` is 0 for every scene that did not ask for a band, and `+ 0` leaves `cameraZ`
     // and the transform string it produces exactly as they were.
-    const cameraZ = this.cameraZ + this.audioLevel * (this.options.depth || 1000) * AUDIO_PUSH_RATIO
+    const cameraZ = this.cameraZ + cameraTravel(0, this.audioLevel, this.options.depth || 1000)
     for (const layer of this.layers) {
       styleOf(this.ledgers, layer.element)?.set(
         'transform',

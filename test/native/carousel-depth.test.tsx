@@ -223,7 +223,7 @@ it('keeps the native pose sampler and all reachable shared functions workletized
   check(depthCards)
   check(depthPosition)
   expect(new Set([...visited].map((fn) => (fn as { name: string }).name))).toEqual(new Set([
-    'circularOffset', 'clamp', 'coverflowFace', 'deckPose', 'depthCards', 'depthPose', 'depthPosition', 'helixCentre', 'orbitPose', 'orbitStyle',
+    'circularOffset', 'clamp', 'compareDepth', 'coverflowFace', 'deckPose', 'depthCards', 'depthPose', 'depthPosition', 'helixCentre', 'orbitPose', 'orbitStyle',
     'planeBasis', 'projectBasis', 'projectPlane', 'ringAngle', 'ringFacesCamera', 'ringPose', 'ringStyle', 'ringTilt', 'snapPosition', 'spatialPose',
     'sphereFacesCamera', 'sphereNormal', 'stackFace', 'stackPlace', 'stackPose', 'stackStyle', 'wrapPlace',
   ]))

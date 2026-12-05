@@ -163,7 +163,7 @@ export function touchPointer(tracking: Tracking, point: Point | undefined) {
   })
 }
 
-export function useTouch(bound: CompiledDeclaration | undefined, active: boolean, parts: KuiParts | undefined) {
+export function useTouch(bound: CompiledDeclaration | undefined, active: boolean, parts: KuiParts | undefined, cameraTilt: boolean) {
   const device = useDevice()
   const { focused } = useContext(KuiContext)
   const { tracks, group, spacing } = useMemo(() => {
@@ -180,8 +180,8 @@ export function useTouch(bound: CompiledDeclaration | undefined, active: boolean
   const tracking = useMemo(() => ({ bounds, point, finger, trail, show, spacing }), [bounds, point, finger, trail, spacing])
   const enabled = active && focused && device.active
   const live = enabled && !device.reducedMotion
-  const observing = enabled && tracks.length > 0 && (live || Boolean(group))
-  const listener = observing && tracks.some(({ kind }) => kind !== 'proximity-glow') ? tracking : undefined
+  const observing = enabled && (tracks.length > 0 || cameraTilt) && (live || Boolean(group))
+  const listener = observing && (cameraTilt || tracks.some(({ kind }) => kind !== 'proximity-glow')) ? tracking : undefined
   const read = useCallback((rect: LayoutRectangle) => { bounds.value = toRect(rect) }, [bounds])
   useLayoutEffect(() => {
     if (!listener) return
