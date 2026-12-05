@@ -1,5 +1,5 @@
 import { Children, Fragment, useState } from 'react'
-import { StyleSheet, View } from 'react-native'
+import { Platform, StyleSheet, View } from 'react-native'
 import type { ViewProps, ViewStyle } from 'react-native'
 import Animated, { useAnimatedProps, useAnimatedStyle, useDerivedValue } from 'react-native-reanimated'
 import type { DerivedValue } from 'react-native-reanimated'
@@ -59,7 +59,7 @@ function orientFace(face: PlaneBasis, cube: PlaneBasis, sinZ: number, cosZ: numb
   }) as PlaneBasis
 }
 
-export function cubePoses({ from, to, perspective }: CubeTrack, size: number, progress: number) {
+export function cubePoses({ from, to, perspective }: CubeTrack, size: number, progress: number, flat: boolean) {
   'worklet'
   const [x, y, z] = from.map((start, at) => ((start + (to[at]! - start) * progress) % 360) * RAD) as Angles
   const cube = planeBasis(x, y)
@@ -68,9 +68,9 @@ export function cubePoses({ from, to, perspective }: CubeTrack, size: number, pr
   const poses = faceBases.map((face) => {
     const basis = orientFace(face, cube, sinZ, cosZ)
     const [nx, ny, nz] = basis[2]
-    const depth = half * nz
+    const depth = flat ? nz : half * nz
     // The camera is at (0, 0, perspective). A face is visible only from outside its plane.
-    const matrix = size > 0 && nz * perspective - half > 1e-6
+    const matrix = !flat && size > 0 && nz * perspective - half > 1e-6
       ? projectBasis([nx * half, ny * half, depth], basis, perspective, { width: size, height: size }) : undefined
     return { matrix, depth, zIndex: 0 }
   })
@@ -78,7 +78,7 @@ export function cubePoses({ from, to, perspective }: CubeTrack, size: number, pr
   poses.map(({ depth }, at) => ({ at, depth: Math.round(depth * 1e6) }))
     .sort((a, b) => a.depth - b.depth || a.at - b.at)
     .forEach(({ at }, rank) => { poses[at]!.zIndex = rank + 1 })
-  return poses
+  return poses.map((pose) => ({ ...pose, visible: flat ? pose.zIndex === poses.length : pose.matrix !== undefined }))
 }
 
 function CubeFace({ at, poses, parts, active }: Readonly<{
@@ -88,11 +88,11 @@ function CubeFace({ at, poses, parts, active }: Readonly<{
   active: boolean
 }>) {
   const paint = useAnimatedStyle((): ViewStyle => {
-    const { matrix, zIndex } = poses.value[at]!
-    return { zIndex, opacity: Number(matrix !== undefined), transform: matrix ? [{ matrix }] : [] }
+    const { matrix, zIndex, visible } = poses.value[at]!
+    return { zIndex, opacity: Number(visible), transform: matrix ? [{ matrix }] : [] }
   })
   const access = useAnimatedProps<ViewProps>(() => {
-    const eligible = active && poses.value[at]!.matrix !== undefined
+    const eligible = active && poses.value[at]!.visible
     return { pointerEvents: eligible ? 'auto' : 'none', accessibilityElementsHidden: !eligible,
       importantForAccessibility: eligible ? 'auto' : 'no-hide-descendants' }
   })
@@ -114,7 +114,9 @@ function Cube({ samples, position, track, parts, active, policy }: Readonly<{
   const [size, setSize] = useState(0)
   const { reducedMotion } = useDevice()
   const still = reducedMotion && (policy === 'disable' || policy === 'crossfade')
-  const poses = useDerivedValue(() => cubePoses(track, size, still ? 0 : (samples.value[position]?.progress ?? 0)))
+  // Android decomposes projective matrices and cannot keep sibling edges joined. Swap flat faces instead.
+  const flat = Platform.OS === 'android'
+  const poses = useDerivedValue(() => cubePoses(track, size, still ? 0 : (samples.value[position]?.progress ?? 0), flat))
   return (
     <View onLayout={({ nativeEvent: { layout } }) => setSize(Math.min(layout.width, layout.height))} style={styles.stage}>
       {CUBE_FACES.map((key, at) => <CubeFace key={key} at={at} poses={poses} parts={parts} active={active} />)}

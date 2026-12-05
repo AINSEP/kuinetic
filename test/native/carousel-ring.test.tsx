@@ -1,4 +1,4 @@
-import { Button, I18nManager, Pressable, Text, View } from 'react-native'
+import { Button, I18nManager, Platform, Pressable, Text, View } from 'react-native'
 import type { PanGesture } from 'react-native-gesture-handler'
 import { createGestureController, getByGestureTestId } from 'react-native-gesture-handler/jest-utils'
 import * as reanimated from 'react-native-reanimated'
@@ -19,7 +19,6 @@ const keys = ['a', 'b', 'c', 'd']
 const keyExtractor = (key: string) => key
 const warn = jest.fn()
 const reporter = { warn }
-const tap = jest.fn()
 const { getAnimatedStyle } = reanimated as unknown as {
   getAnimatedStyle(component: object): { opacity: number; zIndex: number; transform: [{ matrix: number[] }] }
 }
@@ -30,7 +29,7 @@ function Deck({ fx, data }: Readonly<{ fx: string; data: readonly string[] }>) {
   motion = useKui(fx)
   return (
     <Kui.Carousel motion={motion} testID="ring" data={data} keyExtractor={keyExtractor}
-      renderItem={({ item }) => <Pressable testID={`tap-${item}`} onPress={() => tap(item)}><Text>{item}</Text></Pressable>} />
+      renderItem={({ item }) => <Pressable testID={`tap-${item}`} onPress={() => {}}><Text>{item}</Text></Pressable>} />
   )
 }
 
@@ -74,7 +73,6 @@ function seek(progress: number) {
 
 beforeEach(() => {
   warn.mockClear()
-  tap.mockClear()
   jest.spyOn(worklets, 'scheduleOnUI').mockImplementation((fn: (...args: unknown[]) => void, ...args: unknown[]) => fn(...args))
   jest.spyOn(worklets, 'scheduleOnRN').mockImplementation((fn: (...args: unknown[]) => void, ...args: unknown[]) => fn(...args))
 })
@@ -85,7 +83,7 @@ afterEach(() => {
   jest.restoreAllMocks()
 })
 
-it('spaces four faces a quarter turn apart and hands the overlapping tap to the front sibling', () => {
+it('spaces four faces a quarter turn apart and orders the planes at a fixed point in their overlap', () => {
   render('carousel-3d 400ms ease:linear tilt:0deg radius:30px perspective:1000px controls:auto')
   measure(300)
   expect(matrix('a')[14]).toBe(30)
@@ -95,15 +93,16 @@ it('spaces four faces a quarter turn apart and hands the overlapping tap to the 
   expect(keys.map(touch)).toEqual(['auto', 'none', 'none', 'none'])
 
   act(() => tree.root.findAllByType(Button).find(({ props }) => props.title === 'Next')!.props.onPress())
-  const tapFront = () => {
-    // RN resolves overlapping siblings by their zIndex. Jest supplies the props and press handlers.
-    const ordered = keys.filter((key) => touch(key) === 'auto').sort((a, b) => paint(b).zIndex - paint(a).zIndex)
-    expect(ordered).toHaveLength(2)
-    const front = card(ordered[0]!).find((node) => node.props.testID === `tap-${ordered[0]}` && typeof node.props.onPress === 'function')
-    act(() => front.props.onPress())
+  for (const [progress, front, back] of [[0.49, 'a', 'b'], [0.51, 'b', 'a']] as const) {
+    seek(progress)
+    for (const key of [front, back]) {
+      expect(touch(key)).toBe('auto')
+      // At centre height the projected left and right edges straddle the fixed point x = 0.
+      expect(projectedX(key, -40)).toBeLessThan(0)
+      expect(projectedX(key, 40)).toBeGreaterThan(0)
+    }
+    expect(paint(front).zIndex).toBeGreaterThan(paint(back).zIndex)
   }
-  seek(0.49)
-  tapFront()
   seek(0.5)
   // Both centres are at depth 30 / sqrt(2), with equal width and opposite yaw.
   expect(matrix('a')[0]).toBeCloseTo(0.7071067812)
@@ -113,11 +112,32 @@ it('spaces four faces a quarter turn apart and hands the overlapping tap to the 
   expect(projectedX('a', 40)).toBeGreaterThan(0)
   expect(projectedX('b', -40)).toBeLessThan(0)
   expect(paint('b').zIndex).toBeGreaterThan(paint('a').zIndex)
-  seek(0.51)
-  tapFront()
-  expect(tap.mock.calls).toEqual([['a'], ['b']])
   seek(1)
   expect(keys.map(touch)).toEqual(['none', 'auto', 'none', 'none'])
+})
+
+it('culls the 30-point radial plane at the finite camera silhouette', () => {
+  render('carousel-3d 400ms ease:linear tilt:0deg radius:30px perspective:1000px controls:auto')
+  measure(300)
+  act(() => tree.root.findAllByType(Button).find(({ props }) => props.title === 'Next')!.props.onPress())
+  // The signed distance is 1000 cos(theta) - 30. It changes sign at about 88.28°.
+  seek(1 - 88 / 90)
+  expect(paint('b').opacity).toBe(1)
+  expect(touch('b')).toBe('auto')
+  seek(1 - 89 / 90)
+  expect(paint('b').opacity).toBe(0)
+  expect(touch('b')).toBe('none')
+})
+
+it('uses a flat crossfade and a single touch target for Android ring navigation', () => {
+  jest.replaceProperty(Platform, 'OS', 'android')
+  render('carousel-3d 400ms ease:linear tilt:0deg radius:30px perspective:1000px controls:auto')
+  act(() => tree.root.findAllByType(Button).find(({ props }) => props.title === 'Next')!.props.onPress())
+  seek(0.5)
+  const flat = tree.root.findAllByType(View).filter(({ props }) => props.accessibilityElementsHidden !== undefined)
+  expect(flat.map((node) => getAnimatedStyle(node).opacity)).toEqual([0.5, 0.5, 0, 0])
+  expect(flat.map((node) => getAnimatedStyle(node).transform)).toEqual(Array.from({ length: 4 }, () => [{ translateX: '0%' }]))
+  expect(flat.map(({ props }) => props.pointerEvents)).toEqual(['none', 'auto', 'none', 'none'])
 })
 
 it.each([

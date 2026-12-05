@@ -12,7 +12,7 @@ import { ringStyle } from './ring.js'
 import type { RingFrame, RingTrack } from './ring.js'
 
 type StackTrack = { transition: 'stack'; stack: StackStyle & { depth: number; rise: number; shift: number } }
-type OrbitTrack = { transition: 'orbit'; arc: number; gap: number; radius: number | undefined; facing: string }
+type OrbitTrack = { transition: 'orbit'; bounded: boolean; arc: number; gap: number; radius: number | undefined; facing: string }
 export type DepthTrack = StackTrack | OrbitTrack | RingTrack
 
 type PreparedDepth = { track?: DepthTrack; warnings: string[] }
@@ -21,8 +21,9 @@ function prepareOrbit(params: Record<string, string>): PreparedDepth {
   if (params.plane !== 'screen' || params.shape !== 'ring') {
     return { warnings: ['carousel-orbit: only a flat ring is supported here'] }
   }
+  const arc = degreesOf(params.arc!, 360)
   return { track: {
-    transition: 'orbit', arc: degreesOf(params.arc!, 360), facing: params.facing!,
+    transition: 'orbit', arc, bounded: Math.abs(arc) < 360, facing: params.facing!,
     gap: toPixels(params.gap!, ABSOLUTE_BASIS, 24),
     radius: params.radius ? toPixels(params.radius, ABSOLUTE_BASIS) : undefined,
   }, warnings: [] }
@@ -109,7 +110,7 @@ function orbitStyle(track: OrbitTrack, place: number, angle: number, radius: num
 export function depthCards(frame: DepthFrame) {
   'worklet'
   const { track, keys, shown, radius, spacing, opacity } = frame
-  const bounded = track.transition === 'ring' && track.bounded
+  const bounded = track.transition !== 'stack' && track.bounded
   const position = bounded ? Math.max(0, Math.min(keys.length - 1, shown)) : shown
   const { step, drift } = snapPosition(position, keys.length)
   const cards = keys.map((key, at) => {

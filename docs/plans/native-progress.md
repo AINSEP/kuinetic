@@ -88,6 +88,7 @@ at its top and the owner amendments at its bottom win over the plan body.
 | B42 | Keyed image lightbox, accessible modal controls and measured opening flight | (pending) | GitHub CI pending |
 | B46 | Keyed scene windows and projected time, scroll, touch and audio camera layers | (pending) | GitHub CI pending |
 | B43 | Native video, backgrounds, keyed video lightbox and hero decks, and SVG warp | (pending) | GitHub CI pending |
+| B10–B16 | Review 2 fixes (family A) | (pending) | Cloud software checks, device verification pending |
 
 ## Next
 
@@ -119,6 +120,26 @@ at its top and the owner amendments at its bottom win over the plan body.
   4.8.0, which needs Worklets 0.14 (ERESOLVE). Confirm the RNGH pin against a real build.
 
 ## Device verification pending
+
+- Review 2 A (B13/B14/B16): On Android Fabric, seek a 120-point cube with pressable
+  front/left faces and a linear 90° turn to 45° on the baseline. Inspect the shared
+  vertical edge and tap 2 points to its right at centre height. On the fixed build,
+  seek to 44°, 45°, and 46°. The flat fallback must show only front, left, left
+  respectively. Repeat the tap at every angle and check only that face responds.
+  On iOS at 45°, verify that both projected faces share the centre edge without a gap,
+  and taps immediately either side reach the corresponding face.
+  On Android, check outward/inside rings and helix, drum, sphere and coverflow fall back to a
+  flat fade with just the selected card receiving taps. Verify vertical swipe still advances the drum.
+- Review 2 A (B13): On iOS Fabric, mount a 300-point-wide `carousel-3d 400ms ease:linear
+  tilt:0deg radius:30px perspective:1000px controls:auto` with four 80×60 pressables A–D.
+  Press Next from A, pause, and seek to .49 and .51. Tap the same point each time, at the
+  centre of the projected stage (x=150 points, y=half the stage height). Assert the tap
+  log is A then B. Repeat near the radial silhouette (88° and 89°) and check the mirrored
+  plane neither paints nor receives input at 89°.
+- Review 2 A (B15): On iOS and Android Fabric with VoiceOver/TalkBack, run a linear
+  flip with labelled front and back controls while JS is stalled for 500 ms across the
+  89°–91° crossover. Confirm the hidden control stops accepting focus or taps at the
+  paint crossover and the back becomes eligible. Reverse across the crossover and repeat.
 
 - B43: Verify real iOS and Android video builds, surface stacking, playback/seek/mute, background audio and teardown.
 - B46: On iOS and Android, verify projected paint and sibling hit order, touch response,

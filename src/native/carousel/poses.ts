@@ -59,11 +59,17 @@ export function carouselPose(transition: CarouselTrack['transition'], distance: 
     : { x: 0, opacity: fadeOpacity(distance === 0) }
 }
 
-type Pose = ReturnType<typeof carouselPose>
+export type LinearPose = ReturnType<typeof carouselPose>
 
-export function carouselStyle(from: Pose, to: Pose, progress: number): ViewStyle {
+export function mixCarouselPose(from: LinearPose, to: LinearPose, progress: number): LinearPose {
   'worklet'
   const x = from.x + (to.x - from.x) * progress
   const opacity = from.opacity + (to.opacity - from.opacity) * progress
-  return { transform: [{ translateX: `${x}%` }], opacity: Math.max(0, Math.min(1, opacity)) }
+  return { x, opacity: Math.max(0, Math.min(1, opacity)) }
+}
+
+export function carouselStyle(from: LinearPose, to: LinearPose, progress: number, direction: number): ViewStyle {
+  'worklet'
+  const { x, opacity } = mixCarouselPose(from, to, progress)
+  return { transform: [{ translateX: `${x * direction}%` }], opacity }
 }

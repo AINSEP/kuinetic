@@ -3,6 +3,7 @@ import { frameScheduler, watchElementSize } from '../../core/element-size.js'
 import { toPixels } from '../../core/js-params.js'
 import type { StyleLedger } from '../../core/owned-styles.js'
 import type { EffectParams } from '../../core/types.js'
+import { sphereWantedRadius } from '../../shared/geometry/three-d/deck-poses.js'
 import {
   fitProjectedBounds, helixCentre, projectDrum, projectHelix, projectSphere,
 } from '../../shared/geometry/three-d/fit.js'
@@ -26,12 +27,8 @@ export type { HelixGeometry, ProjectedBounds }
 
 export interface ShapeFitRequest { el: Element; ctx: PrepareContext; styles: StyleLedger; params: EffectParams; arc: number; tilt: number; sphere?: boolean; drum?: boolean }
 
-
-/** Share of the sphere's surface the cards cover by default; more than this reads as a solid clump. */
-const SPHERE_COVERAGE = .3
-
 function derivedRadius(request: ShapeFitRequest, count: number, { width, height, gap }: { width: number; height: number; gap: number }): number {
-  if (request.sphere) return Math.sqrt(count * (width + gap) * (height + gap) / (4 * Math.PI * SPHERE_COVERAGE))
+  if (request.sphere) return sphereWantedRadius(count, width, height, gap)
   const spacing = Math.min(60, Math.max(.5, request.arc / count / 2))
   // A drum's cards stack along their height; a helix's along their width.
   return ((request.drum ? height : width) + gap) / (2 * Math.tan(spacing * RAD))
