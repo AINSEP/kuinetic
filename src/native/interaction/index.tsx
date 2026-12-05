@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
+import type { ReactNode } from 'react'
 import { StyleSheet, View } from 'react-native'
 import type { PressableProps, ViewProps } from 'react-native'
 import Animated, { useAnimatedProps, useSharedValue } from 'react-native-reanimated'
@@ -15,6 +16,7 @@ import type { CompiledDeclaration } from '../compile/types.js'
 import { useDevice } from '../device.js'
 import type { KuiController } from '../playhead/index.js'
 import { inlineDirection } from '../style.js'
+import { hasReveal } from './reveals.js'
 import { passiveTouch, touchPointer } from './touch.js'
 import type { Decoration } from './tracks.js'
 
@@ -22,6 +24,7 @@ import { PRESS, HOVER, FOCUS } from './tracks.js'
 const EDGES: Partial<Record<Edge, number>> = { pressIn: PRESS, pressOut: -PRESS, hoverIn: HOVER, hoverOut: -HOVER, focus: FOCUS, blur: -FOCUS }
 
 export function interactionActivation(bound: CompiledDeclaration | undefined) {
+  if (hasReveal(bound)) return 'manual'
   const tracks = bound?.steps.filter(({ renderer, effect }) => renderer === 'interaction' && effect !== 'beam-border-auto') ?? []
   if (tracks.some(({ style }) => !style.interaction!.depth)) return 'hover/unhover'
   if (tracks.length > 0) return 'press/release'
@@ -198,9 +201,10 @@ function Decorations({ bound, ...input }: Readonly<DecorationInput & { bound: Co
 }
 
 export function interactionContent(children: PressableProps['children'], bound: CompiledDeclaration | undefined,
-  input: DecorationInput): { children: PressableProps['children'] } {
-  if (!bound?.steps.some(({ style }) => style.interaction?.decoration)) return { children }
-  const layer = <Decorations bound={bound} {...input} />
+  input: DecorationInput & { reveal: ReactNode[] }): { children: PressableProps['children'] } {
+  const hasDecorations = bound?.steps.some(({ style }) => style.interaction?.decoration)
+  if (!hasDecorations && input.reveal.length === 0) return { children }
+  const layer = <>{input.reveal}{hasDecorations && <Decorations bound={bound!} {...input} />}</>
   if (typeof children === 'function') return { children: (state) => <>{children(state)}{layer}</> }
   return { children: <>{children}{layer}</> }
 }

@@ -84,10 +84,10 @@ at its top and the owner amendments at its bottom win over the plan body.
 | B36 | Framed media, paired wipes, slats, measured image flights and prepared boil frames | (pending) | GitHub CI pending |
 | B41 | Native device frames, accessible comparisons, hotspots and Widgets example | (pending) | GitHub CI pending |
 | B39 | Measured touch geometry, group and proximity effects, clipped cursor overlays and Interaction grid | (pending) | GitHub CI pending |
+| B40 | Masked labels, intent, anchored previews and search expansion | (pending) | GitHub CI pending |
 
 ## Next
 
-- B40 (plan commit 49) adds label swaps, previews and search after B39 and B26.
 - B42 (plan commit 50) adds the image lightbox and opening flight after B36 and B41.
 - Next independent review: after B09 (covering plan rows 10–17).
 - Cascade notes (commit 10): group = direct Kui/Kui.Text/Kui.Pressable children with a
@@ -115,6 +115,9 @@ at its top and the owner amendments at its bottom win over the plan body.
   4.8.0, which needs Worklets 0.14 (ERESOLVE). Confirm the RNGH pin against a real build.
 
 ## Device verification pending
+
+- B40: On iOS and Android, verify keyboard insets and actual input focus during resize,
+  second-tap and Back dismissal, and VoiceOver/TalkBack label and preview order.
 
 - B47: On iOS and Android, verify sustainable SVG node budgets, repaint during touch, battery and thermal cost, and touch latency.
 - B34: On iOS and Android, verify press coordinates and clipping, native pull-to-refresh gestures, app clipboard behavior and particle throughput.

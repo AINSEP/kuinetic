@@ -31,6 +31,8 @@ import type { KuiInputs as GestureInputs } from './gesture/release.js'
 import { useLayoutCascade } from './layout/index.js'
 import { mediaClip, mediaContent, mediaSurface } from './media/index.js'
 import type { MediaSurface } from './media/index.js'
+import { revealEvents, revealLayers, useReveals } from './interaction/reveals.js'
+import type { RevealInputs } from './interaction/reveals.js'
 import { touchContent, touchOverlay, useTouch, useTouchPaint } from './interaction/touch.js'
 import { interactionContent, pointerEvents, useInputActivation, useInteractionEdges } from './interaction/index.js'
 import { svgContent } from './svg/index.js'
@@ -69,7 +71,7 @@ const AnimatedPressable = Animated.createAnimatedComponent(Pressable)
 type ViewRef = ComponentRef<typeof View>
 type TextRef = ComponentRef<typeof Text>
 
-export type KuiInputs = GestureInputs & LayoutInputs & ScrollNavigationInputs & PageInputs & {
+export type KuiInputs = GestureInputs & LayoutInputs & RevealInputs & ScrollNavigationInputs & PageInputs & {
   player?: KuiPlayer
   onScrollProgress?: (value: ScrollProgress) => void
   /** Called after a controlled navigation entrance finishes and the host is ready for app focus. */
@@ -311,6 +313,14 @@ function useHostLayout<Ref>(
   }
 }
 
+function useBounds(touch: VisibilityOptions['onBounds'], reveal: VisibilityOptions['onBounds']) {
+  const both = useCallback<NonNullable<VisibilityOptions['onBounds']>>((box) => {
+    touch!(box)
+    reveal!(box)
+  }, [touch, reveal])
+  return touch && reveal ? both : touch ?? reveal
+}
+
 function useWordCadence(bound: ReturnType<typeof useBoundDeclaration>, period: number) {
   const cycle = useRef<(() => void) | undefined>(undefined)
   const advance = useCallback(() => cycle.current?.(), [])
@@ -456,6 +466,24 @@ function HostScope({ declaration, bound, playhead, audio, active, children }: Re
   )
 }
 
+function useHostInput(bound: ReturnType<typeof useBoundDeclaration>, args: {
+  declaration: KuiDeclaration | undefined; director: Director; mask: number; enabled: boolean; inputs?: KuiInputs
+}) {
+  const { declaration, director, mask, enabled, inputs } = args
+  const { edge: interactionEdge, input } = useInteractionEdges(director.edge, mask, enabled)
+  const reveal = useReveals(bound, { active: enabled, automatic: declaration?.parsed.activation === undefined, director, inputs })
+  const revealEdge = reveal.edge
+  const edge = useCallback((event: Edge) => {
+    interactionEdge(event)
+    revealEdge(event)
+  }, [interactionEdge, revealEdge])
+  return { edge: reveal.enabled ? edge : interactionEdge, input, reveal }
+}
+
+function revealOverlay(layers: ReactNode[], touch: ReturnType<typeof useTouch>) {
+  return layers.length > 0 ? <>{touchOverlay(touch)}{layers}</> : touchOverlay(touch)
+}
+
 type HostRender<Ref, Props extends KuiDeclarationProps> = (
   props: Omit<Props, keyof KuiDeclarationProps>, ref: ForwardedRef<Ref>, edge: (edge: Edge) => void,
   runtime: {
@@ -485,7 +513,7 @@ function host<Ref, Props extends KuiDeclarationProps>(name: string, kind: HostKi
     const { gone, paint: navigation, access } = useHostNavigation(bound, kind, { present, onExited, inputs }, { playhead, director })
     const active = present && !gone
     const enabled = active && !disabled
-    const { edge, input } = useInteractionEdges(director.edge, mask, enabled)
+    const { edge, input, reveal } = useHostInput(bound, { declaration, director, mask, enabled, inputs })
     const interaction = useMemo(() => ({ input, mixed }), [input, mixed])
     const touch = useTouch(bound, enabled, parts)
     const { travel, pan, gestures } = useEffectLayers(bound, onLayout)
@@ -493,7 +521,7 @@ function host<Ref, Props extends KuiDeclarationProps>(name: string, kind: HostKi
     const scroll = useScrollBinding(bound, inputs?.onScrollProgress)
     useWarnings(scroll.warning)
     const layout = useHostLayout(ref, { style: authoredStyle, onLayout: travel.onLayout, kind, scroll: scroll.target, inline, pinned: scroll.pin !== undefined }, {
-      active, spec: observedActivation(spec), threshold, edge: director.edge, playhead, onVisibility, onBounds: touch.onBounds,
+      active, spec: observedActivation(spec), threshold, edge: director.edge, playhead, onVisibility, onBounds: useBounds(touch.onBounds, reveal.onBounds),
     })
     useCadence({ active, period, onscreen, finite, playhead, director, cycle: onCycle })
     const { children } = cascade.render(bound, playhead, motion !== undefined, immediate)
@@ -505,13 +533,14 @@ function host<Ref, Props extends KuiDeclarationProps>(name: string, kind: HostKi
     const style = useHostStyle(bound, layout.style, { ...playhead, samples: paint.samples }, { paths: travel.paths, pan, invalid: form.invalid, pin: paint.pin, navigation, interaction, touch: useTouchPaint(touch, input) })
     const widgets = showcaseContent(effects, bound, { parts, playhead, active, testID: (rest as ViewProps).testID })
     const { children: fields } = formChildren(touchContent(widgets.children, touch).children, form.fields, gestureHost)
-    const interactive = interactionContent(fields, bound, { playhead, mask, input })
-    const hostProps = { ...rest, ...layout.props, ...form.pressProps, ...access, ...icon.props, style }
+    const layers = revealLayers(bound, { parts, playhead, anchor: reveal.anchor })
+    const interactive = interactionContent(fields, bound, { playhead, mask, input, reveal: layers.content })
+    const hostProps = { ...rest, ...layout.props, ...form.pressProps, ...access, ...icon.props, ...revealEvents(reveal, rest as PressableProps, kind === 'pressable'), style }
     const pointer = gestureHost ? pointerEvents(rest as ViewProps, edge, spec, touch.listener) : undefined
     const props = { ...hostProps, ...pointer, ...feedbackProps(feedback, interactive.children, (hostProps as ViewProps).accessibilityState) } as Omit<Props, keyof KuiDeclarationProps>
     const node = render(props, layout.ref, icon.wrapEdge(edge, { active, disabled, spec }), { inputs, parts, active, onLines: text.onLines, cycle, samples: paint.samples, feedback })
     const content = useHostContent(gestureHost, node, layout, {
-      gestures: { ...gestures, active: simulation.active, inputs, simulationTouch: simulation.input, touch: touch.listener, testID: (rest as ViewProps).testID }, media, overlay: touchOverlay(touch),
+      gestures: { ...gestures, active: simulation.active, inputs, simulationTouch: simulation.input, touch: touch.listener, testID: (rest as ViewProps).testID }, media, overlay: revealOverlay(layers.overlay, touch),
     })
     return (
       <HostScope declaration={declaration} bound={bound} playhead={playhead} audio={audio} active={active}>

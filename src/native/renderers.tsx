@@ -23,6 +23,7 @@ import { prepareNavigationRenderer } from './navigation.js'
 import { preparePan } from './gesture/pan.js'
 import { mediaProblem, mediaTimelineProblem, prepareMedia } from './media/index.js'
 import type { MediaInputs } from './media/index.js'
+import { prepareReveal, revealParts } from './interaction/reveals.js'
 import { prepareTouch, touchPreset } from './interaction/touch.js'
 import { bindInteraction, interactionPreset, prepareInteraction } from './interaction/tracks.js'
 import { prepareTravel } from './path/travel.js'
@@ -79,6 +80,7 @@ const RENDERERS: Readonly<Record<RendererName, Requirements>> = {
   'scroll-progress': { hosts: ['view', 'text', 'pressable', 'scroll', 'carousel'], parts: [] },
   flip: { hosts: ['view'], parts: [] },
   form: { hosts: ['view', 'pressable'], parts: [] },
+  reveal: { hosts: ['view', 'pressable'], parts: [] },
   touch: { hosts: ['view', 'pressable'], parts: [] },
   interaction: { hosts: ['view', 'pressable'], parts: [] },
   showcase: { hosts: ['view'], parts: [] },
@@ -103,7 +105,7 @@ const RENDERERS: Readonly<Record<RendererName, Requirements>> = {
 const EMPTY_STYLE: StyleTrack = { channels: [] }
 const INPUT_RENDERERS = new Set<RendererName>(['swipe', 'hold', 'scroll-progress', 'audio'])
 
-const TIME_RENDERERS = new Set<RendererName>(['flip', 'form', 'split', 'svg', 'audio', 'text-playback', 'text-paint', 'numbers', 'accordion', 'expand', 'indicator', 'interaction', 'simulation', 'page', 'showcase'])
+const TIME_RENDERERS = new Set<RendererName>(['flip', 'form', 'split', 'svg', 'audio', 'text-playback', 'text-paint', 'numbers', 'accordion', 'expand', 'indicator', 'interaction', 'simulation', 'page', 'showcase', 'reveal'])
 const SCROLL_RENDERERS = new Set<RendererName>(['style', 'scroll-progress', 'scroll-ring', 'scroll-pin', 'ambient', 'text-moving'])
 const SCROLL_TIMELINES = new Set<Timeline>(['scroll', 'view'])
 
@@ -281,7 +283,7 @@ export function prepareRenderer(effect: ResolvedEffect) {
 
 function prepareTrackRenderer(effect: ResolvedEffect) {
   if (effect.tween) return prepareTweenRenderer(effect)
-  return prepareSpatial(effect) ?? prepareField(effect) ?? showcaseRenderer(effect) ?? prepareMediaRenderer(effect) ?? prepareFeedback(effect) ?? prepareStyleRenderer(feedbackStyle(effect))
+  return prepareReveal(effect) ?? prepareSpatial(effect) ?? prepareField(effect) ?? showcaseRenderer(effect) ?? prepareMediaRenderer(effect) ?? prepareFeedback(effect) ?? prepareStyleRenderer(feedbackStyle(effect))
 }
 
 function prepareMediaRenderer(effect: ResolvedEffect) {
@@ -340,7 +342,7 @@ export function bindRenderer(prepared: CompiledStep, host: Attachment, timeline:
 
 function rendererProblems(step: CompiledStep, renderer: RendererName, host: Attachment, timeline: Timeline) {
   const inputOnly = INPUT_RENDERERS.has(renderer)
-  const requirements = isSubmit(step) ? { hosts: ['pressable'] as const, parts: [] } : requirementsOf(renderer, step.effect)
+  const requirements = isSubmit(step) ? { hosts: ['pressable'] as const, parts: [] } : requirementsOf(renderer, step)
   const problem = attachmentProblem(requirements, inputOnly ? { ...host, styleFunction: false } : host)
   const problems = problem ? [problem] : []
   const driver = timelineProblem(renderer, step.style, timeline)
@@ -353,8 +355,10 @@ function bindShowcaseRenderer(step: CompiledStep, host: Attachment, diagnostics:
   return showcase ? { ...step, style: { ...step.style, showcase }, target: { kind: 'host' } } : withoutRenderer(step, 'unsupported')
 }
 
-function requirementsOf(renderer: RendererName, effect: string): Requirements {
+function requirementsOf(renderer: RendererName, step: CompiledStep): Requirements {
   const requirements = RENDERERS[renderer]
+  const { effect } = step
+  if (renderer === 'reveal') return { ...requirements, parts: revealParts(step) }
   if (renderer === 'page') return { ...requirements, parts: pageParts(effect) }
   return renderer === 'form' ? { ...requirements, parts: formParts(effect) } : requirements
 }

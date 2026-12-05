@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Button, ScrollView, StyleSheet, Text, View } from 'react-native'
+import { Button, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native'
 import { Kui, useKui } from 'kuinetic/native'
 
 export const title = 'Interaction'
@@ -19,6 +19,7 @@ export default function Interaction() {
       <Kui motion={border} style={styles.control}><Text>Border draw</Text></Kui>
       <Button title="Seek border to 50%" onPress={() => border.seek(0.5)} />
       <Button title="Replay border" onPress={border.restart} />
+      <RevealPresets />
       <TouchGrid />
       {presets.map((name) => <Button key={name} title={name} disabled={name === preset} onPress={() => setPreset(name)} />)}
     </ScrollView>
@@ -41,10 +42,30 @@ function TouchGrid() {
   </>
 }
 
+function RevealPresets() {
+  const [query, setQuery] = useState('')
+  const [focused, setFocused] = useState(false)
+  return <>
+    <Kui.Pressable fx="masked-label-swap-x" style={styles.control} accessibilityRole="button"
+      accessibilityLabel="Read notes" parts={{ from: 'Read notes', to: 'Open notes' }} />
+    <Kui.Pressable fx="anchored-preview-right" accessibilityRole="button" focusable
+      style={[styles.control, styles.edge]} parts={{ preview: <Text style={styles.preview}>Flips away from the right edge</Text> }}>
+      <Text>Press and hold for preview</Text>
+    </Kui.Pressable>
+    <Kui fx="search-expand collapsed:48px width:100%" inputs={{ open: focused || query.length > 0 }} parts={{
+      field: <TextInput accessibilityLabel="Search" placeholder="Search…" value={query} onChangeText={setQuery}
+        onFocus={() => setFocused(true)} onBlur={() => setFocused(false)} style={styles.field} />,
+    }} />
+  </>
+}
+
 const styles = StyleSheet.create({
   content: { gap: 10, padding: 6 },
   grid: { flexDirection: 'row', gap: 6 },
   options: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   cell: { minHeight: 84, minWidth: 75, padding: 12, justifyContent: 'center', backgroundColor: '#e4f1f6' },
+  edge: { alignSelf: 'flex-end', paddingHorizontal: 10 },
+  preview: { backgroundColor: '#bde7f7', padding: 10, maxWidth: 132 },
+  field: { minHeight: 44, paddingHorizontal: 6, backgroundColor: '#e4f1f6', color: '#17374f' },
   control: { minHeight: 52, justifyContent: 'center', alignItems: 'center', borderRadius: 8, backgroundColor: '#e4f1f6' },
 })
