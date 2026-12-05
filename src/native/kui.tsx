@@ -20,6 +20,7 @@ import type { KuiDeclaration } from './context.js'
 import { useDevice } from './device.js'
 import { consoleReporter, diagnose } from './diagnostics.js'
 import type { Reporter } from './diagnostics.js'
+import { formChildren, formRuntime } from './forms/index.js'
 import { HostGestures } from './gesture/index.js'
 import { panRange, REST_PAN } from './gesture/pan.js'
 import type { PanState } from './gesture/pan.js'
@@ -57,7 +58,7 @@ export interface KuiDeclarationProps {
   motion?: KuiController
   /** Named React content for effects that render into parts. */
   parts?: KuiParts
-  /** Runtime callbacks for gestures and scroll progress. Options belong in the declaration. */
+  /** Controlled host data and callbacks. Effect options belong in the declaration. */
   inputs?: KuiInputs & { onScrollProgress?: (value: ScrollProgress) => void }
   /**
    * Runtime state, not description. While `false` the host stays mounted and plays its exit (the
@@ -329,8 +330,9 @@ function host<Ref, Props extends KuiDeclarationProps>(
     const { children } = cascade.render(bound, playhead, motion !== undefined, immediate)
     const card = flipCardChildren(flip, { parts, playhead, director, active, children: text.text ?? children })
     const paint = scrollPaint(bound, scroll, playhead, card.children)
-    const style = useHostStyle(bound, layout.style, { ...playhead, samples: paint.samples }, { paths: travel.paths, pan })
-    const props = { ...rest, ...layout.props, children: paint.children, style } as Omit<Props, keyof KuiDeclarationProps>
+    const form = formRuntime(bound, playhead, { inputs, parts, motion, autoplay: immediate })
+    const style = useHostStyle(bound, layout.style, { ...playhead, samples: paint.samples }, { paths: travel.paths, pan, invalid: form.invalid })
+    const props = { ...rest, ...layout.props, ...formChildren(paint.children, form.fields, gestureHost), style } as Omit<Props, keyof KuiDeclarationProps>
     const node = render(props, layout.ref, director.edge, { inputs, active, onLines: text.onLines })
     const content = useHostContent(gestureHost, node, layout, {
       ...gestures, active: active && !disabled, inputs, testID: (rest as ViewProps).testID,

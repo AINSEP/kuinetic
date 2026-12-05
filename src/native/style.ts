@@ -40,8 +40,9 @@ export interface StyleBase {
 }
 
 /** The live steps of a compiled declaration that paint something. */
-export function styleSet(compiled: CompiledDeclaration | undefined): StyleStep[] {
-  return (compiled?.steps ?? []).flatMap((step, i) => (step.renderer === 'style' && (step.style.channels.length > 0 || step.style.origin || step.style.path || step.style.turn)
+export function styleSet(compiled: CompiledDeclaration | undefined, invalid?: boolean): StyleStep[] {
+  return (compiled?.steps ?? []).flatMap((step, i) => ((step.renderer === 'style' || (step.renderer === 'form' && invalid))
+    && (step.style.channels.length > 0 || step.style.origin || step.style.path || step.style.turn)
     ? [{ step: i, infinite: step.repeat === 'infinite', additive: step.composite === 'add', track: step.style }]
     : []))
 }
@@ -247,15 +248,16 @@ interface DragStyle {
 interface EffectLayers {
   paths: StyleInput['paths']
   pan: DragStyle | undefined
+  invalid?: boolean
 }
 
 /** The animated style for a host: `style` is the author's, `samples` and `state` the playhead's shared values. */
 export function useKuiStyle(
   compiled: CompiledDeclaration | undefined, style: StyleProp<object>,
   playhead: { samples: { value: StepSample[] }; state: { value: string }; progress: { value: number | undefined } },
-  { paths, pan }: EffectLayers,
+  { paths, pan, invalid }: EffectLayers,
 ) {
-  const steps = useMemo(() => styleSet(compiled), [compiled])
+  const steps = useMemo(() => styleSet(compiled, invalid), [compiled, invalid])
   const base = baseOf(style)
   const key = JSON.stringify(base)
   const dir = inlineDirection()

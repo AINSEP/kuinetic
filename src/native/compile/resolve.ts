@@ -12,6 +12,7 @@ import type { TweenDirection, TweenRead } from '../../shared/tween/model.js'
 import { foldScrollParams } from '../scroll/timeline.js'
 import type { EffectSpec, ParameterSchema, Timeline } from '../../shared/types.js'
 import { splitMotion } from '../text/split.js'
+import { fieldTiming } from '../forms/index.js'
 
 /** One spec, resolved against the shared catalogs and ready to sequence. */
 export interface ResolvedEffect {
@@ -133,6 +134,11 @@ function parameterDefaults(name: string, found: Found, keyframed: boolean) {
 }
 
 function resolveOne(raw: EffectSpec, found: Found, timeline: Timeline): ResolvedEffect {
+  const timing = fieldTiming(raw.name)
+  if (timing) {
+    const primitive = found.primitive
+    found = { ...found, primitive: { ...primitive, parameters: { ...timing, ...primitive.parameters } } }
+  }
   const diagnostics: string[] = []
   const warn = (message: string) => diagnostics.push(message)
   raw = foldScrollParams(raw, found.primitive.id, warn)

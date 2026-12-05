@@ -12,6 +12,7 @@ import type { Axis } from '../shared/gesture/math.js'
 import type { Timeline } from '../shared/types.js'
 import { FLIP_CONTAINER_DESCRIPTOR, flipVariantPlan } from '../shared/layout/flip.js'
 import { MOTION_PATH_DESCRIPTOR } from '../shared/path/motion-path.js'
+import { formParts, prepareField } from './forms/index.js'
 import { preparePan } from './gesture/pan.js'
 import { prepareTravel } from './path/travel.js'
 import { prepareSpatial } from './spatial/flip.js'
@@ -46,6 +47,7 @@ const RENDERERS: Readonly<Record<RendererName, Requirements>> = {
   'scroll-ring': { hosts: ['view'], parts: [] },
   'scroll-progress': { hosts: ['view', 'text', 'pressable', 'scroll', 'carousel'], parts: [] },
   flip: { hosts: ['view'], parts: [] },
+  form: { hosts: ['view', 'pressable'], parts: [] },
 }
 
 const EMPTY_STYLE: StyleTrack = { channels: [] }
@@ -53,7 +55,7 @@ const INPUT_RENDERERS = new Set<RendererName>(['swipe', 'hold', 'scroll-progress
 
 function hasTimelineDriver(renderer: RendererName, timeline: Timeline): boolean {
   const scroll = timeline === 'scroll' || timeline === 'view'
-  if (renderer === 'flip') return timeline === 'time'
+  if (renderer === 'flip' || renderer === 'form') return timeline === 'time'
   if (renderer === 'scroll-ring') return scroll
   return !scroll || renderer === 'style' || renderer === 'scroll-progress'
 }
@@ -147,9 +149,7 @@ export function prepareRenderer(effect: ResolvedEffect) {
   const gesture = prepareGestureRenderer(effect)
   if (gesture) return gesture
   if (effect.tween) return prepareTweenRenderer(effect)
-  const spatial = prepareSpatial(effect)
-  if (spatial) return spatial
-  return prepareStyleRenderer(effect)
+  return prepareSpatial(effect) ?? prepareField(effect) ?? prepareStyleRenderer(effect)
 }
 
 /** Bind the renderer to the host before it can claim channels. */
@@ -157,13 +157,18 @@ export function bindRenderer(step: CompiledStep, host: Attachment, timeline: Tim
   diagnostics.push(...step.bindingProblems)
   if (step.renderer === null) return step
   const inputOnly = INPUT_RENDERERS.has(step.renderer)
-  const problem = attachmentProblem(RENDERERS[step.renderer], inputOnly ? { ...host, styleFunction: false } : host)
+  const problem = attachmentProblem(requirementsOf(step.renderer, step.effect), inputOnly ? { ...host, styleFunction: false } : host)
   const problems = problem ? [problem] : []
   if (!hasTimelineDriver(step.renderer, timeline)) problems.push(`timeline:${timeline} has no native driver for this renderer`)
   const style = problem ? step.style : bindStyle(step.style, host, timeline, problems)
   if (problems.length === 0) return { ...step, style, target: { kind: 'host' } }
   diagnostics.push(...problems.map((message) => `"${step.effect}": ${message}`))
   return withoutRenderer(step, 'unsupported')
+}
+
+function requirementsOf(renderer: RendererName, effect: string): Requirements {
+  const requirements = RENDERERS[renderer]
+  return renderer === 'form' ? { ...requirements, parts: formParts(effect) } : requirements
 }
 
 function bindStyle(style: StyleTrack, host: Attachment, timeline: Timeline, problems: string[]): StyleTrack {

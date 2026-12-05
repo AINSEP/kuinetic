@@ -123,8 +123,8 @@ describe('resolution', () => {
   })
 
   it('gives an effect with no timing parameters zero duration and the shared default easing', () => {
-    expect(compile('label-float').steps[0]).toMatchObject({ durationMs: 0, endMs: 0, ease: 'ease-out' })
-    expect(compile('label-float unexpected:1').diagnostics).toEqual(['"label-float": unknown parameter "unexpected" (known: none)'])
+    expect(compile('native-state').steps[0]).toMatchObject({ durationMs: 0, endMs: 0, ease: 'ease-out' })
+    expect(compile('native-state unexpected:1').diagnostics).toEqual(['"native-state": unknown parameter "unexpected" (known: none)'])
   })
 
   it('is plain data a worklet can receive', () => {
