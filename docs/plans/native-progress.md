@@ -53,6 +53,7 @@ at its top and the owner amendments at its bottom win over the plan body.
 | B10 | Keyed `Kui.Carousel`, slide and fade, accessible navigation, swipe and autoplay | (pending) | GitHub CI pending |
 | Review 1 | Review 1 fixes | (pending) | GitHub CI pending |
 | B20 | Scroll and view timelines, progress indicators and Scroll example | (pending) | GitHub CI pending |
+| B29 | Controlled navigation and discrete presence, scroll-linked headers and Navigation example | (pending) | GitHub CI pending |
 
 ## Next
 
@@ -83,6 +84,9 @@ at its top and the owner amendments at its bottom win over the plan body.
   4.8.0, which needs Worklets 0.14 (ERESOLVE). Confirm the RNGH pin against a real build.
 
 ## Device verification pending
+
+- B29: On iOS and Android, verify focus handoff at panel edges, keyboard layout with an open
+  panel, and platform clipping during drawer, dropdown and sticky header travel.
 
 - B20: On iOS and Android, verify native insets, horizontal RTL offsets, scroll and layout event
   order, overscroll, nested scroll sources and UI-thread response in the Scroll example.

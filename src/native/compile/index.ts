@@ -62,7 +62,7 @@ export function prepareDeclaration(parsed: ParsedValue) {
       'shorten' as ReducedMotionPolicy,
     )
     const reducedMotion = resolvedPolicy(policy, parsed.rm, diagnostics)
-    const timed = scroll ? [] : live.filter((step) => step.renderer !== 'scroll-progress')
+    const timed = scroll ? [] : live.filter((step) => step.renderer !== 'scroll-progress' && step.renderer !== 'navigation-scroll')
     const spanMs = timed.some((step) => step.endMs === null) ? null : Math.max(0, ...timed.map((step) => step.endMs!))
     return { steps, spanMs, reducedMotion, diagnostics, ...(scroll && { scroll }) }
   }

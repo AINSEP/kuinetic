@@ -51,6 +51,7 @@ export interface StyleTrack {
   carousel?: CarouselTrack
   scrollRing?: number
   scrollProgress?: ProgressTrack
+  navigationOpen?: true
   tween?: {
     groups: { ease: string; intervals: number }[]
     toggle: boolean
@@ -61,7 +62,7 @@ export interface StyleTrack {
 /** Where a step's motion lands. Keyed parts join `host` in a later commit. */
 export type CompiledTarget = { kind: 'host' }
 
-export type RendererName = 'style' | 'pan' | 'swipe' | 'hold' | 'carousel' | 'scroll-ring' | 'scroll-progress'
+export type RendererName = 'style' | 'pan' | 'swipe' | 'hold' | 'carousel' | 'scroll-ring' | 'scroll-progress' | 'navigation-scroll'
 
 export type StepSupport = 'supported' | 'unsupported' | 'dropped'
 

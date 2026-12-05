@@ -1,4 +1,4 @@
-import { forwardRef, useContext, useEffect, useMemo, useRef, useState } from 'react'
+import { forwardRef, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { ComponentProps, ComponentRef, ForwardedRef, ForwardRefExoticComponent, ReactElement, ReactNode, RefAttributes, RefObject } from 'react'
 import { Pressable, unstable_TextAncestorContext, View } from 'react-native'
 import type { FlatList, ScrollView, Text, ViewProps } from 'react-native'
@@ -24,6 +24,7 @@ import { HostGestures } from './gesture/index.js'
 import { panRange, REST_PAN } from './gesture/pan.js'
 import type { PanState } from './gesture/pan.js'
 import type { KuiInputs } from './gesture/release.js'
+import { navigationAccessibility, useScrollNavigation } from './navigation.js'
 import { usePathTravel } from './path/travel.js'
 import { usePlayhead, usePlayheadBinding } from './playhead/index.js'
 import type { HostKind, KuiParts } from './renderers.js'
@@ -53,8 +54,12 @@ export interface KuiDeclarationProps {
   motion?: KuiController
   /** Named React content for effects that render into parts. */
   parts?: KuiParts
-  /** Runtime callbacks for gestures and scroll progress. Options belong in the declaration. */
-  inputs?: KuiInputs & { onScrollProgress?: (value: ScrollProgress) => void }
+  /** Runtime callbacks for gesture, scroll and controlled opening effects. */
+  inputs?: KuiInputs & {
+    onScrollProgress?: (value: ScrollProgress) => void
+    /** Called after a controlled navigation entrance finishes and the host is ready for app focus. */
+    onOpened?: () => void
+  }
   /**
    * Runtime state, not description. While `false` the host stays mounted and plays its exit (the
    * entrance in reverse), then renders nothing and calls `onExited`. Turning it back `true`, even
@@ -150,33 +155,60 @@ function useBoundDeclaration(declaration: KuiDeclaration | undefined, kind: Host
 }
 
 /** Retention for `present`: stays mounted while the exit plays, then `gone`; re-entry resumes forward. */
-function usePresence(present: boolean, onExited: (() => void) | undefined, playhead: KuiController, director: Director): boolean {
-  const [gone, setGone] = useState(!present)
+function usePresence(
+  present: boolean, { onExited, onOpened, navigation }: { onExited?: () => void; onOpened?: () => void; navigation: boolean },
+  playhead: KuiController, director: Director,
+): boolean {
+  const [presence, setPresence] = useState<'retained' | 'opened' | 'closed' | 'exited'>(present ? 'retained' : 'closed')
+  const gone = presence === 'closed' || presence === 'exited'
   const exiting = useRef(false)
+  const entering = useRef(present)
   const last = useRef(present)
-  const exited = useRef(onExited)
-  exited.current = onExited
+  const callbacks = useRef({ onExited, onOpened })
+  callbacks.current = { onExited, onOpened }
   const leave = () => {
     exiting.current = false
-    setGone(true)
-    exited.current?.()
+    setPresence('exited')
   }
-  useEffect(() => playhead.onComplete(() => {
+  useLayoutEffect(() => playhead.onComplete(() => {
     if (exiting.current) leave()
+    else if (entering.current && callbacks.current.onOpened) {
+      entering.current = false
+      setPresence('opened')
+    }
   }), [playhead])
+  useLayoutEffect(() => {
+    if (presence === 'opened' && present) callbacks.current.onOpened?.()
+    if (presence === 'exited' && !present) callbacks.current.onExited?.()
+  }, [presence, present])
   useEffect(() => {
     if (present === last.current) return
     last.current = present
     if (present) {
       exiting.current = false
-      setGone(false)
-      director.forward()
+      entering.current = true
+      setPresence('retained')
+      if (navigation && gone) director.restart()
+      else director.forward()
     } else {
+      entering.current = false
       exiting.current = true
       if (!director.backward()) leave() // nothing has played, so there is nothing to reverse
     }
   }, [present])
   return gone
+}
+
+function useHostNavigation(
+  bound: ReturnType<typeof useBoundDeclaration>, kind: HostKind,
+  { present, onExited, inputs }: Pick<KuiDeclarationProps, 'onExited' | 'inputs'> & { present: boolean },
+  { playhead, director }: { playhead: KuiController; director: Director },
+) {
+  const open = bound?.steps.some((step) => step.style.navigationOpen) ?? false
+  const gone = usePresence(present, { onExited, onOpened: open ? inputs?.onOpened : undefined, navigation: open }, playhead, director)
+  const navigation = useScrollNavigation(bound, kind === 'text')
+  useWarnings(navigation.warning)
+  return { gone, paint: navigation.paint, access: navigationAccessibility(navigation.hidden || (open && !present)) }
 }
 
 const SCROLL_LAYOUT = { flexGrow: 1, flexShrink: 1 }
@@ -299,7 +331,7 @@ function host<Ref, Props extends KuiDeclarationProps>(
     usePlayheadBinding(motion, bound)
     const playhead = motion ?? own
     const director = useDirector(declaration, spec, playhead, toggle)
-    const gone = usePresence(present, onExited, playhead, director)
+    const { gone, paint: navigation, access } = useHostNavigation(bound, kind, { present, onExited, inputs }, { playhead, director })
     const active = present && !gone
     const { travel, pan, gestures } = useEffectLayers(bound, onLayout)
     useWarnings(travel.warnings)
@@ -310,8 +342,8 @@ function host<Ref, Props extends KuiDeclarationProps>(
     })
     useCadence({ active, period, onscreen, finite, playhead, director })
     const paint = scrollPaint(bound, scroll, playhead, children)
-    const style = useHostStyle(bound, layout.style, { ...playhead, samples: paint.samples }, { paths: travel.paths, pan })
-    const props = { ...rest, ...layout.props, children: paint.children, style } as Omit<Props, keyof KuiDeclarationProps>
+    const style = useHostStyle(bound, layout.style, { ...playhead, samples: paint.samples }, { paths: travel.paths, pan, navigation })
+    const props = { ...rest, ...layout.props, ...access, children: paint.children, style } as Omit<Props, keyof KuiDeclarationProps>
     const node = render(props, layout.ref, director.edge, { inputs, active })
     const content = useHostContent(gestureHost, node, layout, {
       ...gestures, active: active && !disabled, inputs, testID: (rest as ViewProps).testID,

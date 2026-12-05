@@ -11,6 +11,7 @@ import { DRAGGABLE_DESCRIPTOR, PRESSABLE_DESCRIPTOR, SWIPEABLE_DESCRIPTOR } from
 import type { Axis } from '../shared/gesture/math.js'
 import type { Timeline } from '../shared/types.js'
 import { MOTION_PATH_DESCRIPTOR } from '../shared/path/motion-path.js'
+import { prepareNavigationRenderer } from './navigation.js'
 import { preparePan } from './gesture/pan.js'
 import { prepareTravel } from './path/travel.js'
 import { prepareScrollRenderer } from './scroll/renderer.js'
@@ -38,6 +39,7 @@ const RENDERERS: Readonly<Record<RendererName, Requirements>> = {
   carousel: { hosts: ['carousel'], parts: [] },
   'scroll-ring': { hosts: ['view'], parts: [] },
   'scroll-progress': { hosts: ['view', 'text', 'pressable', 'scroll', 'carousel'], parts: [] },
+  'navigation-scroll': { hosts: ['view', 'text', 'pressable'], parts: [] },
 }
 
 const EMPTY_STYLE: StyleTrack = { channels: [] }
@@ -46,6 +48,7 @@ const INPUT_RENDERERS = new Set<RendererName>(['swipe', 'hold', 'scroll-progress
 function hasTimelineDriver(renderer: RendererName, timeline: Timeline): boolean {
   const scroll = timeline === 'scroll' || timeline === 'view'
   if (renderer === 'scroll-ring') return scroll
+  if (renderer === 'navigation-scroll') return timeline === 'time'
   return !scroll || renderer === 'style' || renderer === 'scroll-progress'
 }
 
@@ -117,6 +120,8 @@ export function prepareRenderer(effect: ResolvedEffect) {
   if (browserOnly.length > 0) return refuse(browserOnly)
   const scroll = prepareScrollRenderer(effect)
   if (scroll) return scroll
+  const navigation = prepareNavigationRenderer(effect)
+  if (navigation) return navigation
   if (effect.primitive.id === MOTION_PATH_DESCRIPTOR.id) return preparePathRenderer(effect)
   if (['carousel', 'carousel-slide', 'carousel-fade'].includes(effect.spec.name)) {
     const { carousel, warnings } = prepareCarousel(effect.params)
@@ -145,6 +150,7 @@ export function bindRenderer(step: CompiledStep, host: Attachment, timeline: Tim
 }
 
 function bindStyle(style: StyleTrack, host: Attachment, timeline: Timeline, problems: string[]): StyleTrack {
+  if (style.navigationOpen && timeline !== 'time') problems.push(`timeline:${timeline} has no native driver for controlled presence`)
   if (style.path && timeline !== 'time' && timeline !== 'scroll' && timeline !== 'view') problems.push(`timeline:${timeline} has no native driver`)
   if (!style.tween) return style
   if (host.kind !== 'text' && style.channels.some(({ channel }) => channel === 'color')) problems.push('parameter "color" requires Kui.Text')

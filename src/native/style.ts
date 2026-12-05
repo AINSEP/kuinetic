@@ -10,6 +10,8 @@ import type { StyleChannel, StyleChannelTrack, StyleTrack } from './compile/type
 import { useDevice } from './device.js'
 import { panTransform } from './gesture/pan.js'
 import type { PanOptions, PanState } from './gesture/pan.js'
+import { navigationBase, paintNavigation } from './navigation.js'
+import type { NavigationPaint } from './navigation.js'
 import { pathTransform } from './path/travel.js'
 import type { PaintedPath } from './path/travel.js'
 import type { StepSample } from './playhead/sample.js'
@@ -225,29 +227,31 @@ interface DragStyle {
 interface EffectLayers {
   paths: StyleInput['paths']
   pan: DragStyle | undefined
+  navigation?: NavigationPaint
 }
 
 /** The animated style for a host: `style` is the author's, `samples` and `state` the playhead's shared values. */
 export function useKuiStyle(
   compiled: CompiledDeclaration | undefined, style: StyleProp<object>,
   playhead: { samples: { value: StepSample[] }; state: { value: string }; progress: { value: number | undefined } },
-  { paths, pan }: EffectLayers,
+  { paths, pan, navigation }: EffectLayers,
 ) {
   const steps = useMemo(() => styleSet(compiled), [compiled])
   const base = baseOf(style)
-  const key = JSON.stringify(base)
+  const key = JSON.stringify(navigation ? { ...base, ...navigationBase(style) } : base)
   const dir = inlineDirection()
   const { reducedMotion } = useDevice()
   const policy = reducedMotion && steps.length > 0 ? compiled!.reducedMotion : undefined
   const reduced = policy === 'crossfade' || policy === 'disable' ? policy : undefined
-  const input = useMemo(() => ({ reduced, steps, base: JSON.parse(key) as StyleBase, dir, paths }), [reduced, steps, key, dir, paths])
+  const input = useMemo(() => ({ reduced, steps, base: JSON.parse(key) as StyleBase & ReturnType<typeof navigationBase>, dir, paths }), [reduced, steps, key, dir, paths])
   const { samples, state, progress } = playhead // explicit deps below switch off Reanimated's closure deps, so the shared values are listed
   return useAnimatedStyle(() => {
-    const painted = styleAt(input, samples.value, state.value === 'finished', progress.value)
+    const style = styleAt(input, samples.value, state.value === 'finished', progress.value)
+    const painted = navigation ? paintNavigation(navigation, style, input.base) : style
     if (!pan) return painted
     const offset = panTransform(pan.state.value, pan.options, pan.range)
     return { ...painted, transform: [...offset, ...((painted.transform as object[] | undefined) ?? [])] }
-  }, [input, samples, state, progress, pan])
+  }, [input, samples, state, progress, pan, navigation])
 }
 
 /** A host's `style` prop: an object, an array, or (on a `Pressable`) a function of its state. */
