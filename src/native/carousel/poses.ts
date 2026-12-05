@@ -3,9 +3,10 @@ import { nextStep, prevStep } from '../../shared/carousel/indexing.js'
 import { fadeOpacity, slideOffsetPercent } from '../../shared/carousel/transition.js'
 import { autoplayPlan } from '../../shared/showcase/slides.js'
 import { toMilliseconds } from '../../shared/js-params.js'
+import { prepareDepth } from './stack-orbit.js'
+import type { DepthTrack } from './stack-orbit.js'
 
-export interface CarouselTrack {
-  transition: 'slide' | 'fade' | 'loop'
+export type CarouselTrack = ({ transition: 'slide' | 'fade' | 'loop' } | DepthTrack) & {
   controls: string
   intervalMs: number
   swipe: boolean
@@ -21,15 +22,27 @@ export function destinationIndex(destination: Destination, from: number, count: 
   return (next ? nextStep : prevStep)(from, count)
 }
 
-export function prepareCarousel(params: Record<string, string>, loop: boolean): { carousel?: CarouselTrack; warnings: string[] } {
+export function prepareCarousel(params: Record<string, string>, name: string): { carousel?: CarouselTrack; warnings: string[] } {
   const { controls, autoplay, swipe, grab, shape } = params
+  const loop = name === 'carousel-loop'
+  const depth = name === 'carousel-stack' || name === 'carousel-orbit'
+  const auto = autoplayPlan(toMilliseconds(autoplay!, 0), controls!)
+  const options = { controls: controls!, intervalMs: auto.intervalMs, swipe: (loop || depth ? grab : swipe) === 'true' }
+  if (depth) {
+    const { track, warnings } = prepareDepth(params, name)
+    if (!track) return { warnings }
+    return { carousel: { ...track, ...options }, warnings: [...auto.warnings] }
+  }
   const transition = loop ? 'loop' : params.transition
   if (loop && shape !== 'row') return { warnings: ['carousel-loop: only shape:row is supported here'] }
-  if (transition !== 'loop' && transition !== 'slide' && transition !== 'fade') {
+  if (!isLinearTransition(transition)) {
     return { warnings: ['carousel: only slide and fade transitions are supported here'] }
   }
-  const { intervalMs, warnings } = autoplayPlan(toMilliseconds(autoplay!, 0), controls!)
-  return { carousel: { transition, controls: controls!, intervalMs, swipe: (loop ? grab : swipe) === 'true' }, warnings: [...warnings] }
+  return { carousel: { transition, ...options }, warnings: [...auto.warnings] }
+}
+
+function isLinearTransition(transition: string | undefined): transition is 'loop' | 'slide' | 'fade' {
+  return transition === 'loop' || transition === 'slide' || transition === 'fade'
 }
 
 export function carouselPose(transition: CarouselTrack['transition'], distance: number) {

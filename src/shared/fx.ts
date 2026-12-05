@@ -119,7 +119,7 @@ export function fxToSource(fx: Fx): string {
  * @complexity O(n) time and space in the size of the value.
  * @overallScore 100
  */
-export function normalizeFx(fx: Fx): ParsedValue {
+export function normalizeFx<Step extends { readonly effect: string }>(fx: string | Step | readonly Step[]): ParsedValue {
   if (typeof fx === 'string') return parse(fx)
   return parseSegments(asSteps(fx as FxStep<string>).map((step) => segmentParts(...stepOptions(step), true)))
 }

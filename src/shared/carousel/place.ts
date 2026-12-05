@@ -51,6 +51,7 @@ export function snapTo(projected: number): number {
  * @complexity O(1) time and space.
  */
 export function wrapPlace(place: number, total: number): number {
+  'worklet'
   return total > 0 ? ((place % total) + total) % total : 0
 }
 
@@ -71,6 +72,7 @@ export function nearestPlace(place: number, current: number, total: number): num
  * @complexity O(1) time and space.
  */
 export function snapPosition(position: number, total: number): { step: number; drift: number } {
+  'worklet'
   if (total <= 0) return { step: 0, drift: 0 }
   const nearest = Math.round(position)
   return { step: ((nearest % total) + total) % total, drift: position - nearest }

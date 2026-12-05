@@ -7,6 +7,7 @@ import { readTimeline } from '../scroll/timeline.js'
 import { resolveEffects } from './resolve.js'
 import { compose, sequence } from './schedule.js'
 import type { Scheduled } from './schedule.js'
+import { usesPlayhead } from './types.js'
 import type { CompiledDeclaration, CompiledStep } from './types.js'
 import { splitRuns } from '../text/split.js'
 
@@ -64,6 +65,11 @@ function splitDuration(step: CompiledStep, host: Attachment): number | null {
   return splitRevealFinishMs({ ...split, delayMs: 0, staggerMs: Math.max(0, split.staggerMs) }, count)
 }
 
+function textDuration(step: CompiledStep, host: Attachment): number | null {
+  if (step.endMs === null) return null
+  return step.style.textPlayback?.program?.duration ?? splitDuration(step, host)
+}
+
 /** Schedule authored steps and include measured durations when a host provides them. */
 export function prepareDeclaration(parsed: ParsedValue) {
   const sequenceWarnings: string[] = []
@@ -86,7 +92,7 @@ export function prepareDeclaration(parsed: ParsedValue) {
       'shorten' as ReducedMotionPolicy,
     )
     const reducedMotion = resolvedPolicy(policy, parsed.rm, diagnostics)
-    const timed = scroll ? [] : live.filter((step) => step.renderer !== 'scroll-progress')
+    const timed = scroll ? [] : live.filter((step) => usesPlayhead(step.renderer))
     const spanMs = timed.some((step) => step.endMs === null) ? null : Math.max(0, ...timed.map((step) => step.endMs!))
     return { steps, spanMs, reducedMotion, diagnostics, ...(scroll && live.length > 0 && { scroll }) }
   }
@@ -94,7 +100,7 @@ export function prepareDeclaration(parsed: ParsedValue) {
     const attachmentWarnings: string[] = []
     const available = host ? bindGestureAxes(prepared.map((step) => bindRenderer(step, host, timeline, attachmentWarnings)), attachmentWarnings)
       : prepared
-    const durations = host ? available.map((step) => splitDuration(step, host)) : []
+    const durations = host ? available.map((step) => textDuration(step, host)) : []
     const diagnostics: string[] = []
     const timed = withDurations(durations, diagnostics)
     const paintable = timed.flatMap((step, i) => available[i]!.renderer === null ? [] : [{ ...step, channels: available[i]!.channels }])

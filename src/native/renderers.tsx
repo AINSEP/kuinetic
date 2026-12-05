@@ -11,13 +11,22 @@ import { DRAGGABLE_DESCRIPTOR, PRESSABLE_DESCRIPTOR, SWIPEABLE_DESCRIPTOR } from
 import type { Axis } from '../shared/gesture/math.js'
 import type { Timeline } from '../shared/types.js'
 import { FLIP_CONTAINER_DESCRIPTOR, flipVariantPlan } from '../shared/layout/flip.js'
+import { FLIP_INDICATOR_DESCRIPTOR } from '../shared/layout/indicator.js'
+import { AUTO_HEIGHT_DESCRIPTOR, sizeAxisFor } from '../shared/layout/size.js'
 import { MOTION_PATH_DESCRIPTOR } from '../shared/path/motion-path.js'
-import { formParts, prepareField } from './forms/index.js'
+import { AUDIO_SOURCE_DESCRIPTOR } from '../shared/simulation/audio.js'
+import { formParts, isSubmit, prepareField } from './forms/index.js'
+import { prepareNavigationRenderer } from './navigation.js'
 import { preparePan } from './gesture/pan.js'
 import { prepareTravel } from './path/travel.js'
 import { prepareSpatial } from './spatial/flip.js'
+import { bindTextPlayback, prepareTextPlayback } from './text/playback.js'
+import { numbersProblem, prepareNumbers } from './text/numbers.js'
 import { prepareSplit, splitProblem } from './text/split.js'
 import { prepareScrollRenderer } from './scroll/renderer.js'
+import { bindSvg, svgPresets } from './svg/draw.js'
+import type { SvgInputs } from './svg/draw.js'
+import { preparePaint } from './text/paint.js'
 
 export type HostKind = 'view' | 'text' | 'pressable' | 'scroll' | 'carousel'
 export type KuiParts = Readonly<Record<string, ReactNode>>
@@ -25,10 +34,12 @@ export type KuiParts = Readonly<Record<string, ReactNode>>
 export interface Attachment {
   kind: HostKind
   parts: KuiParts | undefined
+  svg?: SvgInputs
   styleFunction: boolean
   style?: StyleProp<object>
   text?: string
   textLines?: number
+  inline?: boolean
 }
 
 interface Requirements {
@@ -44,24 +55,42 @@ const RENDERERS: Readonly<Record<RendererName, Requirements>> = {
   carousel: { hosts: ['carousel'], parts: [] },
   'flip-card': { hosts: ['view'], parts: ['front', 'back'] },
   split: { hosts: ['text'], parts: [] },
+  'scroll-pin': { hosts: ['view'], parts: [] },
   'scroll-ring': { hosts: ['view'], parts: [] },
   'scroll-progress': { hosts: ['view', 'text', 'pressable', 'scroll', 'carousel'], parts: [] },
   flip: { hosts: ['view'], parts: [] },
   form: { hosts: ['view', 'pressable'], parts: [] },
+  svg: { hosts: ['view', 'pressable'], parts: [] },
+  audio: { hosts: ['view', 'text', 'pressable', 'scroll', 'carousel'], parts: [] },
+  'text-playback': { hosts: ['text'], parts: [] },
+  'text-paint': { hosts: ['text'], parts: [] },
+  numbers: { hosts: ['text'], parts: [] },
+  accordion: { hosts: ['view'], parts: ['content'] },
+  expand: { hosts: ['view'], parts: ['anchor', 'destination'] },
+  indicator: { hosts: ['view'], parts: ['indicator'] },
+  'navigation-scroll': { hosts: ['view', 'text', 'pressable'], parts: [] },
 }
 
 const EMPTY_STYLE: StyleTrack = { channels: [] }
-const INPUT_RENDERERS = new Set<RendererName>(['swipe', 'hold', 'scroll-progress'])
+const INPUT_RENDERERS = new Set<RendererName>(['swipe', 'hold', 'scroll-progress', 'audio'])
 
-const TIME_RENDERERS = new Set<RendererName>(['flip', 'form', 'split'])
-const SCROLL_RENDERERS = new Set<RendererName>(['style', 'scroll-progress', 'scroll-ring'])
+const TIME_RENDERERS = new Set<RendererName>(['flip', 'form', 'split', 'svg', 'audio', 'text-playback', 'text-paint', 'numbers', 'accordion', 'expand', 'indicator'])
+const SCROLL_RENDERERS = new Set<RendererName>(['style', 'scroll-progress', 'scroll-ring', 'scroll-pin'])
 const SCROLL_TIMELINES = new Set<Timeline>(['scroll', 'view'])
 
-function timelineProblem(renderer: RendererName, style: StyleTrack, timeline: Timeline): string | undefined {
-  const scroll = SCROLL_TIMELINES.has(timeline)
+function controlledTimelineProblem(renderer: RendererName, style: StyleTrack, timeline: Timeline): string | undefined {
   const timed = timeline === 'time'
+  if (!timed && style.navigationOpen) return `timeline:${timeline} has no native driver for controlled presence`
+  if (!timed && renderer === 'navigation-scroll') return `timeline:${timeline} has no native driver for this renderer`
   const spatial = style.turn ?? style.flipCard
   if (spatial && !timed) return `timeline:${timeline} has no native spatial driver`
+}
+
+function timelineProblem(renderer: RendererName, style: StyleTrack, timeline: Timeline): string | undefined {
+  const controlled = controlledTimelineProblem(renderer, style, timeline)
+  if (controlled) return controlled
+  const scroll = SCROLL_TIMELINES.has(timeline)
+  const timed = timeline === 'time'
   const timeOnly = TIME_RENDERERS.has(renderer) || (style.path && !scroll)
   if (timeOnly && !timed) return `timeline:${timeline} has no native driver`
   const driven = scroll ? SCROLL_RENDERERS.has(renderer) : renderer !== 'scroll-ring'
@@ -123,6 +152,30 @@ function prepareFlipRenderer(effect: ResolvedEffect) {
     channels: [...effect.primitive.channels, ...(variant.channels ?? [])], problems: [] }
 }
 
+function prepareExpansion(effect: ResolvedEffect) {
+  const { attribute, nested, leave } = effect.params
+  if (attribute || nested === 'true' || leave === 'fade') {
+    return refuse(['"expand-to-modal": native expansion uses controlled open and sibling anchor and destination parts'])
+  }
+  return { renderer: 'expand' as const, style: EMPTY_STYLE, channels: [...effect.primitive.channels], problems: [] }
+}
+
+function prepareLayoutRenderer(effect: ResolvedEffect) {
+  const { spec, primitive, params } = effect
+  const layout = (renderer: RendererName, channels = [...primitive.channels]) =>
+    ({ renderer, style: EMPTY_STYLE, channels, problems: [] })
+  switch (primitive.id) {
+    case FLIP_CONTAINER_DESCRIPTOR.id:
+      return spec.name === 'expand-to-modal' ? prepareExpansion(effect) : prepareFlipRenderer(effect)
+    case AUTO_HEIGHT_DESCRIPTOR.id:
+      if (spec.params.attribute) return refuse([`"${spec.name}": use inputs.open instead of attribute:`])
+      return layout('accordion', [...primitive.channels, sizeAxisFor(params.axis === 'width')])
+    case FLIP_INDICATOR_DESCRIPTOR.id:
+      if (params.follow || spec.params.attribute) return refuse([`"${spec.name}": use inputs.activeKey instead of follow: or attribute:`])
+      return layout('indicator')
+  }
+}
+
 function prepareStyleRenderer(effect: ResolvedEffect) {
   if (!effect.keyframed && effect.primitive.id !== 'rotate-static') {
     return refuse([`"${effect.spec.name}": unsupported on native (no renderer)`])
@@ -141,39 +194,69 @@ function prepareStyleRenderer(effect: ResolvedEffect) {
 
 function prepareContentRenderer(effect: ResolvedEffect) {
   if (effect.primitive.id === 'split-text' || effect.primitive.id === 'split-text-motion') return prepareSplit(effect)
-  const loop = effect.spec.name === 'carousel-loop'
-  if (loop || ['carousel', 'carousel-slide', 'carousel-fade'].includes(effect.spec.name)) {
-    const { carousel, warnings } = prepareCarousel(effect.params, loop)
-    if (!carousel) return refuse(warnings)
-    return { renderer: 'carousel' as const, style: { channels: [], carousel },
-      channels: [...effect.primitive.channels], problems: warnings }
+  const numbers = prepareNumbers(effect)
+  if (numbers) return numbers
+  const paint = preparePaint(effect)
+  if (paint) return paint
+  const textPlayback = prepareTextPlayback(effect)
+  if (textPlayback) return textPlayback
+  if (['carousel-slide', 'carousel-fade', 'carousel-loop', 'carousel-stack', 'carousel-orbit'].includes(effect.spec.name)) {
+    return prepareDeck(effect.params, effect.spec.name, [...effect.primitive.channels])
   }
-  if (effect.primitive.id === FLIP_CONTAINER_DESCRIPTOR.id && effect.spec.name !== 'expand-to-modal') return prepareFlipRenderer(effect)
+}
+
+function prepareSourceRenderer(effect: ResolvedEffect) {
+  if (effect.primitive.id === AUDIO_SOURCE_DESCRIPTOR.id) {
+    return { renderer: 'audio' as const, style: EMPTY_STYLE, channels: [...AUDIO_SOURCE_DESCRIPTOR.channels], problems: [] }
+  }
+  const scroll = prepareScrollRenderer(effect)
+  if (scroll) return scroll
+  const navigation = prepareNavigationRenderer(effect)
+  if (navigation) return navigation
+  if (effect.primitive.id === MOTION_PATH_DESCRIPTOR.id) return preparePathRenderer(effect)
 }
 
 /** Route shared presets and tracks to a native renderer. */
 export function prepareRenderer(effect: ResolvedEffect) {
   const browserOnly = browserOnlyValues(effect)
   if (browserOnly.length > 0) return refuse(browserOnly)
-  const scroll = prepareScrollRenderer(effect)
-  if (scroll) return scroll
-  if (effect.primitive.id === MOTION_PATH_DESCRIPTOR.id) return preparePathRenderer(effect)
-  const renderer = prepareContentRenderer(effect) ?? prepareGestureRenderer(effect)
+  const renderer = prepareSourceRenderer(effect) ?? prepareContentRenderer(effect) ?? prepareLayoutRenderer(effect) ?? prepareGestureRenderer(effect)
   if (renderer) return renderer
+  if (svgPresets.has(effect.spec.name)) {
+    return { renderer: 'svg' as const, style: EMPTY_STYLE,
+      channels: effect.primitive.channels.map((channel) => `svg:${channel}`), problems: [] }
+  }
   if (effect.tween) return prepareTweenRenderer(effect)
   return prepareSpatial(effect) ?? prepareField(effect) ?? prepareStyleRenderer(effect)
 }
 
+function prepareDeck(params: Record<string, string>, name: string, channels: string[]) {
+  const { carousel, warnings } = prepareCarousel(params, name)
+  if (!carousel) return refuse(warnings)
+  return { renderer: 'carousel' as const, style: { channels: [], carousel }, channels, problems: warnings }
+}
+
+function bindDeckAlias(step: CompiledStep, kind: HostKind, diagnostics: string[]): CompiledStep {
+  if (step.renderer !== 'form' || step.effect !== 'carousel' || kind !== 'carousel') return step
+  const deck = prepareDeck(step.params, step.effect, step.channels)
+  diagnostics.push(...deck.problems)
+  if (deck.renderer === null) return withoutRenderer(step, 'unsupported')
+  return { ...step, renderer: deck.renderer, style: deck.style, channels: deck.channels }
+}
+
 /** Bind the renderer to the host before it can claim channels. */
-export function bindRenderer(step: CompiledStep, host: Attachment, timeline: Timeline, diagnostics: string[]): CompiledStep {
+export function bindRenderer(prepared: CompiledStep, host: Attachment, timeline: Timeline, diagnostics: string[]): CompiledStep {
+  const step = bindDeckAlias(prepared, host.kind, diagnostics)
   diagnostics.push(...step.bindingProblems)
   if (step.renderer === null) return step
   const inputOnly = INPUT_RENDERERS.has(step.renderer)
-  const problem = attachmentProblem(requirementsOf(step.renderer, step.effect), inputOnly ? { ...host, styleFunction: false } : host)
+  const requirements = isSubmit(step) ? { hosts: ['pressable'] as const, parts: [] } : requirementsOf(step.renderer, step.effect)
+  const problem = attachmentProblem(requirements, inputOnly ? { ...host, styleFunction: false } : host)
   const problems = problem ? [problem] : []
   const driver = timelineProblem(step.renderer, step.style, timeline)
   if (driver) problems.push(driver)
-  const style = problem ? step.style : bindStyle(step.style, host, problems)
+  if (problems.length === 0 && step.renderer === 'svg') return bindSvgRenderer(step, host, diagnostics)
+  const style = problem ? step.style : bindStyle(step, host, problems)
   if (problems.length === 0) return { ...step, style, target: { kind: 'host' } }
   diagnostics.push(...problems.map((message) => `"${step.effect}": ${message}`))
   return withoutRenderer(step, 'unsupported')
@@ -184,14 +267,31 @@ function requirementsOf(renderer: RendererName, effect: string): Requirements {
   return renderer === 'form' ? { ...requirements, parts: formParts(effect) } : requirements
 }
 
-function bindStyle(style: StyleTrack, host: Attachment, problems: string[]): StyleTrack {
+function bindSvgRenderer(step: CompiledStep, host: Attachment, diagnostics: string[]): CompiledStep {
+  const problems: string[] = []
+  const svg = bindSvg(step, host.svg, host.parts, problems)
+  diagnostics.push(...problems.map((message) => `"${step.effect}": ${message}`))
+  return svg ? { ...step, style: { ...step.style, svg }, target: { kind: 'host' } } : withoutRenderer(step, 'unsupported')
+}
+
+function bindStyle(step: CompiledStep, host: Attachment, problems: string[]): StyleTrack {
+  const { style } = step
+  if (style.textPlayback) return { ...style, textPlayback: bindTextPlayback(step, host.text, problems) }
+  if (style.paint) problems.push(...paintProblems(host))
   if (style.split) {
     const problem = splitProblem(style.split, host.text)
     if (problem) problems.push(problem)
   }
+  const numberProblem = numbersProblem(style.numbers, host.text)
+  if (numberProblem) problems.push(numberProblem)
   if (!style.tween) return style
   if (host.kind !== 'text' && style.channels.some(({ channel }) => channel === 'color')) problems.push('parameter "color" requires Kui.Text')
   return bindTweenStyle(style, host.style, problems)
+}
+
+function paintProblems({ inline, text }: Attachment) {
+  if (inline) return ['text paint requires a standalone Kui.Text']
+  return text === undefined ? ['text paint requires string children'] : []
 }
 
 export function withoutRenderer(step: CompiledStep, support: 'unsupported' | 'dropped'): CompiledStep {

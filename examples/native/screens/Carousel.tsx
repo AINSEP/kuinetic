@@ -19,6 +19,8 @@ const presets = {
   Fade: 'carousel-fade 400ms autoplay:4s',
   'Mixed width': 'carousel-loop 400ms controls:auto',
   'Short deck': 'carousel-loop 400ms controls:auto',
+  Stack: 'carousel-stack 550ms controls:auto shift:28px rise:22px',
+  'Flat orbit': 'carousel-orbit 550ms controls:auto',
 } as const
 
 export default function Carousel() {
@@ -26,7 +28,8 @@ export default function Carousel() {
   const [paused, setPaused] = useState(false)
   const [ordered, setOrdered] = useState(true)
   const loop = preset === 'Mixed width' || preset === 'Short deck'
-  const deck = preset === 'Mixed width' ? cards : cards.slice(0, 3)
+  const depth = preset === 'Stack' || preset === 'Flat orbit'
+  const deck = preset === 'Mixed width' || preset === 'Stack' ? cards : cards.slice(0, 3)
   const data = ordered ? deck : [...deck.slice(1), deck[0]!]
   return (
     <View style={styles.screen}>
@@ -35,7 +38,7 @@ export default function Carousel() {
           <Button key={name} title={name} onPress={() => setPreset(name)} />
         ))}
         <Button title="Reorder slides" onPress={() => setOrdered(!ordered)} />
-        {!loop && <Button title={paused ? 'Resume autoplay' : 'Hold autoplay'} onPress={() => setPaused(!paused)} />}
+        {!loop && !depth && <Button title={paused ? 'Resume autoplay' : 'Hold autoplay'} onPress={() => setPaused(!paused)} />}
       </View>
       <Kui.Carousel
         accessibilityLabel="Landscapes"
@@ -44,8 +47,8 @@ export default function Carousel() {
         paused={paused}
         keyExtractor={(item) => item.id}
         renderItem={({ item }) => (
-          <View style={[styles.card, { backgroundColor: item.color }, loop && { width: item.width }]}>
-            <Text style={[styles.label, loop && styles.loopLabel]}>{item.label}</Text>
+          <View style={[styles.card, { backgroundColor: item.color }, loop && { width: item.width }, depth && styles.depthCard]}>
+            <Text style={[styles.label, (loop || depth) && styles.compactLabel]}>{item.label}</Text>
           </View>
         )}
       />
@@ -58,5 +61,6 @@ const styles = StyleSheet.create({
   actions: { flexDirection: 'row', flexWrap: 'wrap' },
   card: { minHeight: 180, alignItems: 'center', justifyContent: 'center', borderRadius: 12 },
   label: { fontSize: 26, fontWeight: '600', color: '#fff' },
-  loopLabel: { fontSize: 18 },
+  depthCard: { width: 112, minHeight: 84 },
+  compactLabel: { fontSize: 18 },
 })

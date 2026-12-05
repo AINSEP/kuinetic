@@ -57,14 +57,29 @@ const INTERNAL = Symbol('nativePlayhead')
 type NativeController = KuiController & {
   [INTERNAL]: {
     restore(): void; state(): PlayheadState; attach(binding: PlaybackBinding): () => void
-    forward(): boolean; direction: SharedValue<number>
+    forward(): boolean; direction: SharedValue<number>; intent: ReturnType<typeof transportIntent>; runId: SharedValue<number>
   }
+}
+
+function transportIntent(host: Host) {
+  return {
+    getSnapshot: () => !host.paused && (host.live || host.done) ? host.runs : 0,
+    subscribe(listener: () => void) {
+      host.intentListeners.add(listener)
+      return () => { host.intentListeners.delete(listener) }
+    },
+  }
+}
+
+export function playbackIntent(playhead: KuiController) {
+  return (playhead as NativeController)[INTERNAL].intent
 }
 
 /** Keep one transport for all attached hosts, including steps only some of them can paint. */
 export function usePlayheadBinding(motion: KuiController | undefined, compiled: CompiledDeclaration | undefined) {
   const mask = compiled?.steps.map((step) => step.support === 'supported' ? '1' : '0').join('')
-  const encoded = JSON.stringify(compiled?.steps.map((step) => step.renderer === 'split' && step.endMs !== null ? step.durationMs : null))
+  const encoded = JSON.stringify(compiled?.steps.map((step) =>
+    (step.renderer === 'split' || step.renderer === 'text-playback') && step.endMs !== null ? step.durationMs : null))
   useLayoutEffect(() => {
     if (motion && mask !== undefined) return (motion as NativeController)[INTERNAL].attach({ mask, durations: JSON.parse(encoded!) })
   }, [motion, mask, encoded])
@@ -88,6 +103,11 @@ export function playbackDirection(playhead: KuiController): SharedValue<number> 
   return (playhead as NativeController)[INTERNAL].direction
 }
 
+/** Playback generations let JS text distinguish a replay at time zero from an old frame. */
+export function playbackRunId(playhead: KuiController): SharedValue<number> {
+  return (playhead as NativeController)[INTERNAL].runId
+}
+
 function transportState(host: Host): PlayheadState {
   if (host.paused) return 'paused'
   if (host.live) return 'running'
@@ -99,7 +119,7 @@ function useHost(reporter: Reporter, compiled: CompiledDeclaration | undefined, 
   const { focused } = useContext(KuiContext)
   const device = useDevice()
   const host = useRef<Host>({
-    plan, runs: 0, listeners: new Set(), frame: undefined, reporter, held: false, live: false, paused: false, done: false, forward: true, reduce: undefined, delayMs,
+    plan, runs: 0, listeners: new Set(), intentListeners: new Set(), frame: undefined, reporter, held: false, live: false, paused: false, done: false, forward: true, reduce: undefined, delayMs,
   }).current
   host.plan = plan
   host.reporter = reporter
@@ -185,6 +205,7 @@ export function usePlayhead(declaration: KuiDeclaration | undefined, autoplay: b
   const runId = useSharedValue(0)
   const boost = useSharedValue(1)
   const host = useHost(reporter, compiled, delayMs, plan)
+  const intent = useMemo(() => transportIntent(host), [host])
 
   // Runs on the JS thread when a run ends. A restart or cancel since then makes `id` stale.
   const finish = useCallback((id: number) => {
@@ -221,9 +242,9 @@ export function usePlayhead(declaration: KuiDeclaration | undefined, autoplay: b
     (): NativeController => ({
       ...transport(core), ...tuning(core), elapsed, progress, state, samples, declaration,
       [INTERNAL]: { restore: () => settleRun(core, true, false), state: () => transportState(host), attach,
-        forward: () => host.forward, direction },
+        forward: () => host.forward, direction, intent, runId },
     }),
-    [core, elapsed, progress, state, samples, declaration, host, attach, direction],
+    [core, elapsed, progress, state, samples, declaration, host, attach, direction, intent, runId],
   )
 
   useEffect(() => {
