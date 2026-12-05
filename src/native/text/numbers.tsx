@@ -154,19 +154,21 @@ function Odometer({ hostRef, value, target, ...props }: Readonly<LabelProps>) {
   const height = Math.max(1, Math.ceil((font.lineHeight ?? (font.fontSize ?? 14) * 1.25) * scale))
   const magnitude = Math.abs(value)
   const lower = Math.floor(magnitude)
+  const digits = String(lower)
   const next = String(lower + 1)
   const fraction = magnitude - lower
-  const tokens = odometerTokens(grouped(lower))
+  const tokens = odometerTokens(grouped(fraction > 0 ? lower + 1 : lower))
   tokens.reverse()
   let place = 0
   const columns = tokens.map(({ char, digit }) => {
     if (!digit) return <Text {...scaling} key={`separator:${place}`} style={font}>{char}</Text>
     const above = next.at(-++place)!
-    const offset = char === above ? 0 : -fraction * height
+    const below = digits.at(-place) ?? '\u00a0'
+    const offset = below === above ? 0 : -fraction * height
     return (
       <View key={place} style={[styles.window, { height }]}>
         <View style={{ transform: [{ translateY: offset }] }}>
-          <Text {...scaling} style={[font, styles.digit, { minHeight: height }]}>{char}</Text>
+          <Text {...scaling} style={[font, styles.digit, { minHeight: height }]}>{below}</Text>
           <Text {...scaling} style={[font, styles.digit, { minHeight: height }]}>{above}</Text>
         </View>
       </View>
