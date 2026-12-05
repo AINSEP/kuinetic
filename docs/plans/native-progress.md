@@ -72,6 +72,7 @@ at its top and the owner amendments at its bottom win over the plan body.
 | B24 | Keyed snap, spy and scroll-to, frame and player scrubbing, and Scroll presets | (pending) | GitHub CI pending |
 | B32 | SVG morphs, icon toggles and path text in the Svg example | (pending) | GitHub CI pending |
 | B35 | Native wipes, SVG media filters and Media example | (pending) | GitHub CI pending |
+| B37 | Ambient gradients, patterns, accents, glass and Ambient example | (pending) | GitHub CI pending |
 
 ## Next
 
@@ -103,6 +104,7 @@ at its top and the owner amendments at its bottom win over the plan body.
 
 ## Device verification pending
 
+- B37: On iOS and Android, check gradient cost, SVG quality during resize, blur stacking and platform appearance.
 - B35: Verify SVG filter repaint, prepared versus live image rendering, and Android mask and overflow behavior on devices.
 - B32: Verify animated SVG `d` and text-path repaint, text baselines, icon accessibility announcements, and per-frame morph cost on iOS and Android.
 - B24: On iOS and Android, verify keyed snap settling, deceleration, nested scroller ownership,

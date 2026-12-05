@@ -1,7 +1,7 @@
 import { forwardRef, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { ComponentProps, ComponentRef, ForwardedRef, ForwardRefExoticComponent, ReactElement, ReactNode, RefAttributes, RefObject } from 'react'
 import { Pressable, unstable_TextAncestorContext, View } from 'react-native'
-import type { FlatList, PressableProps, ScrollView, Text, ViewProps } from 'react-native'
+import type { FlatList, PressableProps, ScrollView, StyleProp, Text, ViewProps, ViewStyle } from 'react-native'
 import Animated, { useSharedValue } from 'react-native-reanimated'
 import { GestureHandlerRootView } from 'react-native-gesture-handler'
 // RNGH uses this context for both its standalone root and the root mounted by Kui.Provider.
@@ -9,6 +9,7 @@ import GestureHandlerRootViewContext from 'react-native-gesture-handler/src/Gest
 import { normalizeFx } from '../shared/fx.js'
 import { AudioScope } from './audio.js'
 import { KuiDelayContext, markHost } from './cascade.js'
+import { ambientContent, hasAmbientMotion } from './ambient.js'
 import { Carousel } from './carousel/Carousel.js'
 import type { CarouselProps } from './carousel/Carousel.js'
 import { cadencePeriod, useCadence } from './cadence.js'
@@ -297,7 +298,7 @@ function useHostLayout<Ref>(
   }
 }
 
-function useHostCadence(declaration: KuiDeclaration | undefined, bound: ReturnType<typeof useBoundDeclaration>) {
+function useHostVisibility(declaration: KuiDeclaration | undefined, bound: ReturnType<typeof useBoundDeclaration>, present: boolean) {
   const every = declaration?.parsed.every
   const cadence = useMemo(() => cadencePeriod(every), [every])
   useWarnings(cadence.warnings)
@@ -308,7 +309,9 @@ function useHostCadence(declaration: KuiDeclaration | undefined, bound: ReturnTy
   const advance = useCallback(() => cycle.current?.(), [])
   const wordCadence = period > 0 && bound?.steps.some((step) => step.style.textPlayback?.program?.kind === 'words')
   const textCycle = wordCadence ? { cycle, onCycle: advance } : { cycle: undefined, onCycle: undefined }
-  return { period, onscreen: onscreen === true, onVisibility: period > 0 ? setOnscreen : undefined,
+  const ambient = hasAmbientMotion(bound)
+  // A retained exit still needs to reverse after visibility observation is disabled.
+  return { visible: !ambient || onscreen === true || !present, period, onscreen: onscreen === true, onVisibility: period > 0 || ambient ? setOnscreen : undefined,
     finite: (bound?.spanMs ?? 0) > 0, ...textCycle }
 }
 
@@ -376,7 +379,7 @@ function scrollHostAxis(name: string, props: object) {
 
 function useHostPlayback(
   declaration: KuiDeclaration | undefined, bound: ReturnType<typeof useBoundDeclaration>,
-  { kind, present, motion, iconClick }: { kind: HostKind; present: boolean; motion: KuiController | undefined; iconClick: boolean }, delay?: number,
+  { kind, present, motion, iconClick, visible }: { kind: HostKind; present: boolean; motion: KuiController | undefined; iconClick: boolean; visible: boolean }, delay?: number,
 ) {
   const flip = flipCardBinding(bound)
   const toggle = pressableToggle(kind, bound, iconClick)
@@ -387,8 +390,8 @@ function useHostPlayback(
   const mountedPresent = useRef(present).current // absent at mount: nothing plays until it enters
   const immediate = (kind !== 'carousel' || Boolean(bound?.steps.some(({ renderer }) => renderer === 'audio'))) && startsOnMount(spec)
   const local = motion ? {} : { declaration, bound }
-  const own = usePlayhead(local.declaration, mountedPresent && immediate, delay, local.bound)
-  usePlayheadBinding(motion, bound)
+  const own = usePlayhead(local.declaration, mountedPresent && immediate, delay, { bound: local.bound, visible })
+  usePlayheadBinding(motion, bound, visible)
   const playhead = motion ?? own
   const director = useDirector(declaration, spec, playhead, toggle)
   return { flip, spec, threshold, immediate, playhead, director }
@@ -418,10 +421,10 @@ function host<Ref, Props extends KuiDeclarationProps>(
     const bound = useBoundDeclaration(declaration, { kind, parts, svg: inputs?.svg, media: inputs?.media, inline, scrollAxis: scrollHostAxis(name, rest) }, authoredStyle, text)
     const icon = useSvgIcon(bound, declaration, rest as ViewProps)
     const audio = useHostAudio(bound, inputs)
-    const { period, onscreen, onVisibility, finite, cycle, onCycle } = useHostCadence(declaration, bound)
+    const { period, onscreen, onVisibility, visible, finite, cycle, onCycle } = useHostVisibility(declaration, bound, present)
     const cascade = useLayoutCascade(declaration, contentText, { parts, inputs })
     const { flip, spec, threshold, immediate, playhead, director } =
-      useHostPlayback(declaration, bound, { kind, present, motion, iconClick: icon.click }, cascade.delay)
+      useHostPlayback(declaration, bound, { kind, present, motion, iconClick: icon.click, visible }, cascade.delay)
     const { gone, paint: navigation, access } = useHostNavigation(bound, kind, { present, onExited, inputs }, { playhead, director })
     const active = present && !gone
     const { travel, pan, gestures } = useEffectLayers(bound, onLayout)
@@ -440,7 +443,8 @@ function host<Ref, Props extends KuiDeclarationProps>(
     const { children: artwork } = svgContent(paint.children, bound, { parts, playhead, iconOn: icon.on })
     const media = mediaSurface(bound, inputs, paint.samples)
     const { children: mediaArtwork } = mediaContent(artwork, media, parts)
-    const props = { ...rest, ...layout.props, ...form.pressProps, ...access, ...icon.props, ...formChildren(mediaArtwork, form.fields, gestureHost), style } as Omit<Props, keyof KuiDeclarationProps>
+    const ambient = ambientContent(mediaArtwork, bound, playhead, { parts, inputs, style: layout.style as StyleProp<ViewStyle> })
+    const props = { ...rest, ...layout.props, ...form.pressProps, ...access, ...icon.props, ...formChildren(ambient.children, form.fields, gestureHost), style } as Omit<Props, keyof KuiDeclarationProps>
     const node = render(props, layout.ref, icon.wrapEdge(director.edge, { active, disabled, spec }), { inputs, parts, active, onLines: text.onLines, cycle })
     const content = useHostContent(gestureHost, node, layout, {
       gestures: { ...gestures, active: active && !disabled, inputs, testID: (rest as ViewProps).testID }, media,

@@ -1,4 +1,5 @@
 import type { EffectPhase, ReducedMotionPolicy } from '../../shared/types.js'
+import type { AmbientTrack } from '../ambient.js'
 import type { CarouselTrack } from '../carousel/poses.js'
 import type { PanOptions } from '../gesture/pan.js'
 import type { SwipeOptions } from '../gesture/release.js'
@@ -75,6 +76,7 @@ export interface StyleTrack {
   scrub?: ScrubTrack
   mask?: MaskTrack
   filter?: FilterTrack
+  ambient?: AmbientTrack
   tween?: {
     groups: { ease: string; intervals: number }[]
     toggle: boolean
@@ -85,7 +87,7 @@ export interface StyleTrack {
 /** Where a step's motion lands. Keyed parts join `host` in a later commit. */
 export type CompiledTarget = { kind: 'host' }
 
-export type RendererName = 'style' | 'pan' | 'swipe' | 'hold' | 'carousel' | 'flip-card' | 'split' | 'scroll-ring' | 'scroll-progress' | 'flip' | 'form' | 'svg' | 'audio' | 'text-playback' | 'text-paint' | 'numbers' | 'scroll-pin' | 'accordion' | 'expand' | 'indicator' | 'navigation-scroll' | 'scroll-navigation' | 'scroll-scrub'
+export type RendererName = 'style' | 'pan' | 'swipe' | 'hold' | 'carousel' | 'flip-card' | 'split' | 'scroll-ring' | 'scroll-progress' | 'flip' | 'form' | 'svg' | 'audio' | 'text-playback' | 'text-paint' | 'numbers' | 'scroll-pin' | 'accordion' | 'expand' | 'indicator' | 'navigation-scroll' | 'scroll-navigation' | 'scroll-scrub' | 'ambient'
 
 export function usesPlayhead(renderer: RendererName | null): boolean {
   return renderer !== 'hold' && renderer !== 'scroll-progress' && renderer !== 'scroll-pin' && renderer !== 'navigation-scroll'

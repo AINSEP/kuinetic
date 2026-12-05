@@ -1,4 +1,5 @@
 import type { SharedValue } from 'react-native-reanimated'
+import type { AmbientPoint } from '../ambient.js'
 import type { SvgInputs } from '../svg/draw.js'
 import type { MediaInputs } from '../media/index.js'
 import type { DragPoint, DragRange } from '../../shared/gesture/drag.js'
@@ -22,6 +23,8 @@ export interface KuiInputs {
   /** App-supplied frames for an audio declaration on this host. */
   audio?: KuiAudioSource
   media?: MediaInputs
+  /** Normalized host coordinates for spotlight-follow. */
+  ambientPoint?: AmbientPoint
 }
 
 export interface SwipeOptions {

@@ -112,7 +112,7 @@ interface Draft {
 }
 
 /** Where a declaration's stop sits along the track, 0 to 1. */
-const positions = (at: number | string | readonly (number | string)[]): number[] =>
+export const positions = (at: number | string | readonly (number | string)[]): number[] =>
   (Array.isArray(at) ? at : [at]).map((point) => {
     if (point === 'from') return 0
     return point === 'to' ? 1 : Number(point) / 100

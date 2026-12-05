@@ -1,6 +1,7 @@
 import { Children } from 'react'
 import type { ReactNode } from 'react'
 import type { StyleProp } from 'react-native'
+import { ambientChannels, prepareAmbient } from './ambient.js'
 import { prepareCarousel } from './carousel/poses.js'
 import { OUTWARD_RING_NAMES } from './carousel/ring.js'
 import { browserOnlyValues } from './compile/capabilities.js'
@@ -77,13 +78,14 @@ const RENDERERS: Readonly<Record<RendererName, Requirements>> = {
   'navigation-scroll': { hosts: ['view', 'text', 'pressable'], parts: [] },
   'scroll-navigation': { hosts: ['scroll'], parts: [] },
   'scroll-scrub': { hosts: ['view'], parts: [] },
+  ambient: { hosts: ['view', 'pressable'], parts: [] },
 }
 
 const EMPTY_STYLE: StyleTrack = { channels: [] }
 const INPUT_RENDERERS = new Set<RendererName>(['swipe', 'hold', 'scroll-progress', 'audio'])
 
 const TIME_RENDERERS = new Set<RendererName>(['flip', 'form', 'split', 'svg', 'audio', 'text-playback', 'text-paint', 'numbers', 'accordion', 'expand', 'indicator'])
-const SCROLL_RENDERERS = new Set<RendererName>(['style', 'scroll-progress', 'scroll-ring', 'scroll-pin'])
+const SCROLL_RENDERERS = new Set<RendererName>(['style', 'scroll-progress', 'scroll-ring', 'scroll-pin', 'ambient'])
 const SCROLL_TIMELINES = new Set<Timeline>(['scroll', 'view'])
 
 function controlledTimelineProblem(renderer: RendererName, style: StyleTrack, timeline: Timeline): string | undefined {
@@ -99,7 +101,7 @@ function timelineProblem(renderer: RendererName, style: StyleTrack, timeline: Ti
   if (controlled) return controlled
   const scroll = SCROLL_TIMELINES.has(timeline)
   const timed = timeline === 'time'
-  const timeOnly = TIME_RENDERERS.has(renderer) || (style.path && !scroll)
+  const timeOnly = TIME_RENDERERS.has(renderer) || (style.path && !scroll) || (style.ambient && style.ambient.kind !== 'glass')
   if (timeOnly && !timed) return `timeline:${timeline} has no native driver`
   const driven = scroll ? SCROLL_RENDERERS.has(renderer) : renderer !== 'scroll-ring'
   if (!driven) return `timeline:${timeline} has no native driver for this renderer`
@@ -234,6 +236,8 @@ export function prepareRenderer(effect: ResolvedEffect) {
     return { renderer: 'svg' as const, style: EMPTY_STYLE,
       channels: effect.primitive.channels.map((channel) => `svg:${channel}`), problems: [] }
   }
+  const ambient = prepareAmbient(effect)
+  if (ambient) return { renderer: 'ambient' as const, style: { channels: [], ambient }, channels: ambientChannels(ambient), problems: [] }
   if (effect.tween) return prepareTweenRenderer(effect)
   return prepareSpatial(effect) ?? prepareField(effect) ?? prepareMediaRenderer(effect) ?? prepareStyleRenderer(effect)
 }

@@ -122,7 +122,7 @@ function Spinner({ step }: Readonly<{ step: CompiledStep }>) {
     steps: [{ ...step, startMs: 0, endMs: null, durationMs: 700, repeat: 'infinite', repeatDelayMs: 0, yoyo: false, ease: 'linear' }],
     spanMs: null, reducedMotion: 'disable', diagnostics: [],
   }), [step])
-  const { samples, restart } = usePlayhead(undefined, false, 0, compiled)
+  const { samples, restart } = usePlayhead(undefined, false, 0, { bound: compiled })
   useLayoutEffect(restart, [restart])
   const animated = useAnimatedStyle(() => ({
     transform: [{ rotate: `${SPIN_DEGREES * samples.value[0]!.progress}deg` }],
