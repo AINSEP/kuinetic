@@ -3,10 +3,16 @@ import { Kui, useKui } from 'kuinetic/native'
 
 export const title = 'Spatial'
 
+const cubeParts = Object.fromEntries([
+  ['front', '#b9dbf5'], ['back', '#fec86a'], ['right', '#a5dcbe'],
+  ['left', '#ecb2c8'], ['top', '#cbb9f5'], ['bottom', '#f5da94'],
+].map(([label, backgroundColor]) => [label!, <View style={[styles.face, { backgroundColor }]}><Text>{label}</Text></View>]))
+
 export default function Spatial() {
   const book = useKui('book-page-turn 900ms ease-in-out')
   const fold = useKui('fold-panel 650ms ease-out')
   const flip = useKui('card-flip-y 900ms ease-in-out')
+  const cube = useKui('cube-rotate parts:cube tumble:true 3000ms linear')
   return (
     <ScrollView contentContainerStyle={styles.content}>
       <Kui parts={{
@@ -22,6 +28,8 @@ export default function Spatial() {
       <Button title="Unfold panel" onPress={fold.restart} />
       <Kui.Text style={[styles.surface, styles.front]} motion={flip}>Single surface</Kui.Text>
       <Button title="Spin single surface" onPress={flip.restart} />
+      <Kui motion={cube} parts={cubeParts} />
+      <Button title="Tumble cube" onPress={cube.restart} />
     </ScrollView>
   )
 }
@@ -32,4 +40,5 @@ const styles = StyleSheet.create({
   front: { backgroundColor: '#b9dbf5' },
   back: { backgroundColor: '#fec86a' },
   controls: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
+  face: { flex: 1, alignItems: 'center', justifyContent: 'center' },
 })

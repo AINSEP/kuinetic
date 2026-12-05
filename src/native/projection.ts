@@ -1,3 +1,6 @@
+type Vector = [number, number, number]
+export type PlaneBasis = [Vector, Vector, Vector]
+
 interface Plane {
   x: number
   y: number
@@ -6,23 +9,31 @@ interface Plane {
   yaw: number
 }
 
-/** Project a centred sibling plane. Angles are in radians and dimensions are in points. */
-export function projectPlane({ x, y, z, pitch, yaw }: Plane, perspective: number, width: number, height: number) {
+/** The local X, Y and normal columns after rotateX × rotateY. Angles are in radians. */
+export function planeBasis(pitch: number, yaw: number): PlaneBasis {
   'worklet'
   const sinX = Math.sin(pitch), cosX = Math.cos(pitch)
   const sinY = Math.sin(yaw), cosY = Math.cos(yaw)
-  const zx = -cosX * sinY
-  const zy = sinX
-  const zz = cosX * cosY
+  return [[cosY, sinX * sinY, -cosX * sinY], [0, cosX, sinX], [sinY, -sinX * cosY, cosX * cosY]]
+}
+
+/** Project a centred sibling plane. Dimensions and camera distance are in points. */
+export function projectBasis([x, y, z]: Vector, [right, down, normal]: PlaneBasis, perspective: number, { width, height }: { width: number; height: number }) {
+  'worklet'
   // A visible centre is insufficient when a corner reaches the camera.
-  const nearest = z + (Math.abs(zx) * width + Math.abs(zy) * height) / 2
+  const nearest = z + (Math.abs(right[2]) * width + Math.abs(down[2]) * height) / 2
   if (nearest >= perspective - 1) return undefined
 
-  // React Native takes a column-major matrix: perspective × translation × rotateX × rotateY.
+  // React Native takes a column-major matrix: perspective × translation × orientation.
   return [
-    cosY, sinX * sinY, zx, -zx / perspective,
-    0, cosX, zy, -zy / perspective,
-    sinY, -sinX * cosY, zz, -zz / perspective,
+    ...right, -right[2] / perspective,
+    ...down, -down[2] / perspective,
+    ...normal, -normal[2] / perspective,
     x, y, z, 1 - z / perspective,
   ]
+}
+
+export function projectPlane({ x, y, z, pitch, yaw }: Plane, perspective: number, width: number, height: number) {
+  'worklet'
+  return projectBasis([x, y, z], planeBasis(pitch, yaw), perspective, { width, height })
 }

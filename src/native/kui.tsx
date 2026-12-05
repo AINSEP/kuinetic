@@ -39,7 +39,7 @@ import type { ViewableFlatListProps } from './scroll/FlatList.js'
 import { PinRail, PinSpace } from './scroll/pin.js'
 import { MeasuredScrollView } from './scroll/ScrollView.js'
 import type { ScrollRef } from './scroll/ScrollView.js'
-import { flipCardBinding, flipCardChildren } from './spatial/index.js'
+import { flipCardBinding, spatialChildren } from './spatial/index.js'
 import { useHostStyle } from './style.js'
 import type { StyleLike } from './style.js'
 import type { KuiController } from './playhead/index.js'
@@ -413,8 +413,8 @@ function host<Ref, Props extends KuiDeclarationProps>(
     })
     useCadence({ active, period, onscreen, finite, playhead, director, cycle: onCycle })
     const { children } = cascade.render(bound, playhead, motion !== undefined, immediate)
-    const card = flipCardChildren(flip, { parts, playhead, director, active, children: text.text ?? children })
-    const paint = scrollPaint(bound, scroll, playhead, card.children)
+    const spatial = spatialChildren(bound, flip, { parts, playhead, director, active, children: text.text ?? children })
+    const paint = scrollPaint(bound, scroll, playhead, spatial.children)
     const form = useFormRuntime(bound, playhead, { inputs, parts, motion, autoplay: immediate, active, press: rest as PressableProps })
     const style = useHostStyle(bound, layout.style, { ...playhead, samples: paint.samples }, { paths: travel.paths, pan, invalid: form.invalid, pin: paint.pin, navigation })
     const { children: artwork } = svgContent(paint.children, bound, parts, playhead)

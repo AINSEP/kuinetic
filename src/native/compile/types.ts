@@ -3,6 +3,7 @@ import type { CarouselTrack } from '../carousel/poses.js'
 import type { PanOptions } from '../gesture/pan.js'
 import type { SwipeOptions } from '../gesture/release.js'
 import type { PathTrack } from '../path/travel.js'
+import type { CubeTrack } from '../spatial/cube.js'
 import type { FlipCardTrack, TurnTrack } from '../spatial/flip.js'
 import type { TextPlaybackTrack } from '../text/playback.js'
 import type { NumberTrack } from '../text/numbers.js'
@@ -58,6 +59,7 @@ export interface StyleTrack {
   carousel?: CarouselTrack
   turn?: TurnTrack
   flipCard?: FlipCardTrack
+  cube?: CubeTrack
   split?: SplitTrack
   scrollRing?: number
   scrollProgress?: ProgressTrack
@@ -77,7 +79,7 @@ export interface StyleTrack {
 /** Where a step's motion lands. Keyed parts join `host` in a later commit. */
 export type CompiledTarget = { kind: 'host' }
 
-export type RendererName = 'style' | 'pan' | 'swipe' | 'hold' | 'carousel' | 'flip-card' | 'split' | 'scroll-ring' | 'scroll-progress' | 'flip' | 'form' | 'svg' | 'audio' | 'text-playback' | 'text-paint' | 'numbers' | 'scroll-pin' | 'accordion' | 'expand' | 'indicator' | 'navigation-scroll'
+export type RendererName = 'style' | 'pan' | 'swipe' | 'hold' | 'carousel' | 'flip-card' | 'cube' | 'split' | 'scroll-ring' | 'scroll-progress' | 'flip' | 'form' | 'svg' | 'audio' | 'text-playback' | 'text-paint' | 'numbers' | 'scroll-pin' | 'accordion' | 'expand' | 'indicator' | 'navigation-scroll'
 
 export function usesPlayhead(renderer: RendererName | null): boolean {
   return renderer !== 'hold' && renderer !== 'scroll-progress' && renderer !== 'scroll-pin' && renderer !== 'navigation-scroll'

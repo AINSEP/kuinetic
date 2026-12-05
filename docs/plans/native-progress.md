@@ -69,10 +69,11 @@ at its top and the owner amendments at its bottom win over the plan body.
 | B26 | Measured accordion, anchored expansion and tab-indicator Layout presets | (pending) | GitHub CI pending |
 | B28 | Form strength, keyed step progress, submit feedback and Forms presets | (pending) | GitHub CI pending |
 | B29 | Controlled navigation and discrete presence, scroll-linked headers and Navigation example | (pending) | GitHub CI pending |
+| B16 | Six keyed cube faces, quarter turn and three-axis tumble in Spatial | (pending) | GitHub CI pending |
 
 ## Next
 
-- B14 (plan commit 22) adds the inside ring and spatial variants.
+- B17 (plan commit 25) adds text splitting and measured reveals and is already on `feat/native`.
 - Next independent review: after B09 (covering plan rows 10–17).
 - Cascade notes (commit 10): group = direct Kui/Kui.Text/Kui.Pressable children with a
   declaration and no `motion`, ranked in render order (src/native/cascade.tsx); nested groups
@@ -100,6 +101,7 @@ at its top and the owner amendments at its bottom win over the plan body.
 
 ## Device verification pending
 
+- B16: On iOS and Android, check seams, sibling depth and perspective, and hit testing while tumbling.
 - B13: On iOS and Android, verify perspective, edge-on flicker and overlapping hit order. Check Android z order and clipping during rotation.
 - B12: On iOS and Android, verify sibling z order, viewport clipping, overlapping hit targets and VoiceOver/TalkBack traversal.
 - B11: On iOS and Android, check for seam flashes, viewport clipping and resize during a drag.

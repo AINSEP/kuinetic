@@ -259,7 +259,7 @@ interface EffectLayers {
 
 function useStylePolicy(compiled: CompiledDeclaration | undefined, hasStyleSurface: boolean) {
   const { reducedMotion } = useDevice()
-  const policy = reducedMotion && (hasStyleSurface || compiled?.steps.some((step) => step.renderer === 'svg')) ? compiled!.reducedMotion : undefined
+  const policy = reducedMotion && (hasStyleSurface || compiled?.steps.some(({ renderer }) => renderer === 'svg' || renderer === 'cube')) ? compiled!.reducedMotion : undefined
   return policy === 'crossfade' || policy === 'disable' ? policy : undefined
 }
 
