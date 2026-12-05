@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { useMemo, useRef } from 'react'
 import { I18nManager, StyleSheet } from 'react-native'
 import type { StyleProp, ViewStyle } from 'react-native'
 import { interpolateColor, useAnimatedStyle } from 'react-native-reanimated'
@@ -12,6 +12,7 @@ import { panTransform } from './gesture/pan.js'
 import type { PanOptions, PanState } from './gesture/pan.js'
 import { pathTransform } from './path/travel.js'
 import type { PaintedPath } from './path/travel.js'
+import type { PinFrame } from './scroll/pin.js'
 import type { StepSample } from './playhead/sample.js'
 
 /**
@@ -225,13 +226,14 @@ interface DragStyle {
 interface EffectLayers {
   paths: StyleInput['paths']
   pan: DragStyle | undefined
+  pin?: SharedValue<PinFrame>
 }
 
 /** The animated style for a host: `style` is the author's, `samples` and `state` the playhead's shared values. */
 export function useKuiStyle(
   compiled: CompiledDeclaration | undefined, style: StyleProp<object>,
   playhead: { samples: { value: StepSample[] }; state: { value: string }; progress: { value: number | undefined } },
-  { paths, pan }: EffectLayers,
+  { paths, pan, pin }: EffectLayers,
 ) {
   const steps = useMemo(() => styleSet(compiled), [compiled])
   const base = baseOf(style)
@@ -241,13 +243,17 @@ export function useKuiStyle(
   const policy = reducedMotion && steps.length > 0 ? compiled!.reducedMotion : undefined
   const reduced = policy === 'crossfade' || policy === 'disable' ? policy : undefined
   const input = useMemo(() => ({ reduced, steps, base: JSON.parse(key) as StyleBase, dir, paths }), [reduced, steps, key, dir, paths])
+  const wasPinned = useRef(false)
+  wasPinned.current ||= pin !== undefined
+  const clearPin = wasPinned.current && !pin
   const { samples, state, progress } = playhead // explicit deps below switch off Reanimated's closure deps, so the shared values are listed
   return useAnimatedStyle(() => {
     const painted = styleAt(input, samples.value, state.value === 'finished', progress.value)
-    if (!pan) return painted
-    const offset = panTransform(pan.state.value, pan.options, pan.range)
+    if (!pan && !pin) return clearPin ? { transform: [], ...painted } : painted
+    const offset: object[] = pan ? panTransform(pan.state.value, pan.options, pan.range) : []
+    if (pin) offset.unshift({ translateY: pin.value.offset })
     return { ...painted, transform: [...offset, ...((painted.transform as object[] | undefined) ?? [])] }
-  }, [input, samples, state, progress, pan])
+  }, [input, samples, state, progress, pan, pin, clearPin])
 }
 
 /** A host's `style` prop: an object, an array, or (on a `Pressable`) a function of its state. */

@@ -6,6 +6,7 @@ import { readTimeline } from '../scroll/timeline.js'
 import { resolveEffects } from './resolve.js'
 import { compose, sequence } from './schedule.js'
 import type { Scheduled } from './schedule.js'
+import { usesPlayhead } from './types.js'
 import type { CompiledDeclaration, CompiledStep } from './types.js'
 
 export type { CompiledDeclaration } from './types.js'
@@ -62,7 +63,7 @@ export function prepareDeclaration(parsed: ParsedValue) {
       'shorten' as ReducedMotionPolicy,
     )
     const reducedMotion = resolvedPolicy(policy, parsed.rm, diagnostics)
-    const timed = scroll ? [] : live.filter((step) => step.renderer !== 'scroll-progress')
+    const timed = scroll ? [] : live.filter((step) => usesPlayhead(step.renderer))
     const spanMs = timed.some((step) => step.endMs === null) ? null : Math.max(0, ...timed.map((step) => step.endMs!))
     return { steps, spanMs, reducedMotion, diagnostics, ...(scroll && { scroll }) }
   }

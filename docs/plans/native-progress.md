@@ -53,6 +53,7 @@ at its top and the owner amendments at its bottom win over the plan body.
 | B10 | Keyed `Kui.Carousel`, slide and fade, accessible navigation, swipe and autoplay | (pending) | GitHub CI pending |
 | Review 1 | Review 1 fixes | (pending) | GitHub CI pending |
 | B20 | Scroll and view timelines, progress indicators and Scroll example | (pending) | GitHub CI pending |
+| B23 | Scroll pinning, stacking cards, horizontal strips and Scroll presets | (pending) | GitHub CI pending |
 
 ## Next
 
@@ -83,6 +84,9 @@ at its top and the owner amendments at its bottom win over the plan body.
   4.8.0, which needs Worklets 0.14 (ERESOLVE). Confirm the RNGH pin against a real build.
 
 ## Device verification pending
+
+- B23: On iOS and Android, verify sticky release and scroll jumps, nested native scroll ownership,
+  and overlapping card draw order on Android. Check horizontal strip alignment during resize.
 
 - B20: On iOS and Android, verify native insets, horizontal RTL offsets, scroll and layout event
   order, overscroll, nested scroll sources and UI-thread response in the Scroll example.

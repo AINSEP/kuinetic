@@ -95,6 +95,7 @@ export function pinTop(offset: string, step: string): string {
  * Progress alone is arithmetic on a scroll offset; an author's `!important` can still beat sticky.
  */
 export function isPinHolding(progress: number, resolvedSticky: boolean): boolean {
+  'worklet'
   return progress > 0 && progress < 1 && resolvedSticky
 }
 

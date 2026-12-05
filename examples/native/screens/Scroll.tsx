@@ -4,7 +4,7 @@ import { Kui } from 'kuinetic/native'
 
 export const title = 'Scroll'
 const cards = Array.from({ length: 6 }, (_, i) => `Card ${i + 1}`)
-const modes = ['Range', 'Direction', 'Nested source'] as const
+const modes = ['Range', 'Direction', 'Nested source', 'Pin and strip', 'Nested pin'] as const
 
 export default function Scroll() {
   const [mode, setMode] = useState<(typeof modes)[number]>('Range')
@@ -33,6 +33,23 @@ export default function Scroll() {
               ))}
             </Kui.ScrollView>
           )}
+          {mode === 'Pin and strip' && (
+            <>
+              <Kui style={styles.pin} fx="pin-section distance:200px"><Text>Pinned for 200 points</Text></Kui>
+              <Kui fx="horizontal-scroll distance:300px">
+                {cards.map((card) => <View key={card} style={styles.tile}><Text>{card}</Text></View>)}
+              </Kui>
+              <Kui style={styles.pin} fx="stacking-cards distance:240px"><Text>First card</Text></Kui>
+              <Kui style={styles.pin} fx="stacking-cards distance:240px offset-top:20px"><Text>Second card</Text></Kui>
+            </>
+          )}
+          {mode === 'Nested pin' && (
+            <Kui.ScrollView nestedScrollEnabled style={styles.nestedPin}>
+              <View style={styles.tile}><Text>Scroll here to pin the inner card</Text></View>
+              <Kui style={styles.pin} fx="pin-spacer distance:200px"><Text>Inner pin</Text></Kui>
+              <View style={styles.tile}><Text>Inner pin released</Text></View>
+            </Kui.ScrollView>
+          )}
           {cards.map((card) => (
             <Kui key={card} style={styles.tile} fx="scroll-fade opacity:0.2 ease:linear timeline:view range:'entry 0% contain 50%'">
               <Text>{card}</Text>
@@ -50,5 +67,7 @@ const styles = StyleSheet.create({
   ring: { width: 36, height: 36 },
   bar: { height: 8, width: 140, backgroundColor: '#4f46e5' },
   nested: { height: 140 },
+  nestedPin: { height: 240, borderWidth: 1, borderColor: '#4f46e5' },
+  pin: { padding: 24, backgroundColor: '#a5b4fc' },
   tile: { margin: 12, width: 180, height: 112, alignItems: 'center', justifyContent: 'center', backgroundColor: '#c7d2fe' },
 })

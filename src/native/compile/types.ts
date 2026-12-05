@@ -3,6 +3,7 @@ import type { CarouselTrack } from '../carousel/poses.js'
 import type { PanOptions } from '../gesture/pan.js'
 import type { SwipeOptions } from '../gesture/release.js'
 import type { PathTrack } from '../path/travel.js'
+import type { PinTrack } from '../scroll/pin.js'
 import type { ProgressTrack, ScrollTimeline } from '../scroll/timeline.js'
 
 /**
@@ -51,6 +52,7 @@ export interface StyleTrack {
   carousel?: CarouselTrack
   scrollRing?: number
   scrollProgress?: ProgressTrack
+  pin?: PinTrack
   tween?: {
     groups: { ease: string; intervals: number }[]
     toggle: boolean
@@ -61,7 +63,11 @@ export interface StyleTrack {
 /** Where a step's motion lands. Keyed parts join `host` in a later commit. */
 export type CompiledTarget = { kind: 'host' }
 
-export type RendererName = 'style' | 'pan' | 'swipe' | 'hold' | 'carousel' | 'scroll-ring' | 'scroll-progress'
+export type RendererName = 'style' | 'pan' | 'swipe' | 'hold' | 'carousel' | 'scroll-ring' | 'scroll-progress' | 'scroll-pin'
+
+export function usesPlayhead(renderer: RendererName | null): boolean {
+  return renderer !== 'hold' && renderer !== 'scroll-progress' && renderer !== 'scroll-pin'
+}
 
 export type StepSupport = 'supported' | 'unsupported' | 'dropped'
 

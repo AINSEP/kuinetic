@@ -30,6 +30,7 @@ import type { HostKind, KuiParts } from './renderers.js'
 import { ScrollRing, useScrollBinding, type ScrollProgress } from './scroll/bindings.js'
 import { ViewableFlatList, useRowVisibility } from './scroll/FlatList.js'
 import type { ViewableFlatListProps } from './scroll/FlatList.js'
+import { PinRail, PinSpace } from './scroll/pin.js'
 import { MeasuredScrollView } from './scroll/ScrollView.js'
 import type { ScrollRef } from './scroll/ScrollView.js'
 import { useHostStyle } from './style.js'
@@ -184,7 +185,7 @@ const CONTENTS = { display: 'contents' } as const
 
 type VisibilityOptions = Parameters<typeof useRowVisibility>[0]
 type ScrollTarget = ReturnType<typeof useScrollBinding>['target']
-type HostLayout = { style?: StyleLike; onLayout?: ViewProps['onLayout']; kind: HostKind; scroll: ScrollTarget }
+type HostLayout = { style?: StyleLike; onLayout?: ViewProps['onLayout']; kind: HostKind; scroll: ScrollTarget; pinned: boolean }
 
 function useLayoutRefs<Ref>(ref: ForwardedRef<Ref>, subject: NonNullable<ScrollTarget>['subject'] | undefined, boxed: boolean) {
   const box = useMeasureRef(boxed ? subject ?? null : null)
@@ -197,26 +198,37 @@ function useLayoutRefs<Ref>(ref: ForwardedRef<Ref>, subject: NonNullable<ScrollT
   return { box, attach, node: (boxed ? box.node : paint.node) as RefObject<Measurable | null> }
 }
 
-function hostLayers(style: StyleLike, inline: boolean | null) {
-  return inline || typeof style === 'function' ? undefined : visibilityStyles(style)
+function hostLayers(style: StyleLike, inline: boolean | null, pinned: boolean) {
+  if (inline || typeof style === 'function') return undefined
+  const layers = visibilityStyles(style)
+  return pinned ? { ...layers, outer: { zIndex: 1, ...layers.outer } } : layers
+}
+
+function scrollLayout(scroll: ScrollTarget, onLayout: ViewProps['onLayout']): ViewProps['onLayout'] {
+  if (!scroll) return onLayout
+  return (event) => {
+    scroll.layout(event)
+    onLayout?.(event)
+  }
 }
 
 function useHostLayout<Ref>(
-  ref: ForwardedRef<Ref>, { style, onLayout, kind, scroll }: HostLayout, options: VisibilityOptions,
+  ref: ForwardedRef<Ref>, { style, onLayout, kind, scroll, pinned }: HostLayout, options: VisibilityOptions,
 ) {
   const inRow = useRowVisibility(options)
   const observation = inRow ? { ...options, spec: undefined, onVisibility: undefined } : options
   const inline = useContext(unstable_TextAncestorContext) && kind === 'text'
   const observed = [observation.spec, observation.onVisibility].some(Boolean)
   // Keep the outer box laid out even before observation, so Fabric never reparents the paint view.
-  const layers = hostLayers(style, inline)
+  const layers = hostLayers(style, inline, pinned)
   const { box, attach, node } = useLayoutRefs(ref, scroll?.subject, Boolean(layers))
   const dirty = useVisibility(node, observation)
-  const notify = scroll ? tap(scroll.layout, onLayout) : onLayout
+  const notify = scrollLayout(scroll, onLayout)
   const notifyLayout = observed ? tap(dirty, notify) : notify
   const needsNativeBox = [observed, scroll].some(Boolean)
   if (!layers) return { inline, ref: attach, style, props: { onLayout: notifyLayout, ...(needsNativeBox && { collapsable: false }) } }
   return {
+    zIndex: layers.outer.zIndex,
     box: { ref: box.attach, style: kind === 'scroll' ? [SCROLL_LAYOUT, layers.outer] : layers.outer, onLayout: notifyLayout },
     inline, ref: attach, style: layers.inner, props: { onLayout: undefined },
   }
@@ -267,9 +279,18 @@ function useHostContent(
 
 function scrollPaint(bound: ReturnType<typeof useBoundDeclaration>, scroll: ReturnType<typeof useScrollBinding>, playhead: KuiController, children: ReactNode) {
   const samples = scroll.samples ?? playhead.samples
+  if (scroll.pin?.travel !== undefined) {
+    const { frame, travel, rtl } = scroll.pin
+    children = <PinRail frame={frame} travel={travel} rtl={rtl}>{children}</PinRail>
+  }
   const ring = bound?.steps.findIndex((step) => step.renderer === 'scroll-ring') ?? -1
-  return { samples, children: ring < 0 ? children : <>{children}<ScrollRing samples={samples} step={ring}
+  return { samples, pin: scroll.pin?.frame, children: ring < 0 ? children : <>{children}<ScrollRing samples={samples} step={ring}
     length={bound!.steps[ring]!.style.scrollRing!} reduced={scroll.reducedMotion} /></> }
+}
+
+function withPinSpace(content: ReactElement, kind: HostKind, scroll: ReturnType<typeof useScrollBinding>, zIndex: number | undefined) {
+  if (kind !== 'view' || !scroll.managed) return content
+  return <PinSpace distance={scroll.pin?.space ?? 0} zIndex={zIndex}>{content}</PinSpace>
 }
 
 function host<Ref, Props extends KuiDeclarationProps>(
@@ -305,12 +326,12 @@ function host<Ref, Props extends KuiDeclarationProps>(
     useWarnings(travel.warnings)
     const scroll = useScrollBinding(bound, inputs?.onScrollProgress)
     useWarnings(scroll.warning)
-    const layout = useHostLayout(ref, { style: authoredStyle, onLayout: travel.onLayout, kind, scroll: scroll.target }, {
+    const layout = useHostLayout(ref, { style: authoredStyle, onLayout: travel.onLayout, kind, scroll: scroll.target, pinned: scroll.pin !== undefined }, {
       active, spec: observedActivation(spec), threshold, edge: director.edge, playhead, onVisibility,
     })
     useCadence({ active, period, onscreen, finite, playhead, director })
     const paint = scrollPaint(bound, scroll, playhead, children)
-    const style = useHostStyle(bound, layout.style, { ...playhead, samples: paint.samples }, { paths: travel.paths, pan })
+    const style = useHostStyle(bound, layout.style, { ...playhead, samples: paint.samples }, { paths: travel.paths, pan, pin: paint.pin })
     const props = { ...rest, ...layout.props, children: paint.children, style } as Omit<Props, keyof KuiDeclarationProps>
     const node = render(props, layout.ref, director.edge, { inputs, active })
     const content = useHostContent(gestureHost, node, layout, {
@@ -321,7 +342,7 @@ function host<Ref, Props extends KuiDeclarationProps>(
         <KuiCompiledContext.Provider value={bound}>
           <KuiPlayheadContext.Provider value={playhead}>
             <KuiDelayContext.Provider value={undefined}>
-              {gone ? null : <>{travel.overlay}{content}</>}
+              {gone ? null : <>{travel.overlay}{withPinSpace(content, kind, scroll, layout.zIndex)}</>}
             </KuiDelayContext.Provider>
           </KuiPlayheadContext.Provider>
         </KuiCompiledContext.Provider>

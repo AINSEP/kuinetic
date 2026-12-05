@@ -36,6 +36,7 @@ const RENDERERS: Readonly<Record<RendererName, Requirements>> = {
   swipe: { hosts: ['view', 'pressable'], parts: [] },
   hold: { hosts: ['view', 'pressable'], parts: [] },
   carousel: { hosts: ['carousel'], parts: [] },
+  'scroll-pin': { hosts: ['view'], parts: [] },
   'scroll-ring': { hosts: ['view'], parts: [] },
   'scroll-progress': { hosts: ['view', 'text', 'pressable', 'scroll', 'carousel'], parts: [] },
 }
