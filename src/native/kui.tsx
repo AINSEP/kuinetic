@@ -175,6 +175,10 @@ function useDeclaration(
   return declaration
 }
 
+function attachmentInputs(inputs: KuiInputs | undefined) {
+  return { svg: inputs?.svg, media: inputs?.media, showcase: inputs?.showcase }
+}
+
 function useBoundDeclaration(declaration: KuiDeclaration | undefined, host: Pick<Attachment, 'kind' | 'parts' | 'svg' | 'media' | 'showcase' | 'inline' | 'scrollAxis'>,
   authored: StyleLike, { text, textLines }: Pick<Attachment, 'text' | 'textLines'>) {
   const { kind, parts, svg, media, showcase, inline, scrollAxis } = host
@@ -471,7 +475,7 @@ function host<Ref, Props extends KuiDeclarationProps>(name: string, kind: HostKi
     const contentText = (rest as { children?: ReactNode }).children
     const text = useTextBinding(kind, contentText)
     const inline = useInlineText(kind)
-    const bound = useBoundDeclaration(declaration, { kind, parts, svg: inputs?.svg, media: inputs?.media, showcase: inputs?.showcase, inline, scrollAxis: scrollHostAxis(name, rest) }, authoredStyle, text)
+    const bound = useBoundDeclaration(declaration, { kind, parts, ...attachmentInputs(inputs), inline, scrollAxis: scrollHostAxis(name, rest) }, authoredStyle, text)
     const icon = useSvgIcon(bound, declaration, rest as ViewProps)
     const audio = useHostAudio(bound, inputs)
     const { period, onscreen, onVisibility, visible, finite, cycle, onCycle } = useHostVisibility(declaration, bound, present)

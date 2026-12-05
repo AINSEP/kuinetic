@@ -46,10 +46,14 @@ export interface StyleBase {
   boxShadow?: ViewStyle['boxShadow']
 }
 
+function hasHostMotion(style: StyleTrack): boolean {
+  return Boolean(style.channels.length > 0 || style.origin || style.path || style.turn)
+}
+
 function isStyleStep({ renderer, style }: CompiledDeclaration['steps'][number], invalid?: boolean): boolean {
   if (renderer === 'interaction') return true
   const paintsHost = renderer === 'style' || style.moving?.kind === 'extrusion' || style.feedback?.kind === 'particles' || (renderer === 'form' && invalid)
-  return Boolean(paintsHost && (style.channels.length > 0 || style.origin || style.path || style.turn))
+  return Boolean(paintsHost && hasHostMotion(style))
 }
 
 /** The live steps of a compiled declaration that paint something. */
