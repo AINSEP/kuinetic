@@ -352,6 +352,9 @@ it('drops a queued completion after another Next and after keyed reconciliation'
   frame(500)
   expect(pending).toHaveLength(1)
   carousel.press('Next')
+  expect(carousel.slides().map((slide) => getAnimatedStyle(slide).transform)).toEqual([
+    [{ translateX: '-100%' }], [{ translateX: '0%' }], [{ translateX: '100%' }],
+  ])
   deliver()
   expect(change).not.toHaveBeenCalled()
   frame(500)
@@ -363,6 +366,87 @@ it('drops a queued completion after another Next and after keyed reconciliation'
   deliver()
   expect(carousel.active()).toEqual(['b'])
   expect(change.mock.calls).toEqual([[2]])
+})
+
+it.each([
+  ['slide', 'transform', [[{ translateX: '-25%' }], [{ translateX: '75%' }], [{ translateX: '175%' }]]],
+  ['fade', 'opacity', [0.75, 0.25, 0]],
+] as const)('keeps the painted %s pose when Next replaces a quarter-complete passage', (transition, channel, expected) => {
+  const change = jest.fn()
+  const carousel = mount(deck({ fx: `carousel-${transition} 400ms ease:linear`, inputs: { onActiveIndexChange: change } }))
+  const pose = () => carousel.slides().map((slide) => getAnimatedStyle(slide)[channel])
+  carousel.press('Next')
+  frame(100)
+  expect(pose()).toEqual(expected)
+  carousel.press('Next')
+  expect(pose()).toEqual(expected)
+  frame(400)
+  deliver()
+  expect(change.mock.calls).toEqual([[2]])
+})
+
+it('restores the source pose, dot and interaction on cancel and starts a fresh autoplay interval', () => {
+  const change = jest.fn()
+  let motion!: KuiController
+  function Controlled() {
+    motion = useKui('carousel-fade 400ms ease:linear autoplay:2s')
+    return deck({ motion, inputs: { onActiveIndexChange: change } })
+  }
+  const carousel = mount(<Controlled />)
+  carousel.layout(0)
+  const pose = () => carousel.slides().map((slide) => getAnimatedStyle(slide).opacity)
+  const dots = () => carousel.dots().map((dot) => dot.props.accessibilityState.selected)
+  carousel.press('Next')
+  frame(200)
+  expect(pose()).toEqual([0.5, 0.5, 0])
+  expect(dots()).toEqual([false, true, false])
+  act(() => motion.cancel())
+  expect(pose()).toEqual([1, 0, 0])
+  expect(dots()).toEqual([true, false, false])
+  expect(carousel.active()).toEqual(['a'])
+  expect(carousel.slides().map(({ props }) => props.pointerEvents)).toEqual(['auto', 'none', 'none'])
+  expect(change).not.toHaveBeenCalled()
+  wait(1999)
+  expect(dots()).toEqual([true, false, false])
+  wait(1)
+  expect(dots()).toEqual([false, true, false])
+  frame(400)
+  deliver()
+  expect(change.mock.calls).toEqual([[1]])
+})
+
+it.each(['release', 'cancel'] as const)('keeps autoplay out of a held loop drag through %s and settle', (finish) => {
+  const change = jest.fn()
+  const carousel = mount(deck({ fx: 'carousel-loop 400ms ease:linear controls:auto autoplay:2s', inputs: { onActiveIndexChange: change } }))
+  carousel.layout(0)
+  const layout = (width: number) => ({ nativeEvent: { layout: { width, height: 40, x: 0, y: 0 } } })
+  act(() => {
+    carousel.tree.root.findAllByType(View).find(({ props }) => props.style?.[0]?.gap === 10)!.props.onLayout(layout(80))
+    carousel.slides().forEach((slide, index) => slide.props.onLayout(layout([80, 140, 100][index]!)))
+  })
+  const pan = createGestureController(getByGestureTestId('deck-swipe') as PanGesture)
+  const offset = () => getAnimatedStyle(carousel.slides()[0]!).transform
+  wait(1500)
+  act(() => { pan.begin(); pan.activate(); pan.update({ translationX: -60 }) })
+  expect(offset()).toEqual([{ translateX: -60 }])
+  wait(500)
+  expect(carousel.active()).toEqual(['a'])
+  expect(offset()).toEqual([{ translateX: -60 }])
+  act(() => pan.update({ translationX: -85 }))
+  expect(offset()).toEqual([{ translateX: -85 }])
+  act(() => finish === 'release' ? pan.end() : pan.cancel())
+  deliver()
+  frame(200)
+  wait(2000)
+  expect(change).not.toHaveBeenCalled()
+  frame(200)
+  deliver()
+  const index = finish === 'release' ? 1 : 0
+  expect(carousel.active()).toEqual([keys[index]])
+  wait(1999)
+  expect(carousel.active()).toEqual([keys[index]])
+  wait(1)
+  expect(carousel.active()).toEqual([keys[index + 1]])
 })
 
 it('uses an attached controller to pause, seek and reverse a fade to the original slide', () => {

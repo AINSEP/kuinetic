@@ -1,8 +1,9 @@
 import { useCallback, useContext, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { ComponentProps, ComponentRef, ReactNode, Ref } from 'react'
-import { Button, Pressable, StyleSheet, Text, View } from 'react-native'
+import { Button, Platform, Pressable, StyleSheet, Text, View } from 'react-native'
 import type { ListRenderItemInfo, ViewProps } from 'react-native'
 import Animated, { useAnimatedStyle, useSharedValue } from 'react-native-reanimated'
+import type { SharedValue } from 'react-native-reanimated'
 import { reconcileActiveIndex } from '../../shared/carousel/indexing.js'
 import { SWIPEABLE_PARAMETERS } from '../../shared/gesture/descriptors.js'
 import type { Direction } from '../../shared/gesture/math.js'
@@ -16,16 +17,18 @@ import { HostGestures } from '../gesture/index.js'
 import { REST_PAN } from '../gesture/pan.js'
 import type { PanState } from '../gesture/pan.js'
 import type { SwipeOptions } from '../gesture/release.js'
+import { cadenceState, playbackIntent } from '../playhead/index.js'
 import type { KuiController } from '../playhead/index.js'
 import { useRowVisibility } from '../scroll/FlatList.js'
 import { inlineDirection } from '../style.js'
 import { useVisibility } from '../visibility.js'
 import { DepthDeck } from './DepthDeck.js'
 import { LoopRow, useLoopLayout } from './LoopRow.js'
+import type { LoopDrag } from './LoopRow.js'
 import { loopPassage } from './loop.js'
 import type { LoopLayout, LoopPassage } from './loop.js'
-import { carouselPose, carouselStyle, destinationIndex } from './poses.js'
-import type { CarouselTrack, Destination, Move } from './poses.js'
+import { carouselPose, carouselStyle, destinationIndex, mixCarouselPose } from './poses.js'
+import type { CarouselTrack, Destination, LinearPose, Move } from './poses.js'
 import { ringSwipe } from './ring.js'
 import { depthPassage } from './stack-orbit.js'
 import type { DepthPassage } from './stack-orbit.js'
@@ -54,6 +57,7 @@ interface Passage {
   playhead: KuiController
   pixels?: LoopPassage
   depth?: DepthPassage
+  linear?: readonly LinearPose[]
 }
 
 interface Selection {
@@ -69,6 +73,7 @@ interface SelectionOptions {
   bounded: boolean
   layout: LoopLayout | undefined
   depth: boolean
+  transition: CarouselTrack['transition']
   position: number
 }
 
@@ -93,20 +98,27 @@ interface PassageOptions {
   layout: LoopLayout | undefined
   depth: boolean
   bounded: boolean
+  transition: CarouselTrack['transition']
   position: number
 }
 
 function startPassage(run: KuiController, options: PassageOptions): Passage {
-  const { from, to, count, destination, pickup, previous, layout, depth, bounded, position } = options
+  const { from, to, count, destination, pickup, previous, layout, depth, bounded, transition, position } = options
   const passage: Passage = { from, playhead: run }
-  if (!layout && !depth) return passage
-  const progress = run.samples.value[position]!.progress
+  const progress = previous ? run.samples.value[position]!.progress : 0
   if (layout) passage.pixels = loopPassage(layout, { from, to, adjacent: typeof destination !== 'number', previous: previous?.pixels, pickup, progress })
   if (depth) passage.depth = depthPassage({ from, to, count, bounded, destination, previous: previous?.depth, progress })
+  if (transition === 'slide' || transition === 'fade') {
+    const painted = previous?.linear
+    passage.linear = Array.from({ length: count }, (_, at) => {
+      const rest = carouselPose(transition, from - at)
+      return painted ? mixCarouselPose(painted[at]!, rest, progress) : rest
+    })
+  }
   return passage
 }
 
-function useSelection(keys: readonly string[], { active, run, notify, bounded, layout, depth, position }: SelectionOptions) {
+function useSelection(keys: readonly string[], { active, run, notify, bounded, layout, depth, transition, position }: SelectionOptions) {
   const [selection, setSelection] = useState<Selection>(() => ({ keys, index: 0 }))
   const current = useRef(selection)
   const callback = useRef(notify)
@@ -134,16 +146,23 @@ function useSelection(keys: readonly string[], { active, run, notify, bounded, l
     if (forward && pending.passage.from !== pending.index) callback.current?.(pending.index)
   }), [commit, run])
 
+  useLayoutEffect(() => run && playbackIntent(run).subscribe(() => {
+    const pending = current.current
+    if (pending.passage?.playhead === run && cadenceState(run) === 'idle') {
+      commit({ keys: pending.keys, index: pending.passage.from })
+    }
+  }), [commit, run])
+
   const move = useCallback<Move>((destination, pickup) => {
     const { index: from, passage } = current.current
     const to = destinationIndex(destination, from, keys.length, bounded)
     if (from === to && (pickup === undefined || !run)) return false
-    const next = run ? startPassage(run, { from, to, count: keys.length, destination, pickup, previous: passage, layout, depth, bounded, position }) : undefined
+    const next = run ? startPassage(run, { from, to, count: keys.length, destination, pickup, previous: passage, layout, depth, bounded, transition, position }) : undefined
     commit({ keys, index: to, passage: next })
     if (run) run.restart()
     else callback.current?.(to)
     return true
-  }, [keys, run, commit, bounded, layout, depth, position])
+  }, [keys, run, commit, bounded, layout, depth, transition, position])
   return { index, passage: valid ? passage : undefined, move }
 }
 
@@ -163,9 +182,11 @@ interface AutoplayOptions {
   device: DeviceState
   edge: Director['edge']
   move: Move
+  drag: SharedValue<LoopDrag | null>
+  dragEpoch: number
 }
 
-function useAutoplay({ active, media, period, playhead, paused, index, device, edge, move }: AutoplayOptions) {
+function useAutoplay({ active, media, period, playhead, paused, index, device, edge, move, drag, dragEpoch }: AutoplayOptions) {
   const node = useRef<ComponentRef<typeof View>>(null)
   const [onscreen, setOnscreen] = useState<boolean>()
   const { focused } = useContext(KuiContext)
@@ -180,10 +201,11 @@ function useAutoplay({ active, media, period, playhead, paused, index, device, e
     if (!eligible) return
     const timer = globalThis.setTimeout(() => {
       const current = deviceSnapshot()
-      if (deviceAllowsMotion(current, true) && !current.reducedMotion) move('next')
+      // Check the UI-owned drag even if JS has not received a gesture callback yet.
+      if (!drag.value && deviceAllowsMotion(current, true) && !current.reducedMotion) move('next')
     }, period)
     return () => globalThis.clearTimeout(timer)
-  }, [eligible, period, move, index])
+  }, [eligible, period, move, index, drag, dragEpoch])
   return { node, onLayout, onscreen: onscreen === true }
 }
 
@@ -192,20 +214,18 @@ interface SlideProps {
   samples: KuiController['samples']
   position: number
   index: number
-  from: number | undefined
+  start: LinearPose | undefined
   current: number
   direction: number
   children: ReactNode
 }
 
-function Slide({ transition, samples, position, index, from, current, direction, children }: Readonly<SlideProps>) {
+function Slide({ transition, samples, position, index, start, current, direction, children }: Readonly<SlideProps>) {
   const active = index === current
-  const to = carouselPose(transition, (current - index) * direction)
-  const start = carouselPose(transition, ((from ?? current) - index) * direction)
+  const to = carouselPose(transition, current - index)
   const animated = useAnimatedStyle(() => {
     'worklet'
-    const progress = from === undefined ? 1 : samples.value[position]!.progress
-    return carouselStyle(start, to, progress)
+    return carouselStyle(start ?? to, to, start ? samples.value[position]!.progress : 1, direction)
   })
   return (
     <Animated.View
@@ -266,13 +286,14 @@ function useCarouselTrack(reduced: boolean) {
   const track = step?.style.carousel ?? staticTrack
   const run = step && step.durationMs > 0 ? playhead : undefined
   const crossfade = reduced && compiled?.reducedMotion === 'crossfade'
-  const transition = crossfade ? 'fade' : track.transition
-  const depth = depthTrack(track)
-  return { playhead, position: position!, track, run, transition, depth, crossfade }
+  return { playhead, position: position!, track, run, crossfade, ...carouselPresentation(track, crossfade) }
 }
 
-function depthTrack(track: CarouselTrack) {
-  return track.transition === 'stack' || track.transition === 'orbit' || track.transition === 'ring' ? track : undefined
+function carouselPresentation(track: CarouselTrack, crossfade: boolean) {
+  // Android's matrix decomposition cannot preserve a translated plane's perspective.
+  if (track.transition === 'ring' && Platform.OS === 'android') return { transition: 'fade' as const, depth: undefined }
+  const depth = track.transition === 'stack' || track.transition === 'orbit' || track.transition === 'ring' ? track : undefined
+  return { transition: crossfade ? 'fade' as const : track.transition, depth }
 }
 
 interface SwipeProps {
@@ -306,14 +327,17 @@ export function Carousel<Item>({
   const deck = useDeck(keys, { active, inputs, device })
   const { playhead, track, index, passage, move, bounded, advance } = deck
   const [pausedHere, setPausedHere] = useState(false)
+  const drag = useSharedValue<LoopDrag | null>(null)
+  const [dragEpoch, setDragEpoch] = useState(0)
+  const onDragSettled = useCallback(() => setDragEpoch((epoch) => epoch + 1), [])
   const videos = track.activeVideo ? inputs?.videos : undefined
-  const autoplay = useAutoplay({ active: advance, media: active && videos !== undefined, period: track.intervalMs, playhead, index, move, device, edge,
+  const autoplay = useAutoplay({ active: advance, media: active && videos !== undefined, period: track.intervalMs, playhead, index, move, device, edge, drag, dragEpoch,
     paused: paused || pausedHere || passage !== undefined })
   const pause = track.intervalMs > 0 ? { paused: pausedHere, toggle: () => setPausedHere((current) => !current) } : undefined
   return (
     <Animated.View {...props} ref={hostRef} testID={testID}>
       <View ref={autoplay.node} collapsable={false} style={styles.viewport} onLayout={autoplay.onLayout}>
-        <DeckCards deck={deck} keys={keys} testID={testID} cards={data.map((item, at) => {
+        <DeckCards deck={deck} keys={keys} testID={testID} drag={drag} onDragSettled={onDragSettled} cards={data.map((item, at) => {
           const card = renderItem({ item, index: at })
           const clip = videos?.[keys[at]!]
           return <>{clip ? <VideoSurface clip={clip} track={contentVideo} controls
@@ -330,31 +354,32 @@ interface DeckCardsProps {
   keys: readonly string[]
   cards: ReactNode[]
   testID: string | undefined
+  drag: SharedValue<LoopDrag | null>
+  onDragSettled: () => void
 }
 
-function DeckCards({ deck, keys, cards, testID }: Readonly<DeckCardsProps>) {
+function DeckCards({ deck, keys, cards, testID, drag, onDragSettled }: Readonly<DeckCardsProps>) {
   const { playhead, index, passage, position, move, transition, direction, geometry, swipe, swipeAxis, swipeDirection, depth, crossfade } = deck
   const { samples } = playhead
   if (transition === 'loop') {
     return <LoopRow keys={keys} index={index} direction={direction} geometry={geometry} passage={passage?.pixels}
-      samples={samples} position={position} swipe={swipe} move={move} testID={testID} cards={cards} />
+      samples={samples} position={position} swipe={swipe} move={move} drag={drag} onDragSettled={onDragSettled} testID={testID} cards={cards} />
   }
-  const from = passage?.from
   return (
     <Swipe active={swipe} axis={swipeAxis} direction={swipeDirection} move={move} testID={testID}>
       {depth ? <DepthDeck track={depth} keys={keys} index={index} direction={direction} passage={passage?.depth}
-        samples={samples} position={position} crossfade={crossfade} cards={cards} /> : <LinearCards {...{ transition, position, samples, index, from, direction, keys, cards }} />}
+        samples={samples} position={position} crossfade={crossfade} cards={cards} /> : <LinearCards {...{ transition, position, samples, index, passage, direction, keys, cards }} />}
     </Swipe>
   )
 }
 
-function LinearCards({ transition, position, samples, index, from, direction, keys, cards }: Omit<SlideProps, 'current' | 'children'> & {
-  keys: readonly string[]; cards: ReactNode[]
+function LinearCards({ transition, position, samples, index, passage, direction, keys, cards }: Omit<SlideProps, 'current' | 'children' | 'start'> & {
+  keys: readonly string[]; cards: ReactNode[]; passage: Passage | undefined
 }) {
-  if (transition === 'warp') return <WarpDeck {...{ keys, cards, from, index }} timing={{ samples, step: position }} />
+  if (transition === 'warp') return <WarpDeck {...{ keys, cards, index }} from={passage?.from} timing={{ samples, step: position }} />
   return <>{cards.map((card, at) => (
     <Slide key={keys[at]} transition={transition} position={position} samples={samples}
-      index={at} current={index} from={from} direction={direction}>
+      index={at} current={index} start={passage?.linear?.[at]} direction={direction}>
       {card}
     </Slide>
   ))}</>
@@ -366,10 +391,10 @@ function useDeck(keys: readonly string[], { active, inputs, device }: Pick<Conte
   const geometry = useLoopLayout(keys, direction)
   const layout = carousel.transition === 'loop' ? geometry.layout : undefined
   const { track } = carousel
-  const bounded = track.transition === 'ring' ? track.bounded : track.transition === 'loop' && !geometry.layout?.looping
+  const bounded = 'bounded' in track ? track.bounded : track.transition === 'loop' && !geometry.layout?.looping
   const gesture = track.transition === 'ring' ? ringSwipe(track, direction) : { axis: 'x' as const, direction }
   const selection = useSelection(keys, { active, run: carousel.run, notify: inputs?.onActiveIndexChange,
-    bounded, layout, depth: carousel.depth !== undefined, position: carousel.position })
+    bounded, layout, depth: carousel.depth !== undefined, transition: carousel.transition, position: carousel.position })
   const advance = active && keys.length > 1
   return { ...carousel, ...selection, direction, geometry, bounded, advance,
     swipeAxis: gesture.axis, swipeDirection: gesture.direction, swipe: advance && track.swipe && device.active }

@@ -7,7 +7,7 @@ import {
   ringRadius, ringSpacing, ringTilt, ringTravelSign, ringWantedRadius,
 } from '../../shared/geometry/three-d/ring.js'
 import { ABSOLUTE_BASIS, toPixels } from '../../shared/js-params.js'
-import { projectPlane } from '../projection.js'
+import { planeBasis, projectBasis } from '../projection.js'
 import { measureSpatial, spatialPose } from './spatial.js'
 
 const RAD = Math.PI / 180
@@ -111,8 +111,15 @@ export function ringStyle(track: RingTrack, frame: RingFrame, card: { place: num
   const pose = shape === 'ring' ? ringPose(track, angle, frame.radius)
     : spatialPose(shape, track, frame, { ...card, angle })
   const camera = track.facing === 'camera' && shape !== 'coverflow'
-  const plane = camera ? { ...pose, pitch: 0, yaw: 0, localPitch: 0 } : pose
-  const matrix = pose.opacity > 0 ? projectPlane({ ...plane, scale: frame.scale }, track.perspective, frame.width, frame.height) : undefined
-  return { style: { opacity: matrix ? pose.opacity : 0, transform: matrix ? [{ matrix }] : [], zIndex: matrix ? pose.z : 0 },
-    eligible: pose.front }
+  const basis = camera ? planeBasis(0, 0) : planeBasis(pose.pitch, pose.yaw, pose.localPitch)
+  let { opacity, front } = pose
+  if (!camera && shape === 'ring') {
+    const [nx, ny, nz] = basis[2]
+    // The radial face must point toward the finite camera, not just toward positive Z.
+    front = nz * (track.perspective - pose.z) - nx * pose.x - ny * pose.y > 1e-6
+    opacity = Number(front)
+  }
+  const matrix = opacity > 0 ? projectBasis([pose.x, pose.y, pose.z], basis, track.perspective, frame) : undefined
+  if (!matrix) return { style: { opacity: 0, transform: [], zIndex: 0 }, eligible: false }
+  return { style: { opacity, transform: [{ matrix }], zIndex: pose.z }, eligible: front }
 }

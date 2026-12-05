@@ -1,5 +1,5 @@
 import type { ReactElement } from 'react'
-import { StyleSheet, Text, View } from 'react-native'
+import { Platform, StyleSheet, Text, View } from 'react-native'
 import * as reanimated from 'react-native-reanimated'
 import { act, create } from 'react-test-renderer'
 import type { ReactTestRenderer } from 'react-test-renderer'
@@ -88,6 +88,13 @@ it('binds reversed input keys in shared order and a positive quarter turn puts t
   expectVisible(tree, ['front', 'left'])
   expect(matrix(tree, 0)[12]).toBeCloseTo(42.42640687)
   expect(matrix(tree, 3)[12]).toBeCloseTo(-42.42640687)
+  // At 45° both inner edges are at x=0, z=60 sqrt(2) before perspective.
+  for (const [face, x] of [[0, -60], [3, 60]] as const) {
+    const m = matrix(tree, face)
+    const w = m[3]! * x + m[15]!
+    expect((m[0]! * x + m[12]!) / w).toBeCloseTo(0, 8)
+    expect(60 / w).toBeCloseTo(60 / (1 - 60 * Math.SQRT2 / 1200), 8)
+  }
   expect(paint(tree, 3).zIndex).toBeGreaterThan(paint(tree, 0).zIndex)
   seek(1)
   expectVisible(tree, ['left'])
@@ -98,6 +105,17 @@ it('binds reversed input keys in shared order and a positive quarter turn puts t
   exit()
   expectVisible(tree, ['front', 'left'], false)
   expect(warn).not.toHaveBeenCalled()
+})
+
+it('uses one flat touch target at the Android cube seam', () => {
+  jest.replaceProperty(Platform, 'OS', 'android')
+  const { tree, measure, seek } = scene('cube-rotate parts:cube 1000ms linear')
+  measure(120)
+  for (const [at, key] of [[44 / 90, 'front'], [0.5, 'left'], [46 / 90, 'left']] as const) {
+    seek(at)
+    expectVisible(tree, [key])
+    expect(faces(tree).map((node) => getAnimatedStyle(node).transform)).toEqual([[], [], [], [], [], []])
+  }
 })
 
 it('reads the web tumble endpoints and combines all three rotations into finite ordered planes', () => {

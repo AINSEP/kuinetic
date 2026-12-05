@@ -158,8 +158,27 @@ it('fits flat orbit using the widest card and keeps symmetric ties in key order 
   expect(interactions('b')).toEqual(hidden)
 })
 
-it('takes the nearest orbit route for a dot and continues from an interrupted pose', () => {
-  render('carousel-orbit 400ms ease:linear controls:auto facing:inward radius:40px arc:.5turn', orbitKeys)
+it('keeps the fourth card continuous across the midpoint of a 180° orbit', () => {
+  render('carousel-orbit 400ms ease:linear controls:auto arc:180deg radius:40px', ['a', 'b', 'c', 'd'])
+  act(() => {
+    viewport().props.onLayout(layout(200, 0))
+    for (const key of ['a', 'b', 'c', 'd']) card(key).props.onLayout(layout(60, 60))
+  })
+  button('Next')
+  for (const [progress, degrees] of [[0.49, 112.95], [0.51, 112.05]] as const) {
+    seek(progress)
+    expect(paint('d').opacity).toBe(1)
+    const [rotation, translation] = paint('d').transform as [{ rotate: string }, { translateY: number }]
+    expect(parseFloat(rotation.rotate)).toBeCloseTo(degrees, 8)
+    expect(translation.translateY).toBe(-40)
+  }
+})
+
+it.each([
+  ['1turn', '22.5deg', 'Next', 'b'],
+  ['.5turn', '-33.75deg', 'Previous', 'c'],
+])('uses the %s orbit route for a dot and continues from an interrupted pose', (arc, angle, action, selected) => {
+  render(`carousel-orbit 400ms ease:linear controls:auto facing:inward radius:40px arc:${arc}`, orbitKeys)
   act(() => {
     viewport().props.onLayout(layout(200, 0))
     orbitKeys.forEach((key) => card(key).props.onLayout(layout(60, 60)))
@@ -167,11 +186,12 @@ it('takes the nearest orbit route for a dot and continues from an interrupted po
     dot.props.onPress()
   })
   seek(0.25)
-  expect(paint('b').transform).toEqual([{ rotate: '11.25deg' }, { translateY: -40 }, { rotate: '180deg' }])
-  button('Next')
-  expect(paint('b').transform).toEqual([{ rotate: '11.25deg' }, { translateY: -40 }, { rotate: '180deg' }])
+  const pose = [{ rotate: angle }, { translateY: -40 }, { rotate: '180deg' }]
+  expect(paint('b').transform).toEqual(pose)
+  button(action)
+  expect(paint('b').transform).toEqual(pose)
   seek(1)
-  expect(interactions('b')).toEqual(eligible)
+  expect(interactions(selected)).toEqual(eligible)
 })
 
 it('supports the flat pile and swipe leave pose and diagnoses other shapes', () => {
@@ -224,7 +244,7 @@ it('keeps the native pose sampler and all reachable shared functions workletized
   check(depthPosition)
   expect(new Set([...visited].map((fn) => (fn as { name: string }).name))).toEqual(new Set([
     'circularOffset', 'clamp', 'compareDepth', 'coverflowFace', 'deckPose', 'depthCards', 'depthPose', 'depthPosition', 'helixCentre', 'orbitPose', 'orbitStyle',
-    'planeBasis', 'projectBasis', 'projectPlane', 'ringAngle', 'ringFacesCamera', 'ringPose', 'ringStyle', 'ringTilt', 'snapPosition', 'spatialPose',
+    'planeBasis', 'projectBasis', 'ringAngle', 'ringFacesCamera', 'ringPose', 'ringStyle', 'ringTilt', 'snapPosition', 'spatialPose',
     'sphereFacesCamera', 'sphereNormal', 'stackFace', 'stackPlace', 'stackPose', 'stackStyle', 'wrapPlace',
   ]))
 })

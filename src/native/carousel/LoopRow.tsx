@@ -1,4 +1,4 @@
-import { useContext, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useContext, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { StyleSheet, View } from 'react-native'
 import type { LayoutChangeEvent } from 'react-native'
@@ -43,11 +43,13 @@ interface LoopRowProps {
   position: number
   swipe: boolean
   move: Move
+  drag: SharedValue<LoopDrag | null>
+  onDragSettled: () => void
   testID?: string
   cards: ReactNode[]
 }
 
-interface Drag {
+export interface LoopDrag {
   id: number
   origin: number
   pixel: number
@@ -55,22 +57,27 @@ interface Drag {
 
 const swipeVelocity = Number(SWIPEABLE_PARAMETERS.velocity.default)
 
-function useLoopDrag({ index, swipe, move, geometry: { layout }, testID }: LoopRowProps, shown: SharedValue<number>) {
+function useLoopDrag({ index, swipe, move, geometry: { layout }, testID, drag, onDragSettled }: LoopRowProps, shown: SharedValue<number>) {
   const { focused } = useContext(KuiContext)
   const viewport = useContext(KuiScrollContext)
-  const drag = useSharedValue<Drag | null>(null)
   const generation = useSharedValue(0)
   const handoff = useRef<number | undefined>(undefined)
   const enabled = swipe && focused && layout !== undefined
   const lifetime = useMemo(() => ({ live: false }), [layout, index, enabled])
+  useLayoutEffect(() => () => { drag.value = null }, [drag])
+  const clear = useCallback(() => {
+    if (!drag.value) return
+    drag.value = null
+    onDragSettled()
+  }, [drag, onDragSettled])
   useLayoutEffect(() => {
     lifetime.live = enabled
-    drag.value = null
+    clear()
     return () => { lifetime.live = false }
-  }, [lifetime, enabled, drag])
+  }, [lifetime, enabled, clear])
   useLayoutEffect(() => {
     if (handoff.current === undefined) return
-    if (drag.value?.id === handoff.current) drag.value = null
+    if (drag.value?.id === handoff.current) clear()
     handoff.current = undefined
   })
   const finish = (id: number, pixel: number, velocityX: number, canceled: boolean) => {
@@ -83,7 +90,7 @@ function useLoopDrag({ index, swipe, move, geometry: { layout }, testID }: LoopR
     handoff.current = id
     if (!move(destination, pixel)) {
       handoff.current = undefined
-      drag.value = null
+      clear()
     }
   }
   const config: PanGestureConfig = {
@@ -108,7 +115,7 @@ function useLoopDrag({ index, swipe, move, geometry: { layout }, testID }: LoopR
     },
   }
   Object.assign(config, directionConfig('x', viewport))
-  return { drag, gesture: usePanGesture(config) }
+  return usePanGesture(config)
 }
 
 interface LoopCardProps {
@@ -117,7 +124,7 @@ interface LoopCardProps {
   measure: (event: LayoutChangeEvent) => void
   layout: LoopLayout | undefined
   shown: SharedValue<number>
-  drag: SharedValue<Drag | null>
+  drag: SharedValue<LoopDrag | null>
   children: ReactNode
 }
 
@@ -136,7 +143,7 @@ function LoopCard({ active, at, measure, layout, shown, drag, children }: Readon
 }
 
 export function LoopRow(props: Readonly<LoopRowProps>) {
-  const { keys, index, direction, geometry: { layout, measure, onLayout }, passage, samples, position, cards } = props
+  const { keys, index, direction, geometry: { layout, measure, onLayout }, passage, samples, position, cards, drag } = props
   const { gestureRoot } = useContext(KuiContext)
   const resting = layout?.row.centres[index] ?? 0
   const motion = passage?.layout === layout ? passage : undefined
@@ -144,7 +151,7 @@ export function LoopRow(props: Readonly<LoopRowProps>) {
     'worklet'
     return motion ? sampleLoop(motion, samples.value[position]!.progress) : resting
   })
-  const { drag, gesture } = useLoopDrag(props, shown)
+  const gesture = useLoopDrag(props, shown)
   const row = (
     <View onLayout={onLayout} style={[styles.row, { direction: direction === 1 ? 'ltr' : 'rtl' }]}>
       {keys.map((key, at) => (

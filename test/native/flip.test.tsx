@@ -55,7 +55,7 @@ const parts = {
 }
 const compile = (fx: string) => compileDeclaration(normalizeFx(fx))
 const paint = (tree: ReactTestRenderer) => tree.root.findAllByType(View).find(({ props }) => props.testID === 'paint')!
-const faces = (tree: ReactTestRenderer) => tree.root.findAllByType(View).filter(({ props }) => props.accessibilityElementsHidden !== undefined)
+const faces = (tree: ReactTestRenderer) => tree.root.findAllByType(View).filter(({ props }) => props.jestAnimatedProps?.value.accessibilityElementsHidden !== undefined)
 const control = (tree: ReactTestRenderer) => tree.root.findAllByType(Button).find(({ props }) => props.title === 'Flip card')!
 const press = (tree: ReactTestRenderer) => act(() => control(tree).props.onPress())
 
@@ -117,9 +117,8 @@ function expectFaces(tree: ReactTestRenderer, visible: number | null) {
   expect(both).toHaveLength(2)
   both.forEach((face, index) => {
     const eligible = index === visible
-    expect(face).toHaveAnimatedStyle({ pointerEvents: eligible ? 'auto' : 'none' })
-    expect(face.props).toMatchObject({
-      accessibilityElementsHidden: !eligible, importantForAccessibility: eligible ? 'auto' : 'no-hide-descendants',
+    expect(face.props.jestAnimatedProps.value).toMatchObject({
+      pointerEvents: eligible ? 'auto' : 'none', accessibilityElementsHidden: !eligible, importantForAccessibility: eligible ? 'auto' : 'no-hide-descendants',
     })
   })
 }
@@ -141,6 +140,24 @@ it('hands input and accessibility to the only painted face at 89°, 90° and 91�
   expect(tree.root.findAllByType(Button).map(({ props }) => props.title)).toEqual(['Front action', 'Back action', 'Flip card'])
   expect(tree.root.findAllByType(Text).map(({ props }) => props.children)).toContain('Caption')
   act(() => { motion.samples.value = [] })
+  expectFaces(tree, 0)
+})
+
+it('keeps face accessibility on the painted side with a stalled JS queue and reversal', () => {
+  const { tree, motion } = controlled('flip-card 180ms linear', true)
+  const delayed: (() => void)[] = []
+  jest.mocked(worklets.scheduleOnRN).mockImplementation((fn: (...args: unknown[]) => void, ...args: unknown[]) => {
+    delayed.push(() => fn(...args))
+  })
+  press(tree)
+  advance(89)
+  expectFaces(tree, 0)
+  advance(2)
+  expectFaces(tree, 1)
+  act(() => motion.reverse())
+  advance(2)
+  expectFaces(tree, 0)
+  act(() => delayed.splice(0).forEach((callback) => callback()))
   expectFaces(tree, 0)
 })
 
