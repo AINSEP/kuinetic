@@ -285,6 +285,26 @@ function scrollPaint(bound: ReturnType<typeof useBoundDeclaration>, scroll: Retu
     length={bound!.steps[ring]!.style.scrollRing!} reduced={scroll.reducedMotion} /></> }
 }
 
+function useHostPlayback(
+  declaration: KuiDeclaration | undefined, bound: ReturnType<typeof useBoundDeclaration>,
+  { kind, present, motion }: { kind: HostKind; present: boolean; motion: KuiController | undefined }, delay?: number,
+) {
+  const flip = flipCardBinding(bound)
+  const toggle = pressableToggle(kind, bound)
+  const hasFlip = Boolean(flip)
+  const { spec, threshold } = useMemo(() => ({
+    spec: activationOf(declaration, toggle, hasFlip ? 'manual' : undefined), threshold: declaration?.parsed.threshold,
+  }), [declaration, toggle, hasFlip])
+  const mountedPresent = useRef(present).current // absent at mount: nothing plays until it enters
+  const immediate = kind !== 'carousel' && startsOnMount(spec)
+  const local = motion ? {} : { declaration, bound }
+  const own = usePlayhead(local.declaration, mountedPresent && immediate, delay, local.bound)
+  usePlayheadBinding(motion, bound)
+  const playhead = motion ?? own
+  const director = useDirector(declaration, spec, playhead, toggle)
+  return { flip, spec, threshold, immediate, playhead, director }
+}
+
 function host<Ref, Props extends KuiDeclarationProps>(
   name: string,
   kind: HostKind,
@@ -293,7 +313,6 @@ function host<Ref, Props extends KuiDeclarationProps>(
 ) {
   const gestureHost = kind === 'view' || kind === 'pressable'
   const fallback = kind === 'carousel' ? 'carousel' : undefined
-  const mountPlayback = kind === 'carousel' ? () => false : startsOnMount
   const Component = forwardRef<Ref, Props>(({ fx, 'data-kui': dataKui, motion, parts, inputs, present = true, onExited, ...rest }, ref) => {
     const declaration = useDeclaration(fx, dataKui, motion, fallback)
     const { style: authoredStyle, onLayout, disabled } = rest as {
@@ -302,21 +321,10 @@ function host<Ref, Props extends KuiDeclarationProps>(
     const contentText = (rest as { children?: ReactNode }).children
     const text = useTextBinding(kind, contentText)
     const bound = useBoundDeclaration(declaration, { kind, parts }, authoredStyle, text)
-    const flip = flipCardBinding(bound)
     const { period, onscreen, onVisibility, finite } = useHostCadence(declaration, bound)
-    const toggle = pressableToggle(kind, bound)
-    const hasFlip = Boolean(flip)
-    const { spec, threshold } = useMemo(() => ({
-      spec: activationOf(declaration, toggle, hasFlip ? 'manual' : undefined), threshold: declaration?.parsed.threshold,
-    }), [declaration, toggle, hasFlip])
-    const mountedPresent = useRef(present).current // absent at mount: nothing plays until it enters
     const cascade = useLayoutCascade(declaration, contentText)
-    const immediate = mountPlayback(spec)
-    const local = motion ? {} : { declaration, bound }
-    const own = usePlayhead(local.declaration, mountedPresent && immediate, cascade.delay, local.bound)
-    usePlayheadBinding(motion, bound)
-    const playhead = motion ?? own
-    const director = useDirector(declaration, spec, playhead, toggle)
+    const { flip, spec, threshold, immediate, playhead, director } =
+      useHostPlayback(declaration, bound, { kind, present, motion }, cascade.delay)
     const gone = usePresence(present, onExited, playhead, director)
     const active = present && !gone
     const { travel, pan, gestures } = useEffectLayers(bound, onLayout)

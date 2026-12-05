@@ -53,11 +53,19 @@ const RENDERERS: Readonly<Record<RendererName, Requirements>> = {
 const EMPTY_STYLE: StyleTrack = { channels: [] }
 const INPUT_RENDERERS = new Set<RendererName>(['swipe', 'hold', 'scroll-progress'])
 
-function hasTimelineDriver(renderer: RendererName, timeline: Timeline): boolean {
-  const scroll = timeline === 'scroll' || timeline === 'view'
-  if (renderer === 'flip' || renderer === 'form') return timeline === 'time'
-  if (renderer === 'scroll-ring') return scroll
-  return !scroll || renderer === 'style' || renderer === 'scroll-progress'
+const TIME_RENDERERS = new Set<RendererName>(['flip', 'form', 'split'])
+const SCROLL_RENDERERS = new Set<RendererName>(['style', 'scroll-progress', 'scroll-ring'])
+const SCROLL_TIMELINES = new Set<Timeline>(['scroll', 'view'])
+
+function timelineProblem(renderer: RendererName, style: StyleTrack, timeline: Timeline): string | undefined {
+  const scroll = SCROLL_TIMELINES.has(timeline)
+  const timed = timeline === 'time'
+  const spatial = style.turn ?? style.flipCard
+  if (spatial && !timed) return `timeline:${timeline} has no native spatial driver`
+  const timeOnly = TIME_RENDERERS.has(renderer) || (style.path && !scroll)
+  if (timeOnly && !timed) return `timeline:${timeline} has no native driver`
+  const driven = scroll ? SCROLL_RENDERERS.has(renderer) : renderer !== 'scroll-ring'
+  if (!driven) return `timeline:${timeline} has no native driver for this renderer`
 }
 
 /** Check a family's required surfaces where the declaration is attached. */
@@ -131,13 +139,7 @@ function prepareStyleRenderer(effect: ResolvedEffect) {
   return { renderer: 'style' as const, style: track, channels: [...channels], problems }
 }
 
-/** Route shared presets and tracks to a native renderer. */
-export function prepareRenderer(effect: ResolvedEffect) {
-  const browserOnly = browserOnlyValues(effect)
-  if (browserOnly.length > 0) return refuse(browserOnly)
-  const scroll = prepareScrollRenderer(effect)
-  if (scroll) return scroll
-  if (effect.primitive.id === MOTION_PATH_DESCRIPTOR.id) return preparePathRenderer(effect)
+function prepareContentRenderer(effect: ResolvedEffect) {
   if (effect.primitive.id === 'split-text' || effect.primitive.id === 'split-text-motion') return prepareSplit(effect)
   const loop = effect.spec.name === 'carousel-loop'
   if (loop || ['carousel', 'carousel-slide', 'carousel-fade'].includes(effect.spec.name)) {
@@ -147,8 +149,17 @@ export function prepareRenderer(effect: ResolvedEffect) {
       channels: [...effect.primitive.channels], problems: warnings }
   }
   if (effect.primitive.id === FLIP_CONTAINER_DESCRIPTOR.id && effect.spec.name !== 'expand-to-modal') return prepareFlipRenderer(effect)
-  const gesture = prepareGestureRenderer(effect)
-  if (gesture) return gesture
+}
+
+/** Route shared presets and tracks to a native renderer. */
+export function prepareRenderer(effect: ResolvedEffect) {
+  const browserOnly = browserOnlyValues(effect)
+  if (browserOnly.length > 0) return refuse(browserOnly)
+  const scroll = prepareScrollRenderer(effect)
+  if (scroll) return scroll
+  if (effect.primitive.id === MOTION_PATH_DESCRIPTOR.id) return preparePathRenderer(effect)
+  const renderer = prepareContentRenderer(effect) ?? prepareGestureRenderer(effect)
+  if (renderer) return renderer
   if (effect.tween) return prepareTweenRenderer(effect)
   return prepareSpatial(effect) ?? prepareField(effect) ?? prepareStyleRenderer(effect)
 }
@@ -160,8 +171,9 @@ export function bindRenderer(step: CompiledStep, host: Attachment, timeline: Tim
   const inputOnly = INPUT_RENDERERS.has(step.renderer)
   const problem = attachmentProblem(requirementsOf(step.renderer, step.effect), inputOnly ? { ...host, styleFunction: false } : host)
   const problems = problem ? [problem] : []
-  if (!hasTimelineDriver(step.renderer, timeline)) problems.push(`timeline:${timeline} has no native driver for this renderer`)
-  const style = problem ? step.style : bindStyle(step.style, host, timeline, problems)
+  const driver = timelineProblem(step.renderer, step.style, timeline)
+  if (driver) problems.push(driver)
+  const style = problem ? step.style : bindStyle(step.style, host, problems)
   if (problems.length === 0) return { ...step, style, target: { kind: 'host' } }
   diagnostics.push(...problems.map((message) => `"${step.effect}": ${message}`))
   return withoutRenderer(step, 'unsupported')
@@ -172,14 +184,11 @@ function requirementsOf(renderer: RendererName, effect: string): Requirements {
   return renderer === 'form' ? { ...requirements, parts: formParts(effect) } : requirements
 }
 
-function bindStyle(style: StyleTrack, host: Attachment, timeline: Timeline, problems: string[]): StyleTrack {
-  if (style.path && timeline !== 'time' && timeline !== 'scroll' && timeline !== 'view') problems.push(`timeline:${timeline} has no native driver`)
-  if (style.split && timeline !== 'time') problems.push(`timeline:${timeline} has no native driver`)
+function bindStyle(style: StyleTrack, host: Attachment, problems: string[]): StyleTrack {
   if (style.split) {
     const problem = splitProblem(style.split, host.text)
     if (problem) problems.push(problem)
   }
-  if ((style.turn || style.flipCard) && timeline !== 'time') problems.push(`timeline:${timeline} has no native spatial driver`)
   if (!style.tween) return style
   if (host.kind !== 'text' && style.channels.some(({ channel }) => channel === 'color')) problems.push('parameter "color" requires Kui.Text')
   return bindTweenStyle(style, host.style, problems)
