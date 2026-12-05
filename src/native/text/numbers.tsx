@@ -59,9 +59,9 @@ function labelProps(props: TextProps, text: string) {
   return { accessible: props.accessible ?? true, accessibilityLabel: props.accessibilityLabel ?? text }
 }
 
-export function NumberText({ track, ...props }: Readonly<NumberProps & { track: NumberTrack }>) {
+export function NumberText({ track, autoTokens, ...props }: Readonly<NumberProps & { track: NumberTrack; autoTokens: boolean }>) {
   const clock = useContext(KuiPlayheadContext)!
-  if (track.kind === 'tokens') return <FormattedText {...props} clock={clock} />
+  if (track.kind === 'tokens') return <FormattedText {...props} clock={clock} autoTokens={autoTokens} />
   return <CounterText {...props} clock={clock} track={track} />
 }
 
@@ -197,7 +197,7 @@ function nextTokens(value: string, previous: Token[], nextKey: number, entering:
   return { value, tokens, nextKey }
 }
 
-function FormattedText({ hostRef, clock, index, ...props }: Readonly<ClockProps>) {
+function FormattedText({ hostRef, clock, index, autoTokens, ...props }: Readonly<ClockProps & { autoTokens: boolean }>) {
   const value = props.children as string
   const [model, setModel] = useState(() => nextTokens(value, [], 0, false))
   if (model.value !== value) setModel(nextTokens(value, model.tokens, model.nextKey, true))
@@ -205,8 +205,8 @@ function FormattedText({ hostRef, clock, index, ...props }: Readonly<ClockProps>
   useEffect(() => {
     if (last.current === value) return
     last.current = value
-    clock.restart()
-  }, [clock, value])
+    if (autoTokens) clock.restart()
+  }, [autoTokens, clock, value])
   return (
     <Animated.Text {...props} {...labelProps(props, value)} ref={hostRef}>
       {model.tokens.map(({ char, key, entering }) => (

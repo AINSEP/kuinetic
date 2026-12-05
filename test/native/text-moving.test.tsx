@@ -1,6 +1,6 @@
 import { useLayoutEffect } from 'react'
 import type { ReactElement } from 'react'
-import { StyleSheet, Text, unstable_TextAncestorContext, View } from 'react-native'
+import { ScrollView, StyleSheet, Text, unstable_TextAncestorContext, View } from 'react-native'
 import { act, create } from 'react-test-renderer'
 import type { ReactTestRenderer } from 'react-test-renderer'
 import Animated from 'react-native-reanimated'
@@ -9,11 +9,17 @@ import { Kui, useKui } from '../../src/native/index'
 import type { KuiController, KuiTextProps } from '../../src/native/index'
 import { answerOs } from './os'
 
+const mockAxisMappers = jest.fn()
 const mockFrames = new Set<{ read(info: { timeSincePreviousFrame: number }): void; active: boolean }>()
 jest.mock('react-native-reanimated', () => {
   const { useRef } = jest.requireActual('react')
+  const actual = jest.requireActual('react-native-reanimated')
   return {
-    __esModule: true, ...jest.requireActual('react-native-reanimated'),
+    __esModule: true, ...actual,
+    useAnimatedProps: (...args: unknown[]) => {
+      mockAxisMappers()
+      return actual.useAnimatedProps(...args)
+    },
     useFrameCallback(read: (info: object) => void) {
       const frame = useRef({ read, active: false, setActive(active: boolean) { this.active = active } }).current
       frame.read = read
@@ -26,6 +32,7 @@ jest.mock('react-native-reanimated', () => {
 const trees: ReactTestRenderer[] = []
 beforeEach(() => {
   mockFrames.clear()
+  mockAxisMappers.mockClear()
   jest.spyOn(worklets, 'scheduleOnUI').mockImplementation((fn: (...args: unknown[]) => void, ...args: unknown[]) => fn(...args))
 })
 afterEach(() => {
@@ -111,12 +118,12 @@ it('reports rejected tags and endpoints and restores the authored variation afte
   const tree = mount(scene('var-axis axis:GRAD from:0 to:150', { fontVariationSettings: record }))
   expect(axis(tree)).toBe("'GRAD' 0")
   act(() => tree.update(scene('var-axis axis:short', { fontVariationSettings: record })))
-  expect(axis(tree)).toBe(`'wght' 425, "a'bc" 15`)
+  expect(axis(tree)).toBeUndefined()
   expect(StyleSheet.flatten(label(tree).props.style).fontVariationSettings).toEqual(record)
   act(() => tree.update(scene('var-weight from:0', { fontVariationSettings: "'wght' 475" })))
-  expect(axis(tree)).toBe("'wght' 475")
+  expect(StyleSheet.flatten(label(tree).props.style).fontVariationSettings).toBe("'wght' 475")
   act(() => tree.update(scene('var-width to:narrow', { fontVariationSettings: record })))
-  expect(axis(tree)).toBe(`'wght' 425, "a'bc" 15`)
+  expect(axis(tree)).toBeUndefined()
   expect(reporter.warn.mock.calls).toEqual([
     [expect.stringContaining('"axis:short" is not an OpenType axis tag')],
     [expect.stringContaining('parameter "from": expected at least 1')],
@@ -214,12 +221,14 @@ it('keeps one resting marquee label and the authored axes under reduced motion',
   answerOs(true)
   const tree = mount(<>
     <Kui.Text fx="marquee" testID="moving">Resting</Kui.Text>
-    <Kui.Text fx="var-axis 100ms rm:disable" testID="axes" style={{ fontVariationSettings: { wght: 380 } }}>Axes</Kui.Text>
+    <Kui.Text fx="var-axis 100ms rm:disable" testID="axes" style={{ fontVariationSettings: { wght: 380, "a'bc": 15 } }}>Axes</Kui.Text>
+    <Kui.Text fx="var-axis rm:disable" testID="raw" style={{ fontVariationSettings: "'wght' 475" }}>Raw</Kui.Text>
   </>)
-  expect(tree.root.findAllByType(Text)).toHaveLength(2)
+  expect(tree.root.findAllByType(Text)).toHaveLength(3)
   expect(rail(tree)).toBeUndefined()
   expect(label(tree).props.children).toBe('Resting')
-  expect(label(tree, 'axes').props.jestAnimatedProps.value.fontVariationSettings).toBe("'wght' 380")
+  expect(label(tree, 'axes').props.jestAnimatedProps.value.fontVariationSettings).toBe(`'wght' 380, "a'bc" 15`)
+  expect(label(tree, 'raw').props.jestAnimatedProps.value.fontVariationSettings).toBe("'wght' 475")
 })
 
 it('reports unsupported surfaces, timelines and native units', () => {
@@ -240,4 +249,24 @@ it('reports unsupported surfaces, timelines and native units', () => {
     ['"marquee": timeline:view has no native driver'],
     [expect.stringContaining('unit "em", which native cannot convert')],
   ])
+})
+
+it('never installs an axis mapper for plain or non-axis animated labels', () => {
+  mount(<><Kui.Text>Plain</Kui.Text><Kui.Text fx="fade-in">Fade</Kui.Text></>)
+  expect(mockAxisMappers).not.toHaveBeenCalled()
+})
+
+it('measures a full 160pt single-line repeat outside the 80pt viewport constraint', () => {
+  const text = 'PREFIX--SUFFIX!!'
+  const view = controlled('marquee 100ms linear repeat:1', { children: text, style: { width: 80 } })
+  expect(view.tree.root.findByType(ScrollView).props).toMatchObject({ horizontal: true, scrollEnabled: false })
+  act(() => clip(view.tree).props.onLayout(layout(80)))
+  act(() => view.label().props.onLayout(layout(160)))
+  const copies = rail(view.tree).findAllByType(Text)
+  expect(copies.map(({ props }) => props.children)).toEqual([text, text])
+  expect(StyleSheet.flatten(copies[1]!.props.style).width).toBe(160)
+  view.seek(0.5)
+  expect(rail(view.tree)).toHaveAnimatedStyle({ transform: [{ translateX: -80 }] })
+  // With 10pt glyphs the last eight characters now occupy the whole clip.
+  expect(copies[0]!.props.children.slice(8)).toBe('SUFFIX!!')
 })

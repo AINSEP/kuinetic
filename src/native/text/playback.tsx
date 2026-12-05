@@ -5,7 +5,7 @@ import type { StyleProp, TextStyle } from 'react-native'
 import Animated, { useAnimatedReaction } from 'react-native-reanimated'
 import type { SharedValue } from 'react-native-reanimated'
 import { scheduleOnRN } from 'react-native-worklets'
-import { staggerRanks } from '../../shared/stagger.js'
+import { seededRandom, staggerRanks } from '../../shared/stagger.js'
 import {
   PLAYBACK_PRESET_DESCRIPTORS, SCATTER_MS, SCRAMBLE_CHARSETS, WORD_SWAP_MS,
   naturalTypeDelay, nextWordIndex, scrambleCycleTick, scrambledFrame, scrambleTick, typewriterTick,
@@ -119,7 +119,7 @@ function wordProgram(params: Record<string, string>): Program {
   const fade = params.swap === 'fade'
   const offsets = [0]
   for (const [index, count] of counts.entries()) {
-    const swap = fade ? 2 * WORD_SWAP_MS : (count + 1 + counts[nextWordIndex(index, words.length)]!) * step
+    const swap = wordSwapMs(fade, count, counts[nextWordIndex(index, words.length)]!, step)
     offsets.push(offsets[index]! + (fade ? Math.max(interval, swap) : interval + swap))
   }
   return { kind: 'words', words, glyphs, ranks, counts, step, interval, fade, offsets, duration: offsets.at(-1)! }
@@ -157,13 +157,8 @@ function cueAt(times: number[], time: number) {
   return low
 }
 
-/** Keep the same scramble frame while the clock is within one tick. */
-function noise(tick: number) {
-  let seed = tick | 0
-  return () => {
-    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
-    return seed / 4294967296
-  }
+function wordSwapMs(fade: boolean, outgoing: number, incoming: number, step: number) {
+  return fade ? 2 * WORD_SWAP_MS : (outgoing + 1 + incoming) * step
 }
 
 type Cycle = { index: number; at: number }
@@ -186,7 +181,7 @@ function wordSwap(program: Extract<Program, { kind: 'words' }>, index: number, a
   const state = scrambleCycleTick(previous, counts, step, 0).state
   const order = ranks[state.index]!
   const frameRanks = outgoing && state.index === index ? order.map((rank) => counts[index]! - 1 - rank) : order
-  return { text: scrambledFrame(glyphs[state.index]!, state.resolved, SYMBOLS, noise(tick), frameRanks) }
+  return { text: scrambledFrame(glyphs[state.index]!, state.resolved, SYMBOLS, seededRandom(tick), frameRanks) }
 }
 
 function sample(track: InkProgram, time: number, cycle: Cycle | undefined): Ink {
@@ -194,13 +189,13 @@ function sample(track: InkProgram, time: number, cycle: Cycle | undefined): Ink 
   if (track.kind === 'type') {
     const { count, word, scatter } = track.cues[cueAt(track.times, track.loop ? time % track.duration : time)]!
     const glyphs = track.words[word]!
-    return { text: scatter ? scrambledFrame(glyphs, 0, SYMBOLS, noise(0)) : glyphs.slice(0, count).join('') }
+    return { text: scatter ? scrambledFrame(glyphs, 0, SYMBOLS, seededRandom(0)) : glyphs.slice(0, count).join('') }
   }
   if (track.kind === 'scramble') {
     if (time >= track.duration) return { text: track.source }
     const ticks = Math.floor(time / track.step) - 1
     const { resolved } = scrambleTick({ ticks, resolved: Math.floor(ticks / track.every) }, track.every, track.glyphs.length)
-    return { text: scrambledFrame(track.glyphs, resolved, track.charset, noise(ticks + 1)) }
+    return { text: scrambledFrame(track.glyphs, resolved, track.charset, seededRandom(ticks + 1)) }
   }
   return sampleWords(track, time, cycle)
 }
@@ -226,13 +221,14 @@ interface PlaybackInput {
   clock: KuiController
   runId: SharedValue<number>
   focused: boolean
+  visible: boolean
 }
 
-function usePlaybackInk({ step, cycle, clock, runId, focused }: PlaybackInput): Ink | undefined {
+function usePlaybackInk({ step, cycle, clock, runId, focused, visible }: PlaybackInput): Ink | undefined {
   const track = step.style.textPlayback!.program!
   const { elapsed, state } = clock
   const device = useDevice()
-  const enabled = deviceAllowsMotion(device, focused) && !device.reducedMotion
+  const enabled = deviceAllowsMotion(device, focused && visible) && !device.reducedMotion
   const start = step.startMs
   const source = track.source
   const current = useRef({ source, held: false, run: 0 })
@@ -269,15 +265,19 @@ function usePlaybackInk({ step, cycle, clock, runId, focused }: PlaybackInput): 
     if (!cycle || track.kind !== 'words') return
     cadence.current = INITIAL_CYCLE
     cycle.current = () => {
-      const index = nextWordIndex(cadence.current!.index, track.words.length)
-      cadence.current = { index, at: elapsed.value - start }
+      const current = cadence.current!
+      const at = elapsed.value - start
+      const index = nextWordIndex(current.index, track.words.length)
+      const swapping = current.at !== Infinity &&
+        at - current.at < wordSwapMs(track.fade, track.counts[current.index]!, track.counts[index]!, track.step)
+      if (!swapping) cadence.current = { index, at }
     }
     return () => { cycle.current = undefined; cadence.current = undefined }
   }, [cycle, elapsed, start, track.key])
   useAnimatedReaction(
-    () => ({ time: elapsed.value, status: state.value, run: runId.value }),
+    () => ({ time: elapsed.value, status: state.value, run: runId.value, enabled }),
     (now, before) => {
-      if (enabled && (now.run !== before?.run || now.status !== before.status || (now.status === 'running'
+      if (now.enabled && (!before?.enabled || now.run !== before.run || now.status !== before.status || (now.status === 'running'
         ? Math.floor(now.time / 32) !== Math.floor(before.time / 32)
         : now.time !== before.time))) scheduleOnRN(paint, now.time, now.status, now.run)
     },
@@ -285,10 +285,10 @@ function usePlaybackInk({ step, cycle, clock, runId, focused }: PlaybackInput): 
   return !device.reducedMotion && ink?.key === track.key ? ink : undefined
 }
 
-export function PlaybackText({ hostRef, step, cycle, clock, runId, focused, ...props }: Readonly<TextProps & PlaybackInput & {
+export function PlaybackText({ hostRef, step, cycle, clock, runId, focused, visible, ...props }: Readonly<TextProps & PlaybackInput & {
   hostRef: ForwardedRef<ComponentRef<typeof Animated.Text>>
 }>) {
-  const frame = usePlaybackInk({ step, cycle, clock, runId, focused })
+  const frame = usePlaybackInk({ step, cycle, clock, runId, focused, visible })
   const source = step.style.textPlayback!.program!.source
   const opacity = frame?.opacity ?? 1
   return <Animated.Text {...props} ref={hostRef}

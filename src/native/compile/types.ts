@@ -140,6 +140,8 @@ export interface CompiledStep {
   /** Set when shared's additive resolution rescued a channel clash. */
   composite?: 'add'
   support: StepSupport
+  /** A refused attachment may not reserve time, but retains its sample slot. */
+  omitFromSequence?: true
   renderer: RendererName | null
   /** Native renderer refusals, reported by the attached host. */
   bindingProblems: string[]
@@ -152,6 +154,8 @@ export interface CompiledStep {
 export interface CompiledDeclaration {
   steps: CompiledStep[]
   scroll?: ScrollTimeline
+  /** The first line count has not been delivered by the bound native paragraph. */
+  awaitingTextLayout?: true
   /** Whole declaration, in ms; `null` when any supported step loops forever. */
   spanMs: number | null
   /** The element-wide reduced-motion policy: the strictest of the live steps' (a loop counts as `disable`), then `rm:`. */

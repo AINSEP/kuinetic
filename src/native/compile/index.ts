@@ -52,14 +52,27 @@ function compileStep(step: Scheduled, rendered: ReturnType<typeof prepareRendere
 }
 
 export interface PlaybackBinding {
+  /** 1 paints, 0 does not, x is explicitly refused and cannot reserve sequence time. */
   mask: string
   durations: (number | null)[]
+  awaitingTextLayout?: boolean
+}
+
+function bindTextSurfaces(steps: CompiledStep[], diagnostics: string[]) {
+  if (!steps.some(({ style }) => style.split)) return steps
+  // SVG glyph paint replaces the paragraph; it cannot paint the native split runs.
+  return steps.map((step) => {
+    const { paint } = step.style
+    if (!paint || 'extent' in paint) return step
+    diagnostics.push(`"${step.effect}": cannot combine SVG text paint with split runs on one Kui.Text`)
+    return { ...withoutRenderer(step, 'unsupported'), omitFromSequence: true as const }
+  })
 }
 
 function splitDuration(step: CompiledStep, host: Attachment): number | null {
   const split = step.style.split
   if (!split || step.endMs === null) return null
-  const count = split.unit === 'lines' ? host.textLines ?? 1
+  const count = split.unit === 'lines' ? host.textLines ?? Number(Boolean(host.text))
     : splitRuns(host.text!, split.unit).filter(({ animated }) => animated).length
   // A negative stagger starts later runs early, so the first run still determines the end.
   return splitRevealFinishMs({ ...split, delayMs: 0, staggerMs: Math.max(0, split.staggerMs) }, count)
@@ -70,6 +83,25 @@ function textDuration(step: CompiledStep, host: Attachment): number | null {
   return step.style.textPlayback?.program?.duration ?? splitDuration(step, host)
 }
 
+function retimeSchedule(
+  { resolved, timeline, scheduled, sequenceWarnings }: {
+    resolved: ReturnType<typeof resolveEffects>; timeline: Parameters<typeof sequence>[1]; scheduled: Scheduled[]; sequenceWarnings: string[]
+  },
+  durations: readonly (number | null)[], diagnostics: string[], omitted: readonly boolean[],
+) {
+  const warn = (message: string) => diagnostics.push(message)
+  if (omitted.some(Boolean)) {
+    const included = new Map([...resolved].filter((_, i) => !omitted[i]))
+    const timed = sequence(included, timeline, warn, durations.filter((_, i) => !omitted[i]))
+    const byIndex = new Map(timed.map((step) => [step.index, step]))
+    // Retain sample slots in the original order for the bound renderers.
+    return scheduled.map((step) => byIndex.get(step.index) ?? step)
+  }
+  if (durations.some((duration) => duration !== null)) return sequence(resolved, timeline, warn, durations)
+  diagnostics.push(...sequenceWarnings)
+  return scheduled
+}
+
 /** Schedule authored steps and include measured durations when a host provides them. */
 export function prepareDeclaration(parsed: ParsedValue) {
   const sequenceWarnings: string[] = []
@@ -77,11 +109,7 @@ export function prepareDeclaration(parsed: ParsedValue) {
   const resolved = resolveEffects(parsed.specs, timeline)
   const scheduled = sequence(resolved, timeline, (message) => sequenceWarnings.push(message))
   const prepared = scheduled.map((step) => compileStep(step, prepareRenderer(step.effect)))
-  const withDurations = (durations: readonly (number | null)[], diagnostics: string[]) => {
-    if (durations.some((duration) => duration !== null)) return sequence(resolved, timeline, (message) => diagnostics.push(message), durations)
-    diagnostics.push(...sequenceWarnings)
-    return scheduled
-  }
+  const timing = { resolved, timeline, scheduled, sequenceWarnings }
   const retime = (step: CompiledStep, { startMs, endMs }: Scheduled, duration: number | null) =>
     ({ ...step, startMs, endMs, durationMs: duration ?? step.durationMs })
   const policies = new Map(scheduled.map(({ index, effect, repeat }) => [index, loopPolicy(effect.primitive.reducedMotion ?? 'shorten', repeat)]))
@@ -99,11 +127,13 @@ export function prepareDeclaration(parsed: ParsedValue) {
   }
   const bind = (host?: Attachment) => {
     const attachmentWarnings: string[] = []
-    const available = host ? bindGestureAxes(prepared.map((step) => bindRenderer(step, host, timeline, attachmentWarnings)), attachmentWarnings)
-      : prepared
+    const available = host ? bindTextSurfaces(
+      bindGestureAxes(prepared.map((step) => bindRenderer(step, host, timeline, attachmentWarnings)), attachmentWarnings),
+      attachmentWarnings,
+    ) : prepared
     const durations = host ? available.map((step) => textDuration(step, host)) : []
     const diagnostics: string[] = []
-    const timed = withDurations(durations, diagnostics)
+    const timed = retimeSchedule(timing, durations, diagnostics, available.map(({ omitFromSequence }) => omitFromSequence === true))
     const paintable = timed.flatMap((step, i) => available[i]!.renderer === null ? [] : [{ ...step, channels: available[i]!.channels }])
     const composed = new Map(compose(paintable, timeline, (message) => diagnostics.push(message)).map((step) => [step.index, step]))
     const steps = available.map((step, i) => {
@@ -114,7 +144,9 @@ export function prepareDeclaration(parsed: ParsedValue) {
       return result?.composite ? { ...painted, composite: result.composite } : painted
     })
     diagnostics.push(...attachmentWarnings)
-    return playback(steps, diagnostics)
+    const bound = playback(steps, diagnostics)
+    if (host?.text && host.textLines === undefined && steps.some(({ style }) => style.split?.unit === 'lines')) bound.awaitingTextLayout = true
+    return bound
   }
   // A controller uses the union of the steps its attached hosts can paint on the same clock.
   const attachedPlayback = (bindings: readonly PlaybackBinding[]) => {
@@ -122,7 +154,9 @@ export function prepareDeclaration(parsed: ParsedValue) {
       const maximum = Math.max(-1, ...bindings.map((binding) => binding.durations[i] ?? -1))
       return maximum < 0 ? null : maximum
     })
-    const timed = withDurations(durations, [])
+    const omitted = prepared.map((_, i) => bindings.some(({ mask }) => mask[i] === 'x')
+      && !bindings.some(({ mask }) => mask[i] === '1'))
+    const timed = retimeSchedule(timing, durations, [], omitted)
     return playback(prepared.map((step, i) => {
       if (!bindings.some(({ mask }) => mask[i] === '1')) return withoutRenderer(step, 'unsupported')
       return timed === scheduled ? step : retime(step, timed[i]!, durations[i]!)

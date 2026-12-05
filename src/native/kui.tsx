@@ -320,11 +320,13 @@ function useHostVisibility(declaration: KuiDeclaration | undefined, bound: Retur
   const every = declaration?.parsed.every
   const cadence = useMemo(() => cadencePeriod(every), [every])
   useWarnings(cadence.warnings)
-  const canRender = bound?.steps.some((step) => step.support === 'supported')
+  const steps = bound?.steps ?? []
+  const canRender = steps.some((step) => step.support === 'supported')
   const period = canRender ? cadence.period : 0
   const [onscreen, setOnscreen] = useState<boolean>()
   const textCycle = useWordCadence(bound, period)
-  const ambient = hasAmbientMotion(bound)
+  const textLoop = steps.some((step) => step.renderer === 'text-playback' && step.endMs === null)
+  const ambient = [hasAmbientMotion(bound), textLoop].some(Boolean)
   const observe = [period, ambient, mediaInView(bound)].some(Boolean)
   // A retained exit still needs to reverse after visibility observation is disabled.
   return { visible: !ambient || onscreen === true || !present, period, onscreen: onscreen === true, onVisibility: observe ? setOnscreen : undefined,
@@ -488,7 +490,7 @@ type HostRender<Ref, Props extends KuiDeclarationProps> = (
   props: Omit<Props, keyof KuiDeclarationProps>, ref: ForwardedRef<Ref>, edge: (edge: Edge) => void,
   runtime: {
     inputs: Props['inputs']; parts: KuiParts | undefined; active: boolean
-    onLines: (layout: LineLayout | undefined) => void; cycle?: TextCycle; samples: ReturnType<typeof scrollPaint>['samples']; feedback: ReturnType<typeof useFeedback>
+    onLines: (layout: LineLayout | undefined) => void; cycle?: TextCycle; visible: boolean; autoTokens: boolean; samples: ReturnType<typeof scrollPaint>['samples']; feedback: ReturnType<typeof useFeedback>
   },
 ) => ReactElement
 
@@ -515,6 +517,10 @@ function useHostAttachment(declaration: KuiDeclaration | undefined, props: ViewP
   const icon = useSvgIcon(bound, declaration, props)
   const audio = useHostAudio(bound, inputs)
   return { contentText, text, inline, bound, icon, audio }
+}
+
+function autoplayTokens(motion: KuiController | undefined, enabled: boolean, immediate: boolean) {
+  return !motion && enabled && immediate
 }
 
 function host<Ref, Props extends KuiDeclarationProps>(name: string, kind: HostKind, render: HostRender<Ref, Props>) {
@@ -560,7 +566,7 @@ function host<Ref, Props extends KuiDeclarationProps>(name: string, kind: HostKi
     const hostProps = { ...rest, ...layout.props, ...form.pressProps, ...access, ...icon.props, style }
     const props = { ...hostProps, ...hostInputProps(rest as PressableProps, kind, edge, { spec, touch: touch.listener, reveal, revealHover }),
       ...feedbackProps(feedback, contentWithScene, (hostProps as ViewProps).accessibilityState) } as Omit<Props, keyof KuiDeclarationProps>
-    const node = render(props, layout.ref, icon.wrapEdge(edge, { active, disabled, spec }), { inputs, parts, active, onLines: text.onLines, cycle, samples: paint.samples, feedback })
+    const node = render(props, layout.ref, icon.wrapEdge(edge, { active, disabled, spec }), { inputs, parts, active, onLines: text.onLines, cycle, visible, autoTokens: autoplayTokens(motion, enabled, immediate), samples: paint.samples, feedback })
     const content = useHostContent(gestureHost, node, layout, {
       gestures: { ...gestures, active: simulation.active, inputs, simulationTouch: simulation.input, touch: touch.listener, testID: (rest as ViewProps).testID }, media, overlay: revealOverlay(layers.overlay, touch), layer: scene.layer,
     })
@@ -579,8 +585,8 @@ const KuiView = host<ViewRef, KuiProps>('Kui', 'view', (props, ref, edge) => {
   return <Animated.View {...props} ref={ref} onFocus={tap(() => edge('focus'), onFocus)} onBlur={tap(() => edge('blur'), onBlur)} />
 })
 
-const KuiText = host<TextRef, KuiTextProps>('Kui.Text', 'text', (props, ref, _edge, { onLines, cycle, samples }) => (
-  <TextHost {...props} ref={ref} onLines={onLines} cycle={cycle} samples={samples} />
+const KuiText = host<TextRef, KuiTextProps>('Kui.Text', 'text', (props, ref, _edge, { onLines, cycle, visible, autoTokens, samples }) => (
+  <TextHost {...props} ref={ref} onLines={onLines} cycle={cycle} visible={visible} autoTokens={autoTokens} samples={samples} />
 ))
 
 const KuiScrollView = host<ScrollRef, KuiScrollViewProps>('Kui.ScrollView', 'scroll', (props, ref, _edge, { inputs, parts }) => (

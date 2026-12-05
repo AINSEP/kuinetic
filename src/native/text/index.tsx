@@ -1,5 +1,5 @@
 import { Fragment, forwardRef, useContext, useLayoutEffect, useMemo, useState } from 'react'
-import type { ComponentProps, ComponentRef, ContextType, ForwardedRef, ForwardRefExoticComponent, RefAttributes } from 'react'
+import type { ComponentProps, ComponentRef, ContextType, ForwardedRef, ForwardRefExoticComponent, ReactElement, RefAttributes } from 'react'
 import { StyleSheet, View, useWindowDimensions } from 'react-native'
 import type { LayoutChangeEvent, TextLayoutEvent, TextProps as NativeTextProps, TextStyle, ViewStyle } from 'react-native'
 import Animated from 'react-native-reanimated'
@@ -22,6 +22,7 @@ import { SplitRun, splitRuns } from './split.js'
 import type { Run, SplitPolicy } from './split.js'
 import { TEXT_STYLE_KEYS, typography } from './typography.js'
 import { depthCopies, Marquee, useFontAxes } from './moving.js'
+import type { BoundAxis } from './moving.js'
 
 type TextProps = ComponentProps<typeof Animated.Text>
 type TextRef = ComponentRef<typeof Animated.Text>
@@ -65,23 +66,37 @@ function useLines(props: NativeTextProps, text: string, key: string, mode: 'pain
 }
 
 type TextHostProps = TextProps & { onLines: (layout: LineLayout | undefined) => void; cycle?: TextCycle }
-type TextBindingProps = TextHostProps & { samples: KuiController['samples'] }
+type TextBindingProps = TextHostProps & { samples: KuiController['samples']; visible: boolean; autoTokens: boolean }
 
-export const TextHost: ForwardRefExoticComponent<TextBindingProps & RefAttributes<TextRef>> = forwardRef<TextRef, TextBindingProps>(({ onLines, cycle, samples, ...props }, ref) => {
+export const TextHost: ForwardRefExoticComponent<TextBindingProps & RefAttributes<TextRef>> = forwardRef<TextRef, TextBindingProps>(({ onLines, cycle, samples, visible, autoTokens, ...props }, ref) => {
   const compiled = useContext(KuiCompiledContext)
   const clock = useContext(KuiPlayheadContext)!
   const { focused } = useContext(KuiContext)
   const { reducedMotion } = useDevice()
   const reduced = reducedMotion && compiled?.reducedMotion !== 'shorten'
-  const axes = useFontAxes(compiled, samples, props.style, reduced)
-  const raw = { ...props, animatedProps: [props.animatedProps ?? [], ...axes] }
-  const playback = compiled?.steps.find((candidate) => candidate.renderer === 'text-playback')
-  if (playback) return <PlaybackText {...raw} hostRef={ref} step={playback} cycle={cycle}
-    clock={clock} runId={playbackRunId(clock)} focused={focused} />
-  const numberIndex = compiled?.steps.findIndex((candidate) => candidate.renderer === 'numbers') ?? -1
-  if (numberIndex >= 0) return <NumberText {...raw} hostRef={ref} index={numberIndex} track={compiled!.steps[numberIndex]!.style.numbers!} />
-  return textLayout(raw, { compiled, clock, samples, reduced, onLines, hostRef: ref })
+  const axes = useMemo(() => compiled?.steps.flatMap(({ style: { moving } }, index) =>
+    moving?.kind === 'axis' ? [{ index, ...moving }] : []) ?? [], [compiled])
+  const render = (animatedProps: TextProps['animatedProps']) => {
+    const raw = { ...props, animatedProps }
+    const playback = compiled?.steps.find((candidate) => candidate.renderer === 'text-playback')
+    if (playback) return <PlaybackText {...raw} hostRef={ref} step={playback} cycle={cycle}
+      clock={clock} runId={playbackRunId(clock)} focused={focused} visible={visible} />
+    const numberIndex = compiled?.steps.findIndex((candidate) => candidate.renderer === 'numbers') ?? -1
+    if (numberIndex >= 0) return <NumberText {...raw} hostRef={ref} index={numberIndex} autoTokens={autoTokens}
+      track={compiled!.steps[numberIndex]!.style.numbers!} />
+    return textLayout(raw, { compiled, clock, samples, reduced, onLines, hostRef: ref })
+  }
+  // Removing the binding remounts the native text, clearing Reanimated's last raw axis value.
+  return axes.length ? <AxisText axes={axes} samples={samples} props={props} reduced={reduced} render={render} /> : render(props.animatedProps)
 })
+
+function AxisText({ axes, samples, props, reduced, render }: Readonly<{
+  axes: BoundAxis[]; samples: KuiController['samples']; props: TextProps; reduced: boolean
+  render: (animatedProps: TextProps['animatedProps']) => ReactElement
+}>) {
+  const animated = useFontAxes(axes, samples, props.style, reduced)
+  return render([props.animatedProps ?? [], animated as NonNullable<TextProps['animatedProps']>])
+}
 
 function textLayout(props: TextProps, { compiled, clock, samples, reduced, onLines, hostRef }: {
   compiled: CompiledDeclaration | undefined; clock: KuiController; samples: KuiController['samples']; reduced: boolean;
@@ -131,12 +146,12 @@ function PaintText({ hostRef, compiled, split, onLines, ...props }: Readonly<Tex
   const type = typography(props as NativeTextProps, fontScale)
   const { backdrop, cover, glyphs } = useMemo(() => paintLayers(compiled.steps.flatMap(({ style }, index) =>
     style.paint ? [{ track: style.paint, index }] : [])), [compiled])
-  // SVG reconstructs the undivided paragraph. Rectangles can sit behind native inline runs.
-  const runStep = glyphs.length === 0 ? split : undefined
-  const { revision, lines, ...events } = useLines(props as NativeTextProps, text, type.key, runStep ? 'split' : 'paint')
-  const runs = useSplitRuns(runStep, text, lines, onLines)
+  const { revision, lines, ...events } = useLines(props as NativeTextProps, text, type.key, split ? 'split' : 'paint')
+  const runs = useSplitRuns(split, text, lines, onLines)
   const draw = paintGeometry(lines, clock, reduce, type.font.color)
-  const replaceInk = Boolean(draw && glyphs.length > 0)
+  const redacted = concealRedaction(draw, reduce, cover.length)
+  const replaceInk = draw ? glyphs.length > 0 : redacted
+  const visibleRuns = redacted ? undefined : runs
   const liveInk = useKuiStyle(replaceInk ? undefined : compiled, type.font, clock, { paths: undefined, pan: undefined, surface: 'ink' })
   const layers = paintViews(draw, { backdrop, cover, glyphs }, type)
   return (
@@ -145,7 +160,7 @@ function PaintText({ hostRef, compiled, split, onLines, ...props }: Readonly<Tex
         {layers.backdrop}
         <Animated.Text {...props} key={revision} ref={hostRef} {...events}
           style={[paintStyles.paragraph, type.font, liveInk, replaceInk && CLEAR_INK]} {...label(props, text)}>
-          {runStep && runs ? <Runs runs={runs} step={runStep} type={type} policy={reduce} /> : text}
+          {split && visibleRuns ? <Runs runs={visibleRuns} step={split} type={type} policy={reduce} /> : text}
         </Animated.Text>
         {layers.foreground}
       </View>
@@ -154,6 +169,11 @@ function PaintText({ hostRef, compiled, split, onLines, ...props }: Readonly<Tex
 }
 
 const paintStyles = StyleSheet.create({ paragraph: { flexGrow: 1, flexShrink: 1 } })
+
+// Conceal ink without hiding the accessible native paragraph.
+function concealRedaction(draw: ReturnType<typeof paintGeometry>, reduce: SplitPolicy, covers: number) {
+  return !reduce && !draw && covers > 0
+}
 
 function paintViews(draw: ReturnType<typeof paintGeometry>, layers: ReturnType<typeof paintLayers>, type: ReturnType<typeof typography>) {
   return {
