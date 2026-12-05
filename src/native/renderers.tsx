@@ -18,6 +18,7 @@ import { preparePan } from './gesture/pan.js'
 import { prepareTravel } from './path/travel.js'
 import { prepareSpatial } from './spatial/flip.js'
 import { bindTextPlayback, prepareTextPlayback } from './text/playback.js'
+import { numbersProblem, prepareNumbers } from './text/numbers.js'
 import { prepareSplit, splitProblem } from './text/split.js'
 import { prepareScrollRenderer } from './scroll/renderer.js'
 import { bindSvg, svgPresets } from './svg/draw.js'
@@ -59,12 +60,13 @@ const RENDERERS: Readonly<Record<RendererName, Requirements>> = {
   audio: { hosts: ['view', 'text', 'pressable', 'scroll', 'carousel'], parts: [] },
   'text-playback': { hosts: ['text'], parts: [] },
   'text-paint': { hosts: ['text'], parts: [] },
+  numbers: { hosts: ['text'], parts: [] },
 }
 
 const EMPTY_STYLE: StyleTrack = { channels: [] }
 const INPUT_RENDERERS = new Set<RendererName>(['swipe', 'hold', 'scroll-progress', 'audio'])
 
-const TIME_RENDERERS = new Set<RendererName>(['flip', 'form', 'split', 'svg', 'audio', 'text-paint'])
+const TIME_RENDERERS = new Set<RendererName>(['flip', 'form', 'split', 'svg', 'audio', 'text-paint', 'numbers'])
 const SCROLL_RENDERERS = new Set<RendererName>(['style', 'scroll-progress', 'scroll-ring'])
 const SCROLL_TIMELINES = new Set<Timeline>(['scroll', 'view'])
 
@@ -152,6 +154,8 @@ function prepareStyleRenderer(effect: ResolvedEffect) {
 
 function prepareContentRenderer(effect: ResolvedEffect) {
   if (effect.primitive.id === 'split-text' || effect.primitive.id === 'split-text-motion') return prepareSplit(effect)
+  const numbers = prepareNumbers(effect)
+  if (numbers) return numbers
   const paint = preparePaint(effect)
   if (paint) return paint
   const textPlayback = prepareTextPlayback(effect)
@@ -217,6 +221,8 @@ function bindStyle(step: CompiledStep, host: Attachment, timeline: Timeline, pro
     const problem = splitProblem(style.split, host.text)
     if (problem) problems.push(problem)
   }
+  const numberProblem = numbersProblem(style.numbers, host.text)
+  if (numberProblem) problems.push(numberProblem)
   if (!style.tween) return style
   if (host.kind !== 'text' && style.channels.some(({ channel }) => channel === 'color')) problems.push('parameter "color" requires Kui.Text')
   return bindTweenStyle(style, host.style, problems)

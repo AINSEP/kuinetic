@@ -16,8 +16,10 @@ import type { TextCycle } from './playback.js'
 import { useKuiStyle } from '../style.js'
 import { CLEAR_INK, Glyphs, Rectangles, paintLayers } from './paint.js'
 import type { PaintLine } from './paint.js'
+import { NumberText } from './numbers.js'
 import { SplitRun, splitRuns } from './split.js'
 import type { Run, SplitPolicy } from './split.js'
+import { typography } from './typography.js'
 
 type TextProps = ComponentProps<typeof Animated.Text>
 type TextRef = ComponentRef<typeof Animated.Text>
@@ -26,16 +28,6 @@ export interface LineLayout {
   text: string
   count: number
 }
-
-// Text styles cross a View attachment, but box styles belong to the host.
-const METRICS = [
-  'fontFamily', 'fontSize', 'fontStyle', 'fontWeight', 'fontVariant', 'includeFontPadding',
-  'letterSpacing', 'lineHeight', 'textAlign', 'textAlignVertical', 'textTransform', 'writingDirection',
-] as const
-const PAINT = [
-  'color', 'textDecorationColor', 'textDecorationLine', 'textDecorationStyle',
-  'textShadowColor', 'textShadowOffset', 'textShadowRadius',
-] as const
 
 function lineRuns(lines: PaintLine[]): Run[] {
   return bucketByLine(lines, lines.map(({ y }) => y)).map((row) => ({
@@ -70,21 +62,6 @@ function useLines(props: NativeTextProps, text: string, key: string, mode: 'pain
   return { revision, lines, onLayout, onTextLayout: lines && !continuous ? undefined : onTextLayout }
 }
 
-function typography(props: NativeTextProps, fontScale: number) {
-  const { allowFontScaling, maxFontSizeMultiplier, dynamicTypeRamp, numberOfLines, ellipsizeMode,
-    textBreakStrategy, lineBreakStrategyIOS, adjustsFontSizeToFit, minimumFontScale } = props
-  const scaling = { allowFontScaling, maxFontSizeMultiplier, dynamicTypeRamp }
-  const scale = allowFontScaling === false ? 1 : Math.min(fontScale, maxFontSizeMultiplier || Infinity)
-  const flat = StyleSheet.flatten(props.style)
-  const font = Object.fromEntries([...METRICS, ...PAINT].flatMap((key) => {
-    const value = flat?.[key]
-    return value === undefined ? [] : [[key, value]]
-  })) as TextStyle
-  const key = JSON.stringify([scale, scaling, METRICS.map((key) => font[key]), numberOfLines, ellipsizeMode,
-    textBreakStrategy, lineBreakStrategyIOS, adjustsFontSizeToFit, minimumFontScale])
-  return { key, scaling, font, em: (font.fontSize ?? 14) * scale }
-}
-
 type TextHostProps = TextProps & { onLines: (layout: LineLayout | undefined) => void; cycle?: TextCycle }
 
 export const TextHost: ForwardRefExoticComponent<TextHostProps & RefAttributes<TextRef>> = forwardRef<TextRef, TextHostProps>(({ onLines, cycle, ...props }, ref) => {
@@ -94,6 +71,8 @@ export const TextHost: ForwardRefExoticComponent<TextHostProps & RefAttributes<T
   const playback = compiled?.steps.find((candidate) => candidate.renderer === 'text-playback')
   if (playback) return <PlaybackText {...props} hostRef={ref} step={playback} cycle={cycle}
     clock={clock} runId={playbackRunId(clock)} focused={focused} />
+  const numberIndex = compiled?.steps.findIndex((candidate) => candidate.renderer === 'numbers') ?? -1
+  if (numberIndex >= 0) return <NumberText {...props} hostRef={ref} index={numberIndex} track={compiled!.steps[numberIndex]!.style.numbers!} />
   const step = compiled?.steps.find((candidate) => candidate.renderer === 'split')
   if (compiled?.steps.some(({ style }) => style.paint)) {
     return <PaintText {...props} hostRef={ref} compiled={compiled} split={step} onLines={onLines} />

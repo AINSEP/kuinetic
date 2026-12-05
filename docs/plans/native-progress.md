@@ -63,6 +63,7 @@ at its top and the owner amendments at its bottom win over the plan body.
 | B12 | Keyed `carousel-stack` and flat `carousel-orbit` with pose-based paint, tap and accessibility eligibility | (pending) | GitHub CI pending |
 | B18 | Typing, scramble, decode, glitch and word cycling in the Text example | (pending) | GitHub CI pending |
 | B19 | Measured text paint and SVG typography in the Text example | (pending) | GitHub CI pending |
+| B22 | Locale-aware counters, rolling digit columns, formatted tokens and Numbers example | (pending) | GitHub CI pending |
 
 ## Next
 
@@ -102,6 +103,8 @@ at its top and the owner amendments at its bottom win over the plan body.
   VoiceOver/TalkBack announcements during word cycling and text replacement.
 - B19: In Text on iOS and Android, verify SVG glyph metrics and baseline, contrast, clipping after
   wrapping or resizing, Dynamic Type changes, and a single VoiceOver/TalkBack reading.
+- B22: In Numbers on iOS and Android, verify Hermes locale formatting, digit widths and alignment,
+  rollover readability, and VoiceOver/TalkBack announcement cadence.
 
 - B17: In Text on iOS and Android, verify shaping and ligatures, bidirectional order and wrapping,
   clipping and line metrics, Dynamic Type changes, and a single complete VoiceOver/TalkBack label.
