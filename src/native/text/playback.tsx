@@ -1,4 +1,4 @@
-import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useContext, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { ComponentProps, ComponentRef, ForwardedRef, RefObject } from 'react'
 import { StyleSheet } from 'react-native'
 import type { StyleProp, TextStyle } from 'react-native'
@@ -14,6 +14,7 @@ import { segmentGraphemes } from '../../shared/text/segments.js'
 import { timeMs } from '../../shared/timing/sequence.js'
 import type { ResolvedEffect } from '../compile/resolve.js'
 import type { CompiledStep } from '../compile/types.js'
+import { KuiPlaybackScope } from '../context.js'
 import { deviceAllowsMotion, deviceSnapshot, useDevice } from '../device.js'
 import type { KuiController, PlayheadState } from '../playhead/index.js'
 
@@ -228,7 +229,8 @@ function usePlaybackInk({ step, cycle, clock, runId, focused, visible }: Playbac
   const track = step.style.textPlayback!.program!
   const { elapsed, state } = clock
   const device = useDevice()
-  const enabled = deviceAllowsMotion(device, focused && visible) && !device.reducedMotion
+  const { paused } = useContext(KuiPlaybackScope)
+  const enabled = deviceAllowsMotion(device, focused && visible, paused) && !device.reducedMotion
   const start = step.startMs
   const source = track.source
   const current = useRef({ source, held: false, run: 0 })

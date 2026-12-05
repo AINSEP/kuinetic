@@ -393,6 +393,31 @@ it('stops automatic typewriter deliveries outside its scroll viewport and resume
   expect(paints).toHaveBeenCalledTimes(1)
 })
 
+it('discards a queued typewriter delivery during a pause scope and resumes from the held time', () => {
+  const bounds = visibility()
+  const tree = mount(<Kui.ScrollView testID="viewport"><Kui fx="pause-scope">
+    <Kui.Text fx="typewriter-loop step:100ms" testID="label">ABCD</Kui.Text>
+  </Kui></Kui.ScrollView>)
+  bounds.flush()
+  const toggle = () => act(() => tree.root.findAll(({ props }) =>
+    props.accessibilityRole === 'togglebutton' && typeof props.onPress === 'function')[0]!.props.onPress())
+  frame(100)
+  expect(ink(tree)).toBe('A')
+  defer = true
+  frame(100)
+  expect(pending).toHaveLength(1)
+  toggle()
+  act(() => pending.splice(0).forEach((deliver) => deliver()))
+  expect(ink(tree)).toBe('A')
+  paints.mockClear()
+  frame(1000)
+  expect(paints).not.toHaveBeenCalled()
+  defer = false
+  toggle()
+  frame(100)
+  expect(ink(tree)).toBe('ABC')
+})
+
 it('resets a cadence-driven word to the first value when the caller restarts', () => {
   jest.useFakeTimers({ doNotFake: ['requestAnimationFrame', 'cancelAnimationFrame'] })
   const bounds = visibility()
