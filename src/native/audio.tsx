@@ -1,4 +1,4 @@
-import { createContext, useContext, useLayoutEffect, useMemo, useSyncExternalStore } from 'react'
+import { createContext, useContext, useLayoutEffect, useMemo, useRef, useSyncExternalStore } from 'react'
 import type { ReactNode } from 'react'
 import { computeFrequencyBands } from '../shared/simulation/audio.js'
 import type { AudioBands } from '../shared/simulation/audio.js'
@@ -49,7 +49,9 @@ export function useKuiAudioBands(): Readonly<AudioBands> {
 type Scope = ReturnType<typeof createScope>
 type FrameOptions = { fft: number; smoothing: number }
 
-function listen(source: KuiAudioSource, scope: Scope, options: FrameOptions, canRead: () => boolean) {
+function listen(source: KuiAudioSource, scope: Scope, options: FrameOptions,
+  { canRead, unavailable }: { canRead: () => boolean; unavailable: () => void },
+) {
   let live = true
   let detach: (() => void) | undefined
   function stop() {
@@ -62,6 +64,7 @@ function listen(source: KuiAudioSource, scope: Scope, options: FrameOptions, can
     if (!live) return
     stop()
     scope.publish(SILENCE)
+    unavailable()
   }
   try {
     detach = source.subscribe((frame) => {
@@ -90,21 +93,25 @@ function audioAllowed(device: ReturnType<typeof useDevice>, focused: boolean) {
 }
 
 function AudioFeed({ step, source, playhead, active, scope }: Readonly<FeedProps>) {
-  const { focused } = useContext(KuiContext)
+  const { focused, reporter } = useContext(KuiContext)
+  const report = useRef(reporter)
+  report.current = reporter
   const device = useDevice()
   const intent = playbackIntent(playhead)
   const run = useSyncExternalStore(intent.subscribe, intent.getSnapshot)
   const enabled = active && run !== 0 && audioAllowed(device, focused)
-  const { fft, smoothing } = step.params
+  const { effect, params: { fft, smoothing } } = step
   useLayoutEffect(() => {
     if (!source || !enabled) return
-    const stop = listen(source, scope, { fft: Number(fft), smoothing: Number(smoothing) },
-      () => intent.getSnapshot() === run && audioAllowed(deviceSnapshot(), true))
+    const stop = listen(source, scope, { fft: Number(fft), smoothing: Number(smoothing) }, {
+      canRead: () => intent.getSnapshot() === run && audioAllowed(deviceSnapshot(), true),
+      unavailable: () => { if (__DEV__) report.current.warn(`"${effect}": inputs.audio is unavailable; using silence`) },
+    })
     return () => {
       stop()
       scope.publish(SILENCE)
     }
-  }, [source, enabled, scope, fft, smoothing, intent, run])
+  }, [source, enabled, scope, fft, smoothing, intent, run, effect])
   return null
 }
 
