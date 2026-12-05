@@ -1,3 +1,4 @@
+import { interactionRepeat, interactionTiming, linearInteraction } from '../interaction/tracks.js'
 import { svgParameters } from '../svg/draw.js'
 import { morphPresets, svgLoopLegs } from '../svg/morph.js'
 import { ADVANCED_TIER_CATALOG, DEFAULT_TIER_CATALOG, THREE_D_TIER_CATALOG } from '../../shared/catalog/index.js'
@@ -73,8 +74,10 @@ const TRACK_BY_PRESET = new Map([
 function find(name: string): Pick<ResolvedEffect, 'preset' | 'primitive' | 'tracks'> | undefined {
   const { presets, primitives, tracks } = catalogs()
   const preset = presets.get(name)
-  const primitive = primitives.get(preset?.primitive ?? name)
-  if (!primitive) return undefined
+  const descriptor = primitives.get(preset?.primitive ?? name)
+  if (!descriptor) return undefined
+  const timing = interactionTiming(descriptor.id)
+  const primitive = timing ? { ...descriptor, parameters: { ...descriptor.parameters, ...timing } } : descriptor
   const track = TRACK_BY_PRESET.get(name) ?? (preset?.track === undefined ? undefined : tracks.get(preset.track))
   return { preset, primitive, tracks: track ? [track] : [] }
 }
@@ -93,7 +96,7 @@ function playbackOf(spec: EffectSpec, found: Found & { keyframed: boolean }, tim
     name: spec.name, renderer: keyframed ? 'css-keyframes' : 'javascript', cloak: found.preset?.cloak,
     timeline, repeat: spec.repeat, yoyo: spec.yoyo,
   })
-  const repeat = spec.repeat === undefined ? found.preset?.repeat : playback.repeat
+  const repeat = spec.repeat === undefined ? found.preset?.repeat ?? interactionRepeat(spec.name) : playback.repeat
   const gap = spec.repeatDelay
     ? resolveRepeatGap({ name: spec.name, repeat, repeatDelay: spec.repeatDelay, timeline, keyframeTrack: keyframed, support: true })
     : { repeatDelay: undefined, warnings: [] }
@@ -147,7 +150,7 @@ function effectTiming(spec: EffectSpec, params: Record<string, string>, found: F
   return {
     spec: legs > 1 ? { ...spec, duration: `${durationMs}ms` } : spec,
     cascadeDuration: authoredTime('duration'), cascadeDelay: authoredTime('delay'),
-    durationMs, ease: legs > 1 ? 'linear' : ease, legs,
+    durationMs, ease: legs > 1 || linearInteraction(spec.name) ? 'linear' : ease, legs,
   }
 }
 

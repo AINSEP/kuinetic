@@ -13,7 +13,7 @@ import { ambientContent, hasAmbientMotion } from './ambient.js'
 import { Carousel } from './carousel/Carousel.js'
 import type { CarouselProps } from './carousel/Carousel.js'
 import { cadencePeriod, useCadence } from './cadence.js'
-import { activationOf, observedActivation, startsOnMount, useDirector } from './activation.js'
+import { observedActivation, startsOnMount, useDirector } from './activation.js'
 import type { Director, Edge } from './activation.js'
 import { prepareDeclaration } from './compile/index.js'
 import { KuiCompiledContext, KuiContext, KuiDeclarationContext, KuiPlayheadContext } from './context.js'
@@ -30,6 +30,7 @@ import type { KuiInputs as GestureInputs } from './gesture/release.js'
 import { useLayoutCascade } from './layout/index.js'
 import { mediaClip, mediaContent, mediaSurface } from './media/index.js'
 import type { MediaSurface } from './media/index.js'
+import { interactionContent, pointerEvents, useInputActivation, useInteractionEdges } from './interaction/index.js'
 import { svgContent } from './svg/index.js'
 import type { LayoutInputs } from './layout/size.js'
 import { navigationAccessibility, useScrollNavigation } from './navigation.js'
@@ -383,10 +384,8 @@ function useHostPlayback(
 ) {
   const flip = flipCardBinding(bound)
   const toggle = pressableToggle(kind, bound, iconClick)
-  const hasFlip = Boolean(flip)
-  const { spec, threshold } = useMemo(() => ({
-    spec: activationOf(declaration, toggle, hasFlip ? 'manual' : undefined), threshold: declaration?.parsed.threshold,
-  }), [declaration, toggle, hasFlip])
+  const { spec, mask, mixed } = useInputActivation(declaration, bound, toggle, flip ? 'manual' : undefined)
+  const threshold = declaration?.parsed.threshold
   const mountedPresent = useRef(present).current // absent at mount: nothing plays until it enters
   const immediate = (kind !== 'carousel' || Boolean(bound?.steps.some(({ renderer }) => renderer === 'audio'))) && startsOnMount(spec)
   const local = motion ? {} : { declaration, bound }
@@ -394,7 +393,7 @@ function useHostPlayback(
   usePlayheadBinding(motion, bound, visible)
   const playhead = motion ?? own
   const director = useDirector(declaration, spec, playhead, toggle)
-  return { flip, spec, threshold, immediate, playhead, director }
+  return { flip, spec, threshold, mask, mixed, immediate, playhead, director }
 }
 
 function withPinSpace(content: ReactElement, kind: HostKind, scroll: ReturnType<typeof useScrollBinding>, zIndex: number | undefined) {
@@ -423,10 +422,12 @@ function host<Ref, Props extends KuiDeclarationProps>(
     const audio = useHostAudio(bound, inputs)
     const { period, onscreen, onVisibility, visible, finite, cycle, onCycle } = useHostVisibility(declaration, bound, present)
     const cascade = useLayoutCascade(declaration, contentText, { parts, inputs })
-    const { flip, spec, threshold, immediate, playhead, director } =
+    const { flip, spec, threshold, mask, mixed, immediate, playhead, director } =
       useHostPlayback(declaration, bound, { kind, present, motion, iconClick: icon.click, visible }, cascade.delay)
     const { gone, paint: navigation, access } = useHostNavigation(bound, kind, { present, onExited, inputs }, { playhead, director })
     const active = present && !gone
+    const { edge, input } = useInteractionEdges(director.edge, mask, active && !disabled)
+    const interaction = useMemo(() => ({ input, mixed }), [input, mixed])
     const { travel, pan, gestures } = useEffectLayers(bound, onLayout)
     useWarnings(travel.warnings)
     const scroll = useScrollBinding(bound, inputs?.onScrollProgress)
@@ -439,13 +440,15 @@ function host<Ref, Props extends KuiDeclarationProps>(
     const card = flipCardChildren(flip, { parts, playhead, director, active, children: text.text ?? children })
     const paint = withScrub(scrollPaint(bound, scroll, playhead, card.children), scroll.scrub, { inputs, parts, active })
     const form = useFormRuntime(bound, playhead, { inputs, parts, motion, autoplay: immediate, active, press: rest as PressableProps })
-    const style = useHostStyle(bound, layout.style, { ...playhead, samples: paint.samples }, { paths: travel.paths, pan, invalid: form.invalid, pin: paint.pin, navigation })
+    const style = useHostStyle(bound, layout.style, { ...playhead, samples: paint.samples }, { paths: travel.paths, pan, invalid: form.invalid, pin: paint.pin, navigation, interaction })
     const { children: artwork } = svgContent(paint.children, bound, { parts, playhead, iconOn: icon.on })
     const media = mediaSurface(bound, inputs, paint.samples)
     const { children: mediaArtwork } = mediaContent(artwork, media, parts)
     const ambient = ambientContent(mediaArtwork, bound, playhead, { parts, inputs, style: layout.style as StyleProp<ViewStyle> })
-    const props = { ...rest, ...layout.props, ...form.pressProps, ...access, ...icon.props, ...formChildren(ambient.children, form.fields, gestureHost), style } as Omit<Props, keyof KuiDeclarationProps>
-    const node = render(props, layout.ref, icon.wrapEdge(director.edge, { active, disabled, spec }), { inputs, parts, active, onLines: text.onLines, cycle })
+    const { children: fields } = formChildren(ambient.children, form.fields, gestureHost)
+    const interactive = interactionContent(fields, bound, { playhead, mask, input })
+    const props = { ...rest, ...layout.props, ...(gestureHost && pointerEvents(rest as ViewProps, edge)), ...form.pressProps, ...access, ...icon.props, ...interactive, style } as Omit<Props, keyof KuiDeclarationProps>
+    const node = render(props, layout.ref, icon.wrapEdge(edge, { active, disabled, spec }), { inputs, parts, active, onLines: text.onLines, cycle })
     const content = useHostContent(gestureHost, node, layout, {
       gestures: { ...gestures, active: active && !disabled, inputs, testID: (rest as ViewProps).testID }, media,
     })
@@ -467,9 +470,10 @@ function host<Ref, Props extends KuiDeclarationProps>(
   return markHost(Component)
 }
 
-const KuiView = host<ViewRef, KuiProps>('Kui', 'view', (props, ref) => (
-  <Animated.View {...props} ref={ref} />
-))
+const KuiView = host<ViewRef, KuiProps>('Kui', 'view', (props, ref, edge) => {
+  const { onFocus, onBlur } = props as ViewProps
+  return <Animated.View {...props} ref={ref} onFocus={tap(() => edge('focus'), onFocus)} onBlur={tap(() => edge('blur'), onBlur)} />
+})
 
 const KuiText = host<TextRef, KuiTextProps>('Kui.Text', 'text', (props, ref, _edge, { onLines, cycle }) => (
   <TextHost {...props} ref={ref} onLines={onLines} cycle={cycle} />

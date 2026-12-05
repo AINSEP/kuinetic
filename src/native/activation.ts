@@ -9,7 +9,7 @@ import type { KuiDeclaration } from './context.js'
 import { cadenceState, playbackForward } from './playhead/index.js'
 import type { KuiController } from './playhead/index.js'
 
-type InputEdge = 'pressIn' | 'pressOut' | 'press' | 'focus' | 'blur'
+type InputEdge = 'pressIn' | 'pressOut' | 'press' | 'focus' | 'blur' | 'hoverIn' | 'hoverOut'
 type VisibilityEdge = 'enter' | 'leave'
 export type Edge = InputEdge | VisibilityEdge
 
@@ -25,6 +25,8 @@ const EDGE_EVENTS: Readonly<Record<InputEdge, readonly string[]>> = {
   press: ['click'],
   focus: ['focusin', 'focus'],
   blur: ['focusout', 'blur'],
+  hoverIn: ['pointerenter', 'mouseenter'],
+  hoverOut: ['pointerleave', 'mouseleave'],
 }
 
 /** Native spellings that are not shared names: `press` is the finger going down, `release` coming up, `tap` a completed press. */
@@ -37,7 +39,7 @@ export function resolveNativeActivation(on: string | undefined): ActivationSpec 
   return resolveActivationSpec(aliased.join(PAIR_SEPARATOR))
 }
 
-export function activationOf(declaration: KuiDeclaration | undefined, toggle: boolean, fallback?: 'manual'): ActivationSpec | undefined {
+export function activationOf(declaration: KuiDeclaration | undefined, toggle: boolean, fallback?: string): ActivationSpec | undefined {
   const parsed = declaration?.parsed
   const on = parsed?.activation ?? (toggle ? 'tap' : fallback)
     ?? (parsed?.specs.some(({ name }) => name === REVEAL_ONCE.name) ? 'enter' : undefined)

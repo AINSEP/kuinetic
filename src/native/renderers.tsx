@@ -22,6 +22,7 @@ import { prepareNavigationRenderer } from './navigation.js'
 import { preparePan } from './gesture/pan.js'
 import { mediaProblem, prepareMedia } from './media/index.js'
 import type { MediaInputs } from './media/index.js'
+import { bindInteraction, interactionPreset, prepareInteraction } from './interaction/tracks.js'
 import { prepareTravel } from './path/travel.js'
 import { prepareSpatial } from './spatial/flip.js'
 import { bindTextPlayback, prepareTextPlayback } from './text/playback.js'
@@ -67,6 +68,7 @@ const RENDERERS: Readonly<Record<RendererName, Requirements>> = {
   'scroll-progress': { hosts: ['view', 'text', 'pressable', 'scroll', 'carousel'], parts: [] },
   flip: { hosts: ['view'], parts: [] },
   form: { hosts: ['view', 'pressable'], parts: [] },
+  interaction: { hosts: ['view', 'pressable'], parts: [] },
   svg: { hosts: ['view', 'pressable'], parts: [] },
   audio: { hosts: ['view', 'text', 'pressable', 'scroll', 'carousel'], parts: [] },
   'text-playback': { hosts: ['text'], parts: [] },
@@ -84,7 +86,7 @@ const RENDERERS: Readonly<Record<RendererName, Requirements>> = {
 const EMPTY_STYLE: StyleTrack = { channels: [] }
 const INPUT_RENDERERS = new Set<RendererName>(['swipe', 'hold', 'scroll-progress', 'audio'])
 
-const TIME_RENDERERS = new Set<RendererName>(['flip', 'form', 'split', 'svg', 'audio', 'text-playback', 'text-paint', 'numbers', 'accordion', 'expand', 'indicator'])
+const TIME_RENDERERS = new Set<RendererName>(['flip', 'form', 'split', 'svg', 'audio', 'text-playback', 'text-paint', 'numbers', 'accordion', 'expand', 'indicator', 'interaction'])
 const SCROLL_RENDERERS = new Set<RendererName>(['style', 'scroll-progress', 'scroll-ring', 'scroll-pin', 'ambient'])
 const SCROLL_TIMELINES = new Set<Timeline>(['scroll', 'view'])
 
@@ -238,6 +240,7 @@ export function prepareRenderer(effect: ResolvedEffect) {
   }
   const ambient = prepareAmbient(effect)
   if (ambient) return { renderer: 'ambient' as const, style: { channels: [], ambient }, channels: ambientChannels(ambient), problems: [] }
+  if (interactionPreset(effect.spec.name)) return prepareInteraction(effect)
   if (effect.tween) return prepareTweenRenderer(effect)
   return prepareSpatial(effect) ?? prepareField(effect) ?? prepareMediaRenderer(effect) ?? prepareStyleRenderer(effect)
 }
@@ -275,6 +278,7 @@ export function bindRenderer(prepared: CompiledStep, host: Attachment, timeline:
   const driver = timelineProblem(step.renderer, step.style, timeline)
   if (driver) problems.push(driver)
   if (problems.length === 0 && step.renderer === 'svg') return bindSvgRenderer(step, host, diagnostics)
+  if (problems.length === 0 && step.renderer === 'interaction') return bindInteractionRenderer(step, host, diagnostics)
   const style = problem ? step.style : bindStyle(step, host, problems)
   if (problems.length === 0) return { ...step, style, target: { kind: 'host' } }
   diagnostics.push(...problems.map((message) => `"${step.effect}": ${message}`))
@@ -284,6 +288,15 @@ export function bindRenderer(prepared: CompiledStep, host: Attachment, timeline:
 function requirementsOf(renderer: RendererName, effect: string): Requirements {
   const requirements = RENDERERS[renderer]
   return renderer === 'form' ? { ...requirements, parts: formParts(effect) } : requirements
+}
+
+function bindInteractionRenderer(step: CompiledStep, host: Attachment, diagnostics: string[]): CompiledStep {
+  const problems: string[] = []
+  const style = bindInteraction(step.style, host.style, problems)
+  diagnostics.push(...problems.map((message) => `"${step.effect}": ${message}`))
+  const { decoration, shadow } = style.interaction!
+  return style.channels.length || decoration || shadow ? { ...step, style, target: { kind: 'host' } }
+    : withoutRenderer(step, 'unsupported')
 }
 
 function bindSvgRenderer(step: CompiledStep, host: Attachment, diagnostics: string[]): CompiledStep {

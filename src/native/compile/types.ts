@@ -5,6 +5,7 @@ import type { PanOptions } from '../gesture/pan.js'
 import type { SwipeOptions } from '../gesture/release.js'
 import type { FilterTrack } from '../media/filters.js'
 import type { MaskTrack } from '../media/masks.js'
+import type { InteractionTrack } from '../interaction/tracks.js'
 import type { PathTrack } from '../path/travel.js'
 import type { FlipCardTrack, TurnTrack } from '../spatial/flip.js'
 import type { TextPlaybackTrack } from '../text/playback.js'
@@ -33,7 +34,7 @@ export interface CompiledTrack {
 
 /** The native style channels a step writes. */
 export type StyleChannel = 'opacity' | 'translateX' | 'translateY' | 'translateZ' | 'scale' | 'scaleX' | 'scaleY'
-  | 'rotate' | 'skewY' | 'color' | 'backgroundColor' | 'borderRadius'
+  | 'rotate' | 'rotateX' | 'skewY' | 'perspective' | 'flapScale' | 'color' | 'backgroundColor' | 'borderRadius'
 
 /** One point of a channel: `at` is 0 to 1 along the step. A stop the track omits is absent, so the host's own value fills it. */
 export interface StyleStop {
@@ -77,6 +78,7 @@ export interface StyleTrack {
   mask?: MaskTrack
   filter?: FilterTrack
   ambient?: AmbientTrack
+  interaction?: InteractionTrack
   tween?: {
     groups: { ease: string; intervals: number }[]
     toggle: boolean
@@ -87,7 +89,7 @@ export interface StyleTrack {
 /** Where a step's motion lands. Keyed parts join `host` in a later commit. */
 export type CompiledTarget = { kind: 'host' }
 
-export type RendererName = 'style' | 'pan' | 'swipe' | 'hold' | 'carousel' | 'flip-card' | 'split' | 'scroll-ring' | 'scroll-progress' | 'flip' | 'form' | 'svg' | 'audio' | 'text-playback' | 'text-paint' | 'numbers' | 'scroll-pin' | 'accordion' | 'expand' | 'indicator' | 'navigation-scroll' | 'scroll-navigation' | 'scroll-scrub' | 'ambient'
+export type RendererName = 'style' | 'pan' | 'swipe' | 'hold' | 'carousel' | 'flip-card' | 'split' | 'scroll-ring' | 'scroll-progress' | 'flip' | 'form' | 'svg' | 'audio' | 'text-playback' | 'text-paint' | 'numbers' | 'scroll-pin' | 'accordion' | 'expand' | 'indicator' | 'navigation-scroll' | 'scroll-navigation' | 'scroll-scrub' | 'ambient' | 'interaction'
 
 export function usesPlayhead(renderer: RendererName | null): boolean {
   return renderer !== 'hold' && renderer !== 'scroll-progress' && renderer !== 'scroll-pin' && renderer !== 'navigation-scroll'

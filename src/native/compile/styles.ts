@@ -36,7 +36,7 @@ const SCROLL_ORIGINS: Readonly<Record<string, string>> = {
 
 /** What `none` means per channel: the value that changes nothing. */
 export const REST: Readonly<Record<StyleChannel, number>> = {
-  opacity: 1, translateX: 0, translateY: 0, translateZ: 0, scale: 1, scaleX: 1, scaleY: 1, rotate: 0, skewY: 0,
+  opacity: 1, translateX: 0, translateY: 0, translateZ: 0, scale: 1, scaleX: 1, scaleY: 1, rotate: 0, skewY: 0, rotateX: 0, perspective: 600, flapScale: 1,
   color: 0x000000ff, backgroundColor: 0, borderRadius: 0,
 }
 
