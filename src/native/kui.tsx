@@ -29,7 +29,7 @@ import { panRange, REST_PAN } from './gesture/pan.js'
 import type { PanState } from './gesture/pan.js'
 import type { KuiInputs as GestureInputs } from './gesture/release.js'
 import { useLayoutCascade } from './layout/index.js'
-import { mediaClip, mediaContent, mediaSurface } from './media/index.js'
+import { mediaClip, mediaContent, mediaInView, mediaSurface } from './media/index.js'
 import type { MediaSurface } from './media/index.js'
 import { revealEvents, revealLayers, useReveals } from './interaction/reveals.js'
 import type { RevealInputs } from './interaction/reveals.js'
@@ -166,17 +166,17 @@ function useDeclaration(
 }
 
 function attachmentInputs(inputs: KuiInputs | undefined) {
-  return { svg: inputs?.svg, media: inputs?.media, showcase: inputs?.showcase }
+  return { svg: inputs?.svg, media: inputs?.media, video: inputs?.video, showcase: inputs?.showcase }
 }
 
-function useBoundDeclaration(declaration: KuiDeclaration | undefined, host: Pick<Attachment, 'kind' | 'parts' | 'svg' | 'media' | 'showcase' | 'inline' | 'scrollAxis'>,
+function useBoundDeclaration(declaration: KuiDeclaration | undefined, host: Pick<Attachment, 'kind' | 'parts' | 'svg' | 'media' | 'video' | 'showcase' | 'inline' | 'scrollAxis'>,
   authored: StyleLike, { text, textLines }: Pick<Attachment, 'text' | 'textLines'>) {
-  const { kind, parts, svg, media, showcase, inline, scrollAxis } = host
+  const { kind, parts, svg, media, video, showcase, inline, scrollAxis } = host
   const prepared = useMemo(() => declaration && (declaration.prepared ?? prepareDeclaration(declaration.parsed)), [declaration])
   const bound = useMemo(() => prepared?.bind({
-    kind, parts, svg, media, showcase, inline, scrollAxis, styleFunction: typeof authored === 'function',
+    kind, parts, svg, media, video, showcase, inline, scrollAxis, styleFunction: typeof authored === 'function',
     style: typeof authored !== 'function' ? authored : undefined, text, textLines,
-  }), [prepared, kind, parts, svg, media, showcase, inline, scrollAxis, authored, text, textLines])
+  }), [prepared, kind, parts, svg, media, video, showcase, inline, scrollAxis, authored, text, textLines])
   useWarnings(bound?.diagnostics)
   return bound
 }
@@ -325,8 +325,9 @@ function useHostVisibility(declaration: KuiDeclaration | undefined, bound: Retur
   const [onscreen, setOnscreen] = useState<boolean>()
   const textCycle = useWordCadence(bound, period)
   const ambient = hasAmbientMotion(bound)
+  const observe = [period, ambient, mediaInView(bound)].some(Boolean)
   // A retained exit still needs to reverse after visibility observation is disabled.
-  return { visible: !ambient || onscreen === true || !present, period, onscreen: onscreen === true, onVisibility: period > 0 || ambient ? setOnscreen : undefined,
+  return { visible: !ambient || onscreen === true || !present, period, onscreen: onscreen === true, onVisibility: observe ? setOnscreen : undefined,
     finite: (bound?.spanMs ?? 0) > 0, ...textCycle }
 }
 
@@ -424,16 +425,16 @@ function withPinSpace(content: ReactElement, kind: HostKind, scroll: ReturnType<
 
 function useHostPaint(
   bound: ReturnType<typeof useBoundDeclaration>, playhead: KuiController, children: ReactNode,
-  { scroll, parts, inputs, active, enabled, iconOn, style, restart }: {
+  { scroll, parts, inputs, active, enabled, iconOn, style, restart, onscreen }: {
     scroll: ReturnType<typeof useScrollBinding>; parts?: KuiParts; inputs?: KuiInputs
-    active: boolean; enabled: boolean; iconOn: boolean; style: StyleLike; restart: Director['restart']
+    active: boolean; enabled: boolean; onscreen: boolean; iconOn: boolean; style: StyleLike; restart: Director['restart']
   },
 ) {
   const paint = withScrub(scrollPaint(bound, scroll, playhead, children), scroll.scrub, { inputs, parts, active })
   const { children: artwork } = svgContent(paint.children, bound, { parts, playhead, iconOn, meter: inputs?.meter })
   const page = pageContent(artwork, bound, playhead, { parts, onSwap: inputs?.onSwap })
   const media = mediaSurface(bound, inputs, paint.samples, playhead.elapsed)
-  const { children: mediaArtwork } = mediaContent(page, media, parts)
+  const { children: mediaArtwork } = mediaContent(page, media, parts, { clip: inputs?.video, active, onscreen })
   const ambient = ambientContent(mediaArtwork, bound, playhead, { parts, inputs, style: style as StyleProp<ViewStyle> })
   const simulation = useHostSimulation(bound, playhead, enabled)
   const feedback = useFeedback({ bound, playhead, inputs: inputs?.feedback, parts, active: enabled, restart })
@@ -547,11 +548,11 @@ function host<Ref, Props extends KuiDeclarationProps>(name: string, kind: HostKi
     const { children } = cascade.render(bound, playhead, motion !== undefined, immediate)
     const spatial = spatialChildren(bound, flip, { parts, playhead, director, active, children: text.text ?? children })
     const { paint, media, simulation, feedback, children: effects } = useHostPaint(bound, playhead, spatial.children, {
-      scroll, parts, inputs, active, enabled, iconOn: icon.on, style: layout.style, restart: director.restart,
+      scroll, parts, inputs, active, enabled, onscreen, iconOn: icon.on, style: layout.style, restart: director.restart,
     })
     const form = useFormRuntime(bound, playhead, { inputs, parts, motion, autoplay: immediate, active, press: rest as PressableProps })
     const style = useHostStyle(bound, layout.style, { ...playhead, samples: paint.samples }, { paths: travel.paths, pan, invalid: form.invalid, pin: paint.pin, navigation, interaction, touch: useTouchPaint(touch, input) })
-    const widgets = showcaseContent(effects, bound, { parts, playhead, active, gallery: inputs?.showcase?.lightbox, testID: (rest as ViewProps).testID })
+    const widgets = showcaseContent(effects, bound, { parts, playhead, active, testID: (rest as ViewProps).testID, inputs: inputs?.showcase })
     const { children: fields } = formChildren(touchContent(widgets.children, touch).children, form.fields, gestureHost)
     const layers = revealLayers(bound, { parts, playhead, anchor: reveal.anchor })
     const interactive = interactionContent(fields, bound, { playhead, mask, input, reveal: layers.content })

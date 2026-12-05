@@ -87,10 +87,11 @@ at its top and the owner amendments at its bottom win over the plan body.
 | B40 | Masked labels, intent, anchored previews and search expansion | (pending) | GitHub CI pending |
 | B42 | Keyed image lightbox, accessible modal controls and measured opening flight | (pending) | GitHub CI pending |
 | B46 | Keyed scene windows and projected time, scroll, touch and audio camera layers | (pending) | GitHub CI pending |
+| B43 | Native video, backgrounds, keyed video lightbox and hero decks, and SVG warp | (pending) | GitHub CI pending |
 
 ## Next
 
-- B43 (plan commit 51) adds video, media backgrounds and showcase decks.
+- B44 (plan commit 52) adds scroll story, slow motion, pause scope and switcher.
 - B48 follows renderer integration.
 - Next independent review: after B09 (covering plan rows 10–17).
 - Cascade notes (commit 10): group = direct Kui/Kui.Text/Kui.Pressable children with a
@@ -119,6 +120,7 @@ at its top and the owner amendments at its bottom win over the plan body.
 
 ## Device verification pending
 
+- B43: Verify real iOS and Android video builds, surface stacking, playback/seek/mute, background audio and teardown.
 - B46: On iOS and Android, verify projected paint and sibling hit order, touch response,
   audio-to-camera latency and frame headroom in Scenes.
 

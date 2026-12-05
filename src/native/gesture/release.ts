@@ -2,6 +2,7 @@ import type { SharedValue } from 'react-native-reanimated'
 import type { AmbientPoint } from '../ambient.js'
 import type { SvgInputs } from '../svg/draw.js'
 import type { ShowcaseInputs } from '../showcase-widgets/index.js'
+import type { KuiVideoClip } from '../media/video.js'
 import type { MediaInputs } from '../media/index.js'
 import type { FeedbackInputs } from '../feedback/index.js'
 import type { DragPoint, DragRange } from '../../shared/gesture/drag.js'
@@ -25,6 +26,7 @@ export interface KuiInputs {
   /** App-supplied frames for an audio declaration on this host. */
   audio?: KuiAudioSource
   media?: MediaInputs
+  video?: KuiVideoClip
   /** Normalized host coordinates for spotlight-follow. */
   ambientPoint?: AmbientPoint
   feedback?: FeedbackInputs

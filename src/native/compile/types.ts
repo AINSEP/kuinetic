@@ -21,6 +21,7 @@ import type { ScrubTrack } from '../scroll/scrub.js'
 import type { ProgressTrack, ScrollTimeline } from '../scroll/timeline.js'
 import type { SceneTrack } from '../scene-track.js'
 import type { SimulationTrack } from '../simulation.js'
+import type { VideoTrack } from '../media/video.js'
 import type { ShowcaseTrack } from '../showcase-widgets/widgets.js'
 import type { SvgTrack } from '../svg/draw.js'
 import type { MeterTrack } from '../svg/meters.js'
@@ -86,6 +87,7 @@ export interface StyleTrack {
   pin?: PinTrack
   navigationOpen?: true
   framing?: FramingTrack
+  video?: VideoTrack
   navigation?: NavigationTrack
   scrub?: ScrubTrack
   showcase?: ShowcaseTrack

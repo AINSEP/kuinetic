@@ -22,6 +22,8 @@ import type { KuiController } from '../playhead/index.js'
 import { NativeWipe, presetMask, SvgClip } from './masks.js'
 import { activePaint } from './sample.js'
 import type { MediaPlayback } from './sample.js'
+import { prepareVideo, videoContent, videoProblem } from './video.js'
+import type { KuiVideoClip } from './video.js'
 
 export interface MediaInputs extends FramingInputs {
   /** SVG coordinates for `parts.media` or the supplied image. The Kui host sizes the viewport. */
@@ -37,6 +39,12 @@ const WIPE_NAMES = new Set([...WIPE_PRESETS, MEDIA_TRACK_PRESETS['wipe-circle'],
 const FILTER_TRACKS = new Set([...BLUR_TRACK_SETS, ...MEDIA_FILTER_TRACK_SETS].flatMap(({ tracks }) => tracks.map(({ id }) => id)).concat(DESATURATE_TRACK.id))
 
 export function prepareMedia(effect: ResolvedEffect): { track: StyleTrack; problems: string[] } | undefined {
+  const video = prepareVideo(effect)
+  if (video) return { track: { channels: [], video }, problems: [] }
+  return prepareArtwork(effect)
+}
+
+function prepareArtwork(effect: ResolvedEffect): { track: StyleTrack; problems: string[] } | undefined {
   const track = effect.tracks[0]
   if (WIPE_NAMES.has(effect.spec.name)) {
     const unsupported = effect.spec.params['start-size'] !== undefined || effect.spec.params.edges !== undefined
@@ -55,7 +63,9 @@ export function prepareMedia(effect: ResolvedEffect): { track: StyleTrack; probl
   return { track: { ...style.track, filter }, problems: [...style.problems, ...problems.map((message) => `"${effect.spec.name}": ${message}`)] }
 }
 
-export function mediaProblem({ filter, framing, mask }: StyleTrack, { kind, media, parts }: Attachment): string | undefined {
+export function mediaProblem({ filter, framing, mask, video }: StyleTrack, host: Attachment): string | undefined {
+  if (video) return videoProblem(video, host)
+  const { kind, media, parts } = host
   if (!filter && !mask && !framing) return
   if (!['view', 'pressable'].includes(kind)) return `no media renderer for the "${kind}" host`
   return framing ? framingProblem(framing, media) : maskArtworkProblem({ filter, mask }, media, parts)
@@ -180,7 +190,15 @@ function FramedSurface({ children, bound, samples, media, elapsed }: SurfaceProp
     playback={{ samples, reduced: reducedMotion === true }} />
 }
 
-export function mediaContent(children: ReactNode, { bound, inputs, samples, elapsed }: MediaSurface, parts: KuiParts | undefined) {
+export function mediaInView(bound: CompiledDeclaration | undefined) {
+  return bound?.steps.some(({ style }) => style.video?.autoplay === 'in-view')
+}
+
+export function mediaContent(children: ReactNode, { bound, inputs, samples, elapsed }: MediaSurface, parts: KuiParts | undefined,
+  { clip, active, onscreen }: { clip?: KuiVideoClip; active: boolean; onscreen: boolean },
+) {
+  const video = bound?.steps.find(({ style }) => style.video)?.style.video
+  if (video) children = videoContent(children, video, clip, { active, onscreen })
   if (inputs && bound?.steps.some(({ style }) => style.framing)) {
     return { children: <FramedSurface {...{ children, bound, samples, elapsed }} media={inputs} /> }
   }

@@ -10,6 +10,8 @@ import type { Director } from '../activation.js'
 import { KuiCompiledContext, KuiContext, KuiPlayheadContext } from '../context.js'
 import { deviceAllowsMotion, deviceSnapshot, useDevice } from '../device.js'
 import type { DeviceState } from '../device.js'
+import { contentVideo, VideoSurface } from '../media/video.js'
+import type { KuiVideoClip } from '../media/video.js'
 import { HostGestures } from '../gesture/index.js'
 import { REST_PAN } from '../gesture/pan.js'
 import type { PanState } from '../gesture/pan.js'
@@ -27,10 +29,13 @@ import type { CarouselTrack, Destination, Move } from './poses.js'
 import { ringSwipe } from './ring.js'
 import { depthPassage } from './stack-orbit.js'
 import type { DepthPassage } from './stack-orbit.js'
+import { WarpDeck } from './warp.js'
 
 export interface CarouselInputs {
   /** Called when navigation settles on a new slide. Reconciliation after data changes is silent. */
   onActiveIndexChange?: (index: number) => void
+  /** App-supplied video clips by slide key for a slideshow with media:active. */
+  videos?: Readonly<Record<string, KuiVideoClip>>
 }
 
 export interface CarouselProps<Item> extends Omit<ComponentProps<typeof Animated.View>, 'children' | 'ref' | 'testID'> {
@@ -150,6 +155,7 @@ const staticTrack: CarouselTrack = { transition: 'slide', controls: 'auto', inte
 
 interface AutoplayOptions {
   active: boolean
+  media: boolean
   period: number
   playhead: KuiController
   paused: boolean
@@ -159,15 +165,16 @@ interface AutoplayOptions {
   move: Move
 }
 
-function useAutoplay({ active, period, playhead, paused, index, device, edge, move }: AutoplayOptions) {
+function useAutoplay({ active, media, period, playhead, paused, index, device, edge, move }: AutoplayOptions) {
   const node = useRef<ComponentRef<typeof View>>(null)
   const [onscreen, setOnscreen] = useState<boolean>()
   const { focused } = useContext(KuiContext)
-  const onVisibility = active && period > 0 ? setOnscreen : undefined
-  const options = { active, spec: undefined, threshold: undefined, edge }
+  const timed = active && period > 0
+  const onVisibility = timed || media ? setOnscreen : undefined
+  const options = { active: active || media, spec: undefined, threshold: undefined, edge }
   const row = useRowVisibility({ ...options, playhead, onVisibility })
   const onLayout = useVisibility(node, { ...options, onVisibility: row ? undefined : onVisibility })
-  const eligible = onVisibility && !paused && !device.reducedMotion && deviceAllowsMotion(device, onscreen === true && focused)
+  const eligible = timed && !paused && !device.reducedMotion && deviceAllowsMotion(device, onscreen === true && focused)
 
   useLayoutEffect(() => {
     if (!eligible) return
@@ -177,7 +184,7 @@ function useAutoplay({ active, period, playhead, paused, index, device, edge, mo
     }, period)
     return () => globalThis.clearTimeout(timer)
   }, [eligible, period, move, index])
-  return { node, onLayout }
+  return { node, onLayout, onscreen: onscreen === true }
 }
 
 interface SlideProps {
@@ -299,13 +306,19 @@ export function Carousel<Item>({
   const deck = useDeck(keys, { active, inputs, device })
   const { playhead, track, index, passage, move, bounded, advance } = deck
   const [pausedHere, setPausedHere] = useState(false)
-  const autoplay = useAutoplay({ active: advance, period: track.intervalMs, playhead, index, move, device, edge,
+  const videos = track.activeVideo ? inputs?.videos : undefined
+  const autoplay = useAutoplay({ active: advance, media: active && videos !== undefined, period: track.intervalMs, playhead, index, move, device, edge,
     paused: paused || pausedHere || passage !== undefined })
   const pause = track.intervalMs > 0 ? { paused: pausedHere, toggle: () => setPausedHere((current) => !current) } : undefined
   return (
     <Animated.View {...props} ref={hostRef} testID={testID}>
       <View ref={autoplay.node} collapsable={false} style={styles.viewport} onLayout={autoplay.onLayout}>
-        <DeckCards deck={deck} keys={keys} testID={testID} cards={data.map((item, index) => renderItem({ item, index }))} />
+        <DeckCards deck={deck} keys={keys} testID={testID} cards={data.map((item, at) => {
+          const card = renderItem({ item, index: at })
+          const clip = videos?.[keys[at]!]
+          return <>{clip ? <VideoSurface clip={clip} track={contentVideo} controls
+            active={active && at === index && autoplay.onscreen}>{card}</VideoSurface> : card}</>
+        })} />
       </View>
       {advance && track.controls !== 'none' && <Navigation mode={track.controls} keys={keys} index={index} move={move} bounded={bounded} pause={pause} />}
     </Animated.View>
@@ -330,14 +343,21 @@ function DeckCards({ deck, keys, cards, testID }: Readonly<DeckCardsProps>) {
   return (
     <Swipe active={swipe} axis={swipeAxis} direction={swipeDirection} move={move} testID={testID}>
       {depth ? <DepthDeck track={depth} keys={keys} index={index} direction={direction} passage={passage?.depth}
-        samples={samples} position={position} crossfade={crossfade} cards={cards} /> : cards.map((card, at) => (
-        <Slide key={keys[at]} transition={transition} position={position} samples={samples}
-          index={at} current={index} from={from} direction={direction}>
-          {card}
-        </Slide>
-      ))}
+        samples={samples} position={position} crossfade={crossfade} cards={cards} /> : <LinearCards {...{ transition, position, samples, index, from, direction, keys, cards }} />}
     </Swipe>
   )
+}
+
+function LinearCards({ transition, position, samples, index, from, direction, keys, cards }: Omit<SlideProps, 'current' | 'children'> & {
+  keys: readonly string[]; cards: ReactNode[]
+}) {
+  if (transition === 'warp') return <WarpDeck {...{ keys, cards, from, index }} timing={{ samples, step: position }} />
+  return <>{cards.map((card, at) => (
+    <Slide key={keys[at]} transition={transition} position={position} samples={samples}
+      index={at} current={index} from={from} direction={direction}>
+      {card}
+    </Slide>
+  ))}</>
 }
 
 function useDeck(keys: readonly string[], { active, inputs, device }: Pick<ContentProps<unknown>, 'active' | 'inputs'> & { device: DeviceState }) {
