@@ -64,7 +64,7 @@ export interface StyleTrack {
 /** Where a step's motion lands. Keyed parts join `host` in a later commit. */
 export type CompiledTarget = { kind: 'host' }
 
-export type RendererName = 'style' | 'pan' | 'swipe' | 'hold' | 'carousel' | 'svg' | 'interaction' | 'touch' | 'flip' | 'accordion' | 'expand' | 'indicator'
+export type RendererName = 'style' | 'pan' | 'swipe' | 'hold' | 'carousel' | 'svg' | 'interaction' | 'touch' | 'flip' | 'accordion' | 'expand' | 'indicator' | 'reveal'
 
 export type StepSupport = 'supported' | 'unsupported' | 'dropped'
 

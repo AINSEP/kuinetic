@@ -1,7 +1,7 @@
-import { forwardRef, useContext, useEffect, useMemo, useRef, useState } from 'react'
+import { forwardRef, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import type { ComponentProps, ComponentRef, ForwardedRef, ForwardRefExoticComponent, ReactElement, ReactNode, RefAttributes, RefObject } from 'react'
 import { Pressable, unstable_TextAncestorContext, View } from 'react-native'
-import type { FlatList, ScrollView, Text, ViewProps } from 'react-native'
+import type { FlatList, PressableProps, ScrollView, Text, ViewProps } from 'react-native'
 import Animated, { useSharedValue } from 'react-native-reanimated'
 import { GestureHandlerRootView } from 'react-native-gesture-handler'
 // RNGH uses this context for both its standalone root and the root mounted by Kui.Provider.
@@ -23,6 +23,8 @@ import type { Reporter } from './diagnostics.js'
 import { HostGestures } from './gesture/index.js'
 import { panRange, REST_PAN } from './gesture/pan.js'
 import type { PanState } from './gesture/pan.js'
+import { revealEvents, revealLayers, useReveals } from './interaction/reveals.js'
+import type { RevealInputs } from './interaction/reveals.js'
 import { touchContent, touchOverlay, useTouch, useTouchPaint } from './interaction/touch.js'
 import { interactionContent, pointerEvents, useInputActivation, useInteractionEdges } from './interaction/index.js'
 import { svgContent } from './svg/index.js'
@@ -47,7 +49,7 @@ const AnimatedPressable = Animated.createAnimatedComponent(Pressable)
 type ViewRef = ComponentRef<typeof View>
 type TextRef = ComponentRef<typeof Text>
 
-export type KuiInputs = GestureInputs & LayoutInputs
+export type KuiInputs = GestureInputs & LayoutInputs & RevealInputs
 
 /** The declaration and runtime props shared by the native hosts. */
 export interface KuiDeclarationProps {
@@ -216,6 +218,14 @@ function useHostLayout<Ref>(
   }
 }
 
+function useBounds(touch: VisibilityOptions['onBounds'], reveal: VisibilityOptions['onBounds']) {
+  const both = useCallback<NonNullable<VisibilityOptions['onBounds']>>((box) => {
+    touch!(box)
+    reveal!(box)
+  }, [touch, reveal])
+  return touch && reveal ? both : touch ?? reveal
+}
+
 function useHostCadence(declaration: KuiDeclaration | undefined, bound: ReturnType<typeof useBoundDeclaration>) {
   const every = declaration?.parsed.every
   const cadence = useMemo(() => cadencePeriod(every), [every])
@@ -266,6 +276,24 @@ function useHostPlayhead(motion: KuiController | undefined, declaration: KuiDecl
   return motion ?? own
 }
 
+function useHostInput(bound: ReturnType<typeof useBoundDeclaration>, args: {
+  declaration: KuiDeclaration | undefined; director: Director; mask: number; enabled: boolean; inputs?: KuiInputs
+}) {
+  const { declaration, director, mask, enabled, inputs } = args
+  const { edge: interactionEdge, input } = useInteractionEdges(director.edge, mask, enabled)
+  const reveal = useReveals(bound, { active: enabled, automatic: declaration?.parsed.activation === undefined, director, inputs })
+  const revealEdge = reveal.edge
+  const edge = useCallback((event: Edge) => {
+    interactionEdge(event)
+    revealEdge(event)
+  }, [interactionEdge, revealEdge])
+  return { edge: reveal.enabled ? edge : interactionEdge, input, reveal }
+}
+
+function revealOverlay(layers: ReactNode[], touch: ReturnType<typeof useTouch>) {
+  return layers.length > 0 ? <>{touchOverlay(touch)}{layers}</> : touchOverlay(touch)
+}
+
 function host<Ref, Props extends KuiDeclarationProps>(
   name: string,
   kind: HostKind,
@@ -292,24 +320,24 @@ function host<Ref, Props extends KuiDeclarationProps>(
     const gone = usePresence(present, onExited, playhead, director)
     const active = present && !gone
     const enabled = active && !disabled
-    const { edge, input } = useInteractionEdges(director.edge, mask, enabled)
+    const { edge, input, reveal } = useHostInput(bound, { declaration, director, mask, enabled, inputs })
     const interaction = useMemo(() => ({ input, mixed }), [input, mixed])
     const touch = useTouch(bound, enabled, parts)
     const { travel, pan, gestures } = useEffectLayers(bound, onLayout)
     useWarnings(travel.warnings)
     const layout = useHostLayout(ref, { style: authoredStyle, onLayout: travel.onLayout, kind }, {
-      active, spec: observedActivation(spec), threshold: declaration?.parsed.threshold, edge: director.edge, playhead, onVisibility, onBounds: touch.onBounds,
+      active, spec: observedActivation(spec), threshold: declaration?.parsed.threshold, edge: director.edge, playhead, onVisibility, onBounds: useBounds(touch.onBounds, reveal.onBounds),
     })
     useCadence({ active, period, onscreen, finite, playhead, director })
     const style = useHostStyle(bound, layout.style, playhead, { paths: travel.paths, pan, interaction, touch: useTouchPaint(touch, input) })
     const { children } = cascade.render(bound, playhead, motion !== undefined, immediate)
     const svg = svgContent(children, bound, parts, playhead)
-    const props = { ...rest, ...layout.props, ...(gestureHost && pointerEvents(rest as ViewProps, edge, touch.listener)),
-      ...interactionContent(touchContent(svg.children, touch).children, bound, { playhead, mask, input }), style } as Omit<Props, keyof KuiDeclarationProps>
-    const node = render(props, layout.ref, edge, { inputs, active })
-    const content = useHostContent(gestureHost, node, layout, {
+    const layers = revealLayers(bound, { parts, playhead, anchor: reveal.anchor })
+    const props = { ...rest, ...layout.props, ...revealEvents(reveal, rest as PressableProps, kind === 'pressable'), ...(gestureHost && pointerEvents(rest as ViewProps, edge, touch.listener)),
+      ...interactionContent(touchContent(svg.children, touch).children, bound, { playhead, mask, input, reveal: layers.content }), style } as Omit<Props, keyof KuiDeclarationProps>
+    const content = useHostContent(gestureHost, render(props, layout.ref, edge, { inputs, active }), layout, {
       gestures: { ...gestures, touch: touch.listener, active: enabled, inputs, testID: (rest as ViewProps).testID },
-      overlay: touchOverlay(touch),
+      overlay: revealOverlay(layers.overlay, touch),
     })
     return (
       <KuiDeclarationContext.Provider value={declaration?.parsed}>

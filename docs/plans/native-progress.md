@@ -57,10 +57,11 @@ at its top and the owner amendments at its bottom win over the plan body.
 | B31 | SVG stroke drawing, fills, charts, keyed logos and Svg example | (pending) | GitHub CI pending |
 | B38 | Press, hover and focus poses, SVG accents and Interaction example | (pending) | GitHub CI pending |
 | B39 | Measured touch geometry, group and proximity effects, clipped cursor overlays and Interaction grid | (pending) | GitHub CI pending |
+| B40 | Masked labels, intent, anchored previews and search expansion | (pending) | GitHub CI pending |
 
 ## Next
 
-- B40 (plan commit 49) adds label swaps, previews and search after B39 and B26.
+- B41 (plan commit 50) adds device frames, compare and hotspots after B08 and B35.
 - Next independent review: after B09 (covering plan rows 10–17).
 - Cascade notes (commit 10): group = direct Kui/Kui.Text/Kui.Pressable children with a
   declaration and no `motion`, ranked in render order (src/native/cascade.tsx); nested groups
@@ -87,6 +88,9 @@ at its top and the owner amendments at its bottom win over the plan body.
   4.8.0, which needs Worklets 0.14 (ERESOLVE). Confirm the RNGH pin against a real build.
 
 ## Device verification pending
+
+- B40: On iOS and Android, verify keyboard insets and actual input focus during resize,
+  second-tap and Back dismissal, and VoiceOver/TalkBack label and preview order.
 
 - B39: On iOS and Android, check mouse and stylus delivery, difference blending and its solid-dot
   fallback, hit pass-through during a press or scroll, and sampling latency while dragging.

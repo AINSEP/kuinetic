@@ -15,6 +15,7 @@ import { FLIP_INDICATOR_DESCRIPTOR } from '../shared/layout/indicator.js'
 import { AUTO_HEIGHT_DESCRIPTOR, sizeAxisFor } from '../shared/layout/size.js'
 import { MOTION_PATH_DESCRIPTOR } from '../shared/path/motion-path.js'
 import { preparePan } from './gesture/pan.js'
+import { prepareReveal, revealParts } from './interaction/reveals.js'
 import { prepareTouch, touchPreset } from './interaction/touch.js'
 import { bindInteraction, interactionPreset, prepareInteraction } from './interaction/tracks.js'
 import { prepareTravel } from './path/travel.js'
@@ -44,6 +45,7 @@ const RENDERERS: Readonly<Record<RendererName, Requirements>> = {
   swipe: { hosts: ['view', 'pressable'], parts: [] },
   hold: { hosts: ['view', 'pressable'], parts: [] },
   carousel: { hosts: ['carousel'], parts: [] },
+  reveal: { hosts: ['view', 'pressable'], parts: [], timeOnly: true },
   touch: { hosts: ['view', 'pressable'], parts: [] },
   interaction: { hosts: ['view', 'pressable'], parts: [] },
   svg: { hosts: ['view', 'pressable'], parts: [] },
@@ -161,6 +163,10 @@ export function prepareRenderer(effect: ResolvedEffect) {
     return { renderer: 'carousel' as const, style: { channels: [], carousel },
       channels: [...effect.primitive.channels], problems: warnings }
   }
+  return prepareSpecialized(effect) ?? prepareStyleRenderer(effect)
+}
+
+function prepareSpecialized(effect: ResolvedEffect) {
   const layout = prepareLayoutRenderer(effect)
   if (layout) return layout
   const gesture = prepareGestureRenderer(effect)
@@ -172,7 +178,7 @@ export function prepareRenderer(effect: ResolvedEffect) {
   if (touchPreset(effect.spec.name)) return prepareTouch(effect)
   if (interactionPreset(effect.spec.name)) return prepareInteraction(effect)
   if (effect.tween) return prepareTweenRenderer(effect)
-  return prepareStyleRenderer(effect)
+  return prepareReveal(effect)
 }
 
 /** Bind the renderer to the host before it can claim channels. */
@@ -180,7 +186,9 @@ export function bindRenderer(step: CompiledStep, host: Attachment, timeline: Tim
   diagnostics.push(...step.bindingProblems)
   if (step.renderer === null) return step
   const inputOnly = step.renderer === 'swipe' || step.renderer === 'hold'
-  const problem = attachmentProblem(RENDERERS[step.renderer], inputOnly ? { ...host, styleFunction: false } : host)
+  const requirements = RENDERERS[step.renderer]
+  const surface = step.renderer === 'reveal' ? { ...requirements, parts: revealParts(step) } : requirements
+  const problem = attachmentProblem(surface, inputOnly ? { ...host, styleFunction: false } : host)
   if (problem) {
     diagnostics.push(`"${step.effect}": ${problem}`)
     return withoutRenderer(step, 'unsupported')
@@ -188,7 +196,7 @@ export function bindRenderer(step: CompiledStep, host: Attachment, timeline: Tim
   const specialized = SPECIALIZED[step.renderer]
   if (specialized) return specialized(step, host, timeline, diagnostics)
   const problems: string[] = []
-  if (RENDERERS[step.renderer].timeOnly && timeline !== 'time') problems.push(`timeline:${timeline} has no native driver`)
+  if (requirements.timeOnly && timeline !== 'time') problems.push(`timeline:${timeline} has no native driver`)
   const style = bindStyle(step.style, host, timeline, problems)
   if (problems.length === 0) return { ...step, style, target: { kind: 'host' } }
   diagnostics.push(...problems.map((message) => `"${step.effect}": ${message}`))
