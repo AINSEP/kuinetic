@@ -7,6 +7,7 @@ import type { ResolvedEffect } from './compile/resolve.js'
 import { styleTrackOf } from './compile/styles.js'
 import { bindTweenStyle, prepareTween } from './compile/tween.js'
 import type { CompiledStep, RendererName, StyleTrack } from './compile/types.js'
+import { feedbackStyle, prepareFeedback } from './feedback/index.js'
 import { DRAGGABLE_DESCRIPTOR, PRESSABLE_DESCRIPTOR, SWIPEABLE_DESCRIPTOR } from '../shared/gesture/descriptors.js'
 import type { Axis } from '../shared/gesture/math.js'
 import type { Timeline } from '../shared/types.js'
@@ -39,6 +40,7 @@ const RENDERERS: Readonly<Record<RendererName, Requirements>> = {
   hold: { hosts: ['view', 'pressable'], parts: [] },
   carousel: { hosts: ['carousel'], parts: [] },
   svg: { hosts: ['view', 'pressable'], parts: [] },
+  feedback: { hosts: ['view', 'pressable', 'scroll'], parts: [] },
 }
 
 const EMPTY_STYLE: StyleTrack = { channels: [] }
@@ -123,13 +125,30 @@ export function prepareRenderer(effect: ResolvedEffect) {
       channels: effect.primitive.channels.map((channel) => `svg:${channel}`), problems: [] }
   }
   if (effect.tween) return prepareTweenRenderer(effect)
-  return prepareStyleRenderer(effect)
+  return prepareFeedback(effect) ?? prepareStyleRenderer(feedbackStyle(effect))
+}
+
+function feedbackProblem(mark: NonNullable<StyleTrack['feedback']>, host: Attachment, timeline: Timeline) {
+  if (timeline !== 'time') return `timeline:${timeline} has no native driver`
+  if (mark.kind === 'refresh') return host.kind === 'scroll' ? undefined : 'requires a Kui scroll host'
+  if (mark.kind === 'copy') return host.kind === 'pressable' ? undefined : 'requires Kui.Pressable'
+  if (host.kind === 'scroll') return 'no feedback overlay for a Kui scroll host'
+}
+
+function bindFeedbackRenderer(step: CompiledStep, host: Attachment, timeline: Timeline, diagnostics: string[]): CompiledStep {
+  const mark = step.style.feedback!
+  const problem = attachmentProblem(RENDERERS.feedback, { ...host, styleFunction: mark.kind === 'particles' && host.styleFunction })
+    ?? feedbackProblem(mark, host, timeline)
+  if (!problem) return { ...step, target: { kind: 'host' } }
+  diagnostics.push(`"${step.effect}": ${problem}`)
+  return withoutRenderer(step, 'unsupported')
 }
 
 /** Bind the renderer to the host before it can claim channels. */
 export function bindRenderer(step: CompiledStep, host: Attachment, timeline: Timeline, diagnostics: string[]): CompiledStep {
   diagnostics.push(...step.bindingProblems)
   if (step.renderer === null) return step
+  if (step.renderer === 'feedback') return bindFeedbackRenderer(step, host, timeline, diagnostics)
   const inputOnly = step.renderer === 'swipe' || step.renderer === 'hold'
   const problem = attachmentProblem(RENDERERS[step.renderer], inputOnly ? { ...host, styleFunction: false } : host)
   const problems = problem ? [problem] : []

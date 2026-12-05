@@ -39,7 +39,7 @@ export interface StyleBase {
 
 /** The live steps of a compiled declaration that paint something. */
 export function styleSet(compiled: CompiledDeclaration | undefined): StyleStep[] {
-  return (compiled?.steps ?? []).flatMap((step, i) => (step.renderer === 'style' && (step.style.channels.length > 0 || step.style.origin || step.style.path)
+  return (compiled?.steps ?? []).flatMap((step, i) => ((step.renderer === 'style' || step.style.feedback?.kind === 'particles') && (step.style.channels.length > 0 || step.style.origin || step.style.path)
     ? [{ step: i, infinite: step.repeat === 'infinite', additive: step.composite === 'add', track: step.style }]
     : []))
 }
@@ -56,7 +56,7 @@ export function baseOf(style: StyleProp<object>): StyleBase {
 export const inlineDirection = (): 1 | -1 => (I18nManager.getConstants().isRTL ? -1 : 1)
 
 /** A channel's value at eased `progress`; an end the track omits is `base`. Extrapolates past 0 and 1 (springs, back curves). */
-function valueAt(track: StyleChannelTrack, progress: number, base: number, dir: number): number {
+export function valueAt(track: StyleChannelTrack, progress: number, base: number, dir: number): number {
   'worklet'
   const points = track.stops.map((s) => ({ at: s.at, value: s.inline ? s.value * dir : s.value }))
   if (points[0]!.at > 0) points.unshift({ at: 0, value: base })

@@ -127,7 +127,8 @@ describe('values native cannot map', () => {
   })
 
   it('names CSS expressions that arrive through a track literal', () => {
-    expect(compile('wobble').steps[0]!.bindingProblems[0]).toMatch(/is a CSS expression, which native cannot evaluate/)
+    expect(styleTrackOf(fake([declare('translate', { literal: 'calc(2px * var(--s))' })])).problems[0])
+      .toMatch(/is a CSS expression, which native cannot evaluate/)
   })
 
   it('reports a property, a value list and a value count with no mapping', () => {

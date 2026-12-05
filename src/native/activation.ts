@@ -36,9 +36,9 @@ export function resolveNativeActivation(on: string | undefined): ActivationSpec 
   return resolveActivationSpec(aliased.join(PAIR_SEPARATOR))
 }
 
-export function activationOf(declaration: KuiDeclaration | undefined, toggle: boolean): ActivationSpec | undefined {
+export function activationOf(declaration: KuiDeclaration | undefined, fallback: 'tap' | 'manual' | undefined): ActivationSpec | undefined {
   const parsed = declaration?.parsed
-  const on = parsed?.activation ?? (toggle ? 'tap' : undefined)
+  const on = parsed?.activation ?? fallback
     ?? (parsed?.specs.some(({ name }) => name === REVEAL_ONCE.name) ? 'enter' : undefined)
   return resolveNativeActivation(on)
 }

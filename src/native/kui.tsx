@@ -20,6 +20,7 @@ import type { KuiDeclaration } from './context.js'
 import { useDevice } from './device.js'
 import { consoleReporter, diagnose } from './diagnostics.js'
 import type { Reporter } from './diagnostics.js'
+import { feedbackProps, feedbackWaits, useFeedback } from './feedback/index.js'
 import { HostGestures } from './gesture/index.js'
 import { panRange, REST_PAN } from './gesture/pan.js'
 import type { PanState } from './gesture/pan.js'
@@ -253,11 +254,19 @@ function useHostContent(
   )
 }
 
+function useHostPlayhead(motion: KuiController | undefined, declaration: KuiDeclaration | undefined, autoplay: boolean,
+  { delay, bound }: { delay: number | undefined; bound: ReturnType<typeof useBoundDeclaration> },
+) {
+  const own = usePlayhead(motion ? undefined : declaration, autoplay, delay, motion ? undefined : bound)
+  usePlayheadBinding(motion, bound)
+  return motion ?? own
+}
+
 function host<Ref, Props extends KuiDeclarationProps>(
   name: string,
   kind: HostKind,
   render: (props: Omit<Props, keyof KuiDeclarationProps>, ref: ForwardedRef<Ref>, edge: (edge: Edge) => void,
-    runtime: { inputs: Props['inputs']; active: boolean }) => ReactElement,
+    runtime: { inputs: Props['inputs']; active: boolean; feedback: ReturnType<typeof useFeedback> }) => ReactElement,
 ) {
   const gestureHost = kind === 'view' || kind === 'pressable'
   const fallback = kind === 'carousel' ? 'carousel' : undefined
@@ -270,14 +279,13 @@ function host<Ref, Props extends KuiDeclarationProps>(
     const bound = useBoundDeclaration(declaration, kind, authoredStyle, { parts, inputs })
     const { period, onscreen, onVisibility, finite } = useHostCadence(declaration, bound)
     const toggle = pressableToggle(kind, bound)
+    const defaultActivation = toggle ? 'tap' : feedbackWaits(bound, kind === 'pressable')
     const { spec, threshold } = useMemo(() => ({
-      spec: activationOf(declaration, toggle), threshold: declaration?.parsed.threshold,
-    }), [declaration, toggle])
+      spec: activationOf(declaration, defaultActivation), threshold: declaration?.parsed.threshold,
+    }), [declaration, defaultActivation])
     const mountedPresent = useRef(present).current // absent at mount: nothing plays until it enters
     const { delay, children } = useCascade(declaration, (rest as { children?: ReactNode }).children)
-    const own = usePlayhead(motion ? undefined : declaration, mountedPresent && mountPlayback(spec), delay, motion ? undefined : bound)
-    usePlayheadBinding(motion, bound)
-    const playhead = motion ?? own
+    const playhead = useHostPlayhead(motion, declaration, mountedPresent && mountPlayback(spec), { delay, bound })
     const director = useDirector(declaration, spec, playhead, toggle)
     const gone = usePresence(present, onExited, playhead, director)
     const active = present && !gone
@@ -288,9 +296,11 @@ function host<Ref, Props extends KuiDeclarationProps>(
     })
     useCadence({ active, period, onscreen, finite, playhead, director })
     const style = useHostStyle(bound, layout.style, playhead, { paths: travel.paths, pan })
-    const props = { ...rest, ...layout.props, ...svgContent(children, bound, parts, playhead), style } as Omit<Props, keyof KuiDeclarationProps>
-    const node = render(props, layout.ref, director.edge, { inputs, active })
-    const content = useHostContent(gestureHost, node, layout, {
+    const feedback = useFeedback({ bound, playhead, inputs: inputs?.feedback, parts, active: active && !disabled, restart: director.restart })
+    const content = svgContent(children, bound, parts, playhead).children
+    const props = { ...rest, ...layout.props, style, ...feedbackProps(feedback, content, (rest as ViewProps).accessibilityState) } as Omit<Props, keyof KuiDeclarationProps>
+    const node = render(props, layout.ref, director.edge, { inputs, active, feedback })
+    const hostContent = useHostContent(gestureHost, node, layout, {
       ...gestures, active: active && !disabled, inputs, testID: (rest as ViewProps).testID,
     })
     return (
@@ -298,7 +308,7 @@ function host<Ref, Props extends KuiDeclarationProps>(
         <KuiCompiledContext.Provider value={bound}>
           <KuiPlayheadContext.Provider value={playhead}>
             <KuiDelayContext.Provider value={undefined}>
-              {gone ? null : <>{travel.overlay}{content}</>}
+              {gone ? null : <>{travel.overlay}{hostContent}</>}
             </KuiDelayContext.Provider>
           </KuiPlayheadContext.Provider>
         </KuiCompiledContext.Provider>
@@ -327,8 +337,8 @@ const KuiFlatList = host<FlatList<unknown>, KuiFlatListProps<unknown>>('Kui.Flat
 )) as KuiFlatListComponent
 
 type KuiCarouselComponent = <Item>(props: KuiCarouselProps<Item> & RefAttributes<ViewRef>) => ReactNode
-const KuiCarousel = host<ViewRef, KuiCarouselProps<unknown>>('Kui.Carousel', 'carousel', (props, ref, edge, runtime) => (
-  <Carousel {...props} {...runtime} edge={edge} hostRef={ref} />
+const KuiCarousel = host<ViewRef, KuiCarouselProps<unknown>>('Kui.Carousel', 'carousel', (props, ref, edge, { inputs, active }) => (
+  <Carousel {...props} inputs={inputs} active={active} edge={edge} hostRef={ref} />
 )) as KuiCarouselComponent
 
 /** Calls the host's edge, then the app's own handler. */
@@ -340,7 +350,7 @@ function tap<E>(edge: () => void, user?: ((event: E) => void) | null) {
 }
 
 /** A `Pressable` host where press, release or cancel, focus and blur drive `on:`. */
-const KuiPressable = host<ViewRef, KuiPressableProps>('Kui.Pressable', 'pressable', (props, ref, edge) => {
+const KuiPressable = host<ViewRef, KuiPressableProps>('Kui.Pressable', 'pressable', (props, ref, edge, { feedback }) => {
   const { onPressIn, onPressOut, onPress, onFocus, onBlur, ...rest } = props
   // Reanimated wraps style callbacks in an array, so Pressable would never call them.
   const PressableHost = typeof rest.style === 'function' ? Pressable : AnimatedPressable
@@ -348,9 +358,17 @@ const KuiPressable = host<ViewRef, KuiPressableProps>('Kui.Pressable', 'pressabl
     <PressableHost
       {...rest}
       ref={ref}
-      onPressIn={tap(() => edge('pressIn'), onPressIn)}
+      onPressIn={(event) => {
+        feedback.pressIn?.(event)
+        edge('pressIn')
+        onPressIn?.(event)
+      }}
       onPressOut={tap(() => edge('pressOut'), onPressOut)}
-      onPress={tap(() => edge('press'), onPress)}
+      onPress={(event) => {
+        feedback.press?.(event)
+        edge('press')
+        onPress?.(event)
+      }}
       onFocus={tap(() => edge('focus'), onFocus)}
       onBlur={tap(() => edge('blur'), onBlur)}
     />
