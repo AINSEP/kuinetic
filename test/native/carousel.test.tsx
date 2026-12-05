@@ -180,7 +180,7 @@ it('uses bare carousel as slide with a 500 ms default and hides inactive slide i
   expect(carouselStyle).toHaveProperty('__workletHash', expect.any(Number))
 })
 
-it('takes data-kui over fx, fades with a flat-object step, and supports dot navigation', () => {
+it('[preset carousel-fade] takes data-kui over fx, fades with a flat-object step, and supports dot navigation', () => {
   const carousel = mount(deck({
     fx: 'carousel-slide',
     'data-kui': [{ effect: 'carousel-fade', duration: 200, ease: 'linear', controls: 'dots' }],
@@ -473,7 +473,7 @@ it('uses an attached controller to pause, seek and reverse a fade to the origina
   expect(change).not.toHaveBeenCalled()
 })
 
-it('swipes in inline direction and mirrors both the physical offset and navigation under RTL', () => {
+it('[preset carousel-slide] swipes in inline direction and mirrors both the physical offset and navigation under RTL', () => {
   const constants = I18nManager.getConstants()
   const rtl = jest.spyOn(I18nManager, 'getConstants').mockReturnValue({ ...constants, isRTL: false })
   const props = { fx: 'carousel-slide 0ms controls:none' }

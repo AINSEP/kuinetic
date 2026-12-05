@@ -113,7 +113,7 @@ it.each([
   expect(styleAt({ steps: styleSet(bound), base: baseOf(undefined), dir: 1 }, samples, false)).toEqual(expected)
 })
 
-it('moves both live cards to the same interpolated box and commits once across repeated crossings', () => {
+it('[preset page-morph] moves both live cards to the same interpolated box and commits once across repeated crossings', () => {
   const onSwap = jest.fn()
   const page = mount('page-morph 400ms ease:linear', { inputs: { onSwap } })
   const source = page.item('source')
@@ -148,7 +148,7 @@ it('moves both live cards to the same interpolated box and commits once across r
   expect(page.blocked('destination')).toBe(false)
 })
 
-it('restores the source on cancel before commit and releases to the destination on cancel after commit', () => {
+it('[preset view-swap] restores the source on cancel before commit and releases to the destination on cancel after commit', () => {
   const onSwap = jest.fn()
   const page = mount([{ effect: 'view-swap', duration: 400, ease: 'linear' }], { inputs: { onSwap } })
   const source = page.item('source')
@@ -261,7 +261,7 @@ it('covers with the shared wipe and reveals through a measured iris', () => {
   expect(page.item('screen')).toBeDefined()
 })
 
-it('fades a curtain in and sweeps the reveal to the right with the default paint', () => {
+it('[preset curtain] fades a curtain in and sweeps the reveal to the right with the default paint', () => {
   const page = mount('curtain 400ms linear cover:fade')
   const layer = page.views().find((view) => view.props.accessibilityElementsHidden)!
   act(() => layer.props.onLayout(event(box(0, 100, 80))))
@@ -274,7 +274,7 @@ it('fades a curtain in and sweeps the reveal to the right with the default paint
   expect(path.props.jestAnimatedProps.value).toMatchObject({ d: 'M40 0L100 0L100 80L60 80Z', fillOpacity: 1 })
 })
 
-it('reveals curtain-wipe top down without moving the live child', () => {
+it('[preset curtain-wipe] reveals curtain-wipe top down without moving the live child', () => {
   const page = mount('curtain-wipe 400ms linear', { children: <View testID="masked" /> })
   const layers = () => page.views().filter((view) => view.props.jestAnimatedStyle?.value.transform?.[0]?.translateY?.endsWith('%'))
   act(() => page.motion.seek(0.25))

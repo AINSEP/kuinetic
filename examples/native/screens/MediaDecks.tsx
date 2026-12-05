@@ -1,3 +1,4 @@
+import type { EffectName } from 'kuinetic/native'
 import { useMemo, useState } from 'react'
 import { Button, StyleSheet, Text, TextInput, View } from 'react-native'
 import { Kui } from 'kuinetic/native'
@@ -31,7 +32,17 @@ const keyExtractor = (item: string) => item
 const renderHero = ({ item }: { item: string }) => <View style={styles.frame}><Text style={styles.caption}>{item}</Text></View>
 const renderItem = ({ item, index }: { item: string; index: number }) => <Frame {...{ item, index }} />
 
-export default function MediaDecks() {
+function mediaPreset(selected?: EffectName) {
+  switch (selected) {
+    case 'video':
+    case 'video-backdrop': return selected
+    case 'bg':
+    case 'background': return `${selected} autoplay:always`
+    default: return 'video-hero'
+  }
+}
+
+export default function MediaDecks({ preset: selected }: Readonly<{ preset?: EffectName }>) {
   const [draft, setDraft] = useState('')
   const [uri, setUri] = useState('')
   const clip = useMemo(() => uri ? expoClip(uri) : signal, [uri])
@@ -46,7 +57,7 @@ export default function MediaDecks() {
     <Text>{uri ? 'Expo Video on the first hero slide and in the lightbox.' : 'Synthetic video surface. Supply a direct file URL to exercise Expo Video.'}</Text>
     <Kui.Carousel fx="video-hero-slideshow media:active" data={keys} keyExtractor={keyExtractor}
       renderItem={renderHero} inputs={{ videos }} style={styles.heroDeck} />
-    <Kui fx="video-hero" style={styles.hero} inputs={{ video: clip }}><Text style={styles.caption}>Video behind content</Text></Kui>
+    <Kui fx={mediaPreset(selected)} style={styles.hero} inputs={{ video: clip }}><Text style={styles.caption}>Video behind content</Text></Kui>
     <Kui fx="video-lightbox" inputs={{ showcase: { videoLightbox } }} />
   </Kui.ScrollView>
 }

@@ -83,7 +83,7 @@ function input() {
   return { subscribe, subscriptions }
 }
 
-it('publishes silence for zero bytes and scopes snapshots to the nearest attached declaration', () => {
+it('[preset audio-reactive] publishes silence for zero bytes and scopes snapshots to the nearest attached declaration', () => {
   const source = input()
   const warn = jest.fn()
   const mounted = jest.fn()
@@ -114,7 +114,7 @@ it('publishes silence for zero bytes and scopes snapshots to the nearest attache
   expect(source.subscribe).toHaveBeenCalledTimes(1)
 })
 
-it('analyzes a supplied 128 Hz PCM tone for audio-mic without requiring an animated style', () => {
+it('[preset audio-mic] analyzes a supplied 128 Hz PCM tone for audio-mic without requiring an animated style', () => {
   const audio = input()
   mount(<Kui.Pressable fx={{ effect: 'audio-mic', smoothing: 0, fft: 300 }} style={() => ({ opacity: 1 })} inputs={{ audio }}><Probe /></Kui.Pressable>)
   const data = Float32Array.from({ length: 256 }, (_, i) => Math.sin(2 * Math.PI * 4 * i / 256))
@@ -199,7 +199,7 @@ it('settles to silence after an immediate failure or a thrown subscription', () 
   expect(detach).toHaveBeenCalledTimes(1)
 })
 
-it('starts manual audio with play, holds it on pause and background, and restarts smoothing from silence', () => {
+it('[preset audio-source] starts manual audio with play, holds it on pause and background, and restarts smoothing from silence', () => {
   const audio = input()
   let control!: KuiController
   function Fixture({ focused }: Readonly<{ focused: boolean }>) {

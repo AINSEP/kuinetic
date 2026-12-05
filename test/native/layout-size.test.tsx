@@ -138,7 +138,7 @@ it('rebases a reopening accordion at the displayed 60 points and follows its new
   expect(view.reporter.warn).not.toHaveBeenCalled()
 })
 
-it('clips width when declared and leaves playback to an attached controller', () => {
+it('[preset accordion-height] clips width when declared and leaves playback to an attached controller', () => {
   function Controlled({ open }: Readonly<{ open?: boolean }>) {
     const motion = useKui([{ effect: 'accordion-height', axis: 'width', duration: 400, ease: 'linear' }])
     return <Kui motion={motion} inputs={{ open }} parts={accordionParts}><Probe /></Kui>
@@ -255,7 +255,7 @@ it('expands the live overlay from the measured anchor and reverses from the disp
   expect(retired).not.toHaveBeenCalled()
 })
 
-it('supports translation-only expansion and clears the overlay when its anchor disappears', () => {
+it('[preset expand-to-modal] supports translation-only expansion and clears the overlay when its anchor disappears', () => {
   const view = mount(expand(false, expandParts, 'scale:false'))
   const overlay = () => view.host('destination', (p) => p.accessibilityViewIsModal !== undefined)
   view.layout('destination', box(0, 200, 120))
@@ -322,7 +322,7 @@ it('Babel workletizes each measured renderer and its interpolation closure', () 
   }
 })
 
-it('measures original keyed tabs with cols:auto and follows a selection from x=10 to x=70', () => {
+it('[preset tab-indicator-slide] measures original keyed tabs with cols:auto and follows a selection from x=10 to x=70', () => {
   const scene = (activeKey: string, includeB = true) => (
     <Kui fx="tab-indicator-slide 400ms linear cascade:65ms cols:auto" inputs={{ activeKey }} parts={indicatorParts}>
       <Probe />

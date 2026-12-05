@@ -123,7 +123,7 @@ it('flips a right preview left, shifts it below the top margin, and dismisses on
   expect(dismiss).toHaveBeenCalledTimes(3)
 })
 
-it('cancels default intent before 1000ms and holds the hint while keyboard focus remains', () => {
+it('[preset hover-intent] cancels default intent before 1000ms and holds the hint while keyboard focus remains', () => {
   mount(<Kui testID="trigger" fx="hover-intent place:auto tease:2s" parts={{ hint: <View testID="card" /> }} />)
   measure()
   layout(preview(), 100, 30)
@@ -171,7 +171,7 @@ it.each([
   ['masked-label-swap', false, 0, 10],
   ['masked-label-swap-x', true, 40, 0],
   ['masked-label-swap-diagonal', false, -40, 10],
-] as const)('paints the %s mask and exposes only the outgoing name', (fx, rtl, x, y) => {
+] as const)('[preset %s] paints the mask and exposes only the outgoing name', (fx, rtl, x, y) => {
   jest.spyOn(I18nManager, 'getConstants').mockReturnValue({ isRTL: rtl, doLeftAndRightSwapInRTL: true })
   mount(<Kui.Pressable testID="trigger" fx={`${fx} 200ms linear`} parts={{ from: 'Download', to: <Text>Get the file</Text> }} />)
   const clip = tree.root.findAllByType(View).find(({ props }) => props.onLayout && StyleSheet.flatten(props.style)?.overflow === 'hidden')!
@@ -204,7 +204,7 @@ it('honors a fixed-pixel label travel for numeric parts', () => {
   expect(warn).toHaveBeenCalledWith('"masked-label-swap": native reveal does not support stagger:')
 })
 
-it('retargets the same edited TextInput above the resized keyboard and closes via controlled state', () => {
+it('[preset search-expand] retargets the same edited TextInput above the resized keyboard and closes via controlled state', () => {
   rect = [16, 504, 40, 44]
   const onDismiss = jest.fn()
   function Scene() {
@@ -391,5 +391,21 @@ it('rewinds an entered sibling but starts a new intent delay on re-entry', () =>
   frame(999)
   expect(previewStyle().opacity).toBe(0)
   frame(81)
+  expect(previewStyle().opacity).toBe(0.5)
+})
+
+it.each([
+  ['anchored-preview', -20, -50],
+  ['anchored-preview-bottom', -20, 34],
+  ['anchored-preview-left', -90, -8],
+  ['anchored-preview-right', 50, -8],
+])('[preset %s] paints its default placement without a place override', (name, left, top) => {
+  rect = [120, 160, 40, 24]
+  mount(<Kui testID="trigger" fx={`${name} 200ms linear`} parts={{ preview: card }} />)
+  measure()
+  layout(preview(), 80, 40)
+  emit(view('trigger'), 'onFocus')
+  frame(100)
+  expect(StyleSheet.flatten(preview().props.style)).toMatchObject({ left, top })
   expect(previewStyle().opacity).toBe(0.5)
 })

@@ -79,7 +79,7 @@ afterEach(() => {
   jest.useRealTimers()
 })
 
-it('reserves 200 points in the same flow item and holds then releases the existing paint view continuously', () => {
+it('[preset pin-section] reserves 200 points in the same flow item and holds then releases the existing paint view continuously', () => {
   const onProgress = jest.fn()
   const onLayout = jest.fn()
   function Scene({ pinned }: Readonly<{ pinned: boolean }>) {
@@ -133,7 +133,7 @@ it('reserves 200 points in the same flow item and holds then releases the existi
   expect(onProgress).toHaveBeenCalledTimes(4)
 })
 
-it.each([false, true])('measures a 600-point strip in a 300-point clip and recomputes both widths (RTL=%s)', (rtl) => {
+it.each([false, true])('[preset horizontal-scroll] measures a 600-point strip in a 300-point clip and recomputes both widths (RTL=%s)', (rtl) => {
   jest.spyOn(I18nManager, 'getConstants').mockReturnValue({ isRTL: rtl, doLeftAndRightSwapInRTL: true })
   const tree = mount(<Kui.ScrollView testID="scroll">
     <Kui testID="strip" fx="horizontal-scroll distance:200px"><View testID="tile" /></Kui>
@@ -162,7 +162,7 @@ it.each([false, true])('measures a 600-point strip in a 300-point clip and recom
   expect(rail).toHaveAnimatedStyle({ transform: [{ translateX: rtl ? 100 : -100 }] })
 })
 
-it('uses the inner scroller for the pin and resolves a viewport-relative spacer on resize', () => {
+it('[preset pin-spacer] uses the inner scroller for the pin and resolves a viewport-relative spacer on resize', () => {
   const tree = mount(<Kui.ScrollView testID="outer">
     <Kui.ScrollView testID="inner" nestedScrollEnabled>
       <Kui testID="pin" fx="pin-spacer offset-top:10px" />
@@ -196,7 +196,7 @@ it('uses the inner scroller for the pin and resolves a viewport-relative spacer 
   expect(paint).toHaveAnimatedStyle({ transform: [] })
 })
 
-it('keeps later card siblings above earlier cards at equal zIndex, and respects an authored zIndex', () => {
+it('[preset pin-until,stacking-cards] keeps later card siblings above earlier cards at equal zIndex, and respects an authored zIndex', () => {
   const tree = mount(<Kui.ScrollView testID="scroll">
     <Kui testID="first" fx="stacking-cards distance:200px" />
     <Kui testID="second" fx="stacking-cards distance:200px offset-top:10px" />

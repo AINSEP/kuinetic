@@ -76,7 +76,7 @@ function deferred() {
   return { promise, resolve, reject }
 }
 
-it('paints zero for an empty password and animates to four lit segments on the shared 0–4 scale', () => {
+it('[preset strength-meter] paints zero for an empty password and animates to four lit segments on the shared 0–4 scale', () => {
   function Fixture() {
     const [value, setValue] = useState('')
     return <Kui fx="strength-meter 200ms linear" inputs={{ form: { value } }}>
@@ -102,7 +102,7 @@ it('paints zero for an empty password and animates to four lit segments on the s
   expect(view.reporter.warn).not.toHaveBeenCalled()
 })
 
-it('uses a controller for plain carousel and honors the authored count without step inputs', () => {
+it('[preset carousel] uses a controller for plain carousel and honors the authored count without step inputs', () => {
   let controller!: KuiController
   function Fixture() {
     controller = useKui([{ effect: 'carousel', steps: 4, duration: 400, ease: 'linear' }])
@@ -117,7 +117,7 @@ it('uses a controller for plain carousel and honors the authored count without s
   expect(view.reporter.warn).not.toHaveBeenCalled()
 })
 
-it.each(['step-progress', 'carousel'])('keeps the active key after a reorder with %s and requests wrapped navigation', (effect) => {
+it.each(['step-progress', 'carousel'])('[preset step-progress] keeps the active key after a reorder with %s and requests wrapped navigation', (effect) => {
   const change = jest.fn()
   const steps = (keys: string[], activeKey: string) => (
     <Kui fx={`${effect} 100ms linear`} inputs={{ form: { steps: { keys, activeKey, onActiveKeyChange: change } } }} />
@@ -151,7 +151,7 @@ function submit(onSubmit?: FormInputs['onSubmit'], disabled = false) {
   </Kui.Pressable>
 }
 
-it('runs one submission through loading and a single done state, preserving the accessible pressable', async () => {
+it('[preset submit-to-spinner-to-check] runs one submission through loading and a single done state, preserving the accessible pressable', async () => {
   const run = deferred()
   const onSubmit = jest.fn(() => run.promise)
   const view = mount(submit(onSubmit))

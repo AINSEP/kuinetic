@@ -77,7 +77,7 @@ it.each([
   ['flip-out-y', 'rotateY', ['0deg', '45deg', '90deg']],
   ['card-flip-x', 'rotateX', ['0deg', '180deg', '360deg']],
   ['card-flip-y angle:120deg', 'rotateY', ['0deg', '60deg', '120deg']],
-] as const)('paints the shared perspective and endpoint direction for %s', (fx, axis, [from, middle, to]) => {
+] as const)('[preset %s] paints the shared perspective and endpoint direction for', (fx, axis, [from, middle, to]) => {
   const scene = controlled(`${fx} 1000ms linear`)
   for (const [progress, expected] of [[0, from], [0.5, middle], [1, to]] as const) {
     scene.seek(progress)
@@ -87,7 +87,7 @@ it.each([
   }
 })
 
-it('holds the book’s left-edge hinge at x=0 and unfolds around the top edge', () => {
+it('[preset book-page-turn,fold-panel] holds the book’s left-edge hinge at x=0 and unfolds around the top edge', () => {
   const book = controlled('book-page-turn linear')
   book.seek(0.5)
   // On a 200px page this origin is x=0 (100px left of center). The pivot itself has zero Z displacement.
@@ -123,7 +123,7 @@ function expectFaces(tree: ReactTestRenderer, visible: number | null) {
   })
 }
 
-it('hands input and accessibility to the only painted face at 89°, 90° and 91°', () => {
+it('[preset flip-card] hands input and accessibility to the only painted face at 89°, 90° and 91°', () => {
   const { tree, seek, motion } = controlled('flip-card 180ms linear', true)
   expectFaces(tree, 0)
   seek(89 / 180)

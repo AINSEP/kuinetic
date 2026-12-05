@@ -2,8 +2,8 @@
 
 This Expo SDK 58 New Architecture app exercises the public `kuinetic/native` package entry.
 The landing screen lists the families. **Find a preset in the catalog** searches the actual
-support manifest by effect name and opens the corresponding family for supported results.
-Use that family's preset controls to exercise variants. Unsupported rows show the reason and
+support manifest by effect name and opens the selected declaration in its family.
+Use that family's controls to replay or interact with the sample. Unsupported rows show the reason and
 do not open a demo. See the [native guide](../../docs/native.md).
 
 ## Run the packed example

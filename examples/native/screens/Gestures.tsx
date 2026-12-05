@@ -1,3 +1,4 @@
+import type { EffectName } from 'kuinetic/native'
 import { useState } from 'react'
 import { Button, StyleSheet, Text, View } from 'react-native'
 import { Kui } from 'kuinetic/native'
@@ -6,8 +7,18 @@ export const title = 'Gestures'
 
 const presets = ['Bounded', 'Wrapping', 'Nested', 'Release', 'Re-grab', 'Swipe', 'Long press'] as const
 
-export default function Gestures() {
-  const [preset, setPreset] = useState<(typeof presets)[number]>('Bounded')
+function initialGesture(selected?: EffectName): (typeof presets)[number] {
+  switch (selected) {
+    case 'long-press': return 'Long press'
+    case 'swipe': case 'swipe-x': case 'swipe-y': return 'Swipe'
+    case 'elastic-pull': case 'rubber-band': case 'snap-back': return 'Release'
+    case 'throwable': case 'drag-inertia': return 'Re-grab'
+    default: return 'Bounded'
+  }
+}
+
+export default function Gestures({ preset: selected }: Readonly<{ preset?: EffectName }>) {
+  const [preset, setPreset] = useState<(typeof presets)[number]>(initialGesture(selected))
   const [narrow, setNarrow] = useState(false)
   const [result, setResult] = useState('')
   return (
@@ -20,7 +31,7 @@ export default function Gestures() {
       </View>
       {preset === 'Bounded' && <>
         <View style={[styles.stage, { width: narrow ? 148 : 240 }]}>
-          <Kui fx={'drag-x limits:parent bounds:40 detents:"0 90 180"'} style={styles.handle}><Text>Drag</Text></Kui>
+          <Kui fx={selected === 'drag' || selected === 'drag-y' ? selected : 'drag-x limits:parent bounds:40 detents:"0 90 180"'} style={styles.handle}><Text>Drag</Text></Kui>
         </View>
         <Button title={narrow ? 'Widen bounds' : 'Narrow bounds'} onPress={() => setNarrow(!narrow)} />
       </>}
@@ -50,13 +61,13 @@ export default function Gestures() {
       {preset === 'Re-grab' && <>
         <Text>Flick the handle, then catch it while it moves.</Text>
         <View style={styles.stage}>
-          <Kui fx="throwable axis:x limits:parent" style={styles.handle}
+          <Kui fx={`${selected === "drag-inertia" ? selected : "throwable"} axis:x limits:parent`} style={styles.handle}
             inputs={{ onGestureComplete: () => setResult('Settled') }}><Text>Throw</Text></Kui>
         </View>
       </>}
       {preset === 'Swipe' && (
-        <Kui fx="swipe-x velocity:300" style={styles.stage}
-          inputs={{ onSwipe: (direction) => setResult(direction) }}><Text>Swipe left or right</Text></Kui>
+        <Kui fx={`${selected === "swipe" || selected === "swipe-y" ? selected : "swipe-x"} velocity:300`} style={styles.stage}
+          inputs={{ onSwipe: (direction) => setResult(direction) }}><Text>Swipe across this surface</Text></Kui>
       )}
       {preset === 'Long press' && (
         <Kui.Pressable fx="long-press 650ms" style={styles.stage}

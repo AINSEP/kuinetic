@@ -70,7 +70,7 @@ function reduceMotion() {
   act(() => subscription[1](true))
 }
 
-it('re-grabs a moving throw at x=42, stops its frame, and starts the next drag there', () => {
+it('[preset throwable] re-grabs a moving throw at x=42, stops its frame, and starts the next drag there', () => {
   const onGestureComplete = jest.fn()
   const view = mount(handle({ fx: 'throwable axis:x', inputs: { onGestureComplete } }))
   const pan = getPan()
@@ -94,7 +94,7 @@ it('re-grabs a moving throw at x=42, stops its frame, and starts the next drag t
   expect(onGestureComplete).toHaveBeenCalledTimes(1)
 })
 
-it('rejects a queued completion overtaken by a re-grab and ignores canceled release velocity', () => {
+it('[preset drag-inertia] rejects a queued completion overtaken by a re-grab and ignores canceled release velocity', () => {
   const onGestureComplete = jest.fn()
   const view = mount(handle({ fx: 'drag-inertia axis:x', inputs: { onGestureComplete } }))
   const pan = getPan()
@@ -116,7 +116,7 @@ it.each([
   { fx: 'elastic-pull axis:x', dx: 40, dy: 0, axis: 'translateX', pulled: 38.095238 },
   { fx: 'rubber-band axis:y', dx: 0, dy: 120, axis: 'translateY', pulled: 77.419355 },
   { fx: 'snap-back axis:x', dx: 40, dy: 0, axis: 'translateX', pulled: 40 },
-])('uses the registry preset $fx and finishes at the origin', ({ fx, dx, dy, axis, pulled }) => {
+])('[preset $fx] uses the registry preset and finishes at the origin', ({ fx, dx, dy, axis, pulled }) => {
   const onGestureComplete = jest.fn()
   const view = mount(handle({ fx, inputs: { onGestureComplete } }))
   const pan = getPan()
@@ -203,7 +203,7 @@ it('settles slow or non-finite integration at a finite target', () => {
   expect(onGestureComplete).toHaveBeenCalledTimes(2)
 })
 
-it.each(['swipe', 'swipe-y'])('%s uses release velocity and ignores slow or cancelled swipes', (name) => {
+it.each(['swipe', 'swipe-y'])('[preset %s] uses release velocity and ignores slow or cancelled swipes', (name) => {
   const onSwipe = jest.fn()
   mount(handle({ fx: `${name} velocity:500${name === 'swipe' ? ' axis:y' : ''}`, inputs: { onSwipe } }))
   const pan = getPan()
@@ -220,7 +220,7 @@ it.each(['swipe', 'swipe-y'])('%s uses release velocity and ignores slow or canc
   expect(onSwipe.mock.calls).toEqual([['up']])
 })
 
-it('honors the authored hold duration and emits once on activation and zero on a failed hold', () => {
+it('[preset long-press] honors the authored hold duration and emits once on activation and zero on a failed hold', () => {
   const onLongPress = jest.fn()
   const onPress = jest.fn()
   mount(<Kui.Pressable fx="long-press 650ms" testID="handle" inputs={{ onLongPress }} onPress={onPress} style={() => ({ opacity: 1 })} />)
@@ -237,7 +237,7 @@ it('honors the authored hold duration and emits once on activation and zero on a
   expect(onPress).not.toHaveBeenCalled()
 })
 
-it('composes hold with pan and discards queued results from a replaced declaration', () => {
+it('[preset swipe-x] composes hold with pan and discards queued results from a replaced declaration', () => {
   const onLongPress = jest.fn()
   const onSwipe = jest.fn()
   const onGestureComplete = jest.fn()

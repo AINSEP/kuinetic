@@ -158,7 +158,7 @@ it('fits flat orbit using the widest card and keeps symmetric ties in key order 
   expect(interactions('b')).toEqual(hidden)
 })
 
-it('keeps the fourth card continuous across the midpoint of a 180° orbit', () => {
+it('[preset carousel-orbit] keeps the fourth card continuous across the midpoint of a 180° orbit', () => {
   render('carousel-orbit 400ms ease:linear controls:auto arc:180deg radius:40px', ['a', 'b', 'c', 'd'])
   act(() => {
     viewport().props.onLayout(layout(200, 0))
@@ -215,7 +215,7 @@ it('supports the flat pile and swipe leave pose and diagnoses other shapes', () 
   ])
 })
 
-it('crossfades with fixed depth poses, hides a fully transparent frame and preserves mounts', () => {
+it('[preset carousel-stack] crossfades with fixed depth poses, hides a fully transparent frame and preserves mounts', () => {
   answerOs(true)
   render('carousel-stack 400ms ease:linear controls:auto rm:crossfade', stackKeys)
   button('Next')

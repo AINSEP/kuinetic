@@ -1,3 +1,4 @@
+import type { EffectName } from 'kuinetic/native'
 import { useEffect, useState } from 'react'
 import { Button, StyleSheet, Text, View } from 'react-native'
 import { Kui, useKui } from 'kuinetic/native'
@@ -11,8 +12,8 @@ const presets = [
   ['Fluid cursor', 'fluid-cursor size:44 viscosity:0.96 color:#b5a1fc'],
 ] as const
 
-export default function Simulation() {
-  const [preset, setPreset] = useState(0)
+export default function Simulation({ preset: selected }: Readonly<{ preset?: EffectName }>) {
+  const [preset, setPreset] = useState(() => Math.max(0, presets.findIndex(([, fx]) => fx.split(' ')[0] === selected)))
   const [paused, setPaused] = useState(false)
   const motion = useKui(presets[preset]![1])
   useEffect(() => {

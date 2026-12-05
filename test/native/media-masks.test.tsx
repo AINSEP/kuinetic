@@ -48,7 +48,7 @@ const offsets = (root: ReactTestInstance) => root.findAllByType(View)
   .map(({ props }) => props.jestAnimatedStyle?.value.transform)
   .filter(Boolean)
 
-it('exposes exactly 100 points of a 200-point left wipe while retaining the host layout and paint origin', () => {
+it('[preset wipe-left] exposes exactly 100 points of a 200-point left wipe while retaining the host layout and paint origin', () => {
   const onLayout = jest.fn()
   const view = mount('wipe-left 1000ms linear', { onLayout })
   const outer = view.root.findAllByType(View).find((node) => node.props.onLayout === onLayout)!
@@ -71,7 +71,7 @@ it.each([
   ['curtain-reveal start-inset:40%', ['-20%', '40%', '-20%'], ['0%', '0%', '0%']],
   ['mask-reveal', ['-50%', '50%', '0%'], ['0%', '0%', '0%']],
   ['mask-reveal direction:left', ['0%', '50%', '-50%'], ['0%', '0%', '0%']],
-] as const)('paints the correct edges for %s', (effect, xs, ys) => {
+] as const)('[preset %s] paints the correct edges for', (effect, xs, ys) => {
   const view = mount(`${effect} 1000ms linear`)
   view.seek(0.5)
   const transforms = offsets(view.root)
@@ -84,7 +84,7 @@ it.each([
   ['wipe-circle', 'M35,120 a75,75 0 1 0 150,0 a75,75 0 1 0 -150,0 Z'],
   ['wipe-diagonal', 'M10,20 H210 L10,220 Z'],
   ['wipe-left', 'M10,20 H110 V220 H10 Z'],
-])('clips explicit SVG artwork for %s in viewBox units', (effect, d) => {
+])('[preset %s] clips explicit SVG artwork for in viewBox units', (effect, d) => {
   const view = mount(`${effect} 1000ms linear`, { parts, inputs: { media } })
   view.seek(0.5)
   expect(animatedProps(view.root.findByType(RNSVGPath))).toEqual({ d })
@@ -95,7 +95,7 @@ it.each([
 it.each([
   ['blur-in blur:20px', 10, 0], ['blur-out blur:20px', 10, 20], ['blur-up', 8, 0],
   ['fade-blur-up', 6, 0], ['fade-blur-in', 6, 0],
-] as const)('delivers the shared blur stops for %s', (effect, midpoint, end) => {
+] as const)('[preset %s] delivers the shared blur stops for', (effect, midpoint, end) => {
   const view = mount(`${effect} 1000ms linear`, { parts, inputs: { media } })
   const blur = view.root.findByType(RNSVGFeGaussianBlur)
   expect(view.root.findAllByType(RNSVGGroup).map(({ props }) => props.filter)).toContain(view.root.findByType(Filter).props.id)
@@ -108,7 +108,7 @@ it.each([
 
 it.each([
   ['grayscale-hover', 0.5], ['scroll-desaturate from:80% to:20%', 0.5], ['saturate-hover', 0.9],
-] as const)('delivers an SVG saturation amount for %s', (effect, saturation) => {
+] as const)('[preset %s] delivers an SVG saturation amount for', (effect, saturation) => {
   const view = mount(`${effect} 1000ms linear`, { parts, inputs: { media } })
   view.seek(0.5)
   const color = view.root.findByType(RNSVGFeColorMatrix)
@@ -116,7 +116,7 @@ it.each([
   expect(animatedProps(color).values[0]).toBeCloseTo(saturation)
 })
 
-it('applies the duotone functions in shared order before handing off to a later blur', () => {
+it('[preset duotone-hover] applies the duotone functions in shared order before handing off to a later blur', () => {
   const view = mount('duotone-hover 1000ms linear, blur-out 1000ms linear at:after', { parts, inputs: { media } })
   const colors = view.root.findAllByType(RNSVGFeColorMatrix)
   view.seek(0.25)

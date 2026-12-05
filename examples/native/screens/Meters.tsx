@@ -1,3 +1,4 @@
+import type { EffectName } from 'kuinetic/native'
 import { useState } from 'react'
 import { Button, ScrollView, StyleSheet, Text, View } from 'react-native'
 import { Kui, useKui } from 'kuinetic/native'
@@ -14,8 +15,8 @@ const sparkline: SvgInputs = {
   values: [2, 5, 3, 7, 4, 6].map((value, index) => ({ key: String(index), value })),
 }
 
-export default function Meters() {
-  const [[preset, label], setPreset] = useState<(typeof presets)[number]>(presets[0])
+export default function Meters({ preset: selected }: Readonly<{ preset?: EffectName }>) {
+  const [[preset, label], setPreset] = useState(() => presets.find(([name]) => name === selected) ?? presets[0])
   const [value, setValue] = useState(0.6)
   const svg = preset === 'sparkline-draw' ? sparkline : undefined
   const motion = useKui(`${preset} 900ms linear`)

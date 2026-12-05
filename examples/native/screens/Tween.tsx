@@ -1,10 +1,11 @@
+import type { EffectName } from 'kuinetic/native'
 import { Button, ScrollView, StyleSheet, Text } from 'react-native'
 import { Kui, useKui } from 'kuinetic/native'
 
 export const title = 'Tween'
 
-export default function Tween() {
-  const opacity = useKui('tween 1000ms linear opacity:1')
+export default function Tween({ preset: selected }: Readonly<{ preset?: EffectName }>) {
+  const opacity = useKui(`${selected === 'tween-from' ? 'tween-from' : 'tween'} 1000ms linear opacity:1`)
   const waypoints = useKui("tween 1000ms linear x:'0,80,20' rotate:'0,30,0' rotate-ease:ease-in")
   const axes = useKui('tween 1000ms linear scale:1.2 scale-x:1.5')
   return (

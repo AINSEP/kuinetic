@@ -1,3 +1,4 @@
+import type { EffectName } from 'kuinetic/native'
 import { useState } from 'react'
 import { Button, StyleSheet, Text, View } from 'react-native'
 import { Kui, useKui } from 'kuinetic/native'
@@ -8,9 +9,11 @@ function card(label: string, detail = false) {
   return <View style={[styles.card, detail && styles.detail]}><Text>{label}</Text></View>
 }
 
-function Transition({ curtain }: Readonly<{ curtain: boolean }>) {
+type TransitionKind = 'curtain' | 'curtain-wipe' | 'page-morph' | 'view-swap'
+function Transition({ kind }: Readonly<{ kind: TransitionKind }>) {
+  const curtain = kind === 'curtain' || kind === 'curtain-wipe'
   const [destination, setDestination] = useState(false)
-  const motion = useKui(curtain ? 'curtain 1600ms cover:wipe reveal:iris color:#6955ba' : 'view-swap 1600ms')
+  const motion = useKui(kind === 'curtain' ? 'curtain 1600ms cover:wipe reveal:iris color:#6955ba' : `${kind} 1600ms`)
   return <>
     <View style={styles.controls}>
       <Button title="Play" onPress={motion.play} disabled={destination} />
@@ -24,16 +27,20 @@ function Transition({ curtain }: Readonly<{ curtain: boolean }>) {
   </>
 }
 
-export default function Pages() {
-  const [curtain, setCurtain] = useState(false)
+const transitions: readonly TransitionKind[] = ['curtain', 'curtain-wipe', 'page-morph', 'view-swap']
+const pageTracks = ['page-fade', 'page-slide', 'loading-bar']
+
+export default function Pages({ preset: selected }: Readonly<{ preset?: EffectName }>) {
+  const [kind, setKind] = useState(() => transitions.find(name => name === selected) ?? 'view-swap')
   const [attempt, setAttempt] = useState(0)
   return <>
     <View style={styles.controls}>
-      <Button title="Live card" onPress={() => setCurtain(false)} />
-      <Button title="Curtain" onPress={() => setCurtain(true)} />
+      <Button title="Live card" onPress={() => setKind("view-swap")} />
+      <Button title="Curtain" onPress={() => setKind("curtain")} />
       <Button title="Reset" onPress={() => setAttempt((value) => value + 1)} />
     </View>
-    <Transition key={`${curtain}-${attempt}`} curtain={curtain} />
+    {pageTracks.includes(selected ?? '') && <Kui key={attempt} fx={selected} style={styles.card}><Text>{selected}</Text></Kui>}
+    <Transition key={`${kind}-${attempt}`} kind={kind} />
   </>
 }
 

@@ -1,3 +1,4 @@
+import type { EffectName } from 'kuinetic/native'
 import { useRef, useState } from 'react'
 import type { ComponentRef } from 'react'
 import { Button, StyleSheet, Text, TextInput, View } from 'react-native'
@@ -8,8 +9,8 @@ export const title = 'Interaction'
 const presets = ['lift', 'pop press:0.96', 'lift-shadow', 'shine-sweep', 'split-flap', 'press-depth', 'underline-slide',
   'underline-center', 'icon-wiggle', 'icon-spin', 'icon-bounce', 'border-draw', 'border-glow', 'beam-border', 'beam-border-auto']
 
-export default function Interaction() {
-  const [preset, setPreset] = useState('lift, press-depth at:with')
+export default function Interaction({ preset: selected }: Readonly<{ preset?: EffectName }>) {
+  const [preset, setPreset] = useState(() => presets.find(fx => fx.split(' ')[0] === selected) ?? 'lift, press-depth at:with')
   const [taps, setTaps] = useState(0)
   const border = useKui('border-draw 500ms linear color:#176181 on:manual')
   return (
@@ -20,39 +21,44 @@ export default function Interaction() {
       <Kui motion={border} style={styles.control}><Text>Border draw</Text></Kui>
       <Button title="Seek border to 50%" onPress={() => border.seek(0.5)} />
       <Button title="Replay border" onPress={border.restart} />
-      <RevealPresets />
-      <TouchGrid />
+      <RevealPresets selected={selected} />
+      <TouchGrid selected={selected} />
       {presets.map((name) => <Button key={name} title={name} disabled={name === preset} onPress={() => setPreset(name)} />)}
     </Kui.ScrollView>
   )
 }
 
-function TouchGrid() {
-  const [mode, setMode] = useState('proximity-field')
+function TouchGrid({ selected }: Readonly<{ selected?: EffectName }>) {
+  const [mode, setMode] = useState(groupPresets.find(name => name === selected) ?? 'proximity-field')
   return <>
     <Text>Drag across the grid. A mouse or hovering pen also moves the light.</Text>
     <Kui fx={mode} style={styles.grid}>
-      <Kui fx="proximity-glow, tilt-3d" style={styles.cell}><Text>Tilt</Text></Kui>
-      <Kui fx="proximity-glow, magnetic-snap" style={styles.cell}><Text>Magnetic</Text></Kui>
-      <Kui testID="interaction-trail" fx="cursor-trail spacing:18px" style={styles.cell}><Text>Trail</Text></Kui>
+      <Kui fx={selected === 'tilt-parallax' ? 'proximity-glow, tilt-parallax' : 'proximity-glow, tilt-3d'} parts={{ 'layer:0.4': <Text>Near layer</Text> }} style={styles.cell}><Text>Tilt</Text></Kui>
+      <Kui fx={selected === "magnetic" ? "proximity-glow, magnetic" : "proximity-glow, magnetic-snap"} style={styles.cell}><Text>Magnetic</Text></Kui>
+      <Kui testID="interaction-trail" fx={cursorPresets.find(name => name === selected) ?? "cursor-trail spacing:18px"} parts={{ cursor: <Text>Pointer</Text> }} style={styles.cell}><Text>Trail</Text></Kui>
     </Kui>
     <View style={styles.options}>
-      {['proximity-field', 'group-dim', 'group-expand'].map((fx) =>
+      {groupPresets.map((fx) =>
         <Button key={fx} title={fx} disabled={mode === fx} onPress={() => setMode(fx)} />)}
     </View>
   </>
 }
 
-function RevealPresets() {
+const groupPresets = ['proximity-field', 'group-dim', 'group-expand']
+const cursorPresets = ['cursor-follow', 'cursor-lag', 'cursor-label', 'cursor-spotlight', 'cursor-invert', 'cursor-trail']
+const previewPresets = ['anchored-preview', 'anchored-preview-bottom', 'anchored-preview-left', 'anchored-preview-right', 'hover-intent']
+const labelPresets = ['masked-label-swap', 'masked-label-swap-x', 'masked-label-swap-diagonal']
+
+function RevealPresets({ selected }: Readonly<{ selected?: EffectName }>) {
   const [query, setQuery] = useState('')
   const [focused, setFocused] = useState(false)
   const [dismissed, setDismissed] = useState(false)
   const search = useRef<ComponentRef<typeof TextInput>>(null)
   return <>
-    <Kui.Pressable fx="masked-label-swap-x" style={styles.control} accessibilityRole="button"
+    <Kui.Pressable fx={labelPresets.find(name => name === selected) ?? "masked-label-swap-x"} style={styles.control} accessibilityRole="button"
       accessibilityLabel="Read notes" parts={{ from: 'Read notes', to: 'Open notes' }} />
-    <Kui.Pressable fx="anchored-preview-right" accessibilityRole="button" focusable
-      style={[styles.control, styles.edge]} parts={{ preview: <Text style={styles.preview}>Flips away from the right edge</Text> }}>
+    <Kui.Pressable fx={previewPresets.find(name => name === selected) ?? "anchored-preview-right"} accessibilityRole="button" focusable
+      style={[styles.control, styles.edge]} parts={{ [selected === "hover-intent" ? "hint" : "preview"]: <Text style={styles.preview}>{selected ? 'Preview details' : 'Flips away from the right edge'}</Text> }}>
       <Text>Press and hold for preview</Text>
     </Kui.Pressable>
     <Kui fx="search-expand collapsed:48px width:100%" inputs={{

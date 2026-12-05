@@ -143,7 +143,7 @@ it.each([
   ['aurora', 5000, [[60, 30], [40, 70], [55, 60]], '#34d399'],
   ['wave-blob', 3960, [[70, 20]], '#22d3ee'],
   ['spotlight-follow', 2250, [[85, 20]], '#fde68a'],
-] as const)('moves %s through the shared background positions', (fx, elapsed, centers, color) => {
+] as const)('[preset %s] moves through the shared background positions', (fx, elapsed, centers, color) => {
   const view = mount({ fx: `${fx} ease:linear` })
   measure()
   frame(elapsed)
@@ -167,7 +167,7 @@ it.each([
   ['dot-grid-drift', [22], [11, 11], { circles: 1, lines: 0 }],
   ['line-grid-drift', [26, 26], [0, 13], { circles: 0, lines: 2 }],
   ['starfield', [170, 380, 210, 230, 250, 540, 290], [85, 85], { circles: 7, lines: 0 }],
-] as const)('keeps %s within a fixed SVG node count across resize', (fx, sizes, offset, { circles, lines }) => {
+] as const)('[preset %s] keeps within a fixed SVG node count across resize', (fx, sizes, offset, { circles, lines }) => {
   const view = mount({ fx: `${fx} 4000ms ease:linear` })
   measure()
   frame(2000)
@@ -188,7 +188,7 @@ it.each([
 it.each([
   ['gradient-border from:#990000 to:#008800', ['#990000', '#008800'], 16],
   ['gradient-rotate-border', ['#f472b6', '#60a5fa', '#34d399', '#fbbf24'], undefined],
-] as const)('paints only the edge for %s', (fx, colors, radius) => {
+] as const)('[preset %s] paints only the edge for', (fx, colors, radius) => {
   const view = mount({ fx, style: { borderRadius: radius } })
   measure()
   frame(1500)
@@ -197,7 +197,7 @@ it.each([
   expect(painted(view.root.findByType(LinearGradient)).y1).toBe('0%')
 })
 
-it('moves a bounded scanline and hands paint over to a later effect', () => {
+it('[preset scanline] moves a bounded scanline and hands paint over to a later effect', () => {
   const view = mount({ fx: 'scanline 1000ms repeat:1 ease:linear, wave-blob 1000ms repeat:1 ease:linear at:after' })
   const layers = () => view.root.findAllByType(View).filter((node) => node.props.pointerEvents === 'none')
   measure()
@@ -244,7 +244,7 @@ it('allows a retained ambient exit to reach zero and finish', () => {
   expect(view.root.findAllByType(Pattern)).toHaveLength(0)
 })
 
-it('puts authored glass tint over the optional app blur and under one content layer', () => {
+it('[preset glass] puts authored glass tint over the optional app blur and under one content layer', () => {
   const child = <Text testID="glass-label">Label</Text>
   const blur = <View testID="app-blur" />
   const view = mount({ fx: 'glass tint:#123456 opacity:35% radius:25% rim:#ffeecc rim-width:2px sheen:25%', children: child })

@@ -94,7 +94,7 @@ function expectOneLabel(tree: ReactTestRenderer, label: string) {
   expect(decorations.every((node) => node.props.accessible === false && node.props.accessibilityElementsHidden)).toBe(true)
 }
 
-it('highlights two measured line boxes and replaces the clips on relayout', () => {
+it('[preset highlight-sweep] highlights two measured line boxes and replaces the clips on relayout', () => {
   const onTextLayout = jest.fn()
   const view = controlled('highlight-sweep 100ms linear', { children: 'First second', onTextLayout })
   expect(bars(view.tree, 'highlight')).toHaveLength(0)
@@ -122,7 +122,7 @@ it('highlights two measured line boxes and replaces the clips on relayout', () =
   expect(onTextLayout).toHaveBeenCalledTimes(3)
 })
 
-it('draws exactly half a two-point underline at an authored position and respects a timed handoff', () => {
+it('[preset underline-draw] draws exactly half a two-point underline at an authored position and respects a timed handoff', () => {
   const view = controlled('highlight-sweep 100ms linear, underline-draw 100ms linear position:25% color:currentcolor at:after',
     { children: 'Underlined', style: { color: '#003366' } })
   textLayout(view, ['Underlined', 1, 0, 120])
@@ -137,7 +137,7 @@ it('draws exactly half a two-point underline at an authored position and respect
   expect(line).toHaveAnimatedStyle({ width: 0, height: 24, backgroundColor: 'gold' })
 })
 
-it('keeps the original accessible text under a redaction and uncovers it from the left', () => {
+it('[preset redaction-reveal] keeps the original accessible text under a redaction and uncovers it from the left', () => {
   const view = controlled([{ effect: 'redaction-reveal', duration: 100, ease: 'linear', on: 'manual' }], { children: 'Private text', style: { color: '#334455' } })
   expect(view.title().props.accessibilityLabel).toBe('Private text')
   expect(bars(view.tree, 'redaction')).toHaveLength(0)
@@ -166,7 +166,7 @@ it('keeps the original accessible text under a redaction and uncovers it from th
   expect(view.title()).toHaveAnimatedStyle({ color: '#334455' })
 })
 
-it('holds the measured SVG outline while the fill animates and remeasures on text scaling', () => {
+it('[preset text-outline-fill] holds the measured SVG outline while the fill animates and remeasures on text scaling', () => {
   const props = { children: 'One glyph line', style: { color: '#123456', fontSize: 20, fontWeight: '700' as const,
     fontFamily: 'System', letterSpacing: 1 }, accessibilityLabel: 'Full title', maxFontSizeMultiplier: 2 }
   const view = controlled('text-outline-fill 100ms linear', props)
@@ -196,7 +196,7 @@ it.each([
   ['gradient-sweep 100ms linear color:red', [-128, 132], [[0.3, 0.2], [0.5, 0.7], [0.7, 0.2]], 'red'],
   ['gradient-sweep 100ms linear fill:true', [-50, 150], [[0.5, 1], [0.5, 0.2]], '#333'],
   ['gradient-shimmer 100ms linear repeat:1', [0, 220], [[0.4, 1], [0.5, 0.35], [0.6, 1]], '#333'],
-])('paints the measured SVG gradient for %s', (fx, [x1, x2], stops, color) => {
+])('[preset %s] paints the measured SVG gradient for', (fx, [x1, x2], stops, color) => {
   const view = controlled(fx, { children: 'Paint me', style: { color: '#333' } })
   textLayout(view, ['Paint me', 0, 0, 100])
   view.seek(0.5)

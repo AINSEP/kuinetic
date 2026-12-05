@@ -1,3 +1,4 @@
+import type { EffectName } from 'kuinetic/native'
 import { useState } from 'react'
 import { Button, StyleSheet, Text, View } from 'react-native'
 import { Kui, useKui } from 'kuinetic/native'
@@ -34,8 +35,8 @@ function Layers() {
   )
 }
 
-export default function Scenes() {
-  const [preset, choose] = useState<'time' | 'scroll' | 'touch' | 'audio'>('time')
+export default function Scenes({ preset: selected }: Readonly<{ preset?: EffectName }>) {
+  const [preset, choose] = useState<'time' | 'scroll' | 'touch' | 'audio'>(selected === 'camera-scene' || selected === 'camera-layer' ? 'touch' : 'time')
   const motion = useKui('scene progress:time duration:1000 on:manual')
   return (
     <>

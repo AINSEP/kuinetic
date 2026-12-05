@@ -78,7 +78,7 @@ const measured = (...items: [text: string, y: number][]) => ({
   nativeEvent: { lines: items.map(([text, y]) => ({ text, y, height: 24, x: 0, width: 100 })) },
 }) as TextLayoutEvent
 
-it('paints three grapheme runs with the authored stagger and exposes one stable label', () => {
+it('[preset split-chars] paints three grapheme runs with the authored stagger and exposes one stable label', () => {
   const view = controlled('split-chars 100ms linear stagger:50ms', { children: 'A👩🏽‍💻é' })
   expect(contents(view.tree)).toEqual(['A', '👩🏽‍💻', 'é'])
   expect(title(view.tree).props).toMatchObject({ accessible: true, accessibilityLabel: 'A👩🏽‍💻é' })
@@ -92,7 +92,7 @@ it('paints three grapheme runs with the authored stagger and exposes one stable 
   expect(title(view.tree).props.accessibilityLabel).toBe('A👩🏽‍💻é')
 })
 
-it('uses logical RTL order, animates punctuation with its word, and preserves author accessibility props', () => {
+it('[preset split-words] uses logical RTL order, animates punctuation with its word, and preserves author accessibility props', () => {
   const view = controlled('split-words 100ms linear', {
     children: 'مرحبًا،  עולם! 123', style: { writingDirection: 'rtl', fontSize: 20 },
     accessible: false, accessibilityLabel: 'Custom label', allowFontScaling: false,
@@ -105,7 +105,7 @@ it('uses logical RTL order, animates punctuation with its word, and preserves au
   expect(glyphs(view.tree)[1]).toHaveAnimatedStyle({ opacity: 0.5 })
 })
 
-it('repacks measured lines after resize and ignores late layout events from the replaced paragraph', () => {
+it('[preset text-reveal-mask] repacks measured lines after resize and ignores late layout events from the replaced paragraph', () => {
   const onTextLayout = jest.fn()
   const view = controlled('text-reveal-mask 100ms linear stagger:100ms', { children: 'First second', onTextLayout })
   expect(title(view.tree).props.children).toBe('First second')
@@ -132,7 +132,7 @@ it('repacks measured lines after resize and ignores late layout events from the 
   expect(glyphs(view.tree)[0]).toHaveAnimatedStyle({ opacity: 1 })
 })
 
-it('remeasures for font scaling and keeps a settled forward reveal settled on relayout', () => {
+it('[preset split-lines] remeasures for font scaling and keeps a settled forward reveal settled on relayout', () => {
   const props = { children: 'First second', style: { fontSize: 20 }, maxFontSizeMultiplier: 2 }
   const view = controlled('split-lines 100ms linear stagger:100ms', props)
   const before = title(view.tree).props.onTextLayout
@@ -167,7 +167,7 @@ it.each([
   ['text-reveal-up', 6],
   ['text-reveal-down', -6],
   ['split-chars direction:rise-mask', '60%'],
-])('paints %s from the shared track at half progress', (fx, midpoint) => {
+])('[preset %s] paints from the shared track at half progress', (fx, midpoint) => {
   const view = controlled(`${fx} 100ms linear`, { children: 'A', style: { fontSize: 20 } })
   view.seek(0.5)
   expect(glyphs(view.tree)[0]).toHaveAnimatedStyle({ transform: [{ translateY: midpoint }, { rotate: '0deg' }] })
@@ -176,7 +176,7 @@ it.each([
 it.each([
   ['text-wave', 700, -7, '0deg'],
   ['text-jitter', 220, 1.6, '3deg'],
-])('loops %s at the web registry timing and settles under reduced motion', (fx, ms, y, rotation) => {
+])('[preset %s] loops at the web registry timing and settles under reduced motion', (fx, ms, y, rotation) => {
   const tree = mount(<Kui.Text fx={fx} testID="title" style={{ fontSize: 20 }}>A</Kui.Text>)
   frame(ms)
   expect(glyphs(tree)[0]).toHaveAnimatedStyle({ transform: [{ translateY: y }, { rotate: rotation }] })

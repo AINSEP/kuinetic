@@ -84,7 +84,7 @@ it.each([
   ['count-down', '100', '0'],
   ['count-compact', '0', '128.4K'],
   ['count from:1000 to:1234.5 decimals:1', '1,000.0', '1,234.5'],
-])('renders the independent en-US registry values for %s', (fx, start, end) => {
+])('[preset %s] renders the independent en-US registry values for', (fx, start, end) => {
   const view = controlled({ fx, locale: 'en-US' })
   expect(textOf(view.tree)).toBe(start)
   expect(label(view.tree).props.accessibilityLabel).toBe(end)
@@ -103,7 +103,7 @@ it('uses the count ease-out ramp and reformats the same sampled value when the l
   expect(textOf(view.tree)).toBe('1.000,00')
 })
 
-it('rolls both existing columns through 99 to 100 and keys rollover separators from the right', () => {
+it('[preset odometer-roll] rolls both existing columns through 99 to 100 and keys rollover separators from the right', () => {
   const rollover = (from: number, to: number) => ({
     fx: `odometer-roll 100ms linear from:${from} to:${to}`,
     text: { allowFontScaling: false, style: { lineHeight: 24 } },
@@ -192,7 +192,7 @@ it('uses the declaration clock for delays, siblings, reverse seeks and reduced m
   expect(view.done).toHaveBeenCalledTimes(1)
 })
 
-it('reuses matching tokens from the right and fades in the new characters', () => {
+it('[preset number-formatting] reuses matching tokens from the right and fades in the new characters', () => {
   const fx = 'number-formatting 100ms linear'
   const view = controlled({ fx, text: { children: '$99' } })
   const [dollar, removedDigit, rightNine] = runs(view.tree)

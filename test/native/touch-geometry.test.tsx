@@ -74,7 +74,7 @@ const pointer = (host: ReactTestInstance, edge: string, pointerType: string, [cl
 const styleOf = (node: ReactTestInstance) => node.props.jestAnimatedStyle.value
 const text = (tree: ReactTestRenderer, label: string) => tree.root.findAllByType(Text).find(({ props }) => props.children === label)
 
-it('maps (100,80) to (0,0), clips a distance-spaced trail and clears a canceled finger without a tap', () => {
+it('[preset cursor-trail] maps (100,80) to (0,0), clips a distance-spaced trail and clears a canceled finger without a tap', () => {
   const tap = jest.fn()
   const scene = mount(<Kui.Pressable testID="target" fx="cursor-trail spacing:10px" onPress={tap} parts={{ trail: <Text>Trail</Text> }} />)
   measure([100, 80, 100, 80])
@@ -107,7 +107,7 @@ it('maps (100,80) to (0,0), clips a distance-spaced trail and clears a canceled 
   expect(tap).not.toHaveBeenCalled()
 })
 
-it.each([['magnetic radius:40', 7], ['magnetic-snap radius:40', 12]])('pulls %s and springs back beyond radius', (fx, x) => {
+it.each([['magnetic radius:40', 7], ['magnetic-snap radius:40', 12]])('[preset %s] pulls and springs back beyond radius', (fx, x) => {
   const scene = mount(<Kui testID="target" fx={fx} style={{ transform: [{ scale: 2 }] }} />)
   measure([100, 80, 100, 80])
   touch('Down', 170, 120)
@@ -120,7 +120,7 @@ it.each([['magnetic radius:40', 7], ['magnetic-snap radius:40', 12]])('pulls %s 
   expect(GestureStateManager.fail).toHaveBeenCalledWith(42)
 })
 
-it('tilts by full angle at the origin, respects keyboard focus and scales named layers', () => {
+it('[preset tilt-3d,tilt-parallax] tilts by full angle at the origin, respects keyboard focus and scales named layers', () => {
   const scene = mount(<Kui testID="target" fx="tilt-3d, tilt-parallax at:with" parts={{ 'layer:0.5': <Text>Half</Text>, other: <Text>Unused</Text> }} />)
   expect(styleOf(scene.host()).transform).toEqual([{ perspective: 800 }, { rotateX: '0deg' }, { rotateY: '0deg' }])
   measure([100, 80, 100, 80])
@@ -141,7 +141,7 @@ it('tilts by full angle at the origin, respects keyboard focus and scales named 
 })
 
 it.each([['group-dim opacity:35%', 'opacity', [1, 0.35]], ['group-expand grow:3', 'flexGrow', [3, 1]]] as const)(
-  'changes measured siblings for %s and restores them on cancel', (fx, property, values) => {
+  '[preset %s] changes measured siblings for and restores them on cancel', (fx, property, values) => {
     const node = <Kui testID="target" fx={fx}><Text>A</Text><Text>B</Text></Kui>
     const scene = mount(node)
     measure([100, 80, 100, 80])
@@ -159,7 +159,7 @@ it.each([['group-dim opacity:35%', 'opacity', [1, 0.35]], ['group-expand grow:3'
     expect(styles()).toEqual([1, 1])
   })
 
-it('uses one field point for nearby independent glow cards and hides the ring outside the field', () => {
+it('[preset proximity-field,proximity-glow] uses one field point for nearby independent glow cards and hides the ring outside the field', () => {
   const scene = mount(<Kui testID="target" fx="proximity-field">
     <Kui testID="near" fx="proximity-glow radius:100px width:2px outset:3px color:#369" />
     <Kui testID="far" fx="proximity-glow" />
@@ -201,7 +201,7 @@ it('samples mouse and pen only, keeps user handlers, and uses a normal dot if di
   expect(onPointerCancel).toHaveBeenCalledTimes(1)
 })
 
-it('keeps the first active touch ahead of hover, paints labels and clears the overlay on blur of the provider', () => {
+it('[preset cursor-label] keeps the first active touch ahead of hover, paints labels and clears the overlay on blur of the provider', () => {
   const node = <Kui testID="target" fx="cursor-label" />
   const scene = mount(node)
   touch('Down', 110, 90)
@@ -217,7 +217,7 @@ it('keeps the first active touch ahead of hover, paints labels and clears the ov
   expect(scene.overlays()).toHaveLength(0)
 })
 
-it.each(['cursor-follow', 'cursor-lag'])('%s paints a dot at the host-local pointer and removes it on leave', (fx) => {
+it.each(['cursor-follow', 'cursor-lag'])('[preset %s] paints a dot at the host-local pointer and removes it on leave', (fx) => {
   const scene = mount(<Kui testID="target" fx={fx} />)
   measure([100, 80, 100, 80])
   pointer(scene.host(), 'Move', 'mouse', [110, 105])
@@ -228,7 +228,7 @@ it.each(['cursor-follow', 'cursor-lag'])('%s paints a dot at the host-local poin
   expect(scene.overlays()).toHaveLength(0)
 })
 
-it('paints a clipped spotlight, and preserves a high-contrast dot on Android API 29', () => {
+it('[preset cursor-spotlight,cursor-invert] paints a clipped spotlight, and preserves a high-contrast dot on Android API 29', () => {
   const spot = mount(<Kui testID="target" fx="cursor-spotlight gradient:conic" />)
   measure([100, 80, 100, 80])
   touch('Down', 110, 100)

@@ -68,7 +68,7 @@ const marker = (id: string) => <Text testID={id}>{id}</Text>
 const label = marker('label')
 const fieldParts = { label, underline: marker('underline'), ring: marker('ring') }
 
-it('floats an empty focused input and keeps a filled label floating after blur', () => {
+it('[preset label-float,input-underline-grow,focus-ring-grow] floats an empty focused input and keeps a filled label floating after blur', () => {
   const fx = 'label-float, input-underline-grow ease:linear at:with, focus-ring-grow 220ms linear at:with'
   function Field() {
     const [value, setValue] = useState('')
@@ -127,7 +127,7 @@ it('reverses a half-floated label smoothly when focus is lost before the animati
   expect(view.style('label').transform[0].translateY).toBe(-0)
 })
 
-it('uses the shared range bounds, clamps ends and reuses the attached control', () => {
+it('[preset range-fill] uses the shared range bounds, clamps ends and reuses the attached control', () => {
   const field = (range?: FormInputs['range']) => (
     <Kui fx="range-fill 100ms linear" testID="range" accessible accessibilityRole="adjustable"
       accessibilityValue={range && { min: range.min, max: range.max, now: range.value }}
@@ -148,7 +148,7 @@ it('uses the shared range bounds, clamps ends and reuses the attached control', 
   }
 })
 
-it('animates the toggle geometry and keeps the Switch as the only checked control', () => {
+it('[preset toggle-morph] animates the toggle geometry and keeps the Switch as the only checked control', () => {
   const onValueChange = jest.fn()
   const field = (checked: boolean) => (
     <Kui fx="toggle-morph scale:2 200ms linear" inputs={{ form: { checked } }} parts={{ thumb: marker('thumb') }}>
@@ -172,7 +172,7 @@ it('animates the toggle geometry and keeps the Switch as the only checked contro
   expect(track.props.jestAnimatedStyle.value.backgroundColor).toBe('rgba(210, 105, 30, 1)')
 })
 
-it('calls the radio app handler without changing its checked value and draws an app-controlled checkbox', () => {
+it('[preset checkbox-draw,radio-fill] calls the radio app handler without changing its checked value and draws an app-controlled checkbox', () => {
   const onPress = jest.fn()
   const controls = (checked: boolean) => (
     <>
@@ -203,7 +203,7 @@ it('calls the radio app handler without changing its checked value and draws an 
     .toEqual([{ checked: true }])
 })
 
-it('shakes the input on invalid and draws the shared check track on valid', () => {
+it('[preset validate-shake,validate-check] shakes the input on invalid and draws the shared check track on valid', () => {
   const field = (invalid?: boolean) => (
     <Kui fx="validate-shake 100ms linear, validate-check 100ms linear at:with" testID="validation"
       inputs={{ form: { invalid } }}><TextInput /></Kui>

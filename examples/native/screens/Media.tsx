@@ -1,3 +1,4 @@
+import type { EffectName } from 'kuinetic/native'
 import { useState } from 'react'
 import { Button, StyleSheet, Text, View } from 'react-native'
 import { Circle, Path, Rect } from 'react-native-svg'
@@ -5,7 +6,8 @@ import { Kui, useKui } from 'kuinetic/native'
 
 export const title = 'Media'
 
-const samples = ['wipe-left', 'wipe-up', 'curtain-reveal', 'wipe-circle', 'wipe-diagonal', 'blur-in', 'blur-up',
+const samples = ['wipe-left', 'wipe-up', 'curtain-reveal', 'wipe-down', 'wipe-right', 'mask-reveal', 'wipe-circle', 'wipe-diagonal',
+  'blur-in', 'blur-out', 'fade-blur-up', 'fade-blur-in', 'blur-up',
   'grayscale-hover', 'duotone-hover', 'saturate-hover', 'scroll-desaturate']
 const framing = ['ken-burns', 'ken-burns-out', 'image-parallax-frame', 'before-after-wipe', 'slat-assemble', 'image-flight', 'line-boil']
 
@@ -28,19 +30,20 @@ const artwork = {
   </>,
 }
 
-export default function Media() {
-  const [effect, setEffect] = useState('wipe-left')
+export default function Media({ preset: selected }: Readonly<{ preset?: EffectName }>) {
+  const [effect, setEffect] = useState<string>(selected ?? 'wipe-left')
   const [target, setTarget] = useState(0)
   const framed = framing.includes(effect)
   const flight = effect === 'image-flight'
   const boil = effect === 'line-boil'
   const declaration = effect === 'image-parallax-frame' ? 'image-parallax-frame timeline:scroll distance:25% linear'
+    : effect === 'scroll-desaturate' ? 'scroll-desaturate timeline:scroll'
     : flight ? 'image-flight destination:detail lift:16px 1600ms ease-in-out'
     : boil ? 'line-boil fps:8' : `${effect} 850ms linear`
   const motion = useKui(declaration)
   const media = framed ? { viewBox: '0 0 200 120', image: frames[0], after: frames[1], frames,
     destinations: { detail: destinations[target]! } } : { viewBox: '0 0 200 120' }
-  const physical = !framed && samples.indexOf(effect) < 3
+  const physical = ['wipe-left', 'wipe-up', 'wipe-down', 'wipe-right', 'mask-reveal', 'curtain-reveal'].includes(effect)
   return <Kui.ScrollView contentContainerStyle={styles.content}>
     <Kui motion={motion} style={styles.stage} {...(!physical && { inputs: { media }, parts: framed ? undefined : artwork })}>
       {physical && <View style={styles.card}><Text style={styles.label}>Native card</Text></View>}

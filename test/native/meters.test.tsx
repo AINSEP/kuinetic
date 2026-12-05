@@ -59,7 +59,7 @@ it.each([
   ['progress-ring', 'M50 8 A42 42 0 0 1 50 92 A42 42 0 0 1 50 8', 263.8937829, 131.9468915],
   ['gauge-sweep', 'M10 50 A40 40 0 0 1 90 50', 125.6637061, 62.8318531],
   ['donut-sweep', 'M50 12 A38 38 0 0 1 50 88 A38 38 0 0 1 50 12', 238.7610417, 119.3805208],
-])('paints the shared %s sweep from empty to full through the playhead', (preset, d, length, half) => {
+])('[preset %s] paints the shared sweep from empty to full through the playhead', (preset, d, length, half) => {
   const view = mount(`${preset} 1000ms linear`)
   const path = view.read(Path)
   expect(path.props.d).toBe(d)
@@ -88,7 +88,7 @@ it('clamps controlled input to the accessible range without replaying', () => {
   expect(view.access()).toEqual({ min: 0, max: 100, now: 0 })
 })
 
-it('lights three of five segments, then changes only palette paint', () => {
+it('[preset progress-segments] lights three of five segments, then changes only palette paint', () => {
   const meter = { value: 3 / 5, label: 'Steps', count: 5 }
   const view = mount({ effect: 'progress-segments', duration: 0 }, { meter }, false)
   const clip = view.read(Rect)
@@ -108,7 +108,7 @@ it('lights three of five segments, then changes only palette paint', () => {
   expect(view.meters()[0]!.props.accessibilityLabel).toBe('Steps')
 })
 
-it('moves the leading-edge bar across authored start fractions and keeps one accessible target', () => {
+it('[preset progress-bar] moves the leading-edge bar across authored start fractions and keeps one accessible target', () => {
   const view = mount([
     { effect: 'progress-bar', duration: 200, ease: 'linear', from: 0.2 },
     { effect: 'progress-bar', duration: 200, ease: 'linear', from: 0.5, at: 'after' },
@@ -124,14 +124,14 @@ it('moves the leading-edge bar across authored start fractions and keeps one acc
   expect(view.warn).not.toHaveBeenCalled()
 })
 
-it('clips a fractional star and falls back to five stars for a nonfinite count', () => {
+it('[preset star-rating-fill] clips a fractional star and falls back to five stars for a nonfinite count', () => {
   const view = mount('star-rating-fill 0ms', { meter: { value: 0.7, count: Infinity } }, false)
   expect(view.root.findAllByType(Path)).toHaveLength(10)
   expect(view.read(Rect).props.jestAnimatedProps.value.width).toBe(70)
   expect(view.access()).toEqual({ text: '3.5 of 5' })
 })
 
-it('uses shared chart geometry and measures a sparkline in its authored viewBox', () => {
+it('[preset sparkline-draw] uses shared chart geometry and measures a sparkline in its authored viewBox', () => {
   const view = mount('sparkline-draw 1000ms linear', {
     svg: { viewBox: '5 10 40 20', values: [{ key: 'a', value: 1 }, { key: 'b', value: 1 }] },
   })

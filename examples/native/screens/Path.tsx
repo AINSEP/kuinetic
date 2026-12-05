@@ -1,3 +1,4 @@
+import type { EffectName } from 'kuinetic/native'
 import { useState } from 'react'
 import { Button, ScrollView, StyleSheet, Switch, Text, View } from 'react-native'
 import { Kui, useKui } from 'kuinetic/native'
@@ -6,8 +7,8 @@ export const title = 'Path'
 
 const presets = ['motion-path', 'path-arc', 'path-wave', 'path-loop', 'path-swoop'] as const
 
-export default function Path() {
-  const [preset, setPreset] = useState<(typeof presets)[number]>('path-arc')
+export default function Path({ preset: selected }: Readonly<{ preset?: EffectName }>) {
+  const [preset, setPreset] = useState(() => presets.find(name => name === selected) ?? 'path-arc')
   const [guide, setGuide] = useState(true)
   const motion = useKui(`${preset} anchor:center rotate:auto guide:${guide}`)
   return (

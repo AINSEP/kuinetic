@@ -144,7 +144,7 @@ it.each([
   ['carousel-3d', -0.2079116908, 0.96821020298],
   ['carousel-3d-high', -0.5, 0.9624722325],
   ['carousel-3d-low', 0.3090169944, 0.97252503397],
-])('uses the web tilt and perspective defaults for %s', (fx, sinTilt, w) => {
+])('[preset %s] uses the web tilt and perspective defaults for', (fx, sinTilt, w) => {
   render(fx)
   measure(300)
   // Default radius is (80 + 24) / 2 = 52 for a four-card ring.

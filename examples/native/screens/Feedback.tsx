@@ -1,10 +1,14 @@
+import type { EffectName } from 'kuinetic/native'
 import { useEffect, useState } from 'react'
 import { AccessibilityInfo, Button, StyleSheet, Text, View } from 'react-native'
 import { Kui, useKui } from 'kuinetic/native'
 
 export const title = 'Feedback'
 
-export default function Feedback() {
+const pulsePresets = ['skeleton-to-content', 'toast-slide-in', 'toast-slide-out', 'shake-error', 'badge-pop', 'count-bump', 'wobble']
+
+export default function Feedback({ preset: selected }: Readonly<{ preset?: EffectName }>) {
+  const pulse = useKui(`${pulsePresets.find(name => name === selected) ?? 'badge-pop'} 600ms`)
   const burst = useKui('confetti-burst origin:pointer pieces:20')
   const [copied, setCopied] = useState('')
   const [failure, setFailure] = useState(false)
@@ -31,6 +35,8 @@ export default function Feedback() {
       } } }}>
       <Text>Pull to refresh · {refreshes} completed</Text>
       <Text>System Reduce Motion is {reduced ? 'on' : 'off'}</Text>
+      <Kui motion={pulse} style={styles.button}><Text>Feedback sample</Text></Kui>
+      <Button title="Replay feedback sample" onPress={pulse.restart} />
       <Kui fx="skeleton-shimmer" style={styles.skeleton} accessibilityLabel="Loading placeholder" />
       <View style={styles.row}>
         <Kui fx="spinner" accessibilityLabel="Loading" />

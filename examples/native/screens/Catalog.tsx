@@ -1,11 +1,12 @@
 import { useState } from 'react'
 import { Button, FlatList, Text, TextInput, View } from 'react-native'
+import type { EffectName } from 'kuinetic/native'
 import { Kui, nativeCatalog, useKui } from 'kuinetic/native'
 
 export const title = 'Preset catalog'
 
 export default function Catalog({ openExample, exampleTitle }: Readonly<{
-  openExample: (id: string) => void
+  openExample: (id: string, preset: EffectName) => void
   exampleTitle: (id: string) => string
 }>) {
   const [query, setQuery] = useState('')
@@ -34,7 +35,7 @@ export default function Catalog({ openExample, exampleTitle }: Readonly<{
         : <View>
           <Text selectable>{item.name} · {item.status}</Text>
           <Button title={`Open ${exampleTitle(item.example)}`} accessibilityLabel={`Open the ${item.name} family example`}
-            onPress={() => openExample(item.example)} />
+            onPress={() => openExample(item.example, item.name)} />
         </View>}
     />
   )

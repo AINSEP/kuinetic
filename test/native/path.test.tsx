@@ -189,7 +189,7 @@ it('fits the mover and guide together and rebuilds once per changed fitted path'
 it.each([
   ['motion-path', [0, 0], [120, 0]], ['path-arc', [0, 0], [160, 0]], ['path-wave', [0, 0], [150, 0]],
   ['path-loop', [0, 0], [0, 0]], ['path-swoop', [-120, 70], [0, 0]],
-] as const)('runs %s on the shared motion path track', (fx, [startX, startY], [endX, endY]) => {
+] as const)('[preset %s] runs on the shared motion path track', (fx, [startX, startY], [endX, endY]) => {
   const compiled = compileDeclaration(normalizeFx(fx))
   expect(compiled.steps[0]).toMatchObject({ support: 'supported', channels: ['offset'], tracks: [{ id: 'kui-motion-travel' }] })
   const view = mount(fx)

@@ -91,7 +91,7 @@ it.each([
   expect(warn).not.toHaveBeenCalled()
 })
 
-it('stops at both ends and traverses a finite arc without wrapping through a shorter path', () => {
+it('[preset carousel-3d-inside] stops at both ends and traverses a finite arc without wrapping through a shorter path', () => {
   render('carousel-3d-inside 400ms ease:linear radius:30px controls:auto')
   measure()
   expect(arrow('Previous').props.disabled).toBe(true)

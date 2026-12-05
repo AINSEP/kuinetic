@@ -76,7 +76,7 @@ const paint = (scene: Scene, tag: number) => scene.box(tag).props.jestAnimatedSt
 const matrix = (scene: Scene, tag: number) => paint(scene, tag).transform[0].matrix as number[]
 const z = (scene: Scene, tag: number) => matrix(scene, tag)[14]
 
-it('paints the literal clock midpoint inside a window and leaves degenerate windows unchanged', () => {
+it('[preset scene,scene-step] paints the literal clock midpoint inside a window and leaves degenerate windows unchanged', () => {
   let motion!: KuiController
   function Run() {
     motion = useKui('scene progress:time duration:1000 on:manual')
@@ -168,7 +168,7 @@ it('reads only the chosen band from the nearest scope and holds the static camer
   expect(z(scene, 2)).toBe(100)
 })
 
-it('keeps mounted equal-depth siblings in the same paint order, with nearer planes above them', () => {
+it('[preset camera-scene,camera-layer] keeps mounted equal-depth siblings in the same paint order, with nearer planes above them', () => {
   const camera = (reverse: boolean) => <Kui fx="camera-scene 1000ms mouse-tilt:off">
     {(reverse ? [2, 1, 3] : [1, 2, 3]).map((tag) => <Kui key={tag} fx={{ effect: 'camera-layer', z: tag === 3 ? 1000 : 10 }}
       style={{ marginTop: tag }} />)}

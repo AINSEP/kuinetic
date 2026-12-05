@@ -77,7 +77,7 @@ function scene(fx: string) {
     exit: () => act(() => tree.update(<Kui.Provider reporter={reporter}><Probe present={false} /></Kui.Provider>)) }
 }
 
-it('binds reversed input keys in shared order and a positive quarter turn puts the left face in front', () => {
+it('[preset cube-rotate] binds reversed input keys in shared order and a positive quarter turn puts the left face in front', () => {
   const { tree, measure, seek, run, exit } = scene('cube-rotate parts:cube 1000ms linear')
   expect(labels(tree)).toEqual(['front', 'back', 'right', 'left', 'top', 'bottom', 'Caption'])
   expectVisible(tree, [])

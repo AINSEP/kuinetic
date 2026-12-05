@@ -57,7 +57,7 @@ function mount(fx: Fx, svg?: SvgInputs, props: KuiProps = {}) {
   }
 }
 
-it.each(['draw-stroke', 'draw-signature', 'draw-underline', 'checkmark-draw', 'cross-draw'])('draws a 100-unit path on %s', (name) => {
+it.each(['draw-stroke', 'draw-signature', 'draw-underline', 'checkmark-draw', 'cross-draw'])('[preset %s] draws a 100-unit path on', (name) => {
   const view = mount(`${name} 1000ms linear`, artwork)
   const path = view.root.findByType(Path)
   for (const [progress, offset] of [[0, 100], [0.5, 50], [1, 0]] as const) {
@@ -107,7 +107,7 @@ it.each([
   expect(view.root.findAllByType(Rect)).toHaveLength(0)
 })
 
-it('directs chart clips horizontally and authored fills vertically, with an optional outline', () => {
+it('[preset heart-fill,bookmark-fill,chart-area-fill] directs chart clips horizontally and authored fills vertically, with an optional outline', () => {
   const heart = mount('heart-fill 100ms linear outline:true', {
     viewBox: '10 20 100 80', paths: { heart: { d: 'M10 20 L110 100 H10 Z', fill: '#f00' } },
   })
@@ -126,7 +126,7 @@ it('directs chart clips horizontally and authored fills vertically, with an opti
   expect(painted(chart.root.findByType(Rect))).toMatchObject({ x: 10, y: 20, width: 60, height: 80 })
 })
 
-it('generates the line and measures it in SVG units, even on an all-zero chart', () => {
+it('[preset chart-line-draw] generates the line and measures it in SVG units, even on an all-zero chart', () => {
   const view = mount('chart-line-draw 100ms linear values:"0,0,0"', { viewBox: '10 20 120 80' })
   view.seek(0.5)
   const line = view.root.findByType(Path)
@@ -139,7 +139,7 @@ it('generates the line and measures it in SVG units, even on an all-zero chart',
   expect(painted(explicit.root.findByType(Path))).toMatchObject({ strokeDasharray: [70, 70] })
 })
 
-it('keeps three keyed bars mounted across reorder, with a fixed baseline and finite zero values', () => {
+it('[preset chart-bar-grow] keeps three keyed bars mounted across reorder, with a fixed baseline and finite zero values', () => {
   const view = mount('chart-bar-grow 1000ms linear from:0.25', { viewBox: '10 20 120 100', values: [{ key: '0', value: 0 }, { key: '1', value: 2 }, { key: '2', value: 4 }] })
   view.seek(0.5)
   const [a, b, c] = view.root.findAllByType(Rect)
@@ -161,7 +161,7 @@ it('uses positional keys for authored CSV and paints the final chart height', ()
   expect(painted(second!)).toMatchObject({ x: 57.5, y: 10, width: 35, height: 90 })
 })
 
-it('interpolates three stroke colors and uses the authored stroke for omitted stops', () => {
+it('[preset gradient-stroke] interpolates three stroke colors and uses the authored stroke for omitted stops', () => {
   const view = mount('gradient-stroke 1000ms linear repeat:1 stroke-via:#00f stroke-to:#0f0', artwork)
   const path = view.root.findByType(Path)
   view.seek(0)
@@ -183,7 +183,7 @@ it('hands a dash over to animated color and uses a solid fallback for SVG paint 
     stroke: { type: 0, payload: 0xff0000ff } })
 })
 
-it('assembles keyed React artwork with the registry endpoints around the SVG center', () => {
+it('[preset logo-build] assembles keyed React artwork with the registry endpoints around the SVG center', () => {
   const view = mount('logo-build 100ms linear', artwork, {
     parts: { missing: null, first: <Path d={d} />, second: <Rect width={10} height={10} /> },
   })

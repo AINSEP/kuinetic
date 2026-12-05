@@ -101,7 +101,7 @@ it.each([
   ['drop-open', 240, { opacity: 0.5, transform: [{ translateX: 0 }, { translateY: -6 }] }],
   ['slide-open-up', 240, { opacity: 0.5, transform: [{ translateX: 0 }, { translateY: 8 }] }],
   ['slide-open-down distance:24px', 240, { opacity: 0.5, transform: [{ translateX: 0 }, { translateY: -12 }] }],
-] as const)('paints the authored midpoint for %s', (fx, duration, expected) => {
+] as const)('[preset %s] paints the authored midpoint for', (fx, duration, expected) => {
   const compiled = compileDeclaration(normalizeFx(`${fx} ease:linear`))
   expect(compiled.spanMs).toBe(duration)
   expect(compiled.steps[0]?.renderer).toBe('style')
@@ -203,7 +203,7 @@ it('accepts a controller, leaves focusable content in the reduced pose and deliv
   expect(onExited).toHaveBeenCalledTimes(1)
 })
 
-it('shows back-to-top strictly past 400 points and uses B20 start inset normalization', () => {
+it('[preset back-to-top-fade] shows back-to-top strictly past 400 points and uses B20 start inset normalization', () => {
   const tree = mount(<Kui.ScrollView>
     <Kui.Pressable fx="back-to-top-fade" testID="back" accessibilityRole="button" />
   </Kui.ScrollView>)
@@ -223,7 +223,7 @@ it('shows back-to-top strictly past 400 points and uses B20 start inset normaliz
   expect(painted(tree, 'back')).toHaveAnimatedStyle({ opacity: 1, transform: [] })
 })
 
-it('ignores jitter in both directions and toggles the header once per decided edge', () => {
+it('[preset header-hide-on-scroll] ignores jitter in both directions and toggles the header once per decided edge', () => {
   const tree = mount(<Kui.ScrollView><Kui fx="header-hide-on-scroll" testID="header" /></Kui.ScrollView>)
   const seen: boolean[] = []
   for (const y of [-10, 7, 8, 15, 16, 20, 12, 8, 0]) {
@@ -237,7 +237,7 @@ it('ignores jitter in both directions and toggles the header once per decided ed
   expect(painted(tree, 'header')).toHaveAnimatedStyle({ transform: [{ translateY: '0%' }] })
 })
 
-it('shrinks a view and a text header over the shared 120-point range', () => {
+it('[preset header-shrink] shrinks a view and a text header over the shared 120-point range', () => {
   const tree = mount(<Kui.ScrollView>
     <Kui fx="header-shrink" style={{ paddingVertical: 6, boxShadow: '0px 1px 2px rgba(0, 0, 0, 0.2)' }} testID="header" />
     <Kui.Text fx="header-shrink" style={{ fontSize: 20 }} testID="label">Title</Kui.Text>

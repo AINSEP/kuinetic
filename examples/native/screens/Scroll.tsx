@@ -1,3 +1,4 @@
+import type { EffectName } from 'kuinetic/native'
 import { useMemo, useState } from 'react'
 import { Button, StyleSheet, Text, View, useWindowDimensions } from 'react-native'
 import { Kui } from 'kuinetic/native'
@@ -7,7 +8,7 @@ export const title = 'Scroll'
 const cards = Array.from({ length: 6 }, (_, i) => `Card ${i + 1}`)
 const modes = ['Range', 'Direction', 'Nested source', 'Pin and strip', 'Nested pin', 'Snap', 'Spy', 'Scrub'] as const
 
-function ScrollNavigation({ snap }: Readonly<{ snap: boolean }>) {
+function ScrollNavigation({ snap, horizontal }: Readonly<{ snap: boolean; horizontal: boolean }>) {
   const [active, setActive] = useState<string | null>(null)
   const [request, setRequest] = useState<{ key: string }>()
   return (
@@ -17,7 +18,8 @@ function ScrollNavigation({ snap }: Readonly<{ snap: boolean }>) {
         {cards.map((card) => <Button key={card} title={card} onPress={() => setRequest({ key: card })} />)}
       </View>
       <Kui.ScrollView
-        fx={snap ? 'scroll-snap-y align:center, smooth-scroll-to' : 'scroll-spy offset-top:40px, smooth-scroll-to'}
+        horizontal={horizontal}
+        fx={snap ? `scroll-snap-${horizontal ? 'x' : 'y'} align:center, smooth-scroll-to` : 'scroll-spy offset-top:40px, smooth-scroll-to'}
         parts={sections}
         inputs={{ scrollToSection: request, onActiveSectionChange: setActive }}
       />
@@ -40,19 +42,29 @@ function ScrollScrub() {
   )
 }
 
-function controls(mode: (typeof modes)[number]) {
-  if (mode === 'Snap' || mode === 'Spy') return <ScrollNavigation key={mode} snap={mode === 'Snap'} />
+function controls(mode: (typeof modes)[number], selected?: EffectName) {
+  if (mode === 'Snap' || mode === 'Spy') return <ScrollNavigation key={mode} snap={mode === 'Snap'} horizontal={selected === 'scroll-snap-x'} />
   if (mode === 'Scrub') return <ScrollScrub />
 }
 
-export default function Scroll() {
-  const [mode, setMode] = useState<(typeof modes)[number]>('Range')
+const rangePresets = ['parallax-y', 'parallax-scale', 'depth-layer', 'scroll-skew']
+const scrollModes: Partial<Record<EffectName, (typeof modes)[number]>> = {
+  'parallax-x': 'Direction', 'parallax-rotate': 'Nested source',
+  'pin-section': 'Pin and strip', 'pin-until': 'Pin and strip', 'stacking-cards': 'Pin and strip',
+  'horizontal-scroll': 'Pin and strip', 'pin-spacer': 'Nested pin',
+  'scroll-snap-x': 'Snap', 'scroll-snap-y': 'Snap', 'smooth-scroll-to': 'Snap', 'scroll-spy': 'Spy',
+  'sequence-scrub': 'Scrub', 'video-scrub': 'Scrub',
+}
+
+export default function Scroll({ preset: selected }: Readonly<{ preset?: EffectName }>) {
+  const [mode, setMode] = useState<(typeof modes)[number]>(() => selected ? scrollModes[selected] ?? 'Range' : 'Range')
+  const [progress, setProgress] = useState(0)
   return (
     <>
       <View style={styles.buttons}>
         {modes.map((name) => <Button key={name} title={name} onPress={() => setMode(name)} />)}
       </View>
-      {controls(mode) ?? (mode === 'Direction' ? (
+      {controls(mode, selected) ?? (mode === 'Direction' ? (
         <Kui.FlatList horizontal data={cards} keyExtractor={(card) => card} renderItem={({ item }) =>
           <Kui style={styles.tile} fx="parallax-x distance:24px ease:linear timeline:'view inline' range:'cover 0% cover 100%'">
             <Text>{item}</Text>
@@ -61,8 +73,13 @@ export default function Scroll() {
         <Kui.ScrollView key={mode} nestedScrollEnabled>
           <View style={styles.indicators}>
             <Kui style={styles.ring} fx="scroll-progress-ring ease:linear timeline:scroll" />
-            <Kui style={styles.bar} fx="scroll-progress-bar ease:linear timeline:scroll" />
+            <Kui style={styles.bar} fx={`${selected === "scroll-progress-bar-y" ? selected : "scroll-progress-bar"} ease:linear timeline:scroll`} />
           </View>
+          {(selected === 'scroll-progress' || selected === 'scrollytelling-step') && (
+            <Kui fx={`${selected} timeline:scroll`} inputs={{ onScrollProgress: ({ progress }) => setProgress(progress) }}>
+              <Text>Scroll progress {Math.round(progress * 100)}%</Text>
+            </Kui>
+          )}
           {mode === 'Nested source' && (
             <Kui.ScrollView horizontal nestedScrollEnabled style={styles.nested}>
               {cards.map((card) => (
@@ -74,7 +91,7 @@ export default function Scroll() {
           )}
           {mode === 'Pin and strip' && (
             <>
-              <Kui style={styles.pin} fx="pin-section distance:200px"><Text>Pinned for 200 points</Text></Kui>
+              <Kui style={styles.pin} fx={`${selected === "pin-until" ? selected : "pin-section"} distance:200px`}><Text>Pinned for 200 points</Text></Kui>
               <Kui fx="horizontal-scroll distance:300px">
                 {cards.map((card) => <View key={card} style={styles.tile}><Text>{card}</Text></View>)}
               </Kui>
@@ -90,7 +107,7 @@ export default function Scroll() {
             </Kui.ScrollView>
           )}
           {cards.map((card) => (
-            <Kui key={card} style={styles.tile} fx="scroll-fade opacity:0.2 ease:linear timeline:view range:'entry 0% contain 50%'">
+            <Kui key={card} style={styles.tile} fx={`${rangePresets.find(name => name === selected) ?? 'scroll-fade opacity:0.2'} ease:linear timeline:view range:'entry 0% contain 50%'`}>
               <Text>{card}</Text>
             </Kui>
           ))}

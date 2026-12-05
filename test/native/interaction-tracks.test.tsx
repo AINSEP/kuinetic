@@ -68,7 +68,7 @@ function measure(tree: ReactTestRenderer, width: number, height: number) {
 }
 const svgPaint = (tree: ReactTestRenderer) => tree.root.findByType(Rect).props.jestAnimatedProps.value
 
-it('keeps the focused pop pose through press and release, and clears a canceled press without a tap', () => {
+it('[preset pop] keeps the focused pop pose through press and release, and clears a canceled press without a tap', () => {
   const tap = jest.fn()
   const tree = render(<Kui.Pressable testID="target" fx="pop 100ms linear scale:1.2 press:0.9" onPress={tap} />)
   press(tree, 'onFocus')
@@ -86,7 +86,7 @@ it('keeps the focused pop pose through press and release, and clears a canceled 
   expect(tap).toHaveBeenCalledTimes(1)
 })
 
-it('ignores touch hover and retains focus when a mouse leaves an explicit hover pair', () => {
+it('[preset lift] ignores touch hover and retains focus when a mouse leaves an explicit hover pair', () => {
   const onPointerEnter = jest.fn()
   const onPointerLeave = jest.fn()
   const tree = render(<Kui testID="target" fx="lift 100ms linear on:hover/unhover" onPointerEnter={onPointerEnter} onPointerLeave={onPointerLeave} />)
@@ -122,7 +122,7 @@ it('supports raw pen pointer pairs and disables held input when the control is d
   expect(paintedHost(tree)).toHaveAnimatedStyle({ transform: [{ translateY: 0 }] })
 })
 
-it('gives press-depth its own press and release defaults and retains lift when composed with focus', () => {
+it('[preset press-depth] gives press-depth its own press and release defaults and retains lift when composed with focus', () => {
   const tree = render(<Kui.Pressable testID="target" fx="press-depth" />)
   press(tree, 'onFocus')
   frame(120)
@@ -149,7 +149,7 @@ it.each([
   ['icon-spin 100ms ease-in', 0.5, [{ rotate: '180deg' }]],
   ['icon-bounce 100ms linear', 0.3, [{ translateX: 0 }, { translateY: -7 }]],
   ['split-flap 100ms linear, pop 100ms linear at:with', 0.5, [{ perspective: 600 }, { rotateX: '-32deg' }, { scale: 1.03 }, { scale: 1.1904761904761905 }]],
-] as const)('seeks %s to its shared pose', (fx, position, transform) => {
+] as const)('[preset %s] seeks to its shared pose', (fx, position, transform) => {
   const { tree, seek, warn } = mount(`${fx} on:manual`)
   seek(position)
   const entries = paintedHost(tree).props.jestAnimatedStyle.value.transform as Record<string, string | number>[]
@@ -163,7 +163,7 @@ it.each([
   expect(warn).not.toHaveBeenCalled()
 })
 
-it('draws half of a measured 100-unit border at a linear midpoint, with no hit surface', () => {
+it('[preset border-draw] draws half of a measured 100-unit border at a linear midpoint, with no hit surface', () => {
   const { tree, seek, controller } = mount('border-draw 100ms linear width:2px outset:3px color:#123456 on:manual')
   expect(tree.root.findAllByType(Rect)).toHaveLength(0)
   measure(tree, 32, 22)
@@ -177,7 +177,7 @@ it('draws half of a measured 100-unit border at a linear midpoint, with no hit s
   expect(svgPaint(tree).opacity).toBe(0)
 })
 
-it('retains function children and moves the shine inside the measured box', () => {
+it('[preset shine-sweep] retains function children and moves the shine inside the measured box', () => {
   const tree = render(<Kui.Pressable testID="target" fx="shine-sweep 100ms linear width:40% angle:90deg">
     {() => <Text>Read me</Text>}
   </Kui.Pressable>)
@@ -191,7 +191,7 @@ it('retains function children and moves the shine inside the measured box', () =
   expect(tree.root.findByType(Text).props.children).toBe('Read me')
 })
 
-it('grows underlines from the inline start or center', () => {
+it('[preset underline-slide,underline-center] grows underlines from the inline start or center', () => {
   jest.spyOn(I18nManager, 'getConstants').mockReturnValue({ isRTL: true, doLeftAndRightSwapInRTL: true })
   for (const [fx, x] of [['underline-slide', 50], ['underline-center', 25]] as const) {
     const { tree, seek } = mount(`${fx} 100ms linear on:manual`)
@@ -202,7 +202,7 @@ it('grows underlines from the inline start or center', () => {
   }
 })
 
-it('rotates the hovered and automatic beams, then hides the hover beam on leave', () => {
+it('[preset beam-border,beam-border-auto] rotates the hovered and automatic beams, then hides the hover beam on leave', () => {
   const hover = render(<Kui testID="target" fx="beam-border 100ms delay:25ms arc:90deg softness:40%" />)
   measure(hover, 33, 23)
   pointer(hover, 'onPointerEnter', 'mouse')
@@ -218,7 +218,7 @@ it('rotates the hovered and automatic beams, then hides the hover beam on leave'
   expect(svgPaint(auto)).toMatchObject({ strokeDasharray: [50, 50], strokeDashoffset: -25 })
 })
 
-it('keeps readable content and the lift when native box shadows are unavailable', () => {
+it('[preset lift-shadow,border-glow] keeps readable content and the lift when native box shadows are unavailable', () => {
   jest.replaceProperty(Platform, 'OS', 'android')
   jest.spyOn(Platform, 'Version', 'get').mockReturnValue(27)
   const { tree, seek, warn } = mount('lift-shadow 100ms linear on:manual')

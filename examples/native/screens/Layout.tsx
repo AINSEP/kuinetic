@@ -1,5 +1,6 @@
+import type { EffectName } from 'kuinetic/native'
 import { useState } from 'react'
-import { Button, Pressable, StyleSheet, Text, View } from 'react-native'
+import { Button, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native'
 import { Kui } from 'kuinetic/native'
 
 export const title = 'Layout'
@@ -9,8 +10,17 @@ const cards = ['A', 'B', 'C', 'D', 'E', 'F']
 const presets = ['Reorder', 'Accordion', 'Expansion', 'Tabs'] as const
 type Preset = typeof presets[number]
 
-export default function Layout() {
-  const [preset, setPreset] = useState<Preset>('Reorder')
+const flipEffects = ['flip-reorder', 'flip-filter', 'flip-sort', 'flip-shuffle', 'grid-to-list', 'masonry-reflow']
+
+export default function Layout({ preset: selected }: Readonly<{ preset?: EffectName }>) {
+  const [preset, setPreset] = useState<Preset>(() => {
+    switch (selected) {
+      case 'accordion-height': return 'Accordion'
+      case 'expand-to-modal': return 'Expansion'
+      case 'tab-indicator-slide': return 'Tabs'
+      default: return 'Reorder'
+    }
+  })
   return (
     <View style={styles.screen}>
       <View style={styles.picker}>
@@ -19,7 +29,7 @@ export default function Layout() {
           <Text style={[styles.choice, preset === item && styles.selected]}>{item}</Text>
         </Pressable>)}
       </View>
-      {preset === 'Reorder' && <Reorder />}
+      {preset === 'Reorder' && <Reorder effect={flipEffects.find(effect => effect === selected)} />}
       {preset === 'Accordion' && <Accordion />}
       {preset === 'Expansion' && <Expansion />}
       {preset === 'Tabs' && <Tabs />}
@@ -27,11 +37,11 @@ export default function Layout() {
   )
 }
 
-function Reorder() {
+function Reorder({ effect = "grid-to-list" }: Readonly<{ effect?: string }>) {
   const [order, setOrder] = useState(cards)
   const [filtered, setFiltered] = useState(false)
   const [list, setList] = useState(false)
-  const [width, setWidth] = useState(0)
+  const [width, setWidth] = useState(useWindowDimensions().width)
   const columns = list || width < 280 ? 1 : 2
   const columnWidth = (width - 12 * (columns - 1)) / columns
   return (
@@ -45,7 +55,7 @@ function Reorder() {
       })} />
       <Button title={list ? 'Grid' : 'List'} onPress={() => setList(!list)} />
       {width > 0 && (
-        <Kui fx="grid-to-list 450ms leave:fade cascade:65ms cols:auto" style={styles.grid}>
+        <Kui fx={`${effect} 450ms leave:fade cascade:65ms cols:auto`} style={styles.grid}>
           {order.filter((item) => !filtered || !['B', 'D', 'F'].includes(item)).map((item) => (
             <Kui key={item} fx="fade-in 250ms" style={[styles.card, { width: columnWidth }]}>
               <Text style={styles.label}>{item}</Text>

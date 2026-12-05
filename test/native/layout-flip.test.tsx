@@ -89,7 +89,7 @@ function mount(node: ReactElement) {
   return { tree, cell, layout, update, reporter, paint: (id: string) => getAnimatedStyle(cell(id)) }
 }
 
-it.each(['flip-reorder', 'flip-sort', 'flip-shuffle'])('%s inverts keyed layout and rebases a reorder from x=60', (name) => {
+it.each(['flip-reorder', 'flip-sort', 'flip-shuffle'])('[preset %s] inverts keyed layout and rebases a reorder from x=60', (name) => {
   const tiles = (ids: string[]) => row(ids, `${name} 400ms ease:linear`)
   const view = mount(tiles(['a', 'b']))
   view.layout('a', box(10))
@@ -188,7 +188,7 @@ it('captures a scaled resize before JS measurement and skips subpixel motion', (
   expect(view.paint('a').transform).toBeUndefined()
 })
 
-it('pins a live filter departure to its displayed box and fades it while siblings move', () => {
+it('[preset flip-filter] pins a live filter departure to its displayed box and fades it while siblings move', () => {
   const fx = 'flip-filter 400ms ease:linear leave:fade'
   const view = mount(row(['a', 'b', 'c'], fx))
   view.layout('a', box(10))
@@ -257,7 +257,7 @@ it('reuses the live key when a departing child returns, ignoring stale layout fo
   expect(unmounted).not.toHaveBeenCalled()
 })
 
-it('scales a grid/list resize from the top left and lets a controller seek the layout step', () => {
+it('[preset grid-to-list] scales a grid/list resize from the top left and lets a controller seek the layout step', () => {
   function Controlled({ ids }: Readonly<{ ids: string[] }>) {
     const motion = useKui([{ effect: 'grid-to-list', duration: 400, ease: 'linear' }])
     return <Kui motion={motion}>{ids.map(tile)}</Kui>
@@ -274,7 +274,7 @@ it('scales a grid/list resize from the top left and lets a controller seek the l
   expect(view.paint('a').transform).toEqual(inverse(0, -10, 0.75, 0.75))
 })
 
-it('uses an authored manual trigger and leaves unmeasurable content alone', () => {
+it('[preset masonry-reflow] uses an authored manual trigger and leaves unmeasurable content alone', () => {
   const onLayout = jest.fn()
   const view = mount(
     <Kui fx="masonry-reflow 400ms ease:linear on:manual">

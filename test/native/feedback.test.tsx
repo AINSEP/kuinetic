@@ -65,7 +65,7 @@ it.each([
   expect(painted(tree)).toContainEqual(expect.objectContaining(expected))
 })
 
-it('moves the shared gradient positions and preserves the busy state', () => {
+it('[preset skeleton-shimmer] moves the shared gradient positions and preserves the busy state', () => {
   const { tree, seek } = controlled('skeleton-shimmer 1000ms linear repeat:1')
   expect(tree.root.findByType(LinearGradient).props.x2).toBe('100%')
   expect(tree.root.findAllByType(View).find((node) => node.props.testID === 'feedback')!.props.accessibilityState).toEqual({ busy: true })
@@ -75,7 +75,7 @@ it('moves the shared gradient positions and preserves the busy state', () => {
   }
 })
 
-it('paints distinct spinner shapes and stretches only the progress bar’s width', () => {
+it('[preset spinner,spinner-dots,spinner-ring,progress-indeterminate] paints distinct spinner shapes and stretches only the progress bar’s width', () => {
   const spin = controlled('spinner 1000ms linear repeat:1')
   spin.seek(0.25)
   expect(painted(spin.tree)).toContainEqual(expect.objectContaining({ transform: [{ rotate: '90deg' }] }))
@@ -130,7 +130,7 @@ it('validates feedback surfaces and leaves an app-owned refresh control alone', 
   expect(tree.root.findByType(RefreshControl).props.onRefresh).toBe(custom)
 })
 
-it('holds refresh to one request until it settles and honours controlled refreshing', async () => {
+it('[preset pull-to-refresh] holds refresh to one request until it settles and honours controlled refreshing', async () => {
   let resolve!: () => void
   const onRefresh = jest.fn()
     .mockImplementationOnce(() => new Promise<void>((done) => { resolve = done }))
@@ -156,7 +156,7 @@ it('holds refresh to one request until it settles and honours controlled refresh
   expect(onRefresh).toHaveBeenCalledTimes(3)
 })
 
-it('shows confirmation only after a successful app copy and clears it on cancellation', async () => {
+it('[preset copy-confirm] shows confirmation only after a successful app copy and clears it on cancellation', async () => {
   let resolve!: () => void
   let motion!: KuiController
   const onCopy = jest.fn()

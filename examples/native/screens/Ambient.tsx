@@ -1,3 +1,4 @@
+import type { EffectName } from 'kuinetic/native'
 import { useState } from 'react'
 import { Button, StyleSheet, Text, View } from 'react-native'
 import { Kui } from 'kuinetic/native'
@@ -10,8 +11,8 @@ const presets = [
 ]
 const appBlur = <View style={[StyleSheet.absoluteFill, { backgroundColor: '#4f638d' }]} />
 
-export default function Ambient() {
-  const [preset, setPreset] = useState('gradient-mesh')
+export default function Ambient({ preset: selected }: Readonly<{ preset?: EffectName }>) {
+  const [preset, setPreset] = useState<string>(selected ?? 'gradient-mesh')
   const [hidden, setHidden] = useState(false)
   const [blur, setBlur] = useState(false)
   const [point, setPoint] = useState<{ x: number; y: number }>()

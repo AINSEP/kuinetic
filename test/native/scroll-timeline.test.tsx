@@ -104,7 +104,7 @@ it('uses the published view phases for small and oversized subjects', () => {
   }
 })
 
-it('shares the sampler between a scroll-driven path, a clock-driven sibling, bars and a distinct scroll ring', () => {
+it('[preset scroll-progress-ring] shares the sampler between a scroll-driven path, a clock-driven sibling, bars and a distinct scroll ring', () => {
   const caller = jest.fn()
   const reporter = { warn: jest.fn() }
   function Scene() {
@@ -198,7 +198,7 @@ it('updates view progress on resize while the time sibling continues, then relea
   expect(painted(tree, 'clock')).toHaveAnimatedStyle({ opacity: 0.3 })
 })
 
-it('publishes app progress and the zero-based step, then settles the ring under reduced motion', () => {
+it('[preset scrollytelling-step] publishes app progress and the zero-based step, then settles the ring under reduced motion', () => {
   const onScrollProgress = jest.fn()
   const tree = mount(<Kui.ScrollView>
     <Kui fx="scroll-progress-ring timeline:scroll ease:linear" />
@@ -220,7 +220,7 @@ it('publishes app progress and the zero-based step, then settles the ring under 
   expect(tree.root.findByType(Circle).props.jestAnimatedProps.value.strokeDashoffset).toBe(0)
 })
 
-it.each([false, true])('normalizes horizontal view bounds and initial offset (RTL=%s)', (rtl) => {
+it.each([false, true])('[preset scroll-progress] normalizes horizontal view bounds and initial offset (RTL=%s)', (rtl) => {
   jest.replaceProperty(Platform, 'OS', 'android')
   jest.spyOn(I18nManager, 'getConstants').mockReturnValue({ isRTL: rtl, doLeftAndRightSwapInRTL: true })
   const measure = jest.requireMock('react-native-reanimated').measure as jest.Mock

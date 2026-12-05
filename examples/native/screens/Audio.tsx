@@ -1,3 +1,4 @@
+import type { EffectName } from 'kuinetic/native'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useAudioPlayer, useAudioPlayerStatus } from 'expo-audio'
 import { Button, PermissionsAndroid, Platform, StyleSheet, Text, View } from 'react-native'
@@ -92,15 +93,15 @@ function Playback() {
   )
 }
 
-export default function Audio() {
-  const [preset, setPreset] = useState<'spectrum' | 'pcm' | 'playback'>('spectrum')
+export default function Audio({ preset: selected }: Readonly<{ preset?: EffectName }>) {
+  const [preset, setPreset] = useState<'spectrum' | 'pcm' | 'playback'>(selected === 'audio-mic' ? 'pcm' : 'spectrum')
   return (
     <>
       <Button title="Supplied spectrum" onPress={() => setPreset('spectrum')} />
       <Button title="Supplied PCM" onPress={() => setPreset('pcm')} />
       <Button title="Expo playback" onPress={() => setPreset('playback')} />
       {preset === 'playback' ? <Playback /> : (
-        <Kui fx="audio-reactive smoothing:0.5" inputs={{ audio: sources[preset] }} style={styles.bands}><Bands /></Kui>
+        <Kui fx={`${selected === 'audio-mic' || selected === 'audio-source' ? selected : 'audio-reactive'} smoothing:0.5`} inputs={{ audio: sources[preset] }} style={styles.bands}><Bands /></Kui>
       )}
     </>
   )

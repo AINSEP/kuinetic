@@ -66,7 +66,7 @@ function mount(fx: string, svg: SvgInputs = artwork, { pressable = false, disabl
   return { root: tree.root, controller, warn: reporter.warn, onPress }
 }
 
-it('interpolates every curve and retraces the identical midpoint with the attached controller', () => {
+it('[preset icon-morph] interpolates every curve and retraces the identical midpoint with the attached controller', () => {
   const { root, controller, warn } = mount(`icon-morph 1000ms linear to:"${target}"`)
   const path = root.findByType(Path)
   expect(paint(path).d).toBe(start)
@@ -99,7 +99,7 @@ it('reports a loop easing the native sampler cannot evaluate', () => {
   expect(warn).toHaveBeenCalledWith(expect.stringContaining('using the default ease-out'))
 })
 
-it('cycles bounded blob shapes and colors, with one authored duration per leg', () => {
+it('[preset blob-morph] cycles bounded blob shapes and colors, with one authored duration per leg', () => {
   const { root, controller, warn } = mount(`blob-morph 100ms linear loop:true to:"${target}|${third}" colors:"red|blue|lime"`)
   const path = root.findByType(Path)
   act(() => controller.play())
@@ -151,7 +151,7 @@ it('bounds source geometry and rejects a malformed original without sending it t
   expect(noPaths.warn).toHaveBeenCalledWith(expect.stringContaining('requires SVG path artwork'))
 })
 
-it('seeks on a unique text path and interpolates the authored offsets in percent', () => {
+it('[preset text-path] seeks on a unique text path and interpolates the authored offsets in percent', () => {
   const fx = 'text-path 1000ms linear from:10% to:90% curve:"M0 30 Q40 0 100 30"'
   const { root, controller, warn } = mount(fx, { ...box, text: 'Curved label' })
   const text = root.findByType(TextPath)
@@ -191,7 +191,7 @@ it.each([
   expect(warn).toHaveBeenCalledWith(expect.stringMatching(warning))
 })
 
-it('labels one Play/Pause button as its polygon pose toggles, while delivering each app press once', () => {
+it('[preset play-to-pause] labels one Play/Pause button as its polygon pose toggles, while delivering each app press once', () => {
   const { root, onPress, warn } = mount('play-to-pause toggle:click 100ms linear', box, { pressable: true })
   const button = paintedButton(root)
   const [left, right] = root.findAllByType(Path)
@@ -215,7 +215,7 @@ it('labels one Play/Pause button as its polygon pose toggles, while delivering e
   expect(warn).not.toHaveBeenCalled()
 })
 
-it('preserves the hamburger label and settles reduced motion to the toggled pose', () => {
+it('[preset hamburger-to-x] preserves the hamburger label and settles reduced motion to the toggled pose', () => {
   answerOs(true)
   const { root } = mount('hamburger-to-x toggle:click', box, { pressable: true })
   const button = paintedButton(root)
@@ -228,7 +228,7 @@ it('preserves the hamburger label and settles reduced motion to the toggled pose
   expect(paint(first!).x1).toBeCloseTo(5.636, 3)
 })
 
-it('adapts menu dots and plus/minus geometry and exposes the expanded state', () => {
+it('[preset plus-to-minus] adapts menu dots and plus/minus geometry and exposes the expanded state', () => {
   const menu = mount('hamburger-to-x toggle:click parts:dots 100ms linear', box, { pressable: true })
   const [dot] = menu.root.findAllByType(Line)
   expect(menu.root.findAllByType(Line)).toHaveLength(4)

@@ -1,3 +1,4 @@
+import type { EffectName } from 'kuinetic/native'
 import { useState } from 'react'
 import { Button, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native'
 import type { AccessibilityActionEvent } from 'react-native'
@@ -109,12 +110,12 @@ function Submission({ reject = false }: Readonly<{ reject?: boolean }>) {
 
 const ORDER_STEPS = ['Details', 'Delivery', 'Review']
 
-function OrderProgress() {
+function OrderProgress({ effect = 'step-progress' }: Readonly<{ effect?: 'carousel' | 'step-progress' }>) {
   const [keys, setKeys] = useState(ORDER_STEPS)
   const [activeKey, setActiveKey] = useState(ORDER_STEPS[0]!)
   return (
     <View style={styles.group}>
-      <Kui fx="step-progress 200ms" style={styles.group}
+      <Kui fx={`${effect} 200ms`} style={styles.group}
         inputs={{ form: { steps: { keys, activeKey, onActiveKeyChange: setActiveKey } } }}>
         <Text>Order step · {activeKey}</Text>
       </Kui>
@@ -123,7 +124,7 @@ function OrderProgress() {
   )
 }
 
-export default function Forms() {
+export default function Forms({ preset: selected }: Readonly<{ preset?: EffectName }>) {
   return (
     <ScrollView contentContainerStyle={styles.screen} keyboardShouldPersistTaps="handled">
       <EmailField />
@@ -132,7 +133,7 @@ export default function Forms() {
       <Password />
       <Submission />
       <Submission reject />
-      <OrderProgress />
+      <OrderProgress effect={selected === 'carousel' ? selected : undefined} />
     </ScrollView>
   )
 }

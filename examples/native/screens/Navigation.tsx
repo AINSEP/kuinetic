@@ -1,3 +1,4 @@
+import type { EffectName } from 'kuinetic/native'
 import { useRef, useState } from 'react'
 import type { ComponentRef } from 'react'
 import { AccessibilityInfo, Pressable, StyleSheet, Text, View } from 'react-native'
@@ -6,16 +7,18 @@ import { Kui } from 'kuinetic/native'
 
 export const title = 'Navigation'
 
-export default function Navigation() {
+const openingPresets = ['fade-open', 'pop-open', 'scale-open', 'drop-open', 'slide-open-up', 'slide-open-down']
+
+export default function Navigation({ preset: selected }: Readonly<{ preset?: EffectName }>) {
   const [drawer, setDrawer] = useState(false)
-  const [menu, setMenu] = useState(false)
+  const [menu, setMenu] = useState(selected === "menu-stagger-open")
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null)
   const opener = useRef<ComponentRef<typeof View>>(null)
   const drawerTitle = useRef<ComponentRef<typeof View>>(null)
   return (
     <Kui.ScrollView ref={scroll} stickyHeaderIndices={[0]} style={styles.scroll}>
       <View pointerEvents="box-none">
-        <Kui fx="header-hide-on-scroll" style={styles.header}>
+        <Kui fx={selected === "header-shrink" ? selected : "header-hide-on-scroll"} style={styles.header}>
           <Text accessibilityRole="header">Navigation</Text>
         </Kui>
         <Kui.Pressable fx="back-to-top-fade offset:400" style={styles.top} accessibilityRole="button"
@@ -31,13 +34,13 @@ export default function Navigation() {
           <Text>{menu ? 'Close menu' : 'Open menu'}</Text>
         </Pressable>
       </View>
-      <Kui fx="drawer-slide 320ms" present={drawer} style={styles.panel}
+      <Kui fx={`${openingPresets.includes(selected ?? "") ? selected : "drawer-slide"} 320ms`} present={drawer} style={styles.panel}
         inputs={{ onOpened: () => { if (drawerTitle.current) AccessibilityInfo.sendAccessibilityEvent(drawerTitle.current, 'focus') } }}
         onExited={() => { if (opener.current) AccessibilityInfo.sendAccessibilityEvent(opener.current, 'focus') }}>
         <View ref={drawerTitle} accessible accessibilityRole="header"><Text>Drawer contents</Text></View>
         <Pressable accessibilityRole="button" onPress={() => setDrawer(false)}><Text>Close</Text></Pressable>
       </Kui>
-      <Kui fx="dropdown-open 280ms cascade:65ms" present={menu} style={styles.panel}>
+      <Kui fx={`${selected === "menu-fullscreen" || selected === "mega-menu-drop" ? selected : "dropdown-open"} 280ms cascade:65ms`} present={menu} style={styles.panel}>
         {['Account', 'Preferences', 'Help'].map((item) => (
           <Kui.Pressable key={item} fx="menu-stagger-open 240ms" accessibilityRole="button" onPress={() => setMenu(false)}>
             <Text>{item}</Text>

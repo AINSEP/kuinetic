@@ -62,7 +62,7 @@ function move(pan: ReturnType<typeof controller>, translationX: number, translat
   act(() => pan.update({ translationX, translationY, velocityX: 0, velocityY: 0 }))
 }
 
-it('paints only x, keeps rotation and authored transforms, and snaps to the nearest detent', () => {
+it('[preset drag-x] paints only x, keeps rotation and authored transforms, and snaps to the nearest detent', () => {
   const onLayout = jest.fn()
   const view = mount(mover({ fx: 'drag-x detents:"0 100", rotate-static angle:30deg', style: { transform: [{ scale: 2 }] }, onLayout }))
   view.host(box)
@@ -80,7 +80,7 @@ it('paints only x, keeps rotation and authored transforms, and snaps to the near
   expect(view.reporter.warn).not.toHaveBeenCalled()
 })
 
-it('locks the first moving sample and releases the lock on cancellation', () => {
+it('[preset drag] locks the first moving sample and releases the lock on cancellation', () => {
   const view = mount(mover({ fx: { effect: 'drag', lock: 'dominant' } }))
   const pan = controller()
   pickUp(pan)
@@ -141,7 +141,7 @@ it('keeps parent-limited movement finite at zero authored resistance', () => {
   expect(view.transform()).toEqual([{ translateX: 100 }])
 })
 
-it('resists a numeric bound and lets an explicit y axis take precedence over dominant locking', () => {
+it('[preset drag-y] resists a numeric bound and lets an explicit y axis take precedence over dominant locking', () => {
   const view = mount(<Kui.Pressable testID="mover" fx="drag-y bounds:40 resistance:1 lock:dominant" />)
   const pan = controller()
   pickUp(pan)

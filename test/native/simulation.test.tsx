@@ -99,7 +99,7 @@ function mount(fx: Fx, auto = true) {
 }
 
 it.each([['particle-dissolve count:10 radius:20 color:#ff0000'], [{ effect: 'particle-dissolve', count: 10, radius: 20, color: '#ff0000' }]] as const)(
-  'uses the same measured grid and fixed particle steps with %p', (fx) => {
+  '[preset particle-dissolve] uses the same measured grid and fixed particle steps with %p', (fx) => {
     const view = mount(fx as Fx) // The advanced flat-object types arrive in B48.
     view.layout()
     expect(view.dots()).toHaveLength(10)
@@ -127,7 +127,7 @@ it.each([['particle-dissolve count:10 radius:20 color:#ff0000'], [{ effect: 'par
   },
 )
 
-it.each(['fluid-trail', 'cursor-fluid', 'fluid-cursor'])('paints %s and caps a 1000 ms stall at six steps', (effect) => {
+it.each(['fluid-trail', 'cursor-fluid', 'fluid-cursor'])('[preset %s] paints and caps a 1000 ms stall at six steps', (effect) => {
   const view = mount(`${effect} size:20 viscosity:0.5 color:#0088ff`)
   expect(view.dots()[0]).toMatchObject({ r: 0, opacity: 0 })
   view.layout()

@@ -109,7 +109,7 @@ function controlled(fx: string, props: KuiTextProps) {
 const label = (tree: ReactTestRenderer) => tree.root.findAllByType(Text).find(({ props }) => props.testID === 'label')!
 const ink = (tree: ReactTestRenderer) => label(tree).props.children
 
-it('types whole graphemes, ignores queued frames from replaced content, and replays the replacement', () => {
+it('[preset typewriter] types whole graphemes, ignores queued frames from replaced content, and replays the replacement', () => {
   const view = controlled('typewriter step:100ms', { children: 'A👩🏽‍💻' })
   const complete = jest.fn()
   view.control((motion) => { motion.onComplete(complete); motion.play() })
@@ -179,7 +179,7 @@ it.each([
   ['scramble', 'GA', 'AQ'],
   ['decode', '00', 'A1'],
   ['glitch', '_!', 'A='],
-])('paints a pinned %s frame and resolves to the original string', (effect, noisy, intermediate) => {
+])('[preset %s] paints a pinned frame and resolves to the original string', (effect, noisy, intermediate) => {
   const view = controlled(`${effect} step:100ms revealEvery:1`, { children: 'AB', accessibilityLabel: 'Read me', accessible: false })
   view.control((motion) => motion.play())
   expect(ink(view.tree)).toBe(noisy)
@@ -201,7 +201,7 @@ it('uses the registry’s 700ms default and honors an authored scramble duration
   }
 })
 
-it('erases and cycles words, including the scatter erase and wrap', () => {
+it('[preset typewriter-loop] erases and cycles words, including the scatter erase and wrap', () => {
   const bounds = visibility()
   const loop = mount(<Kui.Text fx="typewriter-loop step:100ms" testID="label">AB</Kui.Text>)
   bounds.flush()
@@ -244,7 +244,7 @@ it('holds text through background and resume without a burst, including a queued
   expect(paints).toHaveBeenCalledTimes(2)
 })
 
-it('swaps words with fade and scramble while exposing only the original spoken value', () => {
+it('[preset word-cycler] swaps words with fade and scramble while exposing only the original spoken value', () => {
   const bounds = visibility()
   const fade = mount(<Kui.Text fx="word-cycler words:One|Two interval:500ms" testID="label" style={{ opacity: 0.8 }}>Changing word</Kui.Text>)
   const scramble = mount(<Kui.Text fx="word-cycler words:AB|CD swap:scramble from:end interval:500ms step:100ms" testID="label">Changing word</Kui.Text>)

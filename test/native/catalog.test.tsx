@@ -50,7 +50,7 @@ const options: Partial<Record<EffectName, string>> = {
 }
 const bind = (fx: string, host: Attachment) => prepareDeclaration(normalizeFx(fx)).bind(host)
 
-it('classifies each web registration exactly once and indexes an output case for every supported name', () => {
+it(`[native-catalog ${names(supported).join(',')}] classifies each web registration exactly once`, () => {
   expect(registered).toHaveLength(346)
   expect(names(nativeCatalog)).toHaveLength(346)
   requireExactly(names(nativeCatalog), registered)
@@ -60,9 +60,6 @@ it('classifies each web registration exactly once and indexes an output case for
   expect(unsupported).toHaveLength(18)
   for (const example of new Set(supported.map((entry) => 'example' in entry && entry.example))) {
     expect(existsSync(`examples/native/screens/${example}.tsx`)).toBe(true)
-  }
-  for (const suite of new Set(familyCases.map((entry) => entry.suite))) {
-    expect(existsSync(`test/native/${suite}.test.tsx`)).toBe(true)
   }
 })
 
@@ -81,7 +78,7 @@ function paint(compiled: ReturnType<typeof bind>, at: number, index = 0) {
   return styleAt({ steps: styleSet(compiled), dir: 1, base: { opacity: 1, transform: [] } }, samples, false)
 }
 
-it.each(styleCases)('$name paints $channel at the pinned progress', ({ name, channel, expected, at, options }) => {
+it.each(styleCases)('[preset $name] paints $channel at the pinned progress', ({ name, channel, expected, at, options }) => {
   const timeline = name.startsWith('scroll-') || name.startsWith('parallax-') || name === 'depth-layer' ? 'timeline:scroll' : ''
   const compiled = bind(`${name} 400ms linear ${timeline} ${options}`, base)
   requireLive(name, compiled.steps[0], 'style', compiled.diagnostics)

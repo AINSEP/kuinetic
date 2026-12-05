@@ -1,3 +1,4 @@
+import type { EffectName } from 'kuinetic/native'
 import { useState } from 'react'
 import { Button, ScrollView, StyleSheet, View } from 'react-native'
 import { Circle, Path } from 'react-native-svg'
@@ -37,8 +38,8 @@ function artwork(preset: string): SvgInputs {
     ...(preset.endsWith('-fill') && { fill: '#f4a321' }) } } } : { viewBox, values }
 }
 
-export default function Svg() {
-  const [preset, setPreset] = useState('draw-signature')
+export default function Svg({ preset: selected }: Readonly<{ preset?: EffectName }>) {
+  const [preset, setPreset] = useState<string>(selected ?? 'draw-signature')
   const [logoRun, setLogoRun] = useState(0)
   const gradient = preset === 'gradient-stroke' ? ' stroke-from:#237595 stroke-via:#f4a321 stroke-to:#82254f repeat:1' : ''
   let options = preset === 'text-path' ? ' from:10% to:90% 2s' : gradient

@@ -146,7 +146,7 @@ it('measures 120 and 130 point centre advances and crosses the 100-point seam wi
   expect(recycleShift).toHaveProperty('__workletHash', expect.any(Number))
 })
 
-it('bounds both ends when coverage is one point short, and recomputes when the viewport resizes', () => {
+it('[preset carousel-loop] bounds both ends when coverage is one point short, and recomputes when the viewport resizes', () => {
   mount({ fx: { effect: 'carousel-loop', duration: 0, controls: 'arrows' } }, 81)
   checkOffsets(0.5, 0.5, 0.5)
   expect(button('Previous').props.disabled).toBe(true)

@@ -1,3 +1,4 @@
+import type { EffectName } from 'kuinetic/native'
 import { useState } from 'react'
 import { Button, StyleSheet, Text, View } from 'react-native'
 import { Kui } from 'kuinetic/native'
@@ -31,8 +32,9 @@ const presets = {
   Coverflow: 'carousel-3d 550ms shape:coverflow controls:auto',
 } as const
 
-export default function Carousel() {
-  const [preset, setPreset] = useState<keyof typeof presets>('Slide')
+export default function Carousel({ preset: selected }: Readonly<{ preset?: EffectName }>) {
+  const [preset, setPreset] = useState<keyof typeof presets>(() =>
+    (Object.keys(presets) as (keyof typeof presets)[]).find(key => presets[key].split(' ')[0] === selected) ?? 'Slide')
   const [paused, setPaused] = useState(false)
   const [ordered, setOrdered] = useState(true)
   const loop = preset === 'Mixed width' || preset === 'Short deck'

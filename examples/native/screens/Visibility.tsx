@@ -1,15 +1,16 @@
+import type { EffectName } from 'kuinetic/native'
 import { useState } from 'react'
 import { Button, StyleSheet, Text, useWindowDimensions, View } from 'react-native'
 import { Kui } from 'kuinetic/native'
 
 export const title = 'Visibility'
 
-function Thresholds() {
+function Thresholds({ revealOnce = false }: Readonly<{ revealOnce?: boolean }>) {
   return (
     <Kui.ScrollView contentContainerStyle={styles.content}>
       <Text>Scroll down to reveal each card. Scroll back to see it reverse.</Text>
       <View style={styles.space} />
-      <Kui style={styles.card} fx="fade-up 450ms on:enter/leave threshold:0%">
+      <Kui style={styles.card} fx={revealOnce ? "reveal-once 450ms" : "fade-up 450ms on:enter/leave threshold:0%"}>
         <Text>Any overlap</Text>
       </Kui>
       <View style={styles.space} />
@@ -68,14 +69,14 @@ const presets = [
   { title: 'offscreen cadence', Screen: OffscreenCadence },
 ] as const
 
-export default function Visibility() {
+export default function Visibility({ preset: selected }: Readonly<{ preset?: EffectName }>) {
   const [index, setIndex] = useState(0)
   const next = (index + 1) % presets.length
   const { Screen } = presets[index]!
   return (
     <View style={styles.screen}>
       <Button title={`Show ${presets[next]!.title}`} onPress={() => setIndex(next)} />
-      <Screen />
+      {index === 0 ? <Thresholds revealOnce={selected === "reveal-once"} /> : <Screen />}
     </View>
   )
 }

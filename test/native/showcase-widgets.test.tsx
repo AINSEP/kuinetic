@@ -61,7 +61,7 @@ const pan = () => createGestureController(gesture('pan') as PanGesture)
 const tap = () => createGestureController(gesture('tap') as TapGesture)
 const scene = (fx: Fx, props: KuiProps = compare) => <Kui testID="widget" fx={fx} {...props} />
 
-it('shows three keyed layers at 33% and 67%, using the whole measured box for each clipped layer', () => {
+it('[preset compare] shows three keyed layers at 33% and 67%, using the whole measured box for each clipped layer', () => {
   const view = mount(scene('compare'))
   expect(gesture('pan').config.enabled).toBe(false)
   view.measure()
@@ -147,7 +147,7 @@ it.each([
     '"device-frame": screen-radius needs a nonnegative native length; using 8',
   ] }],
   ['device-frame kind:laptop', { radius: 12, top: 10, mark: '━━━━', screen: 8, color: '#111', warnings: [] }],
-] as const)('renders %s chrome and clips the media inside it', (fx, { radius, top, mark, screen, color, warnings }) => {
+] as const)('[preset device-frame] renders %s chrome and clips the media inside it', (fx, { radius, top, mark, screen, color, warnings }) => {
   const view = mount(scene(fx, { parts: { media: <Text>Media</Text> } }))
   expect(view.views().map(paint)).toContainEqual(expect.objectContaining({
     borderRadius: radius, paddingTop: top, backgroundColor: color,
@@ -157,7 +157,7 @@ it.each([
   expect(view.warn.mock.calls.flat()).toEqual(warnings)
 })
 
-it('places an edge note inside the framed media box and gives its marker exactly one accessible name', () => {
+it('[preset hotspots] places an edge note inside the framed media box and gives its marker exactly one accessible name', () => {
   const view = mount(scene('device-frame, hotspots', {
     parts, inputs: { showcase: { hotspots: { note: { x: 98, y: 4, label: ' Live filters ' }, other: { x: 0, y: 100 } } } },
     children: <Text>Media</Text>,
