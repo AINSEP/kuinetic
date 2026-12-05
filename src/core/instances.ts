@@ -77,7 +77,7 @@ function restartCssAnimation(el: Element, ledger: StyleLedger): void {
  * Settle an instance's completion once every animation it just started has ended.
  *
  * A module-level helper rather than a closure inside `createCssInstance` only so that function
- * stays under the 60-line ceiling `eslint.config.js` enforces; `settle` is passed as a thunk
+ * stays under the function-length ceiling; `settle` is passed as a thunk
  * because the instance replaces its own resolver on every activation, and capturing the current
  * one here would settle a promise two replays out of date.
  *
@@ -158,35 +158,191 @@ function startCssAnimations(
  * @overallScore 100
  */
 // Closure over one element's playback state (`finished`, `settle`, `activatedBefore`); the body is
-// a handful of small named operations sharing that state, not one long procedure. Splitting them
-// into free functions would mean threading a mutable state object through every one of them, which
-// is more code and less readable, not less.
-// eslint-disable-next-line max-lines-per-function, max-params
+// a handful of small named operations sharing that state, not one long procedure. Completion and gap timing
+// each own their state rather than threading mutable fields through the playback operations.
+// Keep the existing positional call signature used by renderers outside core.
 export function createCssInstance(
   el: Element,
   ledger: StyleLedger,
   animationNames: readonly string[],
-  mode: boolean | 'restart' | 'remote-click' = false,
-  repeatDelays?: ReadonlyMap<number, number>,
+  ...[mode = false, repeatDelays]: [
+    mode?: boolean | 'restart' | 'remote-click',
+    repeatDelays?: ReadonlyMap<number, number>,
+  ]
 ): EffectInstance {
   const scrubbed = mode === true
   // An idle remote replay keeps the element at its ordinary resting style.
   const waitingName = mode === 'remote-click' ? (el as HTMLElement).style.animationName : undefined
   if (waitingName !== undefined) ledger.set('animation-name', 'none')
   const ownedNames = new Set(animationNames)
-  let settle: (() => void) | undefined
-  let finished = new Promise<void>((resolve) => {
-    settle = resolve
-  })
+  const completion = createCssCompletion()
   let activatedBefore = false
-  let cadenceTracks: Animation[] = []
-  const watch = (animations: Animation[]): void => {
-    cadenceTracks = animations
-    watchCompletion(animations, () => settle?.())
+  const applyRepeatDelays = createRepeatDelayApplier(el, repeatDelays)
+  if (repeatDelays) applyRepeatDelays(ownedAnimationsOf(el, ownedNames))
+
+  function drive(rate: number): void {
+    // A scrubbed effect (`timeline: pin`) has no playhead to drive: its frame is a pure function
+    // of `--kui-progress` through the compiled negative `animation-delay`. Playing it in either
+    // direction would hand it to the document timeline on top of the seek — the same trap
+    // `activate()` guards against below. Re-arming `finished` for a run that will never happen
+    // would also strand `data-kui-state`, so bail before touching either.
+    if (scrubbed) return
+    const animations = ownedAnimationsOf(el, ownedNames)
+    completion.rearm()
+    driveCssAnimations(animations, el, ledger, rate)
+    completion.watch(animations)
   }
 
+  function activate(): void {
+    completion.rearm()
+    // A scrubbed effect (`timeline: pin`) has no notion of starting. Its frame is a pure
+    // function of `--kui-progress` via the compiled negative `animation-delay`, so writing
+    // `running` here would not "begin" it — it would hand it to the document timeline and let
+    // it play forward in wall-clock time on top of the seek. It is also already at its correct
+    // first frame the moment the declaration lands, so there is nothing to restart. Settle
+    // `finished` immediately: a scrub never completes in the time sense, and leaving the
+    // promise open would strand `data-kui-state` on "running" for the life of the page.
+    if (scrubbed) {
+      completion.settle()
+      return
+    }
+    // A fresh instance's first activation always forces a restart, unconditionally — by the
+    // time this runs, `reset()`'s ledger.restore() has already cleared and reinstall has
+    // already rewritten `animation-name`, so the animation this instance is *replacing* may no
+    // longer be observable as "finished" (or at all) via `getAnimations()`. Re-deriving
+    // staleness from browser state here is unreliable; whether this is a fresh instance is
+    // already known structurally (`activatedBefore`), so drive the branch off that instead.
+    // Forcing the restart on a genuinely first-ever install (no prior animation at all) is
+    // harmless — `restartCssAnimation` just clears a not-yet-existing declaration and
+    // reapplies it once. The restart only re-triggers the animation itself — the compiled
+    // declaration still starts `animation-play-state: paused` (the gate), so this still needs
+    // its own explicit running write, same as the plain no-stale case below.
+    if (!activatedBefore && waitingName !== undefined) ledger.set('animation-name', waitingName)
+    const animations = startCssAnimations(el, ledger, ownedNames, !activatedBefore || typeof mode === 'string')
+    applyRepeatDelays(animations)
+    activatedBefore = true
+    completion.watch(animations)
+  }
+
+  return cssInstanceHandle(el, ledger, ownedNames, { activate, drive, completion })
+}
+
+/**
+ * Drive the owned animations in one direction from wherever they currently sit.
+ *
+ * This is what an exit half of a paired activation (`on="pointerenter/pointerleave"`) is built
+ * on, and it is deliberately *not* `Animation.reverse()`. `reverse()` flips whatever the current
+ * playback rate happens to be, so it means "turn around" — correct for the click-toggle in
+ * `activate()` below, and wrong here, where two `pointerleave`s in a row must both mean "play
+ * out" rather than the second one playing back in. Setting the rate absolutely makes an exit
+ * idempotent, which is what an author gets when a pointer skims the edge of an element.
+ *
+ * `animation-fill-mode: both` is already on the compiled declaration, so a run that reaches time
+ * 0 holds the from-state rather than snapping to the element's rest state — the exit lands
+ * exactly where the entrance began.
+ *
+ * Driving *plays*, so the ledger has to be told. It is the one place that can be: the scrubbed
+ * bail-out below is the guard that keeps a `timeline: pin` instance out of here, and a
+ * play-state write is exactly what a scrub must never get.
+ *
+ * @complexity O(a) time in the element's owned animations; O(1) space.
+ * @overallScore 100
+ */
+function driveCssAnimations(animations: Animation[], el: Element, ledger: StyleLedger, rate: number): void {
+  for (const animation of animations) {
+    animation.playbackRate = rate * timeScaleOf(el)
+    animation.play()
+  }
+  // The ledger's copy of the play state has to move with the playhead, and this call moves it.
+  // Without this write, `control().pause()` followed by an exit — a paused element that a
+  // pointer then leaves, which is `deactivate()`'s whole job — left the inline declaration
+  // saying `paused` while the animations were running. The next `pause()` then wrote `paused`
+  // over `paused`: no computed-value change, so nothing to re-apply, and the browser ignored it.
+  // The element could not be paused again for the rest of its life. `createCssControl.reverse()`
+  // has always written this for the same reason; it was only ever missing on the route the
+  // animator actually takes. Pre-dates the reversal work — an exit has played through here
+  // since paired activations shipped.
+  ledger.set('animation-play-state', 'running')
+}
+
+// Keep the lifecycle surface separate from how playback and completion advance.
+function cssInstanceHandle(
+  el: Element,
+  ledger: StyleLedger,
+  ownedNames: ReadonlySet<string>,
+  playback: { activate(): void; drive(rate: number): void; completion: ReturnType<typeof createCssCompletion> },
+): EffectInstance {
+  return {
+    // Attached unconditionally, including for a scrubbed instance. Whether control is *allowed*
+    // here is a policy question about the element's timeline, not a capability question about this
+    // instance — a scrubbed animation has a perfectly real playhead, it just belongs to the
+    // scroller. Keeping that decision in one place (`InstanceState.progressDriven`, read by
+    // `control.ts`) beats splitting it across both files and letting them drift.
+    control: createCssControl(() => ownedAnimationsOf(el, ownedNames), ledger),
+    activate: playback.activate,
+    play() {
+      playback.drive(1)
+    },
+    reverse() {
+      playback.drive(-1)
+    },
+    cancel() {
+      for (const animation of ownedAnimationsOf(el, ownedNames)) animation.cancel()
+      playback.completion.settle()
+    },
+    finish() {
+      for (const animation of ownedAnimationsOf(el, ownedNames)) animation.finish()
+      playback.completion.settle()
+    },
+    get finished() {
+      return playback.completion.finished
+    },
+    get cadenceFinished() {
+      return playback.completion.cadenceFinished
+    },
+    destroy() {
+      playback.completion.settle()
+    },
+  }
+}
+
+// Completion always follows the latest activation, including when an older WAAPI run settles.
+function createCssCompletion() {
+  let resolveRun: (() => void) | undefined
+  let finished = newRun()
+  let cadenceTracks: Animation[] = []
+
+  function newRun(): Promise<void> {
+    return new Promise((resolve) => {
+      resolveRun = resolve
+    })
+  }
+  function settle(): void {
+    resolveRun?.()
+  }
+
+  return {
+    rearm() {
+      finished = newRun()
+    },
+    settle,
+    watch(animations: Animation[]) {
+      cadenceTracks = animations
+      watchCompletion(animations, settle)
+    },
+    get finished() {
+      return finished
+    },
+    get cadenceFinished() {
+      const finite = cadenceTracks.filter((animation) => Number.isFinite(animation.effect?.getComputedTiming?.().endTime))
+      return finite.length === 0 ? null : new Promise<void>((resolve) => watchCompletion(finite, resolve))
+    },
+  }
+}
+
+function createRepeatDelayApplier(el: Element, repeatDelays?: ReadonlyMap<number, number>) {
   const gaps = repeatDelays && { tracks: repeatDelays, timed: new WeakSet<Animation>() }
-  function applyRepeatDelays(animations: Animation[]): void {
+  return (animations: Animation[]): void => {
     if (!gaps || animations.every((animation) => gaps.timed.has(animation))) return
     // The computed list keeps gated-off slots as `none`. Match each same-name occurrence in CSS
     // composite order so a gap cannot migrate to a sibling track even when they share keyframes.
@@ -215,121 +371,6 @@ export function createCssInstance(
       })
       gaps.timed.add(animation)
     }
-  }
-  if (gaps) applyRepeatDelays(ownedAnimationsOf(el, ownedNames))
-
-  /**
-   * Drive the owned animations in one direction from wherever they currently sit.
-   *
-   * This is what an exit half of a paired activation (`on="pointerenter/pointerleave"`) is built
-   * on, and it is deliberately *not* `Animation.reverse()`. `reverse()` flips whatever the current
-   * playback rate happens to be, so it means "turn around" — correct for the click-toggle in
-   * `activate()` below, and wrong here, where two `pointerleave`s in a row must both mean "play
-   * out" rather than the second one playing back in. Setting the rate absolutely makes an exit
-   * idempotent, which is what an author gets when a pointer skims the edge of an element.
-   *
-   * `animation-fill-mode: both` is already on the compiled declaration, so a run that reaches time
-   * 0 holds the from-state rather than snapping to the element's rest state — the exit lands
-   * exactly where the entrance began.
-   *
-   * Driving *plays*, so the ledger has to be told. It is the one place that can be: the scrubbed
-   * bail-out below is the guard that keeps a `timeline: pin` instance out of here, and a
-   * play-state write is exactly what a scrub must never get.
-   *
-   * @complexity O(a) time in the element's owned animations; O(1) space.
-   * @overallScore 100
-   */
-  function drive(rate: number): void {
-    // A scrubbed effect (`timeline: pin`) has no playhead to drive: its frame is a pure function
-    // of `--kui-progress` through the compiled negative `animation-delay`. Playing it in either
-    // direction would hand it to the document timeline on top of the seek — the same trap
-    // `activate()` guards against below. Re-arming `finished` for a run that will never happen
-    // would also strand `data-kui-state`, so bail before touching either.
-    if (scrubbed) return
-    const animations = ownedAnimationsOf(el, ownedNames)
-    finished = new Promise((resolve) => {
-      settle = resolve
-    })
-    for (const animation of animations) {
-      animation.playbackRate = rate * timeScaleOf(el)
-      animation.play()
-    }
-    // The ledger's copy of the play state has to move with the playhead, and this call moves it.
-    // Without this write, `control().pause()` followed by an exit — a paused element that a
-    // pointer then leaves, which is `deactivate()`'s whole job — left the inline declaration
-    // saying `paused` while the animations were running. The next `pause()` then wrote `paused`
-    // over `paused`: no computed-value change, so nothing to re-apply, and the browser ignored it.
-    // The element could not be paused again for the rest of its life. `createCssControl.reverse()`
-    // has always written this for the same reason; it was only ever missing on the route the
-    // animator actually takes. Pre-dates the reversal work — an exit has played through here
-    // since paired activations shipped.
-    ledger.set('animation-play-state', 'running')
-    watch(animations)
-  }
-
-  return {
-    // Attached unconditionally, including for a scrubbed instance. Whether control is *allowed*
-    // here is a policy question about the element's timeline, not a capability question about this
-    // instance — a scrubbed animation has a perfectly real playhead, it just belongs to the
-    // scroller. Keeping that decision in one place (`InstanceState.progressDriven`, read by
-    // `control.ts`) beats splitting it across both files and letting them drift.
-    control: createCssControl(() => ownedAnimationsOf(el, ownedNames), ledger),
-    activate() {
-      finished = new Promise((resolve) => {
-        settle = resolve
-      })
-      // A scrubbed effect (`timeline: pin`) has no notion of starting. Its frame is a pure
-      // function of `--kui-progress` via the compiled negative `animation-delay`, so writing
-      // `running` here would not "begin" it — it would hand it to the document timeline and let
-      // it play forward in wall-clock time on top of the seek. It is also already at its correct
-      // first frame the moment the declaration lands, so there is nothing to restart. Settle
-      // `finished` immediately: a scrub never completes in the time sense, and leaving the
-      // promise open would strand `data-kui-state` on "running" for the life of the page.
-      if (scrubbed) {
-        settle?.()
-        return
-      }
-      // A fresh instance's first activation always forces a restart, unconditionally — by the
-      // time this runs, `reset()`'s ledger.restore() has already cleared and reinstall has
-      // already rewritten `animation-name`, so the animation this instance is *replacing* may no
-      // longer be observable as "finished" (or at all) via `getAnimations()`. Re-deriving
-      // staleness from browser state here is unreliable; whether this is a fresh instance is
-      // already known structurally (`activatedBefore`), so drive the branch off that instead.
-      // Forcing the restart on a genuinely first-ever install (no prior animation at all) is
-      // harmless — `restartCssAnimation` just clears a not-yet-existing declaration and
-      // reapplies it once. The restart only re-triggers the animation itself — the compiled
-      // declaration still starts `animation-play-state: paused` (the gate), so this still needs
-      // its own explicit running write, same as the plain no-stale case below.
-      if (!activatedBefore && waitingName !== undefined) ledger.set('animation-name', waitingName)
-      const animations = startCssAnimations(el, ledger, ownedNames, !activatedBefore || typeof mode === 'string')
-      applyRepeatDelays(animations)
-      activatedBefore = true
-      watch(animations)
-    },
-    play() {
-      drive(1)
-    },
-    reverse() {
-      drive(-1)
-    },
-    cancel() {
-      for (const animation of ownedAnimationsOf(el, ownedNames)) animation.cancel()
-      settle?.()
-    },
-    finish() {
-      for (const animation of ownedAnimationsOf(el, ownedNames)) animation.finish()
-      settle?.()
-    },
-    get finished() {
-      return finished
-    },
-    get cadenceFinished() {
-      const finite = cadenceTracks.filter((animation) => Number.isFinite(animation.effect?.getComputedTiming?.().endTime))
-      return finite.length === 0 ? null : new Promise<void>((resolve) => watchCompletion(finite, resolve))
-    },
-    destroy() {
-      settle?.()
-    },
   }
 }
 
@@ -595,6 +636,30 @@ function nextFrame(win: Window, fn: () => void): { cancel: () => void } {
  */
 export function repeatedInstance(inner: EffectInstance, repeat: string, win: Window): EffectInstance {
   const total = isInfiniteRepeat(repeat) ? Infinity : Number(repeat)
+  const loop = createRepeatLoop(inner, total, win)
+  return {
+    activate: loop.activate,
+    cancel: () => { loop.stop(); inner.cancel() },
+    finish: () => { loop.stop(); inner.finish() },
+    destroy: () => { loop.stop(); inner.destroy() },
+    get finished() {
+      return loop.finished
+    },
+    get cadenceFinished() {
+      return inner.setupOnly || (total === Infinity && inner.finite === true) ? null : loop.finished
+    },
+    get continuous() {
+      return inner.continuous
+    },
+    get finite() {
+      return inner.finite
+    },
+    replaceOnActivate: inner.replaceOnActivate,
+  }
+}
+
+// Keep frame scheduling and its cancellation generation together, apart from the wrapper's getters.
+function createRepeatLoop(inner: EffectInstance, total: number, win: Window) {
   let generation = 0
   let stopped = true
   let pending: { cancel: () => void } | undefined
@@ -636,21 +701,9 @@ export function repeatedInstance(inner: EffectInstance, repeat: string, win: Win
       })
       run(0, generation)
     },
-    cancel: () => { stop(); inner.cancel() },
-    finish: () => { stop(); inner.finish() },
-    destroy: () => { stop(); inner.destroy() },
+    stop,
     get finished() {
       return finished
     },
-    get cadenceFinished() {
-      return inner.setupOnly || (total === Infinity && inner.finite === true) ? null : finished
-    },
-    get continuous() {
-      return inner.continuous
-    },
-    get finite() {
-      return inner.finite
-    },
-    replaceOnActivate: inner.replaceOnActivate,
   }
 }
