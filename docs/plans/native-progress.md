@@ -52,6 +52,8 @@ at its top and the owner amendments at its bottom win over the plan body.
 | B09 | UI-thread gesture release, swipe and long press with typed inputs and Gestures presets | (pending) | GitHub CI pending |
 | B10 | Keyed `Kui.Carousel`, slide and fade, accessible navigation, swipe and autoplay | (pending) | GitHub CI pending |
 | Review 1 | Review 1 fixes | (pending) | GitHub CI pending |
+| B25 | Keyed FLIP, measured cascade columns and Layout example | (pending) | GitHub CI pending |
+| B26 | Measured accordion, anchored expansion and tab-indicator Layout presets | (pending) | GitHub CI pending |
 | B31 | SVG stroke drawing, fills, charts, keyed logos and Svg example | (pending) | GitHub CI pending |
 | B38 | Press, hover and focus poses, SVG accents and Interaction example | (pending) | GitHub CI pending |
 | B39 | Measured touch geometry, group and proximity effects, clipped cursor overlays and Interaction grid | (pending) | GitHub CI pending |
@@ -95,6 +97,12 @@ at its top and the owner amendments at its bottom win over the plan body.
   press cancellation, platform shadow differences and animated SVG beam repaint.
 
 - B31: On iOS and Android, verify animated dash, stroke color and fill repaint, logo transform origins, chart baselines and SVG clipping.
+
+- B26: On iOS and Android, verify nested accordion content and font scaling, measured anchor
+  alignment across resizes, and focus when opening and closing the expansion overlay.
+
+- B25: On iOS and Android, verify Fabric measurement order, interruption continuity, keyed
+  mount/unmount and stagger timing after responsive grid changes.
 
 - Review 1: On iOS and Android, scroll with a Reanimated handler and confirm the app's scroll
   and drag callbacks fire alongside visibility updates. Scroll a horizontal list below the fold

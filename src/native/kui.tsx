@@ -8,7 +8,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler'
 import GestureHandlerRootViewContext from 'react-native-gesture-handler/src/GestureHandlerRootViewContext'
 import { normalizeFx } from '../shared/fx.js'
 import type { Fx } from '../shared/fx.js'
-import { KuiDelayContext, markHost, useCascade } from './cascade.js'
+import { KuiDelayContext, markHost } from './cascade.js'
 import { Carousel } from './carousel/Carousel.js'
 import type { CarouselProps } from './carousel/Carousel.js'
 import { cadencePeriod, useCadence } from './cadence.js'
@@ -23,10 +23,12 @@ import type { Reporter } from './diagnostics.js'
 import { HostGestures } from './gesture/index.js'
 import { panRange, REST_PAN } from './gesture/pan.js'
 import type { PanState } from './gesture/pan.js'
-import type { KuiInputs } from './gesture/release.js'
 import { touchContent, touchOverlay, useTouch, useTouchPaint } from './interaction/touch.js'
 import { interactionContent, pointerEvents, useInputActivation, useInteractionEdges } from './interaction/index.js'
 import { svgContent } from './svg/index.js'
+import type { KuiInputs as GestureInputs } from './gesture/release.js'
+import { useLayoutCascade } from './layout/index.js'
+import type { LayoutInputs } from './layout/size.js'
 import { usePathTravel } from './path/travel.js'
 import { usePlayhead, usePlayheadBinding } from './playhead/index.js'
 import type { HostKind, KuiParts } from './renderers.js'
@@ -44,6 +46,8 @@ const AnimatedPressable = Animated.createAnimatedComponent(Pressable)
 
 type ViewRef = ComponentRef<typeof View>
 type TextRef = ComponentRef<typeof Text>
+
+export type KuiInputs = GestureInputs & LayoutInputs
 
 /** The declaration and runtime props shared by the native hosts. */
 export interface KuiDeclarationProps {
@@ -281,8 +285,9 @@ function host<Ref, Props extends KuiDeclarationProps>(
     const toggle = pressableToggle(kind, bound)
     const { spec, mask, mixed } = useInputActivation(declaration, bound, toggle)
     const mountedPresent = useRef(present).current // absent at mount: nothing plays until it enters
-    const { delay, children } = useCascade(declaration, (rest as { children?: ReactNode }).children)
-    const playhead = useHostPlayhead(motion, declaration, bound, { autoplay: mountedPresent && mountPlayback(spec), delay })
+    const cascade = useLayoutCascade(declaration, (rest as { children?: ReactNode }).children, { parts, inputs })
+    const immediate = mountPlayback(spec)
+    const playhead = useHostPlayhead(motion, declaration, bound, { autoplay: mountedPresent && immediate, delay: cascade.delay })
     const director = useDirector(declaration, spec, playhead, toggle)
     const gone = usePresence(present, onExited, playhead, director)
     const active = present && !gone
@@ -297,6 +302,7 @@ function host<Ref, Props extends KuiDeclarationProps>(
     })
     useCadence({ active, period, onscreen, finite, playhead, director })
     const style = useHostStyle(bound, layout.style, playhead, { paths: travel.paths, pan, interaction, touch: useTouchPaint(touch, input) })
+    const { children } = cascade.render(bound, playhead, motion !== undefined, immediate)
     const svg = svgContent(children, bound, parts, playhead)
     const props = { ...rest, ...layout.props, ...(gestureHost && pointerEvents(rest as ViewProps, edge, touch.listener)),
       ...interactionContent(touchContent(svg.children, touch).children, bound, { playhead, mask, input }), style } as Omit<Props, keyof KuiDeclarationProps>

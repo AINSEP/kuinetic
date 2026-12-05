@@ -10,6 +10,9 @@ import type { CompiledStep, RendererName, StyleTrack } from './compile/types.js'
 import { DRAGGABLE_DESCRIPTOR, PRESSABLE_DESCRIPTOR, SWIPEABLE_DESCRIPTOR } from '../shared/gesture/descriptors.js'
 import type { Axis } from '../shared/gesture/math.js'
 import type { Timeline } from '../shared/types.js'
+import { FLIP_CONTAINER_DESCRIPTOR, flipVariantPlan } from '../shared/layout/flip.js'
+import { FLIP_INDICATOR_DESCRIPTOR } from '../shared/layout/indicator.js'
+import { AUTO_HEIGHT_DESCRIPTOR, sizeAxisFor } from '../shared/layout/size.js'
 import { MOTION_PATH_DESCRIPTOR } from '../shared/path/motion-path.js'
 import { preparePan } from './gesture/pan.js'
 import { prepareTouch, touchPreset } from './interaction/touch.js'
@@ -32,6 +35,7 @@ export interface Attachment {
 interface Requirements {
   hosts: readonly HostKind[]
   parts: readonly string[]
+  timeOnly?: true
 }
 
 const RENDERERS: Readonly<Record<RendererName, Requirements>> = {
@@ -43,6 +47,10 @@ const RENDERERS: Readonly<Record<RendererName, Requirements>> = {
   touch: { hosts: ['view', 'pressable'], parts: [] },
   interaction: { hosts: ['view', 'pressable'], parts: [] },
   svg: { hosts: ['view', 'pressable'], parts: [] },
+  flip: { hosts: ['view'], parts: [], timeOnly: true },
+  accordion: { hosts: ['view'], parts: ['content'], timeOnly: true },
+  expand: { hosts: ['view'], parts: ['anchor', 'destination'], timeOnly: true },
+  indicator: { hosts: ['view'], parts: ['indicator'], timeOnly: true },
 }
 
 const EMPTY_STYLE: StyleTrack = { channels: [] }
@@ -93,6 +101,39 @@ function prepareGestureRenderer(effect: ResolvedEffect) {
   }
 }
 
+function prepareFlipRenderer(effect: ResolvedEffect) {
+  const { attribute, nested, leave } = effect.params
+  const variant = flipVariantPlan(nested === 'true', leave === 'fade')
+  if (attribute) return refuse([`"${effect.spec.name}": parameter "attribute" watches the DOM; update keyed children on native`])
+  if (nested === 'true') return refuse([`"${effect.spec.name}": ${variant.warning ?? 'native FLIP measures direct children'}`])
+  return { renderer: 'flip' as const, style: EMPTY_STYLE,
+    channels: [...effect.primitive.channels, ...(variant.channels ?? [])], problems: [] }
+}
+
+function prepareExpansion(effect: ResolvedEffect) {
+  const { attribute, nested, leave } = effect.params
+  if (attribute || nested === 'true' || leave === 'fade') {
+    return refuse(['"expand-to-modal": native expansion uses controlled open and sibling anchor and destination parts'])
+  }
+  return { renderer: 'expand' as const, style: EMPTY_STYLE, channels: [...effect.primitive.channels], problems: [] }
+}
+
+function prepareLayoutRenderer(effect: ResolvedEffect) {
+  const { spec, primitive, params } = effect
+  const layout = (renderer: RendererName, channels = [...primitive.channels]) =>
+    ({ renderer, style: EMPTY_STYLE, channels, problems: [] })
+  switch (primitive.id) {
+    case FLIP_CONTAINER_DESCRIPTOR.id:
+      return spec.name === 'expand-to-modal' ? prepareExpansion(effect) : prepareFlipRenderer(effect)
+    case AUTO_HEIGHT_DESCRIPTOR.id:
+      if (spec.params.attribute) return refuse([`"${spec.name}": use inputs.open instead of attribute:`])
+      return layout('accordion', [...primitive.channels, sizeAxisFor(params.axis === 'width')])
+    case FLIP_INDICATOR_DESCRIPTOR.id:
+      if (params.follow || spec.params.attribute) return refuse([`"${spec.name}": use inputs.activeKey instead of follow: or attribute:`])
+      return layout('indicator')
+  }
+}
+
 function prepareStyleRenderer(effect: ResolvedEffect) {
   if (!effect.keyframed && effect.primitive.id !== 'rotate-static') {
     return refuse([`"${effect.spec.name}": unsupported on native (no renderer)`])
@@ -120,6 +161,8 @@ export function prepareRenderer(effect: ResolvedEffect) {
     return { renderer: 'carousel' as const, style: { channels: [], carousel },
       channels: [...effect.primitive.channels], problems: warnings }
   }
+  const layout = prepareLayoutRenderer(effect)
+  if (layout) return layout
   const gesture = prepareGestureRenderer(effect)
   if (gesture) return gesture
   if (svgPresets.has(effect.spec.name)) {
@@ -145,6 +188,7 @@ export function bindRenderer(step: CompiledStep, host: Attachment, timeline: Tim
   const specialized = SPECIALIZED[step.renderer]
   if (specialized) return specialized(step, host, timeline, diagnostics)
   const problems: string[] = []
+  if (RENDERERS[step.renderer].timeOnly && timeline !== 'time') problems.push(`timeline:${timeline} has no native driver`)
   const style = bindStyle(step.style, host, timeline, problems)
   if (problems.length === 0) return { ...step, style, target: { kind: 'host' } }
   diagnostics.push(...problems.map((message) => `"${step.effect}": ${message}`))
