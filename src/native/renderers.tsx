@@ -11,7 +11,7 @@ import { DRAGGABLE_DESCRIPTOR, PRESSABLE_DESCRIPTOR, SWIPEABLE_DESCRIPTOR } from
 import type { Axis } from '../shared/gesture/math.js'
 import type { Timeline } from '../shared/types.js'
 import { MOTION_PATH_DESCRIPTOR } from '../shared/path/motion-path.js'
-import { formParts, prepareField } from './forms/index.js'
+import { formParts, isSubmit, prepareField } from './forms/index.js'
 import { preparePan } from './gesture/pan.js'
 import { prepareTravel } from './path/travel.js'
 
@@ -108,11 +108,8 @@ export function prepareRenderer(effect: ResolvedEffect) {
   const browserOnly = browserOnlyValues(effect)
   if (browserOnly.length > 0) return refuse(browserOnly)
   if (effect.primitive.id === MOTION_PATH_DESCRIPTOR.id) return preparePathRenderer(effect)
-  if (['carousel', 'carousel-slide', 'carousel-fade'].includes(effect.spec.name)) {
-    const { carousel, warnings } = prepareCarousel(effect.params)
-    if (!carousel) return refuse(warnings)
-    return { renderer: 'carousel' as const, style: { channels: [], carousel },
-      channels: [...effect.primitive.channels], problems: warnings }
+  if (['carousel-slide', 'carousel-fade'].includes(effect.spec.name)) {
+    return prepareDeck(effect.params, [...effect.primitive.channels])
   }
   const gesture = prepareGestureRenderer(effect)
   if (gesture) return gesture
@@ -120,12 +117,28 @@ export function prepareRenderer(effect: ResolvedEffect) {
   return prepareField(effect) ?? prepareStyleRenderer(effect)
 }
 
+function prepareDeck(params: Record<string, string>, channels: string[]) {
+  const { carousel, warnings } = prepareCarousel(params)
+  if (!carousel) return refuse(warnings)
+  return { renderer: 'carousel' as const, style: { channels: [], carousel }, channels, problems: warnings }
+}
+
+function bindDeckAlias(step: CompiledStep, kind: HostKind, diagnostics: string[]): CompiledStep {
+  if (step.renderer !== 'form' || step.effect !== 'carousel' || kind !== 'carousel') return step
+  const deck = prepareDeck(step.params, step.channels)
+  diagnostics.push(...deck.problems)
+  if (deck.renderer === null) return withoutRenderer(step, 'unsupported')
+  return { ...step, renderer: deck.renderer, style: deck.style, channels: deck.channels }
+}
+
 /** Bind the renderer to the host before it can claim channels. */
-export function bindRenderer(step: CompiledStep, host: Attachment, timeline: Timeline, diagnostics: string[]): CompiledStep {
+export function bindRenderer(prepared: CompiledStep, host: Attachment, timeline: Timeline, diagnostics: string[]): CompiledStep {
+  const step = bindDeckAlias(prepared, host.kind, diagnostics)
   diagnostics.push(...step.bindingProblems)
   if (step.renderer === null) return step
   const inputOnly = step.renderer === 'swipe' || step.renderer === 'hold'
-  const problem = attachmentProblem(requirementsOf(step.renderer, step.effect), inputOnly ? { ...host, styleFunction: false } : host)
+  const requirements = isSubmit(step) ? { hosts: ['pressable'] as const, parts: [] } : requirementsOf(step.renderer, step.effect)
+  const problem = attachmentProblem(requirements, inputOnly ? { ...host, styleFunction: false } : host)
   const problems = problem ? [problem] : []
   const style = problem ? step.style : bindStyle(step, host, timeline, problems)
   if (problems.length === 0) return { ...step, style, target: { kind: 'host' } }

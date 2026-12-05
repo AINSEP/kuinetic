@@ -414,13 +414,14 @@ it('swipes in inline direction and mirrors both the physical offset and navigati
   expect(carousel.active()).toEqual(['b'])
 })
 
-it('reserves the carousel alias for step-progress on plain hosts and diagnoses unavailable deck renderers', () => {
+it('keeps the carousel alias identity and diagnoses unavailable deck renderers on the deck host', () => {
   const ordinary = compileDeclaration(normalizeFx('carousel steps:4'))
-  expect(ordinary.steps[0]).toMatchObject({ primitive: 'step-progress', params: { steps: '4' } })
-  mount(<Kui fx="carousel steps:4" />)
-  expect(warn).toHaveBeenCalledWith('"carousel": no renderer for the "view" host')
-  const carousel = mount(deck({ fx: 'carousel-fade transition:warp' }))
-  expect(warn).toHaveBeenCalledWith('carousel: only slide and fade transitions are supported here')
-  carousel.press('Next')
-  expect(carousel.active()).toEqual(['b'])
+  expect(ordinary.steps[0]).toMatchObject({ primitive: 'step-progress', renderer: 'form', params: { steps: '4' } })
+  for (const fx of ['carousel-fade transition:warp', 'carousel transition:warp']) {
+    warn.mockClear()
+    const carousel = mount(deck({ fx }))
+    expect(warn).toHaveBeenCalledWith('carousel: only slide and fade transitions are supported here')
+    carousel.press('Next')
+    expect(carousel.active()).toEqual(['b'])
+  }
 })

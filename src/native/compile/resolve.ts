@@ -10,7 +10,7 @@ import { cascadeTime, timeMs } from '../../shared/timing/sequence.js'
 import { readTween } from '../../shared/tween/model.js'
 import type { TweenDirection, TweenRead } from '../../shared/tween/model.js'
 import type { EffectSpec, ParameterSchema, Timeline } from '../../shared/types.js'
-import { fieldTiming } from '../forms/index.js'
+import { fieldTiming } from '../forms/fields.js'
 
 /** One spec, resolved against the shared catalogs and ready to sequence. */
 export interface ResolvedEffect {

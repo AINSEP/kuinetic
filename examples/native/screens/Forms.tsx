@@ -74,12 +74,65 @@ function Volume() {
   )
 }
 
+function Password() {
+  const [value, setValue] = useState('')
+  return (
+    <Kui fx="strength-meter 200ms" inputs={{ form: { value } }} style={styles.group}>
+      <TextInput accessibilityLabel="Password" placeholder="Password" secureTextEntry
+        style={styles.input} value={value} onChangeText={setValue} />
+    </Kui>
+  )
+}
+
+function Submission({ reject = false }: Readonly<{ reject?: boolean }>) {
+  const label = reject ? 'Try a failed submission' : 'Try a successful submission'
+  const [error, setError] = useState('')
+  const onSubmit = async () => {
+    setError('')
+    await new Promise<void>((resolve) => setTimeout(resolve, 850))
+    if (reject) {
+      const message = 'The request failed. You can retry.'
+      setError(message)
+      throw new Error(message)
+    }
+  }
+  return (
+    <View style={styles.group}>
+      <Kui.Pressable fx="submit-to-spinner-to-check hold:1500ms" inputs={{ form: { onSubmit } }}
+        accessibilityRole="button" accessibilityLabel={label} style={styles.row}>
+        <Text>{label}</Text>
+      </Kui.Pressable>
+      {error.length > 0 && <Text accessibilityLiveRegion="polite">{error}</Text>}
+    </View>
+  )
+}
+
+const ORDER_STEPS = ['Details', 'Delivery', 'Review']
+
+function OrderProgress() {
+  const [keys, setKeys] = useState(ORDER_STEPS)
+  const [activeKey, setActiveKey] = useState(ORDER_STEPS[0]!)
+  return (
+    <View style={styles.group}>
+      <Kui fx="step-progress 200ms" style={styles.group}
+        inputs={{ form: { steps: { keys, activeKey, onActiveKeyChange: setActiveKey } } }}>
+        <Text>Order step · {activeKey}</Text>
+      </Kui>
+      <Button title="Reverse step order" onPress={() => setKeys((order) => [...order].reverse())} />
+    </View>
+  )
+}
+
 export default function Forms() {
   return (
     <ScrollView contentContainerStyle={styles.screen} keyboardShouldPersistTaps="handled">
       <EmailField />
       <Choices />
       <Volume />
+      <Password />
+      <Submission />
+      <Submission reject />
+      <OrderProgress />
     </ScrollView>
   )
 }

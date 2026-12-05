@@ -1,7 +1,7 @@
 import { forwardRef, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import type { ComponentProps, ComponentRef, ForwardedRef, ForwardRefExoticComponent, ReactElement, ReactNode, RefAttributes, RefObject } from 'react'
 import { Pressable, unstable_TextAncestorContext, View } from 'react-native'
-import type { FlatList, ScrollView, Text, ViewProps } from 'react-native'
+import type { FlatList, PressableProps, ScrollView, Text, ViewProps } from 'react-native'
 import Animated, { useSharedValue } from 'react-native-reanimated'
 import { GestureHandlerRootView } from 'react-native-gesture-handler'
 // RNGH uses this context for both its standalone root and the root mounted by Kui.Provider.
@@ -20,7 +20,7 @@ import type { KuiDeclaration } from './context.js'
 import { useDevice } from './device.js'
 import { consoleReporter, diagnose } from './diagnostics.js'
 import type { Reporter } from './diagnostics.js'
-import { formChildren, formRuntime } from './forms/index.js'
+import { formChildren, useFormRuntime } from './forms/index.js'
 import { HostGestures } from './gesture/index.js'
 import { panRange, REST_PAN } from './gesture/pan.js'
 import type { PanState } from './gesture/pan.js'
@@ -287,9 +287,9 @@ function host<Ref, Props extends KuiDeclarationProps>(
       active, spec: observedActivation(spec), threshold, edge: director.edge, playhead, onVisibility,
     })
     useCadence({ active, period, onscreen, finite, playhead, director })
-    const form = formRuntime(bound, playhead, { inputs, parts, motion, autoplay })
+    const form = useFormRuntime(bound, playhead, { inputs, parts, motion, autoplay, active, press: rest as PressableProps })
     const style = useHostStyle(bound, layout.style, playhead, { paths: travel.paths, pan, invalid: form.invalid })
-    const props = { ...rest, ...layout.props, ...formChildren(children, form.fields, gestureHost), style } as Omit<Props, keyof KuiDeclarationProps>
+    const props = { ...rest, ...layout.props, ...form.pressProps, ...formChildren(children, form.fields, gestureHost), style } as Omit<Props, keyof KuiDeclarationProps>
     const node = render(props, layout.ref, director.edge, { inputs, active })
     const content = useHostContent(gestureHost, node, layout, {
       ...gestures, active: active && !disabled, inputs, testID: (rest as ViewProps).testID,

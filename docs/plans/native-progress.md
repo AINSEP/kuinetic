@@ -53,6 +53,7 @@ at its top and the owner amendments at its bottom win over the plan body.
 | B10 | Keyed `Kui.Carousel`, slide and fade, accessible navigation, swipe and autoplay | (pending) | GitHub CI pending |
 | Review 1 | Review 1 fixes | (pending) | GitHub CI pending |
 | B27 | Controlled form field visuals and Forms example | (pending) | GitHub CI pending |
+| B28 | Form strength, keyed step progress, submit feedback and Forms presets | (pending) | GitHub CI pending |
 
 ## Next
 
@@ -83,6 +84,9 @@ at its top and the owner amendments at its bottom win over the plan body.
   4.8.0, which needs Worklets 0.14 (ERESOLVE). Confirm the RNGH pin against a real build.
 
 ## Device verification pending
+
+- B28: On iOS and Android, verify busy-state announcements with VoiceOver and TalkBack
+  and focus retention after successful and rejected asynchronous submissions.
 
 - B27: On iOS and Android, verify keyboard focus and blur with an empty and a filled TextInput,
   switch semantics, and single checked-state announcements and range adjustment with TalkBack and VoiceOver.
