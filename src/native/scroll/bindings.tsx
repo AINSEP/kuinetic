@@ -28,11 +28,12 @@ interface ScrollSource {
   axis: 'x' | 'y'
   rtl: boolean
   physicalX: boolean
+  autoInset: boolean
   pinViewport?: ViewportSize
 }
 export const ScrollSourceContext = createContext<ScrollSource | null>(null)
 
-type SourceProps = Pick<ScrollProps, 'horizontal' | 'contentOffset' | 'contentInset' | 'onScroll'>
+type SourceProps = Pick<ScrollProps, 'horizontal' | 'contentOffset' | 'contentInset' | 'contentInsetAdjustmentBehavior' | 'onScroll'>
 
 function initialMetrics({ contentInset, contentOffset }: SourceProps, rtl: boolean): ScrollMetrics {
   const { left = 0, right = 0, top = 0, bottom = 0 } = contentInset ?? {}
@@ -87,8 +88,10 @@ export function useScrollSource(props: SourceProps, invalidate?: () => void, pin
   const rtl = I18nManager.getConstants().isRTL
   const physicalX = rtl && Platform.OS === 'android'
   const axis = props.horizontal ? 'x' : 'y'
+  const adjustment = props.contentInsetAdjustmentBehavior
+  const autoInset = Platform.OS === 'ios' && adjustment !== undefined && adjustment !== 'never'
   const metrics = useSharedValue(initialMetrics(props, rtl))
-  const source = useMemo<ScrollSource>(() => ({ metrics, ref, axis, rtl, physicalX, parent, pinViewport }), [metrics, ref, axis, rtl, physicalX, parent, pinViewport])
+  const source = useMemo<ScrollSource>(() => ({ metrics, ref, axis, rtl, physicalX, parent, autoInset, pinViewport }), [metrics, ref, axis, rtl, physicalX, parent, autoInset, pinViewport])
   const events = useScrollEvents(source, props.onScroll, invalidate, observe)
   const layout: NonNullable<ScrollProps['onLayout']> = ({ nativeEvent: { layout: { width, height } } }) => {
     metrics.modify((last) => {
@@ -174,7 +177,7 @@ function bindingAxes({ timeline, track, source }: ReturnType<typeof bindingFor>)
   return { axis, needsBounds, reverseOffset: source?.physicalX === true && axis === 'x' }
 }
 
-function useScrollProgress(binding: ReturnType<typeof bindingFor>, pin: PinTrack | undefined) {
+function useScrollProgress(binding: ReturnType<typeof bindingFor>, pin: PinTrack | undefined, nearest: ScrollSource | null) {
   const { timeline, track, source } = binding
   const { axis, needsBounds, reverseOffset } = bindingAxes(binding)
   const subject = useAnimatedRef<View>()
@@ -188,10 +191,11 @@ function useScrollProgress(binding: ReturnType<typeof bindingFor>, pin: PinTrack
     })
   }, [revision, pin])
   const { metrics, ref, rtl } = source ?? {}
-  const measured = needsBounds || pin !== undefined
+  const pinMetrics = pin ? nearest?.metrics : undefined
+  const pinRef = pin ? nearest?.ref : undefined
   const bounds = useDerivedValue(() => {
     // Both a scroll event and a layout revision can move the flow anchor.
-    if (!metrics || !measured || revision.value === 0 || metrics.value[axis].viewport <= 0) return undefined
+    if (!metrics || !needsBounds || revision.value === 0 || metrics.value[axis].viewport <= 0) return undefined
     return readBounds(subject, ref!, axis, rtl!)
   })
   const progress = useDerivedValue(() => {
@@ -201,7 +205,11 @@ function useScrollProgress(binding: ReturnType<typeof bindingFor>, pin: PinTrack
     if (timeline) return timelineProgress(timeline, frame[axis], reverseOffset, view)
     return track ? sectionProgress(track, frame, { axis, reverseOffset, bounds: view }) : 0
   })
-  return { progress, bounds, height, target: measured ? { subject, layout } : undefined }
+  const pinBounds = useDerivedValue(() => {
+    if (!pinMetrics || revision.value === 0 || pinMetrics.value.y.viewport <= 0) return undefined
+    return readBounds(subject, pinRef!, 'y', false)
+  })
+  return { progress, pinBounds, height, target: needsBounds || pin ? { subject, layout } : undefined }
 }
 
 function pinBinding(options: PinTrack | undefined, nearest: ScrollSource | null, reducedMotion: boolean, scrub?: ScrubTrack) {
@@ -218,7 +226,7 @@ function pinBinding(options: PinTrack | undefined, nearest: ScrollSource | null,
 
 function usePinMotion(
   { pin, range, viewport }: ReturnType<typeof pinBinding>, nearest: ScrollSource | null,
-  { bounds, height }: ReturnType<typeof useScrollProgress>,
+  { pinBounds, height }: ReturnType<typeof useScrollProgress>,
 ) {
   const { distance, top } = range ? pinLengths(range, height, viewport!) : { distance: 0, top: 0 }
   const metrics = nearest?.metrics
@@ -226,12 +234,20 @@ function usePinMotion(
   const held = pin !== undefined
   const frame = useDerivedValue(() => {
     if (distance <= 0) return REST_PIN
-    const view = bounds.value
+    const view = pinBounds.value
     const y = metrics!.value.y
     if (held) return pinFrame(y, view, { distance, top, spacer })
     return view ? { ...REST_PIN, progress: progressFrom(view.leading - y.start, distance) } : REST_PIN
   })
   return { frame, pin: pin && { frame, space: spacer ? distance : 0, travel: pin.travel, rtl: nearest!.rtl } }
+}
+
+function scrollWarnings(binding: ReturnType<typeof bindingFor>, geometry: ReturnType<typeof pinBinding>, nearest: ScrollSource | null) {
+  const warnings = geometry.warning ?? binding.warning
+  const adjustedTimeline = Boolean(binding.timeline ?? binding.track) && binding.source?.autoInset
+  const adjustedPin = geometry.range && nearest?.autoInset
+  if (!adjustedTimeline && !adjustedPin) return warnings
+  return [...(warnings ?? []), 'iOS scroll effects cannot read automatic safe-area insets. Use contentInsetAdjustmentBehavior="never" and explicit contentInset.']
 }
 
 export function useScrollBinding(compiled: CompiledDeclaration | undefined, onProgress: ((value: ScrollProgress) => void) | undefined) {
@@ -242,7 +258,7 @@ export function useScrollBinding(compiled: CompiledDeclaration | undefined, onPr
   const scrub = compiled?.steps.find((step) => step.style.scrub)?.style.scrub
   const pinOptions = compiled?.steps.find((step) => step.style.pin)?.style.pin
   const geometry = pinBinding(pinOptions, nearest, reducedMotion, scrub)
-  const scroll = useScrollProgress(binding, geometry.range)
+  const scroll = useScrollProgress(binding, geometry.range, nearest)
   const { progress, target } = scroll
   const { pin, frame } = usePinMotion(geometry, nearest, scroll)
   const plan = useMemo(() => timeline && buildPlan(compiled, () => {}), [timeline, compiled])
@@ -252,7 +268,7 @@ export function useScrollBinding(compiled: CompiledDeclaration | undefined, onPr
   return {
     target, progress, samples: timeline ? samples : undefined, reducedMotion, managed: geometry.viewport !== undefined,
     pin, scrub: scrub && { track: scrub, frame, enabled: Boolean(geometry.range) },
-    warning: geometry.warning ?? binding.warning,
+    warning: scrollWarnings(binding, geometry, nearest),
   }
 }
 

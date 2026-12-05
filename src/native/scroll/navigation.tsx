@@ -17,8 +17,8 @@ export interface NavigationTrack {
 }
 
 export interface ScrollNavigationInputs {
-  /** A new request object jumps once when its section is measured. */
-  scrollToSection?: Readonly<{ key: string }>
+  /** A new request jumps once. Mark mirrored onActiveSectionChange values as echoes. */
+  scrollToSection?: Readonly<{ key: string; echo?: true }>
   /** Reports the current section key, or null before the first section is reached. */
   onActiveSectionChange?: (key: string | null) => void
 }
@@ -120,13 +120,13 @@ function useActiveSection(sections: Section[], onActive: ScrollNavigationInputs[
     onActive(key)
   }
   useEffect(() => { report() }, [report])
-  return { active, observe: onActive && ((event: NativeScrollEvent) => {
+  return { observe: onActive && ((event: NativeScrollEvent) => {
     offset.current = event.contentOffset
     report()
   }) }
 }
 
-function useSectionJump(node: RefObject<ScrollRef | null>, active: RefObject<string | null | undefined>, sections: Section[], {
+function useSectionJump(node: RefObject<ScrollRef | null>, sections: Section[], {
   request, axis, animated, physical, extent,
 }: { request: ScrollNavigationInputs['scrollToSection']; axis: Axis; animated: boolean; physical: boolean; extent: number }) {
   const target = sections.find(({ key }) => key === request?.key)?.target
@@ -136,8 +136,8 @@ function useSectionJump(node: RefObject<ScrollRef | null>, active: RefObject<str
     if (!request || destination === undefined || handled.current === request || !node.current) return
     handled.current = request
     // Mirroring a spy result into the request should leave the scroller where it is.
-    if (request.key !== active.current) node.current.scrollTo({ [axis]: destination, animated })
-  }, [active, animated, axis, destination, node, request])
+    if (!request.echo) node.current.scrollTo({ [axis]: destination, animated })
+  }, [animated, axis, destination, node, request])
 }
 
 function navigationGeometry(horizontal: boolean, viewport: Size, content: Size) {
@@ -146,8 +146,11 @@ function navigationGeometry(horizontal: boolean, viewport: Size, content: Size) 
   return { axis: 'x' as const, client: viewport.width, scrollSize: content.width, rtl, physical: rtl && Platform.OS === 'android' }
 }
 
-function snapOffsets(sections: Section[], align: SnapAlign | undefined) {
-  if (align && sections.length > 0) return [...new Set(sections.map(({ target }) => target))].sort((a, b) => a - b)
+function snapOffsets(sections: Section[], align: SnapAlign | undefined, rtl: boolean, extent: number) {
+  if (!align || sections.length === 0) return undefined
+  // UIKit snaps before Fabric converts events and commands to logical coordinates.
+  const physical = rtl && Platform.OS === 'ios'
+  return [...new Set(sections.map(({ target }) => physical ? extent - target : target))].sort((a, b) => a - b)
 }
 
 interface NavigationProps {
@@ -178,9 +181,9 @@ export function useScrollNavigation(node: RefObject<ScrollRef | null>, compiled:
   const line = spy === undefined ? undefined : offsetTopPixels(spy, viewport.width, viewport.height)
   const { onActiveSectionChange, scrollToSection } = inputs ?? {}
   const reports = [line, align].some((value) => value !== undefined)
-  const { active, observe } = useActiveSection(sections, reports ? onActiveSectionChange : undefined, {
+  const { observe } = useActiveSection(sections, reports ? onActiveSectionChange : undefined, {
     initial: contentOffset, axis, physical, extent, line,
   })
-  useSectionJump(node, active, sections, { request: scrollTo && scrollToSection, axis, physical, extent, animated: scrollTo === 'smooth' && !reduced })
-  return { snapToOffsets: snapOffsets(sections, align), viewport, layout, contentSize, observe, sections: keyed.children }
+  useSectionJump(node, sections, { request: scrollTo && scrollToSection, axis, physical, extent, animated: scrollTo === 'smooth' && !reduced })
+  return { snapToOffsets: snapOffsets(sections, align, geometry.rtl, extent), viewport, layout, contentSize, observe, sections: keyed.children }
 }

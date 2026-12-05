@@ -26,7 +26,8 @@ export function bindPlayer(player: KuiPlayer, duration: number) {
     }
   }
   return {
-    update(progress: number) {
+    update(progress: number, nextDuration = duration) {
+      duration = nextDuration
       requested = mediaTimeAt(duration, progress)
       void drain()
     },
