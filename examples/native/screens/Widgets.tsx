@@ -1,6 +1,7 @@
 import { StyleSheet, Text, View } from 'react-native'
 import { Circle, Rect, Svg } from 'react-native-svg'
 import { Kui } from 'kuinetic/native'
+import type { ShowcaseInputs } from 'kuinetic/native'
 
 export const title = 'Widgets'
 
@@ -21,6 +22,15 @@ const parts = {
 }
 const media = ['morning', 'noon', 'night']
 
+// Tiny synthetic skies encoded inline, so the example needs neither network images nor assets.
+const gallery: NonNullable<ShowcaseInputs['lightbox']> = {
+  images: [
+    { key: 'morning', label: 'Morning', source: { width: 28, height: 16, uri: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABwAAAAQCAIAAACKrYi4AAAAOUlEQVR4nGMwyJhOdcRAieb/77ohiGqGwk3ENJdMQ9FMRDN32BtKkzBFMxdNnCJDcaFRQ0cNpTICAKqVQewTwgvuAAAAAElFTkSuQmCC' } },
+    { key: 'missing', label: 'Missing source' },
+    { key: 'night', label: 'Night', source: { width: 28, height: 16, uri: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABwAAAAQCAIAAACKrYi4AAAAOUlEQVR4nGOQUXajOmKgRPOqw88hiGqGwk3ENJdMQ9FMRDN32BtKkzBFMxdNnCJDcaFRQ0cNpTICAMyHK7szeqq9AAAAAElFTkSuQmCC' } },
+  ],
+}
+
 export default function Widgets() {
   return <Kui.ScrollView contentContainerStyle={styles.content}>
     <Text style={styles.label}>Framed artwork</Text>
@@ -32,6 +42,11 @@ export default function Widgets() {
     <Kui fx="device-frame kind:browser, hotspots" parts={parts}
       inputs={{ showcase: { hotspots: { sun: { x: 96, y: 8, label: 'Sun' }, hill: { x: 8, y: 82, label: 'Hill' } } } }}
       style={styles.stage}>{parts.noon}</Kui>
+    <Text style={styles.label}>Image gallery and opening flight</Text>
+    <Text>Open Night to start at 2 / 2. Next is disabled at the end. Pinch to zoom or use the buttons to browse.</Text>
+    <Kui fx="lightbox flight:true loop:false" inputs={{ showcase: { lightbox: gallery } }} />
+    <Text style={styles.label}>Opening pose and looping gallery</Text>
+    <Kui fx="lightbox-open 350ms scale:0.9" inputs={{ showcase: { lightbox: gallery } }} />
     <View style={styles.space} />
   </Kui.ScrollView>
 }

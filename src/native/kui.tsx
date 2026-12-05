@@ -531,7 +531,7 @@ function host<Ref, Props extends KuiDeclarationProps>(name: string, kind: HostKi
     })
     const form = useFormRuntime(bound, playhead, { inputs, parts, motion, autoplay: immediate, active, press: rest as PressableProps })
     const style = useHostStyle(bound, layout.style, { ...playhead, samples: paint.samples }, { paths: travel.paths, pan, invalid: form.invalid, pin: paint.pin, navigation, interaction, touch: useTouchPaint(touch, input) })
-    const widgets = showcaseContent(effects, bound, { parts, playhead, active, testID: (rest as ViewProps).testID })
+    const widgets = showcaseContent(effects, bound, { parts, playhead, active, gallery: inputs?.showcase?.lightbox, testID: (rest as ViewProps).testID })
     const { children: fields } = formChildren(touchContent(widgets.children, touch).children, form.fields, gestureHost)
     const layers = revealLayers(bound, { parts, playhead, anchor: reveal.anchor })
     const interactive = interactionContent(fields, bound, { playhead, mask, input, reveal: layers.content })

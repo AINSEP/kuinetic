@@ -85,10 +85,11 @@ at its top and the owner amendments at its bottom win over the plan body.
 | B41 | Native device frames, accessible comparisons, hotspots and Widgets example | (pending) | GitHub CI pending |
 | B39 | Measured touch geometry, group and proximity effects, clipped cursor overlays and Interaction grid | (pending) | GitHub CI pending |
 | B40 | Masked labels, intent, anchored previews and search expansion | (pending) | GitHub CI pending |
+| B42 | Keyed image lightbox, accessible modal controls and measured opening flight | (pending) | GitHub CI pending |
 
 ## Next
 
-- B42 (plan commit 50) adds the image lightbox and opening flight after B36 and B41.
+- B43 (plan commit 51) adds video, media backgrounds and showcase decks.
 - Next independent review: after B09 (covering plan rows 10–17).
 - Cascade notes (commit 10): group = direct Kui/Kui.Text/Kui.Pressable children with a
   declaration and no `motion`, ranked in render order (src/native/cascade.tsx); nested groups
@@ -115,6 +116,9 @@ at its top and the owner amendments at its bottom win over the plan body.
   4.8.0, which needs Worklets 0.14 (ERESOLVE). Confirm the RNGH pin against a real build.
 
 ## Device verification pending
+
+- B42: Verify modal focus and focus return, swipe versus pinch and scroll, hardware Back,
+  and opening-flight clipping on iOS and Android.
 
 - B40: On iOS and Android, verify keyboard insets and actual input focus during resize,
   second-tap and Back dismissal, and VoiceOver/TalkBack label and preview order.
