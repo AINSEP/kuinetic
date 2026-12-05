@@ -1,6 +1,7 @@
 import { AppState, View } from 'react-native'
 import { getByGestureTestId } from 'react-native-gesture-handler/jest-utils'
 import type { PanGesture } from 'react-native-gesture-handler'
+import type { SharedValue } from 'react-native-reanimated'
 import { Circle } from 'react-native-svg'
 import { act, create } from 'react-test-renderer'
 import type { ReactTestRenderer } from 'react-test-renderer'
@@ -201,9 +202,29 @@ it('drops background and unmount work and requires a fresh touch after foregroun
   view.layout()
   touch('onTouchesDown', 10, 10)
   const loop = activeFrames()[0]!
+  const backgroundFrame = loop.read
+  const world = view.tree.root.findAll(({ props }) => props.world && props.index === 0)[0]!.props.world as SharedValue<unknown>
+  const input = view.tree.root.findAll(({ props }) => props.touch && props.timed)[0]!.props.touch as SharedValue<unknown>
+  const modify = jest.spyOn(world, 'modify')
+  const writeWorld = jest.spyOn(world, 'value', 'set')
+  const writeTouch = jest.spyOn(input, 'value', 'set')
+  tick(16)
+  expect(modify).toHaveBeenCalledTimes(1)
+  const expectNoLateWrites = (deliver: () => void) => {
+    const snapshot = JSON.stringify([world.value, input.value])
+    modify.mockClear()
+    writeWorld.mockClear()
+    writeTouch.mockClear()
+    drive(deliver)
+    expect(JSON.stringify([world.value, input.value])).toBe(snapshot)
+    expect(modify).not.toHaveBeenCalled()
+    expect(writeWorld).not.toHaveBeenCalled()
+    expect(writeTouch).not.toHaveBeenCalled()
+    expect(activeFrames()).toHaveLength(0)
+  }
   drive(() => changeApp('background'))
   expect(activeFrames()).toHaveLength(0)
-  drive(() => loop.read({ timeSincePreviousFrame: 16 }))
+  expectNoLateWrites(() => backgroundFrame({ timeSincePreviousFrame: 16 }))
   touch('onTouchesDown', 30, 30)
   expect(view.dots()[0]).toMatchObject({ opacity: 0 })
   drive(() => changeApp('active'))
@@ -214,13 +235,18 @@ it('drops background and unmount work and requires a fresh touch after foregroun
     hops.push(() => fn(...args))
   })
   touch('onTouchesDown', 40, 40)
-  expect(hops).toHaveLength(1)
+  const foregroundFrame = loop.read
+  drive(() => view.motion.pause())
+  drive(() => view.motion.play())
+  expect(hops).toHaveLength(3)
+  expect(input.value).toMatchObject({ enabled: true, id: 1 })
+  expect(view.motion.state.value).toBe('running')
   view.unmount()
-  drive(() => {
-    hops.splice(0).forEach((deliver) => deliver())
-    loop.read({ timeSincePreviousFrame: 16 })
+  expectNoLateWrites(() => {
+    hops.splice(0).reverse().forEach((deliver) => deliver())
+    foregroundFrame({ timeSincePreviousFrame: 16 })
+    backgroundFrame({ timeSincePreviousFrame: 16 })
   })
-  expect(activeFrames()).toHaveLength(0)
 })
 
 it('holds input on an unfocused screen and under reduced motion', () => {

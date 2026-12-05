@@ -173,10 +173,13 @@ it('detaches replaced and failed sources once, ignores late frames and accepts s
 
 it('settles to silence after an immediate failure or a thrown subscription', () => {
   const detach = jest.fn()
+  const warn = jest.fn()
+  let stale!: () => void
   const scene = (subscribe: KuiAudioSource['subscribe']) => (
-    <Kui fx="audio-source" inputs={{ audio: { subscribe } }}><Probe /></Kui>
+    <Kui.Provider reporter={{ warn }}><Kui fx="audio-source" inputs={{ audio: { subscribe } }}><Probe /></Kui></Kui.Provider>
   )
   const tree = mount(scene((frame, fail) => {
+    stale = fail
     frame(LOUD)
     fail()
     frame(LOUD)
@@ -184,10 +187,14 @@ it('settles to silence after an immediate failure or a thrown subscription', () 
   }))
   expect(detach).toHaveBeenCalledTimes(1)
   expect(snapshots.get('bands')).toEqual(SILENCE)
+  act(() => stale())
+  expect(warn.mock.calls).toEqual([[expect.stringContaining('unavailable')]])
   act(() => tree.update(scene((frame) => {
     frame(LOUD)
     throw new Error('unavailable')
   })))
+  act(() => stale())
+  expect(warn).toHaveBeenCalledTimes(2)
   expect(snapshots.get('bands')).toEqual(SILENCE)
   expect(detach).toHaveBeenCalledTimes(1)
 })
@@ -240,4 +247,22 @@ it('starts manual audio with play, holds it on pause and background, and restart
   act(() => control.cancel())
   expect(audio.subscriptions[5]!.detach).toHaveBeenCalledTimes(1)
   expect(snapshots.get('bands')).toEqual(SILENCE)
+})
+
+it('does not report a failed source in production', () => {
+  const warn = jest.fn()
+  const stop = jest.fn()
+  const globals = globalThis as unknown as { __DEV__: boolean }
+  const dev = globals.__DEV__
+  try {
+    globals.__DEV__ = false
+    mount(<Kui.Provider reporter={{ warn }}><Kui fx="audio-mic" inputs={{ audio: {
+      subscribe(_frame, fail) { fail(); return stop },
+    } }}><Probe /></Kui></Kui.Provider>)
+    expect(snapshots.get('bands')).toEqual(SILENCE)
+    expect(stop).toHaveBeenCalledTimes(1)
+    expect(warn).not.toHaveBeenCalled()
+  } finally {
+    globals.__DEV__ = dev
+  }
 })

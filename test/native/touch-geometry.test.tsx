@@ -217,7 +217,7 @@ it('keeps the first active touch ahead of hover, paints labels and clears the ov
   expect(scene.overlays()).toHaveLength(0)
 })
 
-it('paints a clipped spotlight, and enables native difference on an eligible surface', () => {
+it('paints a clipped spotlight, and preserves a high-contrast dot on Android API 29', () => {
   const spot = mount(<Kui testID="target" fx="cursor-spotlight gradient:conic" />)
   measure([100, 80, 100, 80])
   touch('Down', 110, 100)
@@ -232,8 +232,9 @@ it('paints a clipped spotlight, and enables native difference on an eligible sur
   measure([100, 80, 100, 80])
   touch('Down', 120, 90)
   const dot = invert.overlays()[0]!.findAllByType(View)[1]!
-  expect(StyleSheet.flatten(dot.props.style)).toMatchObject({ mixBlendMode: 'difference', backgroundColor: '#fff' })
-  expect(invert.warn).not.toHaveBeenCalled()
+  expect(StyleSheet.flatten(dot.props.style)).toMatchObject({ backgroundColor: '#17374f' })
+  expect(StyleSheet.flatten(dot.props.style)).not.toHaveProperty('mixBlendMode')
+  expect(invert.warn.mock.calls).toEqual([['"cursor-invert": difference blend unavailable; using a high-contrast dot']])
 })
 
 it('reports browser-only options and unsupported timelines', () => {
@@ -285,4 +286,14 @@ it('compiles the raw touch callbacks and every shared hot numeric dependency int
     expect(captures.find((value) => typeof value === 'function' && value.name === 'centeredOffset'))
       .toHaveProperty('__workletHash', expect.any(Number))
   }
+})
+
+it('still requests difference blending on iOS', () => {
+  jest.replaceProperty(Platform, 'OS', 'ios')
+  const scene = mount(<Kui testID="target" fx="cursor-invert" />)
+  measure([100, 80, 100, 80])
+  touch('Down', 120, 90)
+  const dot = scene.overlays()[0]!.findAllByType(View)[1]!
+  expect(StyleSheet.flatten(dot.props.style)).toMatchObject({ mixBlendMode: 'difference', backgroundColor: '#fff' })
+  expect(scene.warn).not.toHaveBeenCalled()
 })

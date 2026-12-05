@@ -1,5 +1,5 @@
-import { useState } from 'react'
-import { Button, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native'
+import { useRef, useState } from 'react'
+import { Button, StyleSheet, Text, TextInput, View } from 'react-native'
 import { Kui, useKui } from 'kuinetic/native'
 
 export const title = 'Interaction'
@@ -12,7 +12,7 @@ export default function Interaction() {
   const [taps, setTaps] = useState(0)
   const border = useKui('border-draw 500ms linear color:#176181 on:manual')
   return (
-    <ScrollView contentContainerStyle={styles.content}>
+    <Kui.ScrollView contentContainerStyle={styles.content}>
       <Kui.Pressable accessibilityRole="button" focusable key={preset} fx={preset} style={styles.control} onPress={() => setTaps(taps + 1)}>
         <Text>Press, hover or focus · {taps} taps</Text>
       </Kui.Pressable>
@@ -22,7 +22,7 @@ export default function Interaction() {
       <RevealPresets />
       <TouchGrid />
       {presets.map((name) => <Button key={name} title={name} disabled={name === preset} onPress={() => setPreset(name)} />)}
-    </ScrollView>
+    </Kui.ScrollView>
   )
 }
 
@@ -33,7 +33,7 @@ function TouchGrid() {
     <Kui fx={mode} style={styles.grid}>
       <Kui fx="proximity-glow, tilt-3d" style={styles.cell}><Text>Tilt</Text></Kui>
       <Kui fx="proximity-glow, magnetic-snap" style={styles.cell}><Text>Magnetic</Text></Kui>
-      <Kui fx="cursor-trail spacing:18px" style={styles.cell}><Text>Trail</Text></Kui>
+      <Kui testID="interaction-trail" fx="cursor-trail spacing:18px" style={styles.cell}><Text>Trail</Text></Kui>
     </Kui>
     <View style={styles.options}>
       {['proximity-field', 'group-dim', 'group-expand'].map((fx) =>
@@ -45,6 +45,8 @@ function TouchGrid() {
 function RevealPresets() {
   const [query, setQuery] = useState('')
   const [focused, setFocused] = useState(false)
+  const [dismissed, setDismissed] = useState(false)
+  const search = useRef<TextInput>(null)
   return <>
     <Kui.Pressable fx="masked-label-swap-x" style={styles.control} accessibilityRole="button"
       accessibilityLabel="Read notes" parts={{ from: 'Read notes', to: 'Open notes' }} />
@@ -52,9 +54,12 @@ function RevealPresets() {
       style={[styles.control, styles.edge]} parts={{ preview: <Text style={styles.preview}>Flips away from the right edge</Text> }}>
       <Text>Press and hold for preview</Text>
     </Kui.Pressable>
-    <Kui fx="search-expand collapsed:48px width:100%" inputs={{ open: focused || query.length > 0 }} parts={{
-      field: <TextInput accessibilityLabel="Search" placeholder="Search…" value={query} onChangeText={setQuery}
-        onFocus={() => setFocused(true)} onBlur={() => setFocused(false)} style={styles.field} />,
+    <Kui fx="search-expand collapsed:48px width:100%" inputs={{
+      open: !dismissed && (focused || query.length > 0),
+      onDismiss: () => { setDismissed(true); search.current?.blur() },
+    }} parts={{
+      field: <TextInput ref={search} accessibilityLabel="Search" placeholder="Search…" value={query} onChangeText={setQuery}
+        onFocus={() => { setDismissed(false); setFocused(true) }} onBlur={() => setFocused(false)} style={styles.field} />,
     }} />
   </>
 }

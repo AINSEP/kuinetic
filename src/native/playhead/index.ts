@@ -1,7 +1,7 @@
 import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useAnimatedReaction, useDerivedValue, useFrameCallback, useSharedValue } from 'react-native-reanimated'
 import type { FrameInfo, SharedValue } from 'react-native-reanimated'
-import { scheduleOnRN } from 'react-native-worklets'
+import { scheduleOnRN, scheduleOnUI } from 'react-native-worklets'
 import type { ReducedMotionPolicy } from '../../shared/types.js'
 import type { CompiledDeclaration, PlaybackBinding } from '../compile/index.js'
 import type { Reporter } from '../diagnostics.js'
@@ -59,6 +59,7 @@ const INTERNAL = Symbol('nativePlayhead')
 type NativeController = KuiController & {
   [INTERNAL]: {
     restore(): void; state(): PlayheadState; attach(binding: VisibleBinding): () => void
+    releaseHoverLoop(): boolean
     cancellation(): number; forward(): boolean; direction: SharedValue<number>; intent: ReturnType<typeof transportIntent>; runId: SharedValue<number>; generation(): number
   }
 }
@@ -103,6 +104,25 @@ export function cadenceState(playhead: KuiController): PlayheadState {
 
 export function playbackForward(playhead: KuiController): boolean {
   return (playhead as NativeController)[INTERNAL].forward()
+}
+
+function trimHoverLoop({ host, elapsed }: Core, cancel: () => void): boolean {
+  const { gatedHoverLoop, restMs } = host.plan
+  if (!gatedHoverLoop) return false
+  if (restMs === 0) {
+    cancel()
+    return true
+  }
+  scheduleOnUI(() => {
+    'worklet'
+    elapsed.value = Math.min(elapsed.value, restMs)
+  })
+  return false
+}
+
+/** Drop invisible beam laps before a hover-pair exit. Returns true if no reverse is needed. */
+export function releaseHoverLoop(playhead: KuiController): boolean {
+  return (playhead as NativeController)[INTERNAL].releaseHoverLoop()
 }
 
 export function playbackDirection(playhead: KuiController): SharedValue<number> {
@@ -304,14 +324,14 @@ export function usePlayhead(
     () => ({ host, frame, elapsed, boost, state, speed, direction, runId }),
     [host, frame, elapsed, boost, state, speed, direction, runId],
   )
-  const controller = useMemo(
-    (): NativeController => ({
-      ...transport(core), ...tuning(core), elapsed, progress, state, samples, declaration,
+  const controller = useMemo((): NativeController => {
+    const controls = transport(core)
+    return {
+      ...controls, ...tuning(core), elapsed, progress, state, samples, declaration,
       [INTERNAL]: { restore: () => settleRun(core, true, false), state: () => transportState(host), attach,
-        cancellation: () => host.cancellations, forward: () => host.forward, direction, intent, runId, generation: () => host.runs },
-    }),
-    [core, elapsed, progress, state, samples, declaration, host, attach, direction, intent, runId],
-  )
+        cancellation: () => host.cancellations, forward: () => host.forward, direction, intent, runId, generation: () => host.runs, releaseHoverLoop: () => trimHoverLoop(core, controls.cancel) },
+    }
+  }, [core, elapsed, progress, state, samples, declaration, host, attach, direction, intent, runId])
 
   useEffect(() => {
     if (__DEV__) for (const message of warnings) reporter.warn(message)

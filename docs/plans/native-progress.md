@@ -92,6 +92,7 @@ at its top and the owner amendments at its bottom win over the plan body.
 | — | Review 2 fixes (family B) | (pending) | GitHub CI pending |
 | Review 2 fixes (family C) | Scroll, layout, form and navigation regressions | (pending) | GitHub CI and device verification pending |
 | Review 2 fixes (family D) | SVG handoffs and geometry, meter accessibility, feedback, media and ambient scroll holds | (pending) | GitHub CI and device verification pending |
+| Review 2 | Review 2 fixes (family E) | (pending) | GitHub CI pending |
 
 ## Next
 
@@ -175,6 +176,20 @@ at its top and the owner amendments at its bottom win over the plan body.
   Check text-path and morph handoffs in both directions and compare VoiceOver/TalkBack with a paused,
   then reversed ring. Scroll the Ambient starfield off and back onscreen without resizing
   and confirm it holds and resumes without a catch-up jump.
+- Review 2 E (B38–B40): On iOS and Android, scroll Interaction by 100 points without relayout.
+  Touch inside Trail at its new location and open the preview near a viewport edge. Check that Trail
+  follows the current finger and the preview stays in bounds. On Android API 29+, move the invert
+  cursor over a blue card and confirm the white-bordered dark dot stays legible and passes hits
+  through. With a mouse, leave a beam after five minutes and confirm idle frame work stops after a
+  finite sibling’s exit. On Android, press Back with a nonempty search and confirm it collapses
+  without clearing the query.
+- Review 2 E (B41–B42): On Android, drag in a 200-point compare from x=97 to activation at x=103
+  with dividers at 48% and 52%, then drag left. Only the first divider should move.
+  On iOS and Android, open a measured flight while its controller is paused. Verify the thumbnail
+  pose holds through modal layout, then seek to the midpoint and check the clip and image move together.
+- Review 2 E (B45–B47): Verify a failed Expo sample subscription logs once and leaves zero bands.
+  In a horizontal Kui scroller, check scene and camera poses at entry, midpoint and exit. With the
+  fluid trail active, background and unmount the screen and verify frame work remains off.
 
 - B43: Verify real iOS and Android video builds, surface stacking, playback/seek/mute, background audio and teardown.
 - B46: On iOS and Android, verify projected paint and sibling hit order, touch response,

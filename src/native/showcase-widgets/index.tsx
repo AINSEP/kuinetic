@@ -6,9 +6,10 @@ import { SUBTREE_CHANNEL } from '../../shared/types.js'
 import type { ResolvedEffect } from '../compile/resolve.js'
 import { quantity } from '../compile/styles.js'
 import type { CompiledDeclaration, CompiledStep } from '../compile/types.js'
+import type { KuiDeclaration } from '../context.js'
 import type { KuiController } from '../playhead/index.js'
 import type { Attachment, KuiParts } from '../renderers.js'
-import { bindLightbox, Lightbox, prepareLightbox } from './lightbox.js'
+import { animatesOpening, bindLightbox, Lightbox, prepareLightbox } from './lightbox.js'
 import type { LightboxInputs, VideoLightboxInputs } from './lightbox.js'
 import { Widgets } from './widgets.js'
 import type { CompareTrack, FrameTrack, HotspotsTrack, ShowcaseTrack } from './widgets.js'
@@ -89,30 +90,35 @@ export function bindShowcase(step: CompiledStep, host: Attachment, diagnostics: 
   return step.effect === 'compare' ? bindCompare(step, host, diagnostics) : bindHotspots(step, host, diagnostics)
 }
 
-export const showcaseActivation = (bound: CompiledDeclaration | undefined) =>
-  bound?.steps.some(({ style }) => style.showcase?.type === 'compare' && style.showcase.autoplay === 'in-view')
-    ? 'enter' : undefined
+export function showcaseActivation(bound: CompiledDeclaration | undefined) {
+  if (bound?.steps.some(({ style }) => style.showcase?.type === 'compare' && style.showcase.autoplay === 'in-view')) return 'enter'
+  if (bound?.steps.some(({ style }) => style.showcase?.type === 'lightbox' && animatesOpening(style.showcase))) return 'manual'
+}
 
-type Runtime = { parts: KuiParts | undefined; playhead: KuiController; active: boolean; testID: string | undefined; inputs?: ShowcaseInputs }
+/** Only an implicit, locally owned declaration starts from a thumbnail press. */
+export function defaultShowcaseOpening(local: KuiDeclaration | undefined, restart: () => void) {
+  if (local && local.parsed.activation === undefined) return restart
+}
 
-export function showcaseContent(children: ReactNode, bound: CompiledDeclaration | undefined, { parts, playhead, active, testID, inputs }: Runtime) {
+type Runtime = {
+  parts: KuiParts | undefined; playhead: KuiController; active: boolean; testID: string | undefined
+  inputs?: ShowcaseInputs; startOpening?: () => void
+}
+
+export function showcaseContent(children: ReactNode, bound: CompiledDeclaration | undefined, { parts, playhead, active, testID, inputs, startOpening }: Runtime) {
   const steps = (bound?.steps ?? []).flatMap(({ style }, step) => style.showcase ? [{ track: style.showcase, step }] : [])
   if (!steps.length) return { children }
   const frameTrack = steps.find(({ track }) => track.type === 'frame')?.track as FrameTrack | undefined
   const compare = steps.find(({ track }) => track.type === 'compare') as { track: CompareTrack; step: number } | undefined
   const hotspots = steps.find(({ track }) => track.type === 'hotspots')?.track as HotspotsTrack | undefined
   const lightbox = steps.find(({ track }) => track.type === 'lightbox')
-  const content = lightboxContent(children, lightbox, bound, inputs).children
-  return { children: <Widgets frame={frameTrack} compare={compare} hotspots={hotspots} parts={parts} samples={playhead.samples} active={active} testID={testID}>
-    {content}
-  </Widgets> }
-}
-
-function lightboxContent(children: ReactNode, lightbox: { track: ShowcaseTrack; step: number } | undefined,
-  bound: CompiledDeclaration | undefined, inputs: ShowcaseInputs | undefined,
-) {
-  if (lightbox?.track.type !== 'lightbox') return { children }
-  const gallery = lightbox.track.video ? inputs!.videoLightbox! : inputs!.lightbox!
-  return { children: <Lightbox track={lightbox.track} step={bound!.steps[lightbox.step]!}
-    reducedMotion={bound!.reducedMotion} gallery={gallery}>{children}</Lightbox> }
+  const { samples } = playhead
+  const widgets = <Widgets frame={frameTrack} compare={compare} hotspots={hotspots} parts={parts} samples={samples} active={active} testID={testID}>
+    {children}
+  </Widgets>
+  if (lightbox?.track.type !== 'lightbox') return { children: widgets }
+  const { track, step } = lightbox
+  const gallery = track.video ? inputs!.videoLightbox! : inputs!.lightbox!
+  return { children: <Lightbox opening={{ track, step, samples }} gallery={gallery}
+    startOpening={animatesOpening(track) ? startOpening : undefined}>{widgets}</Lightbox> }
 }

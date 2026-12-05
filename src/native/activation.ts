@@ -6,7 +6,7 @@ import { applyToggleVerb, parseToggleActions } from '../shared/toggle-actions.js
 import type { ToggleActions } from '../shared/toggle-actions.js'
 import type { InstanceControl } from '../shared/types.js'
 import type { KuiDeclaration } from './context.js'
-import { cadenceState, playbackForward } from './playhead/index.js'
+import { cadenceState, playbackForward, releaseHoverLoop } from './playhead/index.js'
 import type { KuiController } from './playhead/index.js'
 
 type InputEdge = 'pressIn' | 'pressOut' | 'press' | 'focus' | 'blur' | 'hoverIn' | 'hoverOut'
@@ -93,7 +93,7 @@ export function pointerActivation(spec: ActivationSpec | undefined): boolean {
   return [spec?.start, spec?.end].some((trigger) => hit(trigger, 'hoverIn') || hit(trigger, 'hoverOut'))
 }
 
-function startVerb(toggle: boolean, edge: Edge, run: { started: boolean; forward: boolean }): 'play' | 'reverse' {
+function startVerb(toggle: boolean | undefined, edge: Edge, run: { started: boolean; forward: boolean }): 'play' | 'reverse' {
   return toggle && edge === 'press' && run.forward && run.started ? 'reverse' : 'play'
 }
 
@@ -109,7 +109,9 @@ export interface Director {
 }
 
 /** Drives one playhead from native edges, with shared's pair and toggle-verb semantics. */
-export function useDirector(declaration: KuiDeclaration | undefined, spec: ActivationSpec | undefined, playhead: KuiController, toggle = false): Director {
+export function useDirector(declaration: KuiDeclaration | undefined, spec: ActivationSpec | undefined, playhead: KuiController,
+  { toggle, hoverPair }: { toggle?: boolean; hoverPair?: boolean } = {},
+): Director {
   const actions = useMemo(
     (): ToggleActions | undefined =>
       declaration?.parsed.actions === undefined ? undefined : parseToggleActions(declaration.parsed.actions),
@@ -147,7 +149,10 @@ export function useDirector(declaration: KuiDeclaration | undefined, spec: Activ
     if (hit(spec?.start, which)) applyToggleVerb(actions?.enter ?? startVerb(toggle, which, {
       started: started.current, forward: playbackForward(playhead),
     }), target)
-    else if (hit(spec?.end, which)) applyToggleVerb(actions?.leave ?? 'reverse', target)
-  }, [spec, actions, playhead, forward, reverse, toggle])
+    else if (hit(spec?.end, which)) applyToggleVerb(actions?.leave ?? 'reverse', {
+      ...target,
+      reverse: () => { if (!hoverPair || !releaseHoverLoop(playhead)) reverse() },
+    })
+  }, [spec, actions, playhead, forward, reverse, toggle, hoverPair])
   return useMemo(() => ({ edge, forward, restart, backward }), [edge, forward, restart, backward])
 }

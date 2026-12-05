@@ -66,6 +66,7 @@ type SurfaceProps = Readonly<{
 function CompareTouch({ positions, manual, vertical, size, active, testID }: SurfaceProps) {
   const viewport = useContext(KuiScrollContext)
   const picked = useSharedValue(0)
+  const start = useSharedValue(0)
   const percent = (x: number, y: number) => {
     'worklet'
     return 100 * clamp01((vertical ? y : x) / size)
@@ -79,9 +80,14 @@ function CompareTouch({ positions, manual, vertical, size, active, testID }: Sur
   const enabled = active && size > 0
   const config: PanGestureConfig = {
     enabled, maxPointers: 1, testID: testID && `${testID}-compare-pan`,
-    onActivate: ({ x, y, translationX, translationY }) => {
+    onBegin: ({ x, y }) => {
       'worklet'
-      grab(percent(x - translationX, y - translationY), percent(x, y))
+      // Android resets pan translation at activation. Keep the touch-down coordinate.
+      start.value = percent(x, y)
+    },
+    onActivate: ({ x, y }) => {
+      'worklet'
+      grab(start.value, percent(x, y))
     },
     onUpdate: ({ x, y }) => {
       'worklet'

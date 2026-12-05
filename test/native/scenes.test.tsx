@@ -247,3 +247,31 @@ it('workletizes numeric scene, tilt and camera dependencies through the consumin
   }
   expect(stepLocalProgress).toHaveProperty('__closure.0', expect.any(Function))
 })
+
+it('uses horizontal entry, midpoint and exit for an implicit scene and camera without overriding an authored y axis', () => {
+  const scene = mount(<Kui.ScrollView horizontal>
+    <Kui fx="scene progress:scroll" style={{ marginTop: 20 }}>
+      <Kui fx="scene-step x:0->100px" style={{ marginTop: 1 }} />
+    </Kui>
+    <Kui fx="camera-scene mouse-tilt:off" style={{ marginTop: 21 }}>
+      <Kui fx="camera-layer z:10" style={{ marginTop: 2 }} />
+    </Kui>
+    <Kui fx={'scene progress:scroll timeline:"view y" range:"0% 100%"'} style={{ marginTop: 22 }}>
+      <Kui fx="scene-step x:0->100px" style={{ marginTop: 3 }} />
+    </Kui>
+  </Kui.ScrollView>)
+  const stages = [scene.box(20), scene.box(21), scene.box(22)]
+  const position = { pageX: 100, pageY: 0, width: 100, height: 100 }
+  jest.mocked(measure).mockImplementation((ref) => (stages.some(stage => ref.current === stage.instance)
+    ? position : { ...position, pageX: 0 }) as ReturnType<typeof measure>)
+  const scroll = scene.tree.root.findByType(Animated.ScrollView).props.onScrollWorklet.workletEventHandler.worklet
+  act(() => stages.forEach(stage => stage.props.onLayout(layout())))
+  for (const [offset, x, depth] of [[0, 0, 10], [100, 50, 260], [200, 100, 510]] as const) {
+    position.pageX = 100 - offset
+    act(() => scroll({ ...scrollEvent(0), contentOffset: { x: offset, y: 0 }, contentSize: { width: 500, height: 100 } }))
+    flush()
+    expect(paint(scene, 1)).toEqual({ transform: [{ translateX: x }] })
+    expect(z(scene, 2)).toBe(depth)
+    expect(paint(scene, 3)).toEqual({ transform: [{ translateX: 50 }] })
+  }
+})

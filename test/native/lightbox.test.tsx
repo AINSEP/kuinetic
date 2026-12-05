@@ -5,17 +5,20 @@ import type { PanGesture, PinchGesture } from 'react-native-gesture-handler'
 import { act, create } from 'react-test-renderer'
 import type { ReactTestRenderer } from 'react-test-renderer'
 import * as worklets from 'react-native-worklets'
-import { Kui } from '../../src/native/index'
-import type { ShowcaseInputs } from '../../src/native/index'
+import { Kui, useKui } from '../../src/native/index'
+import type { KuiController, ShowcaseInputs } from '../../src/native/index'
 import { answerOs } from './os'
 
-const mockFrames: ((frame: object) => void)[] = []
+type Frame = { read: (frame: object) => void; active: boolean; setActive(active: boolean): void }
+const mockFrames = new Set<Frame>()
 jest.mock('react-native-reanimated', () => {
   const { useRef } = jest.requireActual('react')
   return { __esModule: true, ...jest.requireActual('react-native-reanimated'),
     useFrameCallback: (frame: (info: object) => void) => {
-      mockFrames.push(frame)
-      return useRef({ setActive() {} }).current
+      const handle: Frame = useRef({ read: frame, active: false, setActive(active: boolean) { this.active = active } }).current
+      handle.read = frame
+      mockFrames.add(handle)
+      return handle
     },
   }
 })
@@ -35,7 +38,7 @@ let platform: typeof Platform.OS
 
 beforeEach(() => {
   platform = Platform.OS
-  mockFrames.length = 0
+  mockFrames.clear()
   jest.spyOn(worklets, 'scheduleOnUI').mockImplementation((fn: (...args: unknown[]) => void, ...args: unknown[]) => fn(...args))
   jest.spyOn(worklets, 'scheduleOnRN').mockImplementation((fn: (...args: unknown[]) => void, ...args: unknown[]) => fn(...args))
   jest.spyOn(AccessibilityInfo, 'sendAccessibilityEvent').mockImplementation(() => {})
@@ -82,7 +85,7 @@ function swipe(velocityX: number, canceled = false) {
   })
 }
 function tick(ms: number) {
-  act(() => mockFrames.forEach(frame => frame({ timeSincePreviousFrame: ms })))
+  act(() => mockFrames.forEach(frame => { if (frame.active) frame.read({ timeSincePreviousFrame: ms }) }))
 }
 
 it('filters invalid keys, opens at the compressed index and enforces both non-loop boundaries', () => {
@@ -260,4 +263,24 @@ it('ignores a degenerate measured destination and an opener callback after its v
   g.unmount()
   act(() => queuedOpen())
   expect(pending).toHaveLength(2)
+})
+
+it('opens discretely while paused and follows the controller’s authored delay and seeks', () => {
+  let motion!: KuiController
+  function Controlled() {
+    motion = useKui('lightbox-open 1000ms linear delay:200ms scale:0.8 on:manual')
+    return <Kui motion={motion} inputs={{ showcase: { lightbox: { images } } }} />
+  }
+  const g = mount(<Kui.Provider><Controlled /></Kui.Provider>)
+  act(() => motion.pause())
+  g.press('Open Sun')
+  g.layout()
+  expect(g.modal().props.visible).toBe(true)
+  tick(500)
+  expect(g.animated('lightbox-opening-clip').opacity).toBe(0)
+  act(() => motion.seek(1 / 12))
+  expect(g.animated('lightbox-opening-clip').opacity).toBe(0)
+  act(() => motion.seek(7 / 12))
+  expect(g.animated('lightbox-opening-clip').opacity).toBe(0.5)
+  expect(g.animated('lightbox-opening-image').transform).toEqual([{ scale: 0.9 }])
 })

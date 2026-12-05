@@ -149,7 +149,7 @@ function useScrollOutput({ steps, progress, pin }: { steps?: number; progress: S
   )
 }
 
-const SCENE_VIEW: ScrollTimeline = { kind: 'view', axis: 'y', root: false, range: [{ percent: 0 }, { percent: 100 }] }
+const SCENE_VIEW: ScrollTimeline = { kind: 'view', root: false, range: [{ percent: 0 }, { percent: 100 }] }
 
 function sceneScrollTrack(steps: CompiledDeclaration['steps']) {
   return steps.find(({ style }) => sceneUsesScroll(style.scene))?.style.scene

@@ -78,7 +78,8 @@ function invalidateWindow(): void {
   for (const observation of observations) invalidate(observation)
 }
 
-/** Ancestor scrolling moves nested viewports too. Only the nearest viewport clips a host. */
+/** Library scroll ancestors invalidate window-space touch and preview anchors. A plain RN scroller
+ * doesn't publish offsets here. Nested Kui scroll viewports also move, but only the nearest one clips. */
 export function invalidateViewport(viewport: ScrollViewport): void {
   for (const observation of observations) {
     for (let ancestor = observation.viewport; ancestor; ancestor = ancestor.parent) {
