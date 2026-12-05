@@ -81,16 +81,15 @@ function windowOf(step: Scheduled) {
  * keyframed steps sharing a channel hand off when shared's `startsAfter` says one starts no
  * earlier than the other ends, and shared's `follows` then exempts the pair from conflict.
  */
-function recordHandoffs(steps: Scheduled[], claims: ChannelClaim[]): void {
+function recordHandoffs(steps: Paintable[], claims: ChannelClaim[]): void {
   steps.forEach((second, i) => {
     for (let j = 0; j < i; j++) {
       const first = steps[j]!
       const [a, b] = [claims[j]!, claims[i]!]
-      if (!first.effect.keyframed || !second.effect.keyframed || !claimsOverlap(a, b)) continue
+      if (!claimsOverlap(a, b)) continue
       if (!a.channels.some((channel) => b.channels.includes(channel))) continue
-      const [early, late] = [windowOf(first), windowOf(second)]
-      const forward = startsAfter(early, late)
-      if (!forward && !startsAfter(late, early)) continue
+      const forward = handsOff(first, second)
+      if (!forward && !handsOff(second, first)) continue
       const [before, after] = forward ? [a, b] : [b, a]
       after.follows ??= new Set()
       after.follows.add(before)
@@ -98,7 +97,13 @@ function recordHandoffs(steps: Scheduled[], claims: ChannelClaim[]): void {
   })
 }
 
-type Paintable = Scheduled & { channels: string[] }
+type Paintable = Scheduled & { channels: string[]; svgHandoff?: boolean }
+
+function handsOff(earlier: Paintable, later: Paintable) {
+  if (earlier.effect.keyframed && later.effect.keyframed) return startsAfter(windowOf(earlier), windowOf(later))
+  // Bound SVG path and text paints select a single writer, so the compiled windows suffice.
+  return earlier.svgHandoff && later.svgHandoff && earlier.endMs !== null && later.startMs >= earlier.endMs
+}
 
 /**
  * Check channel clashes the way the web does: handoffs, then `findConflicts`, then

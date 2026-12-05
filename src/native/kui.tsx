@@ -253,7 +253,7 @@ function useLayoutRefs<Ref>(ref: ForwardedRef<Ref>, subject: NonNullable<ScrollT
     inline(value as ViewRef | null)
     return paint.attach(value)
   } : paint.attach, [inline, paint.attach])
-  return { box, attach, node: (boxed ? box.node : paint.node) as RefObject<Measurable | null> }
+  return { box, attach, paint: paint.node as RefObject<ViewRef | null>, node: (boxed ? box.node : paint.node) as RefObject<Measurable | null> }
 }
 
 function hostLayers(style: StyleLike, inline: boolean | null, pinned: boolean) {
@@ -282,16 +282,16 @@ function useHostLayout<Ref>(
   const observed = [observation.spec, observation.onVisibility, observation.onBounds].some(Boolean)
   // Keep the outer box laid out even before observation, so Fabric never reparents the paint view.
   const layers = hostLayers(style, inline, pinned)
-  const { box, attach, node } = useLayoutRefs(ref, scroll?.subject, Boolean(layers))
+  const { box, attach, node, paint } = useLayoutRefs(ref, scroll?.subject, Boolean(layers))
   const dirty = useVisibility(node, observation)
   const notify = scrollLayout(scroll, onLayout)
   const notifyLayout = observed ? tap(dirty, notify) : notify
   const needsNativeBox = [observed, scroll].some(Boolean)
-  if (!layers) return { inline, ref: attach, style, props: { onLayout: notifyLayout, ...(needsNativeBox && { collapsable: false }) } }
+  if (!layers) return { inline, ref: attach, style, paint, props: { onLayout: notifyLayout, ...(needsNativeBox && { collapsable: false }) } }
   return {
     zIndex: layers.outer.zIndex,
     box: { ref: box.attach, style: kind === 'scroll' ? [SCROLL_LAYOUT, layers.outer] : layers.outer, onLayout: notifyLayout },
-    inline, ref: attach, style: layers.inner, props: { onLayout: undefined },
+    inline, ref: attach, paint, style: layers.inner, props: { onLayout: undefined },
   }
 }
 
@@ -425,9 +425,9 @@ function withPinSpace(content: ReactElement, kind: HostKind, scroll: ReturnType<
 
 function useHostPaint(
   bound: ReturnType<typeof useBoundDeclaration>, playhead: KuiController, children: ReactNode,
-  { scroll, parts, inputs, active, enabled, iconOn, style, restart, onscreen }: {
+  { scroll, parts, inputs, active, enabled, iconOn, style, restart, onscreen, spec, node }: {
     scroll: ReturnType<typeof useScrollBinding>; parts?: KuiParts; inputs?: KuiInputs
-    active: boolean; enabled: boolean; onscreen: boolean; iconOn: boolean; style: StyleLike; restart: Director['restart']
+    active: boolean; enabled: boolean; onscreen: boolean; iconOn: boolean; style: StyleLike; restart: Director['restart']; spec: ReturnType<typeof observedActivation>; node: RefObject<ViewRef | null>
   },
 ) {
   const paint = withScrub(scrollPaint(bound, scroll, playhead, children), scroll.scrub, { inputs, parts, active })
@@ -437,7 +437,7 @@ function useHostPaint(
   const { children: mediaArtwork } = mediaContent(page, media, parts, { clip: inputs?.video, active, onscreen })
   const ambient = ambientContent(mediaArtwork, bound, playhead, { parts, inputs, style: style as StyleProp<ViewStyle> })
   const simulation = useHostSimulation(bound, playhead, enabled)
-  const feedback = useFeedback({ bound, playhead, inputs: inputs?.feedback, parts, active: enabled, restart })
+  const feedback = useFeedback({ bound, playhead, inputs: inputs?.feedback, parts, active: enabled, restart, spec, node })
   return { paint, media, simulation, feedback, ...simulationContent(ambient.children, simulation) }
 }
 
@@ -552,7 +552,7 @@ function host<Ref, Props extends KuiDeclarationProps>(name: string, kind: HostKi
     const { children } = cascade.render(bound, playhead, motion !== undefined, immediate)
     const spatial = spatialChildren(bound, flip, { parts, playhead, director, active, children: text.text ?? children })
     const { paint, media, simulation, feedback, children: effects } = useHostPaint(bound, playhead, spatial.children, {
-      scroll, parts, inputs, active, enabled, onscreen, iconOn: icon.on, style: layout.style, restart: director.restart,
+      scroll, parts, inputs, active, enabled, onscreen, iconOn: icon.on, style: layout.style, restart: director.restart, spec, node: layout.paint,
     })
     const form = useFormRuntime(bound, playhead, { inputs, parts, motion, autoplay: immediate, active, press: rest as PressableProps })
     const style = useHostStyle(bound, layout.style, { ...playhead, samples: paint.samples }, { paths: travel.paths, pan, invalid: form.invalid, validation: form.validation, pin: paint.pin, navigation, interaction, touch: useTouchPaint(touch, input) })
@@ -619,14 +619,15 @@ const KuiPressable = host<ViewRef, KuiPressableProps>('Kui.Pressable', 'pressabl
       {...rest}
       ref={ref}
       onPressIn={(event) => {
-        feedback.pressIn?.(event)
-        edge('pressIn')
+        feedback.press(event, 'pressIn', () => edge('pressIn'))
         onPressIn?.(event)
       }}
-      onPressOut={tap(() => edge('pressOut'), onPressOut)}
+      onPressOut={(event) => {
+        feedback.press(event, 'pressOut', () => edge('pressOut'))
+        onPressOut?.(event)
+      }}
       onPress={(event) => {
-        feedback.press?.(event)
-        edge('press')
+        feedback.press(event, 'press', () => edge('press'))
         onPress?.(event)
       }}
       onFocus={tap(() => edge('focus'), onFocus)}

@@ -1,7 +1,7 @@
 import { Image, ScrollView, StyleSheet, Text, View } from 'react-native'
 import type { LayoutRectangle } from 'react-native'
 import Animated from 'react-native-reanimated'
-import { Image as SvgImage, Polygon, RNSVGGroup, RNSVGPath } from 'react-native-svg'
+import { Image as SvgImage, Polygon, RNSVGFeGaussianBlur, RNSVGGroup, RNSVGPath } from 'react-native-svg'
 import { act, create } from 'react-test-renderer'
 import type { ReactTestRenderer } from 'react-test-renderer'
 import * as worklets from 'react-native-worklets'
@@ -10,6 +10,7 @@ import type { KuiController, MediaInputs } from '../../src/native/index'
 import { answerOs } from './os'
 
 type Worklet = (() => unknown) & { __workletHash?: number; __closure?: readonly unknown[] }
+let mockFlightQueue: (() => void)[] | undefined
 const mockPainters = new Set<Worklet>()
 const mockFrames = new Set<{ read: (info: object) => void; active: boolean }>()
 jest.mock('react-native-reanimated', () => {
@@ -24,6 +25,19 @@ jest.mock('react-native-reanimated', () => {
     useAnimatedStyle(updater: Worklet, deps?: unknown[]) {
       mockPainters.add(updater)
       return actual.useAnimatedStyle(updater, deps)
+    },
+    useSharedValue(initial: unknown) {
+      const value = actual.useSharedValue(initial)
+      const { useMemo } = jest.requireActual('react')
+      // Model Reanimated's asynchronous JS writes to a flight path. UI writes are immediate.
+      return useMemo(() => initial && typeof initial === 'object' && 'first' in initial && 'last' in initial
+        ? new Proxy(value, {
+          set(target, key, next) {
+            if (key !== 'value' || !mockFlightQueue) return Reflect.set(target, key, next)
+            mockFlightQueue.push(() => { Reflect.set(target, key, next) })
+            return true
+          },
+        }) : value, [value])
     },
     useFrameCallback(read: (info: object) => void) {
       const frame = useRef({ read, active: false, setActive(active: boolean) { this.active = active } }).current
@@ -51,6 +65,7 @@ beforeEach(() => {
 })
 afterEach(() => {
   act(() => trees.splice(0).forEach((tree) => tree.unmount()))
+  mockFlightQueue = undefined
   jest.restoreAllMocks()
   jest.useRealTimers()
 })
@@ -84,6 +99,9 @@ function mount(fx: string, inputs: MediaInputs = media, scroll = false) {
 
 const tick = (ms: number) => act(() => {
   for (const frame of mockFrames) if (frame.active) frame.read({ timeSincePreviousFrame: ms })
+  // Jest suppresses re-entrant mapper runs. Flush the paint after the frame selection reaction.
+  const { __mapperRun: flushPaint } = globalThis as typeof globalThis & { __mapperRun: () => void }
+  flushPaint()
 })
 
 it.each([
@@ -334,4 +352,70 @@ it('keeps the captured framing geometry and timing helpers workletized', () => {
   painters.forEach(visit)
   expect([...captured.keys()]).toEqual(expect.arrayContaining(['paintSample', 'activePaint', 'applyCurve', 'clamp01', 'flightBox', 'mix']))
   for (const [name, fn] of captured) expect([name, typeof fn.__workletHash]).toEqual([name, 'number'])
+})
+
+it('paints a Ken Burns pan, left wipe and blur on the same bound image and clock', () => {
+  const view = mount('ken-burns 900ms linear, wipe-left 900ms linear, blur-in 900ms linear')
+  view.measure(200, 100)
+  view.seek(0.5)
+  const [scale, , , , x] = view.matrix()
+  expect(scale).toBeCloseTo(1.12)
+  expect(x).toBeCloseTo(0)
+  const root = view.tree.root
+  expect(root.findByType(RNSVGPath).props.jestAnimatedProps.value.d).toBe('M0,0 H100 V100 H0 Z')
+  expect(root.findByType(RNSVGFeGaussianBlur).props.jestAnimatedProps.value).toMatchObject({ stdDeviationX: 6, stdDeviationY: 6 })
+  const surface = root.findAllByType(RNSVGGroup).find(({ props }) => props.filter && props.clipPath)!
+  expect(surface.findByType(SvgImage).props.href).toEqual(original)
+  expect(view.warn).not.toHaveBeenCalled()
+})
+
+it('diagnoses a mask or filter that cannot share a framed surface', () => {
+  const view = mount('line-boil fps:10, wipe-left 900ms, blur-in 900ms', { ...media, frames: [original, alternate] })
+  view.measure(200, 100)
+  expect(view.warn).toHaveBeenCalledWith(expect.stringMatching(/"wipe-left".*cannot share.*line-boil/))
+  expect(view.warn).toHaveBeenCalledWith(expect.stringMatching(/"blur-in".*cannot share.*line-boil/))
+  expect(view.images()).toHaveLength(2)
+})
+
+it('splices a retarget at x=55 when the UI advances from .50 to .55 before applying it', () => {
+  const from = { ...media, destinations: { detail: rect(100, 0, 200, 100) } }
+  const view = mount('image-flight destination:detail lift:0px 1000ms linear', from)
+  view.measure(200, 100)
+  act(() => { view.images()[0]!.props.onLoad(); view.motion.play() })
+  const left = () => view.images()[0]!.props.jestAnimatedStyle.value.left
+  tick(500)
+  expect(left()).toBe(50)
+  const queue: (() => void)[] = []
+  mockFlightQueue = queue
+  jest.mocked(worklets.scheduleOnUI).mockImplementation((fn, ...args) => queue.push(() => fn(...args)))
+  view.update({ ...from, destinations: { detail: rect(300, 0, 200, 100) } })
+  tick(50)
+  expect(left()).toBeCloseTo(55)
+  mockFlightQueue = undefined
+  act(() => queue.splice(0).forEach((write) => write()))
+  expect(left()).toBeCloseTo(55)
+  tick(225)
+  expect(left()).toBeCloseTo(177.5)
+})
+
+it('shows the first usable boil frame when frame zero errors and keeps the last painted frame on a failed slot', () => {
+  const view = mount('line-boil fps:10', { ...media, frames: [original, alternate, { uri: 'third.png' }] })
+  view.measure(200, 100)
+  const poses = () => view.images().map(({ props }) => props.jestAnimatedStyle.value.opacity)
+  const frames = view.images()
+  act(() => frames[0]!.props.onError?.({ nativeEvent: { error: 'decode failed' } }))
+  tick(0)
+  expect(poses()).toEqual([0, 0, 0])
+  act(() => {
+    frames[2]!.props.onLoad()
+    frames[1]!.props.onLoad()
+    view.motion.play()
+  })
+  expect(poses()).toEqual([0, 0, 1])
+  tick(100)
+  expect(poses()).toEqual([0, 1, 0])
+  tick(100)
+  expect(poses()).toEqual([0, 0, 1])
+  tick(100)
+  expect(poses()).toEqual([0, 0, 1])
 })

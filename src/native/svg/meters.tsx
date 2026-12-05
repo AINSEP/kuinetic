@@ -1,7 +1,8 @@
-import { useId } from 'react'
+import { useId, useState } from 'react'
 import { StyleSheet, View } from 'react-native'
-import Animated, { useAnimatedProps } from 'react-native-reanimated'
+import Animated, { useAnimatedProps, useAnimatedReaction, useSharedValue } from 'react-native-reanimated'
 import type { SharedValue } from 'react-native-reanimated'
+import { scheduleOnRN } from 'react-native-worklets'
 import Svg, { ClipPath, Defs, G, Path, Rect } from 'react-native-svg'
 import type { PathProps } from 'react-native-svg'
 import {
@@ -13,6 +14,7 @@ import { clamp01 } from '../../shared/scroll/progress.js'
 import { authoredPathLength, chartLinePath, chartPoints, dashAt, parseViewBox } from '../../shared/svg/draw.js'
 import type { ViewBox } from '../../shared/svg/draw.js'
 import type { CompiledStep } from '../compile/types.js'
+import type { KuiController } from '../playhead/index.js'
 import { preparePathGeometry } from '../path/geometry.js'
 import type { SvgInputs } from './draw.js'
 
@@ -137,21 +139,45 @@ function HorizontalMeter({ kind, count, fraction, colors }: Readonly<{
   </>
 }
 
-function meterValue(kind: MeterTrack['kind'], value: number, count: number) {
-  if (kind === 'segments') return { text: `${segmentsAt(value, count)} of ${count}` }
-  if (kind === 'stars') return { text: `${Number((value * count).toFixed(2))} of ${count}` }
-  return { min: 0, max: 100, now: Math.round(100 * value) }
+function meterLevel(kind: MeterTrack['kind'], value: number, count: number) {
+  'worklet'
+  if (kind === 'segments') return segmentsAt(value, count)
+  if (kind === 'stars') return Number((value * count).toFixed(2))
+  return Math.round(100 * value)
 }
 
-export function MeterArtwork({ shape, fraction, value, input }: Readonly<{
-  shape: MeterTrack; fraction: SharedValue<number>; value: number; input: MeterInputs | undefined
+function meterValue(kind: MeterTrack['kind'], level: number, count: number) {
+  return kind === 'segments' || kind === 'stars' ? { text: `${level} of ${count}` } : { min: 0, max: 100, now: level }
+}
+
+function useMeterLevel(kind: MeterTrack['kind'], count: number, { fraction, state, committed }: {
+  fraction: SharedValue<number>; state: KuiController['state']; committed: number | undefined
+}) {
+  const [level, setLevel] = useState(0)
+  const published = useSharedValue({ level: 0, at: -Infinity })
+  useAnimatedReaction(() => committed === undefined ? {
+    level: meterLevel(kind, fraction.value, count), running: state.value === 'running',
+  } : null, (sample) => {
+    if (!sample || sample.level === published.value.level) return
+    const at = Date.now()
+    // Limit RN accessibility updates during playback; deliver the exact rounded value at rest.
+    if (sample.running && at - published.value.at < 100) return
+    published.value = { level: sample.level, at }
+    scheduleOnRN(setLevel, sample.level)
+  })
+  return committed === undefined ? level : meterLevel(kind, committed, count)
+}
+
+export function MeterArtwork({ shape, fraction, state, committed, input }: Readonly<{
+  shape: MeterTrack; fraction: SharedValue<number>; state: KuiController['state']; committed: number | undefined; input: MeterInputs | undefined
 }>) {
   const requested = input?.count ?? 5
   const count = Number.isFinite(requested) ? Math.max(1, Math.min(100, Math.round(requested))) : 5
   const colors = input?.palette ?? palette
   const { kind } = shape
+  const level = useMeterLevel(kind, count, { fraction, state, committed })
   return <View accessible accessibilityRole="progressbar" accessibilityLabel={input?.label}
-    accessibilityValue={meterValue(kind, value, count)} pointerEvents="none" style={styles.meter}>
+    accessibilityValue={meterValue(kind, level, count)} pointerEvents="none" style={styles.meter}>
     <Svg width="100%" height="100%" viewBox={kind === 'stroke' ? shape.viewBox : horizontalBox}
       accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
       {kind === 'stroke' ? <StrokeMeter shape={shape} fraction={fraction} colors={colors} />

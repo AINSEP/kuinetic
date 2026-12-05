@@ -59,7 +59,7 @@ const INTERNAL = Symbol('nativePlayhead')
 type NativeController = KuiController & {
   [INTERNAL]: {
     restore(): void; state(): PlayheadState; attach(binding: VisibleBinding): () => void
-    forward(): boolean; direction: SharedValue<number>; intent: ReturnType<typeof transportIntent>; runId: SharedValue<number>; generation(): number
+    cancellation(): number; forward(): boolean; direction: SharedValue<number>; intent: ReturnType<typeof transportIntent>; runId: SharedValue<number>; generation(): number
   }
 }
 
@@ -144,6 +144,11 @@ export function useForwardEndpoint(playhead: KuiController, end: number | null |
   })
 }
 
+/** JS-side cancellation, including a cancel not yet applied on the UI thread. */
+export function playbackCancellation(playhead: KuiController): number {
+  return (playhead as NativeController)[INTERNAL].cancellation()
+}
+
 function transportState(host: Host): PlayheadState {
   if (host.paused) return 'paused'
   if (host.live) return 'running'
@@ -157,7 +162,7 @@ function useHost(reporter: Reporter, compiled: CompiledDeclaration | undefined, 
   const { focused } = useContext(KuiContext)
   const device = useDevice()
   const host = useRef<Host>({
-    plan, runs: 0, listeners: new Set(), intentListeners: new Set(), frame: undefined, reporter, held: false, awaitingTextLayout: false, live: false, paused: false, done: false, forward: true, reduce: undefined, delayMs,
+    plan, runs: 0, cancellations: 0, listeners: new Set(), intentListeners: new Set(), frame: undefined, reporter, held: false, awaitingTextLayout: false, live: false, paused: false, done: false, forward: true, reduce: undefined, delayMs,
   }).current
   host.plan = plan
   host.reporter = reporter
@@ -303,7 +308,7 @@ export function usePlayhead(
     (): NativeController => ({
       ...transport(core), ...tuning(core), elapsed, progress, state, samples, declaration,
       [INTERNAL]: { restore: () => settleRun(core, true, false), state: () => transportState(host), attach,
-        forward: () => host.forward, direction, intent, runId, generation: () => host.runs },
+        cancellation: () => host.cancellations, forward: () => host.forward, direction, intent, runId, generation: () => host.runs },
     }),
     [core, elapsed, progress, state, samples, declaration, host, attach, direction, intent, runId],
   )

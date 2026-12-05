@@ -9,10 +9,18 @@ import { clamp01 } from '../../src/shared/scroll/progress'
 import { dashAt } from '../../src/shared/svg/draw'
 import { answerOs } from './os'
 
-jest.mock('react-native-reanimated', () => {
-  const frame = { setActive() {} }
-  return { __esModule: true, ...jest.requireActual('react-native-reanimated'), useFrameCallback: () => frame }
-})
+type TestFrame = { read: (info: { timeSincePreviousFrame: number }) => void; active: boolean }
+const mockFrames = new Set<TestFrame>()
+jest.mock('react-native-reanimated', () => ({
+  __esModule: true, ...jest.requireActual('react-native-reanimated'),
+  useFrameCallback: (read: TestFrame['read']) => {
+    const { useRef } = jest.requireActual('react')
+    const frame: TestFrame = useRef({ read, active: false, setActive(active: boolean) { this.active = active } }).current
+    frame.read = read
+    mockFrames.add(frame)
+    return frame
+  },
+}))
 
 const trees: ReactTestRenderer[] = []
 beforeEach(() => {
@@ -21,6 +29,7 @@ beforeEach(() => {
 })
 afterEach(() => {
   act(() => trees.splice(0).forEach((tree) => tree.unmount()))
+  mockFrames.clear()
   jest.restoreAllMocks()
 })
 
@@ -38,7 +47,7 @@ function mount(fx: Fx, initial?: KuiInputs, attached = true) {
   trees.push(tree)
   const meters = () => tree.root.findAllByType(View).filter((node) => node.props.accessibilityRole === 'progressbar')
   return {
-    root: tree.root, warn: reporter.warn, meters,
+    root: tree.root, warn: reporter.warn, meters, motion: controller,
     access: () => meters()[0]!.props.accessibilityValue,
     read: (shape: typeof Path | typeof Rect) => tree.root.findAllByType(shape).find((node) => node.props.jestAnimatedProps)!,
     seek: (value: number) => act(() => controller.seek(value)),
@@ -162,4 +171,31 @@ it('paints the controlled target with reduced motion disabled by policy', () => 
   const view = mount('progress-ring 1000ms linear rm:disable', { meter: { value: 0.75 } })
   expect(view.read(Path).props.jestAnimatedProps.value.strokeDashoffset).toBeCloseTo(65.9734457)
   expect(view.access()).toEqual({ min: 0, max: 100, now: 75 })
+})
+
+it('reports the same sampled fraction that the uncontrolled ring paints while paused and reversed', () => {
+  const view = mount('progress-ring 1000ms linear')
+  const path = view.read(Path)
+  act(() => { view.motion.play(); view.motion.seek(0.5); view.motion.pause() })
+  expect(view.motion.state.value).toBe('paused')
+  expect(path.props.jestAnimatedProps.value.strokeDashoffset).toBeCloseTo(131.9468915)
+  expect(view.access()).toEqual({ min: 0, max: 100, now: 50 })
+  act(() => { view.motion.reverse(); view.motion.play() })
+  act(() => mockFrames.forEach((frame) => { if (frame.active) frame.read({ timeSincePreviousFrame: 250 }) }))
+  act(() => view.motion.pause())
+  expect(path.props.jestAnimatedProps.value.strokeDashoffset).toBeCloseTo(197.9203372)
+  expect(view.access()).toEqual({ min: 0, max: 100, now: 25 })
+  expect(view.meters()).toHaveLength(1)
+})
+
+it('bounds running accessibility updates but publishes the sampled meter value on pause', () => {
+  jest.spyOn(Date, 'now').mockReturnValue(1000)
+  const view = mount('progress-bar 1000ms linear from:0')
+  act(() => { view.motion.play(); view.motion.seek(0.5) })
+  expect(view.access()).toEqual({ min: 0, max: 100, now: 50 })
+  act(() => view.motion.seek(0.55))
+  expect(view.read(Rect).props.jestAnimatedProps.value.width).toBeCloseTo(55)
+  expect(view.access()).toEqual({ min: 0, max: 100, now: 50 })
+  act(() => view.motion.pause())
+  expect(view.access()).toEqual({ min: 0, max: 100, now: 55 })
 })

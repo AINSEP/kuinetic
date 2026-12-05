@@ -1,14 +1,18 @@
 import { useLayoutEffect, useRef } from 'react'
-import type { ReactNode } from 'react'
+import type { ComponentRef, ReactNode, RefObject } from 'react'
 import { RefreshControl, StyleSheet, Text, View } from 'react-native'
 import type { GestureResponderEvent, PressableStateCallbackType, ViewProps } from 'react-native'
 import Animated, { useAnimatedStyle, useSharedValue } from 'react-native-reanimated'
 import Svg, { Circle, Defs, LinearGradient, Rect, Stop } from 'react-native-svg'
+import type { ActivationSpec } from '../../shared/activation.js'
+import { startsOnEdge } from '../activation.js'
+import type { Edge } from '../activation.js'
 import type { TrackDeclaration } from '../../shared/motion/descriptors.js'
 import type { ResolvedEffect } from '../compile/resolve.js'
 import { quantity, styleTrackOf } from '../compile/styles.js'
 import type { CompiledDeclaration, CompiledStep, StyleTrack } from '../compile/types.js'
 import { useDevice } from '../device.js'
+import { playbackCancellation } from '../playhead/index.js'
 import type { KuiController } from '../playhead/index.js'
 import type { KuiParts } from '../renderers.js'
 import { styleAt, valueAt } from '../style.js'
@@ -200,6 +204,8 @@ interface FeedbackRuntime {
   parts: KuiParts | undefined
   active: boolean
   restart: () => void
+  spec: ActivationSpec | undefined
+  node: RefObject<Pick<ComponentRef<typeof View>, 'measure'> | null>
 }
 
 export function feedbackWaits(bound: CompiledDeclaration | undefined, pressable: boolean) {
@@ -207,7 +213,7 @@ export function feedbackWaits(bound: CompiledDeclaration | undefined, pressable:
     feedback && (feedback.kind === 'copy' || feedback.kind === 'refresh' || (pressable && isBurst(feedback)))) ? 'manual' : undefined
 }
 
-function isBurst(mark: FeedbackTrack) {
+function isBurst(mark: FeedbackTrack): mark is Particles | Ripple {
   return mark.kind === 'ripple' || mark.kind === 'particles'
 }
 
@@ -232,7 +238,27 @@ function useAction(scope: object | undefined, succeeded: ReturnType<typeof useSh
   }
 }
 
-export function useFeedback({ bound, playhead, inputs, parts, active, restart }: FeedbackRuntime) {
+/** Convert the root-space touch to the Pressable's paint space before starting the burst. */
+function useBurstOrigin(origin: BurstFrame['origin'], scope: object | undefined, node: FeedbackRuntime['node']) {
+  const version = useRef(0)
+  useLayoutEffect(() => () => { version.current += 1 }, [scope])
+  return ({ nativeEvent: { pageX, pageY } }: GestureResponderEvent, activate: () => void) => {
+    const request = ++version.current
+    const host = node.current
+    if (!Number.isFinite(pageX) || !Number.isFinite(pageY) || !host) {
+      origin.value = null
+      activate()
+      return
+    }
+    host.measure((...[, , , , left, top]) => {
+      if (request !== version.current) return
+      origin.value = { x: pageX - left, y: pageY - top }
+      activate()
+    })
+  }
+}
+
+export function useFeedback({ bound, playhead, inputs, parts, active, restart, spec, node }: FeedbackRuntime) {
   const origin = useSharedValue<Point | null>(null)
   const succeeded = useSharedValue(false)
   const layers = (bound?.steps ?? []).flatMap((step, index) => step.style.feedback ? [{ step, index }] : [])
@@ -240,28 +266,35 @@ export function useFeedback({ bound, playhead, inputs, parts, active, restart }:
   const paint = layers.filter(({ step }) => step.style.feedback!.kind !== 'refresh')
   const busy = paint.some(({ step }) => step.style.feedback!.kind === 'indicator')
   const copy = paint.some(({ step }) => step.style.feedback!.kind === 'copy')
-  const bursts = paint.some(({ step }) => isBurst(step.style.feedback!))
-  const action = useAction(active ? playhead : undefined, succeeded)
-  const point = ({ nativeEvent }: GestureResponderEvent) => {
-    const { locationX: x, locationY: y } = nativeEvent
-    origin.value = Number.isFinite(x) && Number.isFinite(y) ? { x, y } : null
-  }
-  const press = (event: GestureResponderEvent) => {
-    if (!active) return
-    if (copy) {
+  const bursts = paint.map(({ step }) => step.style.feedback!).filter(isBurst)
+  const pointer = bursts.some(({ pointer }) => pointer)
+  const scope = active ? playhead : undefined
+  const action = useAction(scope, succeeded)
+  const atOrigin = useBurstOrigin(origin, scope, node)
+  const implicit = bursts.length > 0 && playhead.declaration?.parsed.activation === undefined
+  const press = (event: GestureResponderEvent, edge: Edge, activate: () => void) => {
+    if (!active) return activate()
+    if (copy && edge === 'press') {
       succeeded.value = false
-      void action(inputs?.onCopy, () => { succeeded.value = true; restart() })
+      const cancellation = playbackCancellation(playhead)
+      void action(inputs?.onCopy, () => {
+        if (cancellation !== playbackCancellation(playhead)) return
+        succeeded.value = true
+        restart()
+      })
     }
-    if (bursts) {
-      point(event)
-      if (playhead.declaration?.parsed.activation === undefined) restart()
+    const automatic = implicit && edge === 'press'
+    const start = () => {
+      if (automatic) restart()
+      activate()
     }
+    if (pointer && (automatic || startsOnEdge(spec, edge))) atOrigin(event, start)
+    else start()
   }
   const refreshing = inputs?.refreshing === true
   return {
     busy,
-    press: copy || bursts ? press : undefined,
-    pressIn: bursts ? point : undefined,
+    press,
     layer: paint.length > 0 ? <Layers layers={paint} playhead={playhead} origin={origin} succeeded={succeeded} parts={parts} /> : null,
     refreshControl: refresh ? <RefreshControl refreshing={refreshing} onRefresh={() => {
       if (!refreshing) void action(inputs?.onRefresh)

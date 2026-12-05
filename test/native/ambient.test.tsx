@@ -1,6 +1,6 @@
 import { useContext } from 'react'
-import type { ReactElement, ReactNode } from 'react'
-import { AccessibilityInfo, Dimensions, StyleSheet, Text, View } from 'react-native'
+import type { ComponentType, ReactElement, ReactNode } from 'react'
+import { AccessibilityInfo, Button, Dimensions, ScrollView, StyleSheet, Text, View } from 'react-native'
 import type { EmitterSubscription } from 'react-native'
 import { useSharedValue } from 'react-native-reanimated'
 import type { FrameInfo } from 'react-native-reanimated'
@@ -15,6 +15,9 @@ import { Kui, useKui } from '../../src/native/index'
 import type { KuiController, KuiProps, StepSample } from '../../src/native/index'
 import type { Measurable } from '../../src/native/visibility'
 import { normalizeFx } from '../../src/shared/fx'
+
+jest.mock('kuinetic/native', () => jest.requireActual('../../src/native/index'), { virtual: true })
+const { default: Ambient } = jest.requireActual<{ default: ComponentType }>('../../examples/native/screens/Ambient')
 
 interface Frame {
   read(info: FrameInfo): void
@@ -340,4 +343,37 @@ it('does not keep an offscreen controller running for an attachment with no pain
   measure()
   expect(activeFrames()).toBe(0)
   expect(controller.elapsed.value).toBe(0)
+})
+
+it('holds and resumes the Ambient example starfield on ordinary scrolling without a layout event', () => {
+  const tree = render(<Kui.Provider><Ambient /></Kui.Provider>)
+  const button = tree.root.findAllByType(Button).find(({ props }) => props.title === 'starfield')!
+  act(() => button.props.onPress())
+  const scroller = tree.root.findByType(ScrollView)
+  // The viewport stays fixed while scrolling moves only the measured preview.
+  scroller.instance.measureInWindow = (read: (x: number, y: number, w: number, h: number) => void) => read(0, 0, 300, 250)
+  measure()
+  expect(activeFrames()).toBe(1)
+  frame(1000)
+  const pattern = tree.root.findAllByType(Pattern)[0]!
+  const start = painted(pattern).x
+  expect(start).toBeGreaterThan(0)
+  const scroll = (y: number) => {
+    box.y = -y
+    act(() => scroller.props.onScroll?.({ nativeEvent: {
+      contentOffset: { x: 0, y }, layoutMeasurement: { width: 300, height: 250 }, contentSize: { width: 300, height: 1500 },
+      contentInset: { top: 0, right: 0, bottom: 0, left: 0 },
+    } }))
+    measure()
+  }
+  scroll(250)
+  expect(activeFrames()).toBe(0)
+  frame(1000)
+  expect(painted(pattern).x).toBe(start)
+  scroll(0)
+  expect(activeFrames()).toBe(1)
+  frame(null, 2500)
+  expect(painted(pattern).x).toBe(start)
+  frame(1000)
+  expect(painted(pattern).x).toBeGreaterThan(start)
 })

@@ -21,6 +21,8 @@ import { preparePathGeometry } from '../path/geometry.js'
 import { applyCurve, curveOf } from '../playhead/sample.js'
 import type { Curve } from '../playhead/sample.js'
 import type { SvgInputs } from './draw.js'
+import { paintAt } from './sample.js'
+import type { Layer } from './sample.js'
 
 const AnimatedPath = Animated.createAnimatedComponent(Path)
 const AnimatedTextPath = Animated.createAnimatedComponent(TextPath)
@@ -154,27 +156,30 @@ function progressAt(rest: number | undefined, sample: StepSample | undefined): n
   'worklet'
   return rest ?? sample?.progress ?? 0
 }
-export function MorphPath({ mark, samples, step, rest }: Readonly<Progress & { mark: Extract<MorphMark, { kind: 'morph' }> }>) {
-  const { props, plan } = mark
+export function MorphPath({ paints, samples, settle }: Readonly<Layer<Extract<MorphMark, { kind: 'morph' }>>>) {
   const animatedProps = useAnimatedProps<PathProps>(() => {
+    const { mark: { props, plan }, progress: t } = paintAt(paints, samples.value, settle)
     if (!plan) return { d: props.d }
     const { pairs, colors, curve } = plan
-    const t = progressAt(rest, samples.value[step])
     if (!curve) return { d: sampleMorph(pairs[0]!, t) }
     const { index, progress } = loopPosition(clamp01(t) * pairs.length, 1, pairs.length, (position) => applyCurve(curve, position))
     return { d: sampleMorph(pairs[index]!, progress), ...(colors.length > 0 && {
       fill: interpolateColor(progress, [0, 1], [colors[index]!, colors[index + 1]!], 'RGB', { gamma: 1 }),
     }) }
-  }, [plan, props.d, samples, step, rest], adaptFill)
-  return <AnimatedPath {...props} animatedProps={animatedProps} />
+  }, [paints, samples, settle], adaptFill)
+  return <AnimatedPath {...paints[0]!.mark.props} animatedProps={animatedProps} />
 }
 
-export function CurvedText({ mark, box, samples, step, rest }: Readonly<Progress & { mark: Extract<MorphMark, { kind: 'text-path' }>; box: ViewBox }>) {
+export function CurvedText({ paints, box, samples, settle }: Readonly<Layer<Extract<MorphMark, { kind: 'text-path' }>> & { box: ViewBox }>) {
   const id = `kui-curve-${useId()}`
-  const { d, value, range } = mark
-  const animatedProps = useAnimatedProps<TextPathProps>(() => ({ startOffset: startOffsetAt(range, progressAt(rest, samples.value[step])) }), [range, samples, step, rest])
+  const { d, value } = paints[0]!.mark
+  const animatedProps = useAnimatedProps<TextPathProps>(() => {
+    const { mark: { range }, progress } = paintAt(paints, samples.value, settle)
+    return { startOffset: startOffsetAt(range, progress) }
+  }, [paints, samples, settle])
+  const curve = useAnimatedProps(() => ({ d: paintAt(paints, samples.value, settle).mark.d }), [paints, samples, settle])
   return <>
-    <Defs><Path id={id} d={d} /></Defs>
+    <Defs><AnimatedPath id={id} d={d} animatedProps={curve} /></Defs>
     <Text fill="#176181" fontSize={box.height / 6}>
       <AnimatedTextPath href={`#${id}`} animatedProps={animatedProps}>{value}</AnimatedTextPath>
     </Text>

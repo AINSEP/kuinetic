@@ -1,9 +1,11 @@
+import { useSharedValue } from 'react-native-reanimated'
 import { Line, Path, TextPath } from 'react-native-svg'
 import { act, create } from 'react-test-renderer'
 import type { ReactTestInstance, ReactTestRenderer } from 'react-test-renderer'
 import * as worklets from 'react-native-worklets'
 import { Kui, useKui } from '../../src/native/index'
-import type { KuiController, SvgInputs } from '../../src/native/index'
+import type { KuiController, StepSample, SvgInputs } from '../../src/native/index'
+import { ToggleIcon } from '../../src/native/svg/morph'
 import { sampleMorph } from '../../src/shared/path/morph'
 import { loopPosition } from '../../src/shared/svg/morph'
 import { startOffsetAt } from '../../src/shared/svg/text-path'
@@ -267,4 +269,53 @@ it('workletizes the shared data samplers and all of the morph sampler’s callab
     for (const value of Object.values(worklet.__closure ?? {})) if (typeof value === 'function') check(value)
   }
   for (const fn of [sampleMorph, loopPosition, startOffsetAt]) check(fn)
+})
+
+it('hands off text-path paint and sample at 100ms and retraces on reverse', () => {
+  const { root, controller, warn } = mount(
+    'text-path 100ms linear from:0% to:50%, text-path 100ms linear at:after from:50% to:100% curve:"M0 30 H100"',
+    { ...artwork, text: 'Curve' },
+  )
+  const text = root.findByType(TextPath)
+  act(() => controller.play())
+  advance(150)
+  expect(paint(text).startOffset).toBe('75%')
+  expect(paint(root.findByType(Path)).d).toBe('M0 30 H100')
+  act(() => controller.reverse())
+  advance(50)
+  expect(paint(text).startOffset).toBe('50%')
+  advance(50)
+  expect(paint(text).startOffset).toBe('25%')
+  expect(paint(root.findByType(Path)).d).toBe(source)
+  expect(warn).not.toHaveBeenCalled()
+})
+
+it('hands off path-morph topology and sample together and retraces the prior pose', () => {
+  const { root, controller, warn } = mount(
+    `icon-morph 100ms linear to:"${target}", icon-morph 100ms linear at:after from:"${target}" to:"${third}"`,
+  )
+  const path = root.findByType(Path)
+  act(() => controller.play())
+  advance(150)
+  expect(paint(path).d).toBe('M10,40 C20,40 30,40 40,40 C50,40 60,40 70,40')
+  act(() => controller.reverse())
+  advance(100)
+  expect(paint(path).d).toBe(mid)
+  expect(warn).not.toHaveBeenCalled()
+})
+
+
+it('keeps a time-driven plus icon in its initial pose before its sample arrives', () => {
+  function PendingIcon() {
+    const samples = useSharedValue<StepSample[]>([])
+    return <ToggleIcon mark={{ kind: 'icon', icon: 'plus', key: 'icon', click: false, dots: false }}
+      box={{ left: 0, top: 0, width: 24, height: 24 }} samples={samples} step={0} rest={undefined} />
+  }
+  let tree!: ReactTestRenderer
+  act(() => { tree = create(<PendingIcon />) })
+  trees.push(tree)
+  expect(tree.root.findAllByType(Line).map(paint)).toEqual([
+    expect.objectContaining({ x1: 4, y1: 12, x2: 20, y2: 12 }),
+    expect.objectContaining({ x1: 12, y1: 4, x2: 12, y2: 20 }),
+  ])
 })

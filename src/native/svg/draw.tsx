@@ -11,7 +11,7 @@ import type { ChartBar, ViewBox } from '../../shared/svg/draw.js'
 import type { PresetDescriptor, PrimitiveDescriptor } from '../../shared/motion/descriptors.js'
 import type { ParameterSchema } from '../../shared/types.js'
 import type { CompiledStep } from '../compile/types.js'
-import { preparePathGeometry } from '../path/geometry.js'
+import { hasDrawablePath, preparePathGeometry } from '../path/geometry.js'
 import type { KuiParts } from '../renderers.js'
 import { morphMarks, morphPresets } from './morph.js'
 import type { MorphMark } from './morph.js'
@@ -27,7 +27,7 @@ export interface SvgInputs {
   text?: string
 }
 
-export type PathPaint = { kind: 'dash'; length: number } | { kind: 'color'; length: number; colors: [string, string, string]; base: string }
+export type PathPaint = { kind: 'dash'; length: number } | { kind: 'color'; colors: [string, string, string]; base: string }
 export type FillPaint = { kind: 'fill'; horizontal: boolean; outline: boolean }
 export type SvgMark =
   | MorphMark
@@ -60,27 +60,32 @@ export function svgParameters({ preset, primitive }: { preset?: PresetDescriptor
   return params
 }
 
-function gradientPaint(params: CompiledStep['params'], stroke: PathProps['stroke'], length: number): PathPaint {
+function gradientPaint(params: CompiledStep['params'], stroke: PathProps['stroke']): PathPaint {
   const base = typeof stroke === 'string' && processColor(stroke) != null ? stroke : '#176181'
   const colors = (['stroke-from', 'stroke-via', 'stroke-to'] as const).map((name) =>
     processColor(params[name]) != null ? params[name]! : base) as [string, string, string]
-  return { kind: 'color', length, colors, base }
+  return { kind: 'color', colors, base }
+}
+
+function drawLength(step: CompiledStep, d: string, pathLength?: number) {
+  const authored = authoredPathLength(step.params.length!) ?? authoredPathLength(String(pathLength))
+  if (authored === undefined) return preparePathGeometry(d, { warn() {} })?.length
+  return hasDrawablePath(d) ? authored : undefined
 }
 
 function pathMark(
   step: CompiledStep, key: string, { pathLength, ...props }: NonNullable<SvgInputs['paths']>[string],
   problems: string[],
 ): SvgMark[] {
-  const length = preparePathGeometry(props.d, { warn: () => problems.push(`path "${key}" has invalid or empty SVG geometry`) })?.length
-  if (length === undefined) return []
   const track = step.tracks[0]!.id
-  if (track === GRADIENT_STROKE_TRACK.id) {
-    return [{ kind: 'path', key, props, paint: gradientPaint(step.params, props.stroke, length) }]
+  const draw = step.primitive === PATH_DRAW_DESCRIPTOR.id && track !== GRADIENT_STROKE_TRACK.id
+  const length = draw ? drawLength(step, props.d, pathLength) : undefined
+  if (draw ? length === undefined : !hasDrawablePath(props.d)) {
+    problems.push(`path "${key}" has invalid or empty SVG geometry`)
+    return []
   }
-  if (step.primitive === PATH_DRAW_DESCRIPTOR.id) {
-    const units = authoredPathLength(step.params.length!) ?? authoredPathLength(String(pathLength)) ?? length
-    return [{ kind: 'path', key, props, paint: { kind: 'dash', length: units } }]
-  }
+  if (track === GRADIENT_STROKE_TRACK.id) return [{ kind: 'path', key, props, paint: gradientPaint(step.params, props.stroke) }]
+  if (draw) return [{ kind: 'path', key, props, paint: { kind: 'dash', length: length! } }]
   return [{ kind: 'path', key, props, paint: { kind: 'fill', horizontal: track === CHART_AREA_FILL_TRACK.id, outline: step.params.outline === 'true' } }]
 }
 

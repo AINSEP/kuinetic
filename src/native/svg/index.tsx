@@ -8,10 +8,13 @@ import type { ViewBox } from '../../shared/svg/draw.js'
 import { clamp01 } from '../../shared/scroll/progress.js'
 import type { CompiledDeclaration } from '../compile/types.js'
 import { useDevice } from '../device.js'
-import type { KuiController, StepSample } from '../playhead/index.js'
+import type { KuiController } from '../playhead/index.js'
 import type { KuiParts } from '../renderers.js'
 import type { FillPaint, PathPaint, SvgMark, SvgTrack } from './draw.js'
 import { CurvedText, MorphPath, ToggleIcon } from './morph.js'
+import type { MorphMark } from './morph.js'
+import { paintAt } from './sample.js'
+import type { Layer, Paint } from './sample.js'
 import { MeterArtwork } from './meters.js'
 import type { MeterInputs, MeterTrack } from './meters.js'
 
@@ -19,29 +22,9 @@ const AnimatedPath = Animated.createAnimatedComponent(Path)
 const AnimatedRect = Animated.createAnimatedComponent(Rect)
 const AnimatedGroup = Animated.createAnimatedComponent(RNSVGGroup)
 
-interface Paint<T> {
-  mark: T
-  step: number
-}
 type PathMark = Extract<SvgMark, { kind: 'path' }>
 type BarMark = Extract<SvgMark, { kind: 'bar' }>
 type LogoMark = Extract<SvgMark, { kind: 'logo' }>
-interface Layer<T> {
-  paints: Paint<T>[]
-  samples: KuiController['samples']
-  settle: boolean
-}
-
-function paintAt<T>(paints: Paint<T>[], samples: StepSample[], settle: boolean) {
-  'worklet'
-  let current = paints[0]!
-  for (const paint of paints) {
-    if (samples[paint.step]?.state === 'before') continue
-    current = paint
-  }
-  const progress = settle ? 1 : samples[current.step]?.progress ?? 0
-  return { mark: current.mark, progress }
-}
 
 function adaptStroke(props: Record<string, unknown>) {
   'worklet'
@@ -50,17 +33,17 @@ function adaptStroke(props: Record<string, unknown>) {
 
 function StrokePath({ props, paints, samples, settle }: Layer<PathPaint> & { props: PathProps }) {
   const gradient = paints.find(({ mark }) => mark.kind === 'color')?.mark as Extract<PathPaint, { kind: 'color' }> | undefined
-  const dashes = paints.some(({ mark }) => mark.kind === 'dash')
+  const dash = paints.find(({ mark }) => mark.kind === 'dash')?.mark as Extract<PathPaint, { kind: 'dash' }> | undefined
   const animatedProps = useAnimatedProps<PathProps>(() => {
     const { mark, progress } = paintAt(paints, samples.value, settle)
     if (mark.kind === 'color') {
       const stroke = interpolateColor(clamp01(progress), [0, 0.5, 1], mark.colors, 'RGB', { gamma: 1 })
-      return { stroke, ...(dashes && { strokeDasharray: [mark.length, mark.length], strokeDashoffset: 0 }) }
+      return { stroke, ...(dash && { strokeDasharray: [dash.length, dash.length], strokeDashoffset: 0 }) }
     }
     const { dasharray, dashoffset } = dashAt(mark.length, progress)
     return { strokeDasharray: dasharray > 0 ? [dasharray, dasharray] : undefined, strokeDashoffset: dashoffset,
       ...(gradient && { stroke: gradient.base }) }
-  }, [paints, samples, settle, gradient, dashes], adaptStroke)
+  }, [paints, samples, settle, gradient, dash], adaptStroke)
   return <AnimatedPath fill="none" stroke="#176181" {...props} animatedProps={animatedProps} />
 }
 
@@ -127,14 +110,17 @@ function PaintedLogo({ box, paints, samples, settle, children }: Readonly<Layer<
 
 function collectArtwork(bound: CompiledDeclaration) {
   const layers = new Map<string, Paint<SvgMark>[]>()
-  bound.steps.forEach(({ style: { svg } }, step) => {
-    if (!svg) return
+  // Keep the compiled index when ordering each layer's paints by their scheduled handoff.
+  const scheduled = bound.steps.map(({ style: { svg }, startMs }, step) => ({ svg, startMs, step }))
+    .sort((a, b) => a.startMs - b.startMs)
+  for (const { svg, step } of scheduled) {
+    if (!svg) continue
     for (const mark of svg.marks) {
       const key = `${mark.kind}:${mark.key}`
       if (!layers.has(key)) layers.set(key, [])
       layers.get(key)!.push({ mark, step })
     }
-  })
+  }
   return layers
 }
 
@@ -153,24 +139,25 @@ function SvgArtwork({ bound, viewport, parts, playhead, iconOn }: Readonly<{
         if (mark.kind === 'path') return <PaintedPath key={key} box={box} paints={paints as Paint<PathMark>[]} samples={samples} settle={settle} />
         if (mark.kind === 'bar') return <PaintedBar key={key} paints={paints as Paint<BarMark>[]} samples={samples} settle={settle} />
         if (mark.kind === 'logo') return <PaintedLogo key={key} box={box} paints={paints as Paint<LogoMark>[]} samples={samples} settle={settle}>{parts![mark.key]}</PaintedLogo>
-        const end = mark.kind === 'icon' && mark.click ? Number(iconOn) : 1
-        const progress = { samples, step: paints[0]!.step, rest: settle ? end : undefined }
-        if (mark.kind === 'morph') return <MorphPath key={key} mark={mark} {...progress} />
-        if (mark.kind === 'text-path') return <CurvedText key={key} mark={mark} box={box} {...progress} />
-        return <ToggleIcon key={key} mark={mark} box={box} {...progress} />
+        if (mark.kind === 'morph') return <MorphPath key={key} paints={paints as Paint<Extract<MorphMark, { kind: 'morph' }>>[]} {...{ samples, settle }} />
+        if (mark.kind === 'text-path') return <CurvedText key={key} paints={paints as Paint<Extract<MorphMark, { kind: 'text-path' }>>[]} {...{ box, samples, settle }} />
+        const end = mark.click ? Number(iconOn) : 1
+        return <ToggleIcon key={key} mark={mark} box={box} samples={samples} step={paints[0]!.step} rest={settle ? end : undefined} />
       })}
     </Svg>
   )
 }
 
-function MeterLayer({ paints, samples, settle, input }: Readonly<Layer<MeterTrack> & { input?: MeterInputs }>) {
+function MeterLayer({ paints, samples, settle, state, input }: Readonly<Layer<MeterTrack> & {
+  state: KuiController['state']; input?: MeterInputs
+}>) {
   const value = clamp01(input?.value ?? 1)
   const fraction = useDerivedValue(() => {
     const { mark, progress } = paintAt(paints, samples.value, settle)
     const from = mark.kind === 'stroke' ? 0 : mark.from
     return value * (from + (1 - from) * clamp01(progress))
   })
-  return <MeterArtwork shape={paints[0]!.mark} fraction={fraction} value={value} input={input} />
+  return <MeterArtwork shape={paints[0]!.mark} {...{ fraction, state, input }} committed={input?.value === undefined ? undefined : value} />
 }
 
 function SvgMeters({ bound, playhead, input }: Readonly<{
@@ -180,7 +167,7 @@ function SvgMeters({ bound, playhead, input }: Readonly<{
   const { reducedMotion } = useDevice()
   const settle = reducedMotion === true && bound.reducedMotion !== 'shorten'
   return [...paints].map(([name, group]) =>
-    <MeterLayer key={name} paints={group} samples={playhead.samples} settle={settle} input={input} />)
+    <MeterLayer key={name} paints={group} samples={playhead.samples} state={playhead.state} settle={settle} input={input} />)
 }
 
 function collectMeters(bound: CompiledDeclaration) {

@@ -91,6 +91,7 @@ at its top and the owner amendments at its bottom win over the plan body.
 | B10–B16 | Review 2 fixes (family A) | (pending) | Cloud software checks, device verification pending |
 | — | Review 2 fixes (family B) | (pending) | GitHub CI pending |
 | Review 2 fixes (family C) | Scroll, layout, form and navigation regressions | (pending) | GitHub CI and device verification pending |
+| Review 2 fixes (family D) | SVG handoffs and geometry, meter accessibility, feedback, media and ambient scroll holds | (pending) | GitHub CI and device verification pending |
 
 ## Next
 
@@ -165,6 +166,15 @@ at its top and the owner amendments at its bottom win over the plan body.
   explains the unsupported mode. Switch to `contentInsetAdjustmentBehavior="never"` and
   authored `contentInset={{ top: 44 }}`. Confirm the timeline advances from zero as
   `contentOffset.y` moves from −44 to 0.
+- Review 2 family D, on iOS and Android Fabric: tap an offset label 40 pt inside a button at
+  label-local (12, 24) and confirm the burst starts at host-local (52, 24) and stays anchored on release.
+  Halfway through a 900 ms Ken Burns, left wipe and blur, confirm the crop, 50% clip and blur repaint
+  together. Retarget a live linear flight from x=100 to x=300 near 55% (start x=0) and check frame-by-frame
+  that its first replacement pose is x=55, with no 20 pt jump. Fail the first boil decode and confirm
+  frames two and three still paint, with the last usable drawing held over failed slots.
+  Check text-path and morph handoffs in both directions and compare VoiceOver/TalkBack with a paused,
+  then reversed ring. Scroll the Ambient starfield off and back onscreen without resizing
+  and confirm it holds and resumes without a catch-up jump.
 
 - B43: Verify real iOS and Android video builds, surface stacking, playback/seek/mute, background audio and teardown.
 - B46: On iOS and Android, verify projected paint and sibling hit order, touch response,

@@ -2,8 +2,9 @@ import { useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { StyleSheet, View } from 'react-native'
 import type { ImageURISource, LayoutRectangle, ViewProps } from 'react-native'
-import Animated, { useAnimatedProps, useAnimatedStyle, useSharedValue } from 'react-native-reanimated'
+import Animated, { useAnimatedProps, useAnimatedReaction, useAnimatedStyle, useSharedValue } from 'react-native-reanimated'
 import type { SharedValue } from 'react-native-reanimated'
+import { scheduleOnUI } from 'react-native-worklets'
 import Svg, { ClipPath, Defs, G, Image as SvgImage, Polygon, RNSVGGroup } from 'react-native-svg'
 import { boilIntervalMs, LINE_BOIL_DESCRIPTOR } from '../../shared/media/boil.js'
 import { SLAT_ASSEMBLE_DESCRIPTOR } from '../../shared/media/descriptors.js'
@@ -189,14 +190,16 @@ function Slat({ id, source, size, paint, index, playback }: Readonly<{
   </Animated.View>
 }
 
-function CompareImage({ media, size, playback, paints }: Readonly<{
-  media: FramingMedia; size: Size; playback: MediaPlayback; paints: Paint<MaskTrack>[]
+function CompareImage({ media, size, playback, paints, surface }: Readonly<{
+  media: FramingMedia; size: Size; playback: MediaPlayback; paints: Paint<MaskTrack>[]; surface: FramingProps['surface']
 }>) {
   const id = useId()
   return <Svg width="100%" height="100%">
     <Defs><SvgClip id={id} box={{ left: 0, top: 0, ...size }} playback={{ ...playback, paints }} /></Defs>
-    <Crop source={media.image!} size={size} />
-    <G clipPath={`url(#${id})`}><Crop source={media.after!} size={size} /></G>
+    {surface(size, <>
+      <Crop source={media.image!} size={size} />
+      <G clipPath={`url(#${id})`}><Crop source={media.after!} size={size} /></G>
+    </>)}
   </Svg>
 }
 
@@ -218,11 +221,14 @@ function FlightImage({ source, size, target, paint, playback }: Readonly<{
   useLayoutEffect(() => {
     const start = { x: 0, y: 0, width, height }
     const end = { x, y, width: toWidth, height: toHeight }
-    const p = clamp01(paintSample(samples.value, step).progress)
-    const at = p > 0 && p < 1 ? p : 0
-    // Sample the old overlay (including its lift) before publishing the replacement segment.
-    const displayed = at > 0 ? flightBox(path.value, at) : start
-    path.value = { first: segment(start, displayed, 0), last: segment(displayed, end, lift), at }
+    scheduleOnUI(() => {
+      'worklet'
+      const p = clamp01(paintSample(samples.value, step).progress)
+      const at = p > 0 && p < 1 ? p : 0
+      // The frame and path must be read on the same UI turn as the write.
+      const displayed = at > 0 ? flightBox(path.value, at) : start
+      path.value = { first: segment(start, displayed, 0), last: segment(displayed, end, lift), at }
+    })
   }, [width, height, x, y, toWidth, toHeight, lift, step, path, samples])
 
   // Keep the successfully decoded node mounted until the requested source actually loads.
@@ -251,42 +257,60 @@ function FlightLayer({ source, ready, onLoad, path, samples, reduced, step }: Re
     style={[styles.absolute, animatedStyle, !ready && styles.hidden]} onLoad={onLoad} />
 }
 
-function BoilFrame({ source, i, count, interval, elapsed, start, reduced, ready, onLoad }: Readonly<{
-  source: MediaSource; i: number; count: number; interval: number; elapsed: SharedValue<number>;
-  start: number; reduced: boolean; ready: boolean; onLoad: () => void
+type Decode = 'pending' | 'loaded' | 'failed'
+
+function BoilFrame({ source, index, selected, onLoad, onError }: Readonly<{
+  source: MediaSource; index: number; selected: SharedValue<number>; onLoad: () => void; onError: () => void
 }>) {
-  const style = useAnimatedStyle(() => {
-    const index = reduced || !ready ? 0 : Math.floor(Math.max(0, elapsed.value - start) / interval) % count
-    return { opacity: Number(i === index) }
-  }, [i, count, interval, elapsed, start, reduced, ready])
-  return <Animated.Image source={source} fadeDuration={0} resizeMode="cover" onLoad={onLoad} style={[StyleSheet.absoluteFill, style]} />
+  const style = useAnimatedStyle(() => ({ opacity: Number(index === selected.value) }), [index, selected])
+  return <Animated.Image source={source} fadeDuration={0} resizeMode="cover" onLoad={onLoad} onError={onError} style={[StyleSheet.absoluteFill, style]} />
 }
 
 function BoilImages({ frames, elapsed, paint, reduced }: {
   frames: readonly MediaSource[]; elapsed: SharedValue<number>; paint: Paint<Boil> & { start: number }; reduced: boolean
 }) {
-  const [loaded, setLoaded] = useState<ReadonlySet<number>>(() => new Set())
-  return frames.map((source, i) => <BoilFrame key={i} {...{ source, i, elapsed, reduced }}
-    count={frames.length} interval={paint.track.interval} start={paint.start} ready={loaded.size === frames.length}
-    onLoad={() => setLoaded((old) => new Set(old).add(i))} />)
+  const status = useSharedValue<Decode[]>(frames.map(() => 'pending'))
+  const selected = useSharedValue(0)
+  const { track: { interval }, start } = paint
+  const count = frames.length
+  useAnimatedReaction(() => ({
+    wanted: reduced ? 0 : Math.floor(Math.max(0, elapsed.value - start) / interval) % count,
+    decoded: status.value,
+  }), ({ wanted, decoded }) => {
+    if (decoded[wanted] === 'loaded') selected.value = wanted
+    else if (reduced || decoded[selected.value] !== 'loaded') {
+      const first = decoded.indexOf('loaded')
+      if (first >= 0) selected.value = first
+      else if (decoded[0] === 'failed') selected.value = -1
+    }
+  })
+  const record = (index: number, decode: Decode) => status.modify((previous) => {
+    'worklet'
+    const next = previous.slice()
+    next[index] = decode
+    return next
+  })
+  return frames.map((source, index) => <BoilFrame key={index} {...{ source, index, selected }}
+    onLoad={() => record(index, 'loaded')} onError={() => record(index, 'failed')} />)
 }
 
 const styles = StyleSheet.create({ absolute: { position: 'absolute' }, clip: { overflow: 'hidden' }, hidden: { opacity: 0 } })
 
 type FramingProps = Readonly<{
   media: FramingMedia; playback: MediaPlayback; elapsed: SharedValue<number>; steps: CompiledStep[]
+  surface: (size: Size, children: ReactNode) => ReactNode
 }>
 
 type FramingPaintStep = Paint<FramingTrack> & { start: number }
 type FramingSurfaceProps = Readonly<Omit<FramingProps, 'steps'> & { size: Size }>
 
-function FramingPaint({ media, size, playback, paint, elapsed }: Readonly<FramingSurfaceProps & { paint: FramingPaintStep }>) {
+function FramingPaint({ media, size, playback, paint, elapsed, surface }: Readonly<FramingSurfaceProps & { paint: FramingPaintStep }>) {
   const id = useId()
   const { track } = paint
   if (track.kind === 'pan') return <Svg width="100%" height="100%">
-    <PanImage source={media.image!} {...{ size, playback }} paint={{ ...paint, track }} />
+    {surface(size, <PanImage source={media.image!} {...{ size, playback }} paint={{ ...paint, track }} />)}
   </Svg>
-  if (track.kind === 'compare') return <CompareImage {...{ media, size, playback }} paints={[{ step: paint.step, track: track.mask }]} />
+  if (track.kind === 'compare') return <CompareImage {...{ media, size, playback, surface }} paints={[{ step: paint.step, track: track.mask }]} />
   if (track.kind === 'flight') return <FlightImage source={media.image!} {...{ size, playback }}
     target={destinationOf(media, track)!} paint={{ ...paint, track }} />
   if (track.kind === 'boil') return <BoilImages key={JSON.stringify(media.frames!.map(sourceKey))} frames={media.frames!}
@@ -304,11 +328,11 @@ function FramingLayer({ paint, paints, ...props }: Readonly<FramingSurfaceProps 
   </Animated.View>
 }
 
-export function FramingArtwork({ children, media, playback, steps, elapsed }: Readonly<FramingProps & { children: ReactNode }>) {
+export function FramingArtwork({ children, media, playback, steps, elapsed, surface }: Readonly<FramingProps & { children: ReactNode }>) {
   const { size, onLayout } = useSize()
   const paints = useMemo(() => steps.flatMap(({ style, startMs: start }, step) => style.framing ? [{ step, track: style.framing, start }] : []), [steps])
   return <>{children}<View pointerEvents="none" onLayout={onLayout} accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
     style={StyleSheet.absoluteFill}>
-    {size && paints.map((paint) => <FramingLayer key={paint.step} {...{ media, size, playback, paint, paints, elapsed }} />)}
+    {size && paints.map((paint) => <FramingLayer key={paint.step} {...{ media, size, playback, paint, paints, elapsed, surface }} />)}
   </View></>
 }

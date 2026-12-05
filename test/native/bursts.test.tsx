@@ -1,5 +1,5 @@
 import type { ReactElement } from 'react'
-import { StyleSheet, View } from 'react-native'
+import { StyleSheet, Text, View } from 'react-native'
 import { Circle, Path } from 'react-native-svg'
 import { act, create } from 'react-test-renderer'
 import type { ReactTestRenderer } from 'react-test-renderer'
@@ -25,12 +25,18 @@ jest.mock('react-native-reanimated', () => {
   }
 })
 
-const point = (x?: number, y?: number) => ({ nativeEvent: { locationX: x, locationY: y } })
+const point = (x?: number, y?: number) => ({
+  nativeEvent: { locationX: x, locationY: y, pageX: x, pageY: y },
+})
 const pressTarget = (tree: ReactTestRenderer) => tree.root.findAll((node) =>
   node.type !== Kui.Pressable && typeof node.props.onPressIn === 'function')[0]!
 
 const trees = new Set<ReactTestRenderer>()
+type Measure = { measure: (read: (...bounds: number[]) => void) => void }
+const prototype = (View as unknown as { prototype: Measure }).prototype
+
 beforeEach(() => {
+  jest.spyOn(prototype, 'measure').mockImplementation((read) => read(0, 0, 100, 80, 0, 0))
   jest.spyOn(worklets, 'scheduleOnUI').mockImplementation((fn: (...args: unknown[]) => void, ...args: unknown[]) => fn(...args))
   jest.spyOn(worklets, 'scheduleOnRN').mockImplementation((fn: (...args: unknown[]) => void, ...args: unknown[]) => fn(...args))
 })
@@ -142,4 +148,33 @@ it('suppresses burst particles when the OS requests reduced motion', () => {
   const tree = render(<Scene />)
   act(() => { pressable(tree).onPress(point(12, 24)); motion.seek(0.5) })
   expect(pieces(tree).map((node) => node.props.jestAnimatedStyle.value.opacity)).toEqual([0, 0, 0, 0, 0])
+})
+
+it('latches a pointer origin in the paint host when an offset label gets the hit', () => {
+  const tree = render(<Kui.Pressable fx="ripple 500ms linear on:press origin:pointer">
+    <Text style={{ marginLeft: 40 }}>Offset label</Text>
+  </Kui.Pressable>)
+  measure(tree, 100, 80)
+  jest.mocked(prototype.measure).mockImplementation((read) => read(0, 0, 100, 80, 100, 200))
+  const labelTap = {
+    nativeEvent: { locationX: 12, locationY: 24, pageX: 152, pageY: 224, target: 42 },
+  }
+  act(() => pressable(tree).onPressIn(labelTap))
+  advance(40)
+  expect(ripple(tree)).toMatchObject({ cx: 52, cy: 24, opacity: 0.6 })
+  const release = { ...labelTap, nativeEvent: { ...labelTap.nativeEvent, pageX: 164, locationX: 24 } }
+  act(() => { pressable(tree).onPressOut(release); pressable(tree).onPress(release) })
+  expect(ripple(tree)).toMatchObject({ cx: 52, cy: 24 })
+})
+
+it('ignores a superseded host measurement instead of moving the newer burst', () => {
+  const tree = render(<Kui.Pressable fx="ripple 500ms linear origin:pointer" />)
+  let first!: (...bounds: number[]) => void
+  jest.mocked(prototype.measure).mockImplementationOnce((read) => { first = read })
+  act(() => pressable(tree).onPress(point(12, 24)))
+  act(() => pressable(tree).onPress(point(32, 44)))
+  advance(40)
+  expect(ripple(tree)).toMatchObject({ cx: 32, cy: 44, opacity: 0.6 })
+  act(() => first(0, 0, 100, 80, 0, 0))
+  expect(ripple(tree)).toMatchObject({ cx: 32, cy: 44, opacity: 0.6 })
 })
