@@ -1,4 +1,5 @@
 import { svgParameters } from '../svg/draw.js'
+import { morphPresets, svgLoopLegs } from '../svg/morph.js'
 import { ADVANCED_TIER_CATALOG, DEFAULT_TIER_CATALOG, THREE_D_TIER_CATALOG } from '../../shared/catalog/index.js'
 import type { PresetDescriptor, PrimitiveDescriptor, TrackDescriptor } from '../../shared/motion/descriptors.js'
 import { PROGRESS_RING_TRACK } from '../../shared/motion/meters.js'
@@ -83,7 +84,7 @@ type Found = NonNullable<ReturnType<typeof find>>
 
 /** Sanitised repeat, repeat gap and yoyo, through shared's playback rules. */
 function playbackOf(spec: EffectSpec, found: Found & { keyframed: boolean }, timeline: Timeline, warn: (message: string) => void) {
-  const { keyframed } = found
+  const keyframed = found.keyframed || morphPresets.has(spec.name)
   const playback = resolvePlayback({
     name: spec.name, renderer: keyframed ? 'css-keyframes' : 'javascript', cloak: found.preset?.cloak,
     timeline, repeat: spec.repeat, yoyo: spec.yoyo,
@@ -131,6 +132,21 @@ function parameterDefaults(name: string, found: Found, keyframed: boolean) {
   return { schema: merged, defaults: { ...defaults, ...found.preset?.params, ...slide?.params } }
 }
 
+function effectTiming(spec: EffectSpec, params: Record<string, string>, found: Found, schema: ParameterSchema) {
+  const authoredTime = (key: 'duration' | 'delay') =>
+    cascadeTime([spec.params[key], found.preset?.params?.[key], schema[key]?.default])
+  const legs = morphPresets.has(spec.name) ? svgLoopLegs(found.primitive.id, params) : 0
+  const duration = timeMs(spec.duration ?? authoredTime('duration') ?? '') ?? 0
+  const durationMs = duration * Math.max(legs, 1)
+  const ease = spec.easing ?? params.ease ?? CSS_TIMING_PARAMETERS.ease!.default
+  if (legs > 1) params.ease = ease
+  return {
+    spec: legs > 1 ? { ...spec, duration: `${durationMs}ms` } : spec,
+    cascadeDuration: authoredTime('duration'), cascadeDelay: authoredTime('delay'),
+    durationMs, ease: legs > 1 ? 'linear' : ease, legs,
+  }
+}
+
 function resolveOne(raw: EffectSpec, found: Found, timeline: Timeline): ResolvedEffect {
   const diagnostics: string[] = []
   const warn = (message: string) => diagnostics.push(message)
@@ -139,16 +155,10 @@ function resolveOne(raw: EffectSpec, found: Found, timeline: Timeline): Resolved
   const { schema, defaults } = parameterDefaults(raw.name, found, keyframed)
   const spec = { ...raw, params: validatedParams(tween ? { ...raw, params: tween.params } : raw, schema, warn) }
   const params = { ...defaults, ...spec.params }
-  const authoredTime = (key: 'duration' | 'delay') =>
-    cascadeTime([spec.params[key], found.preset?.params?.[key], schema[key]?.default])
-  return {
-    spec, ...found, keyframed, tween, params, diagnostics,
-    cascadeDuration: authoredTime('duration'),
-    cascadeDelay: authoredTime('delay'),
-    durationMs: timeMs(spec.duration ?? authoredTime('duration') ?? '') ?? 0,
-    ease: spec.easing ?? params.ease ?? CSS_TIMING_PARAMETERS.ease!.default,
-    ...playbackOf(spec, { ...found, keyframed }, timeline, warn),
-  }
+  const { legs, ...timing } = effectTiming(spec, params, found, schema)
+  const playback = playbackOf(spec, { ...found, keyframed }, timeline, warn)
+  if (legs && timeline === 'time') playback.repeat ??= 'infinite'
+  return { ...found, keyframed, tween, params, diagnostics, ...timing, ...playback }
 }
 
 /**

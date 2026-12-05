@@ -53,10 +53,11 @@ at its top and the owner amendments at its bottom win over the plan body.
 | B10 | Keyed `Kui.Carousel`, slide and fade, accessible navigation, swipe and autoplay | (pending) | GitHub CI pending |
 | Review 1 | Review 1 fixes | (pending) | GitHub CI pending |
 | B31 | SVG stroke drawing, fills, charts, keyed logos and Svg example | (pending) | GitHub CI pending |
+| B32 | SVG morphs, icon toggles and path text in the Svg example | (pending) | GitHub CI pending |
 
 ## Next
 
-- B11 (plan commit 19) adds the mixed-width loop carousel after B10 clears review and CI.
+- B33 (plan commit 41) adds SVG meters after B20 and B31.
 - Next independent review: after B09 (covering plan rows 10–17).
 - Cascade notes (commit 10): group = direct Kui/Kui.Text/Kui.Pressable children with a
   declaration and no `motion`, ranked in render order (src/native/cascade.tsx); nested groups
@@ -83,6 +84,8 @@ at its top and the owner amendments at its bottom win over the plan body.
   4.8.0, which needs Worklets 0.14 (ERESOLVE). Confirm the RNGH pin against a real build.
 
 ## Device verification pending
+
+- B32: Verify animated SVG `d` and text-path repaint, text baselines, icon accessibility announcements, and per-frame morph cost on iOS and Android.
 
 - B31: On iOS and Android, verify animated dash, stroke color and fill repaint, logo transform origins, chart baselines and SVG clipping.
 

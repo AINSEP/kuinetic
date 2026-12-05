@@ -143,7 +143,10 @@ export function bindRenderer(step: CompiledStep, host: Attachment, timeline: Tim
 function bindSvgRenderer(step: CompiledStep, host: Attachment, timeline: Timeline, diagnostics: string[]): CompiledStep {
   const problems: string[] = []
   if (timeline !== 'time') problems.push(`timeline:${timeline} has no native driver`)
-  const svg = timeline === 'time' ? bindSvg(step, host.svg, host.parts, problems) : undefined
+  if (step.primitive === 'icon-toggle' && step.params.toggle === 'click' && host.kind !== 'pressable') {
+    problems.push('toggle:click requires Kui.Pressable')
+  }
+  const svg = problems.length === 0 ? bindSvg(step, host.svg, host.parts, problems) : undefined
   diagnostics.push(...problems.map((message) => `"${step.effect}": ${message}`))
   return svg ? { ...step, style: { ...step.style, svg }, target: { kind: 'host' } } : withoutRenderer(step, 'unsupported')
 }

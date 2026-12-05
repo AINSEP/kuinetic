@@ -391,10 +391,12 @@ function lineToCubic(from: Point, to: Point): Cubic {
 }
 
 function lerp(a: number, b: number, t: number): number {
+  'worklet'
   return a + (b - a) * t
 }
 
 function lerpPoint(a: Point, b: Point, t: number): Point {
+  'worklet'
   return { x: lerp(a.x, b.x, t), y: lerp(a.y, b.y, t) }
 }
 
@@ -467,6 +469,7 @@ export function toPathData(segments: Cubic[]): string {
 }
 
 function round(value: number): number {
+  'worklet'
   return Math.round(value * 100) / 100
 }
 
@@ -484,6 +487,7 @@ function round(value: number): number {
  * @overallScore 100
  */
 function subpathsToPathData(subpaths: readonly Subpath[]): string {
+  'worklet'
   const parts: string[] = []
   for (const sub of subpaths) {
     const head = sub.segments[0]!
@@ -562,7 +566,7 @@ function collapsedLike(partner: Subpath): Subpath {
  *   never per frame.
  * @overallScore 100
  */
-function normaliseSubpaths(
+export function normaliseSubpaths(
   a: readonly Subpath[],
   b: readonly Subpath[],
 ): { from: Subpath[]; to: Subpath[] } {
@@ -616,25 +620,28 @@ export function createMorph(
     morph: {
       segmentCount: count,
       at(t) {
-        const clamped = Math.min(1, Math.max(0, t))
-        return subpathsToPathData(
-          from.map((sub, i) => ({
-            segments: sub.segments.map((segment, j) =>
-              lerpCubic(segment, to[i]!.segments[j]!, clamped),
-            ),
-            closed: sub.closed,
-          })),
-        )
+        return sampleMorph({ from, to }, t)
       },
     },
   }
 }
 
 function lerpCubic(a: Cubic, b: Cubic, t: number): Cubic {
+  'worklet'
   return {
     from: lerpPoint(a.from, b.from, t),
     c1: lerpPoint(a.c1, b.c1, t),
     c2: lerpPoint(a.c2, b.c2, t),
     to: lerpPoint(a.to, b.to, t),
   }
+}
+
+/** Interpolate and serialize balanced contours that can cross a worklet boundary as data. */
+export function sampleMorph({ from, to }: ReturnType<typeof normaliseSubpaths>, t: number): string {
+  'worklet'
+  const clamped = Math.min(1, Math.max(0, t))
+  return subpathsToPathData(from.map((sub, i) => ({
+    segments: sub.segments.map((segment, j) => lerpCubic(segment, to[i]!.segments[j]!, clamped)),
+    closed: sub.closed,
+  })))
 }

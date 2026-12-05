@@ -25,6 +25,7 @@ import { panRange, REST_PAN } from './gesture/pan.js'
 import type { PanState } from './gesture/pan.js'
 import type { KuiInputs } from './gesture/release.js'
 import { svgContent } from './svg/index.js'
+import { useSvgIcon } from './svg/morph.js'
 import { usePathTravel } from './path/travel.js'
 import { usePlayhead, usePlayheadBinding } from './playhead/index.js'
 import type { HostKind, KuiParts } from './renderers.js'
@@ -220,8 +221,8 @@ function useHostCadence(declaration: KuiDeclaration | undefined, bound: ReturnTy
   return { period, onscreen: onscreen === true, onVisibility: period > 0 ? setOnscreen : undefined, finite: (bound?.spanMs ?? 0) > 0 }
 }
 
-function pressableToggle(kind: HostKind, bound: ReturnType<typeof useBoundDeclaration>): boolean {
-  return kind === 'pressable' && Boolean(bound?.steps.some((step) => step.style.tween?.toggle))
+function pressableToggle(kind: HostKind, bound: ReturnType<typeof useBoundDeclaration>, iconClick: boolean): boolean {
+  return kind === 'pressable' && (iconClick || Boolean(bound?.steps.some((step) => step.style.tween?.toggle)))
 }
 
 function useEffectLayers(bound: ReturnType<typeof useBoundDeclaration>, onLayout: ViewProps['onLayout']) {
@@ -269,7 +270,8 @@ function host<Ref, Props extends KuiDeclarationProps>(
     }
     const bound = useBoundDeclaration(declaration, kind, authoredStyle, { parts, inputs })
     const { period, onscreen, onVisibility, finite } = useHostCadence(declaration, bound)
-    const toggle = pressableToggle(kind, bound)
+    const icon = useSvgIcon(bound, declaration, rest as ViewProps)
+    const toggle = pressableToggle(kind, bound, icon.click)
     const { spec, threshold } = useMemo(() => ({
       spec: activationOf(declaration, toggle), threshold: declaration?.parsed.threshold,
     }), [declaration, toggle])
@@ -288,8 +290,9 @@ function host<Ref, Props extends KuiDeclarationProps>(
     })
     useCadence({ active, period, onscreen, finite, playhead, director })
     const style = useHostStyle(bound, layout.style, playhead, { paths: travel.paths, pan })
-    const props = { ...rest, ...layout.props, ...svgContent(children, bound, parts, playhead), style } as Omit<Props, keyof KuiDeclarationProps>
-    const node = render(props, layout.ref, director.edge, { inputs, active })
+    const svg = svgContent(children, bound, { parts, playhead, iconOn: icon.on })
+    const props = { ...rest, ...layout.props, ...svg, ...icon.props, style } as Omit<Props, keyof KuiDeclarationProps>
+    const node = render(props, layout.ref, icon.wrapEdge(director.edge, { active, disabled, spec }), { inputs, active })
     const content = useHostContent(gestureHost, node, layout, {
       ...gestures, active: active && !disabled, inputs, testID: (rest as ViewProps).testID,
     })
