@@ -95,7 +95,7 @@ export interface StyleTrack {
 /** Where a step's motion lands. Keyed parts join `host` in a later commit. */
 export type CompiledTarget = { kind: 'host' }
 
-export type RendererName = 'style' | 'pan' | 'swipe' | 'hold' | 'carousel' | 'flip-card' | 'split' | 'scroll-ring' | 'scroll-progress' | 'flip' | 'form' | 'svg' | 'audio' | 'text-playback' | 'text-paint' | 'text-moving' | 'numbers' | 'scroll-pin' | 'accordion' | 'expand' | 'indicator' | 'navigation-scroll' | 'scroll-navigation' | 'scroll-scrub' | 'ambient' | 'interaction' | 'feedback' | 'simulation'
+export type RendererName = 'style' | 'pan' | 'swipe' | 'hold' | 'carousel' | 'flip-card' | 'split' | 'scroll-ring' | 'scroll-progress' | 'flip' | 'form' | 'svg' | 'audio' | 'text-playback' | 'text-paint' | 'text-moving' | 'numbers' | 'scroll-pin' | 'accordion' | 'expand' | 'indicator' | 'navigation-scroll' | 'scroll-navigation' | 'scroll-scrub' | 'ambient' | 'interaction' | 'feedback' | 'simulation' | 'page'
 
 export function usesPlayhead(renderer: RendererName | null): boolean {
   return renderer !== 'hold' && renderer !== 'scroll-progress' && renderer !== 'scroll-pin' && renderer !== 'navigation-scroll'

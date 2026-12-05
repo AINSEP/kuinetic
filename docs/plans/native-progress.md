@@ -77,6 +77,7 @@ at its top and the owner amendments at its bottom win over the plan body.
 | B34 | Feedback style tracks, loading indicators, bounded bursts, copy confirmation and refresh | (pending) | GitHub CI pending |
 | B47 | Bounded SVG particle and fluid simulation and Simulation example | (pending) | GitHub CI pending |
 | B21 | Variable font axes, measured marquee, projected extrusion and Text presets | (pending) | GitHub CI pending |
+| B30 | Page tracks, scoped curtains, cancellable live swaps and Pages example | (pending) | GitHub CI pending |
 
 ## Next
 
@@ -138,6 +139,8 @@ at its top and the owner amendments at its bottom win over the plan body.
   and overlapping card draw order on Android. Check horizontal strip alignment during resize.
 - B29: On iOS and Android, verify focus handoff at panel edges, keyboard layout with an open
   panel, and platform clipping during drawer, dropdown and sticky header travel.
+- B30: In Pages on iOS and Android, verify live overlay placement, route focus after a swap,
+  and orientation changes before and after the commit point.
 
 - B20: On iOS and Android, verify native insets, horizontal RTL offsets, scroll and layout event
   order, overscroll, nested scroll sources and UI-thread response in the Scroll example.

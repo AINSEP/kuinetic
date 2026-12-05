@@ -18,6 +18,7 @@ import type { EffectSpec, ParameterSchema, Timeline } from '../../shared/types.j
 import { fieldTiming } from '../forms/fields.js'
 import { textPlaybackLoops } from '../text/playback.js'
 import { splitMotion } from '../text/split.js'
+import { pageTiming } from '../transitions/compile.js'
 
 /** One spec, resolved against the shared catalogs and ready to sequence. */
 export interface ResolvedEffect {
@@ -163,8 +164,8 @@ function effectTiming(spec: EffectSpec, params: Record<string, string>, found: F
   }
 }
 
-function withFieldTiming(name: string, found: Found): Found {
-  const timing = fieldTiming(name)
+function withNativeTiming(name: string, found: Found): Found {
+  const timing = fieldTiming(name) ?? pageTiming(found.primitive.id)
   if (!timing) return found
   const { primitive } = found
   return { ...found, primitive: { ...primitive, parameters: { ...timing, ...primitive.parameters } } }
@@ -179,7 +180,7 @@ function readParameters(raw: EffectSpec, found: Found, schema: ParameterSchema, 
 }
 
 function resolveOne(raw: EffectSpec, preset: Found, timeline: Timeline): ResolvedEffect {
-  const found = withFieldTiming(raw.name, preset)
+  const found = withNativeTiming(raw.name, preset)
   const diagnostics: string[] = []
   const warn = (message: string) => diagnostics.push(message)
   raw = foldScrollParams(raw, found.primitive.id, warn)

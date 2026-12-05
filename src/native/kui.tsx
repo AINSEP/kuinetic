@@ -56,6 +56,8 @@ import type { KuiController } from './playhead/index.js'
 import { TextHost } from './text/index.js'
 import type { LineLayout } from './text/index.js'
 import type { TextCycle } from './text/playback.js'
+import { pageContent } from './transitions/pages.js'
+import type { PageInputs } from './transitions/pages.js'
 import { useMeasureRef, useVisibility, visibilityStyles } from './visibility.js'
 import type { Measurable } from './visibility.js'
 
@@ -64,7 +66,7 @@ const AnimatedPressable = Animated.createAnimatedComponent(Pressable)
 type ViewRef = ComponentRef<typeof View>
 type TextRef = ComponentRef<typeof Text>
 
-export type KuiInputs = GestureInputs & LayoutInputs & ScrollNavigationInputs & {
+export type KuiInputs = GestureInputs & LayoutInputs & ScrollNavigationInputs & PageInputs & {
   player?: KuiPlayer
   onScrollProgress?: (value: ScrollProgress) => void
   /** Called after a controlled navigation entrance finishes and the host is ready for app focus. */
@@ -416,8 +418,9 @@ function useHostPaint(
 ) {
   const paint = withScrub(scrollPaint(bound, scroll, playhead, children), scroll.scrub, { inputs, parts, active })
   const { children: artwork } = svgContent(paint.children, bound, { parts, playhead, iconOn })
+  const page = pageContent(artwork, bound, playhead, { parts, onSwap: inputs?.onSwap })
   const media = mediaSurface(bound, inputs, paint.samples)
-  const { children: mediaArtwork } = mediaContent(artwork, media, parts)
+  const { children: mediaArtwork } = mediaContent(page, media, parts)
   const ambient = ambientContent(mediaArtwork, bound, playhead, { parts, inputs, style: style as StyleProp<ViewStyle> })
   const simulation = useHostSimulation(bound, playhead, enabled)
   const feedback = useFeedback({ bound, playhead, inputs: inputs?.feedback, parts, active: enabled, restart })
