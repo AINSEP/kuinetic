@@ -7,7 +7,7 @@ import { staggerOffsetsMs } from '../../shared/stagger.js'
 import { bucketByLine } from '../../shared/text/segments.js'
 import type { ReducedMotionPolicy } from '../../shared/types.js'
 import type { CompiledDeclaration, CompiledStep } from '../compile/types.js'
-import { KuiCompiledContext, KuiContext, KuiPlayheadContext } from '../context.js'
+import { KuiCompiledContext, KuiContext, KuiPlaybackScope, KuiPlayheadContext } from '../context.js'
 import { useDevice } from '../device.js'
 import { playbackRunId } from '../playhead/index.js'
 import type { KuiController } from '../playhead/index.js'
@@ -72,6 +72,7 @@ export const TextHost: ForwardRefExoticComponent<TextBindingProps & RefAttribute
   const compiled = useContext(KuiCompiledContext)
   const clock = useContext(KuiPlayheadContext)!
   const { focused } = useContext(KuiContext)
+  const { paused: scopePaused } = useContext(KuiPlaybackScope)
   const { reducedMotion } = useDevice()
   const reduced = reducedMotion && compiled?.reducedMotion !== 'shorten'
   const axes = useMemo(() => compiled?.steps.flatMap(({ style: { moving } }, index) =>
@@ -80,7 +81,7 @@ export const TextHost: ForwardRefExoticComponent<TextBindingProps & RefAttribute
     const raw = { ...props, animatedProps }
     const playback = compiled?.steps.find((candidate) => candidate.renderer === 'text-playback')
     if (playback) return <PlaybackText {...raw} hostRef={ref} step={playback} cycle={cycle}
-      clock={clock} runId={playbackRunId(clock)} focused={focused} visible={visible} />
+      clock={clock} runId={playbackRunId(clock)} focused={focused} visible={visible} scopePaused={scopePaused} />
     const numberIndex = compiled?.steps.findIndex((candidate) => candidate.renderer === 'numbers') ?? -1
     if (numberIndex >= 0) return <NumberText {...raw} hostRef={ref} index={numberIndex} autoTokens={autoTokens}
       track={compiled!.steps[numberIndex]!.style.numbers!} />

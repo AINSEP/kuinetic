@@ -1,4 +1,4 @@
-import { useCallback, useContext, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { ComponentProps, ComponentRef, ForwardedRef, RefObject } from 'react'
 import { StyleSheet } from 'react-native'
 import type { StyleProp, TextStyle } from 'react-native'
@@ -14,7 +14,6 @@ import { segmentGraphemes } from '../../shared/text/segments.js'
 import { timeMs } from '../../shared/timing/sequence.js'
 import type { ResolvedEffect } from '../compile/resolve.js'
 import type { CompiledStep } from '../compile/types.js'
-import { KuiPlaybackScope } from '../context.js'
 import { deviceAllowsMotion, deviceSnapshot, useDevice } from '../device.js'
 import type { KuiController, PlayheadState } from '../playhead/index.js'
 
@@ -223,14 +222,14 @@ interface PlaybackInput {
   runId: SharedValue<number>
   focused: boolean
   visible: boolean
+  scopePaused: boolean
 }
 
-function usePlaybackInk({ step, cycle, clock, runId, focused, visible }: PlaybackInput): Ink | undefined {
+function usePlaybackInk({ step, cycle, clock, runId, focused, visible, scopePaused }: PlaybackInput): Ink | undefined {
   const track = step.style.textPlayback!.program!
   const { elapsed, state } = clock
   const device = useDevice()
-  const { paused } = useContext(KuiPlaybackScope)
-  const enabled = deviceAllowsMotion(device, focused && visible, paused) && !device.reducedMotion
+  const enabled = deviceAllowsMotion(device, focused && visible, scopePaused) && !device.reducedMotion
   const start = step.startMs
   const source = track.source
   const current = useRef({ source, held: false, run: 0 })
@@ -287,10 +286,10 @@ function usePlaybackInk({ step, cycle, clock, runId, focused, visible }: Playbac
   return !device.reducedMotion && ink?.key === track.key ? ink : undefined
 }
 
-export function PlaybackText({ hostRef, step, cycle, clock, runId, focused, visible, ...props }: Readonly<TextProps & PlaybackInput & {
+export function PlaybackText({ hostRef, step, cycle, clock, runId, focused, visible, scopePaused, ...props }: Readonly<TextProps & PlaybackInput & {
   hostRef: ForwardedRef<ComponentRef<typeof Animated.Text>>
 }>) {
-  const frame = usePlaybackInk({ step, cycle, clock, runId, focused, visible })
+  const frame = usePlaybackInk({ step, cycle, clock, runId, focused, visible, scopePaused })
   const source = step.style.textPlayback!.program!.source
   const opacity = frame?.opacity ?? 1
   return <Animated.Text {...props} ref={hostRef}
