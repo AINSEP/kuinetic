@@ -49,7 +49,7 @@ import type { ScrollNavigationInputs } from './scroll/navigation.js'
 import { ScrollScrub } from './scroll/scrub.js'
 import { MeasuredScrollView } from './scroll/ScrollView.js'
 import type { ScrollRef } from './scroll/ScrollView.js'
-import { flipCardBinding, flipCardChildren } from './spatial/index.js'
+import { flipCardBinding, spatialChildren } from './spatial/index.js'
 import { simulationContent, useHostSimulation } from './simulation.js'
 import { useHostStyle } from './style.js'
 import type { StyleLike } from './style.js'
@@ -486,8 +486,8 @@ function host<Ref, Props extends KuiDeclarationProps>(name: string, kind: HostKi
     })
     useCadence({ active, period, onscreen, finite, playhead, director, cycle: onCycle })
     const { children } = cascade.render(bound, playhead, motion !== undefined, immediate)
-    const card = flipCardChildren(flip, { parts, playhead, director, active, children: text.text ?? children })
-    const { paint, media, simulation, feedback, children: effects } = useHostPaint(bound, playhead, card.children, {
+    const spatial = spatialChildren(bound, flip, { parts, playhead, director, active, children: text.text ?? children })
+    const { paint, media, simulation, feedback, children: effects } = useHostPaint(bound, playhead, spatial.children, {
       scroll, parts, inputs, active, enabled, iconOn: icon.on, style: layout.style, restart: director.restart,
     })
     const form = useFormRuntime(bound, playhead, { inputs, parts, motion, autoplay: immediate, active, press: rest as PressableProps })

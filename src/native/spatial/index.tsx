@@ -12,6 +12,7 @@ import type { CompiledDeclaration } from '../compile/types.js'
 import { cadenceState, playbackDirection, playbackForward } from '../playhead/index.js'
 import type { KuiController } from '../playhead/index.js'
 import type { KuiParts } from '../renderers.js'
+import { cubeContent } from './cube.js'
 import { isBack, turnTransform } from './flip.js'
 import type { FlipCardTrack } from './flip.js'
 
@@ -116,8 +117,9 @@ function FlipCard({ position, track, instantAt, playhead, director, parts, activ
   )
 }
 
-export function flipCardChildren(binding: CardBinding | undefined, { parts, children, ...runtime }: CardContent) {
-  return { children: binding ? <><FlipCard {...binding} {...runtime} parts={parts!} />{children}</> : children }
+export function spatialChildren(compiled: CompiledDeclaration | undefined, binding: CardBinding | undefined, { parts, children, ...runtime }: CardContent) {
+  const cube = cubeContent(compiled, parts, runtime.playhead, runtime.active)
+  return { children: binding || cube ? <>{binding && <FlipCard {...binding} {...runtime} parts={parts!} />}{cube}{children}</> : children }
 }
 
 const styles = StyleSheet.create({

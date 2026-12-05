@@ -25,6 +25,7 @@ import { mediaProblem, prepareMedia } from './media/index.js'
 import type { MediaInputs } from './media/index.js'
 import { bindInteraction, interactionPreset, prepareInteraction } from './interaction/tracks.js'
 import { prepareTravel } from './path/travel.js'
+import { bindCube } from './spatial/cube.js'
 import { prepareSpatial } from './spatial/flip.js'
 import { bindTextPlayback, prepareTextPlayback } from './text/playback.js'
 import { numbersProblem, prepareNumbers } from './text/numbers.js'
@@ -67,6 +68,7 @@ const RENDERERS: Readonly<Record<RendererName, Requirements>> = {
   hold: { hosts: ['view', 'pressable'], parts: [] },
   carousel: { hosts: ['carousel'], parts: [] },
   'flip-card': { hosts: ['view'], parts: ['front', 'back'] },
+  cube: { hosts: ['view'], parts: [] },
   split: { hosts: ['text'], parts: [] },
   'scroll-pin': { hosts: ['view'], parts: [] },
   'scroll-ring': { hosts: ['view'], parts: [] },
@@ -104,7 +106,7 @@ function controlledTimelineProblem(renderer: RendererName, style: StyleTrack, ti
   if (style.moving) return movingTimelineProblem(style.moving, timeline)
   if (!timed && style.navigationOpen) return `timeline:${timeline} has no native driver for controlled presence`
   if (!timed && renderer === 'navigation-scroll') return `timeline:${timeline} has no native driver for this renderer`
-  const spatial = style.turn ?? style.flipCard
+  const spatial = style.turn ?? style.flipCard ?? style.cube
   if (spatial && !timed) return `timeline:${timeline} has no native spatial driver`
 }
 
@@ -314,8 +316,8 @@ export function bindRenderer(prepared: CompiledStep, host: Attachment, timeline:
   if (step.renderer === null) return step
   if (step.renderer === 'feedback') return bindFeedbackRenderer(step, host, timeline, diagnostics)
   const { problem, problems } = rendererProblems(step, step.renderer, host, timeline)
-  if (problems.length === 0 && step.renderer === 'svg') return bindSvgRenderer(step, host, diagnostics)
-  if (problems.length === 0 && step.renderer === 'interaction') return bindInteractionRenderer(step, host, diagnostics)
+  const part = problems.length === 0 && bindPartRenderer(step, host, diagnostics)
+  if (part) return part
   const style = problem ? step.style : bindStyle(step, host, problems)
   if (problems.length === 0) return { ...step, style, target: { kind: 'host' } }
   diagnostics.push(...problems.map((message) => `"${step.effect}": ${message}`))
@@ -345,6 +347,15 @@ function bindInteractionRenderer(step: CompiledStep, host: Attachment, diagnosti
   const { decoration, shadow } = style.interaction!
   return style.channels.length || decoration || shadow ? { ...step, style, target: { kind: 'host' } }
     : withoutRenderer(step, 'unsupported')
+}
+
+function bindPartRenderer(step: CompiledStep, host: Attachment, diagnostics: string[]): CompiledStep | undefined {
+  if (step.renderer === 'svg') return bindSvgRenderer(step, host, diagnostics)
+  if (step.renderer === 'interaction') return bindInteractionRenderer(step, host, diagnostics)
+  if (step.style.cube) {
+    const cube = bindCube(step.style.cube, host.parts, diagnostics)
+    return { ...step, channels: cube.flat ? [] : step.channels, style: { ...step.style, cube }, target: { kind: 'host' } }
+  }
 }
 
 function bindSvgRenderer(step: CompiledStep, host: Attachment, diagnostics: string[]): CompiledStep {

@@ -80,6 +80,7 @@ at its top and the owner amendments at its bottom win over the plan body.
 | B30 | Page tracks, scoped curtains, cancellable live swaps and Pages example | (pending) | GitHub CI pending |
 | B33 | Controlled and animated SVG meters, accessible values and Meters example | (pending) | GitHub CI pending |
 | B14 | Inside ring, helix, drum, sphere and coverflow on the projected Carousel deck | (pending) | GitHub CI pending |
+| B16 | Six keyed cube faces, quarter turn and three-axis tumble in Spatial | (pending) | GitHub CI pending |
 
 ## Next
 
@@ -121,6 +122,7 @@ at its top and the owner amendments at its bottom win over the plan body.
 - B24: On iOS and Android, verify keyed snap settling, deceleration, nested scroller ownership,
   and seek behavior with a real player.
 - B14: On iOS and Android, check near-plane clipping, inside-facing hit targets, and spatial deck fit and drag reach across screen sizes.
+- B16: On iOS and Android, check seams, sibling depth and perspective, and hit testing while tumbling.
 - B13: On iOS and Android, verify perspective, edge-on flicker and overlapping hit order. Check Android z order and clipping during rotation.
 - B21: In Text on iOS and Android, verify Fabric applies axes on an app-supplied variable font,
   check marquee seam continuity and clipping during resize and scrolling, and inspect extrusion
