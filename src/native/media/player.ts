@@ -33,3 +33,14 @@ export function bindPlayer(player: KuiPlayer, duration: number) {
     dispose() { disposed = true },
   }
 }
+
+export type KuiVideoStatus = 'loading' | 'ready' | 'error'
+
+/** A fresh, owned player for each mounted clip. Status subscriptions report the current state too. */
+export interface KuiVideoPlayer extends KuiPlayer {
+  play(options: { rate: number; loop: boolean }): void
+  pause(): void
+  setMuted(muted: boolean): void
+  subscribe(listener: (status: KuiVideoStatus) => void): () => void
+  release(): void
+}

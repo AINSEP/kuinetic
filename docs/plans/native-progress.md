@@ -85,11 +85,12 @@ at its top and the owner amendments at its bottom win over the plan body.
 | B41 | Native device frames, accessible comparisons, hotspots and Widgets example | (pending) | GitHub CI pending |
 | B39 | Measured touch geometry, group and proximity effects, clipped cursor overlays and Interaction grid | (pending) | GitHub CI pending |
 | B42 | Keyed image lightbox, accessible modal controls and measured opening flight | (pending) | GitHub CI pending |
+| B43 | Native video, backgrounds, keyed video lightbox and hero decks, and SVG warp | (pending) | GitHub CI pending |
 
 ## Next
 
 - B40 (plan commit 49) adds label swaps, previews and search after B39 and B26.
-- B43 (plan commit 51) adds video, media backgrounds and showcase decks.
+- B44 (plan commit 52) adds scroll story, slow motion, pause scope and switcher.
 - Next independent review: after B09 (covering plan rows 10–17).
 - Cascade notes (commit 10): group = direct Kui/Kui.Text/Kui.Pressable children with a
   declaration and no `motion`, ranked in render order (src/native/cascade.tsx); nested groups
@@ -116,6 +117,8 @@ at its top and the owner amendments at its bottom win over the plan body.
   4.8.0, which needs Worklets 0.14 (ERESOLVE). Confirm the RNGH pin against a real build.
 
 ## Device verification pending
+
+- B43: Verify real iOS and Android video builds, surface stacking, playback/seek/mute, background audio and teardown.
 
 - B42: Verify modal focus and focus return, swipe versus pinch and scroll, hardware Back,
   and opening-flight clipping on iOS and Android.

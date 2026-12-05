@@ -3,6 +3,8 @@ import type { ReactNode } from 'react'
 import type { StyleProp } from 'react-native'
 import { ambientChannels, prepareAmbient } from './ambient.js'
 import { prepareCarousel } from './carousel/poses.js'
+import { SLIDESHOW_PRESET_DESCRIPTORS } from '../shared/showcase/slides.js'
+import type { KuiVideoClip } from './media/video.js'
 import { DEPTH_RING_NAMES } from './carousel/ring.js'
 import { browserOnlyValues } from './compile/capabilities.js'
 import type { ResolvedEffect } from './compile/resolve.js'
@@ -51,6 +53,7 @@ export interface Attachment {
   parts: KuiParts | undefined
   svg?: SvgInputs
   media?: MediaInputs
+  video?: KuiVideoClip
   showcase?: ShowcaseInputs
   styleFunction: boolean
   style?: StyleProp<object>
@@ -227,6 +230,8 @@ function prepareStyleRenderer(effect: ResolvedEffect) {
   return { renderer: 'style' as const, style: track, channels: [...channels], problems }
 }
 
+const deckNames = new Set([...SLIDESHOW_PRESET_DESCRIPTORS.map(({ name }) => name), 'carousel-loop', 'carousel-stack', 'carousel-orbit', ...DEPTH_RING_NAMES])
+
 function prepareContentRenderer(effect: ResolvedEffect) {
   if (effect.primitive.id === 'split-text' || effect.primitive.id === 'split-text-motion') return prepareSplit(effect)
   const numbers = prepareNumbers(effect)
@@ -237,7 +242,7 @@ function prepareContentRenderer(effect: ResolvedEffect) {
   if (moving) return moving
   const textPlayback = prepareTextPlayback(effect)
   if (textPlayback) return textPlayback
-  if (['carousel-slide', 'carousel-fade', 'carousel-loop', 'carousel-stack', 'carousel-orbit', ...DEPTH_RING_NAMES].includes(effect.spec.name)) {
+  if (deckNames.has(effect.spec.name)) {
     return prepareDeck(effect.params, effect.spec.name, [...effect.primitive.channels])
   }
   return preparePageRenderer(effect)

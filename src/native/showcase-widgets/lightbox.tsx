@@ -12,6 +12,7 @@ import { clamp01 } from '../../shared/scroll/progress.js'
 import { galleryArrows, galleryCounter, galleryOpening, galleryStep, LIGHTBOX_PRESET_DESCRIPTORS } from '../../shared/showcase/lightbox.js'
 import { boxVisible, coverFrames, fillFrames } from '../../shared/showcase/lightbox-flight.js'
 import type { MeasuredBox } from '../../shared/showcase/lightbox-flight.js'
+import { mediaSourceOf } from '../../shared/showcase/media-source.js'
 import type { ResolvedEffect } from '../compile/resolve.js'
 import { styleTrackOf } from '../compile/styles.js'
 import type { CompiledDeclaration, CompiledStep } from '../compile/types.js'
@@ -19,6 +20,8 @@ import { useDevice } from '../device.js'
 import { directionConfig } from '../gesture/index.js'
 import { flightBox, segment } from '../media/flight.js'
 import type { MediaSource } from '../media/framing.js'
+import { contentVideo, VideoPoster, VideoSurface } from '../media/video.js'
+import type { KuiVideoClip } from '../media/video.js'
 import { mix, paintSample } from '../media/sample.js'
 import { usePlayhead } from '../playhead/index.js'
 
@@ -34,19 +37,50 @@ export interface LightboxInputs {
   onReturnFocus?: (key: string) => void
 }
 
-export type LightboxTrack = { type: 'lightbox'; loop: boolean; flight: boolean; opening: 'none' | 'pop' | 'wipe'; scale: number }
+export interface VideoLightboxInputs {
+  videos: readonly { key: string; label: string; clip: KuiVideoClip }[]
+  onReturnFocus?: LightboxInputs['onReturnFocus']
+}
+
+type Gallery = LightboxInputs | VideoLightboxInputs
+type VideoItem = VideoLightboxInputs['videos'][number]
+type Item = LightboxImage | VideoItem
+export type LightboxTrack = { type: 'lightbox'; video?: true; loop: boolean; flight: boolean; opening: 'none' | 'pop' | 'wipe'; scale: number }
 type ReadyImage = LightboxImage & { source: MediaSource }
 type NativeView = ComponentRef<typeof View>
-type Session = { opener: NativeView; key: string; items: ReadyImage[] }
+type Session = { opener: NativeView; key: string; items: (ReadyImage | VideoItem)[] }
 type WindowSize = { width: number; height: number }
 type Opening = { plan: CompiledDeclaration; track: LightboxTrack }
 
 const imagePreset = LIGHTBOX_PRESET_DESCRIPTORS.find(({ params }) => params?.media === 'image')!.name
+const videoPreset = LIGHTBOX_PRESET_DESCRIPTORS.find(({ params }) => params?.media === 'video')!.name
+
+const itemsOf = (gallery: Gallery) => 'videos' in gallery ? gallery.videos : gallery.images
+
+function isItem(item: Item): item is ReadyImage | VideoItem {
+  if (!('clip' in item)) return isImage(item)
+  const { uri } = item.clip
+  if (uri === undefined) return true // The adapter can own a local asset.
+  try {
+    // React Native installs URL and URLSearchParams without a DOM.
+    const url = new globalThis.URL(uri)
+    return mediaSourceOf({ protocol: url.protocol, hostname: url.hostname, pathname: url.pathname,
+      query: key => url.searchParams.get(key) }, uri)?.kind === 'file'
+  } catch {
+    return false
+  }
+}
+
 const isImage = ({ source }: LightboxImage): boolean =>
   typeof source === 'number' ? source > 0 : Boolean(source?.uri?.trim())
 
 export function prepareLightbox(effect: ResolvedEffect) {
   const { spec, params } = effect
+  if (spec.name === videoPreset) {
+    const showcase: LightboxTrack = { type: 'lightbox', video: true, loop: params.loop !== 'false',
+      flight: false, opening: 'none', scale: 1 }
+    return { renderer: 'showcase' as const, style: { channels: [], showcase }, channels: ['lightbox:triggers'], problems: [] }
+  }
   if (spec.name !== imagePreset && spec.name !== 'lightbox-open') return
   if (spec.name === imagePreset && params.media !== 'image') {
     return { renderer: null, style: { channels: [] }, channels: [], problems: ['"lightbox": native lightbox requires image media'] }
@@ -59,10 +93,11 @@ export function prepareLightbox(effect: ResolvedEffect) {
   return { renderer: 'showcase' as const, style: { channels: [], showcase: lightbox }, channels: ['lightbox:triggers'], problems: [] }
 }
 
-export function bindLightbox({ effect, style }: CompiledStep, gallery: LightboxInputs | undefined, diagnostics: string[]) {
-  const images = gallery?.images ?? []
-  if (!images.some(isImage) || new Set(images.map(({ key }) => key)).size !== images.length) {
-    diagnostics.push(`"${effect}": inputs.showcase.lightbox needs distinct image keys and at least one valid source`)
+export function bindLightbox({ effect, style }: CompiledStep, gallery: Gallery | undefined, diagnostics: string[]) {
+  const items = gallery ? itemsOf(gallery) : []
+  if (!items.some(isItem) || new Set(items.map(({ key }) => key)).size !== items.length) {
+    const input = effect === videoPreset ? 'videoLightbox needs distinct video keys' : 'lightbox needs distinct image keys'
+    diagnostics.push(`"${effect}": inputs.showcase.${input} and at least one valid source`)
     return
   }
   return style.showcase as LightboxTrack
@@ -213,7 +248,7 @@ function Slide({ item, opening, origin, enter, move }: Readonly<{
   </GestureDetector>
 }
 
-function useGallery(gallery: LightboxInputs, { flight, loop }: LightboxTrack) {
+function useGallery(gallery: Gallery, { flight, loop }: LightboxTrack) {
   const viewport = useWindowDimensions()
   const [viewer, setViewer] = useState<{ session: Session; index: number; enter: boolean }>()
   const [origin, setOrigin] = useState<MeasuredBox | null>()
@@ -240,8 +275,9 @@ function useGallery(gallery: LightboxInputs, { flight, loop }: LightboxTrack) {
   })
   const open = (clicked: number, opener: NativeView) => {
     if (live.current || returning.current) return
-    const { kept, initial } = galleryOpening(gallery.images.map(isImage), clicked)
-    const items = kept.map(i => gallery.images[i]! as ReadyImage)
+    const candidates = itemsOf(gallery)
+    const { kept, initial } = galleryOpening(candidates.map(isItem), clicked)
+    const items = kept.map(i => candidates[i]! as ReadyImage | VideoItem)
     const session = { key: items[initial]!.key, opener, items }
     live.current = session
     setViewer({ session, index: initial, enter: true })
@@ -265,7 +301,7 @@ function useGallery(gallery: LightboxInputs, { flight, loop }: LightboxTrack) {
 }
 
 export function Lightbox({ track, step, reducedMotion, gallery, children }: Readonly<{
-  track: LightboxTrack; step: CompiledStep; reducedMotion: CompiledDeclaration['reducedMotion']; gallery: LightboxInputs; children: ReactNode
+  track: LightboxTrack; step: CompiledStep; reducedMotion: CompiledDeclaration['reducedMotion']; gallery: Gallery; children: ReactNode
 }>) {
   const { viewer, origin, hide, returnFocus, open, move } = useGallery(gallery, track)
   const closeButton = useRef<NativeView>(null)
@@ -280,14 +316,16 @@ export function Lightbox({ track, step, reducedMotion, gallery, children }: Read
   return <>
     {children}
     <View style={styles.thumbnails}>
-      {gallery.images.map((image, i) => <Thumbnail key={image.key} image={image} open={ref => open(i, ref)} />)}
+      {itemsOf(gallery).map((item, i) => <Thumbnail key={item.key} item={item} open={ref => open(i, ref)} />)}
     </View>
     <Modal visible={item !== undefined} animationType="none" onRequestClose={hide} onDismiss={returnFocus}
       onShow={() => { if (closeButton.current) AccessibilityInfo.sendAccessibilityEvent(closeButton.current, 'focus') }}>
       {item && <GestureHandlerRootView style={styles.modal}>
         <View style={styles.modal} accessibilityViewIsModal>
           <Pressable ref={closeButton} accessibilityRole="button" onPress={hide} style={styles.control}><Text>Close</Text></Pressable>
-          <Slide key={item.key} item={item} origin={origin} opening={opening} enter={viewer!.enter} move={delta => move(viewer!, delta)} />
+          {'clip' in item ? <View style={styles.stage} key={item.key}>
+            <VideoSurface clip={item.clip} track={contentVideo} active controls manual />
+          </View> : <Slide key={item.key} item={item} origin={origin} opening={opening} enter={viewer!.enter} move={delta => move(viewer!, delta)} />}
           <View style={styles.controls}>
             <Pressable accessibilityRole="button" disabled={arrows!.previous} onPress={() => move(viewer!, -1)} style={styles.control}><Text>Previous</Text></Pressable>
             <Text accessibilityLiveRegion="polite" style={styles.counter}>{galleryCounter(viewer!.index, count).replace(' of ', ' / ')}</Text>
@@ -300,12 +338,15 @@ export function Lightbox({ track, step, reducedMotion, gallery, children }: Read
   </>
 }
 
-function Thumbnail({ image, open }: Readonly<{ image: LightboxImage; open: (ref: NativeView) => void }>) {
+function Thumbnail({ item, open }: Readonly<{ item: Item; open: (ref: NativeView) => void }>) {
   const ref = useRef<NativeView>(null)
-  if (!isImage(image)) return null
-  return <Pressable ref={ref} accessibilityRole="button" accessibilityLabel={`Open ${image.label}`}
+  if (!isItem(item)) return null
+  return <Pressable ref={ref} accessibilityRole="button" accessibilityLabel={`Open ${item.label}`}
     onPress={() => { if (ref.current) open(ref.current) }}>
-    <Image source={image.source!} style={styles.thumbnail} resizeMode="cover" />
+    {'clip' in item ? <View style={styles.thumbnail}>
+      {item.clip.poster && <VideoPoster source={item.clip.poster} frame={contentVideo} />}
+      <Text>Play</Text>
+    </View> : <Image source={item.source} style={styles.thumbnail} resizeMode="cover" />}
   </Pressable>
 }
 

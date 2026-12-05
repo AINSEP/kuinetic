@@ -7,11 +7,12 @@ import { DEPTH_RING_NAMES, prepareRing } from './ring.js'
 import { prepareDepth } from './stack-orbit.js'
 import type { DepthTrack } from './stack-orbit.js'
 
-type Transition = { transition: 'slide' | 'fade' | 'loop' } | DepthTrack
+type Transition = { transition: 'slide' | 'fade' | 'warp' | 'loop' } | DepthTrack
 export type CarouselTrack = Transition & {
   controls: string
   intervalMs: number
   swipe: boolean
+  activeVideo?: true
 }
 
 export type Destination = number | 'next' | 'previous'
@@ -29,8 +30,9 @@ export function prepareCarousel(params: Record<string, string>, name: string): {
   if (!track) return { warnings }
   const { controls, autoplay, swipe, grab } = params
   const auto = autoplayPlan(toMilliseconds(autoplay!, 0), controls!)
-  const linear = track.transition === 'slide' || track.transition === 'fade'
-  return { carousel: { ...track, controls: controls!, intervalMs: auto.intervalMs, swipe: (linear ? swipe : grab) === 'true' },
+  const linear = track.transition === 'slide' || track.transition === 'fade' || track.transition === 'warp'
+  return { carousel: { ...track, controls: controls!, intervalMs: auto.intervalMs, swipe: (linear ? swipe : grab) === 'true',
+    ...(params.media === 'active' && { activeVideo: true as const }) },
     warnings: [...auto.warnings] }
 }
 
@@ -40,6 +42,7 @@ function prepareTransition(params: Record<string, string>, name: string): { trac
   const loop = name === 'carousel-loop'
   const transition = loop ? 'loop' : params.transition
   if (loop && params.shape !== 'row') return { warnings: ['carousel-loop: only shape:row is supported here'] }
+  if (name === 'carousel-warp' && transition === 'warp') return { track: { transition }, warnings: [] }
   if (!isLinearTransition(transition)) {
     return { warnings: ['carousel: only slide and fade transitions are supported here'] }
   }
