@@ -7,6 +7,7 @@ import type { FlipCardTrack, TurnTrack } from '../spatial/flip.js'
 import type { TextPlaybackTrack } from '../text/playback.js'
 import type { NumberTrack } from '../text/numbers.js'
 import type { SplitTrack } from '../text/split.js'
+import type { PinTrack } from '../scroll/pin.js'
 import type { ProgressTrack, ScrollTimeline } from '../scroll/timeline.js'
 import type { SvgTrack } from '../svg/draw.js'
 import type { PaintTrack } from '../text/paint.js'
@@ -64,6 +65,7 @@ export interface StyleTrack {
   textPlayback?: TextPlaybackTrack
   paint?: PaintTrack
   numbers?: NumberTrack
+  pin?: PinTrack
   tween?: {
     groups: { ease: string; intervals: number }[]
     toggle: boolean
@@ -74,7 +76,11 @@ export interface StyleTrack {
 /** Where a step's motion lands. Keyed parts join `host` in a later commit. */
 export type CompiledTarget = { kind: 'host' }
 
-export type RendererName = 'style' | 'pan' | 'swipe' | 'hold' | 'carousel' | 'flip-card' | 'split' | 'scroll-ring' | 'scroll-progress' | 'flip' | 'form' | 'svg' | 'audio' | 'text-playback' | 'text-paint' | 'numbers'
+export type RendererName = 'style' | 'pan' | 'swipe' | 'hold' | 'carousel' | 'flip-card' | 'split' | 'scroll-ring' | 'scroll-progress' | 'flip' | 'form' | 'svg' | 'audio' | 'text-playback' | 'text-paint' | 'numbers' | 'scroll-pin'
+
+export function usesPlayhead(renderer: RendererName | null): boolean {
+  return renderer !== 'hold' && renderer !== 'scroll-progress' && renderer !== 'scroll-pin'
+}
 
 export type StepSupport = 'supported' | 'unsupported' | 'dropped'
 

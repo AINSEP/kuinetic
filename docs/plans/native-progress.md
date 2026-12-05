@@ -64,6 +64,7 @@ at its top and the owner amendments at its bottom win over the plan body.
 | B18 | Typing, scramble, decode, glitch and word cycling in the Text example | (pending) | GitHub CI pending |
 | B19 | Measured text paint and SVG typography in the Text example | (pending) | GitHub CI pending |
 | B22 | Locale-aware counters, rolling digit columns, formatted tokens and Numbers example | (pending) | GitHub CI pending |
+| B23 | Scroll pinning, stacking cards, horizontal strips and Scroll presets | (pending) | GitHub CI pending |
 
 ## Next
 
@@ -108,6 +109,9 @@ at its top and the owner amendments at its bottom win over the plan body.
 
 - B17: In Text on iOS and Android, verify shaping and ligatures, bidirectional order and wrapping,
   clipping and line metrics, Dynamic Type changes, and a single complete VoiceOver/TalkBack label.
+- B23: On iOS and Android, verify sticky release and scroll jumps, nested native scroll ownership,
+  and overlapping card draw order on Android. Check horizontal strip alignment during resize.
+
 - B20: On iOS and Android, verify native insets, horizontal RTL offsets, scroll and layout event
   order, overscroll, nested scroll sources and UI-thread response in the Scroll example.
 - B25: On iOS and Android, verify Fabric measurement order, interruption continuity, keyed

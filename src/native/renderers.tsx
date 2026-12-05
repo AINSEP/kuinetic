@@ -52,6 +52,7 @@ const RENDERERS: Readonly<Record<RendererName, Requirements>> = {
   carousel: { hosts: ['carousel'], parts: [] },
   'flip-card': { hosts: ['view'], parts: ['front', 'back'] },
   split: { hosts: ['text'], parts: [] },
+  'scroll-pin': { hosts: ['view'], parts: [] },
   'scroll-ring': { hosts: ['view'], parts: [] },
   'scroll-progress': { hosts: ['view', 'text', 'pressable', 'scroll', 'carousel'], parts: [] },
   flip: { hosts: ['view'], parts: [] },
@@ -67,7 +68,7 @@ const EMPTY_STYLE: StyleTrack = { channels: [] }
 const INPUT_RENDERERS = new Set<RendererName>(['swipe', 'hold', 'scroll-progress', 'audio'])
 
 const TIME_RENDERERS = new Set<RendererName>(['flip', 'form', 'split', 'svg', 'audio', 'text-paint', 'numbers'])
-const SCROLL_RENDERERS = new Set<RendererName>(['style', 'scroll-progress', 'scroll-ring'])
+const SCROLL_RENDERERS = new Set<RendererName>(['style', 'scroll-progress', 'scroll-ring', 'scroll-pin'])
 const SCROLL_TIMELINES = new Set<Timeline>(['scroll', 'view'])
 
 function timelineProblem(renderer: RendererName, style: StyleTrack, timeline: Timeline): string | undefined {
