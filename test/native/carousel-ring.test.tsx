@@ -160,9 +160,9 @@ it('advances with the existing mirrored swipe and keeps a single card centred', 
   expect(matrix('b')[14]).toBe(0)
 })
 
-it.each(['shape:helix', 'axis:x', 'plane:screen', 'facing:inward'])('diagnoses the unsupported ring variant %s', (option) => {
+it.each(['plane:screen', 'facing:inward'])('diagnoses the unsupported ring variant %s', (option) => {
   render(`carousel-3d ${option}`)
-  expect(warn).toHaveBeenCalledWith('carousel-3d: only an outward depth ring around the y axis is supported here')
+  expect(warn).toHaveBeenCalledWith('carousel-3d: unsupported combination of shape, axis, plane and facing')
 })
 
 it('culls a face whose corner reaches the camera and keeps the viewport finite', () => {

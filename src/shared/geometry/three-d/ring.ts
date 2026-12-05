@@ -55,6 +55,7 @@ export function ringFace(plane: string, place: number, arcDeg: number, count: nu
 
 /** The face of a cover-flow slot: only the two nearest places are shown. */
 export function coverflowFace(place: number): 'front' | 'back' {
+  'worklet'
   return Math.abs(place) < 1.5 ? 'front' : 'back'
 }
 
@@ -201,6 +202,7 @@ export function ringFacesCamera(m: Matrix3, tiltRad: number, angleRad: number): 
 
 /** Whether a sphere slot with this unit normal faces the camera through `m`. */
 export function sphereFacesCamera(m: Matrix3, normal: readonly [number, number, number]): boolean {
+  'worklet'
   return m[6]! * normal[0] + m[7]! * normal[1] + m[8]! * normal[2] > EPSILON
 }
 

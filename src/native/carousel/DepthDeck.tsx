@@ -23,7 +23,7 @@ interface DepthDeckProps {
 
 interface CardSize { width: number; height: number }
 
-function useDepthSize(keys: readonly string[], track: DepthTrack) {
+function useDepthSize(keys: readonly string[], track: DepthTrack, direction: number) {
   const [viewport, setViewport] = useState(0)
   const [sizes, setSizes] = useState<ReadonlyMap<string, CardSize>>(() => new Map())
   useLayoutEffect(() => {
@@ -48,10 +48,11 @@ function useDepthSize(keys: readonly string[], track: DepthTrack) {
   const shift = stack ? stack.shift * Math.min(stack.depth, layers) : 0
   const reach = Math.min(Math.max(0, viewport - width), Math.abs(shift)) * Math.sign(shift)
   const geometry = useMemo(() => {
-    if (track.transition === 'ring') return measureRing(track, { width, height: tallest, count, viewport })
-    if (track.transition === 'orbit') return measureOrbit(track, { width, extent: Math.max(width, tallest), count, viewport })
-    return { radius: 0, spacing: 0, height: tallest + Math.abs(rise) }
-  }, [track, width, tallest, count, viewport, rise])
+    if (track.transition === 'ring') return measureRing(track, { width, height: tallest, count, viewport, direction })
+    const planar = { scale: 1, latitudes: [] }
+    if (track.transition === 'orbit') return { ...planar, ...measureOrbit(track, { width, extent: Math.max(width, tallest), count, viewport }) }
+    return { ...planar, radius: 0, spacing: 0, height: tallest + Math.abs(rise) }
+  }, [track, width, tallest, count, viewport, rise, direction])
   return { ...geometry, width, tallest, measure, onLayout: ({ nativeEvent }: LayoutChangeEvent) => setViewport(nativeEvent.layout.width),
     top: (key: string) => (geometry.height - Math.abs(rise) - (sizes.get(key)?.height ?? 0)) / 2 + Math.max(0, rise),
     left: Math.max(0, -reach), right: Math.max(0, reach) }
@@ -87,14 +88,13 @@ function DepthCard({ cardKey, at, poses, top, onLayout, children }: Readonly<Dep
 }
 
 export function DepthDeck({ track, keys, index, direction, passage, samples, position, crossfade, cards }: Readonly<DepthDeckProps>) {
-  const { radius, spacing, height, width, tallest, measure, onLayout, top, left, right } = useDepthSize(keys, track)
-  const angleSpacing = track.transition === 'ring' ? spacing * direction : spacing
+  const { radius, spacing, scale, latitudes, height, width, tallest, measure, onLayout, top, left, right } = useDepthSize(keys, track, direction)
   const poses = useDerivedValue(() => {
     'worklet'
     const progress = passage ? samples.value[position]!.progress : 1
     const at = crossfade ? Number(progress >= 0.5) : progress
     const shown = passage ? depthPosition(passage, at) : index
-    return depthCards({ track, keys, shown, radius, spacing: angleSpacing, width, height: tallest,
+    return depthCards({ track, keys, shown, radius, spacing, scale, latitudes, direction, width, height: tallest,
       opacity: crossfade ? Math.abs(2 * progress - 1) : 1 })
   })
   return (

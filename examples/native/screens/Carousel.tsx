@@ -24,6 +24,11 @@ const presets = {
   'Outward ring': 'carousel-3d 550ms controls:auto',
   'High ring': 'carousel-3d-high 550ms controls:auto',
   'Low ring': 'carousel-3d-low 550ms controls:auto',
+  'Inside ring': 'carousel-3d-inside 550ms controls:auto',
+  Helix: 'carousel-3d 550ms shape:helix rise:45px controls:auto',
+  Drum: 'carousel-3d 550ms axis:x controls:auto',
+  Sphere: 'carousel-3d 550ms shape:sphere controls:auto',
+  Coverflow: 'carousel-3d 550ms shape:coverflow controls:auto',
 } as const
 
 export default function Carousel() {
@@ -35,7 +40,7 @@ export default function Carousel() {
   const depth = preset === 'Stack' || preset === 'Flat orbit' || ring
   const compact = loop || depth
   const shortDeck = cards.slice(0, ring ? 4 : 3)
-  const deck = ['Mixed width', 'Stack'].includes(preset) ? cards : shortDeck
+  const deck = ['Mixed width', 'Stack', 'Helix', 'Sphere'].includes(preset) ? cards : shortDeck
   const data = ordered ? deck : [...deck.slice(1), deck[0]!]
   return (
     <View style={styles.screen}>

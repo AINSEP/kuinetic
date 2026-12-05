@@ -79,10 +79,11 @@ at its top and the owner amendments at its bottom win over the plan body.
 | B21 | Variable font axes, measured marquee, projected extrusion and Text presets | (pending) | GitHub CI pending |
 | B30 | Page tracks, scoped curtains, cancellable live swaps and Pages example | (pending) | GitHub CI pending |
 | B33 | Controlled and animated SVG meters, accessible values and Meters example | (pending) | GitHub CI pending |
+| B14 | Inside ring, helix, drum, sphere and coverflow on the projected Carousel deck | (pending) | GitHub CI pending |
 
 ## Next
 
-- B14 (plan commit 22) adds the inside ring and spatial variants.
+- B15 (plan commit 23) adds flips, fold and book turn.
 - Next independent review: after B09 (covering plan rows 10–17).
 - Cascade notes (commit 10): group = direct Kui/Kui.Text/Kui.Pressable children with a
   declaration and no `motion`, ranked in render order (src/native/cascade.tsx); nested groups
@@ -119,6 +120,7 @@ at its top and the owner amendments at its bottom win over the plan body.
 - B32: Verify animated SVG `d` and text-path repaint, text baselines, icon accessibility announcements, and per-frame morph cost on iOS and Android.
 - B24: On iOS and Android, verify keyed snap settling, deceleration, nested scroller ownership,
   and seek behavior with a real player.
+- B14: On iOS and Android, check near-plane clipping, inside-facing hit targets, and spatial deck fit and drag reach across screen sizes.
 - B13: On iOS and Android, verify perspective, edge-on flicker and overlapping hit order. Check Android z order and clipping during rotation.
 - B21: In Text on iOS and Android, verify Fabric applies axes on an app-supplied variable font,
   check marquee seam continuity and clipping during resize and scrolling, and inspect extrusion

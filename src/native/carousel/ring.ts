@@ -1,21 +1,28 @@
+import type { DeckShape } from '../../shared/geometry/three-d/deck-poses.js'
 import { degreesOf } from '../../shared/geometry/three-d/model.js'
-import { projectHelix, reachableAngles, solveRingFit } from '../../shared/geometry/three-d/fit.js'
+import { projectHelix, reachableAngles, solveRingFit, sphereLatitude } from '../../shared/geometry/three-d/fit.js'
+import type { HelixGeometry } from '../../shared/geometry/three-d/fit.js'
 import {
-  depthPose, IDENTITY_MATRIX, RING_PRESET_DESCRIPTORS, ringAngle, ringFacesCamera,
-  ringRadius, ringSpacing, ringTilt, ringWantedRadius,
+  depthPose, IDENTITY_MATRIX, RING_OWN_PARAMETERS, RING_PRESET_DESCRIPTORS, ringFacesCamera, ringPole,
+  ringRadius, ringSpacing, ringTilt, ringTravelSign, ringWantedRadius,
 } from '../../shared/geometry/three-d/ring.js'
 import { ABSOLUTE_BASIS, toPixels } from '../../shared/js-params.js'
 import { projectPlane } from '../projection.js'
+import { measureSpatial, spatialPose } from './spatial.js'
 
 const RAD = Math.PI / 180
 
-export const OUTWARD_RING_NAMES = RING_PRESET_DESCRIPTORS.slice(0, 3).map(({ name }) => name)
+export const DEPTH_RING_NAMES = RING_PRESET_DESCRIPTORS.slice(0, 4).map(({ name }) => name)
 
 export interface RingTrack {
   transition: 'ring'
+  shape: 'ring' | DeckShape
+  inside: boolean
+  bounded: boolean
   tilt: number
   arc: number
   gap: number
+  rise: number
   radius: number | undefined
   perspective: number
   facing: 'camera' | 'radial'
@@ -23,53 +30,89 @@ export interface RingTrack {
 
 export function prepareRing(params: Record<string, string>, name: string): { track?: RingTrack; warnings: string[] } {
   const { shape, axis, plane, facing } = params
-  if (shape !== 'ring' || axis !== 'y' || plane !== 'depth' || facing === 'inward') {
-    return { warnings: [`${name}: only an outward depth ring around the y axis is supported here`] }
+  const inside = name === 'carousel-3d-inside'
+  const variant = axis === 'x' ? 'drum' : shape as RingTrack['shape']
+  if (plane !== 'depth' || facing === 'inward' || (axis === 'x' && shape !== 'ring') ||
+      (inside && variant !== 'ring' && variant !== 'coverflow')) {
+    return { warnings: [`${name}: unsupported combination of shape, axis, plane and facing`] }
   }
+  const arc = degreesOf(params.arc!, 360)
   return { track: {
-    transition: 'ring', tilt: degreesOf(params.tilt!, 0), arc: degreesOf(params.arc!, 360),
+    transition: 'ring', shape: variant, inside, bounded: Math.abs(arc) < 360,
+    tilt: degreesOf(params.tilt!, 0), arc,
     gap: toPixels(params.gap!, ABSOLUTE_BASIS, 24),
+    rise: toPixels(params.rise!, ABSOLUTE_BASIS, Number.parseFloat(RING_OWN_PARAMETERS.rise.default)),
     radius: params.radius ? Math.max(0, toPixels(params.radius, ABSOLUTE_BASIS)) : undefined,
     perspective: Math.max(1, toPixels(params.perspective!, ABSOLUTE_BASIS, 1600)),
-    facing: facing === 'camera' ? 'camera' : 'radial',
+    facing: facing as RingTrack['facing'],
   }, warnings: [] }
 }
 
-interface RingSize { width: number; height: number }
-interface RingMeasure extends RingSize { count: number; viewport: number }
+export function ringSwipe(track: RingTrack, inline: number) {
+  if (track.shape === 'drum') return { axis: 'y' as const, direction: 1 }
+  const pole = ringPole(IDENTITY_MATRIX, ringTilt(track.tilt) * RAD)!
+  return { axis: 'x' as const, direction: track.shape === 'coverflow' ? inline : ringTravelSign(pole, track.arc, track.inside, inline) }
+}
 
-export function measureRing(track: RingTrack, { width, height, count, viewport }: RingMeasure) {
-  const { arc, perspective, facing } = track
+interface RingSize { width: number; height: number }
+interface RingMeasure extends RingSize { count: number; viewport: number; direction: number }
+
+export function measureRing(track: RingTrack, { width, height, count, viewport, direction }: RingMeasure) {
+  const { arc, shape } = track
   const spacing = ringSpacing(arc, count)
-  if (!viewport || !width || count < 2) return { radius: 0, spacing, height }
+  const angle = shape === 'drum' ? arc : arc * direction
+  const latitudes = shape === 'sphere' ? Array.from({ length: count }, (_, at) => sphereLatitude(at, count) * RAD) : []
+  const geometry = measureProjection(track, { width, height, count, viewport }, angle, spacing)
+  return { ...geometry, spacing, latitudes }
+}
+
+function measureProjection(track: RingTrack, { width, height, count, viewport }: Omit<RingMeasure, 'direction'>,
+  arc: number, spacing: number) {
+  const { perspective, facing, inside, shape } = track
+  if (!viewport || !width || count < 2) return { radius: 0, scale: 1, height }
   const tilt = ringTilt(track.tilt)
-  const wanted = track.radius ?? ringWantedRadius(width, track.gap, spacing)
-  const fit = solveRingFit({
-    width, height, perspective, tiltDeg: tilt, facing, inside: false,
-    ...reachableAngles(arc, count), originOffset: 0, minX: -viewport / 2, maxX: viewport / 2,
-  })
+  const places = track.bounded ? [1 - count, count - 1] as const : undefined
+  const geometry: Omit<HelixGeometry, 'radius'> = { width, height, count, arc, tilt, perspective,
+    rise: track.rise, camera: facing === 'camera', places }
+  if (shape !== 'ring') return measureSpatial(shape, geometry, viewport, { spacing: Math.abs(spacing), radius: track.radius, gap: track.gap })
+  const limit = Math.abs(spacing) * (count - 1)
+  const angles = places ? { fromDeg: -limit, toDeg: limit } : reachableAngles(arc, count)
+  const wanted = track.radius ?? ringWantedRadius(width, track.gap, Math.abs(spacing))
+  const fit = solveRingFit({ width, height, perspective, tiltDeg: tilt, facing, inside,
+    ...angles, originOffset: 0, minX: -viewport / 2, maxX: viewport / 2 })
   const radius = ringRadius(wanted, fit)
-  // A zero-rise helix has the ring's silhouette. Reserve room around the same centre as the fit.
-  const bounds = projectHelix({ width, height, radius, rise: 0, count, arc, tilt, perspective, camera: facing === 'camera' })
+  const bounds = projectHelix({ ...geometry, radius: inside ? -radius : radius, rise: 0 })
   const extent = 2 * Math.max(-bounds.minY, bounds.maxY)
-  return { radius, spacing, height: Number.isFinite(extent) ? Math.max(height, extent) : height }
+  return { radius, scale: 1, height: Number.isFinite(extent) ? Math.max(height, extent) : height }
 }
 
 export interface RingFrame extends RingSize {
   radius: number
   spacing: number
+  scale: number
+  direction: number
+  latitudes: readonly number[]
 }
 
-export function ringStyle(track: RingTrack, frame: RingFrame, offset: number, drift: number) {
+function ringPose(track: RingTrack, angle: number, radius: number) {
   'worklet'
-  const pose = depthPose(track.tilt, ringAngle(offset, drift, frame.spacing), frame.radius,
-    { inside: false, camera: track.facing === 'camera' })
+  const pose = depthPose(track.tilt, angle, radius, { inside: track.inside, camera: false })
   const pitch = pose.rotateX * RAD, yaw = pose.rotateY * RAD
   const radial = pose.translateZ * Math.cos(yaw)
-  const z = radial * Math.cos(pitch)
-  const matrix = ringFacesCamera(IDENTITY_MATRIX, pitch, yaw) ? projectPlane({
-    x: pose.translateZ * Math.sin(yaw), y: -radial * Math.sin(pitch), z,
-    pitch: pose.billboard ? 0 : pitch, yaw: pose.billboard ? 0 : yaw,
-  }, track.perspective, frame.width, frame.height) : undefined
-  return { opacity: Number(matrix !== undefined), transform: matrix ? [{ matrix }] : [], zIndex: z }
+  const front = ringFacesCamera(IDENTITY_MATRIX, pitch, yaw)
+  return { x: pose.translateZ * Math.sin(yaw), y: -radial * Math.sin(pitch), z: radial * Math.cos(pitch),
+    pitch, yaw, localPitch: 0, front, opacity: Number(front) }
+}
+
+export function ringStyle(track: RingTrack, frame: RingFrame, card: { place: number; at: number; count: number }) {
+  'worklet'
+  const { shape } = track
+  const angle = card.place * frame.spacing * (shape === 'drum' ? 1 : frame.direction)
+  const pose = shape === 'ring' ? ringPose(track, angle, frame.radius)
+    : spatialPose(shape, track, frame, { ...card, angle })
+  const camera = track.facing === 'camera' && shape !== 'coverflow'
+  const plane = camera ? { ...pose, pitch: 0, yaw: 0, localPitch: 0 } : pose
+  const matrix = pose.opacity > 0 ? projectPlane({ ...plane, scale: frame.scale }, track.perspective, frame.width, frame.height) : undefined
+  return { style: { opacity: matrix ? pose.opacity : 0, transform: matrix ? [{ matrix }] : [], zIndex: matrix ? pose.z : 0 },
+    eligible: pose.front }
 }
