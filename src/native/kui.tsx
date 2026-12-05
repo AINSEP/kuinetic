@@ -24,6 +24,8 @@ import { HostGestures } from './gesture/index.js'
 import { panRange, REST_PAN } from './gesture/pan.js'
 import type { PanState } from './gesture/pan.js'
 import type { KuiInputs } from './gesture/release.js'
+import { mediaClip, mediaContent, mediaSurface } from './media/index.js'
+import type { MediaSurface } from './media/index.js'
 import { svgContent } from './svg/index.js'
 import { usePathTravel } from './path/travel.js'
 import { usePlayhead, usePlayheadBinding } from './playhead/index.js'
@@ -141,11 +143,12 @@ function useDeclaration(
 
 function useBoundDeclaration(declaration: KuiDeclaration | undefined, kind: HostKind, authored: StyleLike, { parts, inputs }: { parts?: KuiParts; inputs?: KuiInputs }) {
   const svg = inputs?.svg
+  const media = inputs?.media
   const prepared = useMemo(() => declaration && (declaration.prepared ?? prepareDeclaration(declaration.parsed)), [declaration])
   const bound = useMemo(() => prepared?.bind({
-    kind, parts, svg, styleFunction: typeof authored === 'function',
+    kind, parts, svg, media, styleFunction: typeof authored === 'function',
     style: typeof authored !== 'function' ? authored : undefined,
-  }), [prepared, kind, parts, authored, svg])
+  }), [prepared, kind, parts, authored, svg, media])
   useWarnings(bound?.diagnostics)
   return bound
 }
@@ -240,16 +243,14 @@ function useEffectLayers(bound: ReturnType<typeof useBoundDeclaration>, onLayout
 
 function useHostContent(
   gestureHost: boolean, node: ReactElement, { box, inline }: Pick<ReturnType<typeof useHostLayout>, 'box' | 'inline'>,
-  gestures: Omit<Parameters<typeof HostGestures>[0], 'children'>,
+  { gestures, media }: { gestures: Omit<Parameters<typeof HostGestures>[0], 'children'>; media: MediaSurface },
 ) {
   const gestureRoot = useContext(GestureHandlerRootViewContext)
   if (inline) return node
   const hasGestures = [gestures.options, gestures.swipe, gestures.hold].some((value) => value !== undefined)
   const paint = (gestureHost && gestureRoot) || hasGestures ? <HostGestures {...gestures}>{node}</HostGestures> : node
   return (
-    <View {...box} style={box?.style ?? CONTENTS} collapsable={false} pointerEvents={box && 'box-none'}>
-      {paint}
-    </View>
+    <View {...box} style={box?.style ?? CONTENTS} collapsable={false} pointerEvents={box && 'box-none'} {...mediaClip(paint, media)} />
   )
 }
 
@@ -288,10 +289,12 @@ function host<Ref, Props extends KuiDeclarationProps>(
     })
     useCadence({ active, period, onscreen, finite, playhead, director })
     const style = useHostStyle(bound, layout.style, playhead, { paths: travel.paths, pan })
-    const props = { ...rest, ...layout.props, ...svgContent(children, bound, parts, playhead), style } as Omit<Props, keyof KuiDeclarationProps>
+    const svg = svgContent(children, bound, parts, playhead)
+    const media = mediaSurface(bound, inputs, playhead.samples)
+    const props = { ...rest, ...layout.props, ...mediaContent(svg.children, media, parts), style } as Omit<Props, keyof KuiDeclarationProps>
     const node = render(props, layout.ref, director.edge, { inputs, active })
     const content = useHostContent(gestureHost, node, layout, {
-      ...gestures, active: active && !disabled, inputs, testID: (rest as ViewProps).testID,
+      gestures: { ...gestures, active: active && !disabled, inputs, testID: (rest as ViewProps).testID }, media,
     })
     return (
       <KuiDeclarationContext.Provider value={declaration?.parsed}>

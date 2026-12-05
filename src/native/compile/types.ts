@@ -2,6 +2,8 @@ import type { EffectPhase, ReducedMotionPolicy } from '../../shared/types.js'
 import type { CarouselTrack } from '../carousel/poses.js'
 import type { PanOptions } from '../gesture/pan.js'
 import type { SwipeOptions } from '../gesture/release.js'
+import type { FilterTrack } from '../media/filters.js'
+import type { MaskTrack } from '../media/masks.js'
 import type { PathTrack } from '../path/travel.js'
 import type { SvgTrack } from '../svg/draw.js'
 
@@ -50,6 +52,8 @@ export interface StyleTrack {
   swipe?: SwipeOptions
   carousel?: CarouselTrack
   svg?: SvgTrack
+  mask?: MaskTrack
+  filter?: FilterTrack
   tween?: {
     groups: { ease: string; intervals: number }[]
     toggle: boolean

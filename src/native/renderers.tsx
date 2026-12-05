@@ -12,6 +12,8 @@ import type { Axis } from '../shared/gesture/math.js'
 import type { Timeline } from '../shared/types.js'
 import { MOTION_PATH_DESCRIPTOR } from '../shared/path/motion-path.js'
 import { preparePan } from './gesture/pan.js'
+import { mediaProblem, prepareMedia } from './media/index.js'
+import type { MediaInputs } from './media/index.js'
 import { prepareTravel } from './path/travel.js'
 import { bindSvg, svgPresets } from './svg/draw.js'
 import type { SvgInputs } from './svg/draw.js'
@@ -23,6 +25,7 @@ export interface Attachment {
   kind: HostKind
   parts: KuiParts | undefined
   svg?: SvgInputs
+  media?: MediaInputs
   styleFunction: boolean
   style?: StyleProp<object>
 }
@@ -58,7 +61,7 @@ function refuse(problems: string[]) {
 function prepareTweenRenderer(effect: ResolvedEffect) {
   const { track, channels, problems } = prepareTween(effect)
   if (problems.length > 0) return refuse(problems)
-  if (track.channels.length === 0) return refuse([`"${effect.spec.name}": no tween properties to animate`])
+  if (track.channels.length === 0 && !track.filter) return refuse([`"${effect.spec.name}": no tween properties to animate`])
   return { renderer: 'style' as const, style: track, channels, problems }
 }
 
@@ -123,7 +126,14 @@ export function prepareRenderer(effect: ResolvedEffect) {
       channels: effect.primitive.channels.map((channel) => `svg:${channel}`), problems: [] }
   }
   if (effect.tween) return prepareTweenRenderer(effect)
-  return prepareStyleRenderer(effect)
+  return prepareMediaRenderer(effect) ?? prepareStyleRenderer(effect)
+}
+
+function prepareMediaRenderer(effect: ResolvedEffect) {
+  const media = prepareMedia(effect)
+  if (media) return media.problems.length ? refuse(media.problems) : {
+    renderer: 'style' as const, style: media.track, channels: media.track.mask ? ['clip'] : [...effect.primitive.channels], problems: [],
+  }
 }
 
 /** Bind the renderer to the host before it can claim channels. */
@@ -150,6 +160,8 @@ function bindSvgRenderer(step: CompiledStep, host: Attachment, timeline: Timelin
 
 function bindStyle(style: StyleTrack, host: Attachment, timeline: Timeline, problems: string[]): StyleTrack {
   if (style.path && timeline !== 'time') problems.push(`timeline:${timeline} has no native driver`)
+  const media = mediaProblem(style, host)
+  if (media) problems.push(media)
   if (!style.tween) return style
   if (host.kind !== 'text' && style.channels.some(({ channel }) => channel === 'color')) problems.push('parameter "color" requires Kui.Text')
   return bindTweenStyle(style, host.style, problems)
