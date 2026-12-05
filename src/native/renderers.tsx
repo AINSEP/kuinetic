@@ -15,7 +15,7 @@ import { FLIP_INDICATOR_DESCRIPTOR } from '../shared/layout/indicator.js'
 import { AUTO_HEIGHT_DESCRIPTOR, sizeAxisFor } from '../shared/layout/size.js'
 import { MOTION_PATH_DESCRIPTOR } from '../shared/path/motion-path.js'
 import { AUDIO_SOURCE_DESCRIPTOR } from '../shared/simulation/audio.js'
-import { formParts, prepareField } from './forms/index.js'
+import { formParts, isSubmit, prepareField } from './forms/index.js'
 import { preparePan } from './gesture/pan.js'
 import { prepareTravel } from './path/travel.js'
 import { prepareSpatial } from './spatial/flip.js'
@@ -190,11 +190,8 @@ function prepareContentRenderer(effect: ResolvedEffect) {
   if (paint) return paint
   const textPlayback = prepareTextPlayback(effect)
   if (textPlayback) return textPlayback
-  if (['carousel', 'carousel-slide', 'carousel-fade', 'carousel-loop', 'carousel-stack', 'carousel-orbit'].includes(effect.spec.name)) {
-    const { carousel, warnings } = prepareCarousel(effect.params, effect.spec.name)
-    if (!carousel) return refuse(warnings)
-    return { renderer: 'carousel' as const, style: { channels: [], carousel },
-      channels: [...effect.primitive.channels], problems: warnings }
+  if (['carousel-slide', 'carousel-fade', 'carousel-loop', 'carousel-stack', 'carousel-orbit'].includes(effect.spec.name)) {
+    return prepareDeck(effect.params, effect.spec.name, [...effect.primitive.channels])
   }
 }
 
@@ -218,12 +215,42 @@ export function prepareRenderer(effect: ResolvedEffect) {
   return prepareSpatial(effect) ?? prepareField(effect) ?? prepareStyleRenderer(effect)
 }
 
+function prepareDeck(params: Record<string, string>, channels: string[]) {
+  const { carousel, warnings } = prepareCarousel(params)
+  if (!carousel) return refuse(warnings)
+  return { renderer: 'carousel' as const, style: { channels: [], carousel }, channels, problems: warnings }
+}
+
+function bindDeckAlias(step: CompiledStep, kind: HostKind, diagnostics: string[]): CompiledStep {
+  if (step.renderer !== 'form' || step.effect !== 'carousel' || kind !== 'carousel') return step
+  const deck = prepareDeck(step.params, step.channels)
+  diagnostics.push(...deck.problems)
+  if (deck.renderer === null) return withoutRenderer(step, 'unsupported')
+  return { ...step, renderer: deck.renderer, style: deck.style, channels: deck.channels }
+}
+
+function prepareDeck(params: Record<string, string>, name: string, channels: string[]) {
+  const { carousel, warnings } = prepareCarousel(params, name)
+  if (!carousel) return refuse(warnings)
+  return { renderer: 'carousel' as const, style: { channels: [], carousel }, channels, problems: warnings }
+}
+
+function bindDeckAlias(step: CompiledStep, kind: HostKind, diagnostics: string[]): CompiledStep {
+  if (step.renderer !== 'form' || step.effect !== 'carousel' || kind !== 'carousel') return step
+  const deck = prepareDeck(step.params, step.effect, step.channels)
+  diagnostics.push(...deck.problems)
+  if (deck.renderer === null) return withoutRenderer(step, 'unsupported')
+  return { ...step, renderer: deck.renderer, style: deck.style, channels: deck.channels }
+}
+
 /** Bind the renderer to the host before it can claim channels. */
-export function bindRenderer(step: CompiledStep, host: Attachment, timeline: Timeline, diagnostics: string[]): CompiledStep {
+export function bindRenderer(prepared: CompiledStep, host: Attachment, timeline: Timeline, diagnostics: string[]): CompiledStep {
+  const step = bindDeckAlias(prepared, host.kind, diagnostics)
   diagnostics.push(...step.bindingProblems)
   if (step.renderer === null) return step
   const inputOnly = INPUT_RENDERERS.has(step.renderer)
-  const problem = attachmentProblem(requirementsOf(step.renderer, step.effect), inputOnly ? { ...host, styleFunction: false } : host)
+  const requirements = isSubmit(step) ? { hosts: ['pressable'] as const, parts: [] } : requirementsOf(step.renderer, step.effect)
+  const problem = attachmentProblem(requirements, inputOnly ? { ...host, styleFunction: false } : host)
   const problems = problem ? [problem] : []
   const driver = timelineProblem(step.renderer, step.style, timeline)
   if (driver) problems.push(driver)

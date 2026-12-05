@@ -66,6 +66,7 @@ at its top and the owner amendments at its bottom win over the plan body.
 | B22 | Locale-aware counters, rolling digit columns, formatted tokens and Numbers example | (pending) | GitHub CI pending |
 | B23 | Scroll pinning, stacking cards, horizontal strips and Scroll presets | (pending) | GitHub CI pending |
 | B26 | Measured accordion, anchored expansion and tab-indicator Layout presets | (pending) | GitHub CI pending |
+| B28 | Form strength, keyed step progress, submit feedback and Forms presets | (pending) | GitHub CI pending |
 
 ## Next
 
@@ -120,6 +121,9 @@ at its top and the owner amendments at its bottom win over the plan body.
 
 - B25: On iOS and Android, verify Fabric measurement order, interruption continuity, keyed
   mount/unmount and stagger timing after responsive grid changes.
+- B28: On iOS and Android, verify busy-state announcements with VoiceOver and TalkBack
+  and focus retention after successful and rejected asynchronous submissions.
+
 - B27: On iOS and Android, verify keyboard focus and blur with an empty and a filled TextInput,
   switch semantics, and single checked-state announcements and range adjustment with TalkBack and VoiceOver.
 - B31: On iOS and Android, verify animated dash, stroke color and fill repaint, logo transform origins, chart baselines and SVG clipping.

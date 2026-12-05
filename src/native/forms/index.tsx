@@ -1,11 +1,10 @@
 import { useLayoutEffect, useRef } from 'react'
 import type { ReactNode } from 'react'
-import type { PressableStateCallbackType } from 'react-native'
+import type { PressableProps, PressableStateCallbackType } from 'react-native'
 import { useSharedValue } from 'react-native-reanimated'
 import { scheduleOnUI } from 'react-native-worklets'
-import { FORMS_PRESET_DESCRIPTORS } from '../../shared/forms/descriptors.js'
-import { rangePercent, snapRangeValue } from '../../shared/forms/logic.js'
-import { timingParameters } from '../../shared/motion/hover.js'
+import { FORMS_PRESET_DESCRIPTORS, STEP_PROGRESS_DESCRIPTOR, SUBMIT_FLOW_DESCRIPTOR } from '../../shared/forms/descriptors.js'
+import { computeStrength, rangePercent, snapRangeValue } from '../../shared/forms/logic.js'
 import type { CompiledDeclaration, CompiledStep } from '../compile/types.js'
 import type { ResolvedEffect } from '../compile/resolve.js'
 import { styleTrackOf } from '../compile/styles.js'
@@ -15,7 +14,9 @@ import type { KuiController } from '../playhead/index.js'
 import type { StepSample } from '../playhead/sample.js'
 import type { KuiParts } from '../renderers.js'
 import { FieldCheck, FieldPart, FieldToggle, fieldAmount } from './fields.js'
-import type { FieldTarget, FieldTransitions, FieldVisual } from './fields.js'
+import type { FieldMotion, FieldTarget, FieldTransitions, FieldVisual } from './fields.js'
+import { SegmentMeter, StepControls, SubmitFeedback, submitPressProps, useFormSteps, useSubmit } from './progress.js'
+import type { FormSteps } from './progress.js'
 
 /**
  * State from the app's control. The control owns its events and accessibility props.
@@ -30,46 +31,55 @@ export interface FormInputs {
   /** Undefined means validation has yet to run. */
   invalid?: boolean
   range?: { value: number; min: number; max: number }
+  /** Keyed step order and app-owned selection for step-progress and plain-host carousel. */
+  steps?: FormSteps
+  /** Pressing starts submission. The promise determines loading time, and rejection allows an immediate retry. */
+  onSubmit?: () => void | Promise<unknown>
 }
 
 interface Field {
-  visual: FieldVisual | 'check' | 'shake' | 'thumb'
-  duration?: string
-  read: (inputs: FormInputs) => number
+  visual: FieldVisual | 'check' | 'shake' | 'thumb' | 'strength' | 'steps'
+  read: (inputs: FormInputs, position: number) => number
 }
 
 const focused = (inputs: FormInputs) => Number(inputs.focused === true)
 const checked = (inputs: FormInputs) => Number(inputs.checked === true)
 const FIELDS: Readonly<Partial<Record<string, Field>>> = {
-  'label-float': { visual: 'label', duration: '180ms', read: (inputs) => Number(Boolean(inputs.value) || inputs.focused === true) },
-  'input-underline-grow': { visual: 'underline', duration: '220ms', read: focused },
+  'label-float': { visual: 'label', read: (inputs) => Number(Boolean(inputs.value) || inputs.focused === true) },
+  'input-underline-grow': { visual: 'underline', read: focused },
   'focus-ring-grow': { visual: 'ring', read: focused },
   'validate-shake': { visual: 'shake', read: (inputs) => Number(inputs.invalid === true) },
   'validate-check': { visual: 'check', read: (inputs) => Number(inputs.invalid === false) },
-  'toggle-morph': { visual: 'thumb', duration: '200ms', read: checked },
-  'checkbox-draw': { visual: 'check', duration: '220ms', read: checked },
-  'radio-fill': { visual: 'dot', duration: '180ms', read: checked },
+  'toggle-morph': { visual: 'thumb', read: checked },
+  'checkbox-draw': { visual: 'check', read: checked },
+  'radio-fill': { visual: 'dot', read: checked },
   'range-fill': { visual: 'fill', read: ({ range }) => {
     if (!range || ![range.value, range.min, range.max].every(Number.isFinite)) return 0
     const { value, min, max } = range
     return rangePercent(snapRangeValue(value, min, max, 0), min, max)
   } },
+  'strength-meter': { visual: 'strength', read: ({ value }) => computeStrength(value ?? '') },
+  'step-progress': { visual: 'steps', read: (_inputs, position) => position },
+  carousel: { visual: 'steps', read: (_inputs, position) => position },
 }
 
 const presets = new Map(FORMS_PRESET_DESCRIPTORS.flatMap(({ name }) => FIELDS[name] ? [[name, FIELDS[name]]] : []))
 
-export function fieldTiming(name: string) {
-  const duration = presets.get(name)?.duration
-  if (duration) return timingParameters(duration)
-}
-
 export function prepareField(effect: ResolvedEffect) {
+  if (effect.primitive.id === SUBMIT_FLOW_DESCRIPTOR.id) {
+    return { renderer: 'form' as const, style: { channels: [] }, channels: [...SUBMIT_FLOW_DESCRIPTOR.channels], problems: [] }
+  }
   const field = presets.get(effect.spec.name)
   if (!field) return
   const { visual } = field
   const { track, problems } = visual === 'shake' ? styleTrackOf(effect) : { track: { channels: [] }, problems: [] }
-  return { renderer: 'form' as const, style: track,
-    channels: visual === 'shake' ? ['translate'] : [`form:${visual}`], problems }
+  const channels = visual === 'steps' ? [...STEP_PROGRESS_DESCRIPTOR.channels]
+    : [visual === 'shake' ? 'translate' : `form:${visual}`]
+  return { renderer: 'form' as const, style: track, channels, problems }
+}
+
+export function isSubmit(step: CompiledStep): boolean {
+  return step.renderer === 'form' && step.primitive === SUBMIT_FLOW_DESCRIPTOR.id
 }
 
 export function formParts(effect: string): readonly string[] {
@@ -82,11 +92,11 @@ interface FieldStep {
   target: FieldTarget
 }
 
-function controlSteps(compiled: CompiledDeclaration, inputs: FormInputs): FieldStep[] {
+function controlSteps(compiled: CompiledDeclaration, inputs: FormInputs, position: number): FieldStep[] {
   return compiled.steps.flatMap((step, index) => {
-    if (step.renderer !== 'form') return []
+    if (step.renderer !== 'form' || isSubmit(step)) return []
     const field = presets.get(step.effect)!
-    return [{ step, field, target: { index, to: field.read(inputs) } }]
+    return [{ step, field, target: { index, to: field.read(inputs, position) } }]
   })
 }
 
@@ -140,7 +150,9 @@ function useFieldTransitions(targets: FieldTarget[], playhead: KuiController, au
 }
 
 function FormFields({ compiled, playhead, inputs = {}, parts, automatic }: Readonly<FormFieldsProps>) {
-  const steps = controlSteps(compiled, inputs)
+  const progress = compiled.steps.find((step) => step.renderer === 'form' && step.primitive === STEP_PROGRESS_DESCRIPTOR.id)
+  const selection = useFormSteps(inputs.steps, Number(progress?.params.steps || 0))
+  const steps = controlSteps(compiled, inputs, selection.position)
   const { reducedMotion } = useDevice()
   const reduced = reducedMotion && compiled.reducedMotion !== 'shorten'
   const transitions = useFieldTransitions(steps.map(({ target }) => target), playhead, automatic, reduced)
@@ -149,10 +161,23 @@ function FormFields({ compiled, playhead, inputs = {}, parts, automatic }: Reado
     if (visual === 'shake') return null
     const motion = { initial: atRest(target, automatic), samples: playhead.samples, transitions, reduced }
     if (visual === 'check') return <FieldCheck key={step.index} motion={motion} />
+    if (visual === 'strength') return <SegmentMeter key={step.index} label="Password strength" motion={motion} />
+    if (visual === 'steps') return (
+      <ViewProgress key={step.index} selection={selection} motion={motion} onChange={inputs.steps?.onActiveKeyChange} />
+    )
     const paint = { motion, scale: Math.max(0, Number(step.params.scale ?? 1)), part: parts?.[visual] }
     if (visual === 'thumb') return <FieldToggle key={step.index} {...paint} />
     return <FieldPart key={step.index} kind={visual} {...paint} />
   })
+}
+
+function ViewProgress({ selection, motion, onChange }: Readonly<{
+  selection: ReturnType<typeof useFormSteps>; motion: FieldMotion; onChange: FormSteps['onActiveKeyChange']
+}>) {
+  return <>
+    <SegmentMeter label="Step progress" motion={motion} keys={selection.keys} />
+    <StepControls {...selection} onChange={onChange} />
+  </>
 }
 
 interface FormRuntime {
@@ -160,14 +185,25 @@ interface FormRuntime {
   parts: KuiParts | undefined
   motion: KuiController | undefined
   autoplay: boolean
+  active: boolean
+  press: Pick<PressableProps, 'onPress' | 'accessibilityState' | 'disabled'>
 }
 
-export function formRuntime(compiled: CompiledDeclaration | undefined, playhead: KuiController, { inputs, parts, motion, autoplay }: FormRuntime) {
+export function useFormRuntime(compiled: CompiledDeclaration | undefined, playhead: KuiController, runtime: FormRuntime) {
+  const { inputs, parts, motion, autoplay, active, press } = runtime
   const state = inputs?.form
+  const invalid = state?.invalid
+  const submitStep = compiled?.steps.find(isSubmit)
+  const { stage, activate } = useSubmit(submitStep, state?.onSubmit, active && !press.disabled)
   const fields = compiled?.steps.some((step) => step.renderer === 'form')
     ? <FormFields compiled={compiled} playhead={playhead} inputs={state} parts={parts} automatic={!motion && autoplay} />
     : null
-  return { fields, invalid: state?.invalid }
+  if (!submitStep) return { fields, invalid }
+  return {
+    fields: <>{fields}<SubmitFeedback stage={stage} step={submitStep} /></>,
+    invalid,
+    pressProps: submitPressProps(press, stage, activate),
+  }
 }
 
 type FieldChildren = ReactNode | ((state: PressableStateCallbackType) => ReactNode)

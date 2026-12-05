@@ -5,11 +5,12 @@ import Animated, { interpolateColor, useAnimatedProps, useAnimatedStyle } from '
 import type { SharedValue } from 'react-native-reanimated'
 import Svg, { Path } from 'react-native-svg'
 import { FOCUS_RING_TRACK, VALIDATE_CHECK_TRACK } from '../../shared/forms/descriptors.js'
+import { timingParameters } from '../../shared/motion/hover.js'
 import { inlineDirection } from '../style.js'
 import type { StepSample } from '../playhead/sample.js'
 
-const ACCENT = '#d2691e'
-const REST = '#9a8d80'
+export const ACCENT = '#d2691e'
+export const REST = '#9a8d80'
 const CHECK_LENGTH = 24
 const AnimatedPath = Animated.createAnimatedComponent(Path)
 
@@ -17,6 +18,16 @@ const ringTo = FOCUS_RING_TRACK.stops[1]!.declarations[0]!.values[0] as { litera
 const checkTo = VALIDATE_CHECK_TRACK.stops[0]!.declarations[0]!.values[0] as { literal: string }
 const RING_WIDTH = Number.parseFloat(ringTo.literal.split(' ')[3]!)
 const CHECK_END = Number(checkTo.literal)
+
+const FIELD_DURATIONS = new Map([
+  ['label-float', '180ms'], ['input-underline-grow', '220ms'], ['toggle-morph', '200ms'],
+  ['checkbox-draw', '220ms'], ['radio-fill', '180ms'],
+])
+
+export function fieldTiming(name: string) {
+  const duration = FIELD_DURATIONS.get(name)
+  if (duration) return timingParameters(duration)
+}
 
 export interface FieldTarget {
   index: number
@@ -41,14 +52,14 @@ export interface FieldMotion {
   reduced: boolean
 }
 
-function amountOf({ initial, transitions, samples, reduced }: FieldMotion): number {
+export function amountOf({ initial, transitions, samples, reduced }: FieldMotion): number {
   'worklet'
   const transition = transitions.value[initial.index] ?? initial
   return reduced ? transition.to : fieldAmount(transition, samples.value)
 }
 
 // The real control owns focus, hit testing and accessibility, including its checked state.
-const DECORATION = { pointerEvents: 'none', accessible: false, accessibilityElementsHidden: true,
+export const DECORATION = { pointerEvents: 'none', accessible: false, accessibilityElementsHidden: true,
   importantForAccessibility: 'no-hide-descendants' } as const
 
 const styles = StyleSheet.create({
@@ -110,9 +121,9 @@ export function FieldPart({ motion, kind, scale, part }: Readonly<FieldPaint>) {
   return <Animated.View {...DECORATION} style={[styles[kind], size, animated]}>{part}</Animated.View>
 }
 
-export function FieldCheck({ motion }: Readonly<{ motion: FieldMotion }>) {
+export function FieldCheck({ motion }: Readonly<{ motion?: FieldMotion }>) {
   const animatedProps = useAnimatedProps(() => ({
-    strokeDashoffset: CHECK_LENGTH + (CHECK_END - CHECK_LENGTH) * amountOf(motion),
+    strokeDashoffset: motion ? CHECK_LENGTH + (CHECK_END - CHECK_LENGTH) * amountOf(motion) : CHECK_END,
   }))
   return (
     <Animated.View {...DECORATION}>

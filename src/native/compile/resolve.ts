@@ -12,9 +12,9 @@ import { readTween } from '../../shared/tween/model.js'
 import type { TweenDirection, TweenRead } from '../../shared/tween/model.js'
 import { foldScrollParams } from '../scroll/timeline.js'
 import type { EffectSpec, ParameterSchema, Timeline } from '../../shared/types.js'
+import { fieldTiming } from '../forms/fields.js'
 import { textPlaybackLoops } from '../text/playback.js'
 import { splitMotion } from '../text/split.js'
-import { fieldTiming } from '../forms/index.js'
 
 /** One spec, resolved against the shared catalogs and ready to sequence. */
 export interface ResolvedEffect {
