@@ -13,6 +13,7 @@ import type { Timeline } from '../shared/types.js'
 import { MOTION_PATH_DESCRIPTOR } from '../shared/path/motion-path.js'
 import { preparePan } from './gesture/pan.js'
 import { prepareTravel } from './path/travel.js'
+import { prepareSpatial } from './spatial/flip.js'
 
 export type HostKind = 'view' | 'text' | 'pressable' | 'scroll' | 'carousel'
 export type KuiParts = Readonly<Record<string, ReactNode>>
@@ -35,6 +36,7 @@ const RENDERERS: Readonly<Record<RendererName, Requirements>> = {
   swipe: { hosts: ['view', 'pressable'], parts: [] },
   hold: { hosts: ['view', 'pressable'], parts: [] },
   carousel: { hosts: ['carousel'], parts: [] },
+  'flip-card': { hosts: ['view'], parts: ['front', 'back'] },
 }
 
 const EMPTY_STYLE: StyleTrack = { channels: [] }
@@ -115,6 +117,8 @@ export function prepareRenderer(effect: ResolvedEffect) {
   const gesture = prepareGestureRenderer(effect)
   if (gesture) return gesture
   if (effect.tween) return prepareTweenRenderer(effect)
+  const spatial = prepareSpatial(effect)
+  if (spatial) return spatial
   return prepareStyleRenderer(effect)
 }
 
@@ -133,6 +137,7 @@ export function bindRenderer(step: CompiledStep, host: Attachment, timeline: Tim
 
 function bindStyle(style: StyleTrack, host: Attachment, timeline: Timeline, problems: string[]): StyleTrack {
   if (style.path && timeline !== 'time') problems.push(`timeline:${timeline} has no native driver`)
+  if ((style.turn || style.flipCard) && timeline !== 'time') problems.push(`timeline:${timeline} has no native spatial driver`)
   if (!style.tween) return style
   if (host.kind !== 'text' && style.channels.some(({ channel }) => channel === 'color')) problems.push('parameter "color" requires Kui.Text')
   return bindTweenStyle(style, host.style, problems)

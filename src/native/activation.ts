@@ -6,6 +6,7 @@ import { applyToggleVerb, parseToggleActions } from '../shared/toggle-actions.js
 import type { ToggleActions } from '../shared/toggle-actions.js'
 import type { InstanceControl } from '../shared/types.js'
 import type { KuiDeclaration } from './context.js'
+import { cadenceState, playbackForward } from './playhead/index.js'
 import type { KuiController } from './playhead/index.js'
 
 type InputEdge = 'pressIn' | 'pressOut' | 'press' | 'focus' | 'blur'
@@ -36,9 +37,9 @@ export function resolveNativeActivation(on: string | undefined): ActivationSpec 
   return resolveActivationSpec(aliased.join(PAIR_SEPARATOR))
 }
 
-export function activationOf(declaration: KuiDeclaration | undefined, toggle: boolean): ActivationSpec | undefined {
+export function activationOf(declaration: KuiDeclaration | undefined, toggle: boolean, fallback?: 'manual'): ActivationSpec | undefined {
   const parsed = declaration?.parsed
-  const on = parsed?.activation ?? (toggle ? 'tap' : undefined)
+  const on = parsed?.activation ?? (toggle ? 'tap' : fallback)
     ?? (parsed?.specs.some(({ name }) => name === REVEAL_ONCE.name) ? 'enter' : undefined)
   return resolveNativeActivation(on)
 }
@@ -103,28 +104,27 @@ export function useDirector(declaration: KuiDeclaration | undefined, spec: Activ
       declaration?.parsed.actions === undefined ? undefined : parseToggleActions(declaration.parsed.actions),
     [declaration],
   )
-  const run = useRef({ started: false, forward: true })
+  const started = useRef(false)
   // A new playhead starts over; one that autoplays on mount has already started.
   useEffect(() => {
-    run.current = { started: declaration !== undefined && startsOnMount(spec), forward: true }
+    started.current = declaration !== undefined && startsOnMount(spec)
   }, [playhead, declaration, spec])
 
   const forward = useCallback(() => {
-    if (!run.current.forward) playhead.reverse()
-    run.current = { started: true, forward: true }
+    if (!playbackForward(playhead)) playhead.reverse()
+    started.current = true
     playhead.play()
   }, [playhead])
   const backward = useCallback(() => {
-    if (!run.current.started && !hasStarted(playhead)) return false
-    if (run.current.forward) {
-      run.current.forward = false
+    if (!started.current && !hasStarted(playhead)) return false
+    if (playbackForward(playhead)) {
       playhead.reverse()
       playhead.play()
-    }
+    } else if (cadenceState(playhead) === 'paused') playhead.play()
     return true
   }, [playhead])
   const restart = useCallback(() => {
-    run.current = { started: true, forward: true }
+    started.current = true
     playhead.restart()
   }, [playhead])
 
@@ -132,8 +132,10 @@ export function useDirector(declaration: KuiDeclaration | undefined, spec: Activ
     backward()
   }, [backward])
   const edge = useCallback((which: Edge) => {
-    const target = { started: run.current.started, controls: [instanceControl(playhead, reverse)], activate: forward, reverse }
-    if (hit(spec?.start, which)) applyToggleVerb(actions?.enter ?? startVerb(toggle, which, run.current), target)
+    const target = { started: started.current, controls: [instanceControl(playhead, reverse)], activate: forward, reverse }
+    if (hit(spec?.start, which)) applyToggleVerb(actions?.enter ?? startVerb(toggle, which, {
+      started: started.current, forward: playbackForward(playhead),
+    }), target)
     else if (hit(spec?.end, which)) applyToggleVerb(actions?.leave ?? 'reverse', target)
   }, [spec, actions, playhead, forward, reverse, toggle])
   return useMemo(() => ({ edge, forward, restart, backward }), [edge, forward, restart, backward])

@@ -22,6 +22,8 @@ export interface Host {
   paused: boolean
   /** The current run has completed (or settled), so a settle that follows it must not complete again. */
   done: boolean
+  /** Direction requested on JS, including a reverse queued for the UI thread. */
+  forward: boolean
   /** Reduced motion: `settle` jumps to the end; a number runs the whole declaration in that many ms. */
   reduce: 'settle' | number | undefined
   /** Lead-in (ms) a run starting from 0 waits before the declaration begins: the parent cascade's offset. */
@@ -53,6 +55,7 @@ export function settleRun({ host, frame, elapsed, state, direction, runId }: Cor
   const id = host.runs
   host.done = true
   host.live = false
+  if (forward) host.forward = true
   const { restMs, spanMs } = host.plan
   const rest = notify ? restMs : spanMs ?? restMs
   scheduleOnUI(() => {
@@ -71,6 +74,7 @@ function rewinds({ host, frame, elapsed, state, direction }: Core, begin: () => 
   return {
     cancel() {
       begin()
+      host.forward = true
       scheduleOnUI(() => {
         'worklet'
         direction.value = 1
@@ -82,6 +86,7 @@ function rewinds({ host, frame, elapsed, state, direction }: Core, begin: () => 
       frame.setActive(false)
     },
     reverse() {
+      host.forward = !host.forward
       scheduleOnUI(() => {
         'worklet'
         direction.value = -direction.value
@@ -133,6 +138,7 @@ export function transport(core: Core): Transport {
     },
     restart() {
       host.paused = false
+      host.forward = true
       if (host.reduce === 'settle') return settleRun(core, true)
       const id = begin()
       const lead = 0 - host.delayMs

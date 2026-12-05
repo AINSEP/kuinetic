@@ -13,6 +13,8 @@ import type { PanOptions, PanState } from './gesture/pan.js'
 import { pathTransform } from './path/travel.js'
 import type { PaintedPath } from './path/travel.js'
 import type { StepSample } from './playhead/sample.js'
+import { turnTransform } from './spatial/flip.js'
+import type { TurnTrack } from './spatial/flip.js'
 
 /**
  * The style renderer. `styleSet` runs once on the JS thread and keeps each live step's style track
@@ -39,7 +41,7 @@ export interface StyleBase {
 
 /** The live steps of a compiled declaration that paint something. */
 export function styleSet(compiled: CompiledDeclaration | undefined): StyleStep[] {
-  return (compiled?.steps ?? []).flatMap((step, i) => (step.renderer === 'style' && (step.style.channels.length > 0 || step.style.origin || step.style.path)
+  return (compiled?.steps ?? []).flatMap((step, i) => (step.renderer === 'style' && (step.style.channels.length > 0 || step.style.origin || step.style.path || step.style.turn)
     ? [{ step: i, infinite: step.repeat === 'infinite', additive: step.composite === 'add', track: step.style }]
     : []))
 }
@@ -152,7 +154,7 @@ function authoredTransforms(values: Running, transform: object[]): object[] {
 }
 
 /** Project first, then translate, rotate and scale in CSS individual-property order. */
-function transformOf(values: Running, base: StyleBase): object[] {
+function transformOf(values: Running, base: StyleBase, turn: TrackPose<TurnTrack> | undefined): object[] {
   'worklet'
   const remaining = { ...values }
   const authored = authoredTransforms(remaining, base.transform)
@@ -161,6 +163,10 @@ function transformOf(values: Running, base: StyleBase): object[] {
   for (const channel of ['translateX', 'translateY', 'rotate', 'scale', 'scaleX', 'scaleY'] as const) {
     const value = remaining[channel]
     if (value) out.push(styleEntry(channel, value))
+  }
+  if (turn) {
+    const { axis, perspective, from, to } = turn.track
+    out.push(...turnTransform(perspective, axis, from + (to - from) * turn.sample.progress))
   }
   return [...out, ...authored]
 }
@@ -185,10 +191,26 @@ function paintOf(values: Running, transform: object[], origin: string | undefine
   return style
 }
 
-/** The first path supplies the initial pose. Later paths take over when they start. */
-function nextPath(current: { path: PaintedPath; sample: StepSample } | undefined, path: PaintedPath | undefined, sample: StepSample) {
+interface TrackPose<T> {
+  track: T
+  sample: StepSample
+}
+
+/** The first track supplies the initial pose. Later tracks take over when they start. */
+function nextPose<T>(current: TrackPose<T> | undefined, track: T | undefined, sample: StepSample): TrackPose<T> | undefined {
   'worklet'
-  return path && (!current || sample.state !== 'before') ? { path, sample } : current
+  return track && (!current || sample.state !== 'before') ? { track, sample } : current
+}
+
+function paintTransforms(values: Running, base: StyleBase, layers: {
+  origin: string | undefined; path: TrackPose<PaintedPath> | undefined; turn: TrackPose<TurnTrack> | undefined
+}) {
+  'worklet'
+  const { origin, path, turn } = layers
+  const pivot = turn?.track.origin ?? origin
+  const transform = transformOf(values, base, turn)
+  if (path) transform.unshift(...pathTransform(path.track, path.sample, pivot ?? base.origin))
+  return paintOf(values, transform, pivot)
 }
 
 /**
@@ -203,17 +225,17 @@ export function styleAt(input: StyleInput, samples: StepSample[], settled: boole
   if (input.reduced) return reducedAt(input.base, input.reduced, progress)
   const values: Running = {}
   let origin: string | undefined
-  let path: ReturnType<typeof nextPath>
+  let path: TrackPose<PaintedPath> | undefined
+  let turn: TrackPose<TurnTrack> | undefined
   for (const live of input.steps) {
     const sample = samples[live.step]
     if (!sample || (settled && live.infinite)) continue
     origin = live.track.origin ?? origin
-    path = nextPath(path, input.paths?.[live.step], sample)
+    path = nextPose(path, input.paths?.[live.step], sample)
+    turn = nextPose(turn, live.track.turn, sample)
     applyStep(live, sample, input, values)
   }
-  const transform = transformOf(values, input.base)
-  if (path) transform.unshift(...pathTransform(path.path, path.sample, origin ?? input.base.origin))
-  return paintOf(values, transform, origin)
+  return paintTransforms(values, input.base, { origin, path, turn })
 }
 
 interface DragStyle {
