@@ -27,6 +27,7 @@ import { prepareScrollRenderer } from './scroll/renderer.js'
 import { bindSvg, svgPresets } from './svg/draw.js'
 import type { SvgInputs } from './svg/draw.js'
 import { preparePaint } from './text/paint.js'
+import { movingProblem, movingTimelineProblem, prepareMoving } from './text/moving.js'
 
 export type HostKind = 'view' | 'text' | 'pressable' | 'scroll' | 'carousel'
 export type KuiParts = Readonly<Record<string, ReactNode>>
@@ -64,6 +65,7 @@ const RENDERERS: Readonly<Record<RendererName, Requirements>> = {
   audio: { hosts: ['view', 'text', 'pressable', 'scroll', 'carousel'], parts: [] },
   'text-playback': { hosts: ['text'], parts: [] },
   'text-paint': { hosts: ['text'], parts: [] },
+  'text-moving': { hosts: ['text'], parts: [] },
   numbers: { hosts: ['text'], parts: [] },
   accordion: { hosts: ['view'], parts: ['content'] },
   expand: { hosts: ['view'], parts: ['anchor', 'destination'] },
@@ -75,11 +77,12 @@ const EMPTY_STYLE: StyleTrack = { channels: [] }
 const INPUT_RENDERERS = new Set<RendererName>(['swipe', 'hold', 'scroll-progress', 'audio'])
 
 const TIME_RENDERERS = new Set<RendererName>(['flip', 'form', 'split', 'svg', 'audio', 'text-playback', 'text-paint', 'numbers', 'accordion', 'expand', 'indicator'])
-const SCROLL_RENDERERS = new Set<RendererName>(['style', 'scroll-progress', 'scroll-ring', 'scroll-pin'])
+const SCROLL_RENDERERS = new Set<RendererName>(['style', 'scroll-progress', 'scroll-ring', 'scroll-pin', 'text-moving'])
 const SCROLL_TIMELINES = new Set<Timeline>(['scroll', 'view'])
 
 function controlledTimelineProblem(renderer: RendererName, style: StyleTrack, timeline: Timeline): string | undefined {
   const timed = timeline === 'time'
+  if (style.moving) return movingTimelineProblem(style.moving, timeline)
   if (!timed && style.navigationOpen) return `timeline:${timeline} has no native driver for controlled presence`
   if (!timed && renderer === 'navigation-scroll') return `timeline:${timeline} has no native driver for this renderer`
   const spatial = style.turn ?? style.flipCard
@@ -198,6 +201,8 @@ function prepareContentRenderer(effect: ResolvedEffect) {
   if (numbers) return numbers
   const paint = preparePaint(effect)
   if (paint) return paint
+  const moving = prepareMoving(effect)
+  if (moving) return moving
   const textPlayback = prepareTextPlayback(effect)
   if (textPlayback) return textPlayback
   if (['carousel-slide', 'carousel-fade', 'carousel-loop', 'carousel-stack', 'carousel-orbit'].includes(effect.spec.name)) {
@@ -274,16 +279,24 @@ function bindSvgRenderer(step: CompiledStep, host: Attachment, diagnostics: stri
   return svg ? { ...step, style: { ...step.style, svg }, target: { kind: 'host' } } : withoutRenderer(step, 'unsupported')
 }
 
-function bindStyle(step: CompiledStep, host: Attachment, problems: string[]): StyleTrack {
-  const { style } = step
-  if (style.textPlayback) return { ...style, textPlayback: bindTextPlayback(step, host.text, problems) }
+function validateTextStyle(style: StyleTrack, host: Attachment, problems: string[]) {
   if (style.paint) problems.push(...paintProblems(host))
+  if (style.moving) {
+    const problem = movingProblem(style.moving, host)
+    if (problem) problems.push(problem)
+  }
   if (style.split) {
     const problem = splitProblem(style.split, host.text)
     if (problem) problems.push(problem)
   }
   const numberProblem = numbersProblem(style.numbers, host.text)
   if (numberProblem) problems.push(numberProblem)
+}
+
+function bindStyle(step: CompiledStep, host: Attachment, problems: string[]): StyleTrack {
+  const { style } = step
+  if (style.textPlayback) return { ...style, textPlayback: bindTextPlayback(step, host.text, problems) }
+  validateTextStyle(style, host, problems)
   if (!style.tween) return style
   if (host.kind !== 'text' && style.channels.some(({ channel }) => channel === 'color')) problems.push('parameter "color" requires Kui.Text')
   return bindTweenStyle(style, host.style, problems)

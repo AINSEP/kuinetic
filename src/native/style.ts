@@ -44,7 +44,7 @@ export interface StyleBase {
 
 /** The live steps of a compiled declaration that paint something. */
 export function styleSet(compiled: CompiledDeclaration | undefined, invalid?: boolean): StyleStep[] {
-  return (compiled?.steps ?? []).flatMap((step, i) => ((step.renderer === 'style' || (step.renderer === 'form' && invalid))
+  return (compiled?.steps ?? []).flatMap((step, i) => ((step.renderer === 'style' || step.style.moving?.kind === 'extrusion' || (step.renderer === 'form' && invalid))
     && (step.style.channels.length > 0 || step.style.origin || step.style.path || step.style.turn)
     ? [{ step: i, infinite: step.repeat === 'infinite', additive: step.composite === 'add', track: step.style }]
     : []))
@@ -259,7 +259,7 @@ interface EffectLayers {
 
 function useStylePolicy(compiled: CompiledDeclaration | undefined, hasStyleSurface: boolean) {
   const { reducedMotion } = useDevice()
-  const policy = reducedMotion && (hasStyleSurface || compiled?.steps.some((step) => step.renderer === 'svg')) ? compiled!.reducedMotion : undefined
+  const policy = reducedMotion && (hasStyleSurface || compiled?.steps.some((step) => step.renderer === 'svg' || step.style.moving)) ? compiled!.reducedMotion : undefined
   return policy === 'crossfade' || policy === 'disable' ? policy : undefined
 }
 
@@ -307,7 +307,7 @@ export function useHostStyle(
   playhead: Parameters<typeof useKuiStyle>[2], layers: EffectLayers,
 ): unknown {
   const isFunction = typeof authored === 'function'
-  const surface = compiled?.steps.some(({ style }) => style.paint) ? 'box' : undefined
+  const surface = compiled?.steps.some(({ style }) => style.paint || (style.moving && style.moving.kind !== 'axis')) ? 'box' : undefined
   const animated = useKuiStyle(compiled, isFunction ? undefined : authored, playhead, { ...layers, surface })
   const merged = isFunction ? authored : [authored, animated]
   return merged
