@@ -3,7 +3,7 @@ import { nextStep, prevStep } from '../../shared/carousel/indexing.js'
 import { fadeOpacity, slideOffsetPercent } from '../../shared/carousel/transition.js'
 import { autoplayPlan } from '../../shared/showcase/slides.js'
 import { toMilliseconds } from '../../shared/js-params.js'
-import { OUTWARD_RING_NAMES, prepareRing } from './ring.js'
+import { DEPTH_RING_NAMES, prepareRing } from './ring.js'
 import { prepareDepth } from './stack-orbit.js'
 import type { DepthTrack } from './stack-orbit.js'
 
@@ -36,7 +36,7 @@ export function prepareCarousel(params: Record<string, string>, name: string): {
 
 function prepareTransition(params: Record<string, string>, name: string): { track?: Transition; warnings: string[] } {
   if (name === 'carousel-stack' || name === 'carousel-orbit') return prepareDepth(params, name)
-  if (OUTWARD_RING_NAMES.includes(name)) return prepareRing(params, name)
+  if (DEPTH_RING_NAMES.includes(name)) return prepareRing(params, name)
   const loop = name === 'carousel-loop'
   const transition = loop ? 'loop' : params.transition
   if (loop && params.shape !== 'row') return { warnings: ['carousel-loop: only shape:row is supported here'] }

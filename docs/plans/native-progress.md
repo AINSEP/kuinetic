@@ -55,10 +55,11 @@ at its top and the owner amendments at its bottom win over the plan body.
 | B11 | Measured mixed-width `carousel-loop`, bounded short decks and Carousel presets | (pending) | GitHub CI pending |
 | B12 | Keyed `carousel-stack` and flat `carousel-orbit` with pose-based paint, tap and accessibility eligibility | (pending) | GitHub CI pending |
 | B13 | Projected outward ring with high and low presets, measured fit and shared paint and tap ordering | (pending) | GitHub CI pending |
+| B14 | Inside ring, helix, drum, sphere and coverflow on the projected Carousel deck | (pending) | GitHub CI pending |
 
 ## Next
 
-- B14 (plan commit 22) adds the inside ring and spatial variants.
+- B15 (plan commit 23) adds flips, fold and book turn.
 - Next independent review: after B09 (covering plan rows 10–17).
 - Cascade notes (commit 10): group = direct Kui/Kui.Text/Kui.Pressable children with a
   declaration and no `motion`, ranked in render order (src/native/cascade.tsx); nested groups
@@ -86,6 +87,7 @@ at its top and the owner amendments at its bottom win over the plan body.
 
 ## Device verification pending
 
+- B14: On iOS and Android, check near-plane clipping, inside-facing hit targets, and spatial deck fit and drag reach across screen sizes.
 - B13: On iOS and Android, verify perspective, edge-on flicker and overlapping hit order. Check Android z order and clipping during rotation.
 - B12: On iOS and Android, verify sibling z order, viewport clipping, overlapping hit targets and VoiceOver/TalkBack traversal.
 - B11: On iOS and Android, check for seam flashes, viewport clipping and resize during a drag.

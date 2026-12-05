@@ -24,6 +24,7 @@ import { loopPassage } from './loop.js'
 import type { LoopLayout, LoopPassage } from './loop.js'
 import { carouselPose, carouselStyle, destinationIndex } from './poses.js'
 import type { CarouselTrack, Destination, Move } from './poses.js'
+import { ringSwipe } from './ring.js'
 import { depthPassage } from './stack-orbit.js'
 import type { DepthPassage } from './stack-orbit.js'
 
@@ -86,16 +87,17 @@ interface PassageOptions {
   previous: Passage | undefined
   layout: LoopLayout | undefined
   depth: boolean
+  bounded: boolean
   position: number
 }
 
 function startPassage(run: KuiController, options: PassageOptions): Passage {
-  const { from, to, count, destination, pickup, previous, layout, depth, position } = options
+  const { from, to, count, destination, pickup, previous, layout, depth, bounded, position } = options
   const passage: Passage = { from, playhead: run }
   if (!layout && !depth) return passage
   const progress = run.samples.value[position]!.progress
   if (layout) passage.pixels = loopPassage(layout, { from, to, adjacent: typeof destination !== 'number', previous: previous?.pixels, pickup, progress })
-  if (depth) passage.depth = depthPassage({ from, to, count, destination, previous: previous?.depth, progress })
+  if (depth) passage.depth = depthPassage({ from, to, count, bounded, destination, previous: previous?.depth, progress })
   return passage
 }
 
@@ -131,7 +133,7 @@ function useSelection(keys: readonly string[], { active, run, notify, bounded, l
     const { index: from, passage } = current.current
     const to = destinationIndex(destination, from, keys.length, bounded)
     if (from === to && (pickup === undefined || !run)) return false
-    const next = run ? startPassage(run, { from, to, count: keys.length, destination, pickup, previous: passage, layout, depth, position }) : undefined
+    const next = run ? startPassage(run, { from, to, count: keys.length, destination, pickup, previous: passage, layout, depth, bounded, position }) : undefined
     commit({ keys, index: to, passage: next })
     if (run) run.restart()
     else callback.current?.(to)
@@ -140,7 +142,10 @@ function useSelection(keys: readonly string[], { active, run, notify, bounded, l
   return { index, passage: valid ? passage : undefined, move }
 }
 
-const swipeOptions: SwipeOptions = { axis: 'x', velocity: Number(SWIPEABLE_PARAMETERS.velocity.default) }
+const swipeVelocity = Number(SWIPEABLE_PARAMETERS.velocity.default)
+const swipeOptions: Record<'x' | 'y', SwipeOptions> = {
+  x: { axis: 'x', velocity: swipeVelocity }, y: { axis: 'y', velocity: swipeVelocity },
+}
 const staticTrack: CarouselTrack = { transition: 'slide', controls: 'auto', intervalMs: 0, swipe: false }
 
 interface AutoplayOptions {
@@ -265,19 +270,21 @@ function depthTrack(track: CarouselTrack) {
 
 interface SwipeProps {
   active: boolean
+  axis: 'x' | 'y'
   direction: number
   move: Move
   testID: string | undefined
   children: ReactNode
 }
 
-function Swipe({ active, direction, move, testID, children }: Readonly<SwipeProps>) {
+function Swipe({ active, axis, direction, move, testID, children }: Readonly<SwipeProps>) {
   const { gestureRoot } = useContext(KuiContext)
   const state = useSharedValue<PanState>(REST_PAN)
-  const onSwipe = (swipe: Direction) => move((swipe === 'left') === (direction === 1) ? 'next' : 'previous')
+  const advance = axis === 'y' ? 'down' : 'left'
+  const onSwipe = (swipe: Direction) => move((swipe === advance) === (direction === 1) ? 'next' : 'previous')
   if (!gestureRoot) return <View>{children}</View>
   return (
-    <HostGestures active={active} swipe={swipeOptions} options={undefined} range={undefined} hold={undefined}
+    <HostGestures active={active} swipe={swipeOptions[axis]} options={undefined} range={undefined} hold={undefined}
       state={state} inputs={{ onSwipe }} testID={testID && `${testID}-swipe`}>
       <View>{children}</View>
     </HostGestures>
@@ -313,7 +320,7 @@ interface DeckCardsProps {
 }
 
 function DeckCards({ deck, keys, cards, testID }: Readonly<DeckCardsProps>) {
-  const { playhead, index, passage, position, move, transition, direction, geometry, swipe, depth, crossfade } = deck
+  const { playhead, index, passage, position, move, transition, direction, geometry, swipe, swipeAxis, swipeDirection, depth, crossfade } = deck
   const { samples } = playhead
   if (transition === 'loop') {
     return <LoopRow keys={keys} index={index} direction={direction} geometry={geometry} passage={passage?.pixels}
@@ -321,7 +328,7 @@ function DeckCards({ deck, keys, cards, testID }: Readonly<DeckCardsProps>) {
   }
   const from = passage?.from
   return (
-    <Swipe active={swipe} direction={direction} move={move} testID={testID}>
+    <Swipe active={swipe} axis={swipeAxis} direction={swipeDirection} move={move} testID={testID}>
       {depth ? <DepthDeck track={depth} keys={keys} index={index} direction={direction} passage={passage?.depth}
         samples={samples} position={position} crossfade={crossfade} cards={cards} /> : cards.map((card, at) => (
         <Slide key={keys[at]} transition={transition} position={position} samples={samples}
@@ -338,11 +345,14 @@ function useDeck(keys: readonly string[], { active, inputs, device }: Pick<Conte
   const direction = inlineDirection()
   const geometry = useLoopLayout(keys, direction)
   const layout = carousel.transition === 'loop' ? geometry.layout : undefined
-  const bounded = carousel.track.transition === 'loop' && !geometry.layout?.looping
+  const { track } = carousel
+  const bounded = track.transition === 'ring' ? track.bounded : track.transition === 'loop' && !geometry.layout?.looping
+  const gesture = track.transition === 'ring' ? ringSwipe(track, direction) : { axis: 'x' as const, direction }
   const selection = useSelection(keys, { active, run: carousel.run, notify: inputs?.onActiveIndexChange,
     bounded, layout, depth: carousel.depth !== undefined, position: carousel.position })
   const advance = active && keys.length > 1
-  return { ...carousel, ...selection, direction, geometry, bounded, advance, swipe: advance && carousel.track.swipe && device.active }
+  return { ...carousel, ...selection, direction, geometry, bounded, advance,
+    swipeAxis: gesture.axis, swipeDirection: gesture.direction, swipe: advance && track.swipe && device.active }
 }
 
 const styles = StyleSheet.create({

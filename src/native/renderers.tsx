@@ -2,7 +2,7 @@ import { Children } from 'react'
 import type { ReactNode } from 'react'
 import type { StyleProp } from 'react-native'
 import { prepareCarousel } from './carousel/poses.js'
-import { OUTWARD_RING_NAMES } from './carousel/ring.js'
+import { DEPTH_RING_NAMES } from './carousel/ring.js'
 import { browserOnlyValues } from './compile/capabilities.js'
 import type { ResolvedEffect } from './compile/resolve.js'
 import { styleTrackOf } from './compile/styles.js'
@@ -107,7 +107,7 @@ export function prepareRenderer(effect: ResolvedEffect) {
   const browserOnly = browserOnlyValues(effect)
   if (browserOnly.length > 0) return refuse(browserOnly)
   if (effect.primitive.id === MOTION_PATH_DESCRIPTOR.id) return preparePathRenderer(effect)
-  if (['carousel', 'carousel-slide', 'carousel-fade', 'carousel-loop', 'carousel-stack', 'carousel-orbit', ...OUTWARD_RING_NAMES].includes(effect.spec.name)) {
+  if (['carousel', 'carousel-slide', 'carousel-fade', 'carousel-loop', 'carousel-stack', 'carousel-orbit', ...DEPTH_RING_NAMES].includes(effect.spec.name)) {
     const { carousel, warnings } = prepareCarousel(effect.params, effect.spec.name)
     if (!carousel) return refuse(warnings)
     return { renderer: 'carousel' as const, style: { channels: [], carousel },
