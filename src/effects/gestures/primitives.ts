@@ -104,6 +104,25 @@ interface DragRunners {
   y: SpringRunner
 }
 
+/** Track the live drag offset and publish it on drag moves and spring frames alike. */
+function createDragMotion(config: SpringConfig, ctx: PrepareContext, options: ReturnType<typeof dragOptions>) {
+  const offset = { x: 0, y: 0 }
+  const deps = springDeps(ctx)
+  const runners: DragRunners = {
+    x: createSpringRunner(config, (value) => write({ ...offset, x: value }), deps),
+    y: createSpringRunner(config, (value) => write({ ...offset, y: value }), deps),
+  }
+
+  function write(next: { x: number; y: number }): void {
+    offset.x = next.x
+    offset.y = next.y
+    const displayed = options.enabled ? options.render(offset) : offset
+    writeOffset(ctx, displayed.x, displayed.y, options.publish)
+  }
+
+  return { offset, runners, write }
+}
+
 /**
  * Drag an element, optionally with bounds resistance, release inertia, and a spring return.
  *
@@ -122,7 +141,6 @@ function prepareDraggable(el: Element, params: EffectParams, ctx: PrepareContext
   const momentum = params.num('momentum', 0.2)
   const options = dragOptions(el, params, ctx)
 
-  const offset = { x: 0, y: 0 }
   const destination = { x: 0, y: 0 }
   const target = (axis: 'x' | 'y', value: number) => (destination[axis] = options.target(axis, value))
   let dragging = false
@@ -138,18 +156,7 @@ function prepareDraggable(el: Element, params: EffectParams, ctx: PrepareContext
    * and the bug was invisible in exactly half the family.
    */
   const pickup = { x: 0, y: 0 }
-  const deps = springDeps(ctx)
-  const runners: DragRunners = {
-    x: createSpringRunner(config, (value) => write({ ...offset, x: value }), deps),
-    y: createSpringRunner(config, (value) => write({ ...offset, y: value }), deps),
-  }
-
-  function write(next: { x: number; y: number }): void {
-    offset.x = next.x
-    offset.y = next.y
-    const displayed = options.enabled ? options.render(offset) : offset
-    writeOffset(ctx, displayed.x, displayed.y, options.publish)
-  }
+  const { offset, runners, write } = createDragMotion(config, ctx, options)
 
   options.onResize(() => { if (!dragging) retarget(runners, destination, options.target) })
 

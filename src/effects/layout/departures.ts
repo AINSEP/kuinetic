@@ -112,6 +112,17 @@ function start(exit: Departure, ctx: PrepareContext, timing: DepartureTiming, ex
   }, () => {})
 }
 
+/** Measure the full batch before taking any of its nodes out of flow. */
+function takeOutDepartures(nodes: HTMLElement[], held: Map<Element, Box>, exits: Map<Element, Departure>): Departure[] {
+  const boxes = nodes.map((node) => held.get(node) ?? domMeasure(node))
+  held.clear()
+  return nodes.map((node, i) => {
+    const exit = takeOut(node, boxes[i]!)
+    exits.set(node, exit)
+    return exit
+  })
+}
+
 /** Original direct children only; the app retains ownership of removal and focus. */
 export function departures(host: HTMLElement, ctx: PrepareContext, timing: DepartureTiming): {
   hold(): void
@@ -130,13 +141,7 @@ export function departures(host: HTMLElement, ctx: PrepareContext, timing: Depar
       for (const node of nodes) { instant.add(node); emit(node, 'kui:leave-end') }
       return []
     }
-    const boxes = nodes.map((node) => held.get(node) ?? domMeasure(node))
-    held.clear()
-    return nodes.map((node, i) => {
-      const exit = takeOut(node, boxes[i]!)
-      exits.set(node, exit)
-      return exit
-    })
+    return takeOutDepartures(nodes, held, exits)
   }
   if (['', 'static'].includes(ctx.win.getComputedStyle(host).position)) ctx.style.set('position', 'relative')
 
