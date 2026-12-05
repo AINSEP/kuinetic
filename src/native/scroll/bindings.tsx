@@ -6,7 +6,7 @@ import Animated, { measure, useAnimatedProps, useAnimatedReaction, useAnimatedRe
 import type { AnimatedRef, SharedValue } from 'react-native-reanimated'
 import Svg, { Circle } from 'react-native-svg'
 import { scheduleOnRN } from 'react-native-worklets'
-import { stepIndexAt } from '../../shared/scroll/progress.js'
+import { progressFrom, stepIndexAt } from '../../shared/scroll/progress.js'
 import type { ViewportSize } from '../../shared/scroll/progress.js'
 import type { CompiledDeclaration } from '../compile/types.js'
 import { useDevice } from '../device.js'
@@ -14,6 +14,7 @@ import { buildPlan, sampleDeclaration } from '../playhead/sample.js'
 import type { StepSample } from '../playhead/sample.js'
 import { pinFrame, pinLengths, REST_PIN } from './pin.js'
 import type { PinFrame, PinTrack } from './pin.js'
+import type { ScrubTrack } from './scrub.js'
 import { sectionProgress, timelineProgress } from './timeline.js'
 import type { ScrollMetrics, ViewBounds } from './timeline.js'
 import type { ScrollRef } from './ScrollView.js'
@@ -52,13 +53,17 @@ function receiveMetrics(metrics: SharedValue<ScrollMetrics>, event: NativeScroll
   }
 }
 
-function useScrollEvents({ metrics, rtl }: ScrollSource, onScroll: ScrollProps['onScroll'], invalidate: (() => void) | undefined) {
+function useScrollEvents({ metrics, rtl }: ScrollSource, onScroll: ScrollProps['onScroll'], invalidate: (() => void) | undefined,
+  observe: ((event: NativeScrollEvent) => void) | undefined,
+) {
   const animated = onScroll && typeof onScroll !== 'function' ? onScroll : null
   const invalidateOnUI = animated ? invalidate : undefined
+  const observeOnUI = animated ? observe : undefined
   const receive = useAnimatedScrollHandler((event: NativeScrollEvent) => {
     'worklet'
     receiveMetrics(metrics, event, rtl)
     if (invalidateOnUI) scheduleOnRN(invalidateOnUI)
+    if (observeOnUI) scheduleOnRN(observeOnUI, event)
   })
   const handler = useComposedEventHandler([receive, animated])
   if (animated) return { onScroll: handler }
@@ -66,13 +71,16 @@ function useScrollEvents({ metrics, rtl }: ScrollSource, onScroll: ScrollProps['
   // PropsFilter forwards the app's original RN SyntheticEvent through the native scroll component.
   const jsHandler: ScrollProps['onScroll'] = (event) => {
     invalidate?.()
+    observe?.(event.nativeEvent)
     onScroll?.(event)
   }
   return { onScrollWorklet: handler, onScroll: jsHandler }
 }
 
 /** One native event subscription supplies the UI thread. Reanimated keeps the real RN JS event. */
-export function useScrollSource(props: SourceProps, invalidate?: () => void, pinViewport?: ViewportSize) {
+export function useScrollSource(props: SourceProps, invalidate?: () => void, pinViewport?: ViewportSize,
+  observe?: (event: NativeScrollEvent) => void,
+) {
   const parent = useContext(ScrollSourceContext)
   const ref = useAnimatedRef<ScrollRef>()
   const rtl = I18nManager.getConstants().isRTL
@@ -80,7 +88,7 @@ export function useScrollSource(props: SourceProps, invalidate?: () => void, pin
   const axis = props.horizontal ? 'x' : 'y'
   const metrics = useSharedValue(initialMetrics(props, rtl))
   const source = useMemo<ScrollSource>(() => ({ metrics, ref, axis, rtl, physicalX, parent, pinViewport }), [metrics, ref, axis, rtl, physicalX, parent, pinViewport])
-  const events = useScrollEvents(source, props.onScroll, invalidate)
+  const events = useScrollEvents(source, props.onScroll, invalidate, observe)
   const layout: NonNullable<ScrollProps['onLayout']> = ({ nativeEvent: { layout: { width, height } } }) => {
     metrics.modify((last) => {
       'worklet'
@@ -183,25 +191,34 @@ function useScrollProgress(binding: ReturnType<typeof bindingFor>, pin: PinTrack
   return { progress, bounds, height, target: measured ? { subject, layout } : undefined }
 }
 
-function pinBinding(compiled: CompiledDeclaration | undefined, nearest: ScrollSource | null, reducedMotion: boolean) {
-  const options = compiled?.steps.find((step) => step.style.pin)?.style.pin
-  const viewport = nearest?.axis === 'y' ? nearest.pinViewport : undefined
-  const pin = viewport && !reducedMotion ? options : undefined
-  const warning = options && !viewport ? ['pinning and horizontal travel require a vertical Kui.ScrollView ancestor'] : undefined
-  return { pin, viewport, warning }
+function pinBinding(options: PinTrack | undefined, nearest: ScrollSource | null, reducedMotion: boolean, scrub?: ScrubTrack) {
+  const viewport = nearest?.pinViewport
+  const range = options ?? scrub?.range
+  if (!viewport) {
+    if (!range) return {}
+    const effect = scrub ? 'scroll scrub effects' : 'pinning and horizontal travel'
+    return { warning: [`${effect} require a vertical Kui.ScrollView ancestor`] }
+  }
+  if (reducedMotion) return { viewport }
+  return { pin: range?.spacer ? range : options, range, viewport }
 }
 
 function usePinMotion(
-  { pin, viewport }: ReturnType<typeof pinBinding>, nearest: ScrollSource | null,
+  { pin, range, viewport }: ReturnType<typeof pinBinding>, nearest: ScrollSource | null,
   { bounds, height }: ReturnType<typeof useScrollProgress>,
 ) {
-  const { distance, top } = pin ? pinLengths(pin, height, viewport!) : { distance: 0, top: 0 }
+  const { distance, top } = range ? pinLengths(range, height, viewport!) : { distance: 0, top: 0 }
   const metrics = nearest?.metrics
   const spacer = pin?.spacer === true
-  const frame = useDerivedValue(() => distance > 0
-    ? pinFrame(metrics!.value.y, bounds.value, { distance, top, spacer })
-    : REST_PIN)
-  return pin && { frame, space: spacer ? distance : 0, travel: pin.travel, rtl: nearest!.rtl }
+  const held = pin !== undefined
+  const frame = useDerivedValue(() => {
+    if (distance <= 0) return REST_PIN
+    const view = bounds.value
+    const y = metrics!.value.y
+    if (held) return pinFrame(y, view, { distance, top, spacer })
+    return view ? { ...REST_PIN, progress: progressFrom(view.leading - y.start, distance) } : REST_PIN
+  })
+  return { frame, pin: pin && { frame, space: spacer ? distance : 0, travel: pin.travel, rtl: nearest!.rtl } }
 }
 
 export function useScrollBinding(compiled: CompiledDeclaration | undefined, onProgress: ((value: ScrollProgress) => void) | undefined) {
@@ -209,17 +226,20 @@ export function useScrollBinding(compiled: CompiledDeclaration | undefined, onPr
   const { reducedMotion } = useDevice()
   const binding = bindingFor(compiled, nearest)
   const { timeline, track, source } = binding
-  const geometry = pinBinding(compiled, nearest, reducedMotion)
-  const scroll = useScrollProgress(binding, geometry.pin)
+  const scrub = compiled?.steps.find((step) => step.style.scrub)?.style.scrub
+  const pinOptions = compiled?.steps.find((step) => step.style.pin)?.style.pin
+  const geometry = pinBinding(pinOptions, nearest, reducedMotion, scrub)
+  const scroll = useScrollProgress(binding, geometry.range)
   const { progress, target } = scroll
-  const pin = usePinMotion(geometry, nearest, scroll)
+  const { pin, frame } = usePinMotion(geometry, nearest, scroll)
   const plan = useMemo(() => timeline && buildPlan(compiled, () => {}), [timeline, compiled])
   const hasSource = source !== null
   const samples = useDerivedValue(() => plan && hasSource ? sampleDeclaration(plan, progress.value) : [])
   useScrollOutput({ steps: track?.steps, progress, pin: pin?.frame }, onProgress, reducedMotion)
   return {
     target, samples: timeline ? samples : undefined, reducedMotion, managed: geometry.viewport !== undefined,
-    pin, warning: geometry.warning ?? binding.warning,
+    pin, scrub: scrub && { track: scrub, frame, enabled: Boolean(geometry.range) },
+    warning: geometry.warning ?? binding.warning,
   }
 }
 

@@ -69,6 +69,7 @@ at its top and the owner amendments at its bottom win over the plan body.
 | B28 | Form strength, keyed step progress, submit feedback and Forms presets | (pending) | GitHub CI pending |
 | B29 | Controlled navigation and discrete presence, scroll-linked headers and Navigation example | (pending) | GitHub CI pending |
 | B13 | Projected outward ring with high and low presets, measured fit and shared paint and tap ordering | (pending) | GitHub CI pending |
+| B24 | Keyed snap, spy and scroll-to, frame and player scrubbing, and Scroll presets | (pending) | GitHub CI pending |
 
 ## Next
 
@@ -100,6 +101,8 @@ at its top and the owner amendments at its bottom win over the plan body.
 
 ## Device verification pending
 
+- B24: On iOS and Android, verify keyed snap settling, deceleration, nested scroller ownership,
+  and seek behavior with a real player.
 - B13: On iOS and Android, verify perspective, edge-on flicker and overlapping hit order. Check Android z order and clipping during rotation.
 - B12: On iOS and Android, verify sibling z order, viewport clipping, overlapping hit targets and VoiceOver/TalkBack traversal.
 - B11: On iOS and Android, check for seam flashes, viewport clipping and resize during a drag.

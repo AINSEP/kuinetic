@@ -24,6 +24,7 @@ import { prepareSpatial } from './spatial/flip.js'
 import { bindTextPlayback, prepareTextPlayback } from './text/playback.js'
 import { numbersProblem, prepareNumbers } from './text/numbers.js'
 import { prepareSplit, splitProblem } from './text/split.js'
+import { navigationProblem } from './scroll/navigation.js'
 import { prepareScrollRenderer } from './scroll/renderer.js'
 import { bindSvg, svgPresets } from './svg/draw.js'
 import type { SvgInputs } from './svg/draw.js'
@@ -41,6 +42,7 @@ export interface Attachment {
   text?: string
   textLines?: number
   inline?: boolean
+  scrollAxis?: 'x' | 'y'
 }
 
 interface Requirements {
@@ -70,6 +72,8 @@ const RENDERERS: Readonly<Record<RendererName, Requirements>> = {
   expand: { hosts: ['view'], parts: ['anchor', 'destination'] },
   indicator: { hosts: ['view'], parts: ['indicator'] },
   'navigation-scroll': { hosts: ['view', 'text', 'pressable'], parts: [] },
+  'scroll-navigation': { hosts: ['scroll'], parts: [] },
+  'scroll-scrub': { hosts: ['view'], parts: [] },
 }
 
 const EMPTY_STYLE: StyleTrack = { channels: [] }
@@ -285,6 +289,10 @@ function bindStyle(step: CompiledStep, host: Attachment, problems: string[]): St
   }
   const numberProblem = numbersProblem(style.numbers, host.text)
   if (numberProblem) problems.push(numberProblem)
+  if (style.navigation) {
+    const problem = navigationProblem(style.navigation, host.scrollAxis)
+    if (problem) problems.push(problem)
+  }
   if (!style.tween) return style
   if (host.kind !== 'text' && style.channels.some(({ channel }) => channel === 'color')) problems.push('parameter "color" requires Kui.Text')
   return bindTweenStyle(style, host.style, problems)

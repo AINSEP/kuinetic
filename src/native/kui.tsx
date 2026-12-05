@@ -30,6 +30,7 @@ import { useLayoutCascade } from './layout/index.js'
 import { svgContent } from './svg/index.js'
 import type { LayoutInputs } from './layout/size.js'
 import { navigationAccessibility, useScrollNavigation } from './navigation.js'
+import type { KuiPlayer } from './media/player.js'
 import { usePathTravel } from './path/travel.js'
 import { usePlayhead, usePlayheadBinding } from './playhead/index.js'
 import type { Attachment, HostKind, KuiParts } from './renderers.js'
@@ -37,6 +38,8 @@ import { ScrollRing, useScrollBinding, type ScrollProgress } from './scroll/bind
 import { ViewableFlatList, useRowVisibility } from './scroll/FlatList.js'
 import type { ViewableFlatListProps } from './scroll/FlatList.js'
 import { PinRail, PinSpace } from './scroll/pin.js'
+import type { ScrollNavigationInputs } from './scroll/navigation.js'
+import { ScrollScrub } from './scroll/scrub.js'
 import { MeasuredScrollView } from './scroll/ScrollView.js'
 import type { ScrollRef } from './scroll/ScrollView.js'
 import { flipCardBinding, flipCardChildren } from './spatial/index.js'
@@ -54,7 +57,9 @@ const AnimatedPressable = Animated.createAnimatedComponent(Pressable)
 type ViewRef = ComponentRef<typeof View>
 type TextRef = ComponentRef<typeof Text>
 
-export type KuiInputs = GestureInputs & LayoutInputs & { onScrollProgress?: (value: ScrollProgress) => void
+export type KuiInputs = GestureInputs & LayoutInputs & ScrollNavigationInputs & {
+  player?: KuiPlayer
+  onScrollProgress?: (value: ScrollProgress) => void
   /** Called after a controlled navigation entrance finishes and the host is ready for app focus. */
   onOpened?: () => void
 }
@@ -67,9 +72,9 @@ export interface KuiDeclarationProps {
   'data-kui'?: Fx
   /** A `useKui` controller. It owns the declaration and the playback; `fx` / `data-kui` beside it are ignored with a dev warning. */
   motion?: KuiController
-  /** Named React content for effects that render into parts. */
+  /** Named React content, including scroll sections and sequence frames in declaration order. */
   parts?: KuiParts
-  /** Controlled state and host callbacks. Animation options belong in the declaration. */
+  /** Runtime values, sources and callbacks. Options belong in the declaration. */
   inputs?: KuiInputs
   /**
    * Runtime state, not description. While `false` the host stays mounted and plays its exit (the
@@ -157,14 +162,14 @@ function useDeclaration(
   return declaration
 }
 
-function useBoundDeclaration(declaration: KuiDeclaration | undefined, host: Pick<Attachment, 'kind' | 'parts' | 'svg' | 'inline'>,
+function useBoundDeclaration(declaration: KuiDeclaration | undefined, host: Pick<Attachment, 'kind' | 'parts' | 'svg' | 'inline' | 'scrollAxis'>,
   authored: StyleLike, { text, textLines }: Pick<Attachment, 'text' | 'textLines'>) {
-  const { kind, parts, svg, inline } = host
+  const { kind, parts, svg, inline, scrollAxis } = host
   const prepared = useMemo(() => declaration && (declaration.prepared ?? prepareDeclaration(declaration.parsed)), [declaration])
   const bound = useMemo(() => prepared?.bind({
-    kind, parts, svg, inline, styleFunction: typeof authored === 'function',
+    kind, parts, svg, inline, scrollAxis, styleFunction: typeof authored === 'function',
     style: typeof authored !== 'function' ? authored : undefined, text, textLines,
-  }), [prepared, kind, parts, svg, inline, authored, text, textLines])
+  }), [prepared, kind, parts, svg, inline, scrollAxis, authored, text, textLines])
   useWarnings(bound?.diagnostics)
   return bound
 }
@@ -355,6 +360,19 @@ function scrollPaint(bound: ReturnType<typeof useBoundDeclaration>, scroll: Retu
     length={bound!.steps[ring]!.style.scrollRing!} reduced={scroll.reducedMotion} /></> }
 }
 
+function withScrub(paint: ReturnType<typeof scrollPaint>, scrub: ReturnType<typeof useScrollBinding>['scrub'], {
+  parts, inputs, active,
+}: { parts: KuiParts | undefined; inputs: KuiInputs | undefined; active: boolean }) {
+  if (!scrub) return paint
+  return { ...paint, children: <>{paint.children}<ScrollScrub {...scrub} parts={parts} player={inputs?.player}
+    enabled={active && scrub.enabled} /></> }
+}
+
+function scrollHostAxis(name: string, props: object) {
+  const axis = (props as KuiScrollViewProps).horizontal ? 'x' : 'y'
+  return name === 'Kui.ScrollView' ? axis : undefined
+}
+
 function useHostPlayback(
   declaration: KuiDeclaration | undefined, bound: ReturnType<typeof useBoundDeclaration>,
   { kind, present, motion }: { kind: HostKind; present: boolean; motion: KuiController | undefined }, delay?: number,
@@ -384,7 +402,7 @@ function host<Ref, Props extends KuiDeclarationProps>(
   name: string,
   kind: HostKind,
   render: (props: Omit<Props, keyof KuiDeclarationProps>, ref: ForwardedRef<Ref>, edge: (edge: Edge) => void,
-    runtime: { inputs: Props['inputs']; active: boolean; onLines: (layout: LineLayout | undefined) => void; cycle?: TextCycle }) => ReactElement,
+    runtime: { inputs: Props['inputs']; parts: KuiParts | undefined; active: boolean; onLines: (layout: LineLayout | undefined) => void; cycle?: TextCycle }) => ReactElement,
 ) {
   const gestureHost = kind === 'view' || kind === 'pressable'
   const fallback = kind === 'carousel' ? 'carousel' : undefined
@@ -396,7 +414,7 @@ function host<Ref, Props extends KuiDeclarationProps>(
     const contentText = (rest as { children?: ReactNode }).children
     const text = useTextBinding(kind, contentText)
     const inline = useInlineText(kind)
-    const bound = useBoundDeclaration(declaration, { kind, parts, svg: inputs?.svg, inline }, authoredStyle, text)
+    const bound = useBoundDeclaration(declaration, { kind, parts, svg: inputs?.svg, inline, scrollAxis: scrollHostAxis(name, rest) }, authoredStyle, text)
     const audio = useHostAudio(bound, inputs)
     const { period, onscreen, onVisibility, finite, cycle, onCycle } = useHostCadence(declaration, bound)
     const cascade = useLayoutCascade(declaration, contentText, { parts, inputs })
@@ -414,12 +432,12 @@ function host<Ref, Props extends KuiDeclarationProps>(
     useCadence({ active, period, onscreen, finite, playhead, director, cycle: onCycle })
     const { children } = cascade.render(bound, playhead, motion !== undefined, immediate)
     const card = flipCardChildren(flip, { parts, playhead, director, active, children: text.text ?? children })
-    const paint = scrollPaint(bound, scroll, playhead, card.children)
+    const paint = withScrub(scrollPaint(bound, scroll, playhead, card.children), scroll.scrub, { inputs, parts, active })
     const form = useFormRuntime(bound, playhead, { inputs, parts, motion, autoplay: immediate, active, press: rest as PressableProps })
     const style = useHostStyle(bound, layout.style, { ...playhead, samples: paint.samples }, { paths: travel.paths, pan, invalid: form.invalid, pin: paint.pin, navigation })
     const { children: artwork } = svgContent(paint.children, bound, parts, playhead)
     const props = { ...rest, ...layout.props, ...form.pressProps, ...access, ...formChildren(artwork, form.fields, gestureHost), style } as Omit<Props, keyof KuiDeclarationProps>
-    const node = render(props, layout.ref, director.edge, { inputs, active, onLines: text.onLines, cycle })
+    const node = render(props, layout.ref, director.edge, { inputs, parts, active, onLines: text.onLines, cycle })
     const content = useHostContent(gestureHost, node, layout, {
       ...gestures, active: active && !disabled, inputs, testID: (rest as ViewProps).testID,
     })
@@ -449,8 +467,8 @@ const KuiText = host<TextRef, KuiTextProps>('Kui.Text', 'text', (props, ref, _ed
   <TextHost {...props} ref={ref} onLines={onLines} cycle={cycle} />
 ))
 
-const KuiScrollView = host<ScrollRef, KuiScrollViewProps>('Kui.ScrollView', 'scroll', (props, ref) => (
-  <MeasuredScrollView {...props} ref={ref} />
+const KuiScrollView = host<ScrollRef, KuiScrollViewProps>('Kui.ScrollView', 'scroll', (props, ref, _edge, { inputs, parts }) => (
+  <MeasuredScrollView {...props} ref={ref} {...{ inputs, parts }} />
 ))
 
 type KuiFlatListComponent = <Item>(props: KuiFlatListProps<Item> & RefAttributes<FlatList<Item>>) => ReactNode
