@@ -2,6 +2,8 @@ import type { EffectPhase, ReducedMotionPolicy } from '../../shared/types.js'
 import type { CarouselTrack } from '../carousel/poses.js'
 import type { PanOptions } from '../gesture/pan.js'
 import type { SwipeOptions } from '../gesture/release.js'
+import type { FilterTrack } from '../media/filters.js'
+import type { MaskTrack } from '../media/masks.js'
 import type { PathTrack } from '../path/travel.js'
 import type { FlipCardTrack, TurnTrack } from '../spatial/flip.js'
 import type { TextPlaybackTrack } from '../text/playback.js'
@@ -67,6 +69,8 @@ export interface StyleTrack {
   numbers?: NumberTrack
   pin?: PinTrack
   navigationOpen?: true
+  mask?: MaskTrack
+  filter?: FilterTrack
   tween?: {
     groups: { ease: string; intervals: number }[]
     toggle: boolean

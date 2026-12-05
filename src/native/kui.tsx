@@ -27,6 +27,8 @@ import { panRange, REST_PAN } from './gesture/pan.js'
 import type { PanState } from './gesture/pan.js'
 import type { KuiInputs as GestureInputs } from './gesture/release.js'
 import { useLayoutCascade } from './layout/index.js'
+import { mediaClip, mediaContent, mediaSurface } from './media/index.js'
+import type { MediaSurface } from './media/index.js'
 import { svgContent } from './svg/index.js'
 import type { LayoutInputs } from './layout/size.js'
 import { navigationAccessibility, useScrollNavigation } from './navigation.js'
@@ -157,14 +159,14 @@ function useDeclaration(
   return declaration
 }
 
-function useBoundDeclaration(declaration: KuiDeclaration | undefined, host: Pick<Attachment, 'kind' | 'parts' | 'svg' | 'inline'>,
+function useBoundDeclaration(declaration: KuiDeclaration | undefined, host: Pick<Attachment, 'kind' | 'parts' | 'svg' | 'media' | 'inline'>,
   authored: StyleLike, { text, textLines }: Pick<Attachment, 'text' | 'textLines'>) {
-  const { kind, parts, svg, inline } = host
+  const { kind, parts, svg, media, inline } = host
   const prepared = useMemo(() => declaration && (declaration.prepared ?? prepareDeclaration(declaration.parsed)), [declaration])
   const bound = useMemo(() => prepared?.bind({
-    kind, parts, svg, inline, styleFunction: typeof authored === 'function',
+    kind, parts, svg, media, inline, styleFunction: typeof authored === 'function',
     style: typeof authored !== 'function' ? authored : undefined, text, textLines,
-  }), [prepared, kind, parts, svg, inline, authored, text, textLines])
+  }), [prepared, kind, parts, svg, media, inline, authored, text, textLines])
   useWarnings(bound?.diagnostics)
   return bound
 }
@@ -331,16 +333,14 @@ function useEffectLayers(bound: ReturnType<typeof useBoundDeclaration>, onLayout
 
 function useHostContent(
   gestureHost: boolean, node: ReactElement, { box, inline }: Pick<ReturnType<typeof useHostLayout>, 'box' | 'inline'>,
-  gestures: Omit<Parameters<typeof HostGestures>[0], 'children'>,
+  { gestures, media }: { gestures: Omit<Parameters<typeof HostGestures>[0], 'children'>; media: MediaSurface },
 ) {
   const gestureRoot = useContext(GestureHandlerRootViewContext)
   if (inline) return node
   const hasGestures = [gestures.options, gestures.swipe, gestures.hold].some((value) => value !== undefined)
   const paint = (gestureHost && gestureRoot) || hasGestures ? <HostGestures {...gestures}>{node}</HostGestures> : node
   return (
-    <View {...box} style={box?.style ?? CONTENTS} collapsable={false} pointerEvents={box && 'box-none'}>
-      {paint}
-    </View>
+    <View {...box} style={box?.style ?? CONTENTS} collapsable={false} pointerEvents={box && 'box-none'} {...mediaClip(paint, media)} />
   )
 }
 
@@ -396,7 +396,7 @@ function host<Ref, Props extends KuiDeclarationProps>(
     const contentText = (rest as { children?: ReactNode }).children
     const text = useTextBinding(kind, contentText)
     const inline = useInlineText(kind)
-    const bound = useBoundDeclaration(declaration, { kind, parts, svg: inputs?.svg, inline }, authoredStyle, text)
+    const bound = useBoundDeclaration(declaration, { kind, parts, svg: inputs?.svg, media: inputs?.media, inline }, authoredStyle, text)
     const audio = useHostAudio(bound, inputs)
     const { period, onscreen, onVisibility, finite, cycle, onCycle } = useHostCadence(declaration, bound)
     const cascade = useLayoutCascade(declaration, contentText, { parts, inputs })
@@ -418,10 +418,11 @@ function host<Ref, Props extends KuiDeclarationProps>(
     const form = useFormRuntime(bound, playhead, { inputs, parts, motion, autoplay: immediate, active, press: rest as PressableProps })
     const style = useHostStyle(bound, layout.style, { ...playhead, samples: paint.samples }, { paths: travel.paths, pan, invalid: form.invalid, pin: paint.pin, navigation })
     const { children: artwork } = svgContent(paint.children, bound, parts, playhead)
-    const props = { ...rest, ...layout.props, ...form.pressProps, ...access, ...formChildren(artwork, form.fields, gestureHost), style } as Omit<Props, keyof KuiDeclarationProps>
+    const media = mediaSurface(bound, inputs, paint.samples)
+    const props = { ...rest, ...layout.props, ...form.pressProps, ...access, ...formChildren(mediaContent(artwork, media, parts).children, form.fields, gestureHost), style } as Omit<Props, keyof KuiDeclarationProps>
     const node = render(props, layout.ref, director.edge, { inputs, active, onLines: text.onLines, cycle })
     const content = useHostContent(gestureHost, node, layout, {
-      ...gestures, active: active && !disabled, inputs, testID: (rest as ViewProps).testID,
+      gestures: { ...gestures, active: active && !disabled, inputs, testID: (rest as ViewProps).testID }, media,
     })
     return (
       <KuiDeclarationContext.Provider value={declaration?.parsed}>

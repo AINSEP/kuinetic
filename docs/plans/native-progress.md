@@ -68,10 +68,11 @@ at its top and the owner amendments at its bottom win over the plan body.
 | B26 | Measured accordion, anchored expansion and tab-indicator Layout presets | (pending) | GitHub CI pending |
 | B28 | Form strength, keyed step progress, submit feedback and Forms presets | (pending) | GitHub CI pending |
 | B29 | Controlled navigation and discrete presence, scroll-linked headers and Navigation example | (pending) | GitHub CI pending |
+| B35 | Native wipes, SVG media filters and Media example | (pending) | GitHub CI pending |
 
 ## Next
 
-- B11 (plan commit 19) adds the mixed-width loop carousel after B10 clears review and CI.
+- B36 (plan commit 45) adds media framing, slats, image flights and boil frames.
 - Next independent review: after B09 (covering plan rows 10–17).
 - Cascade notes (commit 10): group = direct Kui/Kui.Text/Kui.Pressable children with a
   declaration and no `motion`, ranked in render order (src/native/cascade.tsx); nested groups
@@ -129,6 +130,8 @@ at its top and the owner amendments at its bottom win over the plan body.
 
 - B27: On iOS and Android, verify keyboard focus and blur with an empty and a filled TextInput,
   switch semantics, and single checked-state announcements and range adjustment with TalkBack and VoiceOver.
+- B35: Verify SVG filter repaint, prepared versus live image rendering, and Android mask and overflow behavior on devices.
+
 - B31: On iOS and Android, verify animated dash, stroke color and fill repaint, logo transform origins, chart baselines and SVG clipping.
 - B45: On iOS and Android, verify Expo playback sample delivery and cadence, audio route changes,
   interruption and resume, and end-to-end latency in the Audio example.

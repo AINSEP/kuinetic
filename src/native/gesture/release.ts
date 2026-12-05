@@ -1,5 +1,6 @@
 import type { SharedValue } from 'react-native-reanimated'
 import type { SvgInputs } from '../svg/draw.js'
+import type { MediaInputs } from '../media/index.js'
 import type { DragPoint, DragRange } from '../../shared/gesture/drag.js'
 import { applyAxis, endVector, releasePlan } from '../../shared/gesture/math.js'
 import type { Axis, Direction, GestureVector } from '../../shared/gesture/math.js'
@@ -20,6 +21,7 @@ export interface KuiInputs {
   svg?: SvgInputs
   /** App-supplied frames for an audio declaration on this host. */
   audio?: KuiAudioSource
+  media?: MediaInputs
 }
 
 export interface SwipeOptions {

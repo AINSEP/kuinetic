@@ -18,6 +18,8 @@ import { AUDIO_SOURCE_DESCRIPTOR } from '../shared/simulation/audio.js'
 import { formParts, isSubmit, prepareField } from './forms/index.js'
 import { prepareNavigationRenderer } from './navigation.js'
 import { preparePan } from './gesture/pan.js'
+import { mediaProblem, prepareMedia } from './media/index.js'
+import type { MediaInputs } from './media/index.js'
 import { prepareTravel } from './path/travel.js'
 import { prepareSpatial } from './spatial/flip.js'
 import { bindTextPlayback, prepareTextPlayback } from './text/playback.js'
@@ -35,6 +37,7 @@ export interface Attachment {
   kind: HostKind
   parts: KuiParts | undefined
   svg?: SvgInputs
+  media?: MediaInputs
   styleFunction: boolean
   style?: StyleProp<object>
   text?: string
@@ -112,7 +115,7 @@ function refuse(problems: string[]) {
 function prepareTweenRenderer(effect: ResolvedEffect) {
   const { track, channels, problems } = prepareTween(effect)
   if (problems.length > 0) return refuse(problems)
-  if (track.channels.length === 0) return refuse([`"${effect.spec.name}": no tween properties to animate`])
+  if (track.channels.length === 0 && !track.filter) return refuse([`"${effect.spec.name}": no tween properties to animate`])
   return { renderer: 'style' as const, style: track, channels, problems }
 }
 
@@ -227,7 +230,14 @@ export function prepareRenderer(effect: ResolvedEffect) {
       channels: effect.primitive.channels.map((channel) => `svg:${channel}`), problems: [] }
   }
   if (effect.tween) return prepareTweenRenderer(effect)
-  return prepareSpatial(effect) ?? prepareField(effect) ?? prepareStyleRenderer(effect)
+  return prepareSpatial(effect) ?? prepareField(effect) ?? prepareMediaRenderer(effect) ?? prepareStyleRenderer(effect)
+}
+
+function prepareMediaRenderer(effect: ResolvedEffect) {
+  const media = prepareMedia(effect)
+  if (media) return media.problems.length ? refuse(media.problems) : {
+    renderer: 'style' as const, style: media.track, channels: media.track.mask ? ['clip'] : [...effect.primitive.channels], problems: [],
+  }
 }
 
 function prepareDeck(params: Record<string, string>, name: string, channels: string[]) {
@@ -284,6 +294,8 @@ function bindStyle(step: CompiledStep, host: Attachment, problems: string[]): St
   }
   const numberProblem = numbersProblem(style.numbers, host.text)
   if (numberProblem) problems.push(numberProblem)
+  const media = mediaProblem(style, host)
+  if (media) problems.push(media)
   if (!style.tween) return style
   if (host.kind !== 'text' && style.channels.some(({ channel }) => channel === 'color')) problems.push('parameter "color" requires Kui.Text')
   return bindTweenStyle(style, host.style, problems)

@@ -237,7 +237,7 @@ describe('native support', () => {
   })
 
   it('reports tracks and trackless effects that cannot paint', () => {
-    expect(bindingProblems(compile('blur-in'))).toEqual(['"blur-in": property "filter" has no native style mapping yet'])
+    expect(compile('blur-in').steps[0]).toMatchObject({ channels: ['filter'], support: 'supported', target: null })
     expect(bindingProblems(compile('focus-ring'))).toEqual(['"focus-ring": unsupported on native (no renderer)'])
     expect(compile('fade-up').steps[0]).toMatchObject({ support: 'supported', renderer: 'style', target: null })
     const effect = resolveEffects(normalizeFx('fade-up').specs, 'time').get(0)!
