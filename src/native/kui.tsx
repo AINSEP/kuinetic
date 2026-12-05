@@ -147,14 +147,14 @@ function useDeclaration(
   return declaration
 }
 
-function useBoundDeclaration(declaration: KuiDeclaration | undefined, host: Pick<Attachment, 'kind' | 'parts' | 'svg'>,
+function useBoundDeclaration(declaration: KuiDeclaration | undefined, host: Pick<Attachment, 'kind' | 'parts' | 'svg' | 'inline'>,
   authored: StyleLike, { text, textLines }: Pick<Attachment, 'text' | 'textLines'>) {
-  const { kind, parts, svg } = host
+  const { kind, parts, svg, inline } = host
   const prepared = useMemo(() => declaration && (declaration.prepared ?? prepareDeclaration(declaration.parsed)), [declaration])
   const bound = useMemo(() => prepared?.bind({
-    kind, parts, svg, styleFunction: typeof authored === 'function',
+    kind, parts, svg, inline, styleFunction: typeof authored === 'function',
     style: typeof authored !== 'function' ? authored : undefined, text, textLines,
-  }), [prepared, kind, parts, svg, authored, text, textLines])
+  }), [prepared, kind, parts, svg, inline, authored, text, textLines])
   useWarnings(bound?.diagnostics)
   return bound
 }
@@ -200,7 +200,7 @@ const CONTENTS = { display: 'contents' } as const
 
 type VisibilityOptions = Parameters<typeof useRowVisibility>[0]
 type ScrollTarget = ReturnType<typeof useScrollBinding>['target']
-type HostLayout = { style?: StyleLike; onLayout?: ViewProps['onLayout']; kind: HostKind; scroll: ScrollTarget }
+type HostLayout = { style?: StyleLike; onLayout?: ViewProps['onLayout']; kind: HostKind; scroll: ScrollTarget; inline: boolean }
 
 function useLayoutRefs<Ref>(ref: ForwardedRef<Ref>, subject: NonNullable<ScrollTarget>['subject'] | undefined, boxed: boolean) {
   const box = useMeasureRef(boxed ? subject ?? null : null)
@@ -217,12 +217,15 @@ function hostLayers(style: StyleLike, inline: boolean | null) {
   return inline || typeof style === 'function' ? undefined : visibilityStyles(style)
 }
 
+function useInlineText(kind: HostKind) {
+  return useContext(unstable_TextAncestorContext) && kind === 'text'
+}
+
 function useHostLayout<Ref>(
-  ref: ForwardedRef<Ref>, { style, onLayout, kind, scroll }: HostLayout, options: VisibilityOptions,
+  ref: ForwardedRef<Ref>, { style, onLayout, kind, scroll, inline }: HostLayout, options: VisibilityOptions,
 ) {
   const inRow = useRowVisibility(options)
   const observation = inRow ? { ...options, spec: undefined, onVisibility: undefined } : options
-  const inline = useContext(unstable_TextAncestorContext) && kind === 'text'
   const observed = [observation.spec, observation.onVisibility].some(Boolean)
   // Keep the outer box laid out even before observation, so Fabric never reparents the paint view.
   const layers = hostLayers(style, inline)
@@ -335,7 +338,8 @@ function host<Ref, Props extends KuiDeclarationProps>(
     }
     const contentText = (rest as { children?: ReactNode }).children
     const text = useTextBinding(kind, contentText)
-    const bound = useBoundDeclaration(declaration, { kind, parts, svg: inputs?.svg }, authoredStyle, text)
+    const inline = useInlineText(kind)
+    const bound = useBoundDeclaration(declaration, { kind, parts, svg: inputs?.svg, inline }, authoredStyle, text)
     const audio = useHostAudio(bound, inputs)
     const { period, onscreen, onVisibility, finite, cycle, onCycle } = useHostCadence(declaration, bound)
     const cascade = useLayoutCascade(declaration, contentText)
@@ -347,7 +351,7 @@ function host<Ref, Props extends KuiDeclarationProps>(
     useWarnings(travel.warnings)
     const scroll = useScrollBinding(bound, inputs?.onScrollProgress)
     useWarnings(scroll.warning)
-    const layout = useHostLayout(ref, { style: authoredStyle, onLayout: travel.onLayout, kind, scroll: scroll.target }, {
+    const layout = useHostLayout(ref, { style: authoredStyle, onLayout: travel.onLayout, kind, scroll: scroll.target, inline }, {
       active, spec: observedActivation(spec), threshold, edge: director.edge, playhead, onVisibility,
     })
     useCadence({ active, period, onscreen, finite, playhead, director, cycle: onCycle })

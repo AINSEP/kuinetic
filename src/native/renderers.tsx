@@ -22,6 +22,7 @@ import { prepareSplit, splitProblem } from './text/split.js'
 import { prepareScrollRenderer } from './scroll/renderer.js'
 import { bindSvg, svgPresets } from './svg/draw.js'
 import type { SvgInputs } from './svg/draw.js'
+import { preparePaint } from './text/paint.js'
 
 export type HostKind = 'view' | 'text' | 'pressable' | 'scroll' | 'carousel'
 export type KuiParts = Readonly<Record<string, ReactNode>>
@@ -34,6 +35,7 @@ export interface Attachment {
   style?: StyleProp<object>
   text?: string
   textLines?: number
+  inline?: boolean
 }
 
 interface Requirements {
@@ -56,12 +58,13 @@ const RENDERERS: Readonly<Record<RendererName, Requirements>> = {
   svg: { hosts: ['view', 'pressable'], parts: [] },
   audio: { hosts: ['view', 'text', 'pressable', 'scroll', 'carousel'], parts: [] },
   'text-playback': { hosts: ['text'], parts: [] },
+  'text-paint': { hosts: ['text'], parts: [] },
 }
 
 const EMPTY_STYLE: StyleTrack = { channels: [] }
 const INPUT_RENDERERS = new Set<RendererName>(['swipe', 'hold', 'scroll-progress', 'audio'])
 
-const TIME_RENDERERS = new Set<RendererName>(['flip', 'form', 'split', 'svg', 'audio'])
+const TIME_RENDERERS = new Set<RendererName>(['flip', 'form', 'split', 'svg', 'audio', 'text-paint'])
 const SCROLL_RENDERERS = new Set<RendererName>(['style', 'scroll-progress', 'scroll-ring'])
 const SCROLL_TIMELINES = new Set<Timeline>(['scroll', 'view'])
 
@@ -149,6 +152,8 @@ function prepareStyleRenderer(effect: ResolvedEffect) {
 
 function prepareContentRenderer(effect: ResolvedEffect) {
   if (effect.primitive.id === 'split-text' || effect.primitive.id === 'split-text-motion') return prepareSplit(effect)
+  const paint = preparePaint(effect)
+  if (paint) return paint
   const textPlayback = prepareTextPlayback(effect)
   if (textPlayback) return textPlayback
   if (['carousel', 'carousel-slide', 'carousel-fade', 'carousel-loop', 'carousel-stack', 'carousel-orbit'].includes(effect.spec.name)) {
@@ -207,6 +212,7 @@ function bindStyle(step: CompiledStep, host: Attachment, timeline: Timeline, pro
     return { ...style, svg }
   }
   if (style.textPlayback) return { ...style, textPlayback: bindTextPlayback(step, host.text, timeline, problems) }
+  if (style.paint) problems.push(...paintProblems(host))
   if (style.split) {
     const problem = splitProblem(style.split, host.text)
     if (problem) problems.push(problem)
@@ -214,6 +220,11 @@ function bindStyle(step: CompiledStep, host: Attachment, timeline: Timeline, pro
   if (!style.tween) return style
   if (host.kind !== 'text' && style.channels.some(({ channel }) => channel === 'color')) problems.push('parameter "color" requires Kui.Text')
   return bindTweenStyle(style, host.style, problems)
+}
+
+function paintProblems({ inline, text }: Attachment) {
+  if (inline) return ['text paint requires a standalone Kui.Text']
+  return text === undefined ? ['text paint requires string children'] : []
 }
 
 export function withoutRenderer(step: CompiledStep, support: 'unsupported' | 'dropped'): CompiledStep {

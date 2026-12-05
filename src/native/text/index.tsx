@@ -1,18 +1,21 @@
 import { Fragment, forwardRef, useContext, useLayoutEffect, useMemo, useState } from 'react'
-import type { ComponentProps, ComponentRef, ForwardedRef, ForwardRefExoticComponent, RefAttributes } from 'react'
-import { StyleSheet, useWindowDimensions } from 'react-native'
-import type { LayoutChangeEvent, TextLayoutEvent, TextProps as NativeTextProps, TextStyle } from 'react-native'
+import type { ComponentProps, ComponentRef, ContextType, ForwardedRef, ForwardRefExoticComponent, RefAttributes } from 'react'
+import { StyleSheet, View, useWindowDimensions } from 'react-native'
+import type { LayoutChangeEvent, TextLayoutEvent, TextProps as NativeTextProps, TextStyle, ViewStyle } from 'react-native'
 import Animated from 'react-native-reanimated'
 import { staggerOffsetsMs } from '../../shared/stagger.js'
 import { bucketByLine } from '../../shared/text/segments.js'
 import type { ReducedMotionPolicy } from '../../shared/types.js'
-import type { CompiledStep } from '../compile/types.js'
+import type { CompiledDeclaration, CompiledStep } from '../compile/types.js'
 import { KuiCompiledContext, KuiContext, KuiPlayheadContext } from '../context.js'
 import { useDevice } from '../device.js'
 import { playbackRunId } from '../playhead/index.js'
 import { curveOf } from '../playhead/sample.js'
 import { PlaybackText } from './playback.js'
 import type { TextCycle } from './playback.js'
+import { useKuiStyle } from '../style.js'
+import { CLEAR_INK, Glyphs, Rectangles, paintLayers } from './paint.js'
+import type { PaintLine } from './paint.js'
 import { SplitRun, splitRuns } from './split.js'
 import type { Run, SplitPolicy } from './split.js'
 
@@ -27,15 +30,14 @@ export interface LineLayout {
 // Text styles cross a View attachment, but box styles belong to the host.
 const METRICS = [
   'fontFamily', 'fontSize', 'fontStyle', 'fontWeight', 'fontVariant', 'includeFontPadding',
-  'letterSpacing', 'lineHeight', 'textAlign', 'textTransform', 'writingDirection',
+  'letterSpacing', 'lineHeight', 'textAlign', 'textAlignVertical', 'textTransform', 'writingDirection',
 ] as const
 const PAINT = [
   'color', 'textDecorationColor', 'textDecorationLine', 'textDecorationStyle',
   'textShadowColor', 'textShadowOffset', 'textShadowRadius',
 ] as const
 
-function lineRuns(event: TextLayoutEvent): Run[] {
-  const { lines } = event.nativeEvent
+function lineRuns(lines: PaintLine[]): Run[] {
   return bucketByLine(lines, lines.map(({ y }) => y)).map((row) => ({
     text: row.map((line) => line.text).join('').replace(/\r?\n$/, ''),
     animated: true,
@@ -43,12 +45,13 @@ function lineRuns(event: TextLayoutEvent): Run[] {
 }
 
 /** Native events from an old paragraph cannot publish line geometry for its replacement. */
-function useLines(props: NativeTextProps, text: string, key: string, measuring: boolean) {
+function useLines(props: NativeTextProps, text: string, key: string, mode: 'paint' | 'split' | undefined) {
   const [width, setWidth] = useState<number>()
   const revision = JSON.stringify([text, width, key])
-  const token = useMemo(() => ({ active: false, measured: false }), [revision, measuring])
-  const [layout, setLayout] = useState<{ token: typeof token; runs: Run[] }>()
-  const lines = layout?.token === token ? layout.runs : undefined
+  const token = useMemo(() => ({ active: false, measured: false }), [revision, mode])
+  const continuous = mode === 'paint'
+  const [layout, setLayout] = useState<{ token: typeof token; lines: PaintLine[] }>()
+  const lines = layout?.token === token ? layout.lines : undefined
   useLayoutEffect(() => {
     token.active = true
     return () => { token.active = false }
@@ -59,12 +62,12 @@ function useLines(props: NativeTextProps, text: string, key: string, measuring: 
     props.onLayout?.(event)
   }
   const onTextLayout = (event: TextLayoutEvent) => {
-    if (!token.active || token.measured) return
+    if (!token.active || (token.measured && !continuous)) return
     token.measured = true
-    setLayout({ token, runs: lineRuns(event) })
+    setLayout({ token, lines: event.nativeEvent.lines })
     props.onTextLayout?.(event)
   }
-  return { revision, lines, onLayout, onTextLayout: lines ? undefined : onTextLayout }
+  return { revision, lines, onLayout, onTextLayout: lines && !continuous ? undefined : onTextLayout }
 }
 
 function typography(props: NativeTextProps, fontScale: number) {
@@ -92,9 +95,87 @@ export const TextHost: ForwardRefExoticComponent<TextHostProps & RefAttributes<T
   if (playback) return <PlaybackText {...props} hostRef={ref} step={playback} cycle={cycle}
     clock={clock} runId={playbackRunId(clock)} focused={focused} />
   const step = compiled?.steps.find((candidate) => candidate.renderer === 'split')
+  if (compiled?.steps.some(({ style }) => style.paint)) {
+    return <PaintText {...props} hostRef={ref} compiled={compiled} split={step} onLines={onLines} />
+  }
   if (!step) return <Animated.Text {...props} ref={ref} />
   return <SplitText {...props} hostRef={ref} step={step} onLines={onLines} policy={compiled!.reducedMotion} />
 })
+
+function PaintText({ hostRef, compiled, split, onLines, ...props }: Readonly<TextHostProps & {
+  hostRef: ForwardedRef<TextRef>; compiled: CompiledDeclaration; split: CompiledStep | undefined
+}>) {
+  const clock = useContext(KuiPlayheadContext)!
+  const { reducedMotion } = useDevice()
+  const { fontScale } = useWindowDimensions()
+  const reduce = reducedMotion && compiled.reducedMotion !== 'shorten' ? compiled.reducedMotion : undefined
+  const text = props.children as string
+  const type = typography(props as NativeTextProps, fontScale)
+  const { backdrop, cover, glyphs } = useMemo(() => paintLayers(compiled.steps.flatMap(({ style }, index) =>
+    style.paint ? [{ track: style.paint, index }] : [])), [compiled])
+  // SVG reconstructs the undivided paragraph. Rectangles can sit behind native inline runs.
+  const runStep = glyphs.length === 0 ? split : undefined
+  const { revision, lines, ...events } = useLines(props as NativeTextProps, text, type.key, runStep ? 'split' : 'paint')
+  const runs = useSplitRuns(runStep, text, lines, onLines)
+  const draw = paintGeometry(lines, clock, reduce, type.font.color)
+  const replaceInk = Boolean(draw && glyphs.length > 0)
+  const liveInk = useKuiStyle(replaceInk ? undefined : compiled, type.font, clock, { paths: undefined, pan: undefined, surface: 'ink' })
+  const layers = paintViews(draw, { backdrop, cover, glyphs }, type)
+  return (
+    <Animated.View style={paintBox(props.style)}>
+      <View style={paintStyles.paragraph}>
+        {layers.backdrop}
+        <Animated.Text {...props} key={revision} ref={hostRef} {...events}
+          style={[paintStyles.paragraph, type.font, liveInk, replaceInk && CLEAR_INK]} {...label(props, text)}>
+          {runStep && runs ? <Runs runs={runs} step={runStep} type={type} policy={reduce} /> : text}
+        </Animated.Text>
+        {layers.foreground}
+      </View>
+    </Animated.View>
+  )
+}
+
+const paintStyles = StyleSheet.create({ paragraph: { flexGrow: 1, flexShrink: 1 } })
+
+function paintViews(draw: ReturnType<typeof paintGeometry>, layers: ReturnType<typeof paintLayers>, type: ReturnType<typeof typography>) {
+  return {
+    backdrop: draw && <Rectangles steps={layers.backdrop} {...draw} />,
+    foreground: draw && <>
+      <Glyphs steps={layers.glyphs} font={type.font} em={type.em} {...draw} />
+      <Rectangles steps={layers.cover} {...draw} />
+    </>,
+  }
+}
+
+function label(props: TextProps, text: string) {
+  return { accessible: props.accessible ?? true, accessibilityLabel: props.accessibilityLabel ?? text }
+}
+
+function paintGeometry(lines: PaintLine[] | undefined, clock: NonNullable<ContextType<typeof KuiPlayheadContext>>,
+  reduce: SplitPolicy, ink: TextStyle['color']) {
+  if (reduce || !lines?.length) return
+  return { lines, clock, ink: ink ?? '#000' }
+}
+
+function paintBox(style: TextProps['style']) {
+  const [authored, animated] = style as [ViewStyle | undefined, ViewStyle]
+  const box = { ...StyleSheet.flatten(authored) }
+  for (const key of [...METRICS, ...PAINT]) delete (box as TextStyle)[key]
+  return [box, animated]
+}
+
+function useSplitRuns(step: CompiledStep | undefined,
+  text: string, lines: PaintLine[] | undefined, onLines: TextHostProps['onLines']) {
+  const unit = step?.style.split?.unit
+  const runs = useMemo(() => {
+    if (!unit) return
+    return unit === 'lines' ? lines && lineRuns(lines) : splitRuns(text, unit)
+  }, [lines, text, unit])
+  useLayoutEffect(() => {
+    if (unit === 'lines' && runs) onLines({ text, count: runs.length })
+  }, [onLines, runs, text, unit])
+  return runs
+}
 
 function SplitText({ hostRef, step, onLines, policy, ...props }: Readonly<TextProps & {
   hostRef: ForwardedRef<TextRef>
@@ -108,15 +189,12 @@ function SplitText({ hostRef, step, onLines, policy, ...props }: Readonly<TextPr
   const text = props.children as string
   const type = typography(props as NativeTextProps, fontScale)
   const measuring = split.unit === 'lines'
-  const { revision, lines, ...events } = useLines(props as NativeTextProps, text, type.key, measuring)
-  useLayoutEffect(() => {
-    if (lines) onLines({ text, count: lines.length })
-  }, [lines, onLines, text])
-  const runs = useMemo(() => split.unit === 'lines' ? lines : splitRuns(text, split.unit), [lines, text, split.unit])
+  const { revision, lines, ...events } = useLines(props as NativeTextProps, text, type.key, measuring ? 'split' : undefined)
+  const runs = useSplitRuns(step, text, lines, onLines)
   const reduced: SplitPolicy = reducedMotion && policy !== 'shorten' ? policy : undefined
   return (
     <Animated.Text {...props} key={measuring ? revision : undefined} ref={hostRef}
-      accessible={props.accessible ?? true} accessibilityLabel={props.accessibilityLabel ?? text}
+      {...label(props, text)}
       {...(measuring && events)}>
       {runs ? <Runs runs={runs} step={step} type={type} policy={reduced} /> : text}
     </Animated.Text>

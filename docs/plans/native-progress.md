@@ -62,6 +62,7 @@ at its top and the owner amendments at its bottom win over the plan body.
 | B45 | App-supplied PCM and spectrum, scoped audio bands and Audio example | (pending) | GitHub CI pending |
 | B12 | Keyed `carousel-stack` and flat `carousel-orbit` with pose-based paint, tap and accessibility eligibility | (pending) | GitHub CI pending |
 | B18 | Typing, scramble, decode, glitch and word cycling in the Text example | (pending) | GitHub CI pending |
+| B19 | Measured text paint and SVG typography in the Text example | (pending) | GitHub CI pending |
 
 ## Next
 
@@ -99,6 +100,8 @@ at its top and the owner amendments at its bottom win over the plan body.
   handoff with VoiceOver and TalkBack. Check the book and fold hinges and watch for reversal flicker.
 - B18: On iOS and Android, check JS-to-text update cost, visible shaping during playback, and
   VoiceOver/TalkBack announcements during word cycling and text replacement.
+- B19: In Text on iOS and Android, verify SVG glyph metrics and baseline, contrast, clipping after
+  wrapping or resizing, Dynamic Type changes, and a single VoiceOver/TalkBack reading.
 
 - B17: In Text on iOS and Android, verify shaping and ligatures, bidirectional order and wrapping,
   clipping and line metrics, Dynamic Type changes, and a single complete VoiceOver/TalkBack label.

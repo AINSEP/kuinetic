@@ -32,7 +32,22 @@ export default function Text() {
       <Kui.Text fx="decode 900ms" style={styles.text}>Decode</Kui.Text>
       <Kui.Text fx="glitch 900ms" style={styles.text}>Glitch</Kui.Text>
       <Kui.Text fx="word-cycler words:First|Second swap:scramble every:3s" style={styles.text}>Word cycle</Kui.Text>
+      <PaintPresets narrow={narrow} />
     </Kui.ScrollView>
+  )
+}
+
+function PaintPresets({ narrow }: Readonly<{ narrow: boolean }>) {
+  const [contrast, setContrast] = useState(false)
+  const paint = useKui(contrast ? 'text-outline-fill 800ms' : 'highlight-sweep 800ms color:gold')
+  return (
+    <>
+      <Button title={contrast ? 'Show highlight' : 'Show high-contrast outline'} onPress={() => setContrast(!contrast)} />
+      <Kui.Text motion={paint} style={[styles.text, styles.paint, narrow && styles.narrow]}>
+        {contrast ? 'High contrast' : 'Highlight follows each measured line.'}
+      </Kui.Text>
+      <Button title="Replay paint" onPress={paint.restart} />
+    </>
   )
 }
 
@@ -40,5 +55,6 @@ const styles = StyleSheet.create({
   content: { gap: 16, padding: 24 },
   narrow: { width: 180 },
   text: { fontSize: 25, lineHeight: 34 },
+  paint: { color: '#13223d', backgroundColor: '#fff', padding: 8 },
   rtl: { writingDirection: 'rtl', textAlign: 'right' },
 })

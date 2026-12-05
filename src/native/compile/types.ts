@@ -8,6 +8,7 @@ import type { TextPlaybackTrack } from '../text/playback.js'
 import type { SplitTrack } from '../text/split.js'
 import type { ProgressTrack, ScrollTimeline } from '../scroll/timeline.js'
 import type { SvgTrack } from '../svg/draw.js'
+import type { PaintTrack } from '../text/paint.js'
 
 /**
  * The compiler's output: plain numbers, strings, arrays and objects only, so a worklet playhead
@@ -60,6 +61,7 @@ export interface StyleTrack {
   scrollProgress?: ProgressTrack
   svg?: SvgTrack
   textPlayback?: TextPlaybackTrack
+  paint?: PaintTrack
   tween?: {
     groups: { ease: string; intervals: number }[]
     toggle: boolean
@@ -70,7 +72,7 @@ export interface StyleTrack {
 /** Where a step's motion lands. Keyed parts join `host` in a later commit. */
 export type CompiledTarget = { kind: 'host' }
 
-export type RendererName = 'style' | 'pan' | 'swipe' | 'hold' | 'carousel' | 'flip-card' | 'split' | 'scroll-ring' | 'scroll-progress' | 'flip' | 'form' | 'svg' | 'audio' | 'text-playback'
+export type RendererName = 'style' | 'pan' | 'swipe' | 'hold' | 'carousel' | 'flip-card' | 'split' | 'scroll-ring' | 'scroll-progress' | 'flip' | 'form' | 'svg' | 'audio' | 'text-playback' | 'text-paint'
 
 export type StepSupport = 'supported' | 'unsupported' | 'dropped'
 
