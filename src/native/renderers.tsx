@@ -106,9 +106,8 @@ export function prepareRenderer(effect: ResolvedEffect) {
   const browserOnly = browserOnlyValues(effect)
   if (browserOnly.length > 0) return refuse(browserOnly)
   if (effect.primitive.id === MOTION_PATH_DESCRIPTOR.id) return preparePathRenderer(effect)
-  const loop = effect.spec.name === 'carousel-loop'
-  if (loop || ['carousel', 'carousel-slide', 'carousel-fade'].includes(effect.spec.name)) {
-    const { carousel, warnings } = prepareCarousel(effect.params, loop)
+  if (['carousel', 'carousel-slide', 'carousel-fade', 'carousel-loop', 'carousel-stack', 'carousel-orbit'].includes(effect.spec.name)) {
+    const { carousel, warnings } = prepareCarousel(effect.params, effect.spec.name)
     if (!carousel) return refuse(warnings)
     return { renderer: 'carousel' as const, style: { channels: [], carousel },
       channels: [...effect.primitive.channels], problems: warnings }

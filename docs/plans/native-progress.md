@@ -53,6 +53,7 @@ at its top and the owner amendments at its bottom win over the plan body.
 | B10 | Keyed `Kui.Carousel`, slide and fade, accessible navigation, swipe and autoplay | (pending) | GitHub CI pending |
 | Review 1 | Review 1 fixes | (pending) | GitHub CI pending |
 | B11 | Measured mixed-width `carousel-loop`, bounded short decks and Carousel presets | (pending) | GitHub CI pending |
+| B12 | Keyed `carousel-stack` and flat `carousel-orbit` with pose-based paint, tap and accessibility eligibility | (pending) | GitHub CI pending |
 
 ## Next
 
@@ -84,6 +85,7 @@ at its top and the owner amendments at its bottom win over the plan body.
 
 ## Device verification pending
 
+- B12: On iOS and Android, verify sibling z order, viewport clipping, overlapping hit targets and VoiceOver/TalkBack traversal.
 - B11: On iOS and Android, check for seam flashes, viewport clipping and resize during a drag.
 - Review 1: On iOS and Android, scroll with a Reanimated handler and confirm the app's scroll
   and drag callbacks fire alongside visibility updates. Scroll a horizontal list below the fold
