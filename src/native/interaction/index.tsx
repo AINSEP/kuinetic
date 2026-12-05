@@ -64,10 +64,10 @@ export function useInputActivation(declaration: KuiDeclaration | undefined, boun
 }
 
 type PointerProps = Pick<ViewProps, 'onPointerEnter' | 'onPointerLeave' | 'onPointerMove' | 'onPointerCancel'>
-export function pointerEvents(props: ViewProps, edge: (edge: Edge) => void, spec: ActivationSpec | undefined,
-  touch?: Parameters<typeof touchPointer>[0],
-): PointerProps | undefined {
-  const hover = pointerActivation(spec)
+export function pointerEvents(props: PointerProps, edge: (edge: Edge) => void, { spec, touch, revealHover }: {
+  spec: ActivationSpec | undefined; touch: Parameters<typeof touchPointer>[0] | undefined; revealHover: boolean
+}): PointerProps | undefined {
+  const hover = revealHover || pointerActivation(spec)
   if (!hover && !touch) return
   return {
     ...(touch && passiveTouch(props, touch)),

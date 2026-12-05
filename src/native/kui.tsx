@@ -468,7 +468,15 @@ function useHostInput(bound: ReturnType<typeof useBoundDeclaration>, args: {
     interactionEdge(event)
     revealEdge(event)
   }, [interactionEdge, revealEdge])
-  return { edge: reveal.enabled ? edge : interactionEdge, input, reveal }
+  return { edge: reveal.enabled ? edge : interactionEdge, input, reveal, revealHover: Boolean(reveal.enabled && declaration?.parsed.activation === undefined) }
+}
+
+function hostInputProps(props: PressableProps, kind: HostKind, edge: (event: Edge) => void, runtime: Parameters<typeof pointerEvents>[2] & {
+  reveal: ReturnType<typeof useReveals>
+}) {
+  const pressable = kind === 'pressable'
+  if (!pressable && kind !== 'view') return {}
+  return { ...revealEvents(runtime.reveal, props, pressable), ...pointerEvents(props, edge, runtime) }
 }
 
 function revealOverlay(layers: ReactNode[], touch: ReturnType<typeof useTouch>) {
@@ -489,11 +497,23 @@ function withSceneContent(children: ReturnType<typeof interactionContent>['child
   parts?: KuiParts; playhead: KuiController; scroll: ReturnType<typeof useScrollBinding>
   touch: ReturnType<typeof useTouch>; bound: ReturnType<typeof useBoundDeclaration>
 }) {
-  if (!binding.stage) return children
-  return <SceneScope stage={binding.stage} step={binding.step} samples={playhead.samples} scroll={scroll.progress} scrollDriven={Boolean(bound?.scroll)}
+  if (!binding.stage) return { children }
+  return { children: <SceneScope stage={binding.stage} step={binding.step} samples={playhead.samples} scroll={scroll.progress} scrollDriven={Boolean(bound?.scroll)}
     tracking={touch.tracking} touching={touch.shown} live={touch.live} reduced={scroll.reducedMotion && bound?.reducedMotion === 'disable'} parts={parts}>
     {children as ReactNode}
-  </SceneScope>
+  </SceneScope> }
+}
+
+function useHostAttachment(declaration: KuiDeclaration | undefined, props: ViewProps, style: StyleLike, {
+  kind, name, parts, inputs,
+}: { kind: HostKind; name: string; parts?: KuiParts; inputs?: KuiInputs }) {
+  const contentText = props.children
+  const text = useTextBinding(kind, contentText)
+  const inline = useInlineText(kind)
+  const bound = useBoundDeclaration(declaration, { kind, parts, ...attachmentInputs(inputs), inline, scrollAxis: scrollHostAxis(name, props) }, style, text)
+  const icon = useSvgIcon(bound, declaration, props)
+  const audio = useHostAudio(bound, inputs)
+  return { contentText, text, inline, bound, icon, audio }
 }
 
 function host<Ref, Props extends KuiDeclarationProps>(name: string, kind: HostKind, render: HostRender<Ref, Props>) {
@@ -504,12 +524,7 @@ function host<Ref, Props extends KuiDeclarationProps>(name: string, kind: HostKi
     const { style: authoredStyle, onLayout, disabled } = rest as {
       style?: StyleLike; onLayout?: ViewProps['onLayout']; disabled?: boolean | null
     }
-    const contentText = (rest as { children?: ReactNode }).children
-    const text = useTextBinding(kind, contentText)
-    const inline = useInlineText(kind)
-    const bound = useBoundDeclaration(declaration, { kind, parts, ...attachmentInputs(inputs), inline, scrollAxis: scrollHostAxis(name, rest) }, authoredStyle, text)
-    const icon = useSvgIcon(bound, declaration, rest as ViewProps)
-    const audio = useHostAudio(bound, inputs)
+    const { contentText, text, inline, bound, icon, audio } = useHostAttachment(declaration, rest as ViewProps, authoredStyle, { kind, name, parts, inputs })
     const { period, onscreen, onVisibility, visible, finite, cycle, onCycle } = useHostVisibility(declaration, bound, present)
     const cascade = useLayoutCascade(declaration, contentText, { parts, inputs })
     const { flip, spec, threshold, mask, mixed, immediate, playhead, director } =
@@ -517,7 +532,7 @@ function host<Ref, Props extends KuiDeclarationProps>(name: string, kind: HostKi
     const { gone, paint: navigation, access } = useHostNavigation(bound, kind, { present, onExited, inputs }, { playhead, director })
     const active = present && !gone
     const enabled = active && !disabled
-    const { edge, input, reveal } = useHostInput(bound, { declaration, director, mask, enabled, inputs })
+    const { edge, input, reveal, revealHover } = useHostInput(bound, { declaration, director, mask, enabled, inputs })
     const interaction = useMemo(() => ({ input, mixed }), [input, mixed])
     const scene = sceneBindings(bound)
     const touch = useTouch(bound, enabled, parts, scene.tilt)
@@ -540,10 +555,10 @@ function host<Ref, Props extends KuiDeclarationProps>(name: string, kind: HostKi
     const { children: fields } = formChildren(touchContent(widgets.children, touch).children, form.fields, gestureHost)
     const layers = revealLayers(bound, { parts, playhead, anchor: reveal.anchor })
     const interactive = interactionContent(fields, bound, { playhead, mask, input, reveal: layers.content })
-    const contentWithScene = withSceneContent(interactive.children, scene, { parts, playhead, scroll, touch, bound })
-    const hostProps = { ...rest, ...layout.props, ...form.pressProps, ...access, ...icon.props, ...revealEvents(reveal, rest as PressableProps, kind === 'pressable'), style }
-    const pointer = gestureHost ? pointerEvents(rest as ViewProps, edge, spec, touch.listener) : undefined
-    const props = { ...hostProps, ...pointer, ...feedbackProps(feedback, contentWithScene, (hostProps as ViewProps).accessibilityState) } as Omit<Props, keyof KuiDeclarationProps>
+    const { children: contentWithScene } = withSceneContent(interactive.children, scene, { parts, playhead, scroll, touch, bound })
+    const hostProps = { ...rest, ...layout.props, ...form.pressProps, ...access, ...icon.props, style }
+    const props = { ...hostProps, ...hostInputProps(rest as PressableProps, kind, edge, { spec, touch: touch.listener, reveal, revealHover }),
+      ...feedbackProps(feedback, contentWithScene, (hostProps as ViewProps).accessibilityState) } as Omit<Props, keyof KuiDeclarationProps>
     const node = render(props, layout.ref, icon.wrapEdge(edge, { active, disabled, spec }), { inputs, parts, active, onLines: text.onLines, cycle, samples: paint.samples, feedback })
     const content = useHostContent(gestureHost, node, layout, {
       gestures: { ...gestures, active: simulation.active, inputs, simulationTouch: simulation.input, touch: touch.listener, testID: (rest as ViewProps).testID }, media, overlay: revealOverlay(layers.overlay, touch), layer: scene.layer,

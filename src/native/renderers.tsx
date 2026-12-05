@@ -126,7 +126,6 @@ function rendererDriverProblem(renderer: RendererName, style: StyleTrack, timeli
 }
 
 function timelineProblem(renderer: RendererName, style: StyleTrack, timeline: Timeline): string | undefined {
-  if (renderer === 'scene') return sceneTimelineProblem(timeline)
   const controlled = rendererDriverProblem(renderer, style, timeline)
   if (controlled) return controlled
   const scroll = SCROLL_TIMELINES.has(timeline)
@@ -348,7 +347,7 @@ function rendererProblems(step: CompiledStep, renderer: RendererName, host: Atta
   const requirements = isSubmit(step) ? { hosts: ['pressable'] as const, parts: [] } : requirementsOf(renderer, step)
   const problem = attachmentProblem(requirements, inputOnly ? { ...host, styleFunction: false } : host)
   const problems = problem ? [problem] : []
-  const driver = timelineProblem(renderer, step.style, timeline)
+  const driver = renderer === 'scene' ? sceneTimelineProblem(timeline) : timelineProblem(renderer, step.style, timeline)
   if (driver) problems.push(driver)
   return { problem, problems }
 }

@@ -96,7 +96,7 @@ function flightFrames(from: MeasuredBox, to: MeasuredBox, viewport: WindowSize) 
 function OpeningImage({ opening, frames, viewport, item }: Readonly<{
   opening: Opening; frames?: ReturnType<typeof flightFrames>; viewport: WindowSize; item: ReadyImage
 }>) {
-  const playback = usePlayhead(undefined, false, 0, opening.plan)
+  const playback = usePlayhead(undefined, false, 0, { bound: opening.plan })
   useEffect(() => { playback.play() }, [playback])
   const { samples } = playback
   const { opening: kind, scale } = opening.track
