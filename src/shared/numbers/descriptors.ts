@@ -2,6 +2,7 @@ import type { JavascriptPrimitiveDescriptor, PresetDescriptor } from '../motion/
 import { TRIGGER_DELAY_PARAM } from '../timing/parameters.js'
 import { SUBTREE_CHANNEL } from '../types.js'
 import type { ParameterSchema } from '../types.js'
+import { MAX_COUNT_DECIMALS } from './format.js'
 
 const DURATION_PROPERTY = '--kui-duration'
 
@@ -12,11 +13,11 @@ const countParams: ParameterSchema = {
   to: { type: 'number', default: '100', cssProperty: '--kui-to' },
   decimals: {
     type: 'number',
-    default: '0',
+    default: '',
     cssProperty: '--kui-decimals',
     integer: true,
     minimum: 0,
-    maximum: 6,
+    maximum: MAX_COUNT_DECIMALS,
   },
   format: {
     type: 'keyword',
@@ -78,13 +79,13 @@ export const COUNT_PRESET_DESCRIPTORS: readonly PresetDescriptor[] = [
   {
     name: 'count-currency',
     primitive: 'count',
-    params: { from: '0', to: '4820', format: 'currency', currency: 'USD', decimals: '0' },
+    params: { from: '0', to: '4820', format: 'currency', currency: 'USD' },
     cloak: true,
   },
   {
     name: 'count-percent',
     primitive: 'count',
-    params: { from: '0', to: '0.82', format: 'percent', decimals: '0' },
+    params: { from: '0', to: '0.82', format: 'percent' },
     cloak: true,
   },
   {

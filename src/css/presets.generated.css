@@ -283,7 +283,6 @@
     --kui-from: 0;
     --kui-to: 4820;
     --kui-format: currency;
-    --kui-decimals: 0;
     --kui-count-duration: 1600ms;
     --kui-count-delay: 0ms;
   }
@@ -299,7 +298,6 @@
     --kui-from: 0;
     --kui-to: 0.82;
     --kui-format: percent;
-    --kui-decimals: 0;
     --kui-count-duration: 1600ms;
     --kui-count-delay: 0ms;
   }

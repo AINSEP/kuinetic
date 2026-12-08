@@ -1,5 +1,6 @@
 import { javascriptFromDescriptor } from '../../core/descriptor-bindings.js'
 import { COUNT_DESCRIPTOR, COUNT_PRESET_DESCRIPTORS, NUMBER_TOKENS_DESCRIPTOR, ODOMETER_DESCRIPTOR } from '../../shared/numbers/descriptors.js'
+import { countFormatOptions } from '../../shared/numbers/format.js'
 import type { EffectParams, Preset, Primitive } from '../../core/types.js'
 import type { PrepareContext } from '../../core/effect-context.js'
 import type { Registry } from '../../core/registry.js'
@@ -27,7 +28,7 @@ import {
   paddedDigits,
   resolveEasing,
 } from './numbers-shared.js'
-import type { CountFormat, CountFormatOptions, CountLayers } from './numbers-shared.js'
+import type { CountLayers } from './numbers-shared.js'
 import { COUNT_STEP_MS, tweenStep, tweenTiming } from '../../shared/numbers/playback.js'
 import { prepareNumberTokens } from './number-tokens.js'
 
@@ -290,10 +291,7 @@ function prepareCount(el: Element, params: EffectParams, ctx: PrepareContext): S
   const doc = el.ownerDocument
   const from = params.num('from', 0)
   const to = params.num('to', 100)
-  const decimals = Math.max(0, Math.round(params.num('decimals', 0)))
-  const format = params.text('format', 'number') as CountFormat
-  const currency = params.text('currency', 'USD')
-  const options: CountFormatOptions = { format, decimals, currency }
+  const options = countFormatOptions(from, to, params)
 
   // `formatCount` constructs an `Intl.NumberFormat`, which throws synchronously on a malformed
   // `currency` (`currency:US` is not ISO 4217 — `USD`, `US`'s actual currency code, is three

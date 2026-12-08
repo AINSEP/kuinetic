@@ -7,8 +7,12 @@
  * binding is `(spec) => new Intl.NumberFormat(undefined, spec)`.
  */
 
+import type { EffectParams } from '../types.js'
+
 /** Formats `count` can render its tweened value in. */
 export type CountFormat = 'number' | 'currency' | 'percent' | 'compact'
+
+export const MAX_COUNT_DECIMALS = 6
 
 export interface CountFormatOptions {
   format: CountFormat
@@ -29,6 +33,29 @@ export interface NumberFormatSpec {
 export type NumberFormatterFactory = (spec: NumberFormatSpec) => { format(value: number): string }
 
 const COMPACT_SPEC: NumberFormatSpec = { notation: 'compact', maximumFractionDigits: 1 }
+
+/** Count fractional places in the number's shortest decimal spelling, including exponent notation. */
+function fractionPlaces(value: number): number {
+  const [significand, exponent = '0'] = value.toString().split('e')
+  const fraction = significand!.split('.')[1]
+  return (fraction?.length ?? 0) - Number(exponent)
+}
+
+/**
+ * Resolve the formatting for a whole run so its fractional width never changes mid-count.
+ * For percent, shift the decimal point instead of multiplying a binary float by 100.
+ */
+export function countFormatOptions(from: number, to: number, params: EffectParams): CountFormatOptions {
+  const format = params.text('format', 'number') as CountFormat
+  const currency = params.text('currency', 'USD')
+  // The empty schema default falls back to NaN here, leaving an authored zero intact.
+  const explicit = params.num('decimals', Number.NaN)
+  const shift = format === 'percent' ? 2 : 0
+  const places = Number.isNaN(explicit)
+    ? Math.max(fractionPlaces(from), fractionPlaces(to)) - shift
+    : Math.round(explicit)
+  return { format, currency, decimals: Math.min(MAX_COUNT_DECIMALS, Math.max(0, places)) }
+}
 
 /**
  * Format a tweened numeric value for display, sharing one formatter shape across the four
