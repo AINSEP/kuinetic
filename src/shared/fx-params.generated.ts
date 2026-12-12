@@ -172,6 +172,7 @@ export interface CountParams {
   decimals?: FxValue
   delay?: FxValue
   duration?: FxValue
+  ease?: FxValue
   format?: FxValue
   from?: FxValue
   to?: FxValue

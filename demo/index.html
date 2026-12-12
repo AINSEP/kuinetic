@@ -2172,7 +2172,7 @@
                toggles), plays only the face that is showing and mutes the one turned away, and —
                under `prefers-reduced-motion` — withholds autoplay so the poster waits for the
                native play button. -->
-          <div class="hero-media" data-kui="fade-up 800ms 200ms">
+          <div class="hero-media" data-kui="fade-up 800ms delay:200ms">
             <!-- `on:enter` rather than `on:load`: the typewriter is at the top of the page, so the
                  observer fires immediately anyway, and if the hero is ever pushed below the fold
                  the line types when it is read rather than into an empty screen. -->
@@ -2215,15 +2215,15 @@
                  for the writing-mode mirroring. Used to sit under the headline as
                  `.hero-title-caption`; kept the same entrance timing since it's still the first
                  thing (besides the headline) meant to be read. -->
-            <p class="kicker hero-media-eyebrow" data-kui="fade-up 600ms 100ms">Declarative Animation Library</p>
-            <p class="kicker hero-media-caption" data-kui="fade-up 600ms 350ms">For beginners and designers</p>
+            <p class="kicker hero-media-eyebrow" data-kui="fade-up 600ms delay:100ms">Declarative Animation Library</p>
+            <p class="kicker hero-media-caption" data-kui="fade-up 600ms delay:350ms">For beginners and designers</p>
           </div>
 
-          <div class="hero-actions" data-kui="fade-up 700ms 540ms">
+          <div class="hero-actions" data-kui="fade-up 700ms delay:540ms">
             <a href="#catalog" class="btn btn-primary" data-kui="lift-shadow">See what it can do</a>
             <a href="#install" class="btn btn-ghost" data-kui="shine-sweep, lift-shadow">Install in two lines →</a>
           </div>
-          <p class="hero-note" data-kui="fade-up 700ms 600ms"><span class="dot"></span> Free · Standalone · MIT</p>
+          <p class="hero-note" data-kui="fade-up 700ms delay:600ms"><span class="dot"></span> Free · Standalone · MIT</p>
         </div>
       </div>
     </section>
@@ -2272,7 +2272,7 @@
         data-source-url="https://www.youtube.com/watch?v=E9PvSeIO5NY"
         data-kui="bg src:./assets/webdesign/midjourney-showcase.mp4 poster:./assets/webdesign/midjourney-showcase-poster.jpg fit:cover autoplay:always"
       >
-        <p class="video-hero-caption"><span data-kui="split-chars delay:400ms on:load">Animate</span> <span data-kui="fade-up 500ms 2000ms on:load"><span data-kui="word-cycler words:'anything|text|numbers|images|videos|backgrounds' interval:2200ms delay:4200ms">anything</span></span></p>
+        <p class="video-hero-caption"><span data-kui="split-chars delay:400ms on:load">Animate</span> <span data-kui="fade-up 500ms delay:2000ms on:load"><span data-kui="word-cycler words:'anything|text|numbers|images|videos|backgrounds' interval:2200ms delay:4200ms">anything</span></span></p>
         <p class="video-hero-credit" data-kui="rotate-static angle:90deg">VC: Midjourney</p>
         <button type="button" class="kui-show-code-toggle video-hero-code" data-show-code-target="video-hero-slide-0">Show code</button>
         <button type="button" class="video-hero-audio" aria-pressed="false" aria-label="Unmute video">
@@ -2290,7 +2290,7 @@
         data-mobile-source-url="https://kling.ai/app/ai-video/dogs-cooking-funny-moments/314630307504261"
         data-kui="bg src:./assets/webdesign/kling-animate-anything.mp4 poster:./assets/webdesign/kling-animate-anything-poster.jpg fit:cover autoplay:always"
       >
-        <p class="video-hero-caption"><span data-kui="split-chars delay:400ms on:load">Animate</span> <span data-kui="fade-up 500ms 2000ms on:load"><span data-kui="word-cycler words:'anything|text|numbers|images|videos|backgrounds' interval:2200ms delay:4200ms">anything</span></span></p>
+        <p class="video-hero-caption"><span data-kui="split-chars delay:400ms on:load">Animate</span> <span data-kui="fade-up 500ms delay:2000ms on:load"><span data-kui="word-cycler words:'anything|text|numbers|images|videos|backgrounds' interval:2200ms delay:4200ms">anything</span></span></p>
         <p class="video-hero-credit" data-kui="rotate-static angle:90deg">VC: Kling AI</p>
         <button type="button" class="kui-show-code-toggle video-hero-code" data-show-code-target="video-hero-slide-1">Show code</button>
       </div>
@@ -2306,7 +2306,7 @@
         data-mobile-source-url="https://kling.ai/app/ai-shorts-video/veiled-royalty-dark-light/861802271851167831"
         data-kui="bg src:./assets/webdesign/venetian-mask-hero.mp4 poster:./assets/webdesign/venetian-mask-hero-poster.jpg fit:cover autoplay:always"
       >
-        <p class="video-hero-caption"><span data-kui="split-chars delay:400ms on:load">Animate</span> <span data-kui="fade-up 500ms 2000ms on:load"><span data-kui="word-cycler words:'anything|text|numbers|images|videos|backgrounds' interval:2200ms delay:4200ms">anything</span></span></p>
+        <p class="video-hero-caption"><span data-kui="split-chars delay:400ms on:load">Animate</span> <span data-kui="fade-up 500ms delay:2000ms on:load"><span data-kui="word-cycler words:'anything|text|numbers|images|videos|backgrounds' interval:2200ms delay:4200ms">anything</span></span></p>
         <p class="video-hero-credit" data-kui="rotate-static angle:90deg">VC: Echoes Beneath the Venetian Masks</p>
         <button type="button" class="kui-show-code-toggle video-hero-code" data-show-code-target="video-hero-slide-2">Show code</button>
         <a class="video-hero-source" href="https://www.pinterest.com/pin/563090759681954930/" target="_blank" rel="noopener noreferrer">Source ↗</a>
@@ -2908,7 +2908,7 @@
              `--wide`), never a position. Counts are copied from docs/catalog.md "Totals". Effects sit
              on a child, never on `.slice` itself, and exactly one tile (`slice-live`, the gesture
              puck) is not an `<a>`-or-static tile. -->
-        <div class="slices" data-kui="cascade:60ms, tween-from y:44px scale:0.94 opacity:0 800ms spring on:enter target:'.slice:not(.slice-live)'">
+        <div class="slices" data-kui="cascade:60ms, tween-from y:44px scale:0.94 opacity:0 800ms ease:spring on:enter target:'.slice:not(.slice-live)'">
 
           <!-- Media & images -->
           <a class="slice slice--big" href="./reveals.html">
@@ -3007,7 +3007,7 @@
                   <circle class="meter-value" cx="50" cy="50" r="43" stroke-width="7" transform="rotate(-90 50 50)" style="--kui-path-length: 270" data-kui="donut-sweep 2400ms repeat:infinite yoyo:true" />
                 </svg>
                 <span class="slice-stack">
-                  <span class="slice-num" data-kui="count-up 1600ms to:322, tween-from y:30px scale:0.9 900ms spring on:enter">322</span>
+                  <span class="slice-num" data-kui="count-up 1600ms to:322, tween-from y:30px scale:0.9 900ms ease:spring on:enter">322</span>
                   <span class="slice-num-note">effects</span>
                 </span>
               </span>
@@ -3086,7 +3086,7 @@
               <span class="slice-shade" aria-hidden="true"></span>
               <span class="slice-tween">
                 <span class="slice-tween-ghost" aria-hidden="true"></span>
-                <span class="slice-tween-block" aria-hidden="true" data-kui="tween-from x:-44px rotate:-12deg scale:0.88 900ms spring repeat:infinite yoyo:true">
+                <span class="slice-tween-block" aria-hidden="true" data-kui="tween-from x:-44px rotate:-12deg scale:0.88 900ms ease:spring repeat:infinite yoyo:true">
                   <img src="./assets/pastel-surreal/pastel-11.jpg" alt="A pink desert with tall blue cacti and lavender spiky spheres" loading="lazy" />
                 </span>
               </span>
@@ -3322,14 +3322,14 @@
         <div class="dc4-card">
           <h2 data-kui="fade-up on:enter">Download today</h2>
 
-          <div class="dc4-chiprow" data-kui="fade-up 500ms 100ms on:enter">
+          <div class="dc4-chiprow" data-kui="fade-up 500ms delay:100ms on:enter">
             <a class="dc-link dc-ring dc4-gh" href="https://github.com/AINSEP/kuinetic" target="_blank" rel="noopener noreferrer">
               <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" focusable="false"><path fill="currentColor" d="M12 .5C5.73.5.5 5.73.5 12c0 5.08 3.29 9.39 7.86 10.91.58.11.79-.25.79-.56 0-.28-.01-1.02-.02-2-3.2.7-3.88-1.54-3.88-1.54-.52-1.33-1.28-1.68-1.28-1.68-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.69 0-1.26.45-2.29 1.19-3.1-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.18 1.18a11 11 0 0 1 5.79 0c2.21-1.49 3.18-1.18 3.18-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.84 1.19 3.1 0 4.42-2.69 5.4-5.25 5.68.41.36.78 1.06.78 2.14 0 1.55-.01 2.8-.01 3.18 0 .31.21.68.8.56A11.51 11.51 0 0 0 23.5 12C23.5 5.73 18.27.5 12 .5Z"/></svg>
               GitHub <span aria-hidden="true">&#8599;</span><span class="dc-sr"> (opens in a new tab)</span>
             </a>
           </div>
 
-          <div class="dc4-cols" data-kui="fade-up 620ms 180ms on:enter">
+          <div class="dc4-cols" data-kui="fade-up 620ms delay:180ms on:enter">
             <div class="dc4-col">
               <div class="dc4-cdn-head">
                 <span class="dc-eyebrow dc4-cdn-label">CDN</span>
