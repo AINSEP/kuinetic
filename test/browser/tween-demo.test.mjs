@@ -60,6 +60,30 @@ async function crossingGeometry(page) {
   })
 }
 
+async function reducedMotionScene(browser, origin, check) {
+  const { context, page } = await openDemoPage(browser, origin, 'tween.html', VIEWPORTS.phone, {
+    beforeGoto: (page) => page.emulateMedia({ reducedMotion: 'reduce' }),
+  })
+  try {
+    const scene = page.locator('#t-paths')
+    await scene.scrollIntoViewIfNeeded()
+    const visible = await scene.evaluate((el) => getComputedStyle(el).opacity === '1')
+    const cards = await scene.locator('.path-runner').evaluateAll((travellers) =>
+      travellers.map((travel) => {
+        const { x, y } = travel.getBoundingClientRect()
+        const photo = travel.querySelector('img')
+        const moving = travel.getAnimations().length + photo.getAnimations().length
+        return { x, y, moving, opacity: getComputedStyle(photo).opacity }
+      }),
+    )
+    check('reduced motion shows ten static cards',
+      visible && cards.length === 10 && cards.every(({ moving, opacity }) => moving === 0 && opacity === '1') &&
+      new Set(cards.map(({ x, y }) => `${x},${y}`)).size === 10, JSON.stringify(cards))
+  } finally {
+    await context.close()
+  }
+}
+
 export async function run({ browser }) {
   const { check, results } = createChecker()
   const { origin, close } = await startStaticServer()
@@ -94,6 +118,7 @@ export async function run({ browser }) {
         await context.close()
       }
     }
+    await reducedMotionScene(browser, origin, check)
     return results
   } finally {
     await close()

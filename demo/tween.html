@@ -144,6 +144,11 @@
   .path-runner.route-front { z-index: 1; }
   .stage .path-runner img { position: static; width: 100%; height: 100%; }
 
+  @media (prefers-reduced-motion: reduce) {
+    .paths { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); align-content: center; gap: 2%; padding: 4%; }
+    .paths .path-runner { position: static; width: 100%; margin: 0; }
+  }
+
   /* The closing line: split:chars cuts it into letters; the tag on the heading drops them in. */
   .tw-say-wrap { padding-block: clamp(4rem, 10vw, 8rem) clamp(3rem, 8vw, 6rem); }
   .tw-say { margin: 0; font-size: clamp(2.8rem, 9.5vw, 8.5rem); line-height: 0.95; letter-spacing: -0.055em; font-weight: 700; }
@@ -362,7 +367,7 @@
           </figure>
           <figure class="tile is-scene" data-show-code="Crossing paths">
             <div class="stage paths" id="t-paths" data-kui-reveal data-kui-on="enter"
-              data-kui="motion-path path:'M 10 138 C 10 34 166 0 240 77 S 422 275 590 146 C 617 65 460 19 355 97 S 190 295 10 138 Z' viewbox:'0 0 600 280' anchor:center distance:'0%,26%,48%,48%,34%,73%,100%' 6.8s ease:linear repeat:infinite target:.route-back cascade:650ms,
+              data-kui="motion-path rm:disable path:'M 10 138 C 10 34 166 0 240 77 S 422 275 590 146 C 617 65 460 19 355 97 S 190 295 10 138 Z' viewbox:'0 0 600 280' anchor:center distance:'0%,26%,48%,48%,34%,73%,100%' 6.8s ease:linear repeat:infinite target:.route-back cascade:650ms,
               tween opacity:'0,0.7,0.7,0.45,0.7,0.7,0' scale:'0.7,0.9,1.05,0.9,1.05,0.9,0.7' rotate:'-15deg,0deg,12deg,0deg,-12deg,0deg,-15deg' 6.8s ease:linear repeat:infinite target:'.route-back img' cascade:650ms at:with,
               motion-path path:'M 590 168 C 550 5 386 22 303 132 S 102 249 10 156 C -24 85 158 11 232 130 S 511 293 590 168 Z' viewbox:'0 0 600 280' anchor:center distance:'0%,16%,38%,60%,52%,84%,100%' 6.8s ease:linear repeat:infinite target:.route-front cascade:520ms at:with+320ms,
               tween opacity:'0,1,1,1,1,1,0' scale:'0.65,0.9,1.12,0.9,1.12,0.9,0.65' rotate:'15deg,0deg,-12deg,0deg,12deg,0deg,15deg' 6.8s ease:linear repeat:infinite target:'.route-front img' cascade:520ms at:with">
