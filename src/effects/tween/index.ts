@@ -159,10 +159,24 @@ function buildVariant(
     ]
   }
   if (!toggle) gateRelativeTracks(variant, relative, spec.gate)
+  const ready = variant.keyframeGates
+  gateUnevenTracks(variant, rules)
   variant.prepare = prepareTween(touched, toggle, properties, {
-    perspective: params.perspective, gate: spec.gate, relative, ready: variant.keyframeGates, rules,
+    perspective: params.perspective, gate: spec.gate, relative, ready, rules,
   })
   return variant
+}
+
+function gateUnevenTracks(variant: EffectVariant, rules: TweenKeyframeRule[]): void {
+  const gates: Record<string, string> = {}
+  for (const { name, evenName } of rules) {
+    if (!evenName) continue
+    gates[name] = `--${name}-name`
+    variant.keyframeFallbacks ??= []
+    variant.keyframeFallbacks.push(evenName)
+  }
+  // A relative group already has a gate that must stay closed until activation.
+  if (variant.keyframeFallbacks) variant.keyframeGates = { ...gates, ...variant.keyframeGates }
 }
 
 function writeGroupSchema(
@@ -250,8 +264,16 @@ function prepareKeyframes(
   },
 ): EffectInstance {
   const fallback: PropertyTrack[] = []
+  const evenNames = new Map<string, string>()
   const cleanups = rules.flatMap((rule) => {
     const cleanup = adoptTweenRule(el, rule)
+    if (rule.evenName) {
+      if (!cleanup) {
+        ctx.warn(`Cannot install "${rule.name}" for tween offsets, using evenly spaced keyframes`)
+        evenNames.set(rule.name, rule.evenName)
+      }
+      if (!ready?.[rule.name]) ctx.style.set(`--${rule.name}-name`, evenNames.get(rule.name) ?? rule.name)
+    }
     if (cleanup) return [cleanup]
     if (rule.fallback) fallback.push(rule.fallback)
     return []
@@ -279,7 +301,7 @@ function prepareKeyframes(
       if (activated) return
       const resolved = resolve()
       for (const { name, property } of relative) {
-        if (resolved.has(property)) ctx.style.set(ready[name]!, name)
+        if (resolved.has(property)) ctx.style.set(ready[name]!, evenNames.get(name) ?? name)
       }
       settleFallback(resolved)
       activated = true

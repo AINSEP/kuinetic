@@ -1,4 +1,5 @@
 import type { Cleanup } from '../../core/types.js'
+import { tweenNumeric } from '../../shared/tween/properties.js'
 import type { PropertyTrack } from './css-properties.js'
 import type { TweenKeyframeRule } from './css.js'
 
@@ -23,8 +24,8 @@ function hasRegistration(sheet: CSSStyleSheet | null, name: string): boolean {
   try {
     return sheet !== null && declaresProperty(sheet.cssRules, name)
   } catch {
-    // A cross-origin sheet can contain a registration that CSSOM cannot expose.
-    return true
+    // Skip unreadable sheets so other sheets can still supply an author registration.
+    return false
   }
 }
 
@@ -40,6 +41,11 @@ function propertyDefinition(values: string[], css: typeof CSS): Omit<PropertyDef
   if (values.every((value) => number.test(value))) return { syntax: '<number>', initialValue: '0' }
   if (values.every((value) => /^[-+.\d]/.test(value) && css.supports?.('left', value))) {
     return { syntax: '<length-percentage>', initialValue: '0px' }
+  }
+  // Both probes also accept non-scalar values such as axis rotations and delay lists.
+  if (values.every((value) => tweenNumeric(value)?.unit)) {
+    if (values.every((value) => css.supports?.('rotate', value))) return { syntax: '<angle>', initialValue: '0deg' }
+    if (values.every((value) => css.supports?.('animation-delay', value))) return { syntax: '<time>', initialValue: '0s' }
   }
   if (values.every((value) => !value.includes('var(') && css.supports?.('color', value))) {
     return { syntax: '<color>', initialValue: 'transparent' }

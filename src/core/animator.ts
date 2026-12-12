@@ -978,7 +978,9 @@ export class Animator {
       const mode = context.config.scrollLatch && stylePlan.gate === 'native-timeline'
         ? 'latch'
         : cssRestartMode(stylePlan.activation, context.config, target) ?? (stylePlan.gate === 'scrubbed')
-      state.instances.push(createCssInstance(match, matchLedger, target.plan.keyframeNames, mode, target.plan.repeatDelays))
+      const fallbacks = target.plan.jsEffects.flatMap(({ variant }) => variant?.keyframeFallbacks ?? [])
+      const names = target.plan.keyframeNames.concat(fallbacks)
+      state.instances.push(createCssInstance(match, matchLedger, names, mode, target.plan.repeatDelays))
     }
     const jsInstances = this.jsEffectPreparer.prepare({
       timeline: context.config.timeline,
