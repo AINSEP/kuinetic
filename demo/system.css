@@ -494,3 +494,31 @@ figure .kui-show-code-toggle {
 }
 
 /* The show-code dialog itself lives in show-code.css, linked by show-code.js. */
+
+.pointer-depth-sample {
+  display: grid;
+  align-items: end;
+  overflow: clip;
+  background: #201735;
+}
+.pointer-depth-sample > * { grid-area: 1 / 1; }
+.pointer-depth-sample :is(strong, small) {
+  justify-self: start;
+  padding: 0.4rem 0.65rem;
+  border-radius: 0.4rem;
+  background: #201735;
+  color: #fff;
+}
+.pointer-depth-sample strong { margin: 0.75rem; }
+.pointer-depth-sample small {
+  align-self: start;
+  justify-self: end;
+  margin: 0.75rem;
+}
+.perspective-grid-sample {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.45rem;
+  margin: 0.65rem;
+}
+.perspective-grid-sample img { border-radius: 0.4rem; }

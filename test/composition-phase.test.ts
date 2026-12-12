@@ -46,8 +46,8 @@ const DECLARATIONS: Record<EffectPhase, string[]> = {
   // From-only keyframes: they release every channel they claim the moment they finish.
   entrance: [
     'back-in-down', 'back-in-up', 'blur-in', 'bounce-in', 'bounce-in-down', 'bounce-in-up',
-    'fade-blur-in', 'fade-blur-up', 'fade-down', 'fade-in', 'fade-left', 'fade-right', 'fade-up',
-    'flip-in-x', 'flip-in-y', 'fold-panel', 'loading-bar', 'pop-in', 'reveal-once', 'roll-in',
+    'fade-blur-in', 'fade-blur-up', 'fade-down', 'fade-in', 'fade-left', 'fade-right', 'fade-up', 'fade-zoom-rise',
+    'flip-in-x', 'flip-in-y', 'fold-panel', 'loading-bar', 'pop-in', 'reveal-direction-aware', 'reveal-once', 'roll-in',
     'rotate-in', 'rotate-in-left', 'rotate-in-right', 'slide-block-end', 'slide-block-start',
     'slide-down', 'slide-inline-end', 'slide-inline-start', 'slide-left', 'slide-right', 'slide-up',
     'swing-in', 'zoom-in', 'zoom-in-down', 'zoom-in-up',

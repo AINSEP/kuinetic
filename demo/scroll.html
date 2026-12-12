@@ -1521,10 +1521,35 @@
         </div>
       </section>
 
+      <section data-od-id="pause-video-backdrop">
+        <div class="section-head"><h2>In-view video backdrop</h2></div>
+        <div class="demo-grid">
+          <figure class="demo-card" style="min-block-size:16rem" data-show-code="auto"
+            data-kui="pause-scope pause:#backdrop-clip-pause, video-backdrop src:./assets/webdesign/noomo-labs-3d-interaction.mp4 poster:./assets/webdesign/noomo-labs-3d-interaction-poster.jpg">
+            <figcaption style="margin-block-start:auto">
+              <code>video-backdrop</code>
+              <button type="button" class="motion-pause" id="backdrop-clip-pause">Pause</button>
+            </figcaption>
+          </figure>
+        </div>
+      </section>
+
       <!-- SECTION B: SCROLL REVEAL & PARALLAX -->
       <section id="matrix" data-od-id="reveal-parallax">
         <div class="section-head">
           <h2 data-kui="fade-up on:enter">Scroll reveal &amp; parallax</h2>
+        </div>
+
+        <div class="matrix-group">
+          <p class="matrix-group-label">Entrances on scroll</p>
+          <div class="demo-grid">
+            <figure class="demo-card" data-kui="reveal-direction-aware 850ms distance:64px" data-show-code="auto">
+              <img src="./assets/webdesign/abstract-dark-hero.jpg" alt="Pale sculptural form against a dark starfield" loading="lazy" />
+            </figure>
+            <figure class="demo-card" data-kui="fade-zoom-rise 850ms distance:64px scale:0.78 on:enter" data-show-code="auto">
+              <img src="./assets/webdesign/scrub-dua-lipa.jpg" alt="Portrait in a red ruffled dress against oversized lettering" loading="lazy" />
+            </figure>
+          </div>
         </div>
 
         <div class="matrix-group">

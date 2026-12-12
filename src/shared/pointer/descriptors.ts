@@ -93,7 +93,6 @@ export const CURSOR_LAG_DESCRIPTOR = cursorDotDescriptor('cursor-lag')
 export const CURSOR_LABEL_DESCRIPTOR = cursorDotDescriptor('cursor-label')
 export const CURSOR_INVERT_DESCRIPTOR = cursorDotDescriptor('cursor-invert')
 
-/** The eight pointer names, in catalog order. */
 export const CURSOR_SPOTLIGHT_DESCRIPTOR: PrimitiveDescriptor = {
   id: 'cursor-spotlight',
   channels: ['spotlight', 'pseudo-before', 'position'],
@@ -116,6 +115,12 @@ export const POINTER_PRESET_DESCRIPTORS: readonly PresetDescriptor[] = [
   { name: 'cursor-label', primitive: 'cursor-label', params: { stiffness: '260', damping: '26', label: 'View' } },
   { name: CURSOR_SPOTLIGHT_DESCRIPTOR.id, primitive: CURSOR_SPOTLIGHT_DESCRIPTOR.id },
   { name: 'cursor-invert', primitive: 'cursor-invert', params: { stiffness: '260', damping: '26' } },
+]
+
+/** The 3D catalog uses the same pointer drivers as the single-card hover effects. */
+export const POINTER_SCENE_PRESET_DESCRIPTORS: readonly PresetDescriptor[] = [
+  { name: 'depth-layers-pointer', primitive: TILT_PARALLAX_DESCRIPTOR.id },
+  { name: 'perspective-grid', primitive: TILT_3D_DESCRIPTOR.id },
 ]
 
 /** Facts the four reveal families share: a time-driven, load-activated state that only shortens. */

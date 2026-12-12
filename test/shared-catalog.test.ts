@@ -43,8 +43,8 @@ const reports = {
 describe('shared catalog — parity with the registered tiers', () => {
   it('registers the counts the plan names', () => {
     const registered = Object.values(tiers).map(({ registry }) => registry.names().length)
-    expect(registered).toEqual([318, 1, 27])
-    expect(registered.reduce((total, count) => total + count, 0)).toBe(346)
+    expect(registered).toEqual([322, 1, 27])
+    expect(registered.reduce((total, count) => total + count, 0)).toBe(350)
   })
 
   for (const tier of ['default', 'threeD', 'advanced'] as const) {
@@ -62,9 +62,9 @@ describe('shared catalog — parity with the registered tiers', () => {
 
   it('counts the names and primitives that have a shared descriptor', () => {
     const presets = Object.values(tiers).map(({ catalog }) => catalog.presets.length)
-    expect(presets).toEqual([318, 1, 27])
-    expect(presets.reduce((total, count) => total + count, 0)).toBe(346)
-    expect(Object.values(tiers).map(({ catalog }) => catalog.primitives.length)).toEqual([172, 1, 8])
+    expect(presets).toEqual([322, 1, 27])
+    expect(presets.reduce((total, count) => total + count, 0)).toBe(350)
+    expect(Object.values(tiers).map(({ catalog }) => catalog.primitives.length)).toEqual([174, 1, 8])
   })
 
   it('describes all registered names, primitives, non-timing parameters and channel claims', () => {
@@ -120,12 +120,12 @@ describe('shared catalog — validation bounds', () => {
 })
 
 describe('shared catalog — keyframe tracks', () => {
-  it('covers all 165 CSS-keyframes registrations with 163 fixed-track presets and two tweens', () => {
+  it('covers all 167 CSS-keyframes registrations with 165 fixed-track presets and two tweens', () => {
     const { registry } = tiers.default
     const css = registry.names().filter((name) => registry.resolve(name)!.primitive.renderer === 'css-keyframes')
-    expect(css).toHaveLength(165)
+    expect(css).toHaveLength(167)
     expect(reports.default.untracked).toEqual([])
-    expect(css.filter((name) => registry.resolve(name)!.preset.keyframes !== undefined)).toHaveLength(163)
+    expect(css.filter((name) => registry.resolve(name)!.preset.keyframes !== undefined)).toHaveLength(165)
     expect(DEFAULT_TIER_CATALOG.presets.filter(({ tweenDirection }) => tweenDirection).map(({ name }) => name))
       .toEqual(['tween', 'tween-from'])
   })
@@ -168,8 +168,8 @@ describe('shared catalog — keyframe tracks', () => {
   it('accounts for every generated block: a catalog track or a tween block, and nothing else', () => {
     const generated = generatedKeyframeTargets().flatMap(({ blocks }) => Object.keys(blocks))
     const expected = [...DEFAULT_TIER_CATALOG.tracks.map(({ id }) => id), ...tweenBlocks().map(({ id }) => id)]
-    expect(Object.values(tiers).map(({ catalog }) => catalog.tracks.length)).toEqual([180, 0, 0])
-    expect(generated).toHaveLength(252)
+    expect(Object.values(tiers).map(({ catalog }) => catalog.tracks.length)).toEqual([182, 0, 0])
+    expect(generated).toHaveLength(254)
     expect(new Set(generated)).toEqual(new Set(expected))
     expect(tweenBlocks()).toHaveLength(72)
   })

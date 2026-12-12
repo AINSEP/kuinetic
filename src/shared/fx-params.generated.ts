@@ -269,6 +269,15 @@ export interface DeviceFrameParams {
   "screen-radius"?: FxValue
 }
 
+export interface DirectionRevealParams {
+  delay?: FxValue
+  distance?: FxValue
+  duration?: FxValue
+  ease?: FxValue
+  opacity?: FxValue
+  stagger?: FxValue
+}
+
 export interface DraggableParams {
   axis?: FxValue
   bounds?: FxValue
@@ -315,6 +324,16 @@ export interface FadeOpenParams {
   origin?: FxValue
   radius?: FxValue
   shape?: FxValue
+}
+
+export interface FadeZoomParams {
+  delay?: FxValue
+  distance?: FxValue
+  duration?: FxValue
+  ease?: FxValue
+  opacity?: FxValue
+  scale?: FxValue
+  stagger?: FxValue
 }
 
 export interface FeedbackBurstParams {
@@ -1624,6 +1643,7 @@ export interface EffectParamsMap {
   "curtain-wipe": WipeParams
   decode: ScrambleTextParams
   "depth-layer": ParallaxParams
+  "depth-layers-pointer": TiltParallaxParams
   "device-frame": DeviceFrameParams
   "donut-sweep": StrokeSweepParams
   "dot-grid-drift": AmbientTintParams
@@ -1653,6 +1673,7 @@ export interface EffectParamsMap {
   "fade-out-up": RevealParams
   "fade-right": RevealParams
   "fade-up": RevealParams
+  "fade-zoom-rise": FadeZoomParams
   "flip-card": CardToggleParams
   "flip-filter": FlipContainerParams
   "flip-in-x": Flip3dParams
@@ -1736,6 +1757,7 @@ export interface EffectParamsMap {
   "path-swoop": MotionPathParams
   "path-wave": MotionPathParams
   "pause-scope": PauseScopeParams
+  "perspective-grid": Tilt3dParams
   "pin-section": PinParams
   "pin-spacer": PinParams
   "pin-until": PinParams
@@ -1756,6 +1778,7 @@ export interface EffectParamsMap {
   "radio-fill": RadioFillParams
   "range-fill": RangeFillParams
   "redaction-reveal": RedactionRevealParams
+  "reveal-direction-aware": DirectionRevealParams
   "reveal-once": RevealParams
   ripple: FeedbackRippleParams
   "roll-in": RollParams
