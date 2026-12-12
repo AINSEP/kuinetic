@@ -251,7 +251,12 @@ export const SVG_PRIMITIVES: Primitive[] = [
       const restoreName = nameMorphPath(el, params.text('label').trim())
       if (params.is('loop')) {
         const loop = deferredInstance(() => prepareMorphLoop(el, params, ctx))
-        return { ...loop, destroy() { loop.destroy(); restoreName?.() } }
+        const destroy = loop.destroy
+        loop.destroy = () => {
+          destroy()
+          restoreName?.()
+        }
+        return loop
       }
       const attrs = createAttributeLedger(el)
       const { start, end } = resolveActivationSpec(ctx.activation ?? 'load')
