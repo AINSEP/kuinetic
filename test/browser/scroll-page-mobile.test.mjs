@@ -145,6 +145,41 @@ async function scrollTo(page, y) {
   await page.waitForTimeout(30)
 }
 
+async function checkStackingCards(page, width, check) {
+  const group = page.locator('#stacking-cards-demo')
+  await group.evaluate((el) => el.scrollIntoView({ block: 'start', behavior: 'instant' }))
+  const groupTop = await group.evaluate((el) => el.getBoundingClientRect().top + scrollY)
+  await scrollTo(page, groupTop - 200)
+
+  const cards = group.locator(':scope > figure')
+  const stops = await cards.evaluateAll((figures) => figures.map((figure) => {
+    const offset = Number.parseFloat(getComputedStyle(figure).top)
+    return { offset, start: scrollY + figure.getBoundingClientRect().top - offset }
+  }))
+  check(`four cards have increasing pin offsets at ${width}px`,
+    stops.length === 4 && stops.every(({ offset }, i) => Number.isFinite(offset) && (i === 0 || stops[i - 1].offset < offset)),
+    JSON.stringify(stops))
+
+  for (const [index, { offset, start }] of stops.entries()) {
+    if (!Number.isFinite(start)) continue
+    const samples = []
+    for (const delta of [-40, 24, 144]) {
+      await scrollTo(page, start + delta)
+      samples.push(await cards.nth(index).evaluate((card) => ({
+        top: card.getBoundingClientRect().top,
+        pinned: card.getAttribute('data-kui-pinned'),
+        progress: Number.parseFloat(card.style.getPropertyValue('--kui-progress')),
+      })))
+    }
+    const [approach, early, late] = samples
+    check(`stacking card ${index + 1} pins and advances progress at ${width}px`,
+      approach.top > offset + 20 &&
+      [early, late].every(({ top, pinned }) => Math.abs(top - offset) <= EPSILON && pinned === 'true') &&
+      late.progress > early.progress + 0.02,
+      JSON.stringify({ offset, samples }))
+  }
+}
+
 /** The largest rectangle overlap between two elements over a sweep across their shared section. */
 async function maxOverlapAcross(page, sectionSelector, aSelector, bSelector, steps = 12) {
   const box = await page.$eval(sectionSelector, (el) => {
@@ -297,6 +332,7 @@ export async function run({ browser, ARTIFACT_DIR }) {
       `parallax-scale over the section: ${scales.map((value) => value.toFixed(4)).join(' -> ')}`,
     )
 
+    await checkStackingCards(page, 390, check)
     await context.close()
   }
 
@@ -478,6 +514,7 @@ export async function run({ browser, ARTIFACT_DIR }) {
       }),
       `fade-up progress by beat at each scroll offset: ${JSON.stringify(samples)}`,
     )
+    await checkStackingCards(page, 1280, check)
     await context.close()
   }
 

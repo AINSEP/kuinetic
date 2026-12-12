@@ -877,7 +877,9 @@
      `gap` is spacing between grid items, not part of any item's margin box, so the clamp is the
      card itself and each one holds to the end. (Grid also settles the containing-block question
      the same way the showcase's sticky figure does higher up this file: a sticky grid item clamps
-     to the grid *container*, not to its own row.) */
+     to the grid *container*, not to its own row.)
+     The declaration uses the full stack height for progress so the last card reaches its pin
+     while progress is still moving. */
   .stack-group {
     margin-top: 2rem; padding-top: 4vh;
     display: grid; row-gap: 55vh; justify-items: center;
@@ -1264,7 +1266,7 @@
   .matrix-progress-fill { display: block; width: 100%; height: 100%; border-radius: inherit; background: var(--fg); }
   .is-vertical .matrix-progress-fill { transform-origin: center top; }
   .matrix-progress-ring { fill: none; stroke-width: 4; }
-  .matrix-progress-ring circle:first-child { stroke: var(--border); }
+  .matrix-progress-ring circle:first-child { stroke: var(--border); stroke-dasharray: none; }
   .matrix-progress-ring circle:last-child { stroke: var(--fg); stroke-linecap: round; }
 
   /* ---------- scroll-progress ----------
@@ -1579,9 +1581,9 @@
             </figure>
             <figure class="demo-card" data-show-code="auto">
               <div class="matrix-progress-stage" aria-hidden="true">
-                <svg class="matrix-progress-ring" viewBox="0 0 48 48" width="112" height="112">
+                <svg class="matrix-progress-ring" viewBox="0 0 48 48" width="112" height="112" data-kui="scroll-progress-ring timeline:view range:entry">
                   <circle cx="24" cy="24" r="20" />
-                  <circle cx="24" cy="24" r="20" pathLength="100" transform="rotate(-90 24 24)" data-kui="scroll-progress-ring timeline:view range:entry" />
+                  <circle cx="24" cy="24" r="20" pathLength="100" transform="rotate(-90 24 24)" />
                 </svg>
               </div>
             </figure>
@@ -1601,15 +1603,12 @@
               <figcaption>parallax-y — distance:200px</figcaption>
             </figure>
 
-            <!-- The section's explainer, moved out of a paragraph above the grid and in beside the
-                 tall card. Same points, four beats instead of one block, each arriving on its own
-                 as you reach it — which is also the plainest possible demo of a staggered reveal. -->
             <div class="parallax-notes">
               <ul>
-                <li data-kui="fade-left timeline:view range:'entry 0% cover 35%'"><strong>Nothing is cropped.</strong> Every card takes its own screenshot's aspect ratio.</li>
-                <li data-kui="zoom-in timeline:view range:'entry 0% cover 35%'"><strong>Whole pages, readable in place.</strong> No need to open anything.</li>
-                <li data-kui="bounce-in-up timeline:view range:'entry 0% cover 35%'"><strong>The transform rides the card</strong> — not an oversized image behind a window, which could only ever show a slice.</li>
-                <li data-kui="fade-up timeline:view range:'entry 0% cover 35%'"><strong>Click any shot</strong> to open it larger.</li>
+                <li data-kui="fade-left timeline:view range:'entry 0% cover 35%'">Original aspect ratio</li>
+                <li data-kui="zoom-in timeline:view range:'entry 0% cover 35%'">Full-page screenshots</li>
+                <li data-kui="bounce-in-up timeline:view range:'entry 0% cover 35%'">The whole card moves</li>
+                <li data-kui="fade-up timeline:view range:'entry 0% cover 35%'">Select an image to enlarge it.</li>
               </ul>
             </div>
 
@@ -1774,7 +1773,7 @@
                cards pinned entirely *behind* the nav and only the fourth cleared it. 5.5rem (88px)
                leaves 14px of air below the header; the 1.25rem step between cards is unchanged, so
                the stagger reads exactly as before, just below the chrome instead of under it. -->
-          <div class="stack-group" id="stacking-cards-demo" data-kui="stacking-cards target:figure offset-top:5.5rem step:1.25rem">
+          <div class="stack-group" id="stacking-cards-demo" data-kui="stacking-cards target:figure distance:100% offset-top:5.5rem step:1.25rem">
             <figure class="stack-card">
               <img src="./assets/webdesign/portfolio-bazil-webdesigner.jpg" alt="Bazil's freelance portfolio homepage — a heavy black Webdesigner set over an outlined &amp; Photographer, with a monochrome portrait rising between the two lines" loading="lazy" />
               <figcaption class="kui-has-toggle">offset-top:5.5rem<button type="button" class="kui-show-code-toggle" data-show-code-target="stacking-cards-demo">Show code</button></figcaption>
