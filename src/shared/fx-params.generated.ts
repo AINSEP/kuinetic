@@ -1168,6 +1168,7 @@ export interface SpatialRingParams {
   shape?: FxValue
   speed?: FxValue
   spin?: FxValue
+  "start-offset"?: FxValue
   target?: FxValue
   tilt?: FxValue
   timer?: FxValue
@@ -1198,6 +1199,7 @@ export interface SpatialRowParams {
   shape?: FxValue
   speed?: FxValue
   spin?: FxValue
+  "start-offset"?: FxValue
   target?: FxValue
   timer?: FxValue
   yaw?: FxValue
@@ -1234,6 +1236,7 @@ export interface SpatialStackParams {
   shrink?: FxValue
   speed?: FxValue
   spin?: FxValue
+  "start-offset"?: FxValue
   target?: FxValue
   timer?: FxValue
   travel?: FxValue
@@ -1337,6 +1340,7 @@ export interface TextMarqueeParams {
   delay?: FxValue
   duration?: FxValue
   ease?: FxValue
+  speed?: FxValue
   stagger?: FxValue
 }
 

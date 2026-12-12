@@ -24,6 +24,7 @@ export const SPATIAL_DECK_CHANNELS: readonly string[] = [
 
 export const DECK_PARAMETERS: ParameterSchema = {
   ...distanceParam,
+  'start-offset': { type: 'number', default: '0', finite: true, cssProperty: '--kui-start-offset' },
   speed: { type: 'keyword', default: 'false', keywords: ['true', 'false'], cssProperty: '--kui-speed' },
   duration: { type: 'time', default: '620ms', cssProperty: '--kui-duration' },
   ...TRIGGER_DELAY_PARAM,

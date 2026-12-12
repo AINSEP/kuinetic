@@ -70,6 +70,7 @@ export const TEXT_NOTES: ParamNotes = {
     whenOmitted: "Uses the text's own colour.",
   },
 
+  'text-marquee.speed': 'Pixels per second for the time-driven track. An explicit duration controls the cycle when supplied.',
   'text-marquee.duration': 'How long one full trip of the scrolling text takes; longer is slower.',
 
   'text-shimmer.duration': 'How long one shimmer pass takes before the next one starts.',

@@ -110,7 +110,7 @@ function preparePin(el: Element, params: EffectParams, ctx: PrepareContext): Con
     tracked,
     ctx,
     { distance: params.text('distance'), contentAnchor: spacer ?? undefined, stickyEl: node },
-    (progress) => {
+    (progress, _frame, raw) => {
       writeProgress(ctx, progress)
       /*
        * `progress` alone is not proof the element is held: it's arithmetic on the *tracked
@@ -125,7 +125,7 @@ function preparePin(el: Element, params: EffectParams, ctx: PrepareContext): Con
        * contract instead of a promise CSS can silently break: pinned only when the scroll range
        * says so *and* the browser is actually resolving `node` to `sticky`.
        */
-      const holding = isPinHolding(progress, domPosition(node) === 'sticky')
+      const holding = isPinHolding(raw, domPosition(node) === 'sticky')
       el.setAttribute('data-kui-pinned', holding ? 'true' : 'false')
     },
   )

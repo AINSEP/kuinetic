@@ -1,5 +1,6 @@
 import type { ParamNotes } from '../core/describe.js'
 
+const DECK_OFFSET_NOTE = 'Signed pixels that move the start and end of the scroll range together.'
 const DECK_CONTROLS_NOTE = 'Which buttons to add: dots, arrows, both (auto), thumbnails, pause only, or none.'
 
 /**
@@ -8,6 +9,8 @@ const DECK_CONTROLS_NOTE = 'Which buttons to add: dots, arrows, both (auto), thu
  * step-progress).
  */
 export const SHOWCASE_NOTES: ParamNotes = {
+  'spatial-ring.start-offset': DECK_OFFSET_NOTE,
+  'spatial-stack.start-offset': DECK_OFFSET_NOTE,
   'spatial-ring.controls': DECK_CONTROLS_NOTE,
   'spatial-ring.copies': 'How many sets of the direct images to lay out around a full ring in the screen plane.',
   'spatial-ring.shape': 'Arranges cards as a ring, helix, sphere, coverflow or curved image deck.',
