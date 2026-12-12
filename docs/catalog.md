@@ -1157,13 +1157,16 @@ Primitives 14, 22, 38, 46, 48.
 `carousel-3d-inside` · `carousel-orbit` · `carousel-stack` · `carousel-loop` · `depth-layers-pointer`† ·
 `perspective-grid`†
 
-`cube-rotate parts:cube` stamps exactly six authored children as front, back, right, left, top
-and bottom, without injecting controls. Set `--kui-cube-size` and matching host width/height;
-`tumble:true 8s ease:linear repeat:infinite` selects a continuous three-axis turn. Plain cube-rotate
-keeps its 90-degree result and target relocation. Face paint is authored, so fixed brightness is
-an approximation of world lighting. For entrance sequences, animate an outer wrapper and use
-`angle:` on the inner cube for a still pose. Tilt wrappers around rotating dashed SVG circles
-provide the ring recipe; these are flat strokes with no tube shading.
+`cube-rotate` turns a single surface a full revolution by default. `cube-rotate parts:cube`
+stamps six authored children as front, back, right, left, top and bottom, then turns 90 degrees
+to present the next face. Set `--kui-cube-size` and matching host width and height.
+`angle:` overrides the turn in either form. Add `tumble:true 8s ease:linear repeat:infinite` for
+a continuous three-axis turn of the six-face cube.
+
+`book-page-turn` hinges on the left edge and holds the turned page at its final angle
+(`-160deg` by default), showing the reverse of a single surface. Add `repeat:2 yoyo:true` to
+return to the front. Put the page directly inside a `.kui-book-spread` to place the spine at
+the center of a two-page space.
 
 > **`card-flip-y` and `flip-card` are not the same thing**, and the similar names are worth
 > reading twice. `card-flip-y` is an *entrance*: one keyframe, half a turn, played once, nothing on

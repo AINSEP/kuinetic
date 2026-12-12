@@ -384,9 +384,7 @@
   /* ---------- page-specific: 3D ---------- */
   .three-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 1.25rem; }
   .three-stage { min-height: 460px; padding: 2rem 1rem; }
-  .three-pic { display: block; width: min(280px, 100%); aspect-ratio: 3 / 4; object-fit: cover; object-position: top; border-radius: 10px; transition: translate 300ms ease, width 300ms ease; }
-  /* book-page-turn hinges on the left edge and lands to its left, so the spine sits mid-stage. */
-  .three-pic[data-kui^="book-page-turn"] { width: min(280px, 52%); translate: 50% 0; }
+  .three-pic { display: block; width: min(280px, 100%); aspect-ratio: 3 / 4; object-fit: cover; object-position: top; border-radius: 10px; }
   .three-cube { --kui-cube-size: clamp(150px, 16vw, 220px); width: var(--kui-cube-size); height: var(--kui-cube-size); }
   .three-cube > img { object-position: top; border: 1px solid var(--border); }
   .motion-pause { display: inline-flex; align-items: center; gap: 0.45rem; }
@@ -1094,7 +1092,7 @@
           </div>
           <div class="three-grid">
             <figure class="gesture-arena" data-show-code>
-              <div class="gesture-stage three-stage">
+              <div class="gesture-stage three-stage kui-book-spread">
                 <img class="three-pic" id="flip-stage" src="./assets/futurism/red-fashion.jpg" alt="Face under a glossy crimson visor helmet with ringed earrings and a lip spike" data-kui="card-flip-y 1200ms on:enter" />
               </div>
               <figcaption class="switch-line"><span id="flip-line"></span></figcaption>
