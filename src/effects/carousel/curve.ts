@@ -32,13 +32,22 @@ function mountStrips(image: HTMLImageElement): Cleanup {
   }
 }
 
-export function createCurveAttachment(): DeckAttachment {
+export function createCurveAttachment(warn: (message: string) => void): DeckAttachment {
   const strips = new Map<HTMLImageElement, Cleanup>()
+  let warned = false
+  function slideImage(node: Element): HTMLImageElement | null {
+    if (!warned && node.localName === 'img') {
+      warned = true
+      warn('carousel shape:curve leaves direct images flat. Wrap each <img> in a <figure> to curve it.')
+    }
+    return node.querySelector<HTMLImageElement>(':scope > img')
+  }
+
   return {
     render(nodes) {
       const images = new Set<HTMLImageElement>()
       for (const node of nodes) {
-        const image = node.querySelector<HTMLImageElement>(':scope > img')
+        const image = slideImage(node)
         if (image) images.add(image)
       }
       for (const [image, release] of strips) {
