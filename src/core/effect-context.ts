@@ -50,6 +50,8 @@ export interface PrepareContext {
   signal: AbortSignal
   /** Cancel this host through its animator, suppressing completion when geometry invalidates it. */
   cancel?(): void
+  /** Drive the installed effect through its animator. Settle immediately for an initial pose. */
+  drivePlayback?(forward: boolean, settle?: boolean): void
   /** Replace one stage declaration and replay it through the owning animator. */
   replay?(stage: Element, declaration: string): void
   /**

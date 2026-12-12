@@ -29,6 +29,23 @@ function iconKind(el: Element): IconKind {
   return el.matches(PLUS) ? 'plus' : 'hamburger'
 }
 
+/** Own the button's ARIA toggle for the lifetime of an effect. */
+export function bindClickToggle(
+  button: Element,
+  state: 'aria-pressed' | 'aria-expanded',
+  signal: AbortSignal,
+  onChange: (on: boolean, initial: boolean) => void,
+): void {
+  const attrs = createAttributeLedger(button)
+  const update = (on: boolean, initial: boolean): void => {
+    attrs.set(state, String(on))
+    onChange(on, initial)
+  }
+  button.addEventListener('click', () => update(button.getAttribute(state) !== 'true', false), { signal })
+  signal.addEventListener('abort', () => attrs.restore(), { once: true })
+  update(button.getAttribute(state) === 'true', true)
+}
+
 function bindIconClick(el: Element, signal: AbortSignal): void {
   if (!isIconButton(el)) return
   const play = el.matches(PLAY)
@@ -40,20 +57,31 @@ function bindIconClick(el: Element, signal: AbortSignal): void {
   const buttonAttrs = createAttributeLedger(el)
   const panelAttrs = panel ? createAttributeLedger(panel) : undefined
 
-  function update(on: boolean): void {
+  bindClickToggle(el, state, signal, (on) => {
     const pose = iconPose(kind, on)
-    buttonAttrs.set(state, pose.value)
     if (pose.label !== undefined) buttonAttrs.set('aria-label', pose.label)
     if (pose.panelHidden) panelAttrs?.set('hidden', '')
     else panelAttrs?.remove('hidden')
-  }
-
-  update(el.getAttribute(state) === 'true')
-  el.addEventListener('click', () => update(el.getAttribute(state) !== 'true'), { signal })
+  })
   signal.addEventListener('abort', () => {
     buttonAttrs.restore()
     panelAttrs?.restore()
   }, { once: true })
+}
+
+function followExpansion(el: Element, signal: AbortSignal): void {
+  if (!el.matches(PLUS) || isIconButton(el) || typeof MutationObserver === 'undefined') return
+  const controller = el.parentElement?.closest('[aria-expanded]')
+  if (!controller) return
+  const attrs = createAttributeLedger(el)
+  const update = (): void => attrs.set('data-kui-icon-expanded', String(controller.getAttribute('aria-expanded') === 'true'))
+  const observer = new MutationObserver(update)
+  observer.observe(controller, { attributeFilter: ['aria-expanded'] })
+  signal.addEventListener('abort', () => {
+    observer.disconnect()
+    attrs.restore()
+  }, { once: true })
+  update()
 }
 
 /**
@@ -111,6 +139,7 @@ export function withIconParts(inner: NonNullable<Primitive['prepare']>): NonNull
       ctx.signal.addEventListener('abort', () => marker.restore(), { once: true })
     }
     if (params.is('toggle', 'click')) bindIconClick(el, ctx.signal)
+    followExpansion(el, ctx.signal)
     if (!dots && !el.childElementCount && !el.textContent!.trim() && isIconButton(el)) {
       const bars = Array.from({ length: el.matches(HAMBURGER) ? 3 : 2 }, () => {
         const bar = ctx.doc.createElement('span')

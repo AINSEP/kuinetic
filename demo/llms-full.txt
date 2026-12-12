@@ -538,6 +538,18 @@ Omit `values:` to animate authored shapes.
 
 > **Fills.** Add `outline:true` to a fill effect on one SVG `<path>`. kUInetic draws a stationary
 > outline behind it. Without the option, authored SVG stays unchanged.
+>
+> Add `toggle:click` to a fill on a native button or inside one. The button's initial
+> `aria-pressed` sets the starting pose. Each click flips that state and reverses the same
+> fill playhead in place. For an outlined heart or bookmark, apply the effect to its filled path.
+>
+> ```html
+> <button type="button" aria-label="Bookmark" aria-pressed="false">
+>   <svg viewBox="0 0 16 16" aria-hidden="true">
+>     <path data-kui="bookmark-fill outline:true toggle:click" d="M4 2h8v12l-4-3-4 3Z" />
+>   </svg>
+> </button>
+> ```
 
 > **Curved text.** Use `curve:'…'` on plain text for an automatically repeated label and a
 > measured offset. Use an authored `<textPath>` when you need explicit `from:` and `to:` offsets.
@@ -558,6 +570,20 @@ Omit `values:` to animate authored shapes.
 > With `toggle:click`, `play-to-pause` updates the label between “Play” and “Pause”, and
 > `plus-to-minus` uses “Expand” and “Collapse”. For `hamburger-to-x` and `plus-to-minus`,
 > `aria-controls` can name the panel whose `hidden` state the button controls.
+>
+> In an accordion, put `plus-to-minus` on the decorative icon inside the header. If the
+> icon has no `aria-expanded` of its own, it follows the nearest ancestor with that
+> attribute. The accordion updates its header state and the icon rotates independently.
+>
+> ```html
+> <button type="button" aria-expanded="false" aria-controls="answer">
+>   Details
+>   <svg data-kui="plus-to-minus" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+>     <path d="M2 8h12" stroke="currentColor" stroke-width="2" transform-origin="center" />
+>     <path d="M2 8h12" stroke="currentColor" stroke-width="2" transform-origin="center" />
+>   </svg>
+> </button>
+> ```
 >
 > `--kui-bar-gap` is how far an outer bar travels to meet the centre. Set it to match your own
 > bar spacing.
