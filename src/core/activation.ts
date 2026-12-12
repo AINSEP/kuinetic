@@ -10,6 +10,7 @@ import type { ActivationSpec, ActivationTrigger } from '../shared/activation.js'
 
 import type { Reporter } from './reporter.js'
 import { createEventSourceBindings, resolveEventSources } from './event-sources.js'
+import type { EventSourceBindings } from './event-sources.js'
 import { bindHover, isTouchEvent } from './hover-activation.js'
 import { checkThresholdReachability } from './threshold-reachability.js'
 import type { Crossing } from './toggle-actions.js'
@@ -46,6 +47,8 @@ export interface ActivationRequest {
   from?: string
   /** Start the effects. */
   activate(): void
+  /** Stage the one-shot entrances that arrived in the same observer delivery. */
+  stageEnter?: (members: readonly Element[]) => void
   /**
    * Play them back out.
    *
@@ -89,6 +92,7 @@ export interface ActivationBinderOptions {
 /** One element's stake in a shared observer. */
 interface ObservedBinding {
   onEnter?: () => void
+  stageEnter?: ActivationRequest['stageEnter']
   onLeave?: () => void
   /**
    * Four-way delivery, when the element asked for it. Present means it *replaces* `onEnter` and
@@ -299,6 +303,25 @@ function sideOf(entry: IntersectionObserverEntry): RootSide | undefined {
   return undefined
 }
 
+function stageObserverEntrances(
+  entries: readonly IntersectionObserverEntry[],
+  callbacks: WeakMap<Element, Set<ObservedBinding>>,
+  ratio: number,
+): void {
+  const batches = new Map<NonNullable<ActivationRequest['stageEnter']>, Set<Element>>()
+  for (const entry of entries) {
+    if (!meetsThreshold(entry, ratio)) continue
+    for (const binding of callbacks.get(entry.target) ?? []) {
+      const stage = binding.stageEnter
+      if (!stage || binding.entered) continue
+      const members = batches.get(stage) ?? new Set<Element>()
+      members.add(entry.target)
+      batches.set(stage, members)
+    }
+  }
+  for (const [stage, members] of batches) stage([...members])
+}
+
 /**
  * Bind activations to elements, sharing one IntersectionObserver per distinct threshold.
  *
@@ -334,6 +357,7 @@ export function createActivationBinder(options: ActivationBinderOptions = {}): A
     const callbacks = new WeakMap<Element, Set<ObservedBinding>>()
     const observer = createObserver(
       (entries) => {
+        stageObserverEntrances(entries, callbacks, ratio)
         for (const entry of entries) {
           const bindings = callbacks.get(entry.target)
           if (!bindings) continue
@@ -389,6 +413,7 @@ export function createActivationBinder(options: ActivationBinderOptions = {}): A
     }
     const observed: ObservedBinding = {
       onEnter: spec.onEnter,
+      stageEnter: request.stageEnter,
       onLeave: spec.onLeave,
       ...(spec.onCross ? { onCross: spec.onCross } : {}),
       oneShot: spec.oneShot,
@@ -412,11 +437,11 @@ export function createActivationBinder(options: ActivationBinderOptions = {}): A
       const spec = resolveActivationSpec(activation)
       const sides = sidesOf(spec, request)
       const cleanups: Cleanup[] = []
-      let eventSources: Element[] | undefined
-
       const observed = observedSides(sides)
+      const sources = observed || sides.some(({ trigger }) => trigger.kind === 'events')
+        ? resolveEventSources({ el, from: request.from, reporter })
+        : []
       if (observed) {
-        eventSources = resolveEventSources({ el, from: request.from, reporter })
         const failOpen = spec.start.kind === 'observed'
         // A four-way binding is never one-shot. `enter` alone is spent by its first firing, which is
         // the library's default and what a great deal of markup depends on — but an element that
@@ -427,7 +452,7 @@ export function createActivationBinder(options: ActivationBinderOptions = {}): A
         const crossing = request.cross
         cleanups.push(
           bindObserved(
-            eventSources[0],
+            sources[0],
             {
               ...observed,
               ...(crossing ? { onCross: crossing } : {}),
@@ -438,29 +463,7 @@ export function createActivationBinder(options: ActivationBinderOptions = {}): A
           ),
         )
       }
-      for (const [index, side] of sides.entries()) {
-        const { trigger } = side
-        if (trigger.kind === 'events') {
-          eventSources ??= resolveEventSources({ el, from: request.from, reporter })
-          const name = spec.names[index]
-          if (name === 'hover' && index === 0) {
-            cleanups.push(bindHover(eventBindings, eventSources, {
-              enter: side.run,
-              leave: spec.names[1] === 'unhover' ? request.deactivate : undefined,
-            }))
-          } else if (name !== 'unhover' || spec.source !== 'hover/unhover') {
-            cleanups.push(eventBindings.bind({
-              sources: eventSources, types: trigger.types, invalidate: side.invalidate,
-              run: (event) => {
-                if (name !== 'hover' && name !== 'unhover' || !isTouchEvent(event)) side.run()
-              },
-            }))
-          }
-        }
-        // `load` starts now and returns nothing to release; `manual` and `observed` have no
-        // listener of their own to add here.
-        else if (trigger.kind === 'immediate') side.run()
-      }
+      cleanups.push(...bindEventSides(eventBindings, sources, sides, spec))
       return cleanups.length === 0
         ? NOOP
         : () => {
@@ -482,6 +485,29 @@ interface Side {
   trigger: ActivationTrigger
   run: () => void
   invalidate?: Cleanup
+}
+
+function bindEventSides(
+  bindings: EventSourceBindings,
+  sources: readonly Element[],
+  sides: readonly Side[],
+  spec: ActivationSpec,
+): Cleanup[] {
+  const leave = spec.source === 'hover/unhover' ? sides[1]?.run : undefined
+  return sides.flatMap((side, index) => {
+    if (side.trigger.kind === 'immediate') side.run()
+    if (side.trigger.kind !== 'events') return []
+    const name = spec.names[index]
+    if (name === 'hover' && index === 0) return [bindHover(bindings, sources, { enter: side.run, leave })]
+    if (name === 'unhover' && leave) return []
+    const namedHover = name === 'hover' || name === 'unhover'
+    return [bindings.bind({
+      sources,
+      types: side.trigger.types,
+      invalidate: side.invalidate,
+      run: (event) => { if (!namedHover || !isTouchEvent(event)) side.run() },
+    })]
+  })
 }
 
 type ObservedSides = Pick<ObservedBinding, 'onEnter' | 'onLeave'>

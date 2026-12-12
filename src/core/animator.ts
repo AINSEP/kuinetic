@@ -69,7 +69,7 @@ import type { Reporter } from './reporter.js'
 import { createCssInstance } from './instances.js'
 import { createLedgerSet } from './owned-styles.js'
 import type { LedgerSet } from './owned-styles.js'
-import { applyStagger, releaseStagger, releaseStaggerGroup, restageAfterRemoval, restageAround } from './stagger.js'
+import { applyStagger, releaseStagger, releaseStaggerGroup, restageAfterRemoval, restageAround, stageStaggerEntrances } from './stagger.js'
 import { planStyles } from './style-plan.js'
 import type { StylePlan } from './style-plan.js'
 import { queryScoped, selectorBreadth } from './target.js'
@@ -1069,11 +1069,16 @@ export class Animator {
     // A grouped match enters with its group but replays when the visitor hovers that match.
     const activation = stylePlan.activation!
     if (activation === 'enter-hover') this.bindFinishedHover(el, state)
-    if (skipsOwnBinding(state)) return
+    if (!skipsOwnBinding(state)) this.bindDeferredGate(el, state, config, activation)
+  }
+
+  private bindDeferredGate(el: Element, state: InstanceState, config: ElementConfig, activation: Activation): void {
+    const actions = config.actions
     const releaseBinding = this.binder.bind(el, activation, {
       threshold: config.threshold,
       ...(config.rootMargin === undefined ? {} : { rootMargin: config.rootMargin }),
       from: config.activationSource,
+      stageEnter: this.staggersOnEnter(activation, config) ? this.stageEntrances : undefined,
       activate: () => this.activateOne(el),
       deactivate: () => this.deactivate(el),
       // Only when the author asked for the four-way reading. Absent, the binder keeps its two-way
@@ -1103,6 +1108,17 @@ export class Animator {
     if (!actions && isOneShot(resolveActivationSpec(activation))) {
       state.releaseActivation = releaseOnce
     }
+  }
+
+  private staggersOnEnter(activation: Activation, config: ElementConfig): boolean {
+    return (activation === 'enter' || activation === 'enter-hover') &&
+      config.timeline === 'time' && config.actions === undefined && config.activationSource === undefined
+  }
+
+  private readonly stageEntrances = (members: readonly Element[]): void => {
+    stageStaggerEntrances(members, (member, cleanup) => {
+      this.states.get(member)!.controller.signal.addEventListener('abort', cleanup, { once: true })
+    })
   }
 
   private bindFinishedHover(el: Element, state: InstanceState): void {
