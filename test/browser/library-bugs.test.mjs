@@ -6,16 +6,14 @@ export const name = 'library-bugs'
 const FIXTURE = `file://${fileURLToPath(new URL('./fixtures/library-bugs.html', import.meta.url))}`
 
 async function enter(page, check) {
-  for (const id of ['wipe', 'curtain']) {
+  for (const id of ['wipe', 'curtain', 'square', 'before-after']) {
     const panel = page.locator(`#${id}`)
-    // The reveal channels, not one hard-coded property: `curtain-reveal` animates `clip-path`,
-    // while the wipes animate `--kui-wipe-progress` and paint it through `mask-image`. Reading
-    // only `clip-path` reported the wipe as `none → none` while its mask visibly opened.
+    // Curtains resize a solid mask. Wipes move the edge of a gradient.
     const read = () => panel.evaluate((el) => {
       const style = getComputedStyle(el)
       return {
         state: el.dataset.kuiState,
-        frame: [style.clipPath, style.maskImage, style.getPropertyValue('--kui-wipe-progress').trim()].join('|'),
+        frame: [style.maskSize, style.maskImage].join('|'),
       }
     })
     const before = await read()

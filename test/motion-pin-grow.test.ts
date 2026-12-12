@@ -18,12 +18,12 @@ function compiled(source: string) {
   return { plan, config }
 }
 
-it('keeps clipping and scale together on the pin timeline in the exact lab markup', () => {
+it('keeps the curtain mask and scale together on the pin timeline in the exact lab markup', () => {
   expect(compiled('pin-section distance:150vh').plan.warnings).toEqual([])
   const { plan, config } = compiled(image)
   expect(plan.warnings).toEqual([])
   expect(plan.fxNames).toEqual(['curtain-reveal', 'parallax-scale'])
-  expect(plan.channels).toEqual(['clip', 'scale'])
+  expect(plan.channels).toEqual(['clip', 'mask', 'scale'])
   const styles = planStyles({ plan, config, capabilities: CAPS, respectReducedMotion: true })
   expect(styles.gate).toBe('scrubbed')
   expect(styles.properties['animation-name']).toBe('kui-curtain-square, kui-parallax-scale')
@@ -45,7 +45,14 @@ it('selects a square crop only when requested and keeps the original tracks and 
   expect(compiled('wipe-up start-size:40px').plan.warnings).not.toEqual([])
   expect(compiled('curtain-reveal start-size:bad').plan.warnings).not.toEqual([])
   const css = readFileSync('src/css/media.css', 'utf8')
-  expect(css).toContain('inset(0 var(--kui-wipe-start-inset, 50%))')
-  expect(css).toContain('@keyframes kui-curtain-square')
-  expect(css.match(/max\(0px, calc\(50% - var\(--kui-wipe-start-size, 60vmin\) \/ 2\)\)/g)).toHaveLength(2)
+  const size = 'min(100%, var(--kui-wipe-start-size, 60vmin))'
+  expect(css).toContain(`@keyframes kui-curtain-square {\n    from {\n      mask-size: ${size} ${size};`)
 })
+
+it.each(['curtain-reveal', 'curtain-reveal start-size:40px', 'before-after-wipe'])(
+  '%s reserves the mask while waiting for a positive threshold',
+  (effect) => {
+    expect(compiled(`${effect} threshold:25%`).plan.channels).toEqual(['clip', 'mask'])
+    expect(compiled(`${effect}, mask-reveal`).plan.warnings.join()).toContain('both animate mask')
+  },
+)

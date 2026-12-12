@@ -36,6 +36,7 @@
   [data-kui-fx~='wipe-left'] {
     mask-image: linear-gradient(to left, #000 var(--kui-wipe-progress), transparent 0);
   }
+  [data-kui-fx~='before-after-wipe'],
   [data-kui-fx~='wipe-right'] {
     mask-image: linear-gradient(to right, #000 var(--kui-wipe-progress), transparent 0);
   }
@@ -46,19 +47,21 @@
   [data-kui-fx~='wipe-diagonal'] {
     mask-image: linear-gradient(to bottom right, #000 var(--kui-wipe-progress), transparent 0);
   }
-  @keyframes kui-curtain-reveal { from { clip-path: inset(0 var(--kui-wipe-start-inset, 50%)); } to { clip-path: inset(0 0); } }
+  [data-kui-fx~='curtain-reveal'] {
+    mask-image: linear-gradient(#000, #000);
+    mask-position: center;
+    mask-repeat: no-repeat;
+  }
+  @keyframes kui-curtain-reveal { from { mask-size: calc(100% - 2 * var(--kui-wipe-start-inset, 50%)) 100%; } to { mask-size: 100% 100%; } }
   @keyframes kui-curtain-square {
     from {
-      clip-path: inset(
-        max(0px, calc(50% - var(--kui-wipe-start-size, 60vmin) / 2))
-        max(0px, calc(50% - var(--kui-wipe-start-size, 60vmin) / 2))
-      );
+      mask-size: min(100%, var(--kui-wipe-start-size, 60vmin)) min(100%, var(--kui-wipe-start-size, 60vmin));
     }
     to {
-      clip-path: inset(0 0);
+      mask-size: 100% 100%;
     }
   }
-  @keyframes kui-before-after-wipe { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+  @keyframes kui-before-after-wipe { from { --kui-wipe-progress: 0%; } to { --kui-wipe-progress: 100%; } }
 
   @keyframes kui-mask-reveal {
     from { mask-position: var(--kui-mask-from, 100%) 0; }

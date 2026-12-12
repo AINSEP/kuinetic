@@ -5,9 +5,8 @@ import { WIPE_DESCRIPTOR, wipeTrack } from './reveals.js'
 /**
  * Media descriptors: the wipes beyond the four rectangular ones, the mask reveal, Ken Burns, the
  * framed-parallax travel and the lightbox open, plus the arithmetic framed parallax uses to
- * overscan an image. `kui-curtain-square` and `kui-scroll-edges` stay in `media.css`: the first is
- * a multi-line `inset()` and the second animates registered custom properties, and neither is
- * a preset's own track.
+ * overscan an image. `kui-curtain-square` and `kui-scroll-edges` stay in `media.css` because
+ * they are variants without their own presets.
  */
 
 /** Travel and zoom shared by Ken Burns; framed parallax reads `distance` alone. */
@@ -75,24 +74,18 @@ const between = (id: string, from: TrackDeclaration[], to: TrackDeclaration[]): 
     { at: 'to', declarations: to },
   ],
 })
-const clip = (id: string, from: TrackValue, to: TrackValue): TrackDescriptor =>
-  between(id, [decl('clip-path', from)], [decl('clip-path', to)])
 
 const DISTANCE: TrackValue = { param: 'distance' }
 const SCALE: TrackValue = { param: 'scale' }
 
 export const WIPE_CIRCLE_TRACK = wipeTrack('kui-wipe-circle')
 export const WIPE_DIAGONAL_TRACK = wipeTrack('kui-wipe-diagonal')
-export const CURTAIN_REVEAL_TRACK = clip(
+export const CURTAIN_REVEAL_TRACK = between(
   'kui-curtain-reveal',
-  { fn: 'inset', arg: { list: [literal('0'), { param: 'start-inset' }] } },
-  literal('inset(0 0)'),
+  [decl('mask-size', { fn: 'calc', arg: { list: [literal('100% - 2 *'), { param: 'start-inset' }] } }, literal('100%'))],
+  [decl('mask-size', literal('100% 100%'))],
 )
-export const BEFORE_AFTER_WIPE_TRACK = clip(
-  'kui-before-after-wipe',
-  literal('inset(0 100% 0 0)'),
-  literal('inset(0 0 0 0)'),
-)
+export const BEFORE_AFTER_WIPE_TRACK = wipeTrack('kui-before-after-wipe')
 export const MASK_REVEAL_TRACK = between(
   'kui-mask-reveal',
   [decl('mask-position', { param: 'mask-from' }, literal('0'))],

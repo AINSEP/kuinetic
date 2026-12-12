@@ -74,10 +74,11 @@ it('changes only opted-in mask tracks and preserves ordinary direction variants'
   expect(styles('mask-reveal direction:left').properties['--kui-mask-angle']).toBe('270deg')
 })
 
-it('preserves the plain curtain clip while retaining start-inset and edge interpolation', () => {
+it('centres the curtain mask while retaining start-inset and edge interpolation', () => {
   const css = readFileSync('src/css/media.css', 'utf8')
   expect(css).not.toContain("[data-kui-fx~='curtain-reveal'][data-kui-state='ready']")
-  expect(css).toContain('inset(0 var(--kui-wipe-start-inset, 50%))')
+  expect(css).toContain("[data-kui-fx~='curtain-reveal'] {\n    mask-image: linear-gradient(#000, #000);\n    mask-position: center;\n    mask-repeat: no-repeat;")
+  expect(css).toContain('mask-size: calc(100% - 2 * var(--kui-wipe-start-inset, 50%)) 100%')
   expect(css).toContain("syntax: '<length>'")
   expect(css).toMatch(/from\s*\{\s*--kui-edge-start: 0px;/)
   expect(css).toMatch(/to\s*\{\s*--kui-edge-start:[^;]+;\s*--kui-edge-end: 0px;/)
