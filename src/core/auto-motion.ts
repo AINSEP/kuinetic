@@ -3,7 +3,7 @@ import type { ViewerDetail } from './deck-viewer.js'
 import type { PrepareContext } from './effect-context.js'
 import { isPausedByScope, watchPauseScope } from './pause-scope.js'
 import type { Cleanup } from './types.js'
-import { motionActive, spinAdvance } from '../shared/timing/cadence.js'
+import { clampPeriod, motionActive, spinAdvance } from '../shared/timing/cadence.js'
 
 /**
  * The library's one scheduler for motion that starts on its own: a deck's continuous `spin:` and
@@ -161,8 +161,8 @@ export function createAutoMotion(request: AutoMotionRequest): AutoMotion {
   let userPaused = ctx.reducedMotion || request.startPaused === true
   let hovered = false
   let focused = false
-  // Wait for the first visibility report before a short timer can advance an offscreen deck.
-  let onscreen = !Observer
+  // Sub-floor autoplay can beat the first observer report on a busy page. Wait for it when available.
+  let onscreen = !Observer || clampPeriod(autoplayMs) === autoplayMs
   let gesture = false
   let held = false
   /*

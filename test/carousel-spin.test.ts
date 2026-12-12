@@ -22,15 +22,13 @@ import { clampPeriod, createAutoMotion, cyclesFor, MAX_FRAME_MS, MIN_PERIOD_MS }
  */
 
 /** The most recently constructed stub observer — the one the deck under test is watching with. */
-const observers: { last: FakeObserver | null; waitForInitial: boolean } = { last: null, waitForInitial: false }
+const observers: { last: FakeObserver | null } = { last: null }
 
 class FakeObserver {
   constructor(readonly callback: (entries: { isIntersecting: boolean }[]) => void) {
     observers.last = this
   }
-  observe(): void {
-    if (!observers.waitForInitial) this.report(true)
-  }
+  observe(): void {}
   disconnect(): void {}
   report(isIntersecting: boolean): void {
     this.callback([{ isIntersecting }])
@@ -108,7 +106,6 @@ beforeEach(() => {
     toFake: ['setTimeout', 'clearTimeout', 'requestAnimationFrame', 'cancelAnimationFrame', 'performance', 'Date'],
   })
   observers.last = null
-  observers.waitForInitial = false
 })
 
 afterEach(() => {
@@ -582,7 +579,6 @@ describe('the scheduler’s edges', () => {
   })
 
   it('waits for the first visibility report before arming a short autoplay interval', () => {
-    observers.waitForInitial = true
     document.body.innerHTML = DECK
     const host = document.body.firstElementChild as HTMLElement
     const step = vi.fn()
