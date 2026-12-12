@@ -990,7 +990,8 @@ export class Animator {
       signal: context.signal,
       ledger: matchLedger,
       cancel: () => this.cancel(match),
-      drivePlayback: (forward, settle) => {
+      // One CSS instance owns all tracks. A fill toggle cannot reverse or finish just its own.
+      drivePlayback: target.plan.keyframeNames.length > 1 ? undefined : (forward, settle) => {
         if (forward) this.activateOne(match)
         else this.reverseOne(match)
         if (settle && !context.signal.aborted) {
@@ -1097,6 +1098,14 @@ export class Animator {
       this.warnAboutCrossings(el, state, stylePlan.activation ?? config.activation, actions)
     }
 
+    // A pin can publish progress on the same element as the CSS animation it drives.
+    if (stylePlan.gate === 'scrubbed' && config.scrollLatch && !plan.channels.includes('progress')) {
+      this.reporter.warn(
+        'timeline:pin follows --kui-progress. Set latch:true on the progress source (such as pin-section) instead of the CSS target.',
+        el,
+      )
+    }
+
     if (stylePlan.gate !== 'deferred') {
       this.activateOne(el)
       return
@@ -1157,10 +1166,17 @@ export class Animator {
   }
 
   private bindFinishedHover(el: Element, state: InstanceState): void {
+    // Capture authored values before a partial entrance batch stages temporary offsets.
+    state.ledger.claim('--kui-enter-offset')
+    state.ledger.claim('--kui-enter-offset-ms')
     const release = this.binder.bind(el, 'hover', {
       threshold: '0%',
       activate: () => {
-        if (state.status === 'finished' && !state.cancelled) this.activateOne(el)
+        if (state.status === 'finished' && !state.cancelled) {
+          state.ledger.set('--kui-enter-offset', '0ms')
+          state.ledger.set('--kui-enter-offset-ms', '0')
+          this.activateOne(el)
+        }
       },
     })
     state.controller.signal.addEventListener('abort', release)

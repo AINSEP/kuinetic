@@ -64,6 +64,31 @@ it('compacts the arriving siblings, keeps their order, and restarts the rank for
   expect(observedDelay).toHaveBeenCalledOnce()
 })
 
+it('drops the compacted entrance delay before hover replay and restores authored offsets on teardown', async () => {
+  const { item, notify, stagger } = setup(`
+    <ul data-kui="cascade:150ms">
+      <li id="a" data-kui="fade-up on:enter-hover"></li>
+      <li id="b" data-kui="fade-up on:enter-hover"></li>
+      <li id="c" data-kui="fade-up on:enter-hover" style="--kui-enter-offset: 10ms"></li>
+    </ul>`)
+  const target = item('c')
+  target.getAnimations = () => [{ animationName: 'kui-in-up', finished: Promise.resolve() }] as unknown as Animation[]
+  const finished = new Promise<void>((resolve) => target.addEventListener('kui:finish', () => resolve(), { once: true }))
+  const delays = vi.fn(() => [stagger('c'), parentStaggerDelayMs(target, window)])
+  target.addEventListener('kui:start', delays)
+
+  notify(['a', true], ['c', true])
+  await finished
+  expect(delays.mock.results[0]?.value).toEqual(['calc(0ms + 1 * (150ms))', 150])
+  target.dispatchEvent(new Event('pointerenter'))
+  expect(delays.mock.results[1]?.value).toEqual(['0ms', 0])
+
+  animator!.destroy()
+  animator = undefined
+  expect(stagger('c')).toBe('10ms')
+  expect(target.style.getPropertyValue('--kui-enter-offset-ms')).toBe('')
+})
+
 it('uses the spread budget only for arrivals from the same group', () => {
   const { item, notify, stagger } = setup(`
     <section data-kui="spread:200ms">

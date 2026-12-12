@@ -390,6 +390,33 @@ describe('shape-fill outlines', () => {
 })
 
 describe('shape-fill click toggles', () => {
+  it('refuses a composed toggle before it can finish or reverse the entrance', async () => {
+    const reporter = collectingReporter()
+    const animator = build('<button aria-pressed="true" data-kui="fade-up, heart-fill toggle:click"></button>', reporter)
+    const button = document.querySelector('button')!
+    const entrance = {
+      animationName: 'kui-in-up',
+      playbackRate: 1,
+      playState: 'running',
+      finished: new Promise(() => {}),
+      play: vi.fn(),
+      finish: vi.fn(),
+      cancel: vi.fn(),
+    }
+    button.getAnimations = () => [entrance as unknown as Animation]
+    try {
+      animator.start()
+      await Promise.resolve()
+      expect(reporter.messages.join()).toContain('fill toggle:click requires a separate animation target')
+      expect(entrance.finish).not.toHaveBeenCalled()
+      button.click()
+      expect(button.getAttribute('aria-pressed')).toBe('true')
+      expect(entrance.playbackRate).toBe(1)
+    } finally {
+      animator.destroy()
+    }
+  })
+
   it.each(['plain', 'svg-button'])('refuses a click toggle without a native button (%s)', (host) => {
     const reporter = collectingReporter()
     const animator = build(`<svg><path d="${SQUARE}" data-kui="heart-fill toggle:click"/></svg>`, reporter)

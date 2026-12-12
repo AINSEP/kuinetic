@@ -379,7 +379,8 @@ export function createActivationBinder(options: ActivationBinderOptions = {}): A
    * can observe the same host without sharing their crossing state or replacing each other.
    */
   function bindObserved(el: Element | undefined, spec: ObservedRequest, request: ActivationRequest): Cleanup {
-    const binding = el && observerFor(request.threshold, request.rootMargin)
+    if (!el) return NOOP
+    const binding = observerFor(request.threshold, request.rootMargin)
     // No IntersectionObserver means no way to know when the element is visible; showing the
     // content immediately is the only fail-open choice — but only when the observer was what the
     // effects were *waiting on*. For `pointerenter/leave` the exit half is observed while the

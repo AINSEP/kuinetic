@@ -3,7 +3,25 @@ import { expect, it, vi } from 'vitest'
 import { Animator } from '../src/core/animator.js'
 import { CAPS } from './support/animator-harness.js'
 import { catalogRegistry } from './support/registry.js'
-import { build, el, scheduler, stubRect } from './support/scroll-mechanics-harness.js'
+import { build, el, reporter, scheduler, stubRect } from './support/scroll-mechanics-harness.js'
+
+it('warns only when a pin consumer requests a latch without publishing progress itself', () => {
+  const animator = build(`
+    <section data-kui="pin-section">
+      <div data-kui="fade-up timeline:pin latch:true"></div>
+      <div data-kui="fade-up timeline:pin"></div>
+    </section>
+    <section data-kui="pin-section latch:true, fade-up timeline:pin"></section>`)
+  animator.start()
+  try {
+    expect(reporter.messages.filter(message => message.includes('latch:true'))).toEqual([
+      expect.stringMatching(/timeline:pin.*latch:true.*pin-section/),
+    ])
+  } finally {
+    animator.destroy()
+    document.body.replaceChildren()
+  }
+})
 
 it('tracks backwards before the endpoint, then latches until reinstalled', () => {
   const animator = build('<div data-kui="scroll-progress distance:400px latch:true"></div>')
