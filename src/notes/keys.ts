@@ -11,8 +11,8 @@ export const KEY_NOTES: ParamNotes = {
     whenOmitted: 'Each effect picks: most start in view, hover and drag ones are ready on load.',
   },
   'data-kui.via': {
-    why: 'Which other elements can send the event that starts the effect.',
-    whenOmitted: 'The effect listens for events on its own element.',
+    why: 'Which other elements supply events or which element the viewport trigger observes.',
+    whenOmitted: 'The trigger uses the animated element.',
   },
   'data-kui.actions': {
     why: 'What to do each time it scrolls in, out, back in and back out.',
@@ -25,6 +25,14 @@ export const KEY_NOTES: ParamNotes = {
   'data-kui.range': {
     why: 'Where the effect starts and ends along a scroll or view timeline.',
     whenOmitted: 'It uses the full timeline unless timeline sets a range.',
+  },
+  'data-kui.latch': {
+    why: 'Hold the final frame the first time scroll progress reaches the end.',
+    whenOmitted: 'The effect continues to follow scroll in both directions.',
+  },
+  'data-kui.root-margin': {
+    why: 'Expand or contract the viewport used by enter and leave triggers with one to four px or percent values.',
+    whenOmitted: 'The trigger uses the viewport edges.',
   },
   'data-kui.threshold': {
     why: 'How much of the element must be in view before it starts.',

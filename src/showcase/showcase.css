@@ -635,7 +635,7 @@
   [data-kui-fx~='scroll-story'] > :first-child {
     position: sticky;
     inset-block-start: 0;
-    z-index: 1;
+    z-index: 3;
     display: grid;
     block-size: 45svh;
     overflow: hidden;
@@ -666,7 +666,6 @@
     box-sizing: border-box;
     opacity: var(--kui-story-dim, 0.45);
     transition: opacity 300ms ease;
-    background: Canvas;
   }
   [data-kui-fx~='scroll-story'] > :last-child [data-kui-step-state='active'] {
     opacity: 1;
@@ -709,9 +708,6 @@
     [data-kui-fx~='scroll-story'][data-kui-story-side='start'] > :last-child {
       grid-column: 2;
       grid-row: 1;
-    }
-    [data-kui-fx~='scroll-story'] > :last-child [data-kui-step-state] {
-      background: transparent;
     }
   }
   [data-kui-fx~='scroll-story']:not([data-kui-step]) {

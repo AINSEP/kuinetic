@@ -166,7 +166,7 @@ export function createCssInstance(
   el: Element,
   ledger: StyleLedger,
   animationNames: readonly string[],
-  mode: boolean | 'restart' | 'remote-click' = false,
+  mode: boolean | 'restart' | 'remote-click' | 'latch' = false,
   repeatDelays?: ReadonlyMap<number, number>,
 ): EffectInstance {
   const scrubbed = mode === true
@@ -180,6 +180,7 @@ export function createCssInstance(
   })
   let activatedBefore = false
   let cadenceTracks: Animation[] = []
+  let latchRun: Animation[] | undefined
   const watch = (animations: Animation[]): void => {
     cadenceTracks = animations
     watchCompletion(animations, () => settle?.())
@@ -304,6 +305,14 @@ export function createCssInstance(
       const animations = startCssAnimations(el, ledger, ownedNames, !activatedBefore || typeof mode === 'string')
       applyRepeatDelays(animations)
       activatedBefore = true
+      if (mode === 'latch') {
+        latchRun = animations
+        for (const animation of animations) {
+          void animation.finished.then(() => {
+            if (latchRun === animations) animation.pause()
+          }, () => {})
+        }
+      }
       watch(animations)
     },
     play() {
@@ -313,6 +322,7 @@ export function createCssInstance(
       drive(-1)
     },
     cancel() {
+      latchRun = undefined
       for (const animation of ownedAnimationsOf(el, ownedNames)) animation.cancel()
       settle?.()
     },
@@ -328,6 +338,13 @@ export function createCssInstance(
       return finite.length === 0 ? null : new Promise<void>((resolve) => watchCompletion(finite, resolve))
     },
     destroy() {
+      latchRun = undefined
+      // Let CSS discard the old playhead before a synchronous reset/process writes the same
+      // animation name back. The style ledger restores the author's declaration after teardown.
+      if (activatedBefore) {
+        ledger.set('animation-name', 'none')
+        flushComputedAnimationName(el)
+      }
       settle?.()
     },
   }

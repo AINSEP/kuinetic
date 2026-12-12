@@ -149,7 +149,10 @@ export const MEDIA_TRACK_PRESETS = {
   'curtain-reveal': preset('curtain-reveal', WIPE_DESCRIPTOR, CURTAIN_REVEAL_TRACK, true),
   'ken-burns': preset('ken-burns', KEN_BURNS_DESCRIPTOR, KEN_BURNS_TRACK),
   'ken-burns-out': preset('ken-burns-out', KEN_BURNS_DESCRIPTOR, KEN_BURNS_OUT_TRACK),
-  'image-parallax-frame': preset('image-parallax-frame', PARALLAX_FRAME_DESCRIPTOR, PARALLAX_FRAME_TRACK),
+  'image-parallax-frame': {
+    ...preset('image-parallax-frame', PARALLAX_FRAME_DESCRIPTOR, PARALLAX_FRAME_TRACK),
+    params: { ease: 'linear' },
+  },
   'before-after-wipe': preset('before-after-wipe', WIPE_DESCRIPTOR, BEFORE_AFTER_WIPE_TRACK, true),
   'lightbox-open': preset('lightbox-open', LIGHTBOX_DESCRIPTOR, LIGHTBOX_OPEN_TRACK),
 } as const satisfies Record<string, PresetDescriptor>

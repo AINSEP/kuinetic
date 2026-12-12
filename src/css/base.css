@@ -56,6 +56,7 @@
     --kui-dir: 1;
     --kui-i: 0;
     --kui-stagger-offset: initial;
+    --kui-enter-offset: initial;
     --kui-stagger-span: initial;
 
     /*

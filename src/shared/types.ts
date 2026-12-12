@@ -106,6 +106,7 @@ export const SUBTREE_CHANNEL = 'subtree'
 export type NamedActivation =
   | 'load'
   | 'enter'
+  | 'enter-hover'
   | 'leave'
   | 'hover'
   | 'unhover'
@@ -455,7 +456,7 @@ export interface EffectSpec {
  */
 export type SegmentHoists = Pick<
   ParsedValue,
-  'activation' | 'via' | 'actions' | 'timeline' | 'range' | 'threshold' | 'cascade' | 'spread' | 'order' | 'cols' | 'along'
+  'activation' | 'via' | 'actions' | 'timeline' | 'range' | 'threshold' | 'rootMargin' | 'latch' | 'cascade' | 'spread' | 'order' | 'cols' | 'along'
 >
 
 /**
@@ -473,6 +474,8 @@ export const SEGMENT_HOIST_KEYS = [
   'timeline',
   'range',
   'threshold',
+  'rootMargin',
+  'latch',
   'cascade',
   'spread',
   'order',
@@ -506,6 +509,8 @@ export interface ParsedValue {
   timeline?: string
   range?: string
   threshold?: string
+  rootMargin?: string
+  latch?: string
   /**
    * Step between group members. Raw text so expressions such as `var(--speed)`
    * and `calc(90ms * 2)` work.

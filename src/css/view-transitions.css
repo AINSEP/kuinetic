@@ -175,6 +175,39 @@
       z-index: 1;
     }
 
+    :root:active-view-transition-type(kui-tv-static)::view-transition-image-pair(root) {
+      background: #646464 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='96'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.76' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Cpath d='M0 0h96v96H0z' filter='url(%23n)'/%3E%3C/svg%3E");
+      animation-name: kui-vt-static-noise;
+      animation-duration: var(--kui-vt-duration, 400ms);
+      animation-delay: var(--kui-vt-delay, 0ms);
+      animation-timing-function: steps(12, end);
+    }
+
+    :root:active-view-transition-type(kui-tv-static)::view-transition-old(root) {
+      animation-name: kui-vt-static-out;
+      mix-blend-mode: normal;
+    }
+
+    :root:active-view-transition-type(kui-tv-static)::view-transition-new(root) {
+      animation-name: kui-vt-static-in;
+      mix-blend-mode: normal;
+    }
+
+    @keyframes kui-vt-static-noise {
+      from { background-position: 0 0; }
+      to { background-position: 173px 117px; }
+    }
+
+    @keyframes kui-vt-static-out {
+      from { opacity: 1; }
+      50%, to { opacity: 0; translate: -9px 2px; }
+    }
+
+    @keyframes kui-vt-static-in {
+      from, 50% { opacity: 0; translate: 9px -2px; }
+      to { opacity: 1; }
+    }
+
     /*
      * Timing for the root pair, applied to every type at once rather than restated six times.
      * Separate from the `animation-name` rules above so that adding a type is one declaration,
@@ -262,6 +295,12 @@
      * CSS, and the root snapshot pair, neither of which the runtime has any say over.
      */
     @media (prefers-reduced-motion: reduce) {
+      :root:active-view-transition-type(kui-tv-static)::view-transition-image-pair(root) {
+        background: none;
+        animation-duration: 1ms !important;
+        animation-delay: 0ms !important;
+      }
+
       :root::view-transition-group(*),
       :root::view-transition-old(*),
       :root::view-transition-new(*) {

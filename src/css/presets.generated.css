@@ -364,10 +364,10 @@
   }
 
   [data-kui-fx~='depth-layer'] {
+    --kui-parallax-ease: linear;
     --kui-distance: 200px;
     --kui-parallax-duration: 600ms;
     --kui-parallax-delay: 0ms;
-    --kui-parallax-ease: ease-out;
   }
 
   [data-kui-fx~='donut-sweep'] {
@@ -752,9 +752,9 @@
   }
 
   [data-kui-fx~='image-parallax-frame'] {
+    --kui-media-parallax-frame-ease: linear;
     --kui-media-parallax-frame-duration: 600ms;
     --kui-media-parallax-frame-delay: 0ms;
-    --kui-media-parallax-frame-ease: ease-out;
   }
 
   [data-kui-fx~='ken-burns'] {
@@ -913,27 +913,27 @@
   }
 
   [data-kui-fx~='parallax-rotate'] {
+    --kui-parallax-rotate-ease: linear;
     --kui-parallax-rotate-duration: 600ms;
     --kui-parallax-rotate-delay: 0ms;
-    --kui-parallax-rotate-ease: ease-out;
   }
 
   [data-kui-fx~='parallax-scale'] {
+    --kui-parallax-scale-ease: linear;
     --kui-parallax-scale-duration: 600ms;
     --kui-parallax-scale-delay: 0ms;
-    --kui-parallax-scale-ease: ease-out;
   }
 
   [data-kui-fx~='parallax-x'] {
+    --kui-parallax-ease: linear;
     --kui-parallax-duration: 600ms;
     --kui-parallax-delay: 0ms;
-    --kui-parallax-ease: ease-out;
   }
 
   [data-kui-fx~='parallax-y'] {
+    --kui-parallax-ease: linear;
     --kui-parallax-duration: 600ms;
     --kui-parallax-delay: 0ms;
-    --kui-parallax-ease: ease-out;
   }
 
   [data-kui-fx~='path-arc'] {
@@ -1153,39 +1153,39 @@
   }
 
   [data-kui-fx~='scroll-desaturate'] {
+    --kui-desaturate-ease: linear;
     --kui-desaturate-duration: 600ms;
     --kui-desaturate-delay: 0ms;
-    --kui-desaturate-ease: ease-out;
   }
 
   [data-kui-fx~='scroll-fade'] {
+    --kui-scroll-fade-ease: linear;
     --kui-scroll-fade-duration: 600ms;
     --kui-scroll-fade-delay: 0ms;
-    --kui-scroll-fade-ease: ease-out;
   }
 
   [data-kui-fx~='scroll-progress-bar'] {
+    --kui-progress-ease: linear;
     --kui-progress-duration: 600ms;
     --kui-progress-delay: 0ms;
-    --kui-progress-ease: ease-out;
   }
 
   [data-kui-fx~='scroll-progress-bar-y'] {
+    --kui-progress-ease: linear;
     --kui-progress-duration: 600ms;
     --kui-progress-delay: 0ms;
-    --kui-progress-ease: ease-out;
   }
 
   [data-kui-fx~='scroll-progress-ring'] {
+    --kui-progress-stroke-ease: linear;
     --kui-progress-stroke-duration: 600ms;
     --kui-progress-stroke-delay: 0ms;
-    --kui-progress-stroke-ease: ease-out;
   }
 
   [data-kui-fx~='scroll-skew'] {
+    --kui-skew-ease: linear;
     --kui-skew-duration: 600ms;
     --kui-skew-delay: 0ms;
-    --kui-skew-ease: ease-out;
   }
 
   [data-kui-fx~='scroll-snap-x'] {

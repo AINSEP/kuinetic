@@ -72,7 +72,7 @@ Concretely, remove:
 | **K** | **Feedback & status** | **17/17** | **built this session** |
 | L | Page transitions | 4/6 | missing `page-morph`, `smooth-scroll-to` — **next assignment for catalog-section-jk, not started** |
 | **M** | **Navigation** | **8/8** | **built this session** |
-| N | 3D & perspective | 5/7 | missing `depth-layers-pointer`, `perspective-grid` — **next assignment for catalog-section-jk, not started** |
+| N | 3D & perspective | 5/7 | two pointer effects were still planned at this handoff |
 | **O** | **Forms & inputs** | **12/12** | **built this session** |
 
 Remaining: **23 names** across B (3), E (15), I (1), L (2), N (2).

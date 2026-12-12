@@ -12,6 +12,7 @@ import type { EffectInstance, EffectTiming, Timeline } from './types.js'
 /** Everything `JsEffectPreparer.prepare` needs, grouped so the call site reads as one request. */
 export interface PrepareJsEffectsRequest {
   timeline?: Timeline
+  scrollLatch?: boolean
   activation?: PrepareContext['activation']
   targetHost?: Element
   el: Element
@@ -100,11 +101,12 @@ export function createJsEffectPreparer(options: JsEffectPreparerOptions): JsEffe
    * @complexity O(1) time, O(1) space.
    * @overallScore 100
    */
-  function contextFor(el: Element, { signal, ledger, timeline, activation, cancel, replay, targetHost }: Omit<PrepareJsEffectsRequest, 'el' | 'plan'> & { timeline: Timeline }): PrepareContext {
+  function contextFor(el: Element, { signal, ledger, timeline, activation, cancel, replay, targetHost, scrollLatch }: Omit<PrepareJsEffectsRequest, 'el' | 'plan'> & { timeline: Timeline }): PrepareContext {
     const doc = el.ownerDocument
     return {
       doc,
       timeline,
+      scrollLatch,
       activation,
       targetHost,
       win: doc.defaultView ?? (globalThis as unknown as Window),
@@ -122,11 +124,11 @@ export function createJsEffectPreparer(options: JsEffectPreparerOptions): JsEffe
   }
 
   return {
-    prepare({ el, plan, signal, ledger, timeline = 'time', activation, cancel, replay, targetHost }: PrepareJsEffectsRequest): EffectInstance[] {
+    prepare({ el, plan, signal, ledger, timeline = 'time', activation, cancel, replay, targetHost, scrollLatch }: PrepareJsEffectsRequest): EffectInstance[] {
       const instances: EffectInstance[] = []
       if (plan.jsEffects.length === 0) return instances
 
-      const ctx = contextFor(el, { signal, ledger, timeline, activation, cancel, replay, targetHost })
+      const ctx = contextFor(el, { signal, ledger, timeline, activation, cancel, replay, targetHost, scrollLatch })
 
       for (const entry of plan.jsEffects) {
         const { spec, resolved } = entry

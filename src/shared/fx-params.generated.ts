@@ -1170,6 +1170,7 @@ export interface SpatialRingParams {
   shape?: FxValue
   speed?: FxValue
   spin?: FxValue
+  "start-offset"?: FxValue
   target?: FxValue
   tilt?: FxValue
   timer?: FxValue
@@ -1200,6 +1201,7 @@ export interface SpatialRowParams {
   shape?: FxValue
   speed?: FxValue
   spin?: FxValue
+  "start-offset"?: FxValue
   target?: FxValue
   timer?: FxValue
   yaw?: FxValue
@@ -1236,6 +1238,7 @@ export interface SpatialStackParams {
   shrink?: FxValue
   speed?: FxValue
   spin?: FxValue
+  "start-offset"?: FxValue
   target?: FxValue
   timer?: FxValue
   travel?: FxValue
@@ -1339,6 +1342,7 @@ export interface TextMarqueeParams {
   delay?: FxValue
   duration?: FxValue
   ease?: FxValue
+  speed?: FxValue
   stagger?: FxValue
 }
 
@@ -1645,7 +1649,6 @@ export interface EffectParamsMap {
   "curtain-wipe": WipeParams
   decode: ScrambleTextParams
   "depth-layer": ParallaxParams
-  "depth-layers-pointer": TiltParallaxParams
   "device-frame": DeviceFrameParams
   "donut-sweep": StrokeSweepParams
   "dot-grid-drift": AmbientTintParams
@@ -1759,7 +1762,6 @@ export interface EffectParamsMap {
   "path-swoop": MotionPathParams
   "path-wave": MotionPathParams
   "pause-scope": PauseScopeParams
-  "perspective-grid": Tilt3dParams
   "pin-section": PinParams
   "pin-spacer": PinParams
   "pin-until": PinParams

@@ -8,7 +8,7 @@ A composition of several of these names can itself be given a name, with no buil
 `data-kui-define` — see [Architecture §3.3](/docs.html?doc=design#33-named-bundles-data-kui-define). Those
 names are yours and are not listed here.
 
-**Counts:** **322** named effects, **51 primitive families** — the table below enumerates all 51,
+**Counts:** **320** named effects, **51 primitive families** — the table below enumerates all 51,
 so this is a count rather than a floor. Note that 49 names come from a
 single family (the entrance/exit matrix), so name count is not work count. The families below are
 the architectural grouping, not registry ids — the registry holds more entries than that, because a
@@ -44,6 +44,18 @@ can also be scoped to a group.
 `split:` or `target:` can each set their own `cascade:` gap. The report lists what the markup set
 as `written` per step, with bare values under their name.
 A bare timing slot an effect cannot use is marked `honoured: false`, with the reason.
+
+## Scroll and hover triggers
+
+Use `latch:true` to hold the final frame once a scroll-driven effect reaches the end of its range. Before the end, progress follows scroll in both directions. This works with native `timeline:scroll` and `timeline:view`, the progress published by pins for `timeline:pin`, and effects that scrub using the library's progress tracker. Reinstalling the effect clears the latch. Pins still follow their normal sticky range.
+
+Named `on:hover` accepts a touch tap alongside mouse hover and keyboard focus. With `on:hover/unhover`, tap once to play in and tap the same source again to play out. Touch activation waits for a completed tap. When a named hover binding can start the same element's effects from that tap, it takes priority over the hover presets' contact feedback. Use raw pointer event names to respond to individual pointer events.
+
+Use `on:enter-hover` to play once on viewport entry and replay from the beginning when the visitor hovers, focuses, or taps after the animation finishes. For example, `fade-up on:enter-hover` waits for viewport entry, then replays forward on the next hover after completion.
+
+For ordinary child groups with `cascade:` or `spread:`, one-shot viewport entrances stagger only siblings reported together. Each partial group starts from its first arriving member, follows the authored order, and divides a `spread:` budget among the members in that arrival. A lone arrival uses its own delay.
+
+For viewport triggers such as `on:enter` and `on:enter/leave`, `root-margin:` adjusts the observer's viewport. Use one to four `px` or `%` values in top/right/bottom/left order. Quote a multi-value margin. For example, `fade-up root-margin:'0px 0px -15% 0px'` waits until the element crosses the inset bottom edge.
 
 ## Legend
 
@@ -84,8 +96,8 @@ A bare timing slot an effect cannot use is marked `honoured: false`, with the re
 | 19 | `scramble` | js | x | scramble, decode |
 | 20 | `count` | js | x | numbers, odometer |
 | 21 | `pointer-follow` | js | t | magnetic, cursor, spotlight |
-| 22 | `tilt` | js | r | 3D tilt, pointer depth layers and grids |
-| 23 | `marquee` | css | t | seamless infinite scroll |
+| 22 | `tilt` | js | r | pointer-driven tilt and layered parallax |
+| 23 | `marquee` | css | t | seamless infinite scroll, optional `speed:80` in pixels per second |
 | 24 | `var-font` | css | x | variable font axis animation |
 | 25 | `parallax` | css | t | scroll-linked movement |
 | 26 | `progress` | css | s | scroll progress bar/ring |
@@ -161,7 +173,8 @@ Primitives 1, 25, 26. `css` with native timelines; observer fallback for `on:ent
 `scroll-fade` · `scroll-desaturate` · `scroll-skew` · `reveal-direction-aware`
 
 > `parallax-*` and `scroll-*` use `timeline:` in `data-kui`, with optional `range:` — they are
-> progress-linked and reverse on scroll-up by design.
+> progress-linked and reverse on scroll-up by design. The scroll-linked keyframes in this group
+> use linear easing by default so motion follows scroll progress directly.
 
 Use `parallax-scale from:1 to:1.06`, `parallax-rotate from:-180deg to:0deg`, or
 `scroll-skew from:20deg to:0deg` to set both ends. The old `scale:` and `angle:` keys are
@@ -376,6 +389,8 @@ Primitives 17–19, 13, 23, 24.
 | variable font | `var-weight` `var-width` `var-slant` `var-axis` |
 | structural | `word-cycler` `marquee` `marquee-scroll-linked` `redaction-reveal` `text-3d-extrude` |
 
+Use `marquee speed:80` for a time-driven marquee whose track contains two identical copies. One cycle covers half the track width, and the runtime recalculates its duration when that width changes. An explicit duration such as `marquee 12s` controls the cycle when supplied. An explicit easing shapes the within-cycle pace. `speed:0` leaves the default timing in place, and scroll-linked marquees take their pace from scroll.
+
 `typewriter words:'Websites|Apps|Games'` loops the list. Without a word list, `typewriter loop:true`
 types and erases the original text on each cycle. `typewriter-loop` is the equivalent preset.
 
@@ -452,7 +467,8 @@ kUInetic generates the plotted shapes. Keep labels and any baseline in your mark
 Omit `values:` to animate authored shapes.
 
 > **`gradient-stroke`** travels the stroke *colour* between `--kui-stroke-from`, `--kui-stroke-via`,
-> and `--kui-stroke-to`, and loops. The literal reading of the name — an animated
+> and `--kui-stroke-to`, and loops. By default it moves from `currentColor` through the theme
+> accent and back. The literal reading of the name — an animated
 > `<linearGradient>` paint server — is not reachable from CSS scoped to the path, because the
 > gradient is a separate element in `<defs>`. It owns the `stroke` channel, so it will not compose
 > with a draw; the conflict detector says so rather than silently dropping one.
@@ -560,6 +576,8 @@ Primitives 5, 6, 7, 4, 30, 31, 50.
 `duotone-hover` · `grayscale-hover` · `saturate-hover` · `image-parallax-frame` ·
 `before-after-wipe` · `lightbox-open` · `slat-assemble` · `bg` · `background` ·
 `video-backdrop` · `video-hero` · `image-flight` · `line-boil` · `video`
+
+> `image-parallax-frame` uses linear easing by default on its scroll or view timeline.
 
 > Add `data-kui="video"` to a muted video to play it only while visible and active.
 > On a slideshow, `media:active` opts its muted slide videos in without tagging each clip.
@@ -791,10 +809,36 @@ Primitives 21, 22, plus CSS.
 | cursor | `cursor-follow` `cursor-lag` `cursor-label` `cursor-spotlight` `cursor-invert` `cursor-trail` |
 | proximity | `proximity-field` `proximity-glow` |
 
+> **`tilt-parallax`** moves descendants with a numeric `data-depth` as the pointer moves.
+> Higher positive depths move farther. `strength:` sets the movement in pixels at the edge
+> for a layer of depth `1` (default `24`). Lay out the layers in your own markup and CSS.
+>
+> ```html
+> <div data-kui="tilt-parallax strength:32">
+>   <img src="/media/clouds.jpg" alt="" data-depth="0.15">
+>   <span data-depth="0.8">Cloud study</span>
+> </div>
+> ```
+>
+> **`tilt-3d`** tilts its host as one plane. To tilt a whole grid, apply it to the grid container.
+> `maxAngle:` sets the tilt at the edge (default `14` degrees), and `perspective:` sets the
+> viewing distance (default `800px`).
+>
+> ```html
+> <ul class="gallery-grid" data-kui="tilt-3d maxAngle:10 perspective:1000px">
+>   <li>North</li><li>South</li><li>East</li><li>West</li>
+> </ul>
+> ```
+>
+> Both effects settle when the pointer leaves. On touchscreens they track the primary finger
+> during contact and settle on release. The browser can scroll normally. Both effects stay at
+> rest under reduced motion.
+
 `cursor-spotlight gradient:flashlight` darkens the box and lights a circle round the pointer. The
 veil stays up at rest, with the light parked in the middle on setup, pointerleave and blur.
 `--kui-spotlight-size` sets the light's radius (default `180px`) and `--kui-spotlight-veil` the veil
-colour (default `rgb(0 0 0 / 0.86)`). Touch screens have no fine pointer, so the box stays fully lit.
+colour (default `rgb(0 0 0 / 0.86)`). On touchscreens, the veil appears during contact and lifts
+on release.
 
 **`cursor-trail`** reuses image URLs in a pool of up to 24 inert photos under the host's text.
 
@@ -832,7 +876,8 @@ Target rects update on pointer/focus events; text height and content are read on
 Touch and reduced motion keep the existing opt-out; keyboard focus on a matching descendant shows the follower at its centre.
 Three nested `cursor-lag` hosts with different stiffness/damping already give multifollow; no chain driver is needed.
 
-> Every hover effect ships a `:focus-visible` equivalent and a coarse-pointer fallback.
+> The button, border, link, and icon hover presets also respond to keyboard focus and to touch
+> while the primary finger is down.
 
 > **`border-draw`** paints its ring on a masked pseudo-element, not with `border-image`. That is
 > worth stating because it changed: `border-image` ignores `border-radius` outright — the spec draws
@@ -856,8 +901,8 @@ Three nested `cursor-lag` hosts with different stiffness/damping already give mu
 > `<button data-kui="masked-label-swap"><span data-kui-swap="from">Download</span><span
 > data-kui-swap="to">Get the file</span></button>` — real elements with real text, not
 > `::before`/`content`, which cannot be selected or copied and reaches assistive technology
-> inconsistently. Params: `distance:` (travel, `100%` of the part's own box by default, so the
-> outgoing copy clears the clip exactly as the incoming one lands) plus duration/delay/ease. It
+> inconsistently. Params: `distance:` (travel, `100%` by default). For horizontal movement, the
+> labels share the width of the larger copy. The effect also accepts duration, delay, and ease. It
 > claims `discrete` (it pins `display: inline-grid` to stack the copies) and a `label-swap` box
 > channel of its own, so `lift, masked-label-swap` composes and two axes on one host do not.
 
@@ -982,15 +1027,12 @@ The `stagger` option suits the vertical and diagonal presets; on `-x` each lette
 > against the viewport only when nothing between the card's `::before` and the viewport establishes
 > its own containing block — a `transform`, `filter`, `perspective`, or `will-change: transform` on
 > an ancestor (a card also running `tilt-3d`, say) breaks it for that card specifically. Nothing
-> warns about this; it is a visual check, not a compile-time one. Coarse pointers get no proximity
-> light at all — there is no "hover near" on a touchscreen — and keyboard users see no glow either,
-> since a shared light source has no single point to jump to the way one element's own midpoint is.
+> warns about this; it is a visual check, not a compile-time one. The proximity light follows the
+> primary finger during contact. A shared light source has no single point to use for keyboard focus.
 
-> **`press-depth`** is the section's one `:active` effect: hold the control and it scales down
-> while its shadow collapses toward the surface. It is the one rule in the file with no
-> fine-pointer gate, deliberately — a press is released with the pointer, so it cannot leave an
-> element stuck the way a tap on a `:hover` rule can, and touch is the pointer type with no hover
-> to signal a control is live at all. `<button>` and `<a href>` hold `:active` for a Space/Enter
+> **`press-depth`** scales a pressed control down while its shadow collapses toward the surface.
+> On touchscreens, the control returns to rest when the visitor lifts their finger.
+> `<button>` and `<a href>` hold `:active` for a Space/Enter
 > press too, so the keyboard equivalent is native rather than a mirrored rule; a
 > `<div role="button">` gets no `:active` from a keypress in any engine and needs a real button.
 > Params: `scale:` (default `0.96`), `depth:` (the shadow's offset, blur and spread scale together
@@ -1074,8 +1116,8 @@ Primitives 9, 10, 13, 15.
 `ripple` · `badge-pop` · `count-bump` · `heart-burst` · `confetti-burst` · `copy-confirm` ·
 `pull-to-refresh`
 
-`wobble direction:pointer on:hover` chooses its initial displacement and tilt from the fine
-pointer's entry side; plain `wobble` keeps its fixed motion and `y:` option.
+`wobble direction:pointer on:hover` chooses its initial displacement and tilt from where the
+pointer enters or the primary finger touches. Plain `wobble` keeps its fixed motion and `y:` option.
 
 `ripple origin:pointer` and `confetti-burst origin:pointer` start at the click, or at the center for non-pointer activation.
 Inspect `:scope > [data-kui-feedback-layer="ripple"]` on the host. Its `::after` paints the disc,
@@ -1142,8 +1184,10 @@ Primitives 1, 5, 35, 36, 47, plus the View Transitions API.
 > @view-transition { navigation: auto; types: kui-page-slide; }
 > ```
 >
-> `types:` picks the motion for the page *behind* the morph. Three are shipped, matching the three
-> names above: `kui-page-fade`, `kui-page-slide`, `kui-curtain-wipe`. Omit `types:` for the
+> `types:` picks the motion for the page *behind* the morph. Options include `kui-page-fade`,
+> `kui-page-slide`, `kui-curtain-wipe` and `kui-tv-static`. The last shows shifting monochrome
+> noise between the snapshots. Use it on navigation with `types: kui-tv-static`, or on a
+> `view-swap` control with `type:kui-tv-static`. Omit `types:` for the
 > browser's own cross-fade. Tune all of it from `:root` with `--kui-vt-duration`,
 > `--kui-vt-delay`, `--kui-vt-ease` and `--kui-vt-distance` — these are page-level rather than
 > per-effect because the `::view-transition` pseudo-elements hang off the document root and no
@@ -1180,6 +1224,8 @@ Primitives 1, 5, 35, 36, 47, plus the View Transitions API.
 
 ## M. Navigation — 8 names
 
+A header can reveal when a different element leaves the viewport. Put `data-kui="fade-down on:leave/enter via:#hero"` on the header to reveal it after `#hero` leaves and reverse when the hero returns. The observer uses the first selector match and waits for a real leave after intersection. Use `on:leave` for a one-shot reveal.
+
 `menu-stagger-open` · `menu-fullscreen` · `header-shrink` · `header-hide-on-scroll` ·
 `dropdown-open` · `drawer-slide` · `mega-menu-drop` · `back-to-top-fade`
 
@@ -1187,14 +1233,13 @@ Primitives 1, 5, 35, 36, 47, plus the View Transitions API.
 
 ---
 
-## N. 3D & perspective — 15 names
+## N. 3D & perspective — 13 names
 
-Primitives 14, 22, 38, 46, 48.
+Primitives 14, 38, 46, 48.
 
 `card-flip-x` · `card-flip-y` · `flip-card` · `cube-rotate` · `book-page-turn` ·
 `fold-panel` · `carousel-3d` · `carousel-3d-high` · `carousel-3d-low` ·
-`carousel-3d-inside` · `carousel-orbit` · `carousel-stack` · `carousel-loop` · `depth-layers-pointer` ·
-`perspective-grid`
+`carousel-3d-inside` · `carousel-orbit` · `carousel-stack` · `carousel-loop`
 
 ### Named parts for composites
 
@@ -1699,29 +1744,6 @@ provide the ring recipe; these are flat strokes with no tube shading.
 > everything else keeps working: the arrows still step, the drag still follows, the right slide is
 > still marked. Reduced motion is a request for less movement, never for less function.
 
-> **`depth-layers-pointer`** uses `tilt-parallax` to move descendants with a numeric
-> `data-depth` as the pointer moves. Higher positive depths move farther. `strength:` sets the movement in pixels at the edge for a layer of depth
-> `1` (default `24`). Lay out the layers in your own markup and CSS.
->
-> ```html
-> <div data-kui="depth-layers-pointer strength:32">
->   <img src="/media/clouds.jpg" alt="" data-depth="0.15">
->   <span data-depth="0.8">Cloud study</span>
-> </div>
-> ```
->
-> **`perspective-grid`** uses `tilt-3d` to tip an authored grid as one plane. Put the effect on
-> the element you lay out with CSS Grid. `maxAngle:` sets the tilt at the edge (default `14` degrees), and
-> `perspective:` sets the viewing distance (default `800px`).
->
-> ```html
-> <ul class="gallery-grid" data-kui="perspective-grid maxAngle:10 perspective:1000px">
->   <li>North</li><li>South</li><li>East</li><li>West</li>
-> </ul>
-> ```
->
-> Both effects settle on pointer leave and stay at rest on coarse pointers and under reduced motion.
-
 ---
 
 ## O. Forms & inputs — 13 names
@@ -1731,6 +1753,9 @@ Primitives 1, 10, 15.
 `label-float` · `input-underline-grow` · `focus-ring-grow` · `validate-shake` ·
 `validate-check` · `strength-meter` · `toggle-morph` · `checkbox-draw` · `radio-fill` ·
 `range-fill` · `submit-to-spinner-to-check` · `step-progress` · `carousel`
+
+> `focus-ring-grow` grows on focus and reverses on blur. In forced colors, the focused control or
+> its wrapper gets a system-color outline.
 
 > **`carousel`** is the same primitive as `step-progress` under the name you would actually type on
 > a deck of slides — an index that wraps reads as a progress bar when its steps are segments and as
@@ -2393,7 +2418,7 @@ these manage UI behaviour such as dialogs, an ARIA carousel, and popovers. They 
 | K Feedback & status | 17 |
 | L Page transitions | 8 |
 | M Navigation | 8 |
-| N 3D & perspective | 15 |
+| N 3D & perspective | 13 |
 | O Forms & inputs | 13 |
 | P Motion paths | 5 |
 | Q Discrete open/close | 6 |
@@ -2402,13 +2427,13 @@ these manage UI behaviour such as dialogs, an ARIA carousel, and popovers. They 
 | T Showcase | 14 |
 | Gestures & physics | 14 |
 | Generic tween | 2 |
-| **Total shipped** | **322** |
+| **Total shipped** | **320** |
 | Documented but not yet shipped | 0 |
 
 The shipped total counts `magnetic` once, although it appears under both Hover & pointer and
 Gestures & physics.
 
-Registry renderer split: **167 `css-keyframes`** · **155 `javascript`** (including setup-only widgets).
+Registry renderer split: **167 `css-keyframes`** · **153 `javascript`** (including setup-only widgets).
 That ratio is the whole architecture — over half of the catalog is keyframes plus a
 metadata row, and ships with zero runtime JS on browsers with native timelines.
 
@@ -2570,7 +2595,7 @@ Changing `data-kui` from one carousel to another on a live host glides each card
 `release:free` adds a finite drag coast; ordinary rows still snap on release.
 True `dir="rtl"` reverses inline layout, drag mapping and horizontal keys; positive `spin:` travels right in RTL.
 
-Spatial decks accept `timeline:scroll distance:200vh`; the span moves one logical cycle and disables spin/autoplay.
+Spatial decks accept `timeline:scroll distance:200vh`. The span moves one logical cycle and disables spin and autoplay. Add `start-offset:120` to begin 120 pixels later, or `start-offset:-120` to begin 120 pixels earlier. The offset shifts the whole span and follows the resolved scroll container.
 The timeline also scrubs composed effects on that host and `control()` refuses its scroll-owned playhead; put time effects on a wrapper.
 `speed:true` publishes signed physical pixels per second as `--kui-motion-speed` for drag, spin and scroll, with a finite decay to zero.
 
@@ -2611,7 +2636,7 @@ or `timeline:scroll distance:200vh`. The authored images supply the alternative 
 # Getting Started
 
 This page is the fast path: install it, write one attribute, see it move. For the full list of
-322 named effects see the [Catalog](/docs.html?doc=catalog); for why the library is built the way it is —
+320 named effects see the [Catalog](/docs.html?doc=catalog); for why the library is built the way it is —
 the channel model, activation vs. timeline, the packaging strategy — see
 [Architecture](/docs.html?doc=design).
 
@@ -3910,7 +3935,7 @@ Without JavaScript, these examples retain their authored HTML. Linked lightbox i
 
 ## Where next
 
-- **[Catalog](/docs.html?doc=catalog)** — all 322 named effects, grouped by category, with renderer and
+- **[Catalog](/docs.html?doc=catalog)** — all 320 named effects, grouped by category, with renderer and
   channel metadata for each.
 - **[Architecture](/docs.html?doc=design)** — the attribute grammar, the composition model, and why the
   library is built the way it is.

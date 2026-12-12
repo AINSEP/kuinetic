@@ -46,7 +46,11 @@ describe('media tracks — registry parity', () => {
 
   it.each(rows)('%s plays %s/%s and registers unchanged', (name, primitive, track, cloak) => {
     const descriptor = MEDIA_TRACK_PRESETS[name as keyof typeof MEDIA_TRACK_PRESETS]
-    const expected = { name, primitive, keyframes: track, ...(cloak ? { cloak } : {}) }
+    const expected = {
+      name, primitive, keyframes: track,
+      ...(cloak ? { cloak } : {}),
+      ...(name === 'image-parallax-frame' ? { params: { ease: 'linear' } } : {}),
+    }
     expect(presetFromDescriptor(descriptor)).toEqual(expected)
     expect(registry.resolve(name)!.preset).toEqual(expected)
   })
