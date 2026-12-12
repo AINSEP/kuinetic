@@ -492,6 +492,9 @@ Omit `values:` to animate authored shapes.
 The first hover or focus starts the interactive morph, including with `on:hover`. Path data can
 mix `M/L/H/V/C/Z` commands. Unsupported commands warn and leave the path unchanged.
 
+Use `label:'Diamond preview'` on a morphing SVG path to give it an accessible name and
+an image role. Existing `role`, `aria-label`, and `aria-labelledby` attributes take precedence.
+
 Write `icon-morph to:#rounded` or `blob-morph to:#rounded` to reference another SVG
 `<path id="rounded" d="…">` in the same document or shadow root. For a self-contained example,
 put it in the same SVG's `<defs>`. The animated path keeps its starting `d` and snapshots

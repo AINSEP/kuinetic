@@ -822,6 +822,7 @@ export interface PathMorphParams {
   duration?: FxValue
   ease?: FxValue
   from?: FxValue
+  label?: FxValue
   loop?: FxValue
   to?: FxValue
 }
