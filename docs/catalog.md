@@ -1154,7 +1154,20 @@ Primitives 14, 22, 38, 46, 48.
 `carousel-3d-inside` · `carousel-orbit` · `carousel-stack` · `carousel-loop` · `depth-layers-pointer`† ·
 `perspective-grid`†
 
-`cube-rotate parts:cube` stamps exactly six authored children as front, back, right, left, top
+### Named parts for composites
+
+Composite effects can expose a child's role as `data-kui-part="role"`. Select the role with
+`[data-kui-part~="role"]` so the selector also matches a part with a modifier such as
+`data-kui-part="control injected"`. Scope the selector to the composite host so it only reaches
+the intended instance.
+
+Use the markup documented by each effect. For example, a positional `flip-card` marks its first
+two faces `front` and `back`, and `hamburger-to-x` marks its positional bars `bar`. The library
+adds these markers during setup. When you supply the documented classes, use those classes in
+your styles. `parts:` selects an effect's structure where supported.
+
+`cube-rotate parts:cube` uses the more specific `data-kui-cube-face` marker. It stamps exactly six
+authored children as front, back, right, left, top
 and bottom, without injecting controls. Set `--kui-cube-size` and matching host width/height;
 `tumble:true 8s ease:linear repeat:infinite` selects a continuous three-axis turn. Plain cube-rotate
 keeps its 90-degree result and target relocation. Face paint is authored, so fixed brightness is
