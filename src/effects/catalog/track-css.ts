@@ -24,7 +24,7 @@ import { CURTAIN_TRACKS } from '../../shared/transitions/curtain.js'
 import { WARP_TRACKS } from '../../shared/showcase/slides.js'
 import { VIEW_TRANSITION_TRACKS } from '../../shared/transitions/view.js'
 import { THREE_D_TRACK_SETS } from '../../shared/geometry/three-d/scenes.js'
-import { generatedTweenBlocks } from '../tween/css.js'
+import { generatedTweenBlocks, generatedTweenGeometrySlots } from '../tween/css.js'
 
 /**
  * The web's rendering of a shared track: CSS syntax, custom-property names and gate fallbacks.
@@ -178,12 +178,12 @@ export function generatedKeyframeBlocks(): Record<string, string> {
  * Every stylesheet that holds generated keyframes, with the blocks to splice into it in place.
  * Data, so a new target is one more row here and no change to the generator.
  */
-export function generatedKeyframeTargets(): Array<{ file: string; blocks: Record<string, string> }> {
+export function generatedKeyframeTargets(): Array<{ file: string; blocks: Record<string, string>; geometrySlots?: string[] }> {
   return [
     { file: 'src/css/entrance.css', blocks: generatedKeyframeBlocks() },
     { file: 'src/css/ambient.css', blocks: blocksOf([...LOOP_TRACK_SETS, ...AMBIENT_TRACK_SETS], trackKeyframesCss) },
     { file: 'src/css/media.css', blocks: blocksOf([...WIPE_TRACK_SETS, ...MEDIA_FILTER_TRACK_SETS, ...MEDIA_TRACK_SETS], renderMediaTrack) },
-    { file: 'src/css/tween.css', blocks: generatedTweenBlocks() },
+    { file: 'src/css/tween.css', blocks: generatedTweenBlocks(), geometrySlots: generatedTweenGeometrySlots() },
     { file: 'src/css/feedback.css', blocks: blocksOf([...FEEDBACK_TRACK_SETS, ...BURST_TRACK_SETS], trackKeyframesCss) },
     { file: 'src/css/text.css', blocks: blocksOf([...TEXT_TRACK_SETS, ...SPLIT_TRACK_SETS, ...PLAYBACK_TRACK_SETS], trackKeyframesCss) },
     // Last, so no earlier index shifts. `numbers.css` writes each stop on one line.

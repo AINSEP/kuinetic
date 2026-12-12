@@ -8,12 +8,10 @@ A composition of several of these names can itself be given a name, with no buil
 `data-kui-define` — see [Architecture §3.3](/docs.html?doc=design#33-named-bundles-data-kui-define). Those
 names are yours and are not listed here.
 
-**Counts:** **320** named effects, **51 primitive families** — the table below enumerates all 51,
-so this is a count rather than a floor. Note that 49 names come from a
-single family (the entrance/exit matrix), so name count is not work count. The families below are
-the architectural grouping, not registry ids — the registry holds more entries than that, because a
-family like `reveal` registers a few sibling primitives so that channel-conflict detection can tell
-`fade-up` apart from `zoom-in-up`.
+**Counts:** **321** named effects, **51 primitive families**. The entrance and exit matrix accounts
+for 50 names. The table groups related registry entries into families. A family like `reveal`
+registers a few sibling primitives so channel-conflict detection can tell `fade-up` apart from
+`zoom-in-up`.
 
 **Out of scope:** WebGL/particle rendering — canvas-based effects are supported only through an
 adapter that drives a user-supplied canvas, never as a built-in renderer.
@@ -141,7 +139,7 @@ For viewport triggers such as `on:enter` and `on:enter/leave`, `root-margin:` ad
 
 ---
 
-## A. Entrance & exit matrix — 49 names
+## A. Entrance & exit matrix — 50 names
 
 Primitives 1–4. All `css`. The largest name group, the smallest amount of code.
 
@@ -2541,7 +2539,7 @@ these manage UI behaviour such as dialogs, an ARIA carousel, and popovers. They 
 
 | Section | Names |
 |---|---|
-| A Entrance/exit | 49 |
+| A Entrance/exit | 50 |
 | B Scroll reveal & parallax | 13 |
 | C Scroll mechanics | 12 |
 | D Text & typography | 27 |
@@ -2563,13 +2561,13 @@ these manage UI behaviour such as dialogs, an ARIA carousel, and popovers. They 
 | T Showcase | 14 |
 | Gestures & physics | 14 |
 | Generic tween | 2 |
-| **Total shipped** | **320** |
+| **Total shipped** | **321** |
 | Documented but not yet shipped | 0 |
 
 The shipped total counts `magnetic` once, although it appears under both Hover & pointer and
 Gestures & physics.
 
-Registry renderer split: **167 `css-keyframes`** · **153 `javascript`** (including setup-only widgets).
+Registry renderer split: **168 `css-keyframes`** · **153 `javascript`** (including setup-only widgets).
 That ratio is the whole architecture — over half of the catalog is keyframes plus a
 metadata row, and ships with zero runtime JS on browsers with native timelines.
 
@@ -2809,7 +2807,7 @@ or `timeline:scroll distance:200vh`. The authored images supply the alternative 
 # Getting Started
 
 This page is the fast path: install it, write one attribute, see it move. For the full list of
-320 named effects see the [Catalog](/docs.html?doc=catalog); for why the library is built the way it is —
+321 named effects see the [Catalog](/docs.html?doc=catalog); for why the library is built the way it is —
 the channel model, activation vs. timeline, the packaging strategy — see
 [Architecture](/docs.html?doc=design).
 
@@ -4113,7 +4111,7 @@ Without JavaScript, these examples retain their authored HTML. Linked lightbox i
 
 ## Where next
 
-- **[Catalog](/docs.html?doc=catalog)** — all 320 named effects, grouped by category, with renderer and
+- **[Catalog](/docs.html?doc=catalog)** — all 321 named effects, grouped by category, with renderer and
   channel metadata for each.
 - **[Architecture](/docs.html?doc=design)** — the attribute grammar, the composition model, and why the
   library is built the way it is.

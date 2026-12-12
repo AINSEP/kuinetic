@@ -41,8 +41,8 @@
 
   .kui-pin-bleed {
     height: var(--kui-pin-room);
-    width: max(100%, var(--kui-pin-page-width, 0px));
-    margin-inline: min(0px, calc(50% - var(--kui-pin-page-width, 0px) / 2));
+    width: max(100%, var(--kui-pin-page-width));
+    margin-inline: min(0px, calc(50% - var(--kui-pin-page-width) / 2));
     overflow: clip;
   }
 

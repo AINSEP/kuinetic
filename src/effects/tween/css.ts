@@ -118,3 +118,10 @@ export function generatedTweenBlocks(): Record<string, string> {
   const geometry = geometryTweenBlocks().map(({ id, property, stops }) => [id, propertyKeyframesCss(id, property, stops)])
   return Object.fromEntries([...groups, ...geometry])
 }
+
+/** The geometry slots in the shipped keyframes, including scalar toggle destinations. */
+export function generatedTweenGeometrySlots(): string[] {
+  return geometryTweenBlocks().flatMap(({ id, stops }) =>
+    stops.flatMap(({ values }) => values === null ? [] : [tweenPropertySlot(id, values)]),
+  )
+}

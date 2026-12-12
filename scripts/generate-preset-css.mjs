@@ -330,6 +330,17 @@ function spliceKeyframeBlocks(file, blocks) {
   writeFileSync(file, text)
 }
 
+function spliceTweenGeometryResets(file, slots) {
+  const text = readFileSync(file, 'utf8')
+  const header = '    /* Geometry slots generated from the tween tracks. */\n'
+  const start = text.indexOf(header)
+  if (start === -1) throw new Error(`${file} is missing the geometry reset marker`)
+  const end = text.indexOf('\n  }', start)
+  if (end === -1) throw new Error(`${file} is missing the end of the tween reset rule`)
+  const resets = slots.map((slot) => `    ${slot}: initial;`).join('\n')
+  writeFileSync(file, text.slice(0, start) + header + resets + text.slice(end))
+}
+
 async function main() {
   build()
   const { createRegistry } = await import(bundle)
@@ -343,7 +354,11 @@ async function main() {
 
   const { core, showcase } = partitionByShowcase(registry, showcaseNames)
 
-  for (const { file, blocks } of generatedKeyframeTargets()) spliceKeyframeBlocks(`${root}${file}`, blocks)
+  for (const { file, blocks, geometrySlots } of generatedKeyframeTargets()) {
+    const path = `${root}${file}`
+    spliceKeyframeBlocks(path, blocks)
+    if (geometrySlots) spliceTweenGeometryResets(path, geometrySlots)
+  }
   writeFileSync(outFile, sheetFor(core, BREAKPOINTS))
   writeFileSync(showcaseOutFile, sheetFor(showcase, BREAKPOINTS))
   rmSync(tmpDir, { recursive: true, force: true })

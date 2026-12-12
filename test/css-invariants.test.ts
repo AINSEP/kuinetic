@@ -6,8 +6,9 @@ import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { BREAKPOINTS } from '../src/core/breakpoints.js'
-import { compile } from '../src/core/compile.js'
+import { channelsFor, compile } from '../src/core/compile.js'
 import { parse } from '../src/core/parse.js'
+import type { ResolvedEffect } from '../src/core/registry.js'
 import { MAX_WAYPOINTS } from '../src/shared/tween/waypoints.js'
 import { cloakTokenForms, gateReleaseSelector } from '../src/core/cloak-selectors.js'
 import { SCROLL_PRESETS } from '../src/effects/scroll-mechanics/presets.js'
@@ -26,8 +27,8 @@ import { catalogRegistry } from './support/registry.js'
 /**
  * Structural guard on the channel model.
  *
- * Composition safety is decided from each primitive's declared `channels`. If a keyframe — or an
- * unconditional `[data-kui-fx~=X]` rule — writes a property outside those channels, two effects
+ * Composition safety depends on each effect's channel claims. If a keyframe or an unconditional
+ * `[data-kui-fx~=X]` rule writes a property outside those channels, two effects
  * can collide on it while the compiler believes they are disjoint: the conflict detector then
  * reports a clean compose and the browser silently discards (or overwrites) one effect's output.
  * Nothing at runtime catches that, so it is asserted here against the real stylesheets.
@@ -49,9 +50,15 @@ import { catalogRegistry } from './support/registry.js'
 const TRACKED_PROPERTIES = new Set(Object.values(CHANNEL_PROPERTIES).flat())
 
 const registry = catalogRegistry()
-/** `channels` a resolved preset's primitive is allowed to write, as concrete CSS property names. */
-function allowedProperties(primitiveChannels: readonly string[]): Set<string> {
-  return new Set(primitiveChannels.flatMap((channel) => CHANNEL_PROPERTIES[channel] ?? []))
+/** Channel claims for this preset as authored with its default parameters. */
+function declaredChannels(resolved: ResolvedEffect) {
+  const spec = parse(resolved.preset.name).specs[0]!
+  const variant = resolved.primitive.variantFor?.(spec, () => {})
+  return channelsFor({ spec, resolved, variant })
+}
+
+function allowedProperties(channels: readonly string[]): Set<string> {
+  return new Set(channels.flatMap((channel) => CHANNEL_PROPERTIES[channel] ?? []))
 }
 
 /**
@@ -104,7 +111,7 @@ describe('CSS keyframes', () => {
     expect(orphans).toEqual([])
   })
 
-  it('no keyframe writes a property outside its primitive declared channels', () => {
+  it("no keyframe writes a property outside the effect's declared channels", () => {
     const violations = ALL_PRESETS.flatMap((preset) => {
       const resolved = registry.resolve(preset.name)
       if (!resolved) return []
@@ -116,7 +123,8 @@ describe('CSS keyframes', () => {
         ...(preset.keyframes ? [preset.keyframes] : []),
         ...(hostAnimations.get(preset.name) ?? []),
       ])
-      const allowed = allowedProperties(resolved.primitive.channels)
+      const channels = declaredChannels(resolved)
+      const allowed = allowedProperties(channels)
 
       return [...names].flatMap((name) =>
         [...(keyframes.get(name) ?? [])]
@@ -124,7 +132,7 @@ describe('CSS keyframes', () => {
           .map(
             (property) =>
               `${name} (via ${preset.name}/${resolved.primitive.id}) writes "${property}", ` +
-              `not covered by channels [${resolved.primitive.channels.join(', ')}]`,
+              `not covered by channels [${channels.join(', ')}]`,
           ),
       )
     })
@@ -166,7 +174,7 @@ describe('CSS static rules', () => {
    * the same "declared channels cover what's actually painted" invariant against that other
    * source of unconditional style.
    */
-  it("no unconditional [data-kui-fx~=X] rule writes a channel-tracked property outside its primitive's declared channels", () => {
+  it("no unconditional [data-kui-fx~=X] rule writes a channel-tracked property outside the effect's declared channels", () => {
     const violations: string[] = []
 
     for (const preset of ALL_PRESETS) {
@@ -175,12 +183,13 @@ describe('CSS static rules', () => {
       const resolved = registry.resolve(preset.name)
       if (!resolved) continue
 
-      const allowed = allowedProperties(resolved.primitive.channels)
+      const channels = declaredChannels(resolved)
+      const allowed = allowedProperties(channels)
       for (const property of properties) {
         if (!TRACKED_PROPERTIES.has(property) || allowed.has(property)) continue
         violations.push(
           `${preset.name}/${resolved.primitive.id} writes "${property}" in its unconditional rule, ` +
-            `not covered by channels [${resolved.primitive.channels.join(', ')}]`,
+            `not covered by channels [${channels.join(', ')}]`,
         )
       }
     }
@@ -613,62 +622,37 @@ describe('clip-path keyframes', () => {
       expect(SHAPE.test(frame.body)).toBe(true)
     },
   )
+})
 
-  /*
-   * Direction, which the two checks above cannot see and neither can the browser sweep.
-   *
-   * Transposing `kui-wipe-right`'s inset arguments — `inset(0 0 0 100%)` to `inset(0 100% 0 0)` —
-   * makes it reveal from the wrong edge, and it still declares both endpoints, still uses one shape
-   * function, still moves smoothly through five distinct sampled states, and still never hard-cuts
-   * at 50%. Injected on 2026-08-22, it passed all 74 unit checks in this file and all five checks in
-   * `test/browser/effect-sweep.test.mjs`. Nothing in the repository could tell the difference.
-   *
-   * The oracle deliberately avoids naming a convention. Whether `wipe-left` means "travels left" or
-   * "reveals from the left" is a design decision this file has no business asserting; what it can
-   * assert is that the pair are **opposites of each other**, which is true under either reading and
-   * false under any transposition. Same for the vertical pair.
-   */
-  /** `inset()` arguments at a keyframe offset, as an explicit four-tuple. */
-  const insetSides = (body: string, at: 'from' | 'to'): string[] => {
-    const pattern = at === 'from' ? /(?:\bfrom|\b0%)\s*\{([^}]*)\}/ : /(?:\bto|\b100%)\s*\{([^}]*)\}/
-    const declarations = pattern.exec(body)?.[1] ?? ''
-    const args = /inset\(([^)]*)\)/.exec(declarations)?.[1]?.trim().split(/\s+/) ?? []
-    if (args.length === 1) return [args[0]!, args[0]!, args[0]!, args[0]!]
-    if (args.length === 2) return [args[0]!, args[1]!, args[0]!, args[1]!]
-    if (args.length === 3) return [args[0]!, args[1]!, args[2]!, args[1]!]
-    return args
+describe('directional wipe masks', () => {
+  const media = SOURCES.get('media.css')!
+  const pairs = [
+    ['wipe-up', 'wipe-down', 'top', 'bottom'],
+    ['wipe-left', 'wipe-right', 'left', 'right'],
+  ] as const
+
+  function ruleBody(selector: string): string {
+    const opening = `${selector} {`
+    const start = media.indexOf(opening)
+    expect(start, selector).toBeGreaterThanOrEqual(0)
+    return readBalancedBlock(media, start + opening.length)
   }
 
-  it.each([
-    ['kui-wipe-up', 'kui-wipe-down', 'vertical'],
-    ['kui-wipe-left', 'kui-wipe-right', 'horizontal'],
-  ])('%s and %s start from opposite edges', (firstName, secondName, axis) => {
-    const first = clipFrames.find((frame) => frame.name === firstName)
-    const second = clipFrames.find((frame) => frame.name === secondName)
-    expect(first, firstName).toBeDefined()
-    expect(second, secondName).toBeDefined()
-
-    const [top, right, bottom, left] = insetSides(first!.body, 'from')
-    expect(top, `${firstName} from-state should be an inset()`).toBeDefined()
-    // Mirroring the named axis of one has to produce the other, exactly.
-    const mirrored = axis === 'vertical' ? [bottom, right, top, left] : [top, left, bottom, right]
-    expect(insetSides(second!.body, 'from')).toEqual(mirrored)
-  })
-
-  it.each([
-    ['kui-wipe-up', 'kui-wipe-down'],
-    ['kui-wipe-left', 'kui-wipe-right'],
-  ])('%s and %s both finish fully revealed', (firstName, secondName) => {
-    // The mirror check alone would be satisfied by two effects that are opposites and both wrong.
-    // Both have to land on a zero inset, which is the only "nothing is clipped" an inset can mean.
-    for (const name of [firstName, secondName]) {
-      const frame = clipFrames.find((candidate) => candidate.name === name)!
-      const sides = insetSides(frame.body, 'to').map((side) => Number.parseFloat(side))
-      expect(sides, name).toHaveLength(4)
-      for (const side of sides) expect(side, name).toBe(0)
+  it.each(pairs)('%s and %s reveal from opposite edges', (first, second, firstDirection, secondDirection) => {
+    for (const [name, direction] of [[first, firstDirection], [second, secondDirection]]) {
+      const mask = ruleBody(`[data-kui-fx~='${name}']`)
+      expect(mask.trim()).toBe(
+        `mask-image: linear-gradient(to ${direction}, #000 var(--kui-wipe-progress), transparent 0);`,
+      )
+      expect(ruleBody(`@keyframes kui-${name}`)).toMatch(/from\s*\{\s*--kui-wipe-progress: 0%;\s*\}/)
     }
   })
 
+  it.each(pairs)('%s and %s both finish fully revealed', (first, second) => {
+    for (const name of [first, second]) {
+      expect(ruleBody(`@keyframes kui-${name}`)).toMatch(/to\s*\{\s*--kui-wipe-progress: 100%;\s*\}/)
+    }
+  })
 })
 
 /*

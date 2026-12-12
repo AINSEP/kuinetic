@@ -12,8 +12,10 @@ afterEach(() => {
   document.body.replaceChildren()
 })
 
-function setup(source: string) {
+function setup(source: string, prepare?: (item: (id: string) => HTMLElement) => void) {
   document.body.innerHTML = source
+  const item = (id: string): HTMLElement => document.getElementById(id)!
+  prepare?.(item)
   let deliver!: IntersectionObserverCallback
   const observer = { observe: vi.fn(), unobserve: vi.fn(), disconnect: vi.fn() } as unknown as IntersectionObserver
   const inits: IntersectionObserverInit[] = []
@@ -26,7 +28,6 @@ function setup(source: string) {
   })
   animator = new Animator({ root: document.body, registry: catalogRegistry(), capabilities: CAPS, binder })
   animator.start()
-  const item = (id: string): HTMLElement => document.getElementById(id)!
   const notify = (...states: [string, boolean][]): void => {
     deliver(states.map(([id, isIntersecting]) => ({ target: item(id), isIntersecting })) as unknown as IntersectionObserverEntry[], observer)
   }
@@ -94,12 +95,19 @@ it('uses the spread budget only for arrivals from the same group', () => {
 
 it('eases compacted viewport starts and clears the temporary offsets on teardown', () => {
   const { item, notify, stagger } = setup(`
+    <style id="fixture-style">.fixture { --kui-stagger-offset: 15ms !important; }</style>
     <section data-kui="spread:600ms stagger-ease:ease-in order:end">
       <div id="a" data-kui="fade-up"></div>
       <div id="b" data-kui="fade-up"></div>
-      <div id="c" data-kui="fade-up" style="--kui-stagger-offset: 15ms !important"></div>
+      <div id="c" data-kui="fade-up"></div>
       <div id="d" data-kui="fade-up"></div>
-    </section>`)
+    </section>`, (get) => {
+    // jsdom's inline CSSStyleDeclaration discards custom-property priorities. Its rule
+    // CSSStyleDeclaration keeps them, so use one as the element's declaration for this fixture.
+    const rule = (get('fixture-style') as HTMLStyleElement).sheet!.cssRules[0] as CSSStyleRule
+    expect(rule.style.getPropertyPriority('--kui-stagger-offset')).toBe('important')
+    Object.defineProperty(get('c'), 'style', { value: rule.style })
+  })
   notify(['a', true], ['b', false], ['c', true], ['d', true])
   expect(parentStaggerDelayMs(item('d'), window)).toBe(0)
   expect(parentStaggerDelayMs(item('c'), window)).toBeCloseTo(189.214, 2)

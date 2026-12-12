@@ -11,6 +11,7 @@ import { parse } from '../src/core/parse.js'
 import type { Registry } from '../src/core/registry.js'
 import { TWEEN_GROUP_CHANNELS, TWEEN_GROUP_ORDER, TWEEN_PROPERTIES, withImpliedUnit } from '../src/effects/tween/properties.js'
 import { MAX_WAYPOINTS } from '../src/effects/tween/waypoints.js'
+import { TWEEN_GEOMETRY_PARAMS } from '../src/shared/tween/descriptors.js'
 import { CHANNEL_PROPERTIES } from './support/channel-properties.js'
 import { catalogRegistry } from './support/registry.js'
 
@@ -332,20 +333,22 @@ for (const match of TWEEN_CSS.matchAll(/@keyframes\s+([\w-]+)\s*\{/g)) {
 }
 
 /** The half-keyframe pair a plain two-point tween compiles to. */
-const halfBlocks = ['to', 'from'].flatMap((direction) =>
-  TWEEN_GROUP_ORDER.map((group) => `kui-tween-${direction}-${group}`),
-)
+const halfBlocksFor = (keys: readonly string[]) =>
+  ['to', 'from'].flatMap((direction) => keys.map((key) => `kui-tween-${direction}-${key}`))
 
 /**
- * The fully explicit blocks a waypoint list selects — one per group per count, from an explicit
+ * The fully explicit blocks a waypoint list selects, one per key per count, from an explicit
  * two-point tween up to the ceiling `waypoints.ts` sets.
  */
-const waypointBlocks = TWEEN_GROUP_ORDER.flatMap((group) =>
-  Array.from({ length: MAX_WAYPOINTS - 1 }, (_, index) => `kui-tween-keys${index + 2}-${group}`),
+const waypointBlocksFor = (keys: readonly string[]) => keys.flatMap((key) =>
+  Array.from({ length: MAX_WAYPOINTS - 1 }, (_, index) => `kui-tween-keys${index + 2}-${key}`),
 )
 
-/** Every block name `buildVariant` can put on a track. */
-const expectedBlocks = [...halfBlocks, ...waypointBlocks]
+const halfBlocks = halfBlocksFor(TWEEN_GROUP_ORDER)
+const waypointBlocks = waypointBlocksFor(TWEEN_GROUP_ORDER)
+const groupBlocks = [...halfBlocks, ...waypointBlocks]
+const geometryKeys = Object.keys(TWEEN_GEOMETRY_PARAMS)
+const expectedBlocks = [...groupBlocks, ...halfBlocksFor(geometryKeys), ...waypointBlocksFor(geometryKeys)]
 
 describe('tween.css', () => {
   it.each(waypointBlocks.filter((name) => name.endsWith('-scale')))(
@@ -356,7 +359,7 @@ describe('tween.css', () => {
     },
   )
 
-  it.each(expectedBlocks)('%s reads every property in its vocabulary group', (name) => {
+  it.each(groupBlocks)('%s reads every property in its vocabulary group', (name) => {
     const group = TWEEN_GROUP_ORDER.find((candidate) => name.endsWith(`-${candidate}`))!
     const { body } = blocks.get(name)!
     const prefix = name.startsWith('kui-tween-from-') ? '--kui-tween-from-' : '--kui-tween-'
@@ -365,7 +368,7 @@ describe('tween.css', () => {
     }
   })
 
-  it.each(expectedBlocks)('%s applies its group easing to every outgoing segment', (name) => {
+  it.each(groupBlocks)('%s applies its group easing to every outgoing segment', (name) => {
     const group = TWEEN_GROUP_ORDER.find((candidate) => name.endsWith(`-${candidate}`))!
     const { body } = blocks.get(name)!
     const prefix = name.startsWith('kui-tween-from-') ? '--kui-tween-from-' : '--kui-tween-'
@@ -387,7 +390,7 @@ describe('tween.css', () => {
     expect([...blocks.keys()].filter((name) => !expectedBlocks.includes(name))).toEqual([])
   })
 
-  it.each(expectedBlocks)('%s writes only properties on its own channel', (name) => {
+  it.each(groupBlocks)('%s writes only properties on its own channel', (name) => {
     const group = TWEEN_GROUP_ORDER.find((candidate) => name.endsWith(`-${candidate}`))!
     const allowed = group === 'border-radius' ? ['border-radius'] : CHANNEL_PROPERTIES[TWEEN_GROUP_CHANNELS[group]] ?? []
     expect([...blocks.get(name)!.properties].filter((property) => property !== 'animation-timing-function' && !allowed.includes(property))).toEqual([])

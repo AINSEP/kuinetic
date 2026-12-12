@@ -26,10 +26,10 @@ const deck = {
   grab: 'true', target: '', controls: 'none', next: '', prev: '', jump: '', pause: '', hover: 'pause',
   spin: '0s', autoplay: '0s', timer: 'false', lightbox: 'false', scope: '',
 }
-// Resolved at 93d8ec3 (src/shared/geometry/three-d/ring.ts RING_PRESET_DESCRIPTORS over the spatial-ring schema).
+// Ring presets over the spatial-ring schema, including the sphere depth-blur default.
 const ring = {
   ...deck, travel: '220', copies: '1', shape: 'ring', 'drag-axis': 'x', axis: 'y', rise: '32px', tilt: '12deg',
-  arc: '360deg', radius: '', gap: '24px', perspective: '1600px', facing: 'radial', plane: 'depth',
+  arc: '360deg', radius: '', gap: '24px', perspective: '1600px', facing: 'radial', plane: 'depth', 'depth-blur': '0px',
 }
 // 93d8ec3: src/shared/showcase/slides.ts SLIDESHOW_PRESET_DESCRIPTORS over the slideshow schema.
 const slideshow = {
@@ -48,7 +48,7 @@ const tween = {
   sepia: '0', color: 'currentcolor', 'background-color': 'transparent', 'border-radius': '0px',
   'translate-ease': 'ease-out', 'rotate-ease': 'ease-out', 'scale-ease': 'ease-out', 'opacity-ease': 'ease-out',
   'filter-ease': 'ease-out', 'color-ease': 'ease-out', 'background-ease': 'ease-out', 'border-radius-ease': 'ease-out',
-  origin: '', perspective: '', toggle: 'false',
+  offsets: '', origin: '', perspective: '', toggle: 'false',
   width: '', height: '', cx: '', cy: '', r: '', rx: '', ry: '', 'svg-x': '', 'svg-y': '',
 }
 

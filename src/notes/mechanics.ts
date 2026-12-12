@@ -143,7 +143,7 @@ export const MECHANICS_NOTES: ParamNotes = {
     whenOmitted: 'Assumes 100.',
   },
   'shape-fill.outline': 'Set to true to keep a still outline behind the animated fill on an SVG path.',
-  'shape-fill.toggle': 'Use click to flip a native button’s aria-pressed and reverse the fill in place. Apply the fill to the button or a descendant.',
+  'shape-fill.toggle': 'Use click on a native button or its descendant to toggle the button’s aria-pressed state and reverse the fill.',
 
   'path-morph.from': {
     why: 'The starting shape, as SVG path data.',
