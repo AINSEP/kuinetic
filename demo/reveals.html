@@ -437,25 +437,25 @@
         </div>
         <div id="pixel-demo">
           <div class="pill-row">
-            <button type="button" aria-controls="pixel-stage" data-kui='curtain attribute:data-scene value:next values:"one two three" scenes:.scene cover:pixels reveal:pixels scope:true'>Next scene</button>
+            <button type="button" aria-controls="pixel-stage" data-kui='curtain attribute:data-scene value:next values:"one two three" scenes:[data-scene-panel] cover:pixels reveal:pixels scope:true'>Next scene</button>
           </div>
           <figure class="demo-card switch-card">
-            <div class="scene-stage" id="pixel-stage" data-scene="one">
-              <div class="scene">
+            <div id="pixel-stage" data-scene="one">
+              <div data-scene-panel>
                 <div class="scene-pictures">
                   <img src="./assets/modeling/modeling_09.jpg" alt="Side-profile portrait in red-toned light, red headphones and a swept-up updo" />
                   <img src="./assets/modeling/yellow-paint-blue-bob.jpg" alt="Beauty portrait against a yellow backdrop, a blue bob and a yellow paint patch across one eye" />
                   <img src="./assets/modeling/lilac-turban.jpg" alt="Profile portrait in a sculpted lilac wrapped turban and matching fringed knit" />
                 </div>
               </div>
-              <div class="scene" hidden>
+              <div data-scene-panel hidden>
                 <div class="scene-pictures">
                   <img src="./assets/modeling/modeling_16.jpg" alt="Portrait in an emerald blazer and afro, dramatic window-shadow lighting against green" />
                   <img src="./assets/modeling/cobalt-profile.jpg" alt="Sculptural profile lit in cobalt blue, wearing clear-framed glasses, on a lilac backdrop" />
                   <img src="./assets/modeling/modeling_12.jpg" alt="Bold black and yellow face paint with cat-eye glasses, red lips" />
                 </div>
               </div>
-              <div class="scene" hidden>
+              <div data-scene-panel hidden>
                 <div class="scene-pictures">
                   <img src="./assets/modeling/teal-sculpted-hat.jpg" alt="Monochrome teal portrait in a curved sculptural hat" />
                   <img src="./assets/modeling/modeling_20.jpg" alt="Close-up portrait rendered in glossy magenta, dramatic reflective lighting" />
@@ -463,7 +463,7 @@
                 </div>
               </div>
             </div>
-            <figcaption>curtain scenes:.scene cover:pixels reveal:pixels scope:true</figcaption>
+            <figcaption>curtain scenes:[data-scene-panel] cover:pixels reveal:pixels scope:true</figcaption>
           </figure>
         </div>
       </section>
