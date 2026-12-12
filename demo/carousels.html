@@ -150,11 +150,12 @@
   .orbit { width: min(100%, 760px); --card-w: clamp(64px, 11vw, 104px); --card-ratio: 1; }
   .orbit-word { margin: 0; font-size: clamp(1.35rem, 0.4rem + 4.6vw, 4.25rem); font-weight: 800; letter-spacing: -0.04em; line-height: 1; color: var(--fg); }
 
-  .helix { inline-size: min(100%, 560px); margin-inline: auto; --card-w: 100px; --card-ratio: 10 / 13; }
+  .stage.fit-stage { overflow: visible; }
+  .helix { inline-size: min(100%, 560px); margin-inline: auto; --card-w: clamp(76px, 22vw, 100px); --card-ratio: 10 / 13; }
   .drum { inline-size: min(100%, 460px); margin-inline: auto; --card-w: min(420px, 84vw); --card-ratio: 16 / 10; }
   .spheres { display: grid; gap: 2rem; }
   @media (min-width: 900px) { .spheres { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-  .sphere-cell { display: grid; justify-items: center; gap: 1rem; overflow-x: clip; padding-block: 2rem; }
+  .sphere-cell { display: grid; justify-items: center; gap: 1rem; padding-block: 2rem; }
   .sphere { --card-w: clamp(44px, 13vw, 56px); --card-ratio: 8 / 11; }
 
   /* The ring is far wider than the window and sits mostly above it: only its bottom arc shows. Pinned to the window's bottom, so a shorter window keeps the arc. */
@@ -660,8 +661,8 @@
           <h3>Helix</h3>
           <p class="kui-contract"><code data-show-code-caption></code><button type="button" class="kui-show-code-toggle" data-show-code-target="helix-demo">Show code</button></p>
         </div>
-        <div class="stage">
-          <div class="helix" id="helix-demo" aria-label="Pop-art comic halftone portraits, on a helix" data-kui="carousel-3d shape:helix rise:32px arc:540deg radius:240px spin:30s hover:none target:img pause:#helix-pause lightbox:true">
+        <div class="stage fit-stage">
+          <div class="helix" id="helix-demo" aria-label="Pop-art comic halftone portraits, on a helix" data-kui="carousel-3d shape:helix axis:x rise:32px arc:540deg radius:170px spin:30s hover:none target:img pause:#helix-pause lightbox:true">
             <img class="card" src="./assets/anim-comic/comic-01.jpg" alt="Pop-art faces cut into four colour strips, halftone dots over each" loading="lazy" />
             <img class="card" src="./assets/anim-comic/comic-02.jpg" alt="A man looking up against a yellow starburst on hot pink" loading="lazy" />
             <img class="card" src="./assets/anim-comic/comic-03.jpg" alt="A blue-toned pop-art face in profile with wide eyes" loading="lazy" />
@@ -712,7 +713,7 @@
           <h3>Sphere</h3>
           <p class="kui-contract"><code data-show-code-caption></code><button type="button" class="kui-show-code-toggle" data-show-code-target="sphere-demo">Show code</button></p>
         </div>
-        <div class="stage spheres" id="sphere-demo">
+        <div class="stage fit-stage spheres" id="sphere-demo">
           <div class="sphere-cell">
             <div class="sphere" aria-label="Portraits, on a spinning sphere" data-kui="carousel-3d shape:sphere gap:48px spin:30s hover:none target:img pause:#sphere-pause lightbox:true">
               <img class="card" src="./assets/modeling/modeling_01.jpg" alt="Silver-haired woman, eyes covered by a red satin blindfold" loading="lazy" />

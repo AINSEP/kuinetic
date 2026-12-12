@@ -731,6 +731,20 @@
       rotateY(var(--kui-ring-angle)) translateZ(var(--kui-ring-radius)) var(--kui-ring-billboard,);
     transition-property: transform, opacity;
   }
+  /* Around a horizontal pole, take pitch out of each card and yaw its face instead. */
+  [data-kui-ring-shape='helix'][data-kui-ring-axis='x'] [data-kui-step-offset] {
+    transform: rotateY(var(--kui-ring-tilt))
+      translateX(calc(var(--kui-helix-place) * var(--kui-helix-rise, 32px)))
+      rotateX(var(--kui-ring-angle)) translateZ(var(--kui-ring-radius))
+      rotateX(calc(-1 * var(--kui-ring-angle)))
+      rotateY(calc(var(--kui-helix-yaw, var(--kui-ring-angle)) - var(--kui-ring-tilt)));
+  }
+  [data-kui-ring-shape='helix'][data-kui-ring-axis='x'][data-kui-ring-facing='camera'] [data-kui-step-offset] {
+    --kui-helix-yaw: 0deg;
+  }
+  [data-kui-ring-shape='helix'][data-kui-ring-axis='x'][data-kui-ring-facing='camera'] [data-kui-step-offset] > * {
+    transform: none;
+  }
   [data-kui-ring-shape='helix'][data-kui-ring-facing='camera'] [data-kui-step-offset]:has(> *) {
     opacity: 1;
   }

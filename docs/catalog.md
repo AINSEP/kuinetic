@@ -1321,9 +1321,9 @@ provide the ring recipe; these are flat strokes with no tube shading.
 > front card sits at its true size, and the host reserves the drum's projected height and scales
 > itself down to fit the viewport (unless an ancestor clips vertical overflow). `tilt:` looks at
 > the drum from the side, so most drums want `tilt:0deg`. Mouse and pen drag vertically; touch keeps
-> scrolling the page, so a drum never traps a phone. ArrowUp and ArrowDown step it. It needs an
-> outward depth ring: not with `shape:`, `plane:screen` or `carousel-3d-inside` (it warns and is
-> ignored).
+> scrolling the page, so a drum never traps a phone. ArrowUp and ArrowDown step it. Use it on an
+> outward depth ring or with `shape:helix`. It is ignored with a warning on inside rings, screen
+> rings and spheres.
 >
 > ```html
 > <div data-kui="carousel-3d axis:x tilt:0deg spin:30s hover:none pause:.drum-pause" aria-label="Work"> … </div>
@@ -2486,7 +2486,7 @@ Use `curve:'…'` on plain text for an automatically repeated label and a measur
 authored `<textPath>` when you need explicit `from:` and `to:` offsets. Those offsets must share a
 numeric unit. Both modes support `timeline:scroll` or a timed duration with optional `loop:true`.
 
-`carousel-3d shape:helix rise:32px arc:540deg radius:240px` makes a fitted vertical helix with visible far backs and faded open ends; inside and screen rings warn and ignore shape.
+`carousel-3d shape:helix rise:32px arc:540deg radius:240px` fits a helix with visible far backs and faded open ends. Add `axis:x` to turn about a horizontal pole. Cards travel vertically, stay upright, and keep the far half inert. With `axis:x`, `rise:` sets the horizontal stride. Inside and screen rings warn and ignore the helix shape.
 
 Keep scroll-driven text paths in a sticky stage for their full distance so the SVG stays visible throughout the travel.
 The clipped `gallery-backstage` recipe is a near match per the owner’s Chrome check: its flat cards have small gaps where the sheet’s trapezoids touch; it adds no parameters.

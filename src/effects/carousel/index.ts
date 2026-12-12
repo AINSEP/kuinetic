@@ -236,11 +236,11 @@ function ringShape(el: Element, params: EffectParams, ctx: PrepareContext): 'hel
   return shape
 }
 
-/** The drum needs an outward depth ring: its pull-back and fit are written for that one shape. */
+/** A horizontal pole is supported by the outward ring and helix. */
 function ringAxis(el: Element, params: EffectParams, ctx: PrepareContext, outwardDepth: boolean): 'x' | 'y' {
   if (!params.is('axis', 'x')) return 'y'
   if (outwardDepth && !el.matches("[data-kui-fx~='carousel-3d-inside']")) return 'x'
-  ctx.warn('carousel axis:x needs an outward depth ring (carousel-3d, -high, -low) with no shape:, plane:screen or -inside; ignored.')
+  ctx.warn('carousel axis:x needs an outward depth ring (carousel-3d, -high, -low) with shape:ring or shape:helix; ignored.')
   return 'y'
 }
 
@@ -259,8 +259,8 @@ function depthView(el: Element, ctx: PrepareContext, pose: { plane: string; axis
 function ringFitAttachment(el: Element, params: EffectParams, ctx: PrepareContext,
   geometry: { shape: 'helix' | 'sphere' | undefined; plane: string; arc: number; tilt: number; axis: 'x' | 'y' }) {
   if (geometry.plane !== 'depth') return undefined
+  if (geometry.shape === 'helix') return (styles: StyleLedger) => createHelixFit({ el, ctx, styles, params, arc: geometry.arc, tilt: geometry.tilt, axis: geometry.axis })
   if (geometry.axis === 'x') return (styles: StyleLedger) => createHelixFit({ el, ctx, styles, params, arc: geometry.arc, tilt: geometry.tilt, drum: true })
-  if (geometry.shape === 'helix') return (styles: StyleLedger) => createHelixFit({ el, ctx, styles, params, arc: geometry.arc, tilt: geometry.tilt })
   if (geometry.shape === 'sphere') return (styles: StyleLedger) => createSphereAttachment({ el, ctx, styles, params, arc: geometry.arc, tilt: geometry.tilt })
   return (styles: StyleLedger) => createRingFit({ el, ctx, styles, arcDeg: geometry.arc,
     tiltParamDeg: geometry.tilt, facing: params.is('facing', 'camera') ? 'camera' : 'radial' })
@@ -290,7 +290,7 @@ function prepareRingLayout(el: Element, params: EffectParams, ctx: PrepareContex
   if (plane === 'depth') warnFlattenedHost(el, ctx)
   const arcDeg = degreesOf(params.text('arc', '360deg'), 360)
   const shape = ringShape(el, params, ctx)
-  const axis = ringAxis(el, params, ctx, plane === 'depth' && !shape)
+  const axis = ringAxis(el, params, ctx, plane === 'depth' && shape !== 'sphere')
   const tiltDeg = degreesOf(params.text('tilt', '0deg'), 0)
   const pitch = shape === 'sphere' && params.is('drag-axis', 'both') ? createSpherePitch(ctx, tiltDeg, arcDeg) : undefined
   const spherePitch = shape === 'sphere' ? () => pitch?.value() ?? 0 : undefined
