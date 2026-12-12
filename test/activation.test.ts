@@ -444,6 +444,37 @@ describe('activation observer ownership', () => {
       return { binder, el, activate, deactivate, observer, send }
     }
 
+    it('reveals a header when its foreign sentinel leaves and reverses when it returns', () => {
+      const { binder, el: sentinel, activate, deactivate, observer, send } = observedHarness()
+      const header = document.createElement('header')
+      sentinel.id = 'broadcast-hero'
+      document.body.append(header, sentinel)
+      const release = binder.bind(header, 'leave/enter', { from: '#broadcast-hero', threshold: '0%', activate, deactivate })
+      try {
+        expect(observer.observe.mock.calls).toEqual([[sentinel]])
+        send(false)
+        expect(activate).not.toHaveBeenCalled()
+        send(true)
+        deactivate.mockClear()
+        send(false)
+        expect(activate).toHaveBeenCalledOnce()
+        send(true)
+        expect(deactivate).toHaveBeenCalledOnce()
+      } finally {
+        release()
+        header.remove()
+        sentinel.remove()
+      }
+      expect(observer.unobserve).toHaveBeenCalledWith(sentinel)
+    })
+
+    it('fails open when an observed entrance source is missing', () => {
+      const { binder, el, activate, observer } = observedHarness()
+      binder.bind(el, 'enter', { from: '#missing-broadcast-hero', threshold: '0%', activate })
+      expect(activate).toHaveBeenCalledOnce()
+      expect(observer.observe).not.toHaveBeenCalled()
+    })
+
     it('keeps observing for enter/leave so scroll-away can reverse', () => {
       const { binder, el, activate, deactivate, observer, send } = observedHarness()
       binder.bind(el, 'enter/leave', { threshold: '0%', activate, deactivate })

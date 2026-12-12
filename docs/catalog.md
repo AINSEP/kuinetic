@@ -1143,6 +1143,9 @@ Primitives 1, 5, 35, 36, 47, plus the View Transitions API.
 
 ## M. Navigation — 8 names
 
+A header can reveal when a different element leaves the viewport. Put `data-kui="fade-down on:leave/enter via:#hero"` on the header to reveal it after `#hero` leaves and reverse when the hero returns. The observer uses the first selector match and waits for a real leave after intersection. Use `on:leave` for a one-shot reveal.
+
+
 `menu-stagger-open` · `menu-fullscreen` · `header-shrink` · `header-hide-on-scroll` ·
 `dropdown-open` · `drawer-slide` · `mega-menu-drop` · `back-to-top-fade`
 

@@ -41,7 +41,7 @@ export interface ActivationRequest {
   threshold: string
   /** Expands or contracts the viewport used by observed activations. */
   rootMargin?: string
-  /** Selector for the foreign elements whose events drive this animation. */
+  /** Selector for foreign event sources or a single viewport sentinel. */
   from?: string
   /** Start the effects. */
   activate(): void
@@ -353,8 +353,8 @@ export function createActivationBinder(options: ActivationBinderOptions = {}): A
    * Both observed halves of one spec share one binding and its crossing state. Separate groups
    * can observe the same host without sharing their crossing state or replacing each other.
    */
-  function bindObserved(el: Element, spec: ObservedRequest, request: ActivationRequest): Cleanup {
-    const binding = observerFor(request.threshold, request.rootMargin)
+  function bindObserved(el: Element | undefined, spec: ObservedRequest, request: ActivationRequest): Cleanup {
+    const binding = el && observerFor(request.threshold, request.rootMargin)
     // No IntersectionObserver means no way to know when the element is visible; showing the
     // content immediately is the only fail-open choice — but only when the observer was what the
     // effects were *waiting on*. For `pointerenter/leave` the exit half is observed while the
@@ -415,6 +415,7 @@ export function createActivationBinder(options: ActivationBinderOptions = {}): A
 
       const observed = observedSides(sides)
       if (observed) {
+        eventSources = resolveEventSources({ el, from: request.from, reporter })
         const failOpen = spec.start.kind === 'observed'
         // A four-way binding is never one-shot. `enter` alone is spent by its first firing, which is
         // the library's default and what a great deal of markup depends on — but an element that
@@ -425,7 +426,7 @@ export function createActivationBinder(options: ActivationBinderOptions = {}): A
         const crossing = request.cross
         cleanups.push(
           bindObserved(
-            el,
+            eventSources[0],
             {
               ...observed,
               ...(crossing ? { onCross: crossing } : {}),
