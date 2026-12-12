@@ -5,6 +5,8 @@
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
+import { validate } from '../src/core/params.js'
+import { parse } from '../src/core/parse.js'
 import { CHANNEL } from '../src/core/types.js'
 import { catalogRegistry } from './support/registry.js'
 
@@ -215,6 +217,27 @@ describe('docs/catalog.md against the live registry', () => {
       .filter((name) => !documented.has(name))
       .sort((a, b) => a.localeCompare(b))
     expect(undocumented).toEqual([])
+  })
+
+  it.each([
+    'dot-class', 'images', 'spacing', 'grow', 'fold', 'timer', 'yaw', 'drag-axis', 'smooth', 'erase', 'snap',
+  ])('shows a valid non-default %s value on an effect that accepts it', (key) => {
+    const examples = [...catalog.matchAll(/`([a-z][a-z0-9-]* [^`\n]+)`/g)]
+      .map((match) => match[1]!)
+      .filter((example) => example.includes(` ${key}:`))
+    const registry = catalogRegistry()
+    expect(examples.some((example) => {
+      const { specs, warnings } = parse(example)
+      if (warnings.length || specs.length !== 1) return false
+      const { name, params } = specs[0]!
+      const resolved = registry.resolve(name)
+      if (!resolved) return false
+      const spec = resolved.primitive.parameters[key]
+      const value = params[key]
+      if (!spec || value === undefined) return false
+      const checked = validate(value, spec)
+      return checked.ok && checked.value !== (resolved.preset.params?.[key] ?? spec.default)
+    })).toBe(true)
   })
 
   it('every prose claim about the catalog size agrees with the registry', () => {

@@ -153,7 +153,7 @@ export function compileUnion(port: AnimatorPort, context: DerivedInstallContext,
 
   const known = new Set(targets.flatMap((target) => target.plan.warnings))
   for (const warning of union.plan.warnings) {
-    if (!known.has(warning)) port.reporter.warn(warning, context.host)
+    if (!known.has(warning)) port.reportPlanWarning(context.host, warning)
   }
 
   const result: CompiledTarget = { ...union, selector: first.selector, scope: first.scope }

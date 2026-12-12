@@ -86,7 +86,7 @@ describe('text styling — primitives', () => {
     ['var-slant', ['font'], 'shorten', ['time'], undefined, { from: '--kui-from-slant', to: '--kui-to-slant' }],
     ['var-axis', ['font'], 'shorten', ['time'], undefined, { axis: '--kui-axis', from: '--kui-from-axis', to: '--kui-to-axis' }],
     ['text-marquee', ['translate', 'discrete'], 'disable', ['time', 'scroll'], 'load', { speed: '--kui-marquee-speed' }],
-    ['redaction-reveal', ['clip', 'discrete'], 'shorten', ['time'], undefined, {}],
+    ['redaction-reveal', ['clip', 'discrete', 'pseudo-before'], 'shorten', ['time'], undefined, {}],
     ['text-3d-extrude', ['rotate', 'translate', 'text-shadow', 'discrete'], 'shorten', ['time'], undefined, { angle: '--kui-from-angle', distance: '--kui-distance' }],
   ] as const
 

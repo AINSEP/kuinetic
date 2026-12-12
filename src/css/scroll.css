@@ -13,7 +13,35 @@
  * establish a scroll container, so the timeline correctly falls through to the real scroller. See
  * docs/live-testing-backlog.md D3.
  */
+@property --kui-pin-page-width {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+
 @layer kui.effects {
+  @supports (width: 100cqw) {
+    :where(html:has(.kui-pin-bleed)) { container-type: inline-size; }
+
+    /* Resolve the root's usable width before any nested query containers can change 100cqw. */
+    :where(html:has(.kui-pin-bleed) > body) { --kui-pin-page-width: 100cqw; }
+  }
+
+  .kui-pin-fill,
+  .kui-pin-bleed {
+    --kui-pin-room: max(0px, calc(100dvh - var(--kui-offset-top, var(--kui-pin-offset, 0px))));
+    box-sizing: border-box;
+  }
+
+  .kui-pin-fill { min-height: var(--kui-pin-room); }
+
+  .kui-pin-bleed {
+    height: var(--kui-pin-room);
+    width: max(100%, var(--kui-pin-page-width, 0px));
+    margin-inline: min(0px, calc(50% - var(--kui-pin-page-width, 0px) / 2));
+    overflow: clip;
+  }
+
   @keyframes kui-parallax-y {
     from {
       translate: 0 calc(var(--kui-gate-distance, var(--kui-distance, 100px)) * -1);

@@ -148,8 +148,8 @@ describe('positional timing reaches JS-rendered effects', () => {
     expect(shown()).toBe('100')
   })
 
-  it('honors positional easing instead of the counter\'s hardcoded ease-out', () => {
-    const animator = build('<span data-kui="count-up 320ms 0ms linear" data-kui-on="load">0</span>')
+  it.each(['linear', 'ease:linear'])('honors the counter easing written as %s', (easing) => {
+    const animator = build(`<span data-kui="count-up 320ms ${easing}" data-kui-on="load">0</span>`)
     animator.start()
     const shown = (): string => el().querySelector('.kui-count-decorative')!.textContent ?? ''
 

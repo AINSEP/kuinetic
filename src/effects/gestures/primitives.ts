@@ -91,8 +91,8 @@ function springDeps(ctx: PrepareContext): SpringDeps {
 }
 
 /** Write a translation without touching the `transform` shorthand, so channels stay honest. */
-function writeOffset(ctx: PrepareContext, x: number, y: number, publish = false): void {
-  ctx.style.set('translate', `${x.toFixed(2)}px ${y.toFixed(2)}px`)
+function writeOffset(ctx: PrepareContext, x: number, y: number, publish = false, exact = false): void {
+  ctx.style.set('translate', exact ? `${x}px ${y}px` : `${x.toFixed(2)}px ${y.toFixed(2)}px`)
   if (publish) {
     ctx.style.set('--kui-drag-x', x.toFixed(2))
     ctx.style.set('--kui-drag-y', y.toFixed(2))
@@ -102,6 +102,12 @@ function writeOffset(ctx: PrepareContext, x: number, y: number, publish = false)
 interface DragRunners {
   x: SpringRunner
   y: SpringRunner
+}
+
+function dragHandle(el: Element, selector: string): Element | null {
+  if (!selector) return el
+  try { return el.querySelector(selector) }
+  catch { return null }
 }
 
 /**
@@ -114,13 +120,19 @@ interface DragRunners {
  * @overallScore 100
  */
 function prepareDraggable(el: Element, params: EffectParams, ctx: PrepareContext): Cleanup {
+  const handle = dragHandle(el, params.text('handle', ''))
+  if (!handle) {
+    ctx.warn('draggable handle must name an existing descendant selector')
+    return () => {}
+  }
   const config = springFrom(params)
   const bounds = params.num('bounds', 0)
   const returns = params.is('return')
   const inertia = params.is('inertia') && !params.is('return', 'edge')
   const resistance = params.num('resistance', 0.55)
   const momentum = params.num('momentum', 0.2)
-  const options = dragOptions(el, params, ctx)
+  const options = dragOptions(el, params, ctx, handle)
+  const immediate = options.viewport && ctx.reducedMotion
 
   const offset = { x: 0, y: 0 }
   const destination = { x: 0, y: 0 }
@@ -145,16 +157,21 @@ function prepareDraggable(el: Element, params: EffectParams, ctx: PrepareContext
   }
 
   function write(next: { x: number; y: number }): void {
-    offset.x = next.x
-    offset.y = next.y
-    const displayed = options.enabled ? options.render(offset) : offset
-    writeOffset(ctx, displayed.x, displayed.y, options.publish)
+    const displayed = options.enabled ? options.render(next) : next
+    // With hard limits the visible position is also where the next pickup or release starts.
+    const current = options.viewport ? displayed : next
+    offset.x = current.x
+    offset.y = current.y
+    writeOffset(ctx, displayed.x, displayed.y, options.publish, options.viewport)
   }
 
-  options.onResize(() => { if (!dragging) retarget(runners, destination, options.target) })
+  options.onResize(() => {
+    if (options.viewport) write(offset)
+    if (!dragging && !immediate) retarget(runners, destination, options.target)
+  })
 
   const stopRecognising = recognise(
-    el,
+    handle,
     {
       onStart() {
         runners.x.stop()
@@ -178,7 +195,11 @@ function prepareDraggable(el: Element, params: EffectParams, ctx: PrepareContext
       onEnd(vector) {
         dragging = false
         el.setAttribute('data-kui-dragging', 'false')
-        settle(runners, offset, vector, { returns, inertia, momentum, target })
+        if (immediate) {
+          write({ x: target('x', returns ? 0 : offset.x), y: target('y', returns ? 0 : offset.y) })
+        } else {
+          settle(runners, offset, vector, { returns, inertia, momentum, target })
+        }
       },
     },
     { axis: params.text('axis', 'both') as 'x' | 'y' | 'both', lock: options.dominant ? 'dominant' : undefined, cancelVelocity: options.enabled },
@@ -354,7 +375,11 @@ export const GESTURE_PRIMITIVES: Primitive[] = [
   gesturePrimitive(
     DRAGGABLE_DESCRIPTOR,
     deferPrepare(prepareDraggable),
-    spec => spec.params.publish === 'true' ? { channels: ['--kui-drag-x', '--kui-drag-y'] } : {},
+    spec => ({
+      ...(spec.params.publish === 'true' ? { channels: ['--kui-drag-x', '--kui-drag-y'] } : {}),
+      // Keep bounded panels movable under reduced motion, with an immediate release.
+      ...(spec.params.limits === 'viewport' ? { reducedMotion: 'shorten' } : {}),
+    }),
   ),
 
   gesturePrimitive(SWIPEABLE_DESCRIPTOR, deferPrepare(prepareSwipeable)),

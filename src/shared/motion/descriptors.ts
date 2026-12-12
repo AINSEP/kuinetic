@@ -1,5 +1,6 @@
 import type {
   Activation,
+  Channel,
   EffectPhase,
   NamedActivation,
   ParameterSchema,
@@ -121,6 +122,8 @@ export interface JavascriptPrimitiveDescriptor extends PrimitiveDescriptor {
 export interface PresetDescriptor {
   readonly name: string
   readonly primitive: string
+  /** Channels this preset writes when they differ from the primitive's defaults. */
+  readonly channels?: readonly Channel[]
   /** The `TrackDescriptor.id` this preset plays. Absent for a preset driven by input, not a track. */
   readonly track?: string
   /** Selects tracks from the shared tween vocabulary using the authored parameters. */

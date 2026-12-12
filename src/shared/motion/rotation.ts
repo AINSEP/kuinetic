@@ -8,6 +8,7 @@ import {
   NONE,
   presetsOf,
   trackFrom,
+  trackOut,
   trackTo,
   translate,
 } from './entrances.js'
@@ -73,7 +74,7 @@ const FLIP_IN_Y_TRACK = trackFrom('kui-flip-in-y', [flipTransform('rotateY')])
 const FLIP_OUT_X_TRACK = trackTo('kui-flip-out-x', [flipTransform('rotateX')])
 const FLIP_OUT_Y_TRACK = trackTo('kui-flip-out-y', [flipTransform('rotateY')])
 const ROTATE_IN_TRACK = trackFrom('kui-rotate-in', [rotate(ANGLE)])
-const ROTATE_OUT_TRACK = trackTo('kui-rotate-out', [rotate(ANGLE)])
+const ROTATE_OUT_TRACK = trackOut('kui-rotate-out', rotate(ANGLE))
 // Starts from its own -15deg rather than the primitive's -8deg default.
 const SWING_IN_TRACK = trackFrom('kui-swing-in', [rotate({ param: 'angle', fallback: '-15deg' })])
 const ROLL_IN_TRACK = trackFrom('kui-roll-in', [rotate(ANGLE), translate(NEAR, NONE)])
@@ -102,7 +103,7 @@ export const FLIP_PRESETS: readonly PresetDescriptor[] = [
 
 export const ROTATE_PRESETS: readonly PresetDescriptor[] = [
   rotated('rotate-in', ROTATE_IN_TRACK, 'entrance'),
-  rotated('rotate-out', ROTATE_OUT_TRACK, 'exit'),
+  { ...rotated('rotate-out', ROTATE_OUT_TRACK, 'exit'), channels: ['rotate', 'opacity'] },
   rotated('rotate-in-left', ROTATE_IN_TRACK, 'entrance', { angle: '-45deg' }),
   rotated('rotate-in-right', ROTATE_IN_TRACK, 'entrance', { angle: '45deg' }),
   roll('roll-in', ROLL_IN_TRACK, 'entrance'),

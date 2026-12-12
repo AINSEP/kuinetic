@@ -248,7 +248,7 @@ describe('svg morph, text-path and icon names — registry parity', () => {
       loop: '--kui-text-path-loop', distance: '--kui-distance',
     })
     expect(properties('path-morph')).toEqual({
-      from: '--kui-path-from', to: '--kui-path-to', loop: '--kui-path-loop', colors: '--kui-path-colors',
+      from: '--kui-path-from', to: '--kui-path-to', loop: '--kui-path-loop', colors: '--kui-path-colors', label: '',
       duration: '--kui-path-morph-duration', delay: '--kui-path-morph-delay', ease: '--kui-path-morph-ease',
     })
     expect(properties('icon-toggle')).toEqual({
@@ -259,7 +259,7 @@ describe('svg morph, text-path and icon names — registry parity', () => {
 
   it('declares the channels each primitive writes', () => {
     expect(registry.getPrimitive('text-path')!.channels).toEqual(['attr:startOffset'])
-    expect(registry.getPrimitive('path-morph')!.channels).toEqual(['path', 'attr:tabindex'])
+    expect(registry.getPrimitive('path-morph')!.channels).toEqual(['path', 'attr:tabindex', 'attr:role', 'attr:aria-label'])
     expect(registry.getPrimitive('icon-toggle')!.channels).toEqual(['translate', 'rotate', 'scale', 'opacity', 'clip', 'subtree'])
   })
 

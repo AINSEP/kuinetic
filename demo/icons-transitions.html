@@ -183,7 +183,7 @@
         <div class="hero-copy">
           <p class="kicker" data-kui="split-chars stagger:60ms on:load">CSS Animations · Icons &amp; Transitions</p>
           <h1 data-kui="fade-up 900ms">Icons that hold state, and the hand-off between two views.</h1>
-          <div class="demo-hero-actions" data-kui="fade-up 900ms 160ms">
+          <div class="demo-hero-actions" data-kui="fade-up 900ms delay:160ms">
             <a href="#matrix" class="btn btn-primary">Scroll the matrix</a>
             <a href="./docs.html?doc=catalog" class="btn btn-accent" data-kui="shine-sweep">Read the catalog docs →</a>
           </div>
@@ -214,9 +214,7 @@
               <path
                 class="hero-morph-shape"
                 d="M20,4 L44,4 C54,4 60,10 60,20 L60,44 C60,54 54,60 44,60 L20,60 C10,60 4,54 4,44 L4,20 C4,10 10,4 20,4 Z"
-                data-kui="icon-morph 600ms on:hover to:#hero-morph-round"
-                role="img"
-                aria-label="Decorative shape, morphs on hover, focus, or tap"
+                data-kui="icon-morph 600ms on:hover to:#hero-morph-round label:'Shape that morphs on hover, focus, or tap'"
               />
             </svg>
             <span class="hero-icon-label">icon-morph — hover or tap</span>
@@ -402,9 +400,7 @@
                   <path
                     class="morph-shape"
                     d="M20,4 L44,4 C54,4 60,10 60,20 L60,44 C60,54 54,60 44,60 L20,60 C10,60 4,54 4,44 L4,20 C4,10 10,4 20,4 Z"
-                    data-kui="icon-morph 600ms on:hover to:#icon-morph-round"
-                    role="img"
-                    aria-label="Decorative shape, morphs on hover, focus, or tap"
+                    data-kui="icon-morph 600ms on:hover to:#icon-morph-round label:'Shape that morphs on hover, focus, or tap'"
                   />
                 </svg>
               </div>
@@ -422,6 +418,19 @@
                     role="img"
                     aria-label="Decorative shape, morphs on hover, focus, or tap"
                   />
+                </svg>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="matrix-group">
+          <p class="matrix-group-label">Pivot — origin:right-angle</p>
+          <div class="demo-grid">
+            <div class="demo-card" data-show-code="auto">
+              <div class="fill-stage">
+                <svg viewBox="0 0 64 64" aria-hidden="true">
+                  <path class="fill-solid" d="M6,6 L58,6 L6,58 Z" data-kui="swing-in origin:right-angle angle:-45deg 500ms on:enter" />
                 </svg>
               </div>
             </div>

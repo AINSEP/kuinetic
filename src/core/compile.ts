@@ -17,6 +17,7 @@ import type { AnimationTracks } from './declarations.js'
 import { resolveTimelineHead } from './element-config.js'
 import {
   intersect,
+  isHostTarget,
   mergeHostFacts,
   resolveDefaultActivation,
   resolvedPolicy,
@@ -111,7 +112,7 @@ export interface Entry {
 }
 
 /**
- * Channels one entry actually writes — the primitive's declaration, widened by any variant.
+ * Channels one entry writes: the preset or primitive declaration, widened by any variant.
  *
  * Read by conflict detection *and* by the plan's channel union, which must agree: a `tween x:100`
  * that is checked for collisions on `translate` but reports no channel to `style-plan.ts` would
@@ -122,7 +123,8 @@ export interface Entry {
  * @overallScore 100
  */
 export function channelsFor(entry: Entry): Channel[] {
-  const declared = entry.resolved.primitive.channels
+  const { preset, primitive } = entry.resolved
+  const declared = preset.channels ?? primitive.channels
   if (!entry.variant?.channels) return declared
   return [...declared, ...entry.variant.channels]
 }
@@ -380,8 +382,9 @@ export function compileTargets(
     // document share one object: `animator.ts` walks the document's list and then each group's,
     // and printed every warning 1 + (group count) times off a single authored attribute.
     const groupWarnings: string[] = []
-    if (identity.split || identity.selector) applyTrackStagger(group, parsed.spread)
-    const groupHoists = mergeGroupHoists(group, groupWarnings)
+    const derived = !isHostTarget(identity)
+    if (derived) applyTrackStagger(group, parsed.spread)
+    const groupHoists = mergeGroupHoists(group, groupWarnings, derived || parsed.activation === undefined)
     const [rows, ...conflicts] = new Set(group.flatMap(({ spec }) =>
       spec.split === 'tiles' && spec.rows !== undefined ? [spec.rows] : [],
     ))
@@ -410,7 +413,7 @@ export function compileTargets(
   // Only `reducedMotion` remains a true single-element fact after D-B.4 — one author decision
   // (`rm:`) folded against the strictest declared policy across every group, however many there
   // are. See `host-facts.ts`'s module comment for why the rest of what this used to merge is gone.
-  mergeHostFacts(targets)
+  mergeHostFacts(targets, parsed.activation, warnings)
   // `rm:` is hoisted off the whole attribute and `mergeHostFacts` has already folded one policy
   // across every group, so this resolves once, against the document, and is written back to all of
   // them. Resolving it per group instead re-raised the identical "may only strengthen" warning once
@@ -530,11 +533,11 @@ function applyTrackStagger(entries: Entry[], fallbackSpread?: string): void {
   }
 }
 
-function mergeGroupHoists(entries: Entry[], warnings: string[]): SegmentHoists | undefined {
+function mergeGroupHoists(entries: Entry[], warnings: string[], warnOnActivation: boolean): SegmentHoists | undefined {
   let merged: Partial<Record<SegmentHoistKey, string>> | undefined
   for (const entry of entries) {
     if (!entry.spec.hoists) continue
-    merged = absorbGroupHoists(merged ?? {}, entry.spec.hoists, warnings, entry.trackCascadeStep !== undefined)
+    merged = absorbGroupHoists(merged ?? {}, entry.spec.hoists, warnings, entry.trackCascadeStep !== undefined, warnOnActivation)
   }
   return merged as SegmentHoists | undefined
 }
@@ -552,13 +555,14 @@ function absorbGroupHoists(
   hoists: SegmentHoists,
   warnings: string[],
   rendersCascade: boolean,
+  warnOnActivation: boolean,
 ): Partial<Record<SegmentHoistKey, string>> {
   for (const key of SEGMENT_HOIST_KEYS) {
     const value = hoists[key]
     if (value === undefined) continue
     const current = merged[key]
     if (current === undefined) merged[key] = value
-    else if (current !== value && (key !== 'cascade' || !rendersCascade)) {
+    else if (current !== value && (key !== 'cascade' || !rendersCascade) && (key !== 'activation' || warnOnActivation)) {
       warnings.push(
         `conflicting ${HOIST_LABELS[key]} "${current}" and "${value}" in one target: group — the ` +
           `first wins`,
@@ -662,7 +666,7 @@ function partitionByTarget(entries: (Entry & { step: SequenceStep })[]) {
     group.entries.push(entry)
   }
 
-  const hostIndex = order.findIndex((group) => group.selector === '' && group.split === undefined)
+  const hostIndex = order.findIndex(isHostTarget)
   if (hostIndex > 0) {
     const [host] = order.splice(hostIndex, 1)
     order.unshift(host!)
@@ -1094,12 +1098,6 @@ function resolveComposition(
    * next line, so an author who wrote `fade-up, lift` gets a page with no lift and a message that
    * never uses the word. That is the whole reason this read as "the attribute silently did nothing"
    * rather than "the library removed an effect" — the removal was the one fact left out.
-   *
-   * Kept inside the existing single-reporter contract deliberately. `animator.ts:222` and
-   * `control.ts:350` both record that every diagnostic goes to one sink and `consoleReporter()`
-   * makes them loud together; a private channel for this one message would be exactly the split
-   * those comments rejected. Whether a *destructive* diagnostic should outrank the silent default
-   * is a separate question about the default itself, not about this call site.
    */
   warnings.push(refusalWarning(entries.map((e) => e.spec.name), conflicts, clobbers, remedy))
   return [entries[0]!]

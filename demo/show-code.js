@@ -718,6 +718,7 @@
 
     const dialog = document.createElement('div')
     dialog.className = 'kui-code-modal'
+    dialog.setAttribute('data-kui', 'drag handle:.kui-code-modal-header limits:viewport')
     dialog.setAttribute('role', 'dialog')
     // Deliberately NOT `aria-modal`. The panel is draggable precisely so the page behind it stays
     // watchable while you edit a `data-kui` value — claiming modality would tell assistive tech the
@@ -871,62 +872,6 @@
       selectTab(shown[next].id, true)
     })
 
-    /**
-     * Drag-to-move, so the panel can be parked off to one side and the effect it edits stays in
-     * view. The offset is a `transform` rather than `left`/`top` because the dialog is centred by
-     * the backdrop's grid — writing `left` would first have to undo that centring, while a
-     * translate composites on top of whatever the grid resolved and survives a viewport resize.
-     * It persists across opens on purpose: once parked clear of the demo, it stays parked.
-     */
-    let dragX = 0
-    let dragY = 0
-    // How much of the panel must stay on screen, so it can never be dragged fully out of reach.
-    const KEEP_VISIBLE = 140
-
-    function applyOffset() {
-      dialog.style.transform = dragX || dragY ? `translate(${dragX}px, ${dragY}px)` : ''
-    }
-
-    function startDrag(e) {
-      // The close button lives in the same header; let it be a button first and a handle never.
-      if (e.target.closest('button')) return
-
-      const rect = dialog.getBoundingClientRect()
-      // getBoundingClientRect() reports the *transformed* box, so back the current offset out to
-      // recover where the grid actually placed the panel. That base never moves during a drag.
-      const baseLeft = rect.left - dragX
-      const baseTop = rect.top - dragY
-      const grabX = e.clientX - dragX
-      const grabY = e.clientY - dragY
-
-      const clamp = (v, lo, hi) => Math.min(Math.max(v, lo), hi)
-
-      function onMove(ev) {
-        dragX = clamp(
-          ev.clientX - grabX,
-          KEEP_VISIBLE - baseLeft - rect.width,
-          window.innerWidth - KEEP_VISIBLE - baseLeft,
-        )
-        dragY = clamp(ev.clientY - grabY, -baseTop, window.innerHeight - 44 - baseTop)
-        applyOffset()
-      }
-      function onUp() {
-        header.classList.remove('is-dragging')
-        header.removeEventListener('pointermove', onMove)
-        header.removeEventListener('pointerup', onUp)
-        header.removeEventListener('pointercancel', onUp)
-      }
-
-      header.setPointerCapture(e.pointerId)
-      header.classList.add('is-dragging')
-      header.addEventListener('pointermove', onMove)
-      header.addEventListener('pointerup', onUp)
-      header.addEventListener('pointercancel', onUp)
-      // Without this a drag that starts on the label text selects it instead of moving the panel.
-      e.preventDefault()
-    }
-    header.addEventListener('pointerdown', startDrag)
-
     function applyValue(value) {
       if (!targetEl) return
       targetEl.setAttribute('data-kui', value)
@@ -985,14 +930,7 @@
       // Every open starts on Code, the default; Args is one click or one arrow key away.
       selectTab('code', false)
       backdrop.style.display = 'grid'
-      // The stored offset was clamped against the viewport it was dragged in; re-clamp against the
-      // current one so a resize between opens can't leave the panel parked past the edge.
-      const rect = dialog.getBoundingClientRect()
-      const baseLeft = rect.left - dragX
-      const baseTop = rect.top - dragY
-      dragX = Math.min(Math.max(dragX, KEEP_VISIBLE - baseLeft - rect.width), window.innerWidth - KEEP_VISIBLE - baseLeft)
-      dragY = Math.min(Math.max(dragY, -baseTop), window.innerHeight - 44 - baseTop)
-      applyOffset()
+      window.__kui?.process(dialog)
       closeBtn.focus()
       // Deferred one tick: the click that opened the modal (on the "Show code" button, which sits
       // outside `dialog`) is still bubbling when `open()` runs. Adding this listener synchronously
@@ -1000,6 +938,8 @@
       // closing the modal it just opened.
       setTimeout(() => document.addEventListener('pointerdown', onOutsidePointerDown, true))
     }
+    // The close button shares the header with the drag handle.
+    closeBtn.addEventListener('pointerdown', (e) => e.stopPropagation())
     closeBtn.addEventListener('click', close)
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Escape' && backdrop.style.display !== 'none') close()

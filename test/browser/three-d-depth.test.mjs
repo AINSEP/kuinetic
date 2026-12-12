@@ -225,6 +225,38 @@ export async function run({ browser, ARTIFACT_DIR }) {
     if (dramatic.installed) await snap(page, `${effect}-at-45pct-visibly-foreshortened`)
   }
 
+  const rest = await page.evaluate(() => {
+    const stage = document.getElementById('stage')
+    stage.classList.add('kui-book-spread')
+    const sample = (declaration, children = '') => {
+      const el = document.createElement('div')
+      el.style.cssText = 'width: 80%; height: 100px'
+      el.innerHTML = children
+      el.setAttribute('data-kui', declaration)
+      stage.replaceChildren(el)
+      window.__kui.process(el)
+      const animation = el.getAnimations()[0]
+      animation.pause()
+      animation.currentTime = 0
+      const container = stage.getBoundingClientRect()
+      const left = el.getBoundingClientRect().left - container.left
+      animation.currentTime = animation.effect.getComputedTiming().endTime
+      const facing = new DOMMatrix(getComputedStyle(el).transform).m11
+      return { left, middle: container.width / 2, facing }
+    }
+    return {
+      single: sample('cube-rotate on:load'),
+      cube: sample('cube-rotate parts:cube on:load', '<i></i>'.repeat(6)),
+      book: sample('book-page-turn on:load'),
+      returnPage: sample('book-page-turn on:load repeat:2 yoyo:true'),
+    }
+  })
+  check('a stand-alone cube rotate settles facing front', rest.single.facing > 0.999, JSON.stringify(rest.single))
+  check('a six-face cube still turns a quarter revolution', Math.abs(rest.cube.facing) < 0.001, JSON.stringify(rest.cube))
+  check('the book spine is centered and holds its authored turn',
+    Math.abs(rest.book.left - rest.book.middle) < 1 && rest.book.facing < 0, JSON.stringify(rest.book))
+  check('a page turn followed by its yoyo settles facing front', rest.returnPage.facing > 0.999, JSON.stringify(rest.returnPage))
+
   await context.close()
   return results
 }

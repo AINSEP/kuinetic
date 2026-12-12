@@ -14,6 +14,8 @@ export const MECHANICS_NOTES: ParamNotes = {
   'text-path.ease': 'How timed lettering accelerates and slows along its path.',
   'text-path.loop': 'Repeats timed lettering continuously when true.',
   'text-path.distance': 'How much scrolling moves the lettering from its starting offset to its ending offset.',
+  'flip-container.controls': 'A selector for buttons that filter, sort or shuffle this layout.',
+  'flip-container.by': 'Which attribute on each item to use for filtering or numeric sorting.',
   'flip-container.attribute': 'Also animate layout changes when this attribute changes on the host or its descendants.',
   'flip-container.nested': 'Include the host and descendants with corrected inherited translation and scale.',
   'flip-container.leave': 'Fade marked direct children out of flow and emit kui:leave-end so the app can remove each row.',
@@ -50,9 +52,13 @@ export const MECHANICS_NOTES: ParamNotes = {
   'draggable.damping': 'How quickly the spring wobble dies out; lower wobbles longer.',
   'draggable.mass': 'How heavy it feels; higher is slower and swingier.',
   'draggable.axis': 'Limit dragging to sideways only, up and down only, or both.',
+  'draggable.handle': {
+    why: 'Start the drag only from the first descendant that matches this selector.',
+    whenOmitted: 'The whole element can start a drag.',
+  },
   'draggable.publish': 'Publish signed pixel numbers as --kui-drag-x and --kui-drag-y during dragging and settling.',
   'draggable.detents': 'Set space-separated pixel stops for the nearest release position on each enabled axis.',
-  'draggable.limits': 'Use parent or a box selector for uneven elastic edges, measured at pickup and resize.',
+  'draggable.limits': 'Use viewport for a hard stop at the viewport edges, or parent or a box selector for elastic edges.',
   'draggable.lock': 'Choose dominant to freeze the stronger axis after the drag threshold, with ties choosing sideways.',
   'draggable.wrap': 'One or two positive pixel periods wrap the final offset while the author repeats the content.',
   'draggable.bounds': {
@@ -149,6 +155,7 @@ export const MECHANICS_NOTES: ParamNotes = {
   },
   'path-morph.delay': 'Wait this long after the pointer arrives before morphing; moving away is never delayed.',
   'path-morph.loop': 'Loop through the starting path and each destination, pausing while the tab is hidden.',
+  'path-morph.label': 'The accessible name to use on this SVG path when the markup provides none.',
   'path-morph.colors': 'With loop enabled, blend pipe-separated fill colors with one color for every shape including the start.',
 
   'pressable.duration': 'How long you must hold before it counts as a press.',

@@ -119,6 +119,13 @@ function boxFixture(el: HTMLElement, large = false) {
   return size
 }
 
+function viewportFixture(el: HTMLElement) {
+  const size = boxFixture(el)
+  vi.spyOn(document.documentElement, 'clientWidth', 'get').mockImplementation(() => size.width)
+  vi.spyOn(document.documentElement, 'clientHeight', 'get').mockImplementation(() => size.height)
+  return size
+}
+
 function mount(params: Record<string, string> = {}, configure?: (el: HTMLElement) => void): {
   el: HTMLElement
   writes: string[]
@@ -408,6 +415,55 @@ describe('drag review regressions', () => {
   beforeEach(() => vi.useFakeTimers(FAKE_CLOCK))
   afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); vi.useRealTimers(); document.body.innerHTML = '' })
 
+  it('clamps both viewport edges during a drag and measures the next pickup from its rendered offset', () => {
+    const a = mount({ limits: 'viewport', bounds: '400', return: 'edge' }, viewportFixture)
+    pressAndMove(a.el, { x: 250, y: -150 })
+    expect(latest(a.writes)).toEqual({ x: 130, y: -30 })
+    pointer(a.el, 'pointerup', 250, -150)
+    drag(a.el, { x: 0, y: 0 }, { x: -20, y: 20 })
+    expect(latest(a.writes)).toEqual({ x: 110, y: -10 })
+    expect(a.warn).not.toHaveBeenCalled()
+    a.destroy()
+  })
+
+  it('keeps inertia inside the viewport on every release frame', () => {
+    const a = mount({ limits: 'viewport', inertia: 'true' }, viewportFixture)
+    throwBy(a.el, a.writes, { x: 100, y: -20 })
+    vi.advanceTimersByTime(SETTLE_MS)
+    expect(latest(a.writes)).toEqual({ x: 130, y: -30 })
+    for (const write of a.writes) {
+      const { x, y } = latest([write])
+      expect(x).toBeLessThanOrEqual(130)
+      expect(y).toBeGreaterThanOrEqual(-30)
+    }
+    a.destroy()
+  })
+
+  it('clamps immediately when the viewport shrinks during a drag', () => {
+    let size: ReturnType<typeof viewportFixture>
+    const a = mount({ limits: 'viewport', axis: 'x' }, el => { size = viewportFixture(el) })
+    pressAndMove(a.el, { x: 100, y: 80 })
+    size!.width = 100
+    window.dispatchEvent(new Event('resize'))
+    expect(latest(a.writes)).toEqual({ x: 30, y: 0 })
+    a.destroy()
+  })
+
+  it('starts dragging from the requested handle and restores its touch-action on teardown', () => {
+    const grip = document.createElement('span')
+    grip.className = 'grip'
+    const setProperty = vi.spyOn(grip.style, 'setProperty')
+    const removeProperty = vi.spyOn(grip.style, 'removeProperty')
+    const a = mount({ handle: '.grip' }, el => { el.append(grip, document.createElement('button')) })
+    drag(a.el.querySelector('button')!, { x: 0, y: 0 }, { x: 40, y: 20 })
+    expect(a.writes).toEqual([])
+    drag(grip, { x: 0, y: 0 }, { x: 40, y: 20 })
+    expect(latest(a.writes)).toEqual({ x: 40, y: 20 })
+    expect(setProperty).toHaveBeenCalledWith('touch-action', 'pinch-zoom')
+    a.destroy()
+    expect(removeProperty).toHaveBeenCalledWith('touch-action')
+  })
+
   it.each(['x', 'y'])('keeps the disabled axis still when limits exclude the rest position: axis:%s', axis => {
     const a = mount({ axis, limits: 'parent' }, el => {
       boxFixture(el)
@@ -558,6 +614,7 @@ describe('round 2 drag options', () => {
 
   it.each([
     'drag limits:parent return:edge',
+    'drag handle:.titlebar limits:viewport',
     'drag lock:dominant',
     'drag-x limits:parent inertia:true',
     'drag-x inertia:true wrap:320',

@@ -20,7 +20,7 @@ const motionPath = {
   anchor: '0 0', from: '0%', to: '100%', distance: '', guide: 'false',
 }
 const iconToggle = { parts: 'bars', toggle: 'none', duration: '260ms', delay: '0ms', ease: 'ease-out' }
-const count = { duration: '1600ms', delay: '0ms', from: '0', to: '100', decimals: '', format: 'number', currency: 'USD' }
+const count = { duration: '1600ms', delay: '0ms', ease: '', from: '0', to: '100', decimals: '', format: 'number', currency: 'USD' }
 const deck = {
   distance: '100vh', 'start-offset': '0', speed: 'false', duration: '620ms', delay: '0ms', ease: 'cubic-bezier(0.22, 1, 0.36, 1)',
   grab: 'true', target: '', controls: 'none', next: '', prev: '', jump: '', pause: '', hover: 'pause',
@@ -36,9 +36,10 @@ const slideshow = {
   target: '', scope: '', next: '', prev: '', jump: '', controls: 'auto', autoplay: '0s', hover: 'pause', transition: 'fade',
   swipe: 'true', mute: '', media: 'none', duration: '500ms', 'enter-delay': '0ms', ease: 'ease',
 }
-const pin = { distance: '100vh', 'offset-top': 'var(--kui-pin-offset, 0px)', spacer: 'false' }
+const sticky = { distance: '100vh', 'offset-top': 'var(--kui-pin-offset, 0px)', spacer: 'false' }
+const pin = { ...sticky, 'sticky-above': '', 'sticky-below': '' }
 const progress = { distance: '100vh', smooth: 'false', page: 'false', steps: '0', target: '', scope: '' }
-const scrub = { ...pin, frames: '1', src: '', target: '', scope: '' }
+const scrub = { ...sticky, frames: '1', src: '', target: '', scope: '' }
 const snap = { axis: 'y', strictness: 'mandatory', align: 'start', target: '', scope: '', autoplay: '0s', pause: '', hover: 'pause' }
 const tween = {
   ...css,

@@ -586,6 +586,48 @@ describe('path-morph prepare', () => {
     expect(path.getAttribute('d')).toBe(SQUARE)
   })
 
+  it('uses label: to name a path and restores the markup on destroy', () => {
+    const animator = build(`<svg><path data-kui="icon-morph on:hover to:'${DIAMOND}' label:'Diamond preview'" d="${SQUARE}"></path></svg>`)
+    const path = document.querySelector('path')!
+    animator.start()
+    expect(path.getAttribute('tabindex')).toBe('0')
+    expect(path.getAttribute('role')).toBe('img')
+    expect(path.getAttribute('aria-label')).toBe('Diamond preview')
+    animator.destroy()
+    expect(path.hasAttribute('role')).toBe(false)
+    expect(path.hasAttribute('aria-label')).toBe(false)
+    expect(path.hasAttribute('tabindex')).toBe(false)
+  })
+
+  it.each(['aria-label', 'aria-labelledby'])('keeps an authored %s and role', (attribute) => {
+    const el = svgPath(SQUARE)
+    el.setAttribute(attribute, 'authored')
+    el.setAttribute('role', 'graphics-symbol')
+    const instance = registry().resolve('icon-morph')!.primitive.prepare!(
+      el, createParams({ label: 'Ignored' }), fakeCtx(el, { reducedMotion: true }),
+    )
+    expect(el.getAttribute(attribute)).toBe('authored')
+    expect(el.getAttribute('role')).toBe('graphics-symbol')
+    instance.destroy()
+    expect(el.getAttribute(attribute)).toBe('authored')
+  })
+
+  it('retains a label for a reduced-motion loop and ignores the label on non-path elements', () => {
+    const primitive = registry().resolve('icon-morph')!.primitive
+    const params = createParams({ label: 'Loop preview', loop: 'true' })
+    const path = svgPath(SQUARE)
+    const release = primitive.prepare!(path, params, fakeCtx(path, { reducedMotion: true }))
+    expect(path.getAttribute('aria-label')).toBe('Loop preview')
+    expect(path.hasAttribute('tabindex')).toBe(false)
+    release.destroy()
+    expect(path.hasAttribute('aria-label')).toBe(false)
+
+    const div = document.createElement('div')
+    const invalid = primitive.prepare!(div, params, fakeCtx(div))
+    expect(div.hasAttribute('aria-label')).toBe(false)
+    invalid.destroy()
+  })
+
   it('can open an explicit focus gate without an authored tabindex', () => {
     const { tick } = stubFrames()
     const animator = build(`<svg><path data-kui="icon-morph 0ms on:focus to:'${DIAMOND}'" d="${SQUARE}"></path></svg>`)

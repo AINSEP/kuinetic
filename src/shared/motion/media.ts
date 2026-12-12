@@ -1,6 +1,6 @@
 import type { ParameterSchema } from '../types.js'
 import type { PresetDescriptor, PrimitiveDescriptor, TrackDeclaration, TrackDescriptor, TrackSet, TrackValue } from './descriptors.js'
-import { WIPE_DESCRIPTOR } from './reveals.js'
+import { WIPE_DESCRIPTOR, wipeTrack } from './reveals.js'
 
 /**
  * Media descriptors: the wipes beyond the four rectangular ones, the mask reveal, Ken Burns, the
@@ -81,16 +81,8 @@ const clip = (id: string, from: TrackValue, to: TrackValue): TrackDescriptor =>
 const DISTANCE: TrackValue = { param: 'distance' }
 const SCALE: TrackValue = { param: 'scale' }
 
-export const WIPE_CIRCLE_TRACK = clip(
-  'kui-wipe-circle',
-  literal('circle(0 at 50% 50%)'),
-  literal('circle(75% at 50% 50%)'),
-)
-export const WIPE_DIAGONAL_TRACK = clip(
-  'kui-wipe-diagonal',
-  literal('polygon(0 0, 0 0, 0 0)'),
-  literal('polygon(0 0, 200% 0, 0 200%)'),
-)
+export const WIPE_CIRCLE_TRACK = wipeTrack('kui-wipe-circle')
+export const WIPE_DIAGONAL_TRACK = wipeTrack('kui-wipe-diagonal')
 export const CURTAIN_REVEAL_TRACK = clip(
   'kui-curtain-reveal',
   { fn: 'inset', arg: { list: [literal('0'), { param: 'start-inset' }] } },
