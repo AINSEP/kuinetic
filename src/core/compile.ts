@@ -506,6 +506,7 @@ const HOIST_LABELS: Record<SegmentHoistKey, string> = {
   latch: 'scroll latches',
   cascade: 'stagger steps',
   spread: 'stagger budgets',
+  staggerEase: 'stagger easings',
   order: 'stagger orders',
   cols: 'stagger column counts',
   along: 'stagger axes',
@@ -537,7 +538,10 @@ function mergeGroupHoists(entries: Entry[], warnings: string[], warnOnActivation
   let merged: Partial<Record<SegmentHoistKey, string>> | undefined
   for (const entry of entries) {
     if (!entry.spec.hoists) continue
-    merged = absorbGroupHoists(merged ?? {}, entry.spec.hoists, warnings, entry.trackCascadeStep !== undefined, warnOnActivation)
+    merged = absorbGroupHoists(merged ?? {}, entry.spec.hoists, warnings, {
+      rendersCascade: entry.trackCascadeStep !== undefined,
+      warnOnActivation,
+    })
   }
   return merged as SegmentHoists | undefined
 }
@@ -554,8 +558,7 @@ function absorbGroupHoists(
   merged: Partial<Record<SegmentHoistKey, string>>,
   hoists: SegmentHoists,
   warnings: string[],
-  rendersCascade: boolean,
-  warnOnActivation: boolean,
+  { rendersCascade, warnOnActivation }: { rendersCascade: boolean; warnOnActivation: boolean },
 ): Partial<Record<SegmentHoistKey, string>> {
   for (const key of SEGMENT_HOIST_KEYS) {
     const value = hoists[key]

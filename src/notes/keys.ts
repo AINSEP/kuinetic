@@ -19,7 +19,7 @@ export const KEY_NOTES: ParamNotes = {
     whenOmitted: 'It plays on the way in and nothing else.',
   },
   'data-kui.timeline': {
-    why: 'Choose time, view or scroll, optionally followed by an axis and a CSS timeline name inside quotes.',
+    why: 'Choose time, pin, view or scroll, with an optional axis and CSS timeline name for view and scroll.',
     whenOmitted: 'It plays over time, at its own speed.',
   },
   'data-kui.range': {
@@ -45,6 +45,10 @@ export const KEY_NOTES: ParamNotes = {
   'data-kui.spread': {
     why: 'Total time for all children to start, however many there are.',
     whenOmitted: 'The children all start together, unless cascade sets a step.',
+  },
+  'data-kui.stagger-ease': {
+    why: 'With spread, changes the gaps between starts while keeping the first and last starts in place.',
+    whenOmitted: 'Starts are spaced linearly across the ranks.',
   },
   'data-kui.order': {
     why: 'Which child goes first: start, end, center, edges, random or a position.',

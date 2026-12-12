@@ -323,10 +323,10 @@ describe('data-kui-define — hoisted keys', () => {
 
   it('refuses the stagger keys in a definition, and says where they belong', () => {
     build(`
-      <template data-kui-define="cards" data-kui="fade-up, cascade:90ms, order:end"></template>
+      <template data-kui-define="cards" data-kui="fade-up, spread:600ms stagger-ease:ease-in order:end"></template>
       <div id="use" data-kui="cards"></div>
     `)
-    expect(warnings()).toContain('bundle "cards" declares "cascade:" and "order:"')
+    expect(warnings()).toContain('bundle "cards" declares "spread:" and "stagger-ease:" and "order:"')
     expect(warnings()).toContain('write it on the group element itself')
     expect(el().style.getPropertyValue('--kui-stagger')).toBe('')
   })

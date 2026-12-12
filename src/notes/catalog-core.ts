@@ -8,8 +8,8 @@ import type { ParamNotes } from '../core/describe.js'
  * - On a native `view()`/`scroll()` timeline the compiled `animation-duration`/`-delay` stay times,
  *   which the browser turns into shares of the scroll range — so `delay` starts the motion later in
  *   the range, in proportion to `duration`, and `duration` alone changes nothing.
- * - Under `timeline:pin` the scrub seeks by `delay - progress × head`, so `delay` and `stagger` shift
- *   the start inside the hold the same way (`core/declarations.ts`'s `pinnedDelays`).
+ * - Under `timeline:pin` the stage can set `--kui-pin-duration` to share one timing span, and
+ *   `duration`, `delay` and `stagger` keep their authored times within that span.
  * - In a browser with no scroll-linked animation the effect degrades to a one-shot `on:enter`, where
  *   `duration` *is* the clock (`core/style-plan.ts`'s `effectiveActivation`).
  */
@@ -26,7 +26,7 @@ const SCROLL_LINKED = [
 
 const SCROLL_LINKED_TIMING: ParamNotes = Object.fromEntries(
   SCROLL_LINKED.flatMap((id) => [
-    [`${id}.duration`, "Scrolling sets the pace; this counts only next to delay, or as a clock where scroll-linking isn't supported."],
+    [`${id}.duration`, 'Sets the run time on a shared pin or timed fallback and scales the effect of delay on a native scroll timeline.'],
     [`${id}.delay`, 'Not a clock wait: it starts the motion later in the scroll range, in proportion to duration.'],
     [`${id}.stagger`, {
       why: 'Starts each item a little later in the scroll range, so a group moves one after another.',

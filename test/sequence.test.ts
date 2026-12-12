@@ -518,29 +518,16 @@ describe('timeline:pin — where the scrub head leaves the playhead', () => {
 
   /** Milliseconds one compiled delay expression resolves to, given the custom properties in play. */
   function resolveMs(expression: string, vars: Record<string, string>): number {
-    let value = expression
-    // None of the compiled fallbacks contains a nested `var()`, so one pass clears them all; the
-    // bound is a guard against an expression shape that changes, not an expected iteration count.
-    for (let pass = 0; pass < 4 && value.includes('var('); pass++) {
-      value = value.replace(
-        /var\((--[\w-]+), ([^(),]*)\)/g,
-        (_match, name: string, fallback: string) => vars[name] ?? fallback.trim(),
-      )
-    }
-    // Split into tokens and convert them one at a time rather than scanning for a number-plus-unit
-    // pattern across the whole expression, which is exactly the backtracking shape
-    // `sonarjs/slow-regex` refuses. Every term in a compiled `calc()` is already delimited by
-    // whitespace, a bracket, a comma or a `*`.
-    const numeric = value
+    // Treat var() as a function call so a fallback can itself contain math and other variables.
+    const numeric = expression
+      .replace(/var\((--[\w-]+), /g, 'resolve("$1", ')
       .split(/([\s(),*])/)
       .map(asNumber)
       .join('')
-    // Arithmetic only, over a string this very compiler produced two lines above: every `var()`
-    // has been replaced by its own fallback and every identifier is gone. There is no untrusted
-    // input anywhere in the chain, and the alternative is a hand-rolled expression parser living
-    // in a test file.
+    const resolve = (name: string, fallback: number) => vars[name] === undefined ? fallback : Number(asNumber(vars[name]))
+    // Only evaluates arithmetic from the compiler's output, with test-supplied numeric variables.
     // eslint-disable-next-line sonarjs/code-eval -- compiler output, not input; see above
-    return Number(new Function(`return ${numeric}`)() as number)
+    return Number(new Function('resolve', `return ${numeric}`)(resolve) as number)
   }
 
   /**
@@ -599,6 +586,18 @@ describe('timeline:pin — where the scrub head leaves the playhead', () => {
     const [first, second] = delaysOf('fade-up 1s, zoom-in 1s at:after')
     expect(frameOf(first!, 1000, 0.5)).toBe(1)
     expect(frameOf(second!, 1000, 0.5)).toBe(0)
+  })
+
+  it('shares stage time across separately compiled plans and keeps each track start', () => {
+    const stage = { '--kui-pin-duration': '1.2s' }
+    const [short] = delaysOf('fade-up 600ms')
+    const [long] = delaysOf('fade-up 1200ms')
+    const [delayed] = delaysOf('fade-up 600ms 300ms')
+    expect(frameOf(short!, 600, 0.5, stage)).toBe(1)
+    expect(frameOf(long!, 1200, 0.5, stage)).toBe(0.5)
+    expect(frameOf(delayed!, 600, 0.5, stage)).toBe(0.5)
+    expect(frameOf(short!, 600, 0.25, stage)).toBe(0.5)
+    expect(frameOf(short!, 600, 0.5)).toBe(0.5)
   })
 
   // The same defect without any sequencing at all: a delay the head never spanned is subtracted

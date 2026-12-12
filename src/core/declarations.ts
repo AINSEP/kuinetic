@@ -328,8 +328,9 @@ function wrapped(sum: string): string {
  * `progress x head` seeks it to the matching frame — progress 0 leaves it at its from-state,
  * progress 1 at its to-state, and every value between renders proportionally.
  *
- * The head is one number for the whole element: how long its compiled timeline runs, start to
- * finish. It used to be each track's *own* playback, which is right only for the single-track,
+ * A pin stage can set `--kui-pin-duration` so all its descendants seek the same elapsed time.
+ * The fallback head spans the element's whole compiled timeline, including its stagger group.
+ * It used to be each track's *own* playback, which is right only for the single-track,
  * zero-delay element and silently wrong for everything else, because a track's start is subtracted
  * from a head that never included it. `fade-up 1s timeline:pin, zoom-in 1s at:after` computed
  * `1s - 1 x 1s = 0s` for the second track at progress 1 and left it sitting on its first frame,
@@ -371,7 +372,7 @@ function pinnedDelays(tracks: AnimationTracks): string[] {
   const ends = [...new Set(sharedSpan ? tracks.ends : tracks.ends.map((end, i) => `${end} + ${tracks.staggerSpans[i]}`))]
   const span = ends.length === 1 ? ends[0]! : `max(${ends.join(', ')})`
   const head = sharedSpan ? `${span} + ${tracks.staggerSpans[0]}` : span
-  return tracks.delays.map((delay) => wrapped(`${delay} - var(--kui-progress, 0) * (${head})`))
+  return tracks.delays.map((delay) => wrapped(`${delay} - var(--kui-progress, 0) * (var(--kui-pin-duration, ${head}))`))
 }
 
 /**

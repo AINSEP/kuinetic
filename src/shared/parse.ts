@@ -1,7 +1,7 @@
 import { validateActivation } from './activation.js'
 import { axisOf, BREAKPOINT_NAMES, breakpointRank, isBreakpoint } from './breakpoints.js'
 import type { EffectGate, GateDirection } from './breakpoints.js'
-import { springTokenProblems } from './easing.js'
+import { springTokenProblems, STAGGER_EASE_PARAM } from './easing.js'
 import { SCROLL_LATCH_PARAM } from './scroll/parameters.js'
 import { applyPlayback, isPlaybackKey } from './repeat.js'
 import { validateToggleActions } from './toggle-actions.js'
@@ -393,6 +393,7 @@ const SEGMENT_SCOPABLE_HOISTS: ReadonlySet<string> = new Set([
   'latch',
   'cascade',
   'spread',
+  'stagger-ease',
   'order',
   'cols',
   'along',
@@ -403,7 +404,7 @@ const SEGMENT_SCOPABLE_HOISTS: ReadonlySet<string> = new Set([
  *
  * A group-only wrapper does not animate. Its children are the ones that carry effects.
  *
- * Only the group keys qualify — `cascade`, `spread`, `order`, `cols`, `along`. The other hoists
+ * Only stagger group keys qualify. The other hoists
  * (`on:`, `timeline:`, `threshold:`, `rm:`) do nothing on an element with no effect to apply them
  * to, so accepting a bare `on:enter` here would turn a real typo — a dropped effect name — into
  * silence.
@@ -433,6 +434,7 @@ function applyGroupOnlySegment(first: string, rest: string[], result: ParsedValu
 const GROUP_ONLY_HOISTS: ReadonlySet<string> = new Set([
   'cascade',
   'spread',
+  'stagger-ease',
   'order',
   'cols',
   'along',
@@ -797,6 +799,14 @@ const HOISTS: Record<string, (result: ParsedValue, value: string) => void> = {
     warnStepMode(result, 'cascade', 'spread', value)
     assignOnce(result, 'spread', value, 'stagger budgets')
   },
+  'stagger-ease'(result, value) {
+    const easing = STAGGER_EASE_PARAM.keywords.find((keyword) => keyword === value)
+    if (easing === undefined) {
+      result.warnings.push(`unrecognised "stagger-ease:${value}" — expected ${STAGGER_EASE_PARAM.keywords.join(', ')}`)
+      return
+    }
+    assignOnce(result, 'staggerEase', easing, 'stagger easings')
+  },
   /**
    * Also unvalidated here, for a different reason: the legal set depends on the *group size*
    * (`order:7` is in range for eight children and clamped for three), which only `stagger.ts`
@@ -953,6 +963,7 @@ export function assignOnce<
     | 'actions'
     | 'cascade'
     | 'spread'
+    | 'staggerEase'
     | 'order'
     | 'cols'
     | 'along'
