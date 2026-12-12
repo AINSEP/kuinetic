@@ -373,6 +373,7 @@ const ELEMENT_KEYS: Record<ElementField, KeySpec> = {
   timeline: { key: 'timeline', type: 'keyword', default: '', spellings: TIMELINES, keywords: TIMELINES },
   range: { key: 'range', type: 'text', default: '', spellings: ["'entry 0% cover 60%'", "'0% 100%'"] },
   threshold: { key: 'threshold', type: 'percentage', default: '', spellings: ['0%', '25%'] },
+  rootMargin: { key: 'root-margin', type: 'text', default: '', spellings: ['0px', "'0px 0px -15% 0px'"] },
   cascade: { key: 'cascade', type: 'time', default: '', spellings: ['90ms', '0.09s'] },
   spread: { key: 'spread', type: 'time', default: '', spellings: ['600ms', '0.6s'] },
   order: { key: 'order', type: 'text', default: '', spellings: ['start', 'end', 'center', 'edges', 'random', '3'] },

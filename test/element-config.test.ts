@@ -107,6 +107,12 @@ describe('resolveGroupConfig', () => {
   })
 })
 
+it('inherits the host root margin unless a target group overrides it', () => {
+  const base = resolveConfig({ source: '', on: null, threshold: null }, parse('fade-up root-margin:20px'))
+  expect(resolveGroupConfig(base, {}).rootMargin).toBe('20px')
+  expect(resolveGroupConfig(base, { rootMargin: '-8px' }).rootMargin).toBe('-8px')
+})
+
 describe('resolveTimelineHead', () => {
   it('recognises a valid head', () => {
     expect(resolveTimelineHead('view', 'time')).toBe('view')

@@ -157,6 +157,13 @@ describe('parse', () => {
       expect(parse('fade-up on:hover').activation).toBe('hover')
     })
 
+    it('hoists a quoted root margin and rejects unsupported observer units', () => {
+      expect(parse("fade-up root-margin:'0px 0px -12.5% 0PX'").rootMargin).toBe('0px 0px -12.5% 0px')
+      expect(parse('fade-up target:.item root-margin:-20px').specs[0]?.hoists?.rootMargin).toBe('-20px')
+      expect(parse('fade-up root-margin:2rem').warnings.join()).toContain('one to four px or % values')
+      expect(parse("fade-up root-margin:'0px 0px 0px 0px 0px'").rootMargin).toBeUndefined()
+    })
+
     it('hoists timeline: and threshold:', () => {
       const result = parse('parallax-y timeline:view threshold:30%')
       expect(result.timeline).toBe('view')

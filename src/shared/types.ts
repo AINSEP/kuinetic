@@ -455,7 +455,7 @@ export interface EffectSpec {
  */
 export type SegmentHoists = Pick<
   ParsedValue,
-  'activation' | 'via' | 'actions' | 'timeline' | 'range' | 'threshold' | 'cascade' | 'spread' | 'order' | 'cols' | 'along'
+  'activation' | 'via' | 'actions' | 'timeline' | 'range' | 'threshold' | 'rootMargin' | 'cascade' | 'spread' | 'order' | 'cols' | 'along'
 >
 
 /**
@@ -473,6 +473,7 @@ export const SEGMENT_HOIST_KEYS = [
   'timeline',
   'range',
   'threshold',
+  'rootMargin',
   'cascade',
   'spread',
   'order',
@@ -506,6 +507,7 @@ export interface ParsedValue {
   timeline?: string
   range?: string
   threshold?: string
+  rootMargin?: string
   /**
    * Step between group members. Raw text so expressions such as `var(--speed)`
    * and `calc(90ms * 2)` work.

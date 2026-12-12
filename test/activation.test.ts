@@ -224,6 +224,20 @@ describe('activation observer ownership', () => {
     expect(observers[0]?.disconnect).toHaveBeenCalledOnce()
   })
 
+  it('shares observers by threshold and root margin', () => {
+    const createObserver = vi.fn(() => ({
+      observe: vi.fn(), unobserve: vi.fn(), disconnect: vi.fn(),
+    }) as unknown as IntersectionObserver)
+    const binder = createActivationBinder({ createObserver })
+    for (const rootMargin of ['0px 0px -20% 0px', '0px 0px -20% 0px', '40px']) {
+      binder.bind(document.createElement('div'), 'enter', { threshold: '0%', rootMargin, activate: vi.fn() })
+    }
+    expect(createObserver).toHaveBeenCalledTimes(2)
+    expect(createObserver).toHaveBeenNthCalledWith(1, expect.any(Function), { threshold: 0, rootMargin: '0px 0px -20% 0px' })
+    expect(createObserver).toHaveBeenNthCalledWith(2, expect.any(Function), { threshold: 0, rootMargin: '40px' })
+    binder.destroy()
+  })
+
   it('activates and releases only the intersecting entries, skipping the rest', () => {
     let deliver: IntersectionObserverCallback = () => {}
     const createObserver = vi.fn((callback: IntersectionObserverCallback) => {

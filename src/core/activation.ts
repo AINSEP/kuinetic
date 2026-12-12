@@ -39,6 +39,8 @@ const NOOP: Cleanup = () => {}
 export interface ActivationRequest {
   /** `IntersectionObserver` threshold, used only by observed activations. */
   threshold: string
+  /** Expands or contracts the viewport used by observed activations. */
+  rootMargin?: string
   /** Selector for the foreign elements whose events drive this animation. */
   from?: string
   /** Start the effects. */
@@ -321,10 +323,10 @@ export function createActivationBinder(options: ActivationBinderOptions = {}): A
   const travel = createTravelTracker()
   const reporter = options.reporter
 
-  function observerFor(threshold: string) {
+  function observerFor(threshold: string, rootMargin?: string) {
     if (!createObserver) return undefined
     const ratio = toThresholdRatio(threshold)
-    const key = String(ratio)
+    const key = `${ratio}:${rootMargin ?? ''}`
     const existing = observers.get(key)
     if (existing) return { key, shared: existing }
 
@@ -340,7 +342,7 @@ export function createActivationBinder(options: ActivationBinderOptions = {}): A
           }
         }
       },
-      { threshold: ratio },
+      { threshold: ratio, ...(rootMargin === undefined ? {} : { rootMargin }) },
     )
     const shared = { observer, callbacks, count: 0 }
     observers.set(key, shared)
@@ -352,7 +354,7 @@ export function createActivationBinder(options: ActivationBinderOptions = {}): A
    * can observe the same host without sharing their crossing state or replacing each other.
    */
   function bindObserved(el: Element, spec: ObservedRequest, request: ActivationRequest): Cleanup {
-    const binding = observerFor(request.threshold)
+    const binding = observerFor(request.threshold, request.rootMargin)
     // No IntersectionObserver means no way to know when the element is visible; showing the
     // content immediately is the only fail-open choice — but only when the observer was what the
     // effects were *waiting on*. For `pointerenter/leave` the exit half is observed while the

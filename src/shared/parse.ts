@@ -388,6 +388,7 @@ const SEGMENT_SCOPABLE_HOISTS: ReadonlySet<string> = new Set([
   'timeline',
   'range',
   'threshold',
+  'root-margin',
   'cascade',
   'spread',
   'order',
@@ -757,6 +758,14 @@ const HOISTS: Record<string, (result: ParsedValue, value: string) => void> = {
   threshold(result, value) {
     assignOnce(result, 'threshold', value, 'thresholds')
   },
+  'root-margin'(result, value) {
+    const sizes = value.trim().toLowerCase().split(/\s+/)
+    if (sizes.length > 4 || sizes.some((size) => !/^[+-]?(?:\d*\.)?\d+(?:px|%)$/.test(size))) {
+      result.warnings.push(`root-margin "${value}" needs one to four px or % values`)
+      return
+    }
+    assignOnce(result, 'rootMargin', sizes.join(' '), 'root margins')
+  },
   /**
    * Deliberately unvalidated here so `var(--speed)` and `calc(90ms * 2)` work.
    * `stagger-config.ts` screens the step before it reaches `--kui-stagger`.
@@ -929,6 +938,7 @@ export function assignOnce<
     | 'timeline'
     | 'range'
     | 'threshold'
+    | 'rootMargin'
     | 'actions'
     | 'cascade'
     | 'spread'

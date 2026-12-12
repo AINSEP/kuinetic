@@ -1069,6 +1069,7 @@ export class Animator {
     const activation = stylePlan.activation!
     const releaseBinding = this.binder.bind(el, activation, {
       threshold: config.threshold,
+      ...(config.rootMargin === undefined ? {} : { rootMargin: config.rootMargin }),
       from: config.activationSource,
       activate: () => this.activateOne(el),
       deactivate: () => this.deactivate(el),

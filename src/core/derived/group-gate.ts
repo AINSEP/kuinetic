@@ -138,6 +138,7 @@ export function bindOneGroup(port: AnimatorPort, host: Element, group: LiveTarge
   const oneShot = isOneShot(resolveActivationSpec(activation))
   const release = port.binder.bind(host, activation, {
     threshold: group.config.threshold,
+    ...(group.config.rootMargin === undefined ? {} : { rootMargin: group.config.rootMargin }),
     from: group.config.activationSource,
     activate: () => activateGroup(port, group, oneShot),
     deactivate: () => deactivateGroup(port, group),
