@@ -19,7 +19,7 @@ export const KEY_NOTES: ParamNotes = {
     whenOmitted: 'It plays on the way in and nothing else.',
   },
   'data-kui.timeline': {
-    why: 'Choose time, view or scroll, optionally followed by an axis and a CSS timeline name inside quotes.',
+    why: 'Choose time, pin, view or scroll, with an optional axis and CSS timeline name for view and scroll.',
     whenOmitted: 'It plays over time, at its own speed.',
   },
   'data-kui.range': {

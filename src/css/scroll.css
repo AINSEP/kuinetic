@@ -20,6 +20,10 @@
 }
 
 @layer kui.effects {
+  /* The marker is present whenever this pin publishes its own progress, including outside its hold.
+     The guaranteed-invalid initial value restores the compiler's per-element timing fallback. */
+  :where([data-kui-pinned]) { --kui-pin-duration: initial; }
+
   @supports (width: 100cqw) {
     :where(html:has(.kui-pin-bleed)) { container-type: inline-size; }
 
