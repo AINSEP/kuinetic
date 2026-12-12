@@ -470,6 +470,25 @@ describe('drag review regressions', () => {
     a.destroy()
   })
 
+  it('divides viewport limits by a scaled ancestor', () => {
+    const a = mount({ limits: 'viewport' }, el => {
+      viewportFixture(el)
+      // A 2x CSS scale on an ancestor: the rect is twice the element's layout size.
+      Object.defineProperties(el, {
+        offsetWidth: { get: () => 50 },
+        offsetHeight: { get: () => 40 },
+      })
+      vi.mocked(el.getBoundingClientRect).mockImplementation(() => {
+        const pos = latest([el.style.translate || '0px 0px'])
+        return { left: 20 + pos.x, top: 30 + pos.y, right: 120 + pos.x, bottom: 110 + pos.y, width: 100, height: 80 } as DOMRect
+      })
+    })
+    pressAndMove(a.el, { x: 250, y: 250 })
+    // Without dividing the scale out, the raw viewport gap would clamp this to (80, 40).
+    expect(latest(a.writes)).toEqual({ x: 40, y: 20 })
+    a.destroy()
+  })
+
   it('keeps inertia inside the viewport on every release frame', () => {
     const a = mount({ limits: 'viewport', inertia: 'true' }, viewportFixture)
     throwBy(a.el, a.writes, { x: 100, y: -20 })

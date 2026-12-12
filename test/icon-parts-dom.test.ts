@@ -82,6 +82,30 @@ describe('withIconParts', () => {
     }
   })
 
+  it('picks up aria-expanded added to an ancestor after setup', async () => {
+    const button = document.body.appendChild(document.createElement('button'))
+    const indicator = button.appendChild(document.createElement('span'))
+    indicator.setAttribute('data-kui-fx', 'plus-to-minus')
+    const { ctx, abort } = fakeCtx(indicator)
+
+    withIconParts(spyInner().inner)(indicator, createParams({}), ctx)
+    expect(indicator.hasAttribute('data-kui-icon-expanded')).toBe(false)
+
+    button.setAttribute('aria-expanded', 'true')
+    await Promise.resolve()
+    expect(indicator.getAttribute('data-kui-icon-expanded')).toBe('true')
+
+    button.setAttribute('aria-expanded', 'false')
+    await Promise.resolve()
+    expect(indicator.getAttribute('data-kui-icon-expanded')).toBe('false')
+
+    abort()
+    expect(indicator.hasAttribute('data-kui-icon-expanded')).toBe(false)
+    button.setAttribute('aria-expanded', 'true')
+    await Promise.resolve()
+    expect(indicator.hasAttribute('data-kui-icon-expanded')).toBe(false)
+  })
+
   it.each([false, true])('installs 3/2/2 decorative bars, including under reduced motion (%s)', reducedMotion => {
     document.body.innerHTML = `
       <button data-kui="hamburger-to-x" aria-expanded="false" aria-label="Menu"> </button>

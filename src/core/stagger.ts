@@ -1,4 +1,5 @@
 import { ATTR } from './attrs.js'
+import { staggerTimeValue } from './declarations.js'
 import { toMilliseconds } from './js-params.js'
 import { createLedgerSet, createStyleLedger } from './owned-styles.js'
 import type { LedgerSet, StyleLedger } from './owned-styles.js'
@@ -13,6 +14,9 @@ import type { StaggerConfig, StaggerGroupKeys, StaggerLayout } from './stagger-c
 export { resolveStaggerConfig } from './stagger-config.js'
 export { staggerRanks } from '../shared/stagger.js'
 export type { StaggerGroupKeys } from './stagger-config.js'
+
+/** The registered `<time>` both the compiled CSS delay chain and the JS timing read resolve through. */
+const STAGGER_TIME = '--kui-stagger-time'
 
 /**
  * Ranking a stagger group, and writing the result onto its children.
@@ -98,6 +102,9 @@ export function indexStaggerGroup(group: Element, reporter?: Reporter): void {
     // wearing the costume of a fallback — and a silent 0 is a *wrong* rank, not a safe one.
     const rank = ranks[index]!
     ledgers.style(child).set('--kui-i', String(rank))
+    // The same chain the compiled `animation-delay` spends, registered as a `<time>` in
+    // `base.css` so the browser can resolve a `calc()` spread the literal reads below cannot.
+    ledgers.style(child).set(STAGGER_TIME, staggerTimeValue())
     // Recorded on every child, not only ones a removal will ever touch: cheaper to write here,
     // once, than to ask "could this ever need re-ranking" up front. See `GROUP_OF_CHILD`.
     GROUP_OF_CHILD.set(child, { group, offsetMs: stepMs === undefined ? undefined : offsets[index]! * stepMs })
@@ -269,11 +276,37 @@ function stageEntranceGroup(
   }
 }
 
+/**
+ * How late CSS staggers this element, as the browser resolved it, or `undefined` when it could not.
+ *
+ * `--kui-stagger` is unregistered, so a `calc()` step stays an unevaluated string and
+ * `toMilliseconds` reads it as 0. `--kui-stagger-time` carries the same `var()` chain the compiled
+ * delay spends and is registered as a `<time>` in `base.css`, so `getComputedStyle` resolves it to
+ * a concrete time. Missing or still-an-expression values (no `@property` support, jsdom) return
+ * `undefined` so every caller keeps its literal fallback.
+ *
+ * A registered property reports its `0s` initial value even when nothing ever set it, so a zero
+ * is only trusted when the runtime actually wrote the property on this element.
+ */
+function resolvedStaggerMs(el: Element, view: Window | null = el.ownerDocument.defaultView): number | undefined {
+  if (!view) return undefined
+  const raw = view.getComputedStyle(el).getPropertyValue(STAGGER_TIME).trim()
+  if (!raw) return undefined
+  const ms = toMilliseconds(raw, Number.NaN)
+  if (!Number.isFinite(ms)) return undefined
+  if (ms === 0 && (el as HTMLElement).style.getPropertyValue(STAGGER_TIME) === '') return undefined
+  return ms
+}
+
 /** Read the rank and step staged by this member's current parent cascade. */
 export function parentStaggerDelayMs(member: Element, win: Window): number {
   const group = member.parentElement
   const membership = GROUP_OF_CHILD.get(member)
   if (!group || membership?.group !== group || !GROUP_LEDGERS.has(group)) return 0
+  // The CSS delay is the source of truth: it resolves a `calc()` spread the literal reads below
+  // cannot, and it already includes any nested or eased offset.
+  const resolved = resolvedStaggerMs(member, win)
+  if (resolved !== undefined) return resolved
   const style = (member as HTMLElement).style
   const entranceOffset = style.getPropertyValue('--kui-enter-offset-ms')
   if (entranceOffset !== '') return Number(entranceOffset)

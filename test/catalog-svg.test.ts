@@ -438,6 +438,39 @@ describe('shape-fill click toggles', () => {
     }
   })
 
+  it('flips one shared aria-pressed for two fills inside one button', () => {
+    document.body.innerHTML = `<button><svg>
+      <path d="${SQUARE}" data-kui="heart-fill toggle:click"/>
+      <path d="${DIAMOND}" data-kui="heart-fill toggle:click"/>
+    </svg></button>`
+    const button = document.querySelector('button')!
+    const [first, second] = Array.from(document.querySelectorAll('path'))
+    const animator = new Animator({
+      root: document.body,
+      registry: registry(),
+      capabilities: { ...CAPS, reducedMotion: true },
+      binder: fakeBinder(),
+      scheduler: idleScheduler,
+      rootResolver: () => fakeRoot,
+    })
+    try {
+      animator.start()
+      // One listener per button, not one per fill: two listeners read each other's flip back and
+      // this attribute never changes at all.
+      expect(button.getAttribute('aria-pressed')).toBe('false')
+      button.click()
+      expect(button.getAttribute('aria-pressed')).toBe('true')
+      expect(first!.getAttribute('data-kui-fill-pressed')).toBe('true')
+      expect(second!.getAttribute('data-kui-fill-pressed')).toBe('true')
+      button.click()
+      expect(button.getAttribute('aria-pressed')).toBe('false')
+      expect(first!.getAttribute('data-kui-fill-pressed')).toBe('false')
+      expect(second!.getAttribute('data-kui-fill-pressed')).toBe('false')
+    } finally {
+      animator.destroy()
+    }
+  })
+
   it('starts a pressed fill at its endpoint and restores the button on reset', async () => {
     const animator = build(`<button aria-pressed="true" aria-label="Like"><svg>
       <path d="${SQUARE}" data-kui="heart-fill outline:true toggle:click"/>
