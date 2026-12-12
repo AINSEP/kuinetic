@@ -990,7 +990,8 @@ export class Animator {
       signal: context.signal,
       ledger: matchLedger,
       cancel: () => this.cancel(match),
-      drivePlayback: (forward, settle) => {
+      // One CSS instance owns all tracks. A fill toggle cannot reverse or finish just its own.
+      drivePlayback: target.plan.keyframeNames.length > 1 ? undefined : (forward, settle) => {
         if (forward) this.activateOne(match)
         else this.reverseOne(match)
         if (settle && !context.signal.aborted) {

@@ -159,6 +159,10 @@ function bindFillToggle(el: Element, ctx: PrepareContext): void {
     ctx.warn('fill toggle:click requires a native button')
     return
   }
+  if (!ctx.reducedMotion && !ctx.drivePlayback) {
+    ctx.warn('fill toggle:click requires a separate animation target. Move the fill to a child of the button.')
+    return
+  }
   const attrs = createAttributeLedger(el)
   ctx.signal.addEventListener('abort', () => attrs.restore(), { once: true })
   let clicked = false
