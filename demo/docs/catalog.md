@@ -443,9 +443,8 @@ Omit `values:` to animate authored shapes.
 > **Curved text.** Use `curve:'…'` on plain text for an automatically repeated label and a
 > measured offset. Use an authored `<textPath>` when you need explicit `from:` and `to:` offsets.
 
-> **The three icon toggles** are state, not a one-shot animation, so they work like the
-> native-state group in section O: a CSS transition keyed off an attribute you already have to set
-> for accessibility. The app still owns `aria-expanded` or `aria-pressed`.
+> **The three icon toggles** use CSS transitions keyed to the button's ARIA state. By default,
+> the app updates the state. On a native button, `toggle:click` lets kUInetic update it on click.
 >
 > | | attribute | generated bars on an empty button |
 > |---|---|---|
@@ -456,6 +455,10 @@ Omit `values:` to animate authored shapes.
 > ```html
 > <button type="button" data-kui="hamburger-to-x" aria-expanded="false" aria-label="Menu"></button>
 > ```
+>
+> With `toggle:click`, `play-to-pause` updates the label between “Play” and “Pause”, and
+> `plus-to-minus` uses “Expand” and “Collapse”. For `hamburger-to-x` and `plus-to-minus`,
+> `aria-controls` can name the panel whose `hidden` state the button controls.
 >
 > `--kui-bar-gap` is how far an outer bar travels to meet the centre. Set it to match your own
 > bar spacing.
@@ -2115,6 +2118,10 @@ these manage UI behaviour such as dialogs, an ARIA carousel, and popovers. They 
 > stay in the embed; the prev/next buttons still move on. The same goes for touch: a drag along a
 > native player scrubs it, and taps on an embed are the embed's — swipe on the space around them.
 > While the page is pinch-zoomed, swipes pan the zoomed page instead of changing items.
+>
+> Add `data-kui-lightbox-skip` to a trigger matched by `target:` or to a wrapper around a group of
+> triggers to leave them out of the gallery. With the default selector, put the marker on the link
+> for a linked image. Other effects can still target the same elements.
 >
 > **From a carousel:** `lightbox:true` on any carousel (`carousel-3d*`, `carousel-orbit`,
 > `carousel-stack`, `carousel`) opens its cards in this same gallery, read as `media:mixed` with the

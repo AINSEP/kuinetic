@@ -478,6 +478,42 @@ export async function run({ browser, ARTIFACT_DIR }) {
       }),
       `fade-up progress by beat at each scroll offset: ${JSON.stringify(samples)}`,
     )
+
+    const pinnedProgress = await page.$eval('.mechanics-list', (list) => {
+      // Drive the inherited pin progress at fixed values to avoid rounding to scroll pixels.
+      return [0, 0.5, 1].map((progress) => {
+        list.style.setProperty('--kui-progress', String(progress))
+        return [...list.children].map((item) => item.getAnimations()
+          .find((animation) => animation.animationName === 'kui-in-up')?.effect.getComputedTiming().progress)
+      })
+    })
+    const expected = [
+      [0, 0, 0, 0, 0, 0],
+      [0.875, 0.725, 0.575, 0.425, 0.275, 0.125],
+      [1, 1, 1, 1, 1, 1],
+    ]
+    check(
+      'grouped pin targets preserve the six-item scrub and finish together at the end of the pin',
+      pinnedProgress.every((row, index) => row.length === 6 && row.every((value, item) =>
+        Math.abs(value - expected[index][item]) < 0.00001)),
+      JSON.stringify(pinnedProgress),
+    )
+
+    const gallery = await page.evaluate(() => ({
+      frames: [...document.querySelectorAll('#scrub-demo img')].map((image) => ({
+        step: image.getAttribute('data-kui-step-state'),
+        tabIndex: image.getAttribute('tabindex'),
+      })),
+      posterTabs: [...document.querySelectorAll('.video-frame img')].map((image) => image.getAttribute('tabindex')),
+      ordinaryImageRole: document.querySelector('.progress-wipe img').getAttribute('role'),
+    }))
+    check(
+      'lightbox skips video posters and scrub frames while the scrub still owns all four frames',
+      gallery.frames.length === 4 && gallery.frames.every(({ step, tabIndex }) => step !== null && tabIndex === null) &&
+        gallery.posterTabs.length === 4 && gallery.posterTabs.every((tabIndex) => tabIndex === null) &&
+        gallery.ordinaryImageRole === 'button',
+      JSON.stringify(gallery),
+    )
     await context.close()
   }
 

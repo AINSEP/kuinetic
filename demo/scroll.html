@@ -1412,15 +1412,8 @@
     </button>
   </header>
 
-  <!-- Every content image on the page opens full-size in the library's `lightbox` dialog.
-       `target:` names images only — the preset's
-       default also picks up every `a[href]`, which here would turn the scroll-spy nav and the hero
-       buttons into gallery items. Two kinds of image are left out: a `.video-frame` poster (its
-       job is to start the video, not open a still of it) and anything marked `data-no-lightbox`
-       (the scrub frames, which are one picture split five ways). The whole page is one gallery, so
-       Left/Right/Home/End step through it once the dialog is open. `caption:alt` because this
-       page's figcaptions are the effect's code, not a description of the screenshot. -->
-  <main id="top" data-kui="lightbox target:'img:not([data-no-lightbox]):not(.video-frame img)' caption:alt">
+  <!-- The gallery uses image alt text. Scrub frames and video posters have their own controls. -->
+  <main id="top" data-kui="lightbox target:img caption:alt">
     <div class="wrap">
 
       <!-- HERO -->
@@ -1484,10 +1477,10 @@
                    has moved to the back of the IRIS_AI card in the matrix further down. -->
               <div class="showcase-flip" id="showcase-flip-demo" data-kui="flip-card trigger:hover-toggle">
                 <div class="kui-face-front" role="group" aria-label="Zaid">
-                  <div class="video-frame" data-kui="youtube id:jOjnRf88Eic title:'Vintage Camera Landing Page Scroll Animation in Figma — Zaid'"></div>
+                  <div class="video-frame" data-kui-lightbox-skip data-kui="youtube id:jOjnRf88Eic title:'Vintage Camera Landing Page Scroll Animation in Figma — Zaid'"></div>
                 </div>
                 <div class="kui-face-back" role="group" aria-label="Rupz Web">
-                  <div class="video-frame" data-kui="youtube id:IwCxNOOB_qE title:'This Horizontal Scroll Animation is EASY! (GSAP &amp; Lenis) — Rupz Web'"></div>
+                  <div class="video-frame" data-kui-lightbox-skip data-kui="youtube id:IwCxNOOB_qE title:'This Horizontal Scroll Animation is EASY! (GSAP &amp; Lenis) — Rupz Web'"></div>
                 </div>
               </div>
             </div>
@@ -1712,10 +1705,10 @@
                 <div class="pin-section-media">
                   <div id="pin-flip-demo" data-kui="flip-card">
                     <div class="kui-face-front" role="group" aria-label="7 Minutes">
-                      <div class="video-frame" data-kui="youtube id:1NTKwpAVcHg title:'Give Me 7 Minutes &amp; Your Web Design Skills Will Take Off — Self-Made Web Designer — 7 Minutes'"></div>
+                      <div class="video-frame" data-kui-lightbox-skip data-kui="youtube id:1NTKwpAVcHg title:'Give Me 7 Minutes &amp; Your Web Design Skills Will Take Off — Self-Made Web Designer — 7 Minutes'"></div>
                     </div>
                     <div class="kui-face-back" role="group" aria-label="5 Skills">
-                      <div class="video-frame" data-kui="youtube id:vbFn0C-pvis title:'The Only 5 Web Design Skills That Actually Matter (2026) — Self-Made Web Designer — 5 Skills'"></div>
+                      <div class="video-frame" data-kui-lightbox-skip data-kui="youtube id:vbFn0C-pvis title:'The Only 5 Web Design Skills That Actually Matter (2026) — Self-Made Web Designer — 5 Skills'"></div>
                     </div>
                   </div>
                 </div>
@@ -1982,11 +1975,11 @@
                Only the first frame carries alt text. The five are one picture as far as a
                reader is concerned, and only ever one is visible, so describing each would read
                out five descriptions of a single element. -->
-          <div class="scrub-viewport" id="scrub-demo" data-kui="sequence-scrub target:'.scrub-viewport img' distance:220vh offset-top:var(--scrub-top)">
-            <img src="./assets/webdesign/scrub-dua-lipa.jpg" alt="Four music-artist websites swapping in frame by frame as you scroll" data-no-lightbox />
-            <img src="./assets/webdesign/scrub-grammy-damn.jpg" alt="" data-no-lightbox />
-            <img src="./assets/webdesign/scrub-starboy.jpg" alt="" data-no-lightbox />
-            <img src="./assets/webdesign/scrub-hendrix.jpg" alt="" data-no-lightbox />
+          <div class="scrub-viewport" id="scrub-demo" data-kui-lightbox-skip data-kui="sequence-scrub target:'.scrub-viewport img' distance:220vh offset-top:var(--scrub-top)">
+            <img src="./assets/webdesign/scrub-dua-lipa.jpg" alt="Four music-artist websites swapping in frame by frame as you scroll" />
+            <img src="./assets/webdesign/scrub-grammy-damn.jpg" alt="" />
+            <img src="./assets/webdesign/scrub-starboy.jpg" alt="" />
+            <img src="./assets/webdesign/scrub-hendrix.jpg" alt="" />
           </div>
         </div>
 
