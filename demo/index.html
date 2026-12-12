@@ -2111,6 +2111,7 @@
   .dc4-panel code { font-size: 0.8rem; line-height: 1.85; color: var(--fg); }
   .dc4-panel-head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-bottom: 0.75rem; }
   .dc4-panel-head .dc-eyebrow { color: var(--muted); }
+  .dc4-video { margin-top: 1.75rem; }
   @media (prefers-reduced-motion: reduce) {
     #install * { transition-duration: 1ms !important; }
   }
@@ -3396,6 +3397,17 @@ kuinetic({ observe: true }).start()</code></pre>
 &lt;/script&gt;</code></pre>
                 </div>
               </div>
+            </div>
+          </div>
+
+          <div class="dc4-video" data-kui="fade-up 620ms delay:240ms on:enter">
+            <div class="dc4-panel dc4-panel-solo">
+              <div class="dc4-panel-head">
+                <span class="dc-eyebrow">A video URL to MP4 or WebM, for video-hero and video-backdrop (FFmpeg)</span>
+                <button type="button" class="copy-btn dc-ring" data-copy-target="dc4-ffmpeg">Copy</button>
+              </div>
+              <pre><code id="dc4-ffmpeg">ffmpeg -i "https://example.com/clip.m3u8" -an -c:v libx264 -crf 23 -movflags +faststart hero.mp4
+ffmpeg -i "https://example.com/clip.m3u8" -an -c:v libvpx-vp9 -crf 34 -b:v 0 hero.webm</code></pre>
             </div>
           </div>
         </div>
