@@ -100,6 +100,24 @@ describe('tween CSS properties', () => {
     }
   })
 
+  it('keeps relative width at auto while resolving a relative height', () => {
+    document.body.innerHTML = '<div data-kui="tween width:+=20 height:+=10 on:manual" style="width: auto; height: 30px"></div>'
+    const el = document.querySelector('div')!
+    const reporter = collectingReporter()
+    const animator = animatorOverBody(reporter).start()
+    try {
+      animator.activate(el)
+      expect(el.style.width).toBe('auto')
+      expect(el.style.getPropertyValue('--kui-tween-to-width-0')).toBe('')
+      expect(el.style.getPropertyValue('--kui-tween-to-width-ready')).toBe('none')
+      expect(el.style.getPropertyValue('--kui-tween-to-height-0')).toBe('40px')
+      expect(el.style.getPropertyValue('--kui-tween-to-height-ready')).toBe('kui-tween-to-height')
+      expect(reporter.messages.join()).toContain('parameter "width": cannot resolve a relative tween from the current width')
+    } finally {
+      animator.destroy()
+    }
+  })
+
   it('resolves a custom property before enabling its constructed keyframes', () => {
     const registerProperty = vi.fn()
     vi.stubGlobal('CSS', { registerProperty, supports: (property: string) => property === 'left' })
@@ -225,16 +243,14 @@ describe('tween CSS properties', () => {
     }
   })
 
-  it.each(['imported registration', 'unreadable stylesheet'])('preserves author registrations with an %s', (source) => {
+  it('preserves an imported author registration', () => {
     useConstructedSheets()
     const registerProperty = vi.fn()
     vi.stubGlobal('CSS', { registerProperty })
     const registration = { name: '--author-size', syntax: '<length>' }
     const imported = { cssRules: [{ cssRules: [{ name: '--other', syntax: '*' }, registration] }] }
-    const sheets = source === 'imported registration' ? [{
+    const sheets = [{
       cssRules: [{ selectorText: '.site' }, { styleSheet: null }, { styleSheet: imported }],
-    }] : [{
-      get cssRules(): never { throw new DOMException('Cross-origin stylesheet', 'SecurityError') },
     }]
     vi.spyOn(document, 'styleSheets', 'get').mockReturnValue(sheets as unknown as StyleSheetList)
     document.body.innerHTML = '<div data-kui="tween --author-size:20px"></div>'
@@ -242,6 +258,24 @@ describe('tween CSS properties', () => {
     try {
       expect(registerProperty).not.toHaveBeenCalled()
       expect(document.adoptedStyleSheets[0]!.cssRules[0]!.cssText).toContain('--author-size: var(')
+    } finally {
+      animator.destroy()
+    }
+  })
+
+  it('skips JS registration and installs keyframes when CSSOM denies access to a stylesheet', () => {
+    useConstructedSheets()
+    const registerProperty = vi.fn()
+    vi.stubGlobal('CSS', { registerProperty })
+    const readRules = vi.fn((): never => { throw new DOMException('Cross-origin stylesheet', 'SecurityError') })
+    const sheet = { get cssRules() { return readRules() } }
+    vi.spyOn(document, 'styleSheets', 'get').mockReturnValue([sheet] as unknown as StyleSheetList)
+    document.body.innerHTML = '<div data-kui="tween --cross-origin-size:20px"></div>'
+    const animator = animatorOverBody().start()
+    try {
+      expect(readRules).toHaveBeenCalled()
+      expect(registerProperty).not.toHaveBeenCalled()
+      expect(document.adoptedStyleSheets[0]!.cssRules[0]!.cssText).toContain('--cross-origin-size: var(')
     } finally {
       animator.destroy()
     }

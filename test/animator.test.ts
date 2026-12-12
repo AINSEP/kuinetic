@@ -52,6 +52,36 @@ describe('Animator.scan', () => {
     expect(el().style.getPropertyValue('animation-duration')).toBe('800ms')
   })
 
+  it('preserves an unset gated input while applying another input from the same effect', () => {
+    const registry = new Registry().registerPrimitive({
+      id: 'custom-fade',
+      renderer: 'css-keyframes',
+      channels: ['opacity'],
+      parameters: {},
+      supportedTimelines: ['time'],
+      supportedActivations: ['manual'],
+      perfClass: 'compositor',
+      reducedMotion: 'shorten',
+      variantFor: () => ({
+        schema: {
+          from: { type: 'number', default: '0', cssProperty: '--fade-from-wide' },
+          to: { type: 'number', default: '1', cssProperty: '--fade-to-wide' },
+        },
+        gatedVars: { '--fade-from-wide': '--fade-from', '--fade-to-wide': '--fade-to' },
+      }),
+    }).registerPreset({ name: 'custom-fade', primitive: 'custom-fade', keyframes: 'custom-fade' })
+    document.body.innerHTML = '<div data-kui="custom-fade above:md on:manual to:0.7" style="--fade-from: 0.4"></div>'
+    const animator = new Animator({ root: document.body, registry, capabilities: CAPS, binder: fakeBinder() }).start()
+    try {
+      expect(el().style.getPropertyValue('--fade-from')).toBe('0.4')
+      expect(el().style.getPropertyValue('--fade-from-wide')).toBe('')
+      expect(el().style.getPropertyValue('--fade-to-wide')).toBe('var(--kui-above-md-value) 0.7')
+      expect(el().style.getPropertyValue('--fade-to')).toBe('var(--fade-to-wide)')
+    } finally {
+      animator.destroy()
+    }
+  })
+
   it('processes the scan root itself, not only its descendants', () => {
     // A subtree inserted by MutationObserver usually carries the attribute on its top node.
     document.body.innerHTML = '<section data-kui="fade-up"><p>x</p></section>'

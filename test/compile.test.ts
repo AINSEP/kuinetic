@@ -528,7 +528,11 @@ describe('compile — viewport gates', () => {
   })
 })
 
-it('preserves the base value when a gated override is omitted or fails validation', () => {
+it.each([
+  ['', '0.4', undefined],
+  ['alpha:banana', '0.4', undefined],
+  ['alpha:0.7', 'var(--custom-alpha-wide, 0.4)', 'var(--kui-above-md-value) 0.7'],
+])('compiles the gated alpha override %j', (override, base, wide) => {
   const custom = new Registry().registerPrimitive({
     id: 'custom-fade',
     renderer: 'css-keyframes',
@@ -546,13 +550,11 @@ it('preserves the base value when a gated override is omitted or fails validatio
     { name: 'base-fade', primitive: 'custom-fade', keyframes: 'base-fade' },
     { name: 'wide-fade', primitive: 'custom-fade', keyframes: 'wide-fade' },
   ])
-  for (const override of ['', 'alpha:banana']) {
-    const parsed = parse(`base-fade below:md alpha:0.4, wide-fade above:md ${override}`)
-    const { vars, fxNames } = compile(parsed, custom, 'time')
-    expect(fxNames).toEqual(['base-fade', 'wide-fade'])
-    expect(vars['--custom-alpha']).toBe('0.4')
-    expect(vars).not.toHaveProperty('--custom-alpha-wide')
-  }
+  const parsed = parse(`base-fade below:md alpha:0.4, wide-fade above:md ${override}`)
+  const { vars, fxNames } = compile(parsed, custom, 'time')
+  expect(fxNames).toEqual(['base-fade', 'wide-fade'])
+  expect(vars['--custom-alpha']).toBe(base)
+  expect(vars['--custom-alpha-wide']).toBe(wide)
 })
 
 describe('clock-driven composition on one channel', () => {
