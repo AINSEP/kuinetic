@@ -152,7 +152,14 @@
     if (!groupEls.length) return
 
     var hamburger = root.querySelector('[data-nav-hamburger]')
-    var backdrop = root.querySelector('[data-nav-backdrop]')
+    var backdrop
+    if (hamburger && navPanel) {
+      // A fixed descendant of the blurred header is sized against the header.
+      backdrop = document.createElement('div')
+      backdrop.className = 'kui-nav-backdrop'
+      backdrop.hidden = true
+      document.body.appendChild(backdrop)
+    }
     var currentFile = location.pathname.split('/').pop()
 
     var groups = Array.prototype.map.call(groupEls, function (el) {
@@ -327,23 +334,12 @@
       })
     }
 
-    // Backdrop is the primary close-on-outside-click mechanism: a full-viewport layer behind the
-    // panel and in front of the page, so every click outside the panel has one unambiguous target
-    // to hit regardless of what's rendered underneath (fixes the panel appearing to sit over page
-    // content with nothing to click through to close it). The document-level listener below is
-    // kept as a fallback for pages that don't render a backdrop element.
-    if (backdrop) {
-      backdrop.addEventListener('click', function () {
-        setMobileOpen(false)
-      })
-    }
-
     document.addEventListener('click', function (event) {
       if (open) {
         var g = findGroup(open)
         if (g && !g.el.contains(event.target)) closeDropdown(open)
       }
-      if (mobileOpen && navPanel && !navPanel.contains(event.target) && event.target !== backdrop) {
+      if (mobileOpen && navPanel && !navPanel.contains(event.target)) {
         setMobileOpen(false)
       }
     })
