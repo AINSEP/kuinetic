@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Shared pin timing fixture</title>
+    <link rel="stylesheet" href="../../../demo/kuinetic.css" />
+    <style>
+      body { margin: 0; }
+      #outer { --kui-pin-duration: 1.2s; height: 360px; }
+      #inner-scroll { width: 280px; height: 140px; overflow: auto; }
+      #inner { height: 60px; }
+      .inner-tail { height: 140px; }
+      .page-tail { height: 100vh; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <section id="outer" data-kui="pin-section distance:1200px">
+        <div id="short" data-kui="scroll-fade 600ms ease:linear timeline:pin">Short</div>
+        <div id="long" data-kui="scroll-fade 1200ms ease:linear timeline:pin">Long</div>
+        <div data-kui="cascade:200ms">
+          <div id="first" data-kui="motion-path 450ms 100ms ease:linear timeline:pin repeat:2">First</div>
+          <div id="late" data-kui="motion-path 450ms 100ms ease:linear timeline:pin repeat:2">Late</div>
+        </div>
+        <div id="inner-scroll">
+          <section id="inner" data-kui="pin-section distance:400px">
+            <div id="inner-short" data-kui="scroll-fade 200ms ease:linear timeline:pin">Inner short</div>
+            <div id="inner-long" data-kui="scroll-fade 800ms ease:linear timeline:pin">Inner long</div>
+          </section>
+          <div class="inner-tail"></div>
+        </div>
+      </section>
+      <div class="page-tail"></div>
+    </main>
+    <script src="../../../demo/kuinetic.js"></script>
+    <script>kuinetic.kuinetic().start()</script>
+  </body>
+</html>

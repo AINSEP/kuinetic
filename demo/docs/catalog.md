@@ -189,6 +189,42 @@ written, `to:` wins and differing values warn.
 > timeline:pin"` holds a card still and unwinds half a turn across the hold. `timeline:pin` needs
 > no browser scroll-timeline support — it is a paused animation and a negative delay.
 
+**Shared pin timing with `--kui-pin-duration`.** Set a CSS time on the pinned element to map its
+full scroll range to one elapsed time for every `timeline:pin` track inside it. At 50% of a `1.2s`
+stage, a `600ms` track with zero delay is complete and a `1.2s` track is halfway. Scroll back to
+seek earlier frames. Each track keeps its own duration, delay, stagger and repeat count. Set the
+stage span to cover the latest track end, including its delay, stagger and all iterations.
+By default, each animated element uses its own compiled span, including its group's stagger.
+A nested pin starts with that default and can set a span of its own.
+
+These four travellers cross on two routes. Each pair sets its own `cascade:` gap, and each traveller
+sets its own `from:` and `to:` stops along the route. The last blue traveller starts at `60ms + 180ms`
+and takes `960ms`, finishing exactly at `1.2s`. Its fade starts alongside its path with `at:with`.
+The signal lamp uses ordinary time playback and keeps bobbing while scroll is still.
+
+```css
+.crossing { --kui-pin-duration: 1.2s; min-height: 170px; }
+.crossing .flight, .crossing .flight > span { position: absolute; inset: 0 auto auto 0; }
+.crossing .amber { color: #b45309; }
+.crossing .blue { color: #2563eb; }
+.crossing .signal { position: absolute; inset: 12px auto auto 158px; }
+```
+
+```html
+<section class="crossing" data-kui="pin-section distance:150vh" aria-label="Crossing flight paths">
+  <div class="flight amber" data-kui="cascade:120ms">
+    <span data-kui="motion-path path:'M 24 24 L 264 144 L 312 96' from:0% to:90% 600ms 60ms ease:linear timeline:pin">▲</span>
+    <span data-kui="motion-path path:'M 24 24 L 264 144 L 312 96' from:10% to:100% 600ms 60ms ease:linear timeline:pin">▲</span>
+  </div>
+  <div class="flight blue" data-kui="cascade:180ms">
+    <span data-kui="motion-path path:'M 304 24 L 64 144 L 16 96' from:0% to:95% 960ms 60ms ease:linear timeline:pin">◆</span>
+    <span data-kui="motion-path path:'M 304 24 L 64 144 L 16 96' from:5% to:100% 960ms 60ms ease:linear timeline:pin,
+      scroll-fade opacity:0.25 960ms at:with ease:linear">◆</span>
+  </div>
+  <span class="signal" data-kui="floating-shapes distance:4px 3s on:load" aria-hidden="true">●</span>
+</section>
+```
+
 > `scroll-skew` writes the `transform` shorthand, because CSS never gave skew an independent
 > property beside `translate`/`rotate`/`scale`. It is the only effect in the catalog that touches
 > `transform`, and it declares its own `skew` channel to keep it that way.
