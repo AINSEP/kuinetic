@@ -106,6 +106,7 @@ export const SUBTREE_CHANNEL = 'subtree'
 export type NamedActivation =
   | 'load'
   | 'enter'
+  | 'enter-hover'
   | 'leave'
   | 'hover'
   | 'unhover'

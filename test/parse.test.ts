@@ -170,6 +170,11 @@ describe('parse', () => {
       expect(parse('fade-up latch:once').warnings.join()).toContain('expected true or false')
     })
 
+    it('accepts the hover-replaying entrance as a standalone activation', () => {
+      expect(parse('fade-up on:enter-hover').activation).toBe('enter-hover')
+      expect(parse('fade-up on:enter-hover/leave').warnings.join()).toContain('must be used on its own')
+    })
+
     it('hoists timeline: and threshold:', () => {
       const result = parse('parallax-y timeline:view threshold:30%')
       expect(result.timeline).toBe('view')

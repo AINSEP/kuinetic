@@ -368,7 +368,7 @@ const RM_POLICIES = Object.keys({ shorten: 0, crossfade: 0, disable: 0 } satisfi
  * the parser by `test/describe.test.ts`: each spelling must land in this field.
  */
 const ELEMENT_KEYS: Record<ElementField, KeySpec> = {
-  activation: { key: 'on', type: 'text', default: '', spellings: ['enter', 'load', 'hover', 'click', 'hover/unhover'] },
+  activation: { key: 'on', type: 'text', default: '', spellings: ['enter', 'load', 'hover', 'click', 'hover/unhover', 'enter-hover'] },
   via: { key: 'via', type: 'text', default: '', spellings: ['#play'] },
   actions: { key: 'actions', type: 'text', default: '', spellings: ['play/pause/resume/reset', 'play/none/none/reset'] },
   timeline: { key: 'timeline', type: 'keyword', default: '', spellings: TIMELINES, keywords: TIMELINES },

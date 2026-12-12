@@ -50,6 +50,8 @@ Use `latch:true` to hold the final frame once a scroll-driven effect reaches the
 
 Named `on:hover` accepts a touch tap alongside mouse hover and keyboard focus. With `on:hover/unhover`, tap once to play in and tap the same source again to play out. Scrolling gestures do not trigger a tap. Use raw pointer event names when the interaction needs the browser's pointer events directly.
 
+Use `on:enter-hover` to play once on viewport entry and replay from the beginning when the visitor hovers, focuses, or taps after the animation finishes. For example, `fade-up on:enter-hover` keeps its entrance gate and accepts replay without reversing.
+
 For viewport triggers such as `on:enter` and `on:enter/leave`, `root-margin:` adjusts the observer's viewport. Use one to four `px` or `%` values in top/right/bottom/left order. Quote a multi-value margin. For example, `fade-up root-margin:'0px 0px -15% 0px'` waits until the element crosses the inset bottom edge.
 
 ## Legend

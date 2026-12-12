@@ -79,6 +79,7 @@ const NAMED_TRIGGERS: Record<NamedActivation, ActivationTrigger> = {
   load: { kind: 'immediate' },
   manual: { kind: 'manual' },
   enter: { kind: 'observed', when: 'enter' },
+  'enter-hover': { kind: 'observed', when: 'enter' },
   leave: { kind: 'observed', when: 'leave' },
   hover: { kind: 'events', types: ['pointerenter', 'focusin'] },
   unhover: { kind: 'events', types: ['pointerleave', 'focusout'] },
@@ -102,6 +103,7 @@ const SUPPORT_PROXIES: Record<NamedActivation, readonly NamedActivation[]> = {
   load: ['load'],
   manual: ['manual'],
   enter: ['enter'],
+  'enter-hover': ['enter'],
   leave: ['enter'],
   hover: ['hover'],
   unhover: ['hover'],
@@ -230,6 +232,9 @@ export function validateActivation(value: string): string[] {
   // neither can be the *exit* half of anything: `pointerenter/load` would play the effect out
   // before it had played in. Rejecting it here beats binding a pair that can only misbehave.
   const end = names[1]
+  if (end !== undefined && names.includes('enter-hover')) {
+    return ['activation "enter-hover" must be used on its own']
+  }
   if (end !== undefined && (end === 'load' || end === 'manual')) {
     return [`activation "${value}" cannot end on "${end}" — an exit needs an event to fire on`]
   }

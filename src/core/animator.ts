@@ -148,6 +148,7 @@ interface GroupWrites {
 }
 
 function cssRestartMode(activation: Activation | null, config: ElementConfig, target: CompiledTarget) {
+  if (activation === 'enter-hover') return 'restart'
   const trigger = activation && resolveActivationSpec(activation)
   if (!trigger || trigger.end || trigger.start.kind !== 'events') return
   if (config.activationSource !== undefined) return trigger.source === 'click' ? 'remote-click' : 'restart'
@@ -1065,11 +1066,10 @@ export class Animator {
       this.activateOne(el)
       return
     }
-    // A grouped derived match is activated by its host's one group binding (B-a), never its own.
-    if (skipsOwnBinding(state)) return
-    // `planStyles` only sets `activation: null` when `gate !== 'deferred'` (see style-plan.ts);
-    // the early return just above guarantees `gate === 'deferred'` here, so this is always real.
+    // A grouped match enters with its group but replays when the visitor hovers that match.
     const activation = stylePlan.activation!
+    if (activation === 'enter-hover') this.bindFinishedHover(el, state)
+    if (skipsOwnBinding(state)) return
     const releaseBinding = this.binder.bind(el, activation, {
       threshold: config.threshold,
       ...(config.rootMargin === undefined ? {} : { rootMargin: config.rootMargin }),
@@ -1103,6 +1103,16 @@ export class Animator {
     if (!actions && isOneShot(resolveActivationSpec(activation))) {
       state.releaseActivation = releaseOnce
     }
+  }
+
+  private bindFinishedHover(el: Element, state: InstanceState): void {
+    const release = this.binder.bind(el, 'hover', {
+      threshold: '0%',
+      activate: () => {
+        if (state.status === 'finished' && !state.cancelled) this.activateOne(el)
+      },
+    })
+    state.controller.signal.addEventListener('abort', release)
   }
 
   /**
