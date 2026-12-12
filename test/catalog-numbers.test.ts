@@ -75,7 +75,9 @@ describe('count cascade timing', () => {
     root.append(document.importNode(page.querySelector('.hero-media-stats')!, true))
     animator.start()
 
-    for (const card of root.querySelectorAll<HTMLElement>('.hero-stat')) {
+    const members = [...root.querySelectorAll<HTMLElement>('.hero-media-stats > div')]
+    expect(members.map((member) => member.style.getPropertyValue('--kui-i'))).toEqual(['0', '1', '2', '3'])
+    for (const card of root.querySelectorAll<HTMLElement>('.hero-stat[tabindex]')) {
       expect(card.style.getPropertyValue('--kui-i')).toBe('')
     }
     const counters = [...root.querySelectorAll('.kui-count-decorative')]
