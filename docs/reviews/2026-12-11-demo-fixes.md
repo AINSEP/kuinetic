@@ -1,14 +1,14 @@
 # Demo fixes audit — 2026-12-11
 
-1. OPEN — Scroll resets figure margins locally, and shared card captions still need a consistent code-and-chip stack.
-2. OPEN — The nav generator emits a theme button while migrated pages give nav.js a mount.
-3. OPEN — The mobile scrim is fixed inside the blurred header.
-4. OPEN — Index video dots use their painted diameter as their button size.
-5. OPEN — The exit switcher has all requested choices (6e48488), but the effects have no individual cards.
-6. OPEN — Scroll has fixed bar-y and ring examples, but no dedicated cards for the four effects.
-7. OPEN — The index heading and kicker omit CSS.
-8. OPEN — Scroll's copy was cleaned in a60aef1; remaining demo captions need a sweep.
-9. OPEN — Data Hover still declares four cascade grids and a targeted segments cascade; verify rank and playback in the browser.
-10. OPEN — Page invariants sample warnings; sweep full demo declarations and fix in-scope refusals.
-11. OPEN — Mobile checks count stacking candidates without measuring each card's pin and progress.
-12. OPEN — Play to Pause has click-state coverage (f532154) without a geometry assertion, and Reveals only demos the pixel curtain cover.
+1. DONE (2ba2bd5) — Shared figure margins are zero and contract chips sit beneath the attribute; Tween uses the same order (3dadb4a).
+2. DONE (4a4bf8c) — Removed the stale generator and its npm command; nav.js owns the theme mount.
+3. DONE (4a4bf8c) — The scrim mounts at body level and covers the page, including its progress indicators (b0c0e83).
+4. DONE (321e98a) — Hero dots keep their painted glyphs inside separate 24×24px buttons.
+5. DONE (70c0f53) — Reveals has 15 replayable exit cards using the existing presets.
+6. DONE (defa0fb) — All four scroll tracks have dedicated cards; the ring uses the outer SVG as its view subject (7f81550).
+7. DONE (321e98a) — The index headline identifies the CSS library and its HTML attribute API above the fold.
+8. DONE (0102471) — Trimmed remaining live-demo explanations to short copy or code.
+9. DONE (3fa95c0) — Verified five cascade cases; counters use card-level targets, nested meters use explicit timing, segments keep their cascade, and tilt stays pointer-driven.
+10. DONE (666ce08) — Found zero composition refusals in 972 distinct page-level declarations and switcher choices across 18 HTML files on the finished branch.
+11. DONE (7f81550) — Chromium scrolls all four stacking cards through their pin and confirms increasing progress at 390px and 1280px.
+12. DONE (198cc69) — Play to Pause renders two vertical bars; Reveals plays all nine curtain covers on a shared stage (70c0f53).
