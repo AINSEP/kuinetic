@@ -645,29 +645,26 @@
         <div class="matrix-group">
           <p class="matrix-group-label">Draws</p>
           <div class="demo-grid" data-kui="cascade:90ms">
-            <figure class="demo-card tone-a">
+            <figure class="demo-card tone-a" data-show-code="auto">
               <button type="button" class="ambient-stage icon-stage" aria-label="Replay the checkmark" data-kui="switcher stage:#ambient-checkmark">
                 <svg viewBox="0 0 48 48" aria-hidden="true">
                   <path class="draw-path" id="ambient-checkmark" d="M8 26 L20 38 L40 10" data-kui="checkmark-draw on:enter" />
                 </svg>
               </button>
-              <figcaption class="kui-has-toggle"><code data-show-code-caption></code><button type="button" class="kui-show-code-toggle" data-show-code-target="ambient-checkmark">Show code</button></figcaption>
             </figure>
-            <figure class="demo-card tone-b">
+            <figure class="demo-card tone-b" data-show-code="auto">
               <button type="button" class="ambient-stage icon-stage" aria-label="Replay the cross" data-kui="switcher stage:#ambient-cross">
                 <svg viewBox="0 0 48 48" aria-hidden="true">
                   <path class="draw-path" id="ambient-cross" d="M10 10 L38 38 M38 10 L10 38" data-kui="cross-draw on:enter" />
                 </svg>
               </button>
-              <figcaption class="kui-has-toggle"><code data-show-code-caption></code><button type="button" class="kui-show-code-toggle" data-show-code-target="ambient-cross">Show code</button></figcaption>
             </figure>
-            <figure class="demo-card tone-a">
+            <figure class="demo-card tone-a" data-show-code="auto">
               <button type="button" class="ambient-stage icon-stage" aria-label="Replay the signature" data-kui="switcher stage:#ambient-signature">
                 <svg class="is-wide" viewBox="0 0 100 40" aria-hidden="true">
                   <path class="draw-path" id="ambient-signature" d="M4 30 C 10 10, 18 10, 22 24 C 26 38, 30 12, 40 20 C 48 26, 46 40, 56 32 C 64 26, 70 14, 80 20 C 88 24, 84 36, 96 30" data-kui="draw-signature on:enter" />
                 </svg>
               </button>
-              <figcaption class="kui-has-toggle"><code data-show-code-caption></code><button type="button" class="kui-show-code-toggle" data-show-code-target="ambient-signature">Show code</button></figcaption>
             </figure>
           </div>
         </div>
@@ -711,7 +708,7 @@
         <div class="matrix-group">
           <p class="matrix-group-label">Logo build</p>
           <div class="demo-grid">
-            <figure class="demo-card tone-b">
+            <figure class="demo-card tone-b" data-show-code="auto">
               <button type="button" class="ambient-stage icon-stage" aria-label="Replay the logo build" data-kui="switcher stage:#ambient-logo">
                 <span class="logo-parts" id="ambient-logo" data-kui="logo-build target:.logo-part cascade:110ms on:enter" aria-hidden="true">
                   <span class="logo-part logo-part-a"></span>
@@ -719,7 +716,6 @@
                   <span class="logo-part logo-part-c"></span>
                 </span>
               </button>
-              <figcaption class="kui-has-toggle"><code data-show-code-caption></code><button type="button" class="kui-show-code-toggle" data-show-code-target="ambient-logo">Show code</button></figcaption>
             </figure>
           </div>
         </div>
@@ -822,14 +818,14 @@
       whenReady(function () {
         var kui = window.__kui
 
-        // heart-fill and bookmark-fill: the click fills, the next click un-fills.
+        // heart-fill and bookmark-fill: the click fills, the next click un-fills. Both directions
+        // drive the same playhead, so a press mid-reverse turns it around instead of restarting.
         document.querySelectorAll('.fill-toggle').forEach(function (button) {
           var solid = button.querySelector('[data-kui]')
-          var effect = solid.getAttribute('data-kui').split(' ')[0]
           button.addEventListener('click', function () {
             var on = button.getAttribute('aria-pressed') !== 'true'
             button.setAttribute('aria-pressed', String(on))
-            if (on) kui.play(solid, effect)
+            if (on) kui.activate(solid)
             else kui.control(solid).reverse()
           })
         })

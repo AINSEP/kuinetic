@@ -257,15 +257,10 @@
   .accordion-panel { height: 0; overflow: hidden; }
   .accordion-panel[data-open] { height: auto; }
   .accordion-panel-inner { padding: 0 1.25rem 1.25rem; color: var(--muted); line-height: 1.65; font-size: 0.9rem; max-width: 60ch; }
-  .accordion-panel-inner code { font-size: 0.85em; padding: 0.1em 0.4em; border-radius: 4px; background: var(--bg); border: 1px solid var(--border); color: var(--fg); }
 
   /* ---------- page-specific: tabs (flip-indicator) ---------- */
   .tabs { margin-top: 2.5rem; }
   .matrix-group .tabs { margin-top: 0; }
-  /* The reset above assumes .tabs is a matrix-group's first child, same as .accordion's own
-     reset — true everywhere else, but this one group stacks the accordion directly above the
-     tabs, so both landing on margin-top:0 left them touching with no gap between them. */
-  .matrix-group .accordion + .tabs { margin-top: 2rem; }
   .tablist { position: relative; display: inline-flex; gap: 0.2rem; padding: 0.3rem; border: 1px solid var(--border); border-radius: 999px; background: var(--surface); }
   .tab-indicator { position: absolute; top: 0.3rem; left: 0.3rem; height: calc(100% - 0.6rem); border-radius: 999px; background: var(--accent); z-index: 0; }
   .tab-btn { position: relative; z-index: 1; padding: 0.55rem 1.15rem; border-radius: 999px; border: none; background: none; font: inherit; font-size: 0.85rem; font-weight: 590; color: var(--muted); }
@@ -884,59 +879,68 @@
         </div>
 
         <div class="matrix-group">
-          <p class="matrix-group-label">accordion-height &amp; tab-indicator-slide</p>
-          <div class="accordion">
+          <p class="matrix-group-label">accordion-height</p>
+          <div class="matrix-group-controls">
+            <button type="button" class="kui-show-code-toggle" data-show-code-target="faq-accordion">Show code</button>
+          </div>
+          <div class="accordion" id="faq-accordion">
             <div class="accordion-item">
               <button type="button" class="accordion-header" aria-expanded="true" aria-controls="faq-1">
-                Return springs
+                Shipping
                 <span class="plus" aria-hidden="true">+</span>
               </button>
               <div class="accordion-panel" id="faq-1" data-kui="accordion-height" data-open>
                 <div class="accordion-panel-inner">
-                  The <code>draggable</code> presets use <code>return:true</code> with different springs (<code>elastic-pull</code>, <code>rubber-band</code>, and <code>snap-back</code> at <code>stiffness:260</code>).
+                  Orders leave the atelier within two working days, wrapped by hand.
                 </div>
               </div>
             </div>
             <div class="accordion-item">
               <button type="button" class="accordion-header" aria-expanded="false" aria-controls="faq-2">
-                Gesture state
+                Returns
                 <span class="plus" aria-hidden="true">+</span>
               </button>
               <div class="accordion-panel" id="faq-2" data-kui="accordion-height">
                 <div class="accordion-panel-inner">
-                  <code>swipeable</code> and <code>pressable</code> expose <code>state</code> through <code>data-kui-swipe</code> and <code>data-kui-pressed</code>.
+                  Send any piece back within 30 days. Tailored orders are final.
                 </div>
               </div>
             </div>
             <div class="accordion-item">
               <button type="button" class="accordion-header" aria-expanded="false" aria-controls="faq-3">
-                FLIP replay
+                Fittings
                 <span class="plus" aria-hidden="true">+</span>
               </button>
               <div class="accordion-panel" id="faq-3" data-kui="accordion-height">
                 <div class="accordion-panel-inner">
-                  <code>grid-to-list attribute:class</code> &middot; <code>expand-to-modal attribute:class</code>
+                  Book a private fitting at the studio, Tuesday to Saturday.
                 </div>
               </div>
             </div>
           </div>
+        </div>
 
-          <div class="tabs">
-            <div class="tablist" role="tablist" aria-label="Layout patterns">
+        <div class="matrix-group">
+          <p class="matrix-group-label">tab-indicator-slide</p>
+          <div class="matrix-group-controls">
+            <button type="button" class="kui-show-code-toggle" data-show-code-target="product-tabs">Show code</button>
+          </div>
+          <div class="tabs" id="product-tabs">
+            <div class="tablist" role="tablist" aria-label="Product details">
               <span class="tab-indicator" data-kui="tab-indicator-slide follow:.tab-btn.is-active" aria-hidden="true"></span>
-              <button type="button" class="tab-btn is-active" role="tab" id="tab-grid" aria-selected="true" aria-controls="panel-grid">Grid</button>
-              <button type="button" class="tab-btn" role="tab" id="tab-list" aria-selected="false" aria-controls="panel-list">List</button>
-              <button type="button" class="tab-btn" role="tab" id="tab-masonry" aria-selected="false" aria-controls="panel-masonry">Masonry</button>
+              <button type="button" class="tab-btn is-active" role="tab" id="tab-details" aria-selected="true" aria-controls="panel-details">Details</button>
+              <button type="button" class="tab-btn" role="tab" id="tab-fit" aria-selected="false" aria-controls="panel-fit">Fit</button>
+              <button type="button" class="tab-btn" role="tab" id="tab-care" aria-selected="false" aria-controls="panel-care">Care</button>
             </div>
             <div class="tab-panels">
-              <div class="tab-panel" id="panel-grid" role="tabpanel" aria-labelledby="tab-grid">
-                <p>Even columns with a fixed aspect ratio.</p>
+              <div class="tab-panel" id="panel-details" role="tabpanel" aria-labelledby="tab-details">
+                <p>Double-faced wool, hand-finished seams, horn buttons.</p>
               </div>
-              <div class="tab-panel" id="panel-list" role="tabpanel" aria-labelledby="tab-list" hidden>
-                <p>One column with <code>grid-to-list</code>.</p>
+              <div class="tab-panel" id="panel-fit" role="tabpanel" aria-labelledby="tab-fit" hidden>
+                <p>Relaxed through the shoulder. Take your usual size.</p>
               </div>
-              <div class="tab-panel" id="panel-masonry" role="tabpanel" aria-labelledby="tab-masonry" hidden>
-                <p>Tightly packed columns with <code>masonry-reflow</code>.</p>
+              <div class="tab-panel" id="panel-care" role="tabpanel" aria-labelledby="tab-care" hidden>
+                <p>Dry clean only. Store on a wide hanger.</p>
               </div>
             </div>
           </div>
@@ -1081,8 +1085,7 @@
           <p class="matrix-group-label">card-flip-y · cube-rotate · book-page-turn · fold-panel</p>
           <div class="matrix-group-controls" data-kui="switcher stage:#flip-stage print:#flip-line">
             <button type="button" value="card-flip-y 1200ms on:enter">card-flip-y</button>
-            <button type="button" value="cube-rotate 1200ms on:enter repeat:2 yoyo:true repeat-delay:450ms">cube-rotate</button>
-            <button type="button" value="book-page-turn 1200ms on:enter repeat:2 yoyo:true repeat-delay:450ms">book-page-turn</button>
+            <button type="button" value="book-page-turn 1200ms on:enter repeat:2 yoyo:true">book-page-turn</button>
             <button type="button" value="fold-panel 1200ms on:enter">fold-panel</button>
             <button type="button" class="motion-pause" id="cube-pause"></button>
           </div>
@@ -1116,10 +1119,11 @@
           <h2 data-kui="fade-up on:enter">Media</h2>
         </div>
 
-        <div class="matrix-group">
+        <div class="matrix-group" id="media-group">
           <p class="matrix-group-label">before-after-wipe &amp; lightbox-open</p>
           <div class="matrix-group-controls">
             <button type="button" data-kui="switcher stage:.media-replay">Replay both</button>
+            <button type="button" class="kui-show-code-toggle" data-show-code-target="media-group">Show code</button>
           </div>
           <div class="demo-grid is-duo">
             <figure class="demo-card" data-show-code="auto">
@@ -1538,7 +1542,9 @@
           button.setAttribute('aria-expanded', 'true')
           button.classList.add('is-active')
           openMenuButton = button
-          window.__kui.activate(panel.matches('[data-kui]') ? panel : panel.querySelector('[data-kui]'))
+          // replay, not activate: a fast reopen lands while the last open is still running, and
+          // activate() ignores a running element. replay() restarts it from the from-state.
+          window.__kui.replay(panel.matches('[data-kui]') ? panel : panel.querySelector('[data-kui]'))
           panel.querySelector('.menu-close').focus({ preventScroll: true })
         })
       })
