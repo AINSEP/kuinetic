@@ -18,3 +18,7 @@
 - Viewport-gated pin hold with live progress — OPEN. The showcase sidebar still overrides inline sticky positioning (`9039224`).
 - Single-element cube and book end states — OPEN. The default quarter turn and page turn hold their final angles.
 - Gradient border host masking and contract — OPEN. Both rings mask the animated host.
+
+## Implementation notes
+
+- Gradient rings use a masked pseudo-element and its existing composition channel. The existing `mask` channel describes effects that intentionally mask the host. The rings need no new masking contract.

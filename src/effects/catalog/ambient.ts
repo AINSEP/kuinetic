@@ -3,6 +3,7 @@ import type { Preset, Primitive } from '../../core/types.js'
 import type { Registry } from '../../core/registry.js'
 import {
   AMBIENT_DRIFT_PARAMETERS,
+  AMBIENT_GRADIENT_RING_DESCRIPTOR,
   AMBIENT_PRESET_DESCRIPTORS,
   AMBIENT_PULSE_PARAMETERS,
 } from '../../shared/motion/ambient.js'
@@ -36,24 +37,8 @@ export const AMBIENT_PRIMITIVES: Primitive[] = [
     reducedMotion: 'disable',
     perfClass: 'continuous',
   }),
-  /*
-   * `gradient-rotate-border` and `gradient-border` are not background fills, and a second
-   * primitive is how this catalog says so — the same reason `ambient-tint` exists beside
-   * `ambient-gradient` above. Channels are per-primitive, so a different channel set means a
-   * different primitive; folding these into `ambient-gradient` would make `gradient-mesh` and
-   * `aurora` claim a mask and a box they never touch, and `aurora, pin` would start reporting a
-   * conflict that isn't there.
-   *
-   * What the ring rules actually write (`ambient.css`) beyond the gradient: `mask` +
-   * `mask-composite`, which subtract the element's own content box to leave a ring — the same
-   * physical property `media-mask` claims under the `'mask'` channel — and `position: relative`
-   * plus a `padding` that *is* the ring's thickness — `position` as `pin` and `background-media`
-   * claim it, `padding` as `header-shrink` does. Declared only as `background`, a
-   * `gradient-border, pin-section` pair composed silently while both decided the host's
-   * `position`, and `gradient-border, mask-reveal` while both wrote `mask`.
-   */
-  cssPrimitive('ambient-gradient-ring', [CHANNEL.background, 'mask', 'position', 'padding'], {
-    parameters: AMBIENT_DRIFT_PARAMETERS,
+  cssPrimitive(AMBIENT_GRADIENT_RING_DESCRIPTOR.id, AMBIENT_GRADIENT_RING_DESCRIPTOR.channels, {
+    parameters: AMBIENT_GRADIENT_RING_DESCRIPTOR.parameters,
     defaultActivation: 'load',
     reducedMotion: 'disable',
     perfClass: 'continuous',

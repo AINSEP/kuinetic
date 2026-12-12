@@ -111,15 +111,40 @@
     }
   }
 
-  /* --- gradient-rotate-border: a flowing linear gradient masked down to a ring, so the
-     "rotation" reads as light travelling around an edge rather than the box literally spinning
-     (spinning the whole box would rotate its content, too). Same `mask-composite: exclude` ring
-     technique as `gradient-border` below, and the same hazard: it subtracts this element's own
-     content box, so putting the name on real content deletes the content. It paints an edge, not
-     a fill, and needs its own element — the ring goes behind or around the content, never on it. --- */
+  /* The animated position inherits into the ring. Only the ring's box is masked. */
+  @property --kui-gradient-border-position {
+    syntax: '<percentage>';
+    inherits: true;
+    initial-value: 0%;
+  }
 
-  [data-kui-fx~='gradient-rotate-border'] {
+  [data-kui-fx~='gradient-rotate-border'],
+  [data-kui-fx~='gradient-border'] {
     position: relative;
+    --kui-gradient-border-position: 0%;
+  }
+  [data-kui-fx~='gradient-rotate-border'] {
+    --kui-fx-gradient-rotate-border-iterations: infinite;
+  }
+  [data-kui-fx~='gradient-border'] {
+    --kui-fx-gradient-border-iterations: infinite;
+  }
+
+  [data-kui-fx~='gradient-rotate-border']::before,
+  [data-kui-fx~='gradient-border']::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    background-size: 300% 100%;
+    background-position: var(--kui-gradient-border-position) 50%;
+    padding: var(--kui-gradient-border-width, 3px);
+    mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    mask-composite: exclude;
+  }
+
+  [data-kui-fx~='gradient-rotate-border']::before {
     background-image: linear-gradient(
       90deg,
       var(--kui-ambient-c1, var(--kui-c1, #f472b6)),
@@ -128,55 +153,30 @@
       var(--kui-ambient-c4, var(--kui-c4, #fbbf24)),
       var(--kui-ambient-c1, var(--kui-c1, #f472b6))
     );
-    background-size: 300% 100%;
-    padding: 3px;
-    mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
-    mask-composite: exclude;
-    -webkit-mask-composite: xor;
-    --kui-fx-gradient-rotate-border-iterations: infinite;
   }
   @keyframes kui-gradient-rotate-border {
     from {
-      background-position: 0% 50%;
+      --kui-gradient-border-position: 0%;
     }
     to {
-      background-position: 300% 50%;
+      --kui-gradient-border-position: 300%;
     }
   }
 
-  /* --- gradient-border: gradient-rotate-border's author-coloured sibling. Same ring mask, same
-     `background-position` animation — a *native* property, deliberately, not an angle held in a
-     custom property the way `beam-border`'s conic gradient does it; a native property needs no
-     `@property` registration to interpolate, so this keeps working in any engine.
-     The only real difference is the stop list: `from → to → from` rather than a four-stop
-     rainbow, so authoring the pair reads as one clean sweep. That repeated `from` at 100% is
-     what makes the loop seamless — the strip's right edge meets its own left edge.
-     It was called `gradient` until the name was found to be a lie: `mask-composite: exclude`
-     subtracts this element's own content box, so `data-kui="gradient"` on real content deletes
-     the content. Like `gradient-rotate-border` and `beam-border`, it paints an edge, not a fill,
-     and needs its own element — the ring goes behind or around the content, never on it. --- */
-
-  [data-kui-fx~='gradient-border'] {
-    position: relative;
+  [data-kui-fx~='gradient-border']::before {
     background-image: linear-gradient(
       90deg,
       var(--kui-ambient-c1, var(--kui-c1, #7c3aed)),
       var(--kui-ambient-c2, var(--kui-c2, #fbbf24)),
       var(--kui-ambient-c1, var(--kui-c1, #7c3aed))
     );
-    background-size: 300% 100%;
-    padding: var(--kui-gradient-border-width, 3px);
-    mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
-    mask-composite: exclude;
-    -webkit-mask-composite: xor;
-    --kui-fx-gradient-border-iterations: infinite;
   }
   @keyframes kui-gradient-border {
     from {
-      background-position: 0% 50%;
+      --kui-gradient-border-position: 0%;
     }
     to {
-      background-position: 300% 50%;
+      --kui-gradient-border-position: 300%;
     }
   }
 
@@ -422,8 +422,9 @@
       background-image: none;
     }
 
-    [data-kui-fx~='gradient-rotate-border'],
-    [data-kui-fx~='gradient-border'] {
+    [data-kui-fx~='gradient-rotate-border']::before,
+    [data-kui-fx~='gradient-border']::before {
+      forced-color-adjust: none;
       background-image: none;
       background-color: CanvasText;
     }

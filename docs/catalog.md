@@ -996,10 +996,9 @@ Primitives 8, 9, 11, 12. Almost entirely `css`.
 `scanline` · `dot-grid-drift` · `line-grid-drift` · `floating-shapes` · `float` · `bob` · `orbit` ·
 `starfield` · `glow-pulse` · `spotlight-follow` · `wave-blob`
 
-> `gradient-border` is `gradient-rotate-border`'s author-coloured sibling: same ring mask and
-> `background-position` spin, but a `from:` → `to:` → `from:` two-stop list instead of the
-> four-stop rainbow. Both, like `beam-border`, subtract their own content box to leave a ring —
-> put the name on its own element, never on real content, or the mask deletes the content.
+> `gradient-border` sweeps from `from:` to `to:` and back. `gradient-rotate-border` defaults
+> to four colors. Both paint their animated ring on `::before`, leaving the host's background,
+> padding and content intact. Use either effect directly on a card or container with content.
 
 > **Colours.** `from:` sets `--kui-ambient-c1`; `to:` sets `--kui-ambient-c2`. Both inherit, so an
 > outer `aurora from:#f0f to:#0ff` retints any ambient effect nested inside it — that sharing is
