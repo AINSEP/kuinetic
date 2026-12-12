@@ -123,18 +123,26 @@ async function checkFillToggles(page, check) {
       animation.finish()
       await animation.finished
       const filled = getComputedStyle(solid).clipPath
+      // The endpoint is `inset(0 0 0 0)`, but the start is `inset(100% 0 0 0)`, and Chromium
+      // interpolates the top offset across units: at the end it reports `inset(0% 0px 0px)`,
+      // keeping the percentage unit it started from rather than the literal `inset(0px)`. The
+      // contract is "fully revealed", so read the offsets as numbers instead of pinning one
+      // serialisation of an interpolated value.
+      const offsets = [...filled.matchAll(/(-?[\d.]+)(%|px)/g)]
+      const revealed = filled.startsWith('inset(') && offsets.length > 0 &&
+        offsets.every((match) => Number.parseFloat(match[1]) === 0)
       button.click()
       animation.finish()
       await new Promise(requestAnimationFrame)
       const empty = [button.getAttribute('aria-pressed'), getComputedStyle(solid).opacity]
-      return { initial, midpoint, reversed, resumed, sameTrack, filled, empty }
+      return { initial, midpoint, reversed, resumed, sameTrack, filled, revealed, empty }
     }, name)
-    const { initial, midpoint, reversed, resumed, sameTrack, filled, empty } = result
+    const { initial, midpoint, reversed, resumed, sameTrack, revealed, empty } = result
     check(`${name} changes direction in place and settles at both endpoints`,
       initial[0] === 'false' && initial[1] === '0' &&
       reversed?.[0] === 'false' && reversed[1] === -1 && Math.abs(reversed[2] - midpoint) < 1 &&
       resumed?.[0] === 'true' && resumed[1] === 1 && Math.abs(resumed[2] - midpoint) < 1 &&
-      sameTrack && filled === 'inset(0px)' && empty?.[0] === 'false' && empty[1] === '0',
+      sameTrack && revealed && empty?.[0] === 'false' && empty[1] === '0',
       JSON.stringify(result))
   }
 }
