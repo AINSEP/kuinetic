@@ -213,10 +213,8 @@
        through around the panel's edges, and there's no reliable "outside" target to click to
        close it. See nav.js's setMobileOpen/backdrop wiring. */
     .kui-nav-backdrop {
-      position: fixed; inset: 0; z-index: 1;
+      position: fixed; inset: 0; z-index: 99;
       background: color-mix(in srgb, var(--bg) 70%, transparent);
-      backdrop-filter: blur(2px);
-      -webkit-backdrop-filter: blur(2px);
     }
     .nav-links {
       position: absolute; top: calc(100% + 0.6rem); left: 0; right: 0; z-index: 2;
@@ -646,7 +644,6 @@ figure .kui-show-code-toggle {
 <body>
 
   <header class="site-header" data-od-id="header" data-kui="header-hide-on-scroll" data-nav-root>
-    <div class="kui-nav-backdrop" data-nav-backdrop hidden></div>
     <a href="#top" class="logo" aria-label="kUInetic home">
       <span class="logo-mark" aria-hidden="true"><span class="logo-dot" data-kui="orbit 3.5s"></span></span>
       <strong class="wordmark">k<b>UI</b>netic</strong>

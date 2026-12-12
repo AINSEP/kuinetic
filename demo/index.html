@@ -335,10 +335,8 @@
        through around the panel's edges, and there's no reliable "outside" target to click to
        close it. See nav.js's setMobileOpen/backdrop wiring. */
     .kui-nav-backdrop {
-      position: fixed; inset: 0; z-index: 1;
+      position: fixed; inset: 0; z-index: 99;
       background: color-mix(in srgb, var(--bg) 70%, transparent);
-      backdrop-filter: blur(2px);
-      -webkit-backdrop-filter: blur(2px);
     }
     .nav-links {
       position: absolute; top: calc(100% + 0.6rem); left: 0; right: 0; z-index: 2;
@@ -631,17 +629,24 @@
     height: 1.5rem;
     display: flex;
     align-items: center;
-    gap: 0.6rem;
   }
   .video-hero-dot {
-    width: 0.6rem; height: 0.6rem;
+    display: grid; place-items: center;
+    width: 24px; height: 24px;
     padding: 0;
+    border: 0;
+    background: transparent;
+  }
+  .video-hero-dot::before {
+    content: '';
+    box-sizing: border-box;
+    width: 0.6rem; height: 0.6rem;
     border-radius: 50%;
     border: 1.5px solid rgb(255 255 255 / 0.6);
     background: rgb(255 255 255 / 0.25);
   }
-  .video-hero-dot.is-active { background: var(--accent); border-color: var(--accent); }
-  .video-hero-dot:hover { border-color: #ffffff; }
+  .video-hero-dot.is-active::before { background: var(--accent); border-color: var(--accent); }
+  .video-hero-dot:hover::before { border-color: #ffffff; }
 
   /* Right corner — the mirror of the left cluster now that the caption owns the middle. Both rows
      stay clear of `.kui-replay-fab` (fixed, bottom-right, 52px) by sitting a full row above it. */
@@ -844,10 +849,7 @@
 
   .hero h1 {
     margin: 0;
-    /* cqw, not vw: scales with this exact box, so it never outgrows one line. 5.8, not the
-       column's exact fit ratio (~6), to leave real slack — a ratio with none was one rendering
-       variance away from wrapping again. */
-    font-size: 5.8cqw;
+    font-size: 4.55cqw;
     white-space: nowrap;
     font-weight: 560;
     line-height: 0.98;
@@ -1987,25 +1989,24 @@
      scroll.html's own styles. Only one contract bar lives on this page, so the density-dimming
      rules scroll.html needs for thirty of them are left out — not needed for one. */
   main .kui-contract {
-    display: inline-flex; flex-direction: row; align-items: center; justify-content: flex-start;
-    flex-wrap: nowrap; gap: 0.85rem;
+    display: inline-flex; flex-direction: column; align-items: flex-start; gap: 0.7rem;
     max-width: 100%; margin: 1.35rem 0 0;
-    padding: 0.45rem 0.5rem 0.45rem 0.95rem;
+    padding: 0.45rem 0.95rem;
     border-radius: 10px;
     font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
     font-size: 0.76rem; line-height: 1.5;
     color: #ffffff; background: var(--accent-ink);
   }
+  main .kui-contract > button { align-self: flex-start; }
   :root[data-theme='dark'] main .kui-contract { color: var(--accent-ink); background: var(--accent); }
   main .kui-contract code {
-    min-width: 8ch; overflow-x: auto; white-space: nowrap;
+    max-width: 100%; overflow-x: auto; white-space: nowrap;
     font: inherit; color: inherit; background: none; border: none; padding: 0;
     padding-bottom: 0.3rem;
     scrollbar-width: thin;
     padding-right: 1.75rem;
     mask-image: linear-gradient(to right, #000 calc(100% - 1.75rem), transparent 100%);
   }
-  main .kui-contract .kui-show-code-toggle { margin: 0; opacity: 1; }
 
   /* ---------- install: chip picker feeding one shared panel ---------- */
 
@@ -2119,7 +2120,6 @@
 <body>
 
   <header class="site-header" data-od-id="header" data-kui="header-hide-on-scroll" data-nav-root>
-    <div class="kui-nav-backdrop" data-nav-backdrop hidden></div>
     <a href="#top" class="logo" aria-label="kUInetic home">
       <span class="logo-mark" aria-hidden="true"><span class="logo-dot" data-kui="orbit 3.5s"></span></span>
       <strong class="wordmark">k<b>UI</b>netic</strong>
@@ -2155,7 +2155,7 @@
           <div class="hero-title-row">
             <span class="hero-title-spacer" aria-hidden="true">Made by Leon A.</span>
             <div class="hero-title-col">
-              <h1 data-kui="split-chars 2000ms on:load">Premium Animations with HTML tags</h1>
+              <h1 data-kui="split-chars 2000ms on:load">CSS animation library driven by HTML attributes</h1>
             </div>
             <span class="hero-title-spacer-end" aria-hidden="true">Declarative Animation Library</span>
           </div>
@@ -2216,7 +2216,7 @@
                  `.hero-title-caption`; kept the same entrance timing since it's still the first
                  thing (besides the headline) meant to be read. -->
             <p class="kicker hero-media-eyebrow" data-kui="fade-up 600ms 100ms">Declarative Animation Library</p>
-            <p class="kicker hero-media-caption" data-kui="fade-up 600ms 350ms">Easy For Beginners. Made for Designers</p>
+            <p class="kicker hero-media-caption" data-kui="fade-up 600ms 350ms">For beginners and designers</p>
           </div>
 
           <div class="hero-actions" data-kui="fade-up 700ms 540ms">
@@ -2499,7 +2499,7 @@
           </div>
           <div class="play-stage">
             <p class="attr-line">data-kui="<span class="v" id="compose-attr">—</span>"</p>
-            <p class="compose-verdict" id="compose-verdict" data-ok="true" role="status">Nothing selected. Tick an effect to build the attribute.</p>
+            <p class="compose-verdict" id="compose-verdict" data-ok="true" role="status">Select an effect to build the attribute.</p>
             <div class="compose-frame">
               <p class="compose-target" id="compose-target">Disjoint channels compose without a conflict.</p>
             </div>
@@ -3888,7 +3888,7 @@ kuinetic({ observe: true }).start()</code></pre>
         if (names.length === 0) {
           attr.textContent = '—'
           verdict.setAttribute('data-ok', 'true')
-          verdict.textContent = 'Nothing selected. Tick an effect to build the attribute.'
+          verdict.textContent = 'Select an effect to build the attribute.'
           // Selecting back down to nothing (e.g. picking "None") has to tear down whatever was
           // previously installed — leaving the old data-kui in place would keep that effect's
           // state alive on the target while the UI above claims nothing is selected.

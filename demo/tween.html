@@ -65,21 +65,18 @@
     display: block; width: 100%; height: 100%; min-height: 0; object-fit: cover;
     border-radius: 16px; box-shadow: 0 22px 50px rgb(8 9 10 / 0.16);
   }
-  .tile figcaption { position: relative; z-index: 1; display: flex; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 0.35rem 0.6rem; }
-  .tile .what { font-weight: 640; font-size: 1.05rem; letter-spacing: -0.02em; }
-  .tile .kui-show-code-toggle { margin: 0; }
-  .tile code {
-    flex-basis: 100%; font: 500 0.72rem/1.5 ui-monospace, SFMono-Regular, Menlo, monospace;
+  .tile figcaption { position: relative; z-index: 1; }
+  :is(.tile, .title-cap) .what { font-weight: 640; font-size: 1.05rem; letter-spacing: -0.02em; }
+  .tile figcaption code, .title-cap code {
+    font: 500 0.72rem/1.5 ui-monospace, SFMono-Regular, Menlo, monospace;
     color: var(--muted); overflow-wrap: anywhere;
   }
 
-  /* Above the title: its huge letter boxes reach down over this row and would eat the clicks. */
-  .title-cap { position: relative; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem 0.6rem; margin: clamp(2.5rem, 5vw, 4rem) 0 0; }
-  .title-cap .what { font-weight: 640; font-size: 1.05rem; letter-spacing: -0.02em; }
-  .title-cap .kui-show-code-toggle { margin: 0; }
-  /* Tags stay out of sight under the demos; Show code opens them. */
-  .tile figcaption code, .title-cap code { display: none; }
-  .title-cap code { flex-basis: 100%; font: 500 0.72rem/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--muted); overflow-wrap: anywhere; }
+  .title-cap {
+    position: relative; z-index: 2; display: flex;
+    margin: clamp(2.5rem, 5vw, 4rem) 0 0;
+  }
+  .title-cap + .title-cap { margin-top: 1rem; }
 
   /* Bounce in: the photo rests at the right end of its track and hops in from the left. */
   .hop-track { min-height: 0; display: flex; justify-content: flex-end; align-items: flex-end; padding-top: 80px; }
@@ -190,7 +187,6 @@
 <body>
 
   <header class="site-header" data-od-id="header" data-kui="header-hide-on-scroll" data-nav-root>
-    <div class="kui-nav-backdrop" data-nav-backdrop hidden></div>
     <a href="./index.html" class="logo" aria-label="kUInetic home">
       <span class="logo-mark" aria-hidden="true"><span class="logo-dot" data-kui="orbit 3.5s"></span></span>
       <strong class="wordmark">k<b>UI</b>netic</strong>
@@ -221,7 +217,8 @@
           <h1 id="tween-heading" class="tw-title" data-kui="tween-from y:-1.4em rotate:-30deg opacity:0 1000ms ease:spring(bounce:0.25) split:chars cascade:130ms on:load, tween 1.5s repeat:infinite yoyo:true y:-18px color:'#ff2d87,#2d6bff' ease:ease-in-out split:chars cascade:130ms at:after">Tween</h1>
           <div class="stickers" id="t-stickers" aria-hidden="true" data-kui-reveal data-kui="tween 6s repeat:infinite x:'60vw,0vw,0vw,0vw,60vw' y:'-80px,0px,0px,0px,-80px' scale:'1.8,1,1,1,1.8' blur:'14px,0px,0px,0px,14px' opacity:'0,1,1,1,0' ease:ease-in-out target:.sticker cascade:140ms on:load, tween 14s repeat:infinite rotate:360deg ease:linear target:.sticker cascade:140ms"><img class="sticker s1" src="./assets/splash/splash-41.jpg" alt="" /><img class="sticker s2" src="./assets/splash/splash-52.jpg" alt="" /><img class="sticker s3" src="./assets/splash/splash-63.jpg" alt="" /><img class="sticker s4" src="./assets/splash/splash-46.jpg" alt="" /><img class="sticker s5" src="./assets/splash/splash-66.jpg" alt="" /></div>
         </div>
-        <p class="title-cap"><span class="what">Drop in, then hover</span><code data-show-code-caption></code><button type="button" class="kui-show-code-toggle" data-show-code-target="tween-heading">Show code</button><span class="what">In, out, again</span><code data-show-code-caption></code><button type="button" class="kui-show-code-toggle" data-show-code-target="t-stickers">Show code</button></p>
+        <p class="title-cap kui-contract"><span class="what">Drop in, then hover</span><code data-show-code-caption></code><button type="button" class="kui-show-code-toggle" data-show-code-target="tween-heading">Show code</button></p>
+        <p class="title-cap kui-contract"><span class="what">In, out, again</span><code data-show-code-caption></code><button type="button" class="kui-show-code-toggle" data-show-code-target="t-stickers">Show code</button></p>
       </section>
 
       <section aria-labelledby="move-heading">
@@ -357,7 +354,7 @@
 
       <section class="tw-say-wrap" aria-labelledby="say-heading">
         <h2 id="say-heading" class="tw-say" data-kui="tween-from y:-1.1em rotate:-70deg scale:0.2 opacity:0 900ms ease:spring(bounce:0.5) split:chars cascade:32ms on:enter every:6s">You can also <span class="is-tween">tween</span> and <span class="is-scroll">scroll</span></h2>
-        <p class="title-cap"><span class="what">Letters</span><code data-show-code-caption></code><button type="button" class="kui-show-code-toggle" data-show-code-target="say-heading">Show code</button></p>
+        <p class="title-cap kui-contract"><span class="what">Letters</span><code data-show-code-caption></code><button type="button" class="kui-show-code-toggle" data-show-code-target="say-heading">Show code</button></p>
       </section>
       <section aria-labelledby="scroll-heading">
         <div class="band-head"><h2 id="scroll-heading">Scroll</h2></div>
