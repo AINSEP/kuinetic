@@ -82,14 +82,20 @@ async function collectHosts(page, linePresets) {
   )
 }
 
-/** Bring host `index` into view (that is what fires `on:enter`) and wait until its lines exist. */
+/** A scroll request isn't a landing. Keep the heading in view until on:enter installs its lines. */
+export function lineHostReady(index) {
+  const host = window.__lineHosts[index]
+  const { top, bottom } = host.getBoundingClientRect()
+  const middle = (top + bottom) / 2
+  if (middle <= 0 || middle >= window.innerHeight) {
+    host.scrollIntoView({ block: 'center', behavior: 'instant' })
+    return false
+  }
+  return host.querySelector(':scope > .kui-split-decorative .kui-split-line') !== null
+}
+
 async function revealHost(page, index) {
-  await page.evaluate((i) => window.__lineHosts[i].scrollIntoView({ block: 'center', behavior: 'instant' }), index)
-  await page.waitForFunction(
-    (i) => window.__lineHosts[i].querySelector(':scope > .kui-split-decorative .kui-split-line') !== null,
-    index,
-    { timeout: 3000 },
-  )
+  await page.waitForFunction(lineHostReady, index, { timeout: 3000 })
 }
 
 /** Line count, plus every fact the assertions need, for host `index`. */
@@ -173,13 +179,9 @@ export async function run({ browser }) {
     for (const { file } of pages) {
       const { context, page } = await openDemoPage(browser, origin, file, VIEWPORTS.desktop)
       try {
-        // Snapping is the page's presentation, not what this check measures. A
-        // scrollIntoView in a snapping document can be re-snapped within the same
-        // frame, so the IntersectionObserver may deliver no entry for the
-        // jumped-past host and its on:enter never fires (see
-        // crossing-skipped-jump.test.mjs). The scroll-snap primitive writes
-        // scroll-snap-type inline, hence !important.
-        await page.addStyleTag({ content: 'html{scroll-snap-type:none !important}' })
+        // Give the first wide host the same settled page as every subsequent host.
+        await page.evaluate(() => document.documentElement.style.setProperty('scroll-snap-type', 'none', 'important'))
+        await settle(page)
         const hosts = await collectHosts(page, linePresets)
         check(`${file}: source names a line preset and the page has hosts for it`, hosts.length > 0, `${hosts.length} hosts`)
         const testable = hosts.filter((host) => {
@@ -192,8 +194,8 @@ export async function run({ browser }) {
         for (const host of testable) {
           try {
             await revealHost(page, host.index)
-          } catch {
-            check(`${file} #${host.index} ${host.path}: lines exist after scrolling into view`, false, 'no .kui-split-line within 3s')
+          } catch (error) {
+            check(`${file} #${host.index} ${host.path}: lines exist after scrolling into view`, false, String(error))
             continue
           }
           await settle(page)
@@ -221,8 +223,8 @@ export async function run({ browser }) {
           const label = `${file} #${host.index} ${host.path}`
           try {
             await revealHost(page, host.index)
-          } catch {
-            check(`${label}: still has lines at ${NARROW.width}px`, false, 'no .kui-split-line within 3s')
+          } catch (error) {
+            check(`${label}: still has lines at ${NARROW.width}px`, false, String(error))
             continue
           }
           await settle(page)
