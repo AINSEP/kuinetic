@@ -1,6 +1,6 @@
 import type { Cleanup } from '../../core/types.js'
-import { tweenPropertySlot, tweenStops } from '../../shared/tween/tracks.js'
 import type { PropertyTrack } from './css-properties.js'
+import type { TweenKeyframeRule } from './css.js'
 
 type SheetRoot = Document | ShadowRoot
 
@@ -77,18 +77,8 @@ interface RuleSheet {
 
 const rootSheets = new WeakMap<SheetRoot, RuleSheet>()
 
-function insertKeyframes(sheet: CSSStyleSheet, track: PropertyTrack): CSSRule {
-  const frames = tweenStops(track.kind).flatMap(({ at, values }) => {
-    if (values === null) return []
-    const selector = typeof at === 'number' ? `${at}%` : at
-    return [`${selector} { ${track.property}: var(${tweenPropertySlot(track.name, values)}); }`]
-  })
-  const index = sheet.insertRule(`@keyframes ${track.name} { ${frames.join(' ')} }`, sheet.cssRules.length)
-  return sheet.cssRules[index]!
-}
-
-/** Keep arbitrary names on the CSS timeline through CSSOM, with one sheet per document or shadow root. */
-export function adoptCustomTweenRule(el: Element, track: PropertyTrack): Cleanup | undefined {
+/** Install runtime keyframes through CSSOM, with one sheet per document or shadow root. */
+export function adoptTweenRule(el: Element, { name, css }: TweenKeyframeRule): Cleanup | undefined {
   const root = sheetRoot(el)
   const Sheet = (el.ownerDocument.defaultView as (Window & typeof globalThis) | null)?.CSSStyleSheet
   if (!Sheet || !('adoptedStyleSheets' in root)) return
@@ -96,17 +86,18 @@ export function adoptCustomTweenRule(el: Element, track: PropertyTrack): Cleanup
   try {
     const installed = rootSheets.get(root) ?? { sheet: new Sheet(), rules: new Map() }
     const { sheet, rules } = installed
-    let entry = rules.get(track.name)
+    let entry = rules.get(name)
     if (!entry) {
-      entry = { rule: insertKeyframes(sheet, track), users: 0 }
-      rules.set(track.name, entry)
+      const index = sheet.insertRule(css, sheet.cssRules.length)
+      entry = { rule: sheet.cssRules[index]!, users: 0 }
+      rules.set(name, entry)
     }
     if (!rootSheets.has(root)) {
       root.adoptedStyleSheets = [...root.adoptedStyleSheets, sheet]
       rootSheets.set(root, installed)
     }
     entry.users++
-    return () => releaseRule(root, installed, track.name)
+    return () => releaseRule(root, installed, name)
   } catch {
     // Old engines and stylesheet polyfills may expose the APIs without supporting construction.
     return undefined

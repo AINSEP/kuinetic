@@ -1,5 +1,7 @@
 import type { TweenBlock, TweenBlockRead, TweenBlockStop } from '../../shared/tween/tracks.js'
-import { geometryTweenBlocks, tweenBlocks, tweenPropertySlot } from '../../shared/tween/tracks.js'
+import { geometryTweenBlocks, tweenBlock, tweenBlocks, tweenKeyframesFor, tweenPropertySlot, tweenStops, unevenTweenStops } from '../../shared/tween/tracks.js'
+import type { TweenDirection, TweenTrack } from '../../shared/tween/model.js'
+import type { PropertyTrack } from './css-properties.js'
 
 /**
  * The web's rendering of a shared tween block: `--kui-tween-*` custom-property names and CSS
@@ -63,16 +65,56 @@ export function tweenKeyframesCss(block: TweenBlock): string {
   return `  @keyframes ${block.id} {\n${block.stops.map((stop) => stopCss(block, stop, prefix)).join('\n')}\n  }`
 }
 
+function propertyKeyframesCss(id: string, property: string, stops: readonly TweenBlockStop[], slots = id): string {
+  const frames = stops.flatMap(({ at, values }) => {
+    if (values === null) return []
+    const selector = typeof at === 'number' ? `${at}%` : at
+    return [`    ${selector} { ${property}: var(${tweenPropertySlot(slots, values)}); }`]
+  })
+  return `  @keyframes ${id} {\n${frames.join('\n')}\n  }`
+}
+
+export interface TweenKeyframeRule {
+  name: string
+  css: string
+  fallback?: PropertyTrack
+}
+
+/** Compile animation names and the rules that need to be installed in the host's root. */
+export function renderTweenTracks(
+  direction: TweenDirection,
+  groups: readonly TweenTrack[],
+  properties: readonly PropertyTrack[],
+  offsets: readonly number[] | undefined,
+): { keyframes: string[]; rules: TweenKeyframeRule[] } {
+  const stops = unevenTweenStops(offsets)
+  const prefix = stops ? `kui-tween-offsets-${stops.map(({ at }) => at).join('-').replaceAll('.', '_')}-` : ''
+  const rules: TweenKeyframeRule[] = []
+  const groupNames = groups.map(({ group, waypoints }) => {
+    if (!waypoints || !stops) return tweenKeyframesFor(group, direction, waypoints?.count)
+    const block = tweenBlock(group, waypoints.count)
+    const name = prefix + block.id
+    rules.push({ name, css: tweenKeyframesCss({ ...block, id: name, stops }) })
+    return name
+  })
+  const propertyNames = properties.map((track) => {
+    const uneven = typeof track.kind === 'number' ? stops : undefined
+    const name = uneven ? prefix + track.name : track.name
+    const custom = track.property.startsWith('--')
+    if (uneven || custom) {
+      rules.push({
+        name, css: propertyKeyframesCss(name, track.property, uneven ?? tweenStops(track.kind), track.name),
+        fallback: custom && track.kind !== 'from' ? track : undefined,
+      })
+    }
+    return name
+  })
+  return { keyframes: [...groupNames, ...propertyNames], rules }
+}
+
 /** Every tween block's CSS by ident, for the generator to splice into `tween.css` in place. */
 export function generatedTweenBlocks(): Record<string, string> {
   const groups = tweenBlocks().map((block) => [block.id, tweenKeyframesCss(block)])
-  const geometry = geometryTweenBlocks().map(({ id, property, stops }) => {
-    const frames = stops.flatMap(({ at, values }) => {
-      if (values === null) return []
-      const selector = typeof at === 'number' ? `${at}%` : at
-      return [`    ${selector} { ${property}: var(${tweenPropertySlot(id, values)}); }`]
-    })
-    return [id, `  @keyframes ${id} {\n${frames.join('\n')}\n  }`]
-  })
+  const geometry = geometryTweenBlocks().map(({ id, property, stops }) => [id, propertyKeyframesCss(id, property, stops)])
   return Object.fromEntries([...groups, ...geometry])
 }

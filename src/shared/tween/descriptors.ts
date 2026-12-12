@@ -18,6 +18,7 @@ const parameters: ParameterSchema = {
   ...CSS_TIMING_PARAMETERS,
   ...TWEEN_SCHEMA,
   ...TWEEN_GEOMETRY_PARAMS,
+  offsets: { type: 'text', default: '', cssProperty: '' },
   origin: { type: 'keyword', default: '', keywords: TWEEN_ORIGINS, cssProperty: 'transform-origin' },
   perspective: { type: 'length', default: '', cssProperty: '' },
   toggle: { type: 'keyword', default: 'false', keywords: ['true', 'false'], cssProperty: '--kui-tween-toggle' },

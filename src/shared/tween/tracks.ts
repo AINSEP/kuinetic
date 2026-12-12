@@ -128,6 +128,14 @@ export function tweenStops(kind: TweenBlockKind): TweenBlockStop[] {
   }))
 }
 
+/** Use shipped keyframes when the authored offsets match their evenly spaced selectors. */
+export function unevenTweenStops(offsets: readonly number[] | undefined): TweenBlockStop[] | undefined {
+  if (!offsets) return
+  if (offsets.some((at, i) => at !== stepPosition(i, offsets.length))) {
+    return tweenStops(offsets.length).map((stop, i) => ({ ...stop, at: offsets[i]! }))
+  }
+}
+
 /**
  * One block as data.
  *

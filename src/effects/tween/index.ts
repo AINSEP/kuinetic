@@ -16,7 +16,7 @@ import { claimStyleValue } from '../../core/owned-styles.js'
 import { prepareToggle, toggleProperty } from './toggle.js'
 import { readPropertyTracks } from './css-properties.js'
 import type { PropertyTrack } from './css-properties.js'
-import { adoptCustomTweenRule, registerCustomTweenProperty } from './custom-properties.js'
+import { adoptTweenRule, registerCustomTweenProperty } from './custom-properties.js'
 import { gateRelativeTracks, relativeTracks, resolveRelative } from './relative.js'
 import { gateMatches } from '../../core/breakpoints.js'
 import type { PrepareContext } from '../../core/effect-context.js'
@@ -24,7 +24,9 @@ import { TWEEN_GROUP_CHANNELS, TWEEN_PROPERTIES, TWEEN_SCHEMA } from './properti
 import type { TweenGroup } from './properties.js'
 import { planTween, readTween } from '../../shared/tween/model.js'
 import type { TweenDirection, TweenEasing } from '../../shared/tween/model.js'
-import { tweenKeyframesFor } from '../../shared/tween/tracks.js'
+import { readTweenOffsets } from '../../shared/tween/waypoints.js'
+import { renderTweenTracks } from './css.js'
+import type { TweenKeyframeRule } from './css.js'
 import { writeWaypoints } from './waypoints.js'
 
 /**
@@ -40,7 +42,8 @@ import { writeWaypoints } from './waypoints.js'
  * **It renders as CSS keyframes, like the rest of the catalog.** That is worth stating because
  * "arbitrary values" reads like a reason to reach for JavaScript, and it is not one: the compiler
  * already writes author values into custom properties. The grouped vocabulary selects shipped
- * keyframes. Site-defined custom properties use a constructed stylesheet with the same timing.
+ * keyframes for even spacing. Uneven spacing and site-defined custom properties use a constructed
+ * stylesheet with the same timing.
  *
  * **The other half of "from the element's current state" is free.** A keyframe block that declares
  * only a `to` step has its `from` step constructed by the browser from the element's own computed
@@ -103,7 +106,10 @@ function buildVariant(
   const read = readTween(direction, spec.params, warn)
   const { params } = read
   const touched = read.groups
-  const { tracks: properties, schema, gatedVars } = readPropertyTracks(direction, spec.gate, params, warn)
+  const { tracks: properties, counts, schema, gatedVars } = readPropertyTracks(direction, spec.gate, params, warn)
+  const groupedCounts = read.values.map(([, values]) => values.length)
+  const offsets = readTweenOffsets(params.offsets, [...groupedCounts, ...counts], warn)
+  delete params.offsets
   if (touched.length === 0 && properties.length === 0) {
     warn(
       `"${spec.name}" names no properties to animate — add at least one, e.g. ` +
@@ -114,16 +120,14 @@ function buildVariant(
   warnZeroScale(spec.name, read.starts, warn)
 
   const plan = planTween(direction, read, spec.easing, warn)
+  const { keyframes, rules } = renderTweenTracks(direction, plan.tracks, properties, offsets)
   for (const accepted of plan.accepted.values()) writeWaypoints(accepted, params, schema)
   writeGroupSchema(direction, plan, schema, params)
 
   const variant: EffectVariant = {
     channels: [...touched.map((group) => TWEEN_GROUP_CHANNELS[group]), ...properties.map(({ property }) => property),
       ...(TWEEN_ORIGINS.some((origin) => origin === params.origin?.trim()) ? ['transform-origin'] : [])],
-    keyframes: [
-      ...plan.tracks.map(({ group, waypoints }) => tweenKeyframesFor(group, direction, waypoints?.count)),
-      ...properties.map(({ name }) => name),
-    ],
+    keyframes,
     keyframePerfClasses: [
       ...plan.tracks.map(() => 'paint' as const),
       ...properties.map(({ perfClass }) => perfClass),
@@ -145,7 +149,7 @@ function buildVariant(
   }
   if (!toggle) gateRelativeTracks(variant, relative, spec.gate)
   variant.prepare = prepareTween(touched, toggle, properties, {
-    perspective: params.perspective, gate: spec.gate, relative, ready: variant.keyframeGates,
+    perspective: params.perspective, gate: spec.gate, relative, ready: variant.keyframeGates, rules,
   })
   return variant
 }
@@ -176,16 +180,17 @@ interface TweenSetup {
   gate: EffectSpec['gate']
   relative: ReturnType<typeof relativeTracks>
   ready: EffectVariant['keyframeGates']
+  rules: TweenKeyframeRule[]
 }
 
 function prepareTween(
   touched: TweenGroup[],
   toggle: boolean,
   properties: PropertyTrack[],
-  { perspective, gate, relative, ready }: TweenSetup,
+  { perspective, gate, relative, ready, rules }: TweenSetup,
 ): EffectVariant['prepare'] {
   const custom = properties.filter(({ property }) => property.startsWith('--'))
-  if (!toggle && perspective === undefined && custom.length === 0 && relative.length === 0) return
+  if (!toggle && perspective === undefined && rules.length === 0 && relative.length === 0) return
   return (el, params, ctx) => {
     const parent = el.parentElement
     const distance = params.text('perspective')
@@ -205,7 +210,7 @@ function prepareTween(
       }
       return resolved
     }
-    if (!toggle) return prepareCustomTracks(el, ctx, custom, { gate, release, resolve, ready, relative })
+    if (!toggle) return prepareKeyframes(el, ctx, { gate, release, resolve, ready, relative, rules })
     const stopToggle = prepareToggle(el, touched, ctx, {
       properties: properties.map(toggleDestination),
       blocked: () => {
@@ -225,20 +230,19 @@ function toggleDestination({ property, slots, values, relative }: PropertyTrack)
   return { property, to: slot ? `var(${slot})` : values[0]! }
 }
 
-function prepareCustomTracks(
+function prepareKeyframes(
   el: Element,
   ctx: PrepareContext,
-  tracks: PropertyTrack[],
-  { gate, release, resolve, ready, relative }: Omit<TweenSetup, 'perspective'> & {
+  { gate, release, resolve, ready, relative, rules }: Omit<TweenSetup, 'perspective'> & {
     release?: () => void
     resolve: () => Map<string, string>
   },
 ): EffectInstance {
   const fallback: PropertyTrack[] = []
-  const cleanups = tracks.flatMap((track) => {
-    const cleanup = adoptCustomTweenRule(el, track)
+  const cleanups = rules.flatMap((rule) => {
+    const cleanup = adoptTweenRule(el, rule)
     if (cleanup) return [cleanup]
-    if (track.kind !== 'from') fallback.push(track)
+    if (rule.fallback) fallback.push(rule.fallback)
     return []
   })
   const destroy = (): void => {
