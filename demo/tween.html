@@ -65,21 +65,18 @@
     display: block; width: 100%; height: 100%; min-height: 0; object-fit: cover;
     border-radius: 16px; box-shadow: 0 22px 50px rgb(8 9 10 / 0.16);
   }
-  .tile figcaption { position: relative; z-index: 1; display: flex; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 0.35rem 0.6rem; }
-  .tile .what { font-weight: 640; font-size: 1.05rem; letter-spacing: -0.02em; }
-  .tile .kui-show-code-toggle { margin: 0; }
-  .tile code {
-    flex-basis: 100%; font: 500 0.72rem/1.5 ui-monospace, SFMono-Regular, Menlo, monospace;
+  .tile figcaption { position: relative; z-index: 1; }
+  :is(.tile, .title-cap) .what { font-weight: 640; font-size: 1.05rem; letter-spacing: -0.02em; }
+  .tile figcaption code, .title-cap code {
+    font: 500 0.72rem/1.5 ui-monospace, SFMono-Regular, Menlo, monospace;
     color: var(--muted); overflow-wrap: anywhere;
   }
 
-  /* Above the title: its huge letter boxes reach down over this row and would eat the clicks. */
-  .title-cap { position: relative; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem 0.6rem; margin: clamp(2.5rem, 5vw, 4rem) 0 0; }
-  .title-cap .what { font-weight: 640; font-size: 1.05rem; letter-spacing: -0.02em; }
-  .title-cap .kui-show-code-toggle { margin: 0; }
-  /* Tags stay out of sight under the demos; Show code opens them. */
-  .tile figcaption code, .title-cap code { display: none; }
-  .title-cap code { flex-basis: 100%; font: 500 0.72rem/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--muted); overflow-wrap: anywhere; }
+  .title-cap {
+    position: relative; z-index: 2; display: flex;
+    margin: clamp(2.5rem, 5vw, 4rem) 0 0;
+  }
+  .title-cap + .title-cap { margin-top: 1rem; }
 
   /* Bounce in: the photo rests at the right end of its track and hops in from the left. */
   .hop-track { min-height: 0; display: flex; justify-content: flex-end; align-items: flex-end; padding-top: 80px; }
@@ -220,7 +217,8 @@
           <h1 id="tween-heading" class="tw-title" data-kui="tween-from y:-1.4em rotate:-30deg opacity:0 1000ms ease:spring(bounce:0.25) split:chars cascade:130ms on:load, tween 1.5s repeat:infinite yoyo:true y:-18px color:'#ff2d87,#2d6bff' ease:ease-in-out split:chars cascade:130ms at:after">Tween</h1>
           <div class="stickers" id="t-stickers" aria-hidden="true" data-kui-reveal data-kui="tween 6s repeat:infinite x:'60vw,0vw,0vw,0vw,60vw' y:'-80px,0px,0px,0px,-80px' scale:'1.8,1,1,1,1.8' blur:'14px,0px,0px,0px,14px' opacity:'0,1,1,1,0' ease:ease-in-out target:.sticker cascade:140ms on:load, tween 14s repeat:infinite rotate:360deg ease:linear target:.sticker cascade:140ms"><img class="sticker s1" src="./assets/splash/splash-41.jpg" alt="" /><img class="sticker s2" src="./assets/splash/splash-52.jpg" alt="" /><img class="sticker s3" src="./assets/splash/splash-63.jpg" alt="" /><img class="sticker s4" src="./assets/splash/splash-46.jpg" alt="" /><img class="sticker s5" src="./assets/splash/splash-66.jpg" alt="" /></div>
         </div>
-        <p class="title-cap"><span class="what">Drop in, then hover</span><button type="button" class="kui-show-code-toggle" data-show-code-target="tween-heading">Show code</button><code>data-kui="tween-from y:-1.4em rotate:-30deg opacity:0 1000ms ease:spring(bounce:0.25) split:chars cascade:130ms on:load, tween 1.5s repeat:infinite yoyo:true y:-18px color:'#ff2d87,#2d6bff' ease:ease-in-out split:chars cascade:130ms at:after"</code><span class="what">In, out, again</span><button type="button" class="kui-show-code-toggle" data-show-code-target="t-stickers">Show code</button><code>data-kui="tween 6s repeat:infinite x:'60vw,0vw,0vw,0vw,60vw' y:'-80px,0px,0px,0px,-80px' scale:'1.8,1,1,1,1.8' blur:'14px,0px,0px,0px,14px' opacity:'0,1,1,1,0' ease:ease-in-out target:.sticker cascade:140ms on:load, tween 14s repeat:infinite rotate:360deg ease:linear target:.sticker cascade:140ms"</code></p>
+        <p class="title-cap kui-contract"><span class="what">Drop in, then hover</span><code>data-kui="tween-from y:-1.4em rotate:-30deg opacity:0 1000ms ease:spring(bounce:0.25) split:chars cascade:130ms on:load, tween 1.5s repeat:infinite yoyo:true y:-18px color:'#ff2d87,#2d6bff' ease:ease-in-out split:chars cascade:130ms at:after"</code><button type="button" class="kui-show-code-toggle" data-show-code-target="tween-heading">Show code</button></p>
+        <p class="title-cap kui-contract"><span class="what">In, out, again</span><code>data-kui="tween 6s repeat:infinite x:'60vw,0vw,0vw,0vw,60vw' y:'-80px,0px,0px,0px,-80px' scale:'1.8,1,1,1,1.8' blur:'14px,0px,0px,0px,14px' opacity:'0,1,1,1,0' ease:ease-in-out target:.sticker cascade:140ms on:load, tween 14s repeat:infinite rotate:360deg ease:linear target:.sticker cascade:140ms"</code><button type="button" class="kui-show-code-toggle" data-show-code-target="t-stickers">Show code</button></p>
       </section>
 
       <section aria-labelledby="move-heading">
@@ -306,7 +304,7 @@
           </figure>
           <figure class="tile is-wide">
             <img id="t-trigger" src="./assets/splash/splash-37.jpg" alt="Woman in a flowing teal gown" data-kui="tween 900ms rotate:'0deg,-9deg,9deg,0deg' scale:'1,1.12,1.12,1' ease:spring(bounce:0.5) on:click via:#t-play" />
-            <figcaption><span class="what">Remote trigger</span><button type="button" class="play-btn" id="t-play">Play</button><button type="button" class="kui-show-code-toggle" data-show-code-target="t-trigger">Show code</button><code>data-kui="tween 900ms rotate:'0deg,-9deg,9deg,0deg' scale:'1,1.12,1.12,1' ease:spring(bounce:0.5) on:click via:#t-play"</code></figcaption>
+            <figcaption class="kui-has-toggle"><span class="what">Remote trigger</span><button type="button" class="play-btn" id="t-play">Play</button><code>data-kui="tween 900ms rotate:'0deg,-9deg,9deg,0deg' scale:'1,1.12,1.12,1' ease:spring(bounce:0.5) on:click via:#t-play"</code><button type="button" class="kui-show-code-toggle" data-show-code-target="t-trigger">Show code</button></figcaption>
           </figure>
           <figure class="tile is-wide" data-show-code="Desktop only">
             <img src="./assets/splash/splash-32.jpg" alt="Figure under an umbrella in a cloud of pink powder" data-kui="tween 1.25s repeat:infinite yoyo:true scale:1.1 ease:ease-in-out above:md" />
@@ -345,29 +343,29 @@
           </figure>
           <figure class="tile is-scene">
             <div class="stage burst" id="t-burst" data-kui="tween 6s repeat:infinite ease:ease-in-out x:'0%,0%,var(--spot-x),var(--spot-x),0%' y:'0%,0%,var(--spot-y),var(--spot-y),0%' target:.card cascade:40ms"><img class="card" src="./assets/splash/splash-40.jpg" alt="Smiling woman with blue and pink powder on her face" /><img class="card" src="./assets/splash/splash-42.jpg" alt="Girl with cotton-candy clouds around her head" /><img class="card" src="./assets/splash/splash-43.jpg" alt="Woman in sunglasses blowing pink powder from her hand" /><img class="card" src="./assets/splash/splash-44.jpg" alt="Smiling boy covered in magenta powder" /><img class="card" src="./assets/splash/splash-46.jpg" alt="Blue powder bursting across a face" /><img class="card" src="./assets/splash/splash-48.jpg" alt="Laughing woman splashed with orange and blue paint" /><img class="card" src="./assets/splash/splash-50.jpg" alt="Dancer with arms raised inside arcs of purple powder" /><img class="card" src="./assets/splash/splash-51.jpg" alt="Woman splashed with blue and red liquid" /><img class="core" src="./assets/splash/splash-41.jpg" alt="Laughing woman in a rainbow powder cloud" data-kui="tween 6s repeat:infinite ease:ease-in-out scale:'1,1,1.25,1.25,1'" /></div>
-            <figcaption><span class="what">Burst</span><button type="button" class="kui-show-code-toggle" data-show-code-target="t-burst">Show code</button><code>data-kui="tween 6s repeat:infinite ease:ease-in-out x:'0%,0%,var(--spot-x),var(--spot-x),0%' y:'0%,0%,var(--spot-y),var(--spot-y),0%' target:.card cascade:40ms"</code><code>CSS variables: .burst .card:nth-child(1) { --spot-x: -272%; --spot-y: -56%; }</code></figcaption>
+            <figcaption class="kui-has-toggle"><span class="what">Burst</span><code>data-kui="tween 6s repeat:infinite ease:ease-in-out x:'0%,0%,var(--spot-x),var(--spot-x),0%' y:'0%,0%,var(--spot-y),var(--spot-y),0%' target:.card cascade:40ms"</code><code>CSS variables: .burst .card:nth-child(1) { --spot-x: -272%; --spot-y: -56%; }</code><button type="button" class="kui-show-code-toggle" data-show-code-target="t-burst">Show code</button></figcaption>
           </figure>
           <figure class="tile is-scene">
             <div class="stage conveyor" id="t-conveyor" data-kui="tween 7s repeat:infinite ease:linear x:'0%,var(--right),0%,var(--left),0%' y:'var(--back),0%,var(--front),0%,var(--back)' scale:'0.7,0.95,1.2,0.95,0.7' brightness:'0.45,0.8,1,0.8,0.45' target:.card cascade:1s"><img class="card" src="./assets/splash/splash-45.jpg" alt="Smiling woman with powder-covered hands and face" /><img class="card" src="./assets/splash/splash-49.jpg" alt="Woman in a teal dress inside a cloud of colored powder" /><img class="card" src="./assets/splash/splash-52.jpg" alt="Dancer arching back inside a ring of pink powder" /><img class="card" src="./assets/splash/splash-53.jpg" alt="Dancer flipping her hair through blue powder" /><img class="card" src="./assets/splash/splash-54.jpg" alt="Dancer in a skirt of white powder" /><img class="card" src="./assets/splash/splash-55.jpg" alt="Bearded face in round glasses covered in powder" /><img class="card" src="./assets/splash/splash-47.jpg" alt="Woman in a yellow jacket with yellow powder flying from her hair" /></div>
-            <figcaption><span class="what">Follow the leader</span><button type="button" class="kui-show-code-toggle" data-show-code-target="t-conveyor">Show code</button><code>data-kui="tween 7s repeat:infinite ease:linear x:'0%,var(--right),0%,var(--left),0%' y:'var(--back),0%,var(--front),0%,var(--back)' scale:'0.7,0.95,1.2,0.95,0.7' brightness:'0.45,0.8,1,0.8,0.45' target:.card cascade:1s"</code><code>CSS variables: .conveyor { --left: -300%; --right: 300%; --back: -58%; --front: 52%; }</code></figcaption>
+            <figcaption class="kui-has-toggle"><span class="what">Follow the leader</span><code>data-kui="tween 7s repeat:infinite ease:linear x:'0%,var(--right),0%,var(--left),0%' y:'var(--back),0%,var(--front),0%,var(--back)' scale:'0.7,0.95,1.2,0.95,0.7' brightness:'0.45,0.8,1,0.8,0.45' target:.card cascade:1s"</code><code>CSS variables: .conveyor { --left: -300%; --right: 300%; --back: -58%; --front: 52%; }</code><button type="button" class="kui-show-code-toggle" data-show-code-target="t-conveyor">Show code</button></figcaption>
           </figure>
         </div>
       </section>
 
       <section class="tw-say-wrap" aria-labelledby="say-heading">
         <h2 id="say-heading" class="tw-say" data-kui="tween-from y:-1.1em rotate:-70deg scale:0.2 opacity:0 900ms ease:spring(bounce:0.5) split:chars cascade:32ms on:enter every:6s">You can also <span class="is-tween">tween</span> and <span class="is-scroll">scroll</span></h2>
-        <p class="title-cap"><span class="what">Letters</span><button type="button" class="kui-show-code-toggle" data-show-code-target="say-heading">Show code</button><code>data-kui="tween-from y:-1.1em rotate:-70deg scale:0.2 opacity:0 900ms ease:spring(bounce:0.5) split:chars cascade:32ms on:enter every:6s"</code></p>
+        <p class="title-cap kui-contract"><span class="what">Letters</span><code>data-kui="tween-from y:-1.1em rotate:-70deg scale:0.2 opacity:0 900ms ease:spring(bounce:0.5) split:chars cascade:32ms on:enter every:6s"</code><button type="button" class="kui-show-code-toggle" data-show-code-target="say-heading">Show code</button></p>
       </section>
       <section aria-labelledby="scroll-heading">
         <div class="band-head"><h2 id="scroll-heading">Scroll</h2></div>
         <div class="adv">
           <figure class="tile is-scene">
             <div class="pin-box"><div id="t-sburst" data-kui="pin-section distance:160vh, tween x:'0%,var(--spot-x)' y:'0%,var(--spot-y)' ease:linear target:.card timeline:pin"><div class="stage burst"><img class="card" src="./assets/splash/splash-40.jpg" alt="Smiling woman with blue and pink powder on her face" /><img class="card" src="./assets/splash/splash-42.jpg" alt="Girl with cotton-candy clouds around her head" /><img class="card" src="./assets/splash/splash-43.jpg" alt="Woman in sunglasses blowing pink powder from her hand" /><img class="card" src="./assets/splash/splash-44.jpg" alt="Smiling boy covered in magenta powder" /><img class="card" src="./assets/splash/splash-46.jpg" alt="Blue powder bursting across a face" /><img class="card" src="./assets/splash/splash-48.jpg" alt="Laughing woman splashed with orange and blue paint" /><img class="card" src="./assets/splash/splash-50.jpg" alt="Dancer with arms raised inside arcs of purple powder" /><img class="card" src="./assets/splash/splash-51.jpg" alt="Woman splashed with blue and red liquid" /><img class="core" src="./assets/splash/splash-41.jpg" alt="Laughing woman in a rainbow powder cloud" data-kui="tween scale:'1,1.25' ease:linear timeline:pin" /></div></div></div>
-            <figcaption><span class="what">Burst on scroll</span><button type="button" class="kui-show-code-toggle" data-show-code-target="t-sburst">Show code</button><code>data-kui="pin-section distance:160vh, tween x:'0%,var(--spot-x)' y:'0%,var(--spot-y)' ease:linear target:.card timeline:pin"</code><code>CSS variables: .burst .card:nth-child(1) { --spot-x: -272%; --spot-y: -56%; }</code></figcaption>
+            <figcaption class="kui-has-toggle"><span class="what">Burst on scroll</span><code>data-kui="pin-section distance:160vh, tween x:'0%,var(--spot-x)' y:'0%,var(--spot-y)' ease:linear target:.card timeline:pin"</code><code>CSS variables: .burst .card:nth-child(1) { --spot-x: -272%; --spot-y: -56%; }</code><button type="button" class="kui-show-code-toggle" data-show-code-target="t-sburst">Show code</button></figcaption>
           </figure>
           <figure class="tile is-scene">
             <div class="stage strip-stage"><div class="strip" id="t-strip" data-kui="tween x:'var(--strip-from),var(--strip-to)' ease:linear timeline:view"><img src="./assets/splash/splash-60.jpg" alt="Woman in glasses with blue and pink paint running down her face" /><img src="./assets/splash/splash-61.jpg" alt="Dancer between blue, yellow and red paint splashes" /><img src="./assets/splash/splash-62.jpg" alt="Woman wrapped in a splash of purple paint" /><img src="./assets/splash/splash-63.jpg" alt="Woman under a sheet of green paint" /><img src="./assets/splash/splash-64.jpg" alt="Dancer in a yellow dress made of splashing liquid" /><img src="./assets/splash/splash-65.jpg" alt="Woman in a gown of teal and yellow water" /><img src="./assets/splash/splash-66.jpg" alt="Woman in a white suit splattered with rainbow paint" /><img src="./assets/splash/splash-67.jpg" alt="Woman in a yellow dress melting down stone stairs" /></div></div>
-            <figcaption><span class="what">Slide on scroll</span><button type="button" class="kui-show-code-toggle" data-show-code-target="t-strip">Show code</button><code>data-kui="tween x:'var(--strip-from),var(--strip-to)' ease:linear timeline:view"</code><code>CSS variables: .strip-stage { --strip-from: 6%; --strip-to: -56%; }</code></figcaption>
+            <figcaption class="kui-has-toggle"><span class="what">Slide on scroll</span><code>data-kui="tween x:'var(--strip-from),var(--strip-to)' ease:linear timeline:view"</code><code>CSS variables: .strip-stage { --strip-from: 6%; --strip-to: -56%; }</code><button type="button" class="kui-show-code-toggle" data-show-code-target="t-strip">Show code</button></figcaption>
           </figure>
         </div>
       </section>
