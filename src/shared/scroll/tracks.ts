@@ -202,7 +202,7 @@ const scroll = (
   primitive: PrimitiveDescriptor,
   track: TrackDescriptor,
   params?: Readonly<Record<string, string>>,
-): PresetDescriptor => ({ name, primitive: primitive.id, track: track.id, ...(params ? { params } : {}) })
+): PresetDescriptor => ({ name, primitive: primitive.id, track: track.id, params: { ease: 'linear', ...params } })
 
 /** The eleven scroll-linked names, in catalog order; `reveal-once` follows them in the catalog. */
 export const SCROLL_PRESET_DESCRIPTORS: readonly PresetDescriptor[] = [

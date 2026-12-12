@@ -125,6 +125,25 @@ describe('lightbox', () => {
     expect(dialog().querySelector('img')?.alt).toBe('Alt A')
   })
 
+  it('leaves marked targets and their descendants out of a gallery', () => {
+    start(`<div data-kui="lightbox target:img">
+      <img id="first" src="/a.jpg" alt="First">
+      <img id="excluded" src="/b.jpg" data-kui-lightbox-skip>
+      <div data-kui-lightbox-skip><img id="nested" src="/c.jpg"></div>
+      <img src="/d.jpg" alt="Last">
+    </div>`)
+    for (const id of ['excluded', 'nested']) {
+      const image = document.getElementById(id)!
+      expect(image.hasAttribute('tabindex')).toBe(false)
+      expect(click(image).defaultPrevented).toBe(false)
+    }
+    expect(document.querySelector('dialog')).toBeNull()
+    click(document.getElementById('first')!)
+    expect(dialog().querySelector('.kui-lightbox-counter')?.textContent).toBe('1 of 2')
+    dialog().dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }))
+    expect(dialog().querySelector('img')?.alt).toBe('Last')
+  })
+
   it('reads the caption from the source caption: names', () => {
     const figure = (spec: string): string => `<figure data-kui="lightbox${spec}"><a href="/a.jpg" title="Link title"><img src="/a.png" alt="Alt A" title="Image title"></a><figcaption>Caption A</figcaption></figure>`
     const shown = (): string | null => {

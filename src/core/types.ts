@@ -156,8 +156,6 @@ export interface EffectVariant {
   reducedMotion?: ReducedMotionPolicy
   /** Setup needed only by this opt-in variant. */
   prepare?: Primitive['prepare']
-  /** Setup stays mounted outside the viewport gate and applies it to its own behavior. */
-  handlesViewportGate?: true
   /**
    * Channels this spec writes, unioned with the primitive's own declared list.
    *

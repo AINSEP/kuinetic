@@ -134,6 +134,7 @@
   }
   .demo-card[tabindex] { cursor: pointer; }
   .demo-card:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .demo-grid .demo-card[hidden] { display: none; }
 
   /* ---------- page-specific: gesture arenas (draggable / swipeable / pressable / magnetic) ----------
      These need visible room to move in, unlike the fixed-aspect entrance-matrix cards, so each
@@ -510,7 +511,6 @@
 <body>
 
   <header class="site-header" data-od-id="header" data-kui="header-hide-on-scroll" data-nav-root>
-    <div class="kui-nav-backdrop" data-nav-backdrop hidden></div>
     <a href="./index.html" class="logo" aria-label="kUInetic home">
       <span class="logo-mark" aria-hidden="true"><span class="logo-dot" data-kui="orbit 3.5s"></span></span>
       <strong class="wordmark">k<b>UI</b>netic</strong>
@@ -828,10 +828,10 @@
             <button type="button" class="kui-show-code-toggle" data-show-code-target="shuffle-demo">Show code</button>
           </div>
           <div class="demo-grid" id="shuffle-grid" data-kui="flip-shuffle controls:'#shuffle-controls button:not(.kui-show-code-toggle)' by:data-tone, pop-in 500ms target:.demo-card cascade:60ms on:click via:#replay">
-            <figure class="demo-card" data-tone="futuristic"><img src="./assets/white-shades.jpg" alt="Close-up portrait of a model in an all-white hooded outfit and mirrored wraparound sunglasses with bold red lipstick" loading="lazy" /><figcaption>data-kui="flip-shuffle"</figcaption></figure>
-            <figure class="demo-card" data-tone="classic"><img src="./assets/chap.jpg" alt="Portrait of a man in a tan blazer and cream sweater with sunglasses tucked into the collar, standing outdoors" loading="lazy" /><figcaption>data-kui="flip-shuffle"</figcaption></figure>
-            <figure class="demo-card" data-tone="classic"><img src="./assets/spotted-shirt.jpg" alt="Portrait of a man in a bold navy-and-cream swirl-print turtleneck sweater on a city street" loading="lazy" /><figcaption>data-kui="flip-shuffle"</figcaption></figure>
-            <figure class="demo-card" data-tone="futuristic"><img src="./assets/futurism/strange-hat.jpg" alt="Profile portrait of a model wearing a glowing translucent sculptural headpiece shaped like a shell, dusk cityscape behind" loading="lazy" /><figcaption>data-kui="flip-shuffle"</figcaption></figure>
+            <figure class="demo-card" data-tone="futuristic"><img src="./assets/white-shades.jpg" alt="Close-up portrait of a model in an all-white hooded outfit and mirrored wraparound sunglasses with bold red lipstick" loading="lazy" /></figure>
+            <figure class="demo-card" data-tone="classic"><img src="./assets/chap.jpg" alt="Portrait of a man in a tan blazer and cream sweater with sunglasses tucked into the collar, standing outdoors" loading="lazy" /></figure>
+            <figure class="demo-card" data-tone="classic"><img src="./assets/spotted-shirt.jpg" alt="Portrait of a man in a bold navy-and-cream swirl-print turtleneck sweater on a city street" loading="lazy" /></figure>
+            <figure class="demo-card" data-tone="futuristic"><img src="./assets/futurism/strange-hat.jpg" alt="Profile portrait of a model wearing a glowing translucent sculptural headpiece shaped like a shell, dusk cityscape behind" loading="lazy" /></figure>
           </div>
         </div>
 
@@ -842,10 +842,10 @@
             <button type="button" class="kui-show-code-toggle" data-show-code-target="list-grid">Show code</button>
           </div>
           <div class="demo-grid" id="list-grid" data-kui="grid-to-list attribute:class">
-            <figure class="demo-card"><img src="./assets/futurism/albino-rings.jpg" alt="Close-up portrait of a model with pale features and metallic wire choker rings, wearing reflective black visor sunglasses" loading="lazy" /><figcaption>data-kui="grid-to-list"</figcaption></figure>
-            <figure class="demo-card"><img src="./assets/futurism/black-futurism.jpg" alt="Profile portrait of a model in a glossy black full-face helmet with a reflective visor and matching black leather jacket" loading="lazy" /><figcaption>data-kui="grid-to-list"</figcaption></figure>
-            <figure class="demo-card"><img src="./assets/futurism/grey-robot.jpg" alt="Profile portrait of a model in a glossy grey rounded helmet with an integrated mechanical ear piece, gloved hand raised to the chin" loading="lazy" /><figcaption>data-kui="grid-to-list"</figcaption></figure>
-            <figure class="demo-card"><img src="./assets/futurism/sunny-visor.jpg" alt="Close-up portrait of a model in a golden dome-shaped reflective visor catching warm sunlight, nose and lips visible below" loading="lazy" /><figcaption>data-kui="grid-to-list"</figcaption></figure>
+            <figure class="demo-card"><img src="./assets/futurism/albino-rings.jpg" alt="Close-up portrait of a model with pale features and metallic wire choker rings, wearing reflective black visor sunglasses" loading="lazy" /></figure>
+            <figure class="demo-card"><img src="./assets/futurism/black-futurism.jpg" alt="Profile portrait of a model in a glossy black full-face helmet with a reflective visor and matching black leather jacket" loading="lazy" /></figure>
+            <figure class="demo-card"><img src="./assets/futurism/grey-robot.jpg" alt="Profile portrait of a model in a glossy grey rounded helmet with an integrated mechanical ear piece, gloved hand raised to the chin" loading="lazy" /></figure>
+            <figure class="demo-card"><img src="./assets/futurism/sunny-visor.jpg" alt="Close-up portrait of a model in a golden dome-shaped reflective visor catching warm sunlight, nose and lips visible below" loading="lazy" /></figure>
           </div>
         </div>
 
@@ -1104,7 +1104,7 @@
                   <img src="./assets/futurism/black-futurism.jpg" alt="" />
                 </div>
               </div>
-              <figcaption class="switch-line">data-kui="cube-rotate parts:cube tumble:true"</figcaption>
+              <figcaption class="switch-line" data-show-code-caption></figcaption>
             </figure>
           </div>
         </div>
@@ -1353,7 +1353,6 @@
                 </div>
               </div>
             </div>
-            <figcaption class="switch-line">data-kui="view-swap" · data-kui="page-morph name:morph-shot"</figcaption>
           </figure>
         </div>
       </section>

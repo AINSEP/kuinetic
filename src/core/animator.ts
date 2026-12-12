@@ -600,8 +600,10 @@ export class Animator {
    * @overallScore 100
    */
   replay(el: Element, declaration?: string): void {
-    this.reset(el)
+    // Teardown needs to see a changed declaration while the departing effect still owns its
+    // rendered state. Decks use that moment to record the poses for the next arrangement.
     if (declaration !== undefined && declaration !== el.getAttribute(ATTR.source)) el.setAttribute(ATTR.source, declaration)
+    this.reset(el)
     this.process(el)
     this.activate(el)
   }
@@ -693,9 +695,7 @@ export class Animator {
     }
     const win = el.ownerDocument.defaultView ?? undefined
     for (const target of document.targets) {
-      target.plan.jsEffects = target.plan.jsEffects.filter(
-        (entry) => entry.variant?.handlesViewportGate || gateMatches(entry.spec.gate, win),
-      )
+      target.plan.jsEffects = target.plan.jsEffects.filter((entry) => gateMatches(entry.spec.gate, win))
     }
     this.watchGates(el, win, breakpointsIn(gates))
   }

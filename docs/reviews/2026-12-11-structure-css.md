@@ -3,7 +3,7 @@
 - #11 Tween `origin:` — DONE (`08ed0e0`).
 - #11 Perspective for tween `z` — DONE (`08ed0e0`).
 - #11 Picture frame clipping and parallax slack — DONE (`214cdfd`).
-- #11 Backstage ring rotation — DONE (`7a81bb4`).
+- #11 Backstage ring rotation — DONE (`7a81bb4`). Screen-plane facing is library CSS; backstage rules place and size the ring.
 - #11 Book page turn spine — DONE (`f6f2fc9`).
 - #11 Pin full-bleed — DONE (`db8256b`).
 - #11 Cube faces from images — DONE (`8a1ba9c`).

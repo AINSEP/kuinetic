@@ -1,3 +1,4 @@
+import { BREAKPOINT_NAMES } from '../breakpoints.js'
 import type { JavascriptPrimitiveDescriptor, PresetDescriptor } from '../motion/descriptors.js'
 import { SCOPE_PARAM } from '../target.js'
 import { AUTOPLAY_PARAM, HOVER_PARAM, TIMELINE_AGNOSTIC } from '../timing/parameters.js'
@@ -19,14 +20,15 @@ const scrollLifecycle = {
 export const PIN_DESCRIPTOR: JavascriptPrimitiveDescriptor = {
   ...scrollLifecycle,
   id: 'pin',
-  // `position: sticky` and its `top` (`installSticky`): the host's position is what it holds. The
+  // `position: sticky` and its `top` (`setSticky`): the host's position is what it holds. The
   // spacer it can insert is a sibling, not a child, so the host's subtree is not claimed. And the
   // `data-kui-pinned` flag it publishes while holding.
   channels: ['position', 'progress', attributeChannel('data-kui-pinned')],
   parameters: {
     ...distanceParam,
     ...stickyParams,
-    gate: { type: 'keyword', default: 'effect', keywords: ['effect', 'hold'], cssProperty: '' },
+    'sticky-above': { type: 'keyword', default: '', keywords: BREAKPOINT_NAMES, cssProperty: '' },
+    'sticky-below': { type: 'keyword', default: '', keywords: BREAKPOINT_NAMES, cssProperty: '' },
   },
   perfClass: 'layout',
 }

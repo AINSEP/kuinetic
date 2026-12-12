@@ -43,7 +43,19 @@ export const SCALE_MOVE_DESCRIPTOR: PrimitiveDescriptor = {
   timelines: ENTRANCE_TIMELINES,
 }
 
+export const FADE_ZOOM_DESCRIPTOR: PrimitiveDescriptor = {
+  id: 'fade-zoom',
+  channels: ['opacity', 'translate', 'scale'],
+  parameters: { ...DISTANCE_PARAMETERS, ...SCALE_PARAMETERS },
+  timelines: ENTRANCE_TIMELINES,
+}
+
 const SCALE_FROM = { property: 'scale', values: [{ param: 'scale' }] }
+const FADE_ZOOM_RISE_TRACK = trackFrom('kui-fade-zoom-rise', [
+  { property: 'opacity', values: [{ param: 'opacity' }] },
+  translate(NONE, FAR),
+  SCALE_FROM,
+])
 
 /** Grows in from `scale`. The resting end stays implicit. */
 const ZOOM_IN_TRACK = trackFrom('kui-zoom-in', [SCALE_FROM])
@@ -55,11 +67,14 @@ const ZOOM_IN_DOWN_TRACK = trackFrom('kui-zoom-in-down', [SCALE_FROM, translate(
 export const SCALE_TRACK_SETS: readonly TrackSet[] = [
   { primitive: SCALE_DESCRIPTOR, tracks: [ZOOM_IN_TRACK, ZOOM_OUT_TRACK] },
   { primitive: SCALE_MOVE_DESCRIPTOR, tracks: [ZOOM_IN_UP_TRACK, ZOOM_IN_DOWN_TRACK] },
+  { primitive: FADE_ZOOM_DESCRIPTOR, tracks: [FADE_ZOOM_RISE_TRACK] },
 ]
 
 const scale = presetsOf('scale')
 const scaleMove = presetsOf('scale-move')
 const reveal = presetsOf('reveal')
+
+export const FADE_ZOOM_RISE = presetsOf(FADE_ZOOM_DESCRIPTOR.id)('fade-zoom-rise', FADE_ZOOM_RISE_TRACK, 'entrance')
 
 /** An alias: the same track as `zoom-in`, with its own start scale and easing. */
 const POP_IN = scale('pop-in', ZOOM_IN_TRACK, 'entrance', { scale: '0.6', ease: 'back-out' })

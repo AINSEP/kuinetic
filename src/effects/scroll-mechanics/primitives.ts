@@ -1,4 +1,4 @@
-import { gateMatches } from '../../core/breakpoints.js'
+import { breakpointQuery, isBreakpoint } from '../../core/breakpoints.js'
 import { javascriptFromDescriptor } from '../../core/descriptor-bindings.js'
 import type { JavascriptPrimitiveDescriptor } from '../../shared/motion/descriptors.js'
 import { PIN_DESCRIPTOR, SCROLL_PROGRESS_DESCRIPTOR, HORIZONTAL_TRACK_DESCRIPTOR, MEDIA_SCRUB_DESCRIPTOR, SCROLL_SPY_DESCRIPTOR, SMOOTH_SCROLL_DESCRIPTOR, SCROLL_SNAP_DESCRIPTOR } from '../../shared/scroll/mechanics.js'
@@ -9,6 +9,7 @@ import { toPixels, ABSOLUTE_BASIS } from '../../core/js-params.js'
 import { isSameOriginPath } from '../../core/params.js'
 import type { Cleanup, EffectParams, EffectSpec, EffectVariant, Primitive } from '../../core/types.js'
 import { createAttributeLedger, createStyleLedger } from '../../core/owned-styles.js'
+import type { StyleLedger } from '../../core/owned-styles.js'
 import { createMeasureCache } from '../../core/scroll-scheduler.js'
 import { withTimingContract } from '../shared.js'
 import { createStepMarker } from '../step-marking.js'
@@ -18,7 +19,7 @@ import { startSnapAutoplay } from './snap-autoplay.js'
 import { queryScoped, resolveTarget, scopeParam } from '../../core/target.js'
 import type { TargetScope } from '../../core/target.js'
 import { prepareScrollSpy } from './scroll-spy.js'
-import { domPosition, trackProgress } from './tracker.js'
+import { domOffsetTop, domPosition, trackProgress } from './tracker.js'
 import { smoothProgress, trackPageProgress } from './progress-output.js'
 
 /**
@@ -34,30 +35,12 @@ import { smoothProgress, trackPageProgress } from './progress-output.js'
 
 const PROGRESS_VAR = '--kui-progress'
 
-/**
- * Hold an element still for its range, and reserve the room that requires.
- *
- * Sticky only holds while its containing block is still on screen, so an effect that runs longer
- * than its parent silently does nothing — the single most common way authors get sticky wrong.
- * `spacer:true` is the honest fix and is what the presets that need it turn on.
- *
- * @complexity O(1) time and space.
- * @overallScore 100
- */
-function installSticky(
-  node: HTMLElement,
-  params: EffectParams,
-  ctx: PrepareContext,
-  hold = true,
-): { spacer: HTMLElement | null; dispose: Cleanup } {
-  if (hold) {
-    ctx.style.set('position', 'sticky')
-    const offset = params.text('offset-top', 'var(--kui-pin-offset, 0px)')
-    const step = params.text('step', '0')
-    ctx.style.set('top', pinTop(offset, step))
-  }
-  const inserted = params.is('spacer') ? insertSpacer(node, params.text('distance'), ctx) : null
-  return { spacer: inserted?.spacer ?? null, dispose: () => inserted?.remove() }
+/** Set the sticky position and offset shared by pins and managed media scrubs. */
+function setSticky(style: StyleLedger, params: EffectParams): void {
+  style.set('position', 'sticky')
+  const offset = params.text('offset-top', 'var(--kui-pin-offset, 0px)')
+  const step = params.text('step', '0')
+  style.set('top', pinTop(offset, step))
 }
 
 function scrollPrimitive(
@@ -90,8 +73,29 @@ function writeProgress(ctx: PrepareContext, progress: number): void {
  */
 function preparePin(el: Element, params: EffectParams, ctx: PrepareContext): ContinuousSetup {
   const node = el as HTMLElement
-  const hold = gateMatches(ctx.viewportGate, ctx.win)
-  const { spacer, dispose: unstick } = installSticky(node, params, ctx, hold)
+  const above = params.text('sticky-above')
+  const below = params.text('sticky-below')
+  const minWidth = isBreakpoint(above) ? ctx.win.matchMedia?.(breakpointQuery(above)) : undefined
+  const maxWidth = isBreakpoint(below) ? ctx.win.matchMedia?.(breakpointQuery(below)) : undefined
+  // A separate ledger lets a breakpoint restore the author's position and top while progress
+  // and the spacer stay active.
+  const stickyStyle = minWidth || maxWidth ? createStyleLedger(node) : undefined
+  let hold: boolean | undefined
+
+  function syncSticky(): void {
+    const matches = minWidth?.matches !== false && maxWidth?.matches !== true
+    if (hold === matches) return
+    hold = matches
+    if (hold) setSticky(stickyStyle ?? ctx.style, params)
+    else stickyStyle?.restore()
+    ctx.invalidate()
+  }
+
+  syncSticky()
+  minWidth?.addEventListener?.('change', syncSticky)
+  maxWidth?.addEventListener?.('change', syncSticky)
+  const inserted = params.is('spacer') ? insertSpacer(node, params.text('distance'), ctx) : null
+  const spacer = inserted?.spacer
 
   /*
    * With a spacer, track the pinned element itself and let `contentAnchor` recover the flow
@@ -114,23 +118,26 @@ function preparePin(el: Element, params: EffectParams, ctx: PrepareContext): Con
   const untrack = trackProgress(
     tracked,
     ctx,
-    { distance: params.text('distance'), contentAnchor: spacer ?? undefined, stickyEl: hold ? node : undefined },
+    {
+      distance: params.text('distance'),
+      contentAnchor: spacer,
+      stickyEl: node,
+      offsetOf: (element) => hold ? domOffsetTop(element) : 0,
+    },
     (progress) => {
       writeProgress(ctx, progress)
       // The range can advance while the hold is gated off or an author overrides sticky.
-      const holding = isPinHolding(progress, hold && domPosition(node) === 'sticky')
+      const holding = isPinHolding(progress, hold === true && domPosition(node) === 'sticky')
       el.setAttribute('data-kui-pinned', holding ? 'true' : 'false')
     },
   )
 
-  // Inline styles are restored by the animator's ledger, so teardown only undoes what the
-  // ledger cannot see: the inserted spacer and the state attribute.
-  // `continuousSetup` because a pin has no end — it scrubs for as long as the page is scrolled.
-  // Without it the element reports `data-kui-state="finished"` on the first microtask, before it
-  // has even engaged.
   return continuousSetup(() => {
+    minWidth?.removeEventListener?.('change', syncSticky)
+    maxWidth?.removeEventListener?.('change', syncSticky)
     untrack()
-    unstick()
+    stickyStyle?.restore()
+    inserted?.remove()
     el.removeAttribute('data-kui-pinned')
   })
 }
@@ -420,7 +427,8 @@ function prepareMediaScrub(el: Element, params: EffectParams, ctx: PrepareContex
    * Without it nothing changes: `video-scrub`, and any page positioning its own scrub, behave
    * exactly as before.
    */
-  const managed = params.is('spacer') ? installSticky(el as HTMLElement, params, ctx) : null
+  const managed = params.is('spacer') ? insertSpacer(el as HTMLElement, params.text('distance'), ctx) : null
+  if (managed) setSticky(ctx.style, params)
   /*
    * Progress is then measured against that spacer, not the parent — and this is the reason the
    * spacer could not simply be switched on before. `geometrySource` escapes a sticky subtree by
@@ -431,7 +439,7 @@ function prepareMediaScrub(el: Element, params: EffectParams, ctx: PrepareContex
    * problem.
    */
   const contentAnchor = managed?.spacer ?? undefined
-  // `installSticky` puts `el` itself under `position: sticky` when `spacer:true` — same element
+  // `setSticky` puts `el` itself under `position: sticky` when `spacer:true` — same element
   // `trackProgress` below is called on — so `el` is the offset to read back. Left undefined when
   // unmanaged: a page-authored sticky ancestor (`video-scrub`) is escaped by `geometrySource`
   // already, but its offset is not this primitive's to know. See `TrackOptions.stickyEl`.
@@ -448,7 +456,7 @@ function prepareMediaScrub(el: Element, params: EffectParams, ctx: PrepareContex
   // Continuous: a scrub follows scroll position for as long as the page is scrolled.
   return continuousSetup(() => {
     scrub()
-    managed?.dispose()
+    managed?.remove()
   })
 }
 
@@ -672,7 +680,6 @@ function installSnapContainer(axis: 'x' | 'y', ctx: PrepareContext): void {
 
 function pinVariant(spec: EffectSpec): EffectVariant {
   const variant: EffectVariant = {}
-  if (spec.gate && spec.params.gate === 'hold') variant.handlesViewportGate = true
   if (spec.name === 'stacking-cards') {
     variant.schema = { step: { type: 'length', default: '0', cssProperty: '' } }
   }

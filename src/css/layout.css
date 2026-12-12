@@ -2,12 +2,9 @@
  * Layout and FLIP effects (catalog section H).
  *
  * These are JS-rendered — `flip-layout` measures, inverts, and plays — so most of the group needs
- * no stylesheet at all. The stylesheet supplies the painted states for managed layout changes.
+ * no stylesheet at all. This file exists for the one thing the JS genuinely cannot decide.
  */
 @layer kui.effects {
-  /* A filtered item must leave layout even when the author gives its card a display value. */
-  [data-kui-filtered][hidden] { display: none !important; }
-
   /*
    * --- accordion-height: the collapsed state ---
    *

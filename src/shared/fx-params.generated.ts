@@ -269,6 +269,15 @@ export interface DeviceFrameParams {
   "screen-radius"?: FxValue
 }
 
+export interface DirectionRevealParams {
+  delay?: FxValue
+  distance?: FxValue
+  duration?: FxValue
+  ease?: FxValue
+  opacity?: FxValue
+  stagger?: FxValue
+}
+
 export interface DraggableParams {
   axis?: FxValue
   bounds?: FxValue
@@ -315,6 +324,16 @@ export interface FadeOpenParams {
   origin?: FxValue
   radius?: FxValue
   shape?: FxValue
+}
+
+export interface FadeZoomParams {
+  delay?: FxValue
+  distance?: FxValue
+  duration?: FxValue
+  ease?: FxValue
+  opacity?: FxValue
+  scale?: FxValue
+  stagger?: FxValue
 }
 
 export interface FeedbackBurstParams {
@@ -836,9 +855,10 @@ export interface PauseScopeParams {
 
 export interface PinParams {
   distance?: FxValue
-  gate?: FxValue
   "offset-top"?: FxValue
   spacer?: FxValue
+  "sticky-above"?: FxValue
+  "sticky-below"?: FxValue
 }
 
 export interface PopParams {
@@ -1657,6 +1677,7 @@ export interface EffectParamsMap {
   "fade-out-up": RevealParams
   "fade-right": RevealParams
   "fade-up": RevealParams
+  "fade-zoom-rise": FadeZoomParams
   "flip-card": CardToggleParams
   "flip-filter": FlipContainerParams
   "flip-in-x": Flip3dParams
@@ -1760,6 +1781,7 @@ export interface EffectParamsMap {
   "radio-fill": RadioFillParams
   "range-fill": RangeFillParams
   "redaction-reveal": RedactionRevealParams
+  "reveal-direction-aware": DirectionRevealParams
   "reveal-once": RevealParams
   ripple: FeedbackRippleParams
   "roll-in": RollParams

@@ -80,6 +80,41 @@ async function scrollTo(page, y) {
   await page.waitForTimeout(30)
 }
 
+async function checkStackingCards(page, width, check) {
+  const group = page.locator('#stacking-cards-demo')
+  await group.evaluate((el) => el.scrollIntoView({ block: 'start', behavior: 'instant' }))
+  const groupTop = await group.evaluate((el) => el.getBoundingClientRect().top + scrollY)
+  await scrollTo(page, groupTop - 200)
+
+  const cards = group.locator(':scope > figure')
+  const stops = await cards.evaluateAll((figures) => figures.map((figure) => {
+    const offset = Number.parseFloat(getComputedStyle(figure).top)
+    return { offset, start: scrollY + figure.getBoundingClientRect().top - offset }
+  }))
+  check(`four cards have increasing pin offsets at ${width}px`,
+    stops.length === 4 && stops.every(({ offset }, i) => Number.isFinite(offset) && (i === 0 || stops[i - 1].offset < offset)),
+    JSON.stringify(stops))
+
+  for (const [index, { offset, start }] of stops.entries()) {
+    if (!Number.isFinite(start)) continue
+    const samples = []
+    for (const delta of [-40, 24, 144]) {
+      await scrollTo(page, start + delta)
+      samples.push(await cards.nth(index).evaluate((card) => ({
+        top: card.getBoundingClientRect().top,
+        pinned: card.getAttribute('data-kui-pinned'),
+        progress: Number.parseFloat(card.style.getPropertyValue('--kui-progress')),
+      })))
+    }
+    const [approach, early, late] = samples
+    check(`stacking card ${index + 1} pins and advances progress at ${width}px`,
+      approach.top > offset + 20 &&
+      [early, late].every(({ top, pinned }) => Math.abs(top - offset) <= EPSILON && pinned === 'true') &&
+      late.progress > early.progress + 0.02,
+      JSON.stringify({ offset, samples }))
+  }
+}
+
 /** The largest rectangle overlap between two elements over a sweep across their shared section. */
 async function maxOverlapAcross(page, sectionSelector, aSelector, bSelector, steps = 12) {
   const box = await page.$eval(sectionSelector, (el) => {
@@ -224,6 +259,7 @@ export async function run({ browser, ARTIFACT_DIR }) {
       `parallax-scale over the section: ${scales.map((value) => value.toFixed(4)).join(' -> ')}`,
     )
 
+    await checkStackingCards(page, 390, check)
     await context.close()
   }
 
@@ -269,10 +305,7 @@ export async function run({ browser, ARTIFACT_DIR }) {
 
   // ---------------------------------------------------------------- gate boundary: live resize, no reload
   {
-    // The gate's `MediaQueryList` listener (`createGateWatcher`), not just the install-time read.
-    // A reader never reloads on resize, so a gate that only worked at load would be a gate that
-    // silently stopped working the moment a window changed size — the one failure mode a purely
-    // static repro (open once at each width) cannot see.
+    // The showcase pin and the whole-effect gate both respond to live breakpoint changes.
     const { context, page } = await openPage(browser, TABLET)
 
     await page.setViewportSize({ width: 1100, height: 900 })
@@ -398,6 +431,43 @@ export async function run({ browser, ARTIFACT_DIR }) {
       }),
       `fade-up progress by beat at each scroll offset: ${JSON.stringify(samples)}`,
     )
+
+    const pinnedProgress = await page.$eval('.mechanics-list', (list) => {
+      // Drive the inherited pin progress at fixed values to avoid rounding to scroll pixels.
+      return [0, 0.5, 1].map((progress) => {
+        list.style.setProperty('--kui-progress', String(progress))
+        return [...list.children].map((item) => item.getAnimations()
+          .find((animation) => animation.animationName === 'kui-in-up')?.effect.getComputedTiming().progress)
+      })
+    })
+    const expected = [
+      [0, 0, 0, 0, 0, 0],
+      [0.875, 0.725, 0.575, 0.425, 0.275, 0.125],
+      [1, 1, 1, 1, 1, 1],
+    ]
+    check(
+      'grouped pin targets preserve the six-item scrub and finish together at the end of the pin',
+      pinnedProgress.every((row, index) => row.length === 6 && row.every((value, item) =>
+        Math.abs(value - expected[index][item]) < 0.00001)),
+      JSON.stringify(pinnedProgress),
+    )
+
+    const gallery = await page.evaluate(() => ({
+      frames: [...document.querySelectorAll('#scrub-demo img')].map((image) => ({
+        step: image.getAttribute('data-kui-step-state'),
+        tabIndex: image.getAttribute('tabindex'),
+      })),
+      posterTabs: [...document.querySelectorAll('.video-frame img')].map((image) => image.getAttribute('tabindex')),
+      ordinaryImageRole: document.querySelector('.progress-wipe img').getAttribute('role'),
+    }))
+    check(
+      'lightbox skips video posters and scrub frames while the scrub still owns all four frames',
+      gallery.frames.length === 4 && gallery.frames.every(({ step, tabIndex }) => step !== null && tabIndex === null) &&
+        gallery.posterTabs.length === 4 && gallery.posterTabs.every((tabIndex) => tabIndex === null) &&
+        gallery.ordinaryImageRole === 'button',
+      JSON.stringify(gallery),
+    )
+    await checkStackingCards(page, 1280, check)
     await context.close()
   }
 
