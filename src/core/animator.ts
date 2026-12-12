@@ -1165,10 +1165,17 @@ export class Animator {
   }
 
   private bindFinishedHover(el: Element, state: InstanceState): void {
+    // Capture authored values before a partial entrance batch stages temporary offsets.
+    state.ledger.claim('--kui-enter-offset')
+    state.ledger.claim('--kui-enter-offset-ms')
     const release = this.binder.bind(el, 'hover', {
       threshold: '0%',
       activate: () => {
-        if (state.status === 'finished' && !state.cancelled) this.activateOne(el)
+        if (state.status === 'finished' && !state.cancelled) {
+          state.ledger.set('--kui-enter-offset', '0ms')
+          state.ledger.set('--kui-enter-offset-ms', '0')
+          this.activateOne(el)
+        }
       },
     })
     state.controller.signal.addEventListener('abort', release)
