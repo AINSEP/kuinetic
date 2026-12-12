@@ -846,9 +846,26 @@
      */
     transition-property: --kui-sphere-angle;
   }
-  [data-kui-ring-shape='sphere'][data-kui-ring-facing='camera']:not([data-kui-ring-plane='screen']) [data-kui-step-offset] > * {
-    transform: rotateX(calc(-1 * var(--kui-sphere-lat, 0deg))) rotateY(calc(-1 * var(--kui-sphere-angle)))
+  /*
+   * The sphere's billboard belongs to the slot, not to the artwork.
+   *
+   * The counter-rotation composes with the placement as a pure translation - the rotations
+   * cancel exactly - so the slot's plane ends up square to the camera at the card's own z.
+   * That is the plane the browser sorts by, and it is the only plane the depth blur may
+   * touch: `filter` is a grouping property, so filtering the billboarded artwork used to
+   * defeat the `preserve-3d` on the element carrying the 3D transform, collapse the
+   * artwork's sorting plane, and let the far slide paint (and hit) above the near one.
+   * Keeping the billboard here leaves the filtered artwork flat content inside a correctly
+   * sorted plane. The composite matrix is unchanged, so nothing moves on screen.
+   */
+  [data-kui-ring-shape='sphere'][data-kui-ring-facing='camera']:not([data-kui-ring-plane='screen']) [data-kui-step-offset] {
+    --kui-ring-billboard: rotateX(calc(-1 * var(--kui-sphere-lat, 0deg))) rotateY(calc(-1 * var(--kui-sphere-angle)))
       rotateX(calc(-1 * var(--kui-sphere-tilt)));
+  }
+  /* The slot carries the billboard now; its children stay flat so a filter on one cannot flatten the 3D. */
+  [data-kui-ring-shape='sphere'][data-kui-ring-facing='camera']:not([data-kui-ring-plane='screen']) [data-kui-step-offset] > * {
+    transform: none;
+    transform-style: flat;
   }
   [data-kui-ring-shape='sphere'][data-kui-ring-facing='camera']:not([data-kui-ring-plane='screen']) img[data-kui-step-offset] {
     --kui-ring-billboard: rotateX(calc(-1 * var(--kui-sphere-lat, 0deg))) rotateY(calc(-1 * var(--kui-sphere-angle)))
