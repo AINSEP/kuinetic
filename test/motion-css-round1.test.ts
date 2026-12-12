@@ -15,6 +15,7 @@ import { readBalancedBlock, ruleBodies, stripComments } from './support/css-scan
 const registry = catalogRegistry()
 const sheet = (name: string): string => stripComments(readFileSync(join(dirname(fileURLToPath(import.meta.url)), `../src/css/${name}.css`), 'utf8'))
 const run = (source: string) => compile(parse(source), registry, 'time')
+const POP_PRESS_SELECTOR = "[data-kui-fx~='pop'][style*='--kui-pop-press:']:is(:active, [data-kui-touch-press])"
 const EXAMPLES = [
   "fade-open shape:circle origin:'top left' 600ms",
   'fade-open shape:inset radius:24px 600ms',
@@ -108,27 +109,35 @@ describe('Motion CSS additions and existing routes', () => {
     const plan = run('pop scale:1.2 press:1.02')
     expect(plan.warnings).toEqual([])
     expect(plan.vars).toMatchObject({ '--kui-pop-scale': '1.2', '--kui-pop-press': '1.02' })
-    const pressed = ruleBodies(sheet('interaction'), "[data-kui-fx~='pop'][style*='--kui-pop-press:']:active").join('')
+    const rules = ruleBodies(sheet('interaction'), POP_PRESS_SELECTOR)
+    expect(rules).toHaveLength(1)
+    const [pressed] = rules
     expect(pressed).toContain('scale: var(--kui-pop-press);')
     expect(pressed).toContain('--kui-tx-delay-pop: 0ms;')
     expect(run('pop press:-1').warnings.join()).toContain('press')
   })
 
-  it('keeps plain pop at its hover scale while pressed, applying the press override only when requested', () => {
-    const rule = sheet('interaction').split('}').find((part) => part.includes('scale: var(--kui-pop-press'))!
-    const [selector, body] = rule.split('{')
-    const pressedSelector = selector!.trim().replaceAll(':active', '[data-test-active]').replaceAll(':hover', '[data-test-hover]').replaceAll(':focus-visible', '[data-test-focus]')
-    const host = document.createElement('button')
-    host.setAttribute('data-kui-fx', 'pop')
-    host.setAttribute('data-test-active', '')
-    host.setAttribute('data-test-hover', '')
-    for (const [key, value] of Object.entries(run('pop').vars)) host.style.setProperty(key, value)
-    expect(host.matches(pressedSelector)).toBe(false)
-    expect(ruleBodies(sheet('interaction'), "[data-kui-fx~='pop']:hover").join('')).toContain('scale: var(--kui-pop-scale, 1.06);')
-    for (const [key, value] of Object.entries(run('pop press:1.02').vars)) host.style.setProperty(key, value)
-    expect(host.matches(pressedSelector)).toBe(true)
-    expect(body).toContain('scale: var(--kui-pop-press);')
-  })
+  it.each(['data-test-active', 'data-kui-touch-press'])(
+    'applies the pop press override for %s only when requested',
+    (pressAttribute) => {
+      const css = sheet('interaction')
+      const pressedSelector = POP_PRESS_SELECTOR.replace(':active', '[data-test-active]')
+      const [pressed] = ruleBodies(css, POP_PRESS_SELECTOR)
+      const restSelector = pressAttribute === 'data-kui-touch-press' ? '[data-kui-touch-press]' : ':hover'
+      expect(ruleBodies(css, `[data-kui-fx~='pop']${restSelector}`).join('')).toContain('scale: var(--kui-pop-scale, 1.06);')
+
+      const host = document.createElement('button')
+      host.setAttribute('data-kui-fx', 'pop')
+      host.setAttribute(pressAttribute, '')
+      for (const [key, value] of Object.entries(run('pop').vars)) host.style.setProperty(key, value)
+      expect(host.matches(pressedSelector)).toBe(false)
+      for (const [key, value] of Object.entries(run('pop press:1.02').vars)) host.style.setProperty(key, value)
+      expect(host.matches(pressedSelector)).toBe(true)
+      expect(pressed).toContain('scale: var(--kui-pop-press);')
+      host.removeAttribute(pressAttribute)
+      expect(host.matches(pressedSelector)).toBe(false)
+    },
+  )
 
   it('uses the existing sweep to fill dim text through a hard edge', () => {
     const plan = run('gradient-sweep fill:true color:#ff0080 2s ease:linear repeat:infinite on:load')

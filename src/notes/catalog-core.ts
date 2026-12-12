@@ -42,6 +42,13 @@ export const CATALOG_CORE_NOTES: ParamNotes = {
   'desaturate.from': 'How grey the element is at the start of the scroll range.',
   'desaturate.to': 'How grey the element is at the end of the scroll range.',
 
+  'direction-reveal.distance': 'How far below the element starts when scrolling down, or above when scrolling up.',
+  'direction-reveal.opacity': 'How visible the element is before it fades in, from 0 for invisible to 1 for fully visible.',
+
+  'fade-zoom.distance': 'How far below its resting position the element starts before it rises into place.',
+  'fade-zoom.opacity': 'How visible the element is at the start of the rise, from 0 for invisible to 1 for fully visible.',
+  'fade-zoom.scale': 'The starting size as a fraction of the resting size, with 0.8 starting at 80%.',
+
   'feedback-burst.scale': 'How much the element swells at the peak of the pop.',
   'feedback-burst.distance': 'How far the confetti flies, as a size or a share of the element.',
   'feedback-burst.origin': 'Start the confetti at the pointer or at the centre of the element.',
