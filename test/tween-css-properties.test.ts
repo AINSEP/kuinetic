@@ -226,6 +226,28 @@ describe('tween CSS properties', () => {
     }
   })
 
+  it('registers scalar angles and times for absolute and relative tweens', () => {
+    useConstructedSheets()
+    const registerProperty = vi.fn()
+    vi.stubGlobal('CSS', { registerProperty, supports: (property: string, value: string) =>
+      (property === 'rotate' && /deg$/.test(value)) || (property === 'animation-delay' && /s$/.test(value)) })
+    document.body.innerHTML = `<div style="--spin:15deg; --wait:1s"
+      data-kui="tween --angle:90deg --delay:2s --spin:+=45deg --wait:-=250ms --mixed:'45deg,1s' --axis:'x 45deg'"></div>`
+    const animator = animatorOverBody().start()
+    try {
+      expect(registerProperty.mock.calls.map(([definition]) => definition)).toEqual(expect.arrayContaining([
+        { name: '--angle', syntax: '<angle>', initialValue: '0deg', inherits: true },
+        { name: '--spin', syntax: '<angle>', initialValue: '0deg', inherits: true },
+        { name: '--delay', syntax: '<time>', initialValue: '0s', inherits: true },
+        { name: '--wait', syntax: '<time>', initialValue: '0s', inherits: true },
+        { name: '--mixed', syntax: '*', inherits: true },
+        { name: '--axis', syntax: '*', inherits: true },
+      ]))
+    } finally {
+      animator.destroy()
+    }
+  })
+
   it('keeps CSS playback for an existing JS registration and when CSS.supports is unavailable', () => {
     useConstructedSheets()
     const registerProperty = vi.fn(({ name }: PropertyDefinition) => {
@@ -263,19 +285,23 @@ describe('tween CSS properties', () => {
     }
   })
 
-  it('skips JS registration and installs keyframes when CSSOM denies access to a stylesheet', () => {
+  it('skips unreadable sheets while honoring later author registrations', () => {
     useConstructedSheets()
     const registerProperty = vi.fn()
     vi.stubGlobal('CSS', { registerProperty })
     const readRules = vi.fn((): never => { throw new DOMException('Cross-origin stylesheet', 'SecurityError') })
     const sheet = { get cssRules() { return readRules() } }
-    vi.spyOn(document, 'styleSheets', 'get').mockReturnValue([sheet] as unknown as StyleSheetList)
-    document.body.innerHTML = '<div data-kui="tween --cross-origin-size:20px"></div>'
+    const author = { cssRules: [{ name: '--site-size', syntax: '<length>' }] }
+    vi.spyOn(document, 'styleSheets', 'get').mockReturnValue([sheet, author] as unknown as StyleSheetList)
+    document.body.innerHTML = '<div data-kui="tween --progress:100 --site-size:20px"></div>'
     const animator = animatorOverBody().start()
     try {
       expect(readRules).toHaveBeenCalled()
-      expect(registerProperty).not.toHaveBeenCalled()
-      expect(document.adoptedStyleSheets[0]!.cssRules[0]!.cssText).toContain('--cross-origin-size: var(')
+      expect(registerProperty).toHaveBeenCalledTimes(1)
+      expect(registerProperty).toHaveBeenCalledWith({
+        name: '--progress', syntax: '<number>', initialValue: '0', inherits: true,
+      })
+      expect(document.adoptedStyleSheets[0]!.cssRules[0]!.cssText).toContain('--progress: var(')
     } finally {
       animator.destroy()
     }
