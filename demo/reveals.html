@@ -97,10 +97,9 @@
   .pill-row button[value][aria-pressed='true'] { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
   .pill-row button.motion-pause[aria-pressed='true'] { background: var(--fg); border-color: var(--fg); color: var(--bg); }
 
-  /* One card, a row of pictures, one caption. The card's own `overflow: clip` is what an exit leaves through. */
+  .exit-play { display: block; width: 100%; padding: 0; border: 0; background: none; }
+  .exit-play:focus-visible { outline-offset: -4px; }
   .switch-card { margin: 1.5rem 0 0; }
-  .switch-pics { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.5rem; padding: 0.5rem; }
-  @media (min-width: 720px) { .switch-pics { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 
   /* The panel carries no `display` of its own: an unlayered one here would beat the library's closed state. */
   .open-stage { display: grid; place-items: center; height: clamp(250px, 40vw, 380px); overflow: clip; padding: 0.5rem; }
@@ -324,34 +323,101 @@
       <section id="exits" data-od-id="exits">
         <div class="section-head">
           <h2 data-kui="fade-up on:enter">Exits</h2>
-          <button type="button" class="kui-show-code-toggle" data-show-code-target="exit-stage">Show code</button>
+          <p>Select an image to play its exit.</p>
         </div>
-        <div class="pill-row" role="group" aria-label="Play an exit" data-kui="switcher stage:#exit-stage print:#exit-attr">
-          <button type="button" value="fade-out 1000ms target:.exit-pic, fade-in 500ms at:+400ms target:.exit-pic">fade-out</button>
-          <button type="button" value="fade-out-up 1000ms distance:120px target:.exit-pic, tween y:'0,0' opacity:'0,1' 500ms at:+400ms target:.exit-pic">fade-out-up</button>
-          <button type="button" value="fade-out-down 1000ms distance:120px target:.exit-pic, tween y:'0,0' opacity:'0,1' 500ms at:+400ms target:.exit-pic">fade-out-down</button>
-          <button type="button" value="fade-out-left 1000ms distance:120px target:.exit-pic, tween x:'0,0' opacity:'0,1' 500ms at:+400ms target:.exit-pic">fade-out-left</button>
-          <button type="button" value="fade-out-right 1000ms distance:120px target:.exit-pic, tween x:'0,0' opacity:'0,1' 500ms at:+400ms target:.exit-pic">fade-out-right</button>
-          <button type="button" value="slide-out-up 1000ms distance:100vh target:.exit-pic, tween y:'0,0' opacity:'0,1' 500ms at:+400ms target:.exit-pic">slide-out-up</button>
-          <button type="button" value="slide-out-down 1000ms distance:100vh target:.exit-pic, tween y:'0,0' opacity:'0,1' 500ms at:+400ms target:.exit-pic">slide-out-down</button>
-          <button type="button" value="slide-out-left 1000ms distance:100vw target:.exit-pic, tween x:'0,0' opacity:'0,1' 500ms at:+400ms target:.exit-pic">slide-out-left</button>
-          <button type="button" value="slide-out-right 1000ms distance:100vw target:.exit-pic, tween x:'0,0' opacity:'0,1' 500ms at:+400ms target:.exit-pic">slide-out-right</button>
-          <button type="button" value="zoom-out 1000ms scale:0.05 target:.exit-pic, tween scale:'1,1' opacity:'0,1' 500ms at:+400ms target:.exit-pic">zoom-out</button>
-          <button type="button" value="pop-out 1000ms scale:0.05 target:.exit-pic, tween scale:'1,1' opacity:'0,1' 500ms at:+400ms target:.exit-pic">pop-out</button>
-          <button type="button" value="rotate-out 1000ms angle:-90deg target:.exit-pic, fade-out 1000ms target:.exit-pic, tween rotate:'0deg,0deg' opacity:'0,1' 500ms at:+400ms target:.exit-pic">rotate-out</button>
-          <button type="button" value="roll-out 1000ms distance:240px target:.exit-pic, tween x:'0,0' rotate:'0deg,0deg' opacity:'0,1' 500ms at:+400ms target:.exit-pic">roll-out</button>
-          <button type="button" value="flip-out-x 1000ms repeat:2 yoyo:true repeat-delay:400ms target:.exit-pic">flip-out-x</button>
-          <button type="button" value="flip-out-y 1000ms repeat:2 yoyo:true repeat-delay:400ms target:.exit-pic">flip-out-y</button>
-        </div>
-        <figure class="demo-card switch-card" id="exit-stage" data-kui-on="manual" data-kui="fade-out 1000ms target:.exit-pic, fade-in 500ms at:+400ms target:.exit-pic">
-          <div class="switch-pics">
-            <img class="exit-pic" src="./assets/modeling/akira-pantsuit.jpg" alt="Seated model in a navy vest, red tie and huge navy trousers, tan heeled boots" loading="lazy" />
-            <img class="exit-pic" src="./assets/modeling/black-and-yellow.jpg" alt="Runway look in black with gold leaf embroidery and a gold belt" loading="lazy" />
-            <img class="exit-pic" src="./assets/modeling/stripe-suit.jpg" alt="White pinstripe suit with sharp shoulders, black tie and white gloves" loading="lazy" />
-            <img class="exit-pic" src="./assets/modeling/motion_blur_model.jpg" alt="Long-exposure blur of a figure, pale streaks falling through deep blue" loading="lazy" />
+
+        <div class="matrix-group">
+          <p class="matrix-group-label">Fade</p>
+          <div class="demo-grid">
+            <figure class="demo-card" data-show-code="auto">
+              <button type="button" class="exit-play" aria-label="Play fade-out" data-kui="fade-out 700ms on:click repeat:2 yoyo:true repeat-delay:180ms">
+                <img src="./assets/modeling/modeling_09.jpg" alt="Side-profile portrait in red-toned light, red headphones and a swept-up updo" loading="lazy" />
+              </button>
+            </figure>
+            <figure class="demo-card" data-show-code="auto">
+              <button type="button" class="exit-play" aria-label="Play fade-out-up" data-kui="fade-out-up 700ms distance:120px on:click repeat:2 yoyo:true repeat-delay:180ms">
+                <img src="./assets/modeling/yellow-paint-blue-bob.jpg" alt="Beauty portrait against a yellow backdrop — a blue bob with a blunt fringe, a yellow paint patch across one eye, and deep blue lips" loading="lazy" />
+              </button>
+            </figure>
+            <figure class="demo-card" data-show-code="auto">
+              <button type="button" class="exit-play" aria-label="Play fade-out-down" data-kui="fade-out-down 700ms distance:120px on:click repeat:2 yoyo:true repeat-delay:180ms">
+                <img src="./assets/modeling/lilac-turban.jpg" alt="Profile portrait in a sculpted lilac wrapped turban and matching fringed knit" loading="lazy" />
+              </button>
+            </figure>
+            <figure class="demo-card" data-show-code="auto">
+              <button type="button" class="exit-play" aria-label="Play fade-out-left" data-kui="fade-out-left 700ms distance:120px on:click repeat:2 yoyo:true repeat-delay:180ms">
+                <img src="./assets/modeling/modeling_16.jpg" alt="Portrait in an emerald blazer and afro, dramatic window-shadow lighting against green" loading="lazy" />
+              </button>
+            </figure>
+            <figure class="demo-card" data-show-code="auto">
+              <button type="button" class="exit-play" aria-label="Play fade-out-right" data-kui="fade-out-right 700ms distance:120px on:click repeat:2 yoyo:true repeat-delay:180ms">
+                <img src="./assets/modeling/modeling_06.jpg" alt="Black-and-white beauty close-up, hand at chin, statement drop earrings" loading="lazy" />
+              </button>
+            </figure>
           </div>
-          <figcaption><span id="exit-attr">data-kui="fade-out 1000ms target:.exit-pic, fade-in 500ms at:+400ms target:.exit-pic"</span></figcaption>
-        </figure>
+        </div>
+
+        <div class="matrix-group">
+          <p class="matrix-group-label">Slide</p>
+          <div class="demo-grid">
+            <figure class="demo-card" data-show-code="auto">
+              <button type="button" class="exit-play" aria-label="Play slide-out-up" data-kui="slide-out-up 700ms distance:100% on:click repeat:2 yoyo:true repeat-delay:180ms">
+                <img src="./assets/modeling/modeling_20.jpg" alt="Close-up portrait rendered in glossy magenta, dramatic reflective lighting" loading="lazy" />
+              </button>
+            </figure>
+            <figure class="demo-card" data-show-code="auto">
+              <button type="button" class="exit-play" aria-label="Play slide-out-down" data-kui="slide-out-down 700ms distance:100% on:click repeat:2 yoyo:true repeat-delay:180ms">
+                <img src="./assets/modeling/modeling_10.jpg" alt="Portrait dripping in glossy pink paint, eyes closed, dramatic pink backdrop" loading="lazy" />
+              </button>
+            </figure>
+            <figure class="demo-card" data-show-code="auto">
+              <button type="button" class="exit-play" aria-label="Play slide-out-left" data-kui="slide-out-left 700ms distance:100% on:click repeat:2 yoyo:true repeat-delay:180ms">
+                <img src="./assets/modeling/modeling_11.jpg" alt="Portrait in a blue uniform and cap, a giant blue butterfly covering the eyes" loading="lazy" />
+              </button>
+            </figure>
+            <figure class="demo-card" data-show-code="auto">
+              <button type="button" class="exit-play" aria-label="Play slide-out-right" data-kui="slide-out-right 700ms distance:100% on:click repeat:2 yoyo:true repeat-delay:180ms">
+                <img src="./assets/modeling/modeling_12.jpg" alt="Bold black and yellow face paint with cat-eye glasses, red lips" loading="lazy" />
+              </button>
+            </figure>
+          </div>
+        </div>
+
+        <div class="matrix-group">
+          <p class="matrix-group-label">Scale &amp; rotate</p>
+          <div class="demo-grid">
+            <figure class="demo-card" data-show-code="auto">
+              <button type="button" class="exit-play" aria-label="Play zoom-out" data-kui="zoom-out 700ms on:click repeat:2 yoyo:true repeat-delay:180ms">
+                <img src="./assets/modeling/white-shades.jpg" alt="Beauty portrait in a white knit wrap and mirrored white sunglasses, bold red lips" loading="lazy" />
+              </button>
+            </figure>
+            <figure class="demo-card" data-show-code="auto">
+              <button type="button" class="exit-play" aria-label="Play pop-out" data-kui="pop-out 700ms on:click repeat:2 yoyo:true repeat-delay:180ms">
+                <img src="./assets/modeling/gold-cube-earrings.jpg" alt="Profile portrait wearing stacked gold cube earrings against a warm neutral backdrop" loading="lazy" />
+              </button>
+            </figure>
+            <figure class="demo-card" data-show-code="auto">
+              <button type="button" class="exit-play" aria-label="Play flip-out-x" data-kui="flip-out-x 700ms on:click repeat:2 yoyo:true repeat-delay:180ms">
+                <img src="./assets/modeling/cobalt-profile.jpg" alt="Sculptural profile lit in cobalt blue, wearing clear-framed glasses, on a lilac backdrop" loading="lazy" />
+              </button>
+            </figure>
+            <figure class="demo-card" data-show-code="auto">
+              <button type="button" class="exit-play" aria-label="Play flip-out-y" data-kui="flip-out-y 700ms on:click repeat:2 yoyo:true repeat-delay:180ms">
+                <img src="./assets/modeling/modeling_08.jpg" alt="Close profile portrait lit entirely in orange, round tinted glasses and a glossy jacket" loading="lazy" />
+              </button>
+            </figure>
+            <figure class="demo-card" data-show-code="auto">
+              <button type="button" class="exit-play" aria-label="Play rotate-out" data-kui="rotate-out 700ms on:click repeat:2 yoyo:true repeat-delay:180ms">
+                <img src="./assets/modeling/modeling_18.jpg" alt="Portrait in an orange coat and beanie, tinted square sunglasses against an orange backdrop" loading="lazy" />
+              </button>
+            </figure>
+            <figure class="demo-card" data-show-code="auto">
+              <button type="button" class="exit-play" aria-label="Play roll-out" data-kui="roll-out 700ms distance:100% on:click repeat:2 yoyo:true repeat-delay:180ms">
+                <img src="./assets/modeling/modeling_07.jpg" alt="Portrait lit entirely in purple, beret and round sunglasses against a striped backdrop" loading="lazy" />
+              </button>
+            </figure>
+          </div>
+        </div>
       </section>
 
       <!-- IMAGE REVEALS -->
@@ -432,12 +498,19 @@
       <!-- PIXEL CURTAIN -->
       <section id="pixel-curtain" data-od-id="pixel-curtain">
         <div class="section-head">
-          <h2 data-kui="fade-up on:enter">Pixel curtain</h2>
-          <button type="button" class="kui-show-code-toggle" data-show-code-target="pixel-demo">Show code</button>
+          <h2 data-kui="fade-up on:enter">Curtains</h2>
         </div>
         <div id="pixel-demo">
-          <div class="pill-row">
-            <button type="button" aria-controls="pixel-stage" data-kui='curtain attribute:data-scene value:next values:"one two three" scenes:.scene cover:pixels reveal:pixels scope:true'>Next scene</button>
+          <div class="pill-row" role="group" aria-label="Change scene with a curtain">
+            <button type="button" aria-controls="pixel-stage" data-kui='curtain attribute:data-scene value:next values:"one two three" scenes:.scene cover:pixels reveal:pixels scope:true'>Pixels</button>
+            <button type="button" aria-controls="pixel-stage" data-kui='curtain attribute:data-scene value:next values:"one two three" scenes:.scene cover:wipe reveal:wipe scope:true'>Wipe</button>
+            <button type="button" aria-controls="pixel-stage" data-kui='curtain attribute:data-scene value:next values:"one two three" scenes:.scene cover:clip-wipe reveal:clip-wipe scope:true'>Clip wipe</button>
+            <button type="button" aria-controls="pixel-stage" data-kui='curtain attribute:data-scene value:next values:"one two three" scenes:.scene cover:fade reveal:fade scope:true'>Fade</button>
+            <button type="button" aria-controls="pixel-stage" data-kui='curtain attribute:data-scene value:next values:"one two three" scenes:.scene cover:iris reveal:iris scope:true'>Iris</button>
+            <button type="button" aria-controls="pixel-stage" data-kui='curtain attribute:data-scene value:next values:"one two three" scenes:.scene cover:doors reveal:doors scope:true'>Doors</button>
+            <button type="button" aria-controls="pixel-stage" data-kui='curtain attribute:data-scene value:next values:"one two three" scenes:.scene cover:blinds reveal:blinds scope:true'>Blinds</button>
+            <button type="button" aria-controls="pixel-stage" data-kui='curtain attribute:data-scene value:next values:"one two three" scenes:.scene cover:stagger-wipe reveal:stagger-wipe scope:true'>Stagger wipe</button>
+            <button type="button" aria-controls="pixel-stage" data-kui='curtain attribute:data-scene value:next values:"one two three" scenes:.scene cover:shutter reveal:shutter scope:true'>Shutter</button>
           </div>
           <figure class="demo-card switch-card">
             <div class="scene-stage" id="pixel-stage" data-scene="one">
@@ -457,7 +530,10 @@
                 <img src="./assets/modeling/modeling_21.jpg" alt="Side profile beauty portrait lit in magenta, glossy pink jacket and diamond earring" />
               </div>
             </div>
-            <figcaption>curtain scenes:.scene cover:pixels reveal:pixels scope:true</figcaption>
+            <figcaption class="kui-has-toggle">
+              <code>data-kui="curtain … scope:true"</code>
+              <button type="button" class="kui-show-code-toggle" data-show-code-target="pixel-demo">Show code</button>
+            </figcaption>
           </figure>
         </div>
       </section>
@@ -466,7 +542,6 @@
       <section id="open-close" data-od-id="open-close">
         <div class="section-head">
           <h2 data-kui="fade-up on:enter">Open and close</h2>
-          <button type="button" class="kui-show-code-toggle" data-show-code-target="open-card">Show code</button>
         </div>
         <div class="pill-row" role="group" aria-label="Close the panel, then open it with this effect" data-kui="switcher stage:#open-panel print:#open-attr reopen:true">
           <button type="button" value="fade-open 600ms">fade-open</button>
@@ -486,7 +561,10 @@
               </div>
             </div>
           </div>
-          <figcaption><span id="open-attr">data-kui="fade-open 600ms"</span> data-open</figcaption>
+          <figcaption class="kui-has-toggle">
+            <code id="open-attr">data-kui="fade-open 600ms"</code>
+            <button type="button" class="kui-show-code-toggle" data-show-code-target="open-card">Show code</button>
+          </figcaption>
         </figure>
       </section>
 
