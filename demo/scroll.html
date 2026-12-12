@@ -1312,14 +1312,6 @@
   .story-pair > :first-child > img { border-radius: 14px; }
   .story-pair > :last-child > li { display: flex; align-items: center; }
   .story-pair h3 { font-size: clamp(1.6rem, 1.1rem + 2vw, 2.75rem); line-height: 1.05; letter-spacing: -0.02em; }
-  /* On a phone the shipped steps ride over the picture band at 45% opacity and wash it out, and
-     their Canvas fill is not this page's black in dark mode. The band goes on top, so the steps
-     scroll beneath it, which is what the catalog says they do. */
-  @media (max-width: 47.99rem) {
-    .story-pair > :first-child { z-index: 3; }
-    .story-pair > :last-child > li { background: var(--bg); }
-  }
-
 </style>
 </head>
 <body>

@@ -70,20 +70,18 @@
     .demo-hero .pill-row { margin-top: 0.5rem; }
     .demo-hero .kui-contract { justify-self: start; }
     /* The orbit's host is a square, 2 x radius + one card: too tall for this stage, so it shrinks whole, around its centre. */
-    .switch-deck[data-kui~='carousel-orbit'] { scale: 0.67; }
+    .switch-deck[data-kui-fx~='carousel-orbit'] { scale: 0.67; }
   }
   .switch-deck {
-    --card-w: clamp(84px, 24vw, 150px); width: 100%; gap: 20px; cursor: grab;
-    transition: translate 620ms cubic-bezier(0.22, 1, 0.36, 1), scale 620ms cubic-bezier(0.22, 1, 0.36, 1);
+    --card-w: clamp(84px, 24vw, 150px); position: relative; width: 100%; gap: 20px; cursor: grab;
   }
-  /* A ring seen from above hangs low on its host (carousel-3d: 88px above the centre, 153px below), so it is lifted to sit evenly. Same timing as the cards. */
-  .switch-deck:is([data-kui~='carousel-3d'], [data-kui~='carousel-3d-high']) { translate: 0 calc(var(--card-w) * -0.32); }
+  /* A ring seen from above hangs low on its host, so lift it to sit evenly. */
+  .switch-deck:is([data-kui-fx~='carousel-3d'], [data-kui-fx~='carousel-3d-high']) { top: calc(var(--card-w) * -0.32); }
   /* A ring seen from inside is wider than the stage at any card size, so it shrinks whole and no card is sliced at the stage's edge. Its sweep sits 0.385 of a card left of centre, so it is nudged back. */
-  .switch-deck[data-kui~='carousel-3d-inside'] { --fit: 0.65; scale: var(--fit); translate: calc(var(--card-w) * 0.385 * var(--fit)) 0; }
-  @media (max-width: 1199px) { .switch-deck[data-kui~='carousel-3d-inside'] { --fit: 0.52; } }
-  @media (max-width: 999px) { .switch-deck[data-kui~='carousel-3d-inside'] { --fit: 0.7; } }
-  @media (max-width: 767px) { .switch-deck[data-kui~='carousel-3d-inside'] { --fit: 0.48; } }
-  @media (prefers-reduced-motion: reduce) { .switch-deck { transition: none; } }
+  .switch-deck[data-kui-fx~='carousel-3d-inside'] { --fit: 0.65; scale: var(--fit); left: calc(var(--card-w) * 0.385 * var(--fit)); }
+  @media (max-width: 1199px) { .switch-deck[data-kui-fx~='carousel-3d-inside'] { --fit: 0.52; } }
+  @media (max-width: 999px) { .switch-deck[data-kui-fx~='carousel-3d-inside'] { --fit: 0.7; } }
+  @media (max-width: 767px) { .switch-deck[data-kui-fx~='carousel-3d-inside'] { --fit: 0.48; } }
 
   /* ---------- groups and demos, as showcase.html ---------- */
   .group-head h2 { font-size: clamp(1.75rem, 1vw + 1.4rem, 2.35rem); letter-spacing: -0.03em; line-height: 1.08; max-width: 22ch; }

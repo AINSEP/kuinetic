@@ -5,7 +5,7 @@ import { supportsFineHover } from './interaction-shared.js'
 export const preparePointerWobble: NonNullable<Primitive['prepare']> = (el, _params, ctx) => {
   const enter = (event: Event): void => {
     const pointer = event as PointerEvent
-    if (pointer.pointerType === 'touch' || !supportsFineHover(ctx.win)) return
+    if (pointer.pointerType === 'touch' ? !pointer.isPrimary : !supportsFineHover(ctx.win)) return
     // CSS re-reads var() mid-run, so keep this run's amplitudes until it settles.
     if (el.getAnimations?.().some((animation) =>
       (animation as Animation & { animationName?: string }).animationName === 'kui-wobble' && animation.playState === 'running',

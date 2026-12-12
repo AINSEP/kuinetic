@@ -94,7 +94,7 @@
    */
   @keyframes kui-gradient-stroke {
     from { stroke: var(--kui-stroke-from, currentColor); }
-    50% { stroke: var(--kui-stroke-via, currentColor); }
+    50% { stroke: var(--kui-stroke-via, var(--accent, #d2691e)); }
     to { stroke: var(--kui-stroke-to, currentColor); }
   }
   [data-kui-fx~='gradient-stroke'] {
