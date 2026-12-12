@@ -109,7 +109,7 @@ export interface Entry {
 }
 
 /**
- * Channels one entry actually writes — the primitive's declaration, widened by any variant.
+ * Channels one entry writes: the preset or primitive declaration, widened by any variant.
  *
  * Read by conflict detection *and* by the plan's channel union, which must agree: a `tween x:100`
  * that is checked for collisions on `translate` but reports no channel to `style-plan.ts` would
@@ -120,7 +120,8 @@ export interface Entry {
  * @overallScore 100
  */
 export function channelsFor(entry: Entry): Channel[] {
-  const declared = entry.resolved.primitive.channels
+  const { preset, primitive } = entry.resolved
+  const declared = preset.channels ?? primitive.channels
   if (!entry.variant?.channels) return declared
   return [...declared, ...entry.variant.channels]
 }
