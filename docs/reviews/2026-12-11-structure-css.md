@@ -2,7 +2,7 @@
 
 - #11 Tween `origin:` — DONE (`08ed0e0`).
 - #11 Perspective for tween `z` — DONE (`08ed0e0`).
-- #11 Picture frame clipping and parallax slack — OPEN. Overscan is in `214cdfd`; the demo still provides the clip.
+- #11 Picture frame clipping and parallax slack — DONE (`214cdfd`).
 - #11 Backstage ring rotation — DONE (`7a81bb4`). Screen-plane facing is library CSS; backstage rules place and size the ring.
 - #11 Book page turn spine — OPEN. Interactive sets a width and translation for the effect.
 - #11 Pin full-bleed — OPEN. Scroll sizes the full-height stage from the pin room itself.

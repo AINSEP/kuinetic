@@ -107,7 +107,7 @@
   .open-panel { width: min(100%, 36rem); }
   .open-pics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.5rem; }
 
-  .scene-stage > .scene:not([hidden]) { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.5rem; padding: 0.5rem; }
+  .scene-pictures { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.5rem; padding: 0.5rem; }
 
   .grow-pin { margin-top: 1.5rem; background: var(--accent-ink); }
   .grow-pin img { display: block; width: 100%; height: 100%; object-fit: cover; transform-origin: center; }
@@ -442,19 +442,25 @@
           <figure class="demo-card switch-card">
             <div class="scene-stage" id="pixel-stage" data-scene="one">
               <div class="scene">
-                <img src="./assets/modeling/modeling_09.jpg" alt="Side-profile portrait in red-toned light, red headphones and a swept-up updo" />
-                <img src="./assets/modeling/yellow-paint-blue-bob.jpg" alt="Beauty portrait against a yellow backdrop, a blue bob and a yellow paint patch across one eye" />
-                <img src="./assets/modeling/lilac-turban.jpg" alt="Profile portrait in a sculpted lilac wrapped turban and matching fringed knit" />
+                <div class="scene-pictures">
+                  <img src="./assets/modeling/modeling_09.jpg" alt="Side-profile portrait in red-toned light, red headphones and a swept-up updo" />
+                  <img src="./assets/modeling/yellow-paint-blue-bob.jpg" alt="Beauty portrait against a yellow backdrop, a blue bob and a yellow paint patch across one eye" />
+                  <img src="./assets/modeling/lilac-turban.jpg" alt="Profile portrait in a sculpted lilac wrapped turban and matching fringed knit" />
+                </div>
               </div>
               <div class="scene" hidden>
-                <img src="./assets/modeling/modeling_16.jpg" alt="Portrait in an emerald blazer and afro, dramatic window-shadow lighting against green" />
-                <img src="./assets/modeling/cobalt-profile.jpg" alt="Sculptural profile lit in cobalt blue, wearing clear-framed glasses, on a lilac backdrop" />
-                <img src="./assets/modeling/modeling_12.jpg" alt="Bold black and yellow face paint with cat-eye glasses, red lips" />
+                <div class="scene-pictures">
+                  <img src="./assets/modeling/modeling_16.jpg" alt="Portrait in an emerald blazer and afro, dramatic window-shadow lighting against green" />
+                  <img src="./assets/modeling/cobalt-profile.jpg" alt="Sculptural profile lit in cobalt blue, wearing clear-framed glasses, on a lilac backdrop" />
+                  <img src="./assets/modeling/modeling_12.jpg" alt="Bold black and yellow face paint with cat-eye glasses, red lips" />
+                </div>
               </div>
               <div class="scene" hidden>
-                <img src="./assets/modeling/teal-sculpted-hat.jpg" alt="Monochrome teal portrait in a curved sculptural hat" />
-                <img src="./assets/modeling/modeling_20.jpg" alt="Close-up portrait rendered in glossy magenta, dramatic reflective lighting" />
-                <img src="./assets/modeling/modeling_21.jpg" alt="Side profile beauty portrait lit in magenta, glossy pink jacket and diamond earring" />
+                <div class="scene-pictures">
+                  <img src="./assets/modeling/teal-sculpted-hat.jpg" alt="Monochrome teal portrait in a curved sculptural hat" />
+                  <img src="./assets/modeling/modeling_20.jpg" alt="Close-up portrait rendered in glossy magenta, dramatic reflective lighting" />
+                  <img src="./assets/modeling/modeling_21.jpg" alt="Side profile beauty portrait lit in magenta, glossy pink jacket and diamond earring" />
+                </div>
               </div>
             </div>
             <figcaption>curtain scenes:.scene cover:pixels reveal:pixels scope:true</figcaption>
