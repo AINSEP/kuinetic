@@ -10,11 +10,17 @@ describe('shared fresh-image flight', () => {
     const { calls } = flightDom()
     const image = document.createElement('img')
     image.src = '/a.jpg'
+    image.style.objectPosition = '25% 75%'
     const flight = flyImage({ image, parent: document.body, from: new DOMRect(0, 0, 100, 100), to: new DOMRect(200, 100, 40, 50), duration: 500, easing: 'linear', lift: 60 })
-    const flyer = document.querySelector('.kui-image-flight')!
+    const flyer = document.querySelector<HTMLImageElement>('.kui-image-flight')!
     expect(flyer.hasAttribute('inert')).toBe(true)
     expect(flyer.getAttribute('aria-hidden')).toBe('true')
-    expect(calls[0]!.frames[0]).toEqual({ translate: '-200px -100px', scale: '2.5 2' })
+    expect(flyer.style.objectFit).toBe('cover')
+    expect(flyer.style.objectPosition).toBe('25% 75%')
+    expect(calls[0]!.frames).toEqual([
+      { translate: '-200px -100px', width: '100px', height: '100px' },
+      { translate: '0px 0px', width: '40px', height: '50px' },
+    ])
     expect(calls[1]!.options.composite).toBe('add')
     expect(calls[1]!.frames[1]!.translate).toBe('0px -60px')
     expect(flight.reverse()).toBe(true)
