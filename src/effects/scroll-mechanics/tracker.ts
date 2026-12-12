@@ -152,7 +152,17 @@ function sourceTop(
   return source === el ? box.top : measure(source).top
 }
 
-export type ProgressHandler = (progress: number, frame: ScrollFrame) => void
+export type ProgressHandler = (progress: number, frame: ScrollFrame, raw: number) => void
+
+/** Hold the endpoint while still publishing on resize so geometry-driven outputs can update. */
+export function latchProgress(handler: ProgressHandler, latch?: boolean): ProgressHandler {
+  if (!latch) return handler
+  let complete = false
+  return (progress, frame) => {
+    if (progress === 1) complete = true
+    handler(complete ? 1 : progress, frame, progress)
+  }
+}
 
 /**
  * Drive `onProgress` with the element's scroll progress in [0, 1].
@@ -179,6 +189,7 @@ export function trackProgress(
   const measure = options.measure ?? domGeometry
   const positionOf = options.positionOf ?? domPosition
   const offsetOf = options.offsetOf ?? domOffsetTop
+  const publish = latchProgress(onProgress, ctx.scrollLatch)
   let scrollTop = 0
 
   let scrollportTop = 0
@@ -261,7 +272,8 @@ export function trackProgress(
       spacerIsAuthoritative && options.contentAnchor
         ? box.anchorHeight
         : resolveDistance(options.distance, { top: 0, height: box.height }, frame)
-    onProgress(progressFrom(box.contentTop + (options.startOffset ?? 0) - scrollTop, span), frame)
+    const progress = progressFrom(box.contentTop + (options.startOffset ?? 0) - scrollTop, span)
+    publish(progress, frame, progress)
   })
 }
 

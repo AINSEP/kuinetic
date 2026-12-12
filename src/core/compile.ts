@@ -496,6 +496,7 @@ const HOIST_LABELS: Record<SegmentHoistKey, string> = {
   range: 'ranges',
   threshold: 'thresholds',
   rootMargin: 'root margins',
+  latch: 'scroll latches',
   cascade: 'stagger steps',
   spread: 'stagger budgets',
   order: 'stagger orders',

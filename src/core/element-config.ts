@@ -34,6 +34,7 @@ export interface ElementConfig {
   range: string
   threshold: string
   rootMargin?: string
+  scrollLatch?: boolean
 }
 
 const TIMELINES = new Set<Timeline>(['time', 'view', 'scroll', 'pointer', 'pin'])
@@ -90,6 +91,7 @@ export function resolveConfig(attributes: ElementAttributes, parsed: ParsedValue
     ...timelineOptions(head, rest, parsed.range),
     threshold: parsed.threshold ?? attributes.threshold ?? '0%',
     ...(parsed.rootMargin === undefined ? {} : { rootMargin: parsed.rootMargin }),
+    ...(parsed.latch === undefined ? {} : { scrollLatch: parsed.latch === 'true' }),
   }
 }
 
@@ -185,6 +187,7 @@ export function resolveGroupConfig(
   config.range = hoists.range ?? config.range
   if (hoists.threshold !== undefined) config.threshold = hoists.threshold
   if (hoists.rootMargin !== undefined) config.rootMargin = hoists.rootMargin
+  if (hoists.latch !== undefined) config.scrollLatch = hoists.latch === 'true'
   return config
 }
 

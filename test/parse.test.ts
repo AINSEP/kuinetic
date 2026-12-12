@@ -164,6 +164,12 @@ describe('parse', () => {
       expect(parse("fade-up root-margin:'0px 0px 0px 0px 0px'").rootMargin).toBeUndefined()
     })
 
+    it('accepts true and false for a scroll latch and scopes a target override', () => {
+      expect(parse('parallax-y latch:true').latch).toBe('true')
+      expect(parse('fade-up target:.item latch:false').specs[0]?.hoists?.latch).toBe('false')
+      expect(parse('fade-up latch:once').warnings.join()).toContain('expected true or false')
+    })
+
     it('hoists timeline: and threshold:', () => {
       const result = parse('parallax-y timeline:view threshold:30%')
       expect(result.timeline).toBe('view')

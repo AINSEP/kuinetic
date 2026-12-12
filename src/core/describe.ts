@@ -1,4 +1,5 @@
 import { BREAKPOINT_NAMES } from './breakpoints.js'
+import { SCROLL_LATCH_PARAM } from '../shared/scroll/parameters.js'
 import type { GateDirection } from './breakpoints.js'
 import { decimalNumber, validate } from './params.js'
 import { parse } from './parse.js'
@@ -373,6 +374,7 @@ const ELEMENT_KEYS: Record<ElementField, KeySpec> = {
   timeline: { key: 'timeline', type: 'keyword', default: '', spellings: TIMELINES, keywords: TIMELINES },
   range: { key: 'range', type: 'text', default: '', spellings: ["'entry 0% cover 60%'", "'0% 100%'"] },
   threshold: { key: 'threshold', type: 'percentage', default: '', spellings: ['0%', '25%'] },
+  latch: { key: 'latch', type: 'keyword', default: '', spellings: SCROLL_LATCH_PARAM.keywords, keywords: SCROLL_LATCH_PARAM.keywords },
   rootMargin: { key: 'root-margin', type: 'text', default: '', spellings: ['0px', "'0px 0px -15% 0px'"] },
   cascade: { key: 'cascade', type: 'time', default: '', spellings: ['90ms', '0.09s'] },
   spread: { key: 'spread', type: 'time', default: '', spellings: ['600ms', '0.6s'] },

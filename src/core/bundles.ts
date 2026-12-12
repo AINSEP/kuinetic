@@ -63,9 +63,9 @@ import type { EffectSpec, ParsedValue } from './types.js'
  * Element-scoped keys a bundle carries to its usage site. The stagger-group keys are excluded — see
  * `readBundle`.
  */
-type BundleHoists = Pick<ParsedValue, 'activation' | 'via' | 'timeline' | 'range' | 'threshold' | 'rootMargin' | 'rm' | 'func' | 'every'>
+type BundleHoists = Pick<ParsedValue, 'activation' | 'via' | 'timeline' | 'range' | 'threshold' | 'rootMargin' | 'latch' | 'rm' | 'func' | 'every'>
 
-const HOIST_KEYS = ['activation', 'via', 'timeline', 'range', 'threshold', 'rootMargin', 'rm', 'func', 'every'] as const
+const HOIST_KEYS = ['activation', 'via', 'timeline', 'range', 'threshold', 'rootMargin', 'latch', 'rm', 'func', 'every'] as const
 
 type HoistKey = (typeof HOIST_KEYS)[number]
 
@@ -77,6 +77,7 @@ const HOIST_LABELS: Record<HoistKey, string> = {
   range: 'range',
   threshold: 'threshold',
   rootMargin: 'root-margin',
+  latch: 'latch',
   rm: 'rm',
   func: 'func',
   every: 'every',

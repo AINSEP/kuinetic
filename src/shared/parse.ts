@@ -2,6 +2,7 @@ import { validateActivation } from './activation.js'
 import { axisOf, BREAKPOINT_NAMES, breakpointRank, isBreakpoint } from './breakpoints.js'
 import type { EffectGate, GateDirection } from './breakpoints.js'
 import { springTokenProblems } from './easing.js'
+import { SCROLL_LATCH_PARAM } from './scroll/parameters.js'
 import { applyPlayback, isPlaybackKey } from './repeat.js'
 import { validateToggleActions } from './toggle-actions.js'
 import { SEGMENT_HOIST_KEYS } from './types.js'
@@ -389,6 +390,7 @@ const SEGMENT_SCOPABLE_HOISTS: ReadonlySet<string> = new Set([
   'range',
   'threshold',
   'root-margin',
+  'latch',
   'cascade',
   'spread',
   'order',
@@ -758,6 +760,13 @@ const HOISTS: Record<string, (result: ParsedValue, value: string) => void> = {
   threshold(result, value) {
     assignOnce(result, 'threshold', value, 'thresholds')
   },
+  latch(result, value) {
+    if (!SCROLL_LATCH_PARAM.keywords.some((keyword) => keyword === value)) {
+      result.warnings.push(`unrecognised "latch:${value}" — expected true or false`)
+      return
+    }
+    assignOnce(result, 'latch', value, 'scroll latches')
+  },
   'root-margin'(result, value) {
     const sizes = value.trim().toLowerCase().split(/\s+/)
     if (sizes.length > 4 || sizes.some((size) => !/^[+-]?(?:\d*\.)?\d+(?:px|%)$/.test(size))) {
@@ -939,6 +948,7 @@ export function assignOnce<
     | 'range'
     | 'threshold'
     | 'rootMargin'
+    | 'latch'
     | 'actions'
     | 'cascade'
     | 'spread'
