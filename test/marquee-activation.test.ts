@@ -127,7 +127,7 @@ describe('marquee speed', () => {
   const easing = (): string => el().style.getPropertyValue('--kui-text-marquee-ease')
 
   it('measures half the track, recalculates on resize and restores authored timing', () => {
-    let width = 480
+    let width = 0
     let resized!: () => void
     const observe = vi.fn()
     const disconnect = vi.fn()
@@ -139,10 +139,16 @@ describe('marquee speed', () => {
     build('<div data-kui="marquee speed:80" style="--kui-text-marquee-ease:ease-in"><span>A</span><span>A</span></div>',
       (node) => Object.defineProperty(node, 'offsetWidth', { get: () => width }))
     expect(el().style.animationDuration).toContain('var(--kui-text-marquee-duration')
-    expect(duration()).toBe('3s')
+    expect(duration()).toBe('')
     expect(easing()).toBe('linear')
     expect(observe).toHaveBeenCalledWith(el())
 
+    width = 480
+    resized()
+    expect(duration()).toBe('3s')
+    width = 0
+    resized()
+    expect(duration()).toBe('3s')
     width = 640
     resized()
     expect(duration()).toBe('4s')
@@ -151,6 +157,24 @@ describe('marquee speed', () => {
     expect(disconnect).toHaveBeenCalledOnce()
     expect(duration()).toBe('')
     expect(easing()).toBe('ease-in')
+  })
+
+  it('keeps a keyed duration even when the track is measurable', () => {
+    build('<div data-kui="marquee duration:12s speed:80"></div>',
+      (node) => Object.defineProperty(node, 'offsetWidth', { value: 480 }))
+    expect(duration()).toBe('12s')
+    expect(easing()).toBe('')
+  })
+
+  it.each([
+    ['ease:ease-in-out', 'ease-in-out', 'var(--kui-text-marquee-ease'],
+    ['ease-in-out', '', 'ease-in-out'],
+  ])('measures duration without overriding %s', (token, expectedEase, timingFunction) => {
+    build(`<div data-kui="marquee speed:80 ${token}"></div>`,
+      (node) => Object.defineProperty(node, 'offsetWidth', { value: 480 }))
+    expect(duration()).toBe('3s')
+    expect(easing()).toBe(expectedEase)
+    expect(el().style.animationTimingFunction).toContain(timingFunction)
   })
 
   it.each([

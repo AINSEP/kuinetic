@@ -79,16 +79,17 @@ import { timingProperty } from '../../core/registry.js'
 // What each of these is (channels, parameters, tracks, aliases) is `shared/text/tracks.ts`. The
 // notes below are about the web: what the stylesheet paints beside the keyframe, and `variantFor`.
 
-const prepareMarqueeSpeed = deferPrepare((el: Element, params: EffectParams, ctx: PrepareContext) => {
+const prepareMarqueeSpeed = (useLinear: boolean) => deferPrepare((el: Element, params: EffectParams, ctx: PrepareContext) => {
   const speed = params.num('speed')
   if (speed <= 0 || ctx.timeline !== 'time') return () => {}
 
   const track = el as HTMLElement
   const style = createStyleLedger(el)
   const duration = timingProperty(TEXT_MARQUEE_DESCRIPTOR.id, 'duration')
-  style.set(timingProperty(TEXT_MARQUEE_DESCRIPTOR.id, 'ease'), 'linear')
+  if (useLinear) style.set(timingProperty(TEXT_MARQUEE_DESCRIPTOR.id, 'ease'), 'linear')
   const update = (): void => {
-    style.set(duration, `${track.offsetWidth / (2 * speed)}s`)
+    const width = track.offsetWidth
+    if (width > 0) style.set(duration, `${width / (2 * speed)}s`)
   }
   update()
   const size = watchElementSize(ctx.win, update)
@@ -166,9 +167,10 @@ export const TEXT_CSS_PRIMITIVES: Primitive[] = [
   {
     ...fromDescriptor(TEXT_MARQUEE_DESCRIPTOR),
     defaultActivation: 'load',
-    variantFor: (spec) => spec.params.speed === undefined || spec.duration !== undefined
-      ? {}
-      : { prepare: prepareMarqueeSpeed },
+    variantFor: (spec) => {
+      if (spec.params.speed === undefined || spec.duration !== undefined || spec.params.duration !== undefined) return {}
+      return { prepare: prepareMarqueeSpeed(spec.easing === undefined && spec.params.ease === undefined) }
+    },
   },
   fromDescriptor(REDACTION_REVEAL_DESCRIPTOR),
   fromDescriptor(TEXT_3D_EXTRUDE_DESCRIPTOR),

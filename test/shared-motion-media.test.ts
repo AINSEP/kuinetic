@@ -128,9 +128,9 @@ describe('media tracks — exact CSS bytes', () => {
       '  @keyframes kui-wipe-diagonal {\n    from { --kui-wipe-progress: 0%; }\n' +
       '    to { --kui-wipe-progress: 100%; }\n  }',
     'kui-curtain-reveal':
-      '  @keyframes kui-curtain-reveal { from { clip-path: inset(0 var(--kui-wipe-start-inset, 50%)); } to { clip-path: inset(0 0); } }',
+      '  @keyframes kui-curtain-reveal { from { mask-size: calc(100% - 2 * var(--kui-wipe-start-inset, 50%)) 100%; } to { mask-size: 100% 100%; } }',
     'kui-before-after-wipe':
-      '  @keyframes kui-before-after-wipe { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }',
+      '  @keyframes kui-before-after-wipe { from { --kui-wipe-progress: 0%; } to { --kui-wipe-progress: 100%; } }',
     'kui-mask-reveal':
       '  @keyframes kui-mask-reveal {\n    from { mask-position: var(--kui-mask-from, 100%) 0; }\n' +
       '    to { mask-position: var(--kui-mask-to, 0%) 0; }\n  }',

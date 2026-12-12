@@ -41,7 +41,9 @@
     <button id="touch-hover" data-kui="lift 60ms, shine-sweep 600ms">Press feedback</button>
   </div>
   <div id="wipe" class="below-fold" data-kui="wipe-circle on:enter 120ms">Wipe</div>
-  <div id="curtain" class="below-fold" data-kui="curtain-reveal on:enter 120ms">Curtain</div>
+  <div id="curtain" class="below-fold" data-kui="curtain-reveal on:enter threshold:25% 120ms">Curtain</div>
+  <div id="square" class="below-fold" data-kui="curtain-reveal start-size:10px on:enter threshold:25% 120ms">Square</div>
+  <div id="before-after" class="below-fold" data-kui="before-after-wipe on:enter threshold:25% 120ms">Before and after</div>
   <section id="story" data-kui="scroll-story">
     <div>
       <img src="../../../demo/assets/spotted-shirt.jpg" alt="Shirt" />
