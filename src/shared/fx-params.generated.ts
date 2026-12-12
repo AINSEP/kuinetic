@@ -1420,6 +1420,7 @@ export interface TweenParams {
   height?: FxValue
   "hue-rotate"?: FxValue
   invert?: FxValue
+  offsets?: FxValue
   opacity?: FxValue
   "opacity-ease"?: FxValue
   origin?: FxValue
@@ -1466,6 +1467,7 @@ export interface TweenFromParams {
   height?: FxValue
   "hue-rotate"?: FxValue
   invert?: FxValue
+  offsets?: FxValue
   opacity?: FxValue
   "opacity-ease"?: FxValue
   origin?: FxValue

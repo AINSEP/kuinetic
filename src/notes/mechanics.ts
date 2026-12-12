@@ -199,6 +199,10 @@ export const MECHANICS_NOTES: ParamNotes = {
   'tween.ry': 'The ending vertical radius of an SVG ellipse or rounded rectangle.',
   'tween.svg-x': 'The ending position along the SVG x axis.',
   'tween.svg-y': 'The ending position along the SVG y axis.',
+  'tween.offsets': {
+    why: 'Percentages of the duration when each value in every list is reached.',
+    whenOmitted: 'Spaces the values evenly across the duration.',
+  },
   'tween.translate-ease': {
     why: 'Speed curve for just the sliding part.',
     whenOmitted: 'Uses the main speed curve.',
@@ -255,6 +259,10 @@ export const MECHANICS_NOTES: ParamNotes = {
   'tween-from.ry': 'The starting vertical radius of an SVG ellipse or rounded rectangle.',
   'tween-from.svg-x': 'The starting position along the SVG x axis.',
   'tween-from.svg-y': 'The starting position along the SVG y axis.',
+  'tween-from.offsets': {
+    why: 'Percentages of the duration when each value in every list is reached.',
+    whenOmitted: 'Spaces the values evenly across the duration.',
+  },
   'tween-from.translate-ease': {
     why: 'Speed curve for just the sliding part.',
     whenOmitted: 'Uses the main speed curve.',

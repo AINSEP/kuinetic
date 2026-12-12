@@ -2638,7 +2638,7 @@ Two names over one primitive family, sitting outside the lettered A–T sections
 > **Size and SVG geometry.** `width` and `height` accept CSS lengths and percentages.
 > SVG geometry keys `cx`, `cy`, `r`, `rx`, `ry`, `svg-x`, and `svg-y` take the same values
 > on supporting shapes. `svg-x` and `svg-y` map to SVG’s CSS geometry properties.
-> Geometry tracks use shipped keyframes and can trigger layout. They override SVG presentation
+> Evenly spaced geometry tracks use shipped keyframes and can trigger layout. They override SVG presentation
 > attributes for the duration and fill. Use `path-morph` for path data.
 >
 >     <div style="width: 80px" data-kui="tween width:180 height:60% 700ms"></div>
@@ -2682,11 +2682,11 @@ Two names over one primitive family, sitting outside the lettered A–T sections
 >     <div data-kui="tween x:'0,100,40' y:'0,-60,0' 1200ms">
 >
 > Two to eight comma-separated values, quoted because a bare comma separates effects. The values are
-> spread evenly across the duration and the property is smoothed through all of them — the shape
+> spread evenly across the duration by default and the property is smoothed through all of them — the shape
 > every other library spells as a keyframe array (`animate(el, { x: [0, 100, 40] })`), and the one
 > thing the catalog had no primitive for at all.
 >
-> Each group uses one CSS animation with evenly spaced keyframes. Repeat a value to hold it for a step.
+> Each group uses one CSS animation. Repeat a value to hold it for a step.
 > The Burst demo's `x:'0%,0%,var(--spot-x),var(--spot-x),0%'` divides its 6s cycle into
 > four 1.5s legs: hold at rest, travel out, hold at the destination, then return.
 >
@@ -2703,6 +2703,17 @@ Two names over one primitive family, sitting outside the lettered A–T sections
 > retain their place in the rhythm, using the plain property's fallback value. A list longer than
 > eight entries is truncated with a warning naming its new endpoint. Commas inside CSS functions
 > are preserved: `color:'rgb(0,0,0),rgb(255,255,255)'` has two waypoints.
+>
+> **Uneven timing.** Add one quoted `offsets:` list to place each waypoint at a percentage of the
+> duration. This example reaches both middle values at 200 ms of the one-second tween.
+>
+>     <div data-kui="tween x:'0,100,40' opacity:'0.2,1,0.6' offsets:'0%,20%,100%' 1s ease:linear">
+>
+> Supply two to eight strictly increasing percentages, starting at `0%` and ending at `100%`.
+> Every waypoint list in the tween must declare the same number of values as the offsets, including
+> geometry and custom properties. Scalar values follow the usual rules, including relative scalars.
+> An invalid offset list warns and falls back to evenly spaced timing. Uneven tracks use a
+> constructed stylesheet and the browser interpolates between the stops.
 >
 > **Easing per group.** Add `translate-ease`, `rotate-ease`, `scale-ease`, `opacity-ease`,
 > `filter-ease`, `color-ease`, `background-ease`, or `border-radius-ease` to give that group's segments their own curve:

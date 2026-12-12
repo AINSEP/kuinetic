@@ -42,8 +42,9 @@ export function readPropertyTracks(
   gate: EffectSpec['gate'],
   params: Record<string, string>,
   warn: (message: string) => void,
-): { tracks: PropertyTrack[]; schema: ParameterSchema; gatedVars: Record<string, string> } {
+): { tracks: PropertyTrack[]; counts: number[]; schema: ParameterSchema; gatedVars: Record<string, string> } {
   const tracks: PropertyTrack[] = []
+  const counts: number[] = []
   const schema: ParameterSchema = {}
   const gatedVars: Record<string, string> = {}
   const output = { schema, gatedVars, params }
@@ -51,12 +52,14 @@ export function readPropertyTracks(
     const spec = parameterFor(key)
     if (!spec) continue
     delete params[key]
-    const track = readTrack({ key, raw, spec }, { direction, gate }, warn)
+    const parts = readWaypoints(raw)
+    const track = readTrack({ key, parts, spec }, { direction, gate }, warn)
     if (!track) continue
+    counts.push(parts.length)
     tracks.push(track)
     writeSlots(track, spec, gate, output)
   }
-  return { tracks, schema, gatedVars }
+  return { tracks, counts, schema, gatedVars }
 }
 
 function writeSlots(
@@ -87,11 +90,11 @@ export function gateBand(gate: EffectSpec['gate']): string {
 }
 
 function readTrack(
-  { key, raw, spec }: { key: string; raw: string; spec: ParamSpec },
+  { key, parts: authored, spec }: { key: string; parts: string[]; spec: ParamSpec },
   { direction, gate }: PropertySpec,
   warn: (message: string) => void,
 ): PropertyTrack | undefined {
-  const parts = clampWaypoints(key, readWaypoints(raw), warn)
+  const parts = clampWaypoints(key, authored, warn)
   if (parts.some((part) => /^[+-]=/.test(part))) return readRelativeTrack({ key, parts, spec }, { direction, gate }, warn)
   const checked = parts.map((value, i) => checkedValue(parts.length === 1 ? key : `${key}[${i + 1}]`, value, spec, warn))
   const first = checked.find((value) => value !== undefined)
