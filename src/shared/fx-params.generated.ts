@@ -283,6 +283,7 @@ export interface DraggableParams {
   bounds?: FxValue
   damping?: FxValue
   detents?: FxValue
+  handle?: FxValue
   inertia?: FxValue
   limits?: FxValue
   lock?: FxValue

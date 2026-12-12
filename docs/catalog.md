@@ -2417,6 +2417,12 @@ metadata row, and ships with zero runtime JS on browsers with native timelines.
 Fourteen names over four primitives (`draggable`, `swipeable`, `pressable`, `magnetic`), sitting
 outside the lettered A–T sections above. `js`.
 
+Use `data-kui="drag limits:viewport"` to clamp the dragged element to the layout viewport during
+dragging and release, with no elastic overhang. If the element is larger than the viewport on an
+axis, it can travel between the offsets that align its two edges with the viewport. Use a descendant
+selector such as `handle:.titlebar` to start dragging from a specific part of the element.
+Viewport-bounded dragging follows the pointer with reduced motion enabled and settles immediately on release.
+
 For uneven elastic edges, `limits:parent` or a box selector measures the container's inner box
 against the draggable element; a wider track can travel between its two ends. In this mode,
 the `bounds` parameter sets maximum elastic overhang (80px when omitted), while `resistance` keeps its existing
@@ -2426,7 +2432,7 @@ release momentum and settles to the nearest valid offset; `return:true` still ta
 an explicit `axis` takes priority. `wrap:320` or `wrap:'320 240'` gives positive pixel periods;
 only the rendered offset is taken modulo the period, preserving logical inertia across seams.
 The author supplies repeated content around the visible viewport; no items or copies are generated.
-Limits take priority when combined with wrap. Box geometry is read at setup, pickup and resize.
+Limits take priority when combined with wrap. Bounds are measured at setup, pickup and resize.
 These options alone opt into axis-based touch-action, preserving pinch zoom, and cancel without release inertia when the
 browser sends pointercancel; old hosts keep their existing touch-action and cancellation behavior.
 
