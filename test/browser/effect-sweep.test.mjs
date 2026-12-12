@@ -184,24 +184,26 @@ export async function run({ browser }) {
       // `getKeyframes()` leaves out every registered custom property a keyframe animates, so an
       // effect built on the custom-property bridge (`ripple`) reported an empty list and read as
       // "no visible change" while its disc visibly grew. The custom properties are only the carrier;
-      // what the user sees is a pseudo-element reading them back through `var()`, so the probe
-      // also samples what those pseudo-elements paint. (The keyframes rule cannot be walked for the
+      // what the user sees is what reads them back through `var()` (a pseudo-element for `ripple`,
+      // `mask-image` on the element itself for the wipes), so the probe samples that paint on the
+      // element as well as on its pseudo-elements. (The keyframes rule cannot be walked for the
       // names instead: a `file://` stylesheet is cross-origin and its `cssRules` throws.)
-      const PSEUDO_PAINT = ['opacity', 'scale', 'rotate', 'translate', 'transform', 'backgroundPosition', 'clipPath']
+      const PAINT = ['opacity', 'scale', 'rotate', 'translate', 'transform', 'backgroundPosition', 'clipPath', 'maskImage', 'maskPosition']
       const read = () =>
         animations
           .map((animation) => {
-            const style = getComputedStyle(animation.effect.target)
+            const target = animation.effect.target
+            const style = getComputedStyle(target)
             const own = [...properties]
               .map((property) => (property.startsWith('--') ? style.getPropertyValue(property) : style[property]))
               .join('|')
-            const pseudo = ['::before', '::after']
+            const paint = ['', '::before', '::after']
               .map((name) => {
-                const pseudoStyle = getComputedStyle(animation.effect.target, name)
-                return PSEUDO_PAINT.map((property) => pseudoStyle[property]).join(',')
+                const painted = name ? getComputedStyle(target, name) : style
+                return PAINT.map((property) => painted[property]).join(',')
               })
               .join('|')
-            return `${own}|${pseudo}`
+            return `${own}|${paint}`
           })
           .join('#')
 

@@ -8,12 +8,22 @@ const FIXTURE = `file://${fileURLToPath(new URL('./fixtures/library-bugs.html', 
 async function enter(page, check) {
   for (const id of ['wipe', 'curtain']) {
     const panel = page.locator(`#${id}`)
-    const before = await panel.evaluate((el) => [el.dataset.kuiState, getComputedStyle(el).clipPath])
-    check(`${id} waits below the fold`, before[0] === 'ready', before.join(', '))
+    // The reveal channels, not one hard-coded property: `curtain-reveal` animates `clip-path`,
+    // while the wipes animate `--kui-wipe-progress` and paint it through `mask-image`. Reading
+    // only `clip-path` reported the wipe as `none → none` while its mask visibly opened.
+    const read = () => panel.evaluate((el) => {
+      const style = getComputedStyle(el)
+      return {
+        state: el.dataset.kuiState,
+        frame: [style.clipPath, style.maskImage, style.getPropertyValue('--kui-wipe-progress').trim()].join('|'),
+      }
+    })
+    const before = await read()
+    check(`${id} waits below the fold`, before.state === 'ready', `${before.state}, ${before.frame}`)
     await panel.scrollIntoViewIfNeeded()
     await page.waitForFunction((id) => document.getElementById(id).dataset.kuiState === 'finished', id)
-    const after = await panel.evaluate((el) => getComputedStyle(el).clipPath)
-    check(`${id} reaches the revealed frame after entry`, after !== before[1], `${before[1]} → ${after}`)
+    const after = await read()
+    check(`${id} reaches the revealed frame after entry`, after.frame !== before.frame, `${before.frame} → ${after.frame}`)
   }
 }
 
