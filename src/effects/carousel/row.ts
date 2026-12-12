@@ -241,7 +241,7 @@ function prepareRow(el: Element, params: EffectParams, ctx: PrepareContext) {
   const view = {
     measure(elements) {
       observeSlides(elements)
-      const changed = elements.length !== slides.length || elements.some((slide, index) => slide !== slides[index])
+      const changed = elements.length !== slides.length || slides.some((slide, index) => slide !== elements[index])
       slides = elements as readonly HTMLElement[]
       // An appended original can sit after the old copies and include them in the measured cycle.
       if (changed) copies?.clear()

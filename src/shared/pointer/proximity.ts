@@ -24,9 +24,9 @@ export const PROXIMITY_FIELD_DESCRIPTOR: JavascriptPrimitiveDescriptor = {
   reducedMotion: 'disable',
 }
 
-export const PROXIMITY_FIELD_PRESET_DESCRIPTORS: readonly PresetDescriptor[] = [
+export const PROXIMITY_FIELD_PRESET_DESCRIPTORS = [
   { name: PROXIMITY_FIELD_DESCRIPTOR.id, phase: 'state', primitive: PROXIMITY_FIELD_DESCRIPTOR.id },
-]
+] as const satisfies readonly PresetDescriptor[]
 
 export const PROXIMITY_GLOW_DESCRIPTOR: JavascriptPrimitiveDescriptor = {
   id: 'proximity-glow',
@@ -42,6 +42,6 @@ export const PROXIMITY_GLOW_DESCRIPTOR: JavascriptPrimitiveDescriptor = {
   reducedMotion: 'shorten',
 }
 
-export const PROXIMITY_GLOW_PRESET_DESCRIPTORS: readonly PresetDescriptor[] = [
+export const PROXIMITY_GLOW_PRESET_DESCRIPTORS = [
   { name: PROXIMITY_GLOW_DESCRIPTOR.id, phase: 'state', primitive: PROXIMITY_GLOW_DESCRIPTOR.id },
-]
+] as const satisfies readonly PresetDescriptor[]

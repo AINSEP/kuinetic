@@ -37,7 +37,7 @@ const slideshow = {
   swipe: 'true', mute: '', media: 'none', duration: '500ms', 'enter-delay': '0ms', ease: 'ease',
 }
 const sticky = { distance: '100vh', 'offset-top': 'var(--kui-pin-offset, 0px)', spacer: 'false' }
-const pin = { ...sticky, gate: 'effect' }
+const pin = { ...sticky, 'sticky-above': '', 'sticky-below': '' }
 const progress = { distance: '100vh', smooth: 'false', page: 'false', steps: '0', target: '', scope: '' }
 const scrub = { ...sticky, frames: '1', src: '', target: '', scope: '' }
 const snap = { axis: 'y', strictness: 'mandatory', align: 'start', target: '', scope: '', autoplay: '0s', pause: '', hover: 'pause' }
