@@ -468,10 +468,10 @@ describe('activation observer ownership', () => {
       expect(observer.unobserve).toHaveBeenCalledWith(sentinel)
     })
 
-    it('fails open when an observed entrance source is missing', () => {
+    it.each(['enter', 'leave'] as const)('keeps %s idle when its source is missing', (trigger) => {
       const { binder, el, activate, observer } = observedHarness()
-      binder.bind(el, 'enter', { from: '#missing-broadcast-hero', threshold: '0%', activate })
-      expect(activate).toHaveBeenCalledOnce()
+      binder.bind(el, trigger, { from: '#missing-broadcast-hero', threshold: '0%', activate })
+      expect(activate).not.toHaveBeenCalled()
       expect(observer.observe).not.toHaveBeenCalled()
     })
 
