@@ -120,12 +120,12 @@ describe('shared catalog — validation bounds', () => {
 })
 
 describe('shared catalog — keyframe tracks', () => {
-  it('covers all 167 CSS-keyframes registrations with 165 fixed-track presets and two tweens', () => {
+  it('covers every CSS-keyframes registration with fixed-track presets and two tweens', () => {
     const { registry } = tiers.default
     const css = registry.names().filter((name) => registry.resolve(name)!.primitive.renderer === 'css-keyframes')
-    expect(css).toHaveLength(167)
+    expect(css).toHaveLength(168)
     expect(reports.default.untracked).toEqual([])
-    expect(css.filter((name) => registry.resolve(name)!.preset.keyframes !== undefined)).toHaveLength(165)
+    expect(css.filter((name) => registry.resolve(name)!.preset.keyframes !== undefined)).toHaveLength(css.length - 2)
     expect(DEFAULT_TIER_CATALOG.presets.filter(({ tweenDirection }) => tweenDirection).map(({ name }) => name))
       .toEqual(['tween', 'tween-from'])
   })

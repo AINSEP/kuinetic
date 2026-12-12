@@ -142,13 +142,18 @@ Primitives 1–4. All `css`. The largest name group, the smallest amount of code
 | **flip** | `flip-in-x` `flip-in-y` `flip-out-x` `flip-out-y` |
 | **rotate** | `rotate-in` `rotate-out` `rotate-in-left` `rotate-in-right` `roll-in` `roll-out` `swing-in` |
 | **blur** | `blur-in` `blur-out` |
-| **combo presets** | `fade-blur-up` `fade-blur-in` `fade-zoom-rise` |
+| **combo presets** | `fade-blur-up` `fade-blur-in` `fade-zoom-rise` `fade-up-right` |
 | **easing character** | `bounce-in` `bounce-in-up` `bounce-in-down` `back-in-up` `back-in-down` |
 
 **`fade-zoom-rise`** fades, rises, and scales in with one keyframe and one timing. Use it when
 a pair such as `fade-up, zoom-in-up` would both claim the same vertical translation. The preset
 takes `opacity:` (default `0`), `distance:` (default `24px`), and `scale:` (default `0.92`).
 For example, `data-kui="fade-zoom-rise distance:48px scale:0.82 800ms"`.
+
+**`fade-up-right`** fades in from below and to the right. It gives `fade-up, slide-right` or
+`fade-up, fade-right` one translation track and one timing. `distance:` sets the starting offset
+on each axis (default `24px`) and `opacity:` sets the starting opacity (default `0`). For example,
+`data-kui="fade-up-right distance:40px opacity:20% duration:600ms ease:ease-out"`.
 
 `rotate-out`, `zoom-out`, and `pop-out` fade to zero opacity as they rotate or scale.
 

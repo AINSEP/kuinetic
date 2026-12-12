@@ -526,6 +526,12 @@
     --kui-reveal-ease: ease-out;
   }
 
+  [data-kui-fx~='fade-up-right'] {
+    --kui-reveal-duration: 600ms;
+    --kui-reveal-delay: 0ms;
+    --kui-reveal-ease: ease-out;
+  }
+
   [data-kui-fx~='fade-zoom-rise'] {
     --kui-fade-zoom-duration: 600ms;
     --kui-fade-zoom-delay: 0ms;
@@ -1776,6 +1782,7 @@
   html[data-kui-cloak] :is([data-kui~='fade-left'], [data-kui~='fade-left,'], [data-kui~=',fade-left'], [data-kui~=',fade-left,']):not([data-kui-state]),
   html[data-kui-cloak] :is([data-kui~='fade-right'], [data-kui~='fade-right,'], [data-kui~=',fade-right'], [data-kui~=',fade-right,']):not([data-kui-state]),
   html[data-kui-cloak] :is([data-kui~='fade-up'], [data-kui~='fade-up,'], [data-kui~=',fade-up'], [data-kui~=',fade-up,']):not([data-kui-state]),
+  html[data-kui-cloak] :is([data-kui~='fade-up-right'], [data-kui~='fade-up-right,'], [data-kui~=',fade-up-right'], [data-kui~=',fade-up-right,']):not([data-kui-state]),
   html[data-kui-cloak] :is([data-kui~='fade-zoom-rise'], [data-kui~='fade-zoom-rise,'], [data-kui~=',fade-zoom-rise'], [data-kui~=',fade-zoom-rise,']):not([data-kui-state]),
   html[data-kui-cloak] :is([data-kui~='flip-in-x'], [data-kui~='flip-in-x,'], [data-kui~=',flip-in-x'], [data-kui~=',flip-in-x,']):not([data-kui-state]),
   html[data-kui-cloak] :is([data-kui~='flip-in-y'], [data-kui~='flip-in-y,'], [data-kui~=',flip-in-y'], [data-kui~=',flip-in-y,']):not([data-kui-state]),
@@ -1889,6 +1896,7 @@
   html[data-kui-cloak] :is([data-kui~='fade-left'], [data-kui~='fade-left,'], [data-kui~=',fade-left'], [data-kui~=',fade-left,']):not([data-kui-state]),
   html[data-kui-cloak] :is([data-kui~='fade-right'], [data-kui~='fade-right,'], [data-kui~=',fade-right'], [data-kui~=',fade-right,']):not([data-kui-state]),
   html[data-kui-cloak] :is([data-kui~='fade-up'], [data-kui~='fade-up,'], [data-kui~=',fade-up'], [data-kui~=',fade-up,']):not([data-kui-state]),
+  html[data-kui-cloak] :is([data-kui~='fade-up-right'], [data-kui~='fade-up-right,'], [data-kui~=',fade-up-right'], [data-kui~=',fade-up-right,']):not([data-kui-state]),
   html[data-kui-cloak] :is([data-kui~='fade-zoom-rise'], [data-kui~='fade-zoom-rise,'], [data-kui~=',fade-zoom-rise'], [data-kui~=',fade-zoom-rise,']):not([data-kui-state]),
   html[data-kui-cloak] :is([data-kui~='flip-in-x'], [data-kui~='flip-in-x,'], [data-kui~=',flip-in-x'], [data-kui~=',flip-in-x,']):not([data-kui-state]),
   html[data-kui-cloak] :is([data-kui~='flip-in-y'], [data-kui~='flip-in-y,'], [data-kui~=',flip-in-y'], [data-kui~=',flip-in-y,']):not([data-kui-state]),

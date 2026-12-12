@@ -104,6 +104,7 @@ export const DIRECTION_REVEAL_TRACK = trackIn('kui-reveal-direction-aware', tran
 export const IN_DOWN_TRACK = trackIn('kui-in-down', translate(NONE, NEAR))
 const IN_LEFT_TRACK = trackIn('kui-in-left', translate(FAR, NONE))
 const IN_RIGHT_TRACK = trackIn('kui-in-right', translate(NEAR, NONE))
+const IN_UP_RIGHT_TRACK = trackIn('kui-in-up-right', translate(FAR, FAR))
 const OUT_TRACK = trackOut('kui-out')
 const OUT_UP_TRACK = trackOut('kui-out-up', translate(NONE, NEAR))
 const OUT_DOWN_TRACK = trackOut('kui-out-down', translate(NONE, FAR))
@@ -126,6 +127,7 @@ export const REVEAL_TRACKS: readonly TrackDescriptor[] = [
   OUT_RIGHT_TRACK,
   IN_INLINE_START_TRACK,
   IN_INLINE_END_TRACK,
+  IN_UP_RIGHT_TRACK,
 ]
 
 export type Params = Readonly<Record<string, string>>
@@ -151,11 +153,13 @@ const reveal = presetsOf('reveal')
 const SLIDE_PARAMS: Params = { distance: '100px', opacity: '1' }
 
 export const FADE_UP = reveal('fade-up', IN_UP_TRACK, 'entrance')
+export const FADE_UP_RIGHT = reveal('fade-up-right', IN_UP_RIGHT_TRACK, 'entrance')
 
 export const FADE_PRESETS: readonly PresetDescriptor[] = [
   reveal('fade-in', IN_TRACK, 'entrance'),
   reveal('fade-out', OUT_TRACK, 'exit'),
   FADE_UP,
+  FADE_UP_RIGHT,
   reveal('fade-down', IN_DOWN_TRACK, 'entrance'),
   reveal('fade-left', IN_RIGHT_TRACK, 'entrance'),
   reveal('fade-right', IN_LEFT_TRACK, 'entrance'),
