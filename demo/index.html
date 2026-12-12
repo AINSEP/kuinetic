@@ -629,17 +629,24 @@
     height: 1.5rem;
     display: flex;
     align-items: center;
-    gap: 0.6rem;
   }
   .video-hero-dot {
-    width: 0.6rem; height: 0.6rem;
+    display: grid; place-items: center;
+    width: 24px; height: 24px;
     padding: 0;
+    border: 0;
+    background: transparent;
+  }
+  .video-hero-dot::before {
+    content: '';
+    box-sizing: border-box;
+    width: 0.6rem; height: 0.6rem;
     border-radius: 50%;
     border: 1.5px solid rgb(255 255 255 / 0.6);
     background: rgb(255 255 255 / 0.25);
   }
-  .video-hero-dot.is-active { background: var(--accent); border-color: var(--accent); }
-  .video-hero-dot:hover { border-color: #ffffff; }
+  .video-hero-dot.is-active::before { background: var(--accent); border-color: var(--accent); }
+  .video-hero-dot:hover::before { border-color: #ffffff; }
 
   /* Right corner — the mirror of the left cluster now that the caption owns the middle. Both rows
      stay clear of `.kui-replay-fab` (fixed, bottom-right, 52px) by sitting a full row above it. */
@@ -842,10 +849,7 @@
 
   .hero h1 {
     margin: 0;
-    /* cqw, not vw: scales with this exact box, so it never outgrows one line. 5.8, not the
-       column's exact fit ratio (~6), to leave real slack — a ratio with none was one rendering
-       variance away from wrapping again. */
-    font-size: 5.8cqw;
+    font-size: 5.1cqw;
     white-space: nowrap;
     font-weight: 560;
     line-height: 0.98;
@@ -2150,7 +2154,7 @@
           <div class="hero-title-row">
             <span class="hero-title-spacer" aria-hidden="true">Made by Leon A.</span>
             <div class="hero-title-col">
-              <h1 data-kui="split-chars 2000ms on:load">Premium Animations with HTML tags</h1>
+              <h1 data-kui="split-chars 2000ms on:load">CSS animation library for HTML attributes</h1>
             </div>
             <span class="hero-title-spacer-end" aria-hidden="true">Declarative Animation Library</span>
           </div>
