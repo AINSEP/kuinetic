@@ -6,12 +6,12 @@ export const name = 'broadcast-asks'
 const asset = (name) => fileURLToPath(new URL(`../../demo/${name}`, import.meta.url))
 
 async function mount(page, markup, beforeStart) {
-  await page.setContent(`<style>body { margin: 0 }</style>${markup}`)
+  await page.goto('about:blank')
+  await page.setContent(`<meta name="viewport" content="width=device-width, initial-scale=1"><style>body { margin: 0 }</style>${markup}`)
   await page.addStyleTag({ path: asset('kuinetic.css') })
-  await page.addScriptTag({ path: asset('kuinetic.js') })
-  await scrollTo(page, 0)
   await beforeStart?.(page)
-  await page.evaluate(() => window.kuinetic.kuinetic().start())
+  await page.addScriptTag({ path: asset('kuinetic.js') })
+  await page.waitForFunction(() => window.__kuinetic !== undefined)
 }
 
 async function scrollTo(page, y) {
