@@ -162,7 +162,7 @@ describe('pointer-tracking effects (real JS)', () => {
     instance.destroy()
   })
 
-  it.each(['tilt-3d', 'tilt-parallax', 'cursor-spotlight', 'depth-layers-pointer', 'perspective-grid'] as const)(
+  it.each(['tilt-3d', 'tilt-parallax', 'cursor-spotlight'] as const)(
     '%s no-ops on a coarse pointer, each carrying its own guard',
     (name) => {
       const reg = registry()
@@ -176,9 +176,9 @@ describe('pointer-tracking effects (real JS)', () => {
     },
   )
 
-  it.each(['tilt-3d', 'perspective-grid'])('%s tilts one plane on pointermove and resets on pointerleave', (name) => {
+  it('tilt-3d tilts one plane on pointermove and resets on pointerleave', () => {
     const reg = registry()
-    const resolved = reg.resolve(name)!
+    const resolved = reg.resolve('tilt-3d')!
     const el = document.createElement('div')
     document.body.append(el)
     stubRect(el, { left: 0, top: 0, width: 200, height: 100 })
@@ -259,9 +259,9 @@ describe('pointer-tracking effects (real JS)', () => {
     expect(conic.vars['--kui-spotlight-layer']).toBeUndefined()
   })
 
-  it.each(['tilt-parallax', 'depth-layers-pointer'])('%s moves descendants by their authored depth', (name) => {
+  it('tilt-parallax moves descendants by their authored depth', () => {
     const reg = registry()
-    const resolved = reg.resolve(name)!
+    const resolved = reg.resolve('tilt-parallax')!
     const el = document.createElement('div')
     el.innerHTML = '<span data-depth="10"></span><span data-depth="20"></span>'
     document.body.append(el)

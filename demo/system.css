@@ -515,10 +515,10 @@ figure .kui-show-code-toggle {
   justify-self: end;
   margin: 0.75rem;
 }
-.perspective-grid-sample {
+.tilt-grid-sample {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 0.45rem;
   margin: 0.65rem;
 }
-.perspective-grid-sample img { border-radius: 0.4rem; }
+.tilt-grid-sample img { border-radius: 0.4rem; }

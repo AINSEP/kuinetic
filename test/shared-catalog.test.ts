@@ -43,8 +43,8 @@ const reports = {
 describe('shared catalog — parity with the registered tiers', () => {
   it('registers the counts the plan names', () => {
     const registered = Object.values(tiers).map(({ registry }) => registry.names().length)
-    expect(registered).toEqual([322, 1, 27])
-    expect(registered.reduce((total, count) => total + count, 0)).toBe(350)
+    expect(registered).toEqual([320, 1, 27])
+    expect(registered.reduce((total, count) => total + count, 0)).toBe(348)
   })
 
   for (const tier of ['default', 'threeD', 'advanced'] as const) {
@@ -62,8 +62,8 @@ describe('shared catalog — parity with the registered tiers', () => {
 
   it('counts the names and primitives that have a shared descriptor', () => {
     const presets = Object.values(tiers).map(({ catalog }) => catalog.presets.length)
-    expect(presets).toEqual([322, 1, 27])
-    expect(presets.reduce((total, count) => total + count, 0)).toBe(350)
+    expect(presets).toEqual([320, 1, 27])
+    expect(presets.reduce((total, count) => total + count, 0)).toBe(348)
     expect(Object.values(tiers).map(({ catalog }) => catalog.primitives.length)).toEqual([174, 1, 8])
   })
 
