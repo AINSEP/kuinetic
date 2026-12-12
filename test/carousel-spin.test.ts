@@ -22,13 +22,15 @@ import { clampPeriod, createAutoMotion, cyclesFor, MAX_FRAME_MS, MIN_PERIOD_MS }
  */
 
 /** The most recently constructed stub observer — the one the deck under test is watching with. */
-const observers: { last: FakeObserver | null } = { last: null }
+const observers: { last: FakeObserver | null; waitForInitial: boolean } = { last: null, waitForInitial: false }
 
 class FakeObserver {
   constructor(readonly callback: (entries: { isIntersecting: boolean }[]) => void) {
     observers.last = this
   }
-  observe(): void {}
+  observe(): void {
+    if (!observers.waitForInitial) this.report(true)
+  }
   disconnect(): void {}
   report(isIntersecting: boolean): void {
     this.callback([{ isIntersecting }])
@@ -106,6 +108,7 @@ beforeEach(() => {
     toFake: ['setTimeout', 'clearTimeout', 'requestAnimationFrame', 'cancelAnimationFrame', 'performance', 'Date'],
   })
   observers.last = null
+  observers.waitForInitial = false
 })
 
 afterEach(() => {
@@ -576,6 +579,27 @@ describe('the scheduler’s edges', () => {
     expect(placeOf(host)).toBeCloseTo(1, 1)
     instance.destroy()
     expect(vi.getTimerCount()).toBe(0)
+  })
+
+  it('waits for the first visibility report before arming a short autoplay interval', () => {
+    observers.waitForInitial = true
+    document.body.innerHTML = DECK
+    const host = document.body.firstElementChild as HTMLElement
+    const step = vi.fn()
+    const motion = createAutoMotion({
+      el: host, ctx: fakeCtx(host), spinMs: 0, autoplayMs: 500, settleMs: 320, step, onPausedChange: () => {},
+    })
+    vi.advanceTimersByTime(750)
+    expect(step).not.toHaveBeenCalled()
+    observers.last!.report(false)
+    vi.advanceTimersByTime(750)
+    expect(step).not.toHaveBeenCalled()
+    observers.last!.report(true)
+    vi.advanceTimersByTime(499)
+    expect(step).not.toHaveBeenCalled()
+    vi.advanceTimersByTime(1)
+    expect(step.mock.calls).toEqual([[1]])
+    motion.release()
   })
 
   it('warns and clamps an autoplay dwell under the floor', () => {

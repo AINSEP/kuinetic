@@ -150,6 +150,8 @@ export function createAutoMotion(request: AutoMotionRequest): AutoMotion {
   }
 
   const win = ctx.win
+  const Observer = (win as Window & { IntersectionObserver?: typeof IntersectionObserver })
+    .IntersectionObserver
   request.onAutoplayProgress?.(0)
   /*
    * Reduced motion starts paused rather than disabling the feature, which is `slideshow`'s rule:
@@ -159,7 +161,8 @@ export function createAutoMotion(request: AutoMotionRequest): AutoMotion {
   let userPaused = ctx.reducedMotion || request.startPaused === true
   let hovered = false
   let focused = false
-  let onscreen = true
+  // Wait for the first visibility report before a short timer can advance an offscreen deck.
+  let onscreen = !Observer
   let gesture = false
   let held = false
   /*
@@ -326,8 +329,6 @@ export function createAutoMotion(request: AutoMotionRequest): AutoMotion {
    * A realm with no observer is treated as always on screen — the motion still works, it just does
    * not stop.
    */
-  const Observer = (win as Window & { IntersectionObserver?: typeof IntersectionObserver })
-    .IntersectionObserver
   const observer = Observer
     ? new Observer((entries) => {
         for (const entry of entries) onscreen = entry.isIntersecting
