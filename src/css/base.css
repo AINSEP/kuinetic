@@ -11,6 +11,28 @@
 @layer kui.tokens, kui.presets, kui.effects, kui.policy, kui.cloak;
 
 @layer kui.tokens {
+  /*
+   * The browser-resolved stagger delay, for the JS half of the runtime.
+   *
+   * `--kui-stagger` is deliberately unregistered (it inherits, and a `spread:` becomes
+   * `calc((budget) / maxRank)`), and an unregistered `calc()` stays an unevaluated string in
+   * `getComputedStyle` — which `toMilliseconds` reads as 0. A JS effect such as `count` therefore
+   * started at 0ms while its CSS siblings waited the real delay. Registering this one as a
+   * `<time>` makes the browser resolve the exact `var()` chain the compiled `animation-delay`
+   * already spends (`declarations.ts`'s `withNestedStagger`), which `stagger.ts` writes onto every
+   * ranked child. `inherits: false` so one member's resolved time never leaks onto a descendant
+   * that is not a member.
+   *
+   * `--kui-stagger-offset` and `--kui-enter-offset` are deliberately NOT registered: each must
+   * keep its guaranteed-invalid default so the `var()` fallback behind it still fires (see their
+   * `initial` resets under `[data-kui-fx]` below).
+   */
+  @property --kui-stagger-time {
+    syntax: '<time>';
+    inherits: false;
+    initial-value: 0s;
+  }
+
   :root {
     --kui-ease-expo-in: cubic-bezier(0.7, 0, 0.84, 0);
     --kui-ease-expo-out: cubic-bezier(0.16, 1, 0.3, 1);

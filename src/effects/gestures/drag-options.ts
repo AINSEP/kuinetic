@@ -5,6 +5,7 @@ import { createStyleLedger } from '../../core/owned-styles.js'
 import type { StyleLedger } from '../../core/owned-styles.js'
 import {
   clampTo,
+  layoutScale,
   measureRange,
   nearestStop,
   parseDetents,
@@ -62,17 +63,27 @@ function setTouchAction(
 
 function measureViewport(
   ctx: PrepareContext,
-  host: DOMRect,
   range: DragRange,
-  { axis, displayed }: { axis: string; displayed: Point },
+  { el, host, axis, displayed }: { el: Element; host: DOMRect; axis: string; displayed: Point },
 ): boolean {
   // Keep the saved offset when a panel is hidden. Its next visible size supplies the bounds.
   if (host.width === 0 && host.height === 0) return false
   const root = ctx.doc.documentElement
   const width = root.clientWidth || ctx.win.innerWidth
   const height = root.clientHeight || ctx.win.innerHeight
-  const x: [number, number] = [displayed.x - host.left, displayed.x + width - host.right]
-  const y: [number, number] = [displayed.y - host.top, displayed.y + height - host.bottom]
+  // The rect is in viewport pixels but the range is spent as a local `translate`, so a scale on
+  // the element or an ancestor is divided out exactly as `measureRange` does for a limit box:
+  // only the measured gap shrinks, while `displayed` is already a local offset.
+  const scale = layoutScale(host.width, (el as HTMLElement).offsetWidth)
+  const scaleY = layoutScale(host.height, (el as HTMLElement).offsetHeight)
+  const x: [number, number] = [
+    -host.left / scale + displayed.x,
+    (width - host.right) / scale + displayed.x,
+  ]
+  const y: [number, number] = [
+    -host.top / scaleY + displayed.y,
+    (height - host.bottom) / scaleY + displayed.y,
+  ]
   if (axis !== 'y') range.x = x.sort((a, b) => a - b)
   if (axis !== 'x') range.y = y.sort((a, b) => a - b)
   return true
@@ -96,7 +107,7 @@ export function dragOptions(el: Element, params: EffectParams, ctx: PrepareConte
   function measure(): boolean {
     if (!bounded) return false
     const host = el.getBoundingClientRect()
-    if (!box) return measureViewport(ctx, host, range, { axis, displayed })
+    if (!box) return measureViewport(ctx, range, { el, host, axis, displayed })
     const outer = box.getBoundingClientRect()
     range = measureRange({ outer, host, box: box as HTMLElement, displayed }, range, axis)
     return true

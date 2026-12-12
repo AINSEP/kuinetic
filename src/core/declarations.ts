@@ -321,6 +321,18 @@ export function withNestedStagger(delay: string): string {
     .replaceAll(FLAT_SPAN, `var(--kui-stagger-span, ${FLAT_SPAN})`)
 }
 
+/**
+ * The stagger term of a compiled delay as a standalone value, in the exact `var()` chain
+ * {@link withNestedStagger} writes into `animation-delay`.
+ *
+ * `--kui-stagger-time` is registered as a `<time>` in `base.css`, so a browser resolves this chain
+ * to a concrete time `getComputedStyle` can hand the JS path — where the unregistered
+ * `--kui-stagger` it derives from would still read back as an unevaluated `calc()`.
+ */
+export function staggerTimeValue(): string {
+  return withNestedStagger(FLAT_STAGGER)
+}
+
 /** Close an unwrapped sum into the `calc()` a declaration can actually carry. */
 function wrapped(sum: string): string {
   return `calc(${sum})`

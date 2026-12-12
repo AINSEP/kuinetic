@@ -67,6 +67,17 @@ export interface LimitMeasure {
 }
 
 /**
+ * How many viewport pixels one local pixel spans: a rendered box size over its layout size.
+ *
+ * A drag range is spent as a local `translate`, while `getBoundingClientRect` reports transformed
+ * pixels, so any CSS scale on the box or an ancestor has to be divided out. A zero (or missing)
+ * layout size counts as unscaled.
+ */
+export function layoutScale(rendered: number, layout: number): number {
+  return (layout > 0 ? rendered / layout : 1) || 1
+}
+
+/**
  * Where the element's translation may go to stay inside a limit box.
  *
  * Divides out any CSS scale on the box (a zero layout size counts as unscaled), and sorts each
@@ -75,8 +86,8 @@ export interface LimitMeasure {
  */
 export function measureRange(measure: LimitMeasure, current: DragRange, axis: string): DragRange {
   const { outer, host, box, displayed } = measure
-  const scale = outer.width / box.offsetWidth || 1
-  const scaleY = outer.height / box.offsetHeight || 1
+  const scale = layoutScale(outer.width, box.offsetWidth)
+  const scaleY = layoutScale(outer.height, box.offsetHeight)
   const left = outer.left + box.clientLeft * scale
   const top = outer.top + box.clientTop * scaleY
   const x: [number, number] = [
