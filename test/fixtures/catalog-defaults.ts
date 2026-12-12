@@ -17,7 +17,7 @@ const kenBurns = { ...css, distance: '24px', scale: '1.12' }
 const wipe = { ...css, 'start-inset': '50%', 'start-size': '60vmin' }
 const motionPath = {
   ...css, duration: '1200ms', viewbox: '', path: 'M 0 0 L 120 0', rotate: '0deg',
-  anchor: '0 0', from: '0%', to: '100%', guide: 'false',
+  anchor: '0 0', from: '0%', to: '100%', distance: '', guide: 'false',
 }
 const iconToggle = { parts: 'bars', toggle: 'none', duration: '260ms', delay: '0ms', ease: 'ease-out' }
 const count = { duration: '1600ms', delay: '0ms', from: '0', to: '100', decimals: '', format: 'number', currency: 'USD' }

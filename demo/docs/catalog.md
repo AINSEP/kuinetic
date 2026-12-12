@@ -1882,6 +1882,18 @@ guide along the route, including any `viewbox:` fit. The guide is off by default
 > rewriting the data by hand, and `from:20% to:80%` lets several elements each travel a different
 > stretch of one shared route.
 >
+> **Distance waypoints.** Use two to eight percentages in a quoted list to replace `from:` and
+> `to:`. The values are evenly spaced in time. Repeat one to hold at that point or decrease
+> it to retrace part of the curve. Relative to the authored path, `rotate:auto` follows its
+> tangent even during a retrace. Use the same `target:`, `cascade:` and `at:` options as a tween
+> to stagger travellers and time independent motion or appearance tracks.
+>
+> ```html
+> <div data-kui="motion-path path:'M 0 0 Q 80 -75 160 0' distance:'0%,60%,60%,30%,100%' target:.card cascade:160ms 4s ease:linear">
+>   <div class="card" data-kui="tween opacity:'0,1,1,0' 4s"></div>
+> </div>
+> ```
+>
 > **Scroll-driven** works too — `timeline:scroll` or `timeline:view` scrubs the travel against
 > scroll position rather than a clock, which is the plane-crossing-the-page effect people otherwise
 > build a ScrollTrigger rig for.

@@ -738,6 +738,7 @@ export interface MeterStarsParams {
 export interface MotionPathParams {
   anchor?: FxValue
   delay?: FxValue
+  distance?: FxValue
   duration?: FxValue
   ease?: FxValue
   from?: FxValue

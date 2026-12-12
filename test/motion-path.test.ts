@@ -279,3 +279,40 @@ describe('motion-path through the animator', () => {
     expect(reporter.messages).toEqual([])
   })
 })
+
+describe('motion path distance waypoints', () => {
+  it('selects evenly spaced CSS distance keyframes and leaves fitting and timing intact', () => {
+    const plan = run("path-loop distance:'0%,60%,60%,30%,100%' from:10% to:90% viewbox:'0 0 120 80' 4s ease:linear")
+    expect(plan.warnings).toEqual([])
+    expect(plan.channels).toEqual(['offset'])
+    expect(plan.keyframeNames).toEqual(['kui-motion-distance-5'])
+    expect(plan.declarations['animation-duration']).toBe('4s')
+    expect(plan.declarations['animation-timing-function']).toBe('linear')
+    expect(plan.vars).toMatchObject({
+      '--kui-motion-distance-1': '0%', '--kui-motion-distance-2': '60%', '--kui-motion-distance-3': '60%',
+      '--kui-motion-distance-4': '30%', '--kui-motion-distance-5': '100%',
+    })
+    expect(plan.vars['--kui-motion-from']).toBeUndefined()
+    expect(plan.vars['--kui-motion-to']).toBeUndefined()
+    expect(plan.jsEffects).toHaveLength(1)
+  })
+
+  it.each([
+    ['20%', 'at least two percentages'],
+    ['0%,,100%', 'distance[2]'],
+    ['0%,30px,100%', 'distance[2]'],
+  ])('uses endpoint travel for an invalid distance list %s', (distance, warning) => {
+    const plan = run(`motion-path distance:'${distance}' from:5% to:90%`)
+    expect(plan.keyframeNames).toEqual(['kui-motion-travel'])
+    expect(plan.warnings.join()).toContain(warning)
+    expect(plan.vars).toMatchObject({ '--kui-motion-from': '5%', '--kui-motion-to': '90%' })
+    expect(plan.vars['--kui-motion-distance-1']).toBeUndefined()
+  })
+
+  it('truncates to the existing eight-waypoint budget and composes with a separate tween', () => {
+    const plan = run("motion-path distance:'0%,10%,20%,30%,40%,50%,60%,70%,80%', tween rotate:45")
+    expect(plan.keyframeNames).toEqual(['kui-motion-distance-8', 'kui-tween-to-rotate'])
+    expect(plan.vars['--kui-motion-distance-8']).toBe('70%')
+    expect(plan.warnings.join()).toContain('at most 8')
+  })
+})

@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Staggered motion paths</title>
+<link rel="stylesheet" href="../../../demo/kuinetic.css">
+<style>
+  .traveller { width: 20px; height: 20px; background: coral; }
+</style>
+<div id="stage" data-kui-on="manual"
+  data-kui="motion-path path:'M 0 0 L 200 0' distance:'0%,60%,60%,20%,100%' 4s ease:linear target:.lead cascade:250ms,
+  tween opacity:'0.2,1' 2s ease:linear at:with+1s target:.lead cascade:250ms,
+  motion-path path:'M 0 0 L 0 100' distance:'0%,100%' 2s ease:linear at:with+500ms target:.trail">
+  <div class="lead traveller" id="first"></div>
+  <div class="lead traveller" id="second"></div>
+  <div class="trail traveller" id="third"></div>
+</div>
+<script src="../../../demo/kuinetic.js" data-kui-manual></script>
+<script>kuinetic.kuinetic().start()</script>
+</html>

@@ -168,8 +168,8 @@ describe('shared catalog — keyframe tracks', () => {
   it('accounts for every generated block: a catalog track or a tween block, and nothing else', () => {
     const generated = generatedKeyframeTargets().flatMap(({ blocks }) => Object.keys(blocks))
     const expected = [...DEFAULT_TIER_CATALOG.tracks.map(({ id }) => id), ...tweenBlocks().map(({ id }) => id)]
-    expect(Object.values(tiers).map(({ catalog }) => catalog.tracks.length)).toEqual([180, 0, 0])
-    expect(generated).toHaveLength(252)
+    expect(Object.values(tiers).map(({ catalog }) => catalog.tracks.length)).toEqual([187, 0, 0])
+    expect(generated).toHaveLength(259)
     expect(new Set(generated)).toEqual(new Set(expected))
     expect(tweenBlocks()).toHaveLength(72)
   })
