@@ -87,7 +87,8 @@ async function checkOverlap(page, check) {
     delete far.dataset.kuiRingFace
     far.inert = false
     const depth = hitOrder()
-    // The singular hit test beside the plural one: if these disagree, the list is not depth-sorted.
+    // This is the assertion: the singular hit test is what a click uses. The plural list
+    // is not depth-sorted for 3D-transformed siblings in Chromium.
     const point = hitSlot()
     far.dataset.kuiRingFace = face
     far.inert = inert
@@ -95,7 +96,7 @@ async function checkOverlap(page, check) {
   })
   check('the sphere hits the near artwork first and the far slide is normally inert',
     result.overlap && result.inert && result.normal[0] === 0 && !result.normal.includes(2) &&
-    result.depth[0] === 0 && result.depth.includes(2), JSON.stringify(result))
+    result.point === 0 && result.depth.includes(2), JSON.stringify(result))
 }
 
 async function checkDragAndFit(context, check) {
