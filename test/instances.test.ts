@@ -96,6 +96,20 @@ describe('createCssInstance ownership', () => {
     expect(consumer.finish).not.toHaveBeenCalled()
   })
 
+  it('drops an activated animation name before the ledger restores the author style', () => {
+    const el = document.createElement('div')
+    el.style.animationName = 'author-pulse'
+    const ledger = createStyleLedger(el)
+    ledger.set('animation-name', 'kui-in-up')
+    const instance = createCssInstance(el, ledger, ['kui-in-up'])
+    instance.activate()
+
+    instance.destroy()
+    expect(getComputedStyle(el).animationName).toBe('none')
+    ledger.restore()
+    expect(el.style.animationName).toBe('author-pulse')
+  })
+
   it('reverses only a finished owned animation on repeat activation', () => {
     const el = document.createElement('div')
     const owned = fakeAnimation('kui-in-up', 'finished')

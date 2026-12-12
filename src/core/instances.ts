@@ -328,6 +328,12 @@ export function createCssInstance(
       return finite.length === 0 ? null : new Promise<void>((resolve) => watchCompletion(finite, resolve))
     },
     destroy() {
+      // Let CSS discard the old playhead before a synchronous reset/process writes the same
+      // animation name back. The style ledger restores the author's declaration after teardown.
+      if (activatedBefore) {
+        ledger.set('animation-name', 'none')
+        flushComputedAnimationName(el)
+      }
       settle?.()
     },
   }
