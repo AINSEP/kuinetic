@@ -8,7 +8,7 @@
  * pointer-tracking arithmetic.
  */
 
-import type { TransitionSegment } from '../../core/types.js'
+import type { Cleanup, TransitionSegment } from '../../core/types.js'
 
 export { parallaxOffset, tiltAngles } from '../../shared/pointer/tilt.js'
 
@@ -22,6 +22,31 @@ export { parallaxOffset, tiltAngles } from '../../shared/pointer/tilt.js'
  */
 export function supportsFineHover(win: Window): boolean {
   return win.matchMedia?.('(hover: hover) and (pointer: fine)').matches ?? true
+}
+
+/** Track hover or a primary finger. Native scrolling can cancel the contact and end tracking. */
+export function trackPointer(
+  el: HTMLElement,
+  update: (event: PointerEvent) => void,
+  reset: () => void,
+): Cleanup {
+  const move = (event: PointerEvent): void => {
+    if (event.pointerType !== 'touch' || event.isPrimary) update(event)
+  }
+  const press = (event: PointerEvent): void => {
+    if (event.pointerType === 'touch') move(event)
+  }
+  const leave = (event: PointerEvent): void => {
+    if (event.pointerType !== 'touch' || event.isPrimary) reset()
+  }
+  el.addEventListener('pointerdown', press, { passive: true })
+  el.addEventListener('pointermove', move, { passive: true })
+  el.addEventListener('pointerleave', leave, { passive: true })
+  return () => {
+    el.removeEventListener('pointerdown', press)
+    el.removeEventListener('pointermove', move)
+    el.removeEventListener('pointerleave', leave)
+  }
 }
 
 /**

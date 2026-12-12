@@ -15,8 +15,8 @@ it('chooses direction before activation, updates on reentry and restores author 
   animator.start()
   const seen: string[] = []
   node.addEventListener('pointerenter', () => seen.push(node.style.getPropertyValue('--kui-wobble-x')))
-  const enter = (x: number, y: number, pointerType = 'mouse') => {
-    node.dispatchEvent(Object.assign(new Event('pointerenter'), { clientX: x, clientY: y, pointerType }))
+  const enter = (x: number, y: number, pointerType = 'mouse', isPrimary = true) => {
+    node.dispatchEvent(Object.assign(new Event('pointerenter'), { clientX: x, clientY: y, pointerType, isPrimary }))
   }
   enter(10, 60)
   expect(seen.at(-1)).toBe('-1')
@@ -27,8 +27,10 @@ it('chooses direction before activation, updates on reentry and restores author 
   expect(node.style.getPropertyValue('--kui-wobble-y')).toBe('-6px')
   enter(60, 20)
   expect(node.style.getPropertyValue('--kui-wobble-angle')).toBe('1')
-  enter(10, 60, 'touch')
+  enter(10, 60, 'touch', false)
   expect(node.getBoundingClientRect).toHaveBeenCalledTimes(3)
+  enter(10, 60, 'touch')
+  expect(seen.at(-1)).toBe('-1')
   animator.destroy()
   expect(node.style.getPropertyValue('--kui-wobble-x')).toBe('0.25')
   expect(node.style.getPropertyValue('--kui-wobble-y')).toBe('')

@@ -123,7 +123,7 @@ describe('proximity-field (real JS, one listener, no per-frame loop)', () => {
     document.body.replaceChildren()
   })
 
-  it('no-ops on a coarse pointer instead of wiring listeners', () => {
+  it('tracks the primary contact and clears it on leave without reacting to other fingers', () => {
     const el = document.createElement('div')
     document.body.append(el)
     const coarseWin = { matchMedia: () => ({ matches: false }) } as unknown as Window
@@ -132,10 +132,29 @@ describe('proximity-field (real JS, one listener, no per-frame loop)', () => {
       createParams({}),
       fakeCtx(el, { win: coarseWin }),
     )
-    expect(() => instance.activate()).not.toThrow()
-    el.dispatchEvent(pointerEvent('pointermove', 40, 50))
-    expect((el as HTMLElement).style.getPropertyValue('--kui-proximity-x')).toBe('')
+    instance.activate()
+    const pointer = (type: string, x: number, isPrimary: boolean, pointerType = 'touch') =>
+      el.dispatchEvent(Object.assign(pointerEvent(type, x, 50), { pointerType, isPrimary }))
+    const x = () => el.style.getPropertyValue('--kui-proximity-x')
+    const opacity = () => el.style.getPropertyValue('--kui-proximity-opacity')
+
+    pointer('pointerdown', 20, true, 'mouse')
+    pointer('pointerdown', 30, false)
+    expect(x()).toBe('')
+    pointer('pointerdown', 40, true)
+    expect(x()).toBe('40px')
+    expect(opacity()).toBe('1')
+    pointer('pointermove', 60, true)
+    expect(x()).toBe('60px')
+    pointer('pointermove', 70, false)
+    pointer('pointerleave', 70, false)
+    expect(x()).toBe('60px')
+    expect(opacity()).toBe('1')
+    pointer('pointerleave', 60, true)
+    expect(opacity()).toBe('0')
     instance.destroy()
+    pointer('pointerdown', 90, true)
+    expect(x()).toBe('60px')
   })
 
   it('publishes raw viewport coordinates on pointermove — no rect subtraction, no spring', () => {

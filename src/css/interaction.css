@@ -6,7 +6,8 @@
  * `interaction.ts`'s file comment). Every `:hover` rule is scoped to
  * `@media (hover: hover) and (pointer: fine)` so a tap on a touchscreen never leaves an element
  * stuck "hovered" with no pointer to leave it; the matching `:focus-visible` rule is never scoped
- * that way, so keyboard users reach the same state on every pointer type.
+ * that way, so keyboard users reach the same state on every pointer type. The native
+ * `:active` state also starts the motion on a press.
  *
  * `--kui-<primitive>-delay` is declared on the `:hover`/`:focus-visible` rules and deliberately
  * *not* on the base rule they transition from. A `transition` shorthand resets `transition-delay`
@@ -21,8 +22,7 @@
  * simply `animation-delay` and there is no un-hover side to it.
  *
  * Two families near the bottom key on something other than "the pointer is over me". `press-depth`
- * keys on `:active` and is the only rule in the file with no fine-pointer gate — a press has an end
- * the way a hover does not, so the reason for the gate does not apply to it. `group-dim` keys on
+ * keys on `:active` alone. `group-dim` keys on
  * `:has()` and paints the *children* of the element the name is written on rather than that element
  * itself, which is why it is the one preset here that declares `requiresOwnSubtree`. Both carry
  * their own reasoning at the rules themselves.
@@ -65,7 +65,8 @@
 
   /* --- button family --- */
 
-  [data-kui-fx~='lift']:focus-visible {
+  [data-kui-fx~='lift']:focus-visible,
+  [data-kui-fx~='lift']:active {
     translate: 0 calc(var(--kui-lift-distance, 6px) * -1);
     --kui-tx-delay-lift: var(--kui-lift-delay, 0ms);
   }
@@ -76,7 +77,8 @@
      because `lift` translates. Separate primitive, not a parameter on `lift`: it claims a
      different channel, so `channels.ts` can tell you when the two collide instead of letting
      one silently overwrite the other's transform. */
-  [data-kui-fx~='pop']:focus-visible {
+  [data-kui-fx~='pop']:focus-visible,
+  [data-kui-fx~='pop']:active {
     scale: var(--kui-pop-scale, 1.06);
     --kui-tx-delay-pop: var(--kui-pop-delay, 0ms);
   }
@@ -86,7 +88,8 @@
     --kui-tx-delay-pop: 0ms;
   }
 
-  [data-kui-fx~='lift-shadow']:focus-visible {
+  [data-kui-fx~='lift-shadow']:focus-visible,
+  [data-kui-fx~='lift-shadow']:active {
     translate: 0 calc(var(--kui-lift-distance, 6px) * -1);
     box-shadow: 0 14px 28px -12px rgb(0 0 0 / 0.45);
     --kui-tx-delay-lift-shadow: var(--kui-lift-shadow-delay, 0ms);
@@ -124,7 +127,8 @@
     background-position: 120% 0;
     pointer-events: none;
   }
-  [data-kui-fx~='shine-sweep']:focus-visible::after {
+  [data-kui-fx~='shine-sweep']:focus-visible::after,
+  [data-kui-fx~='shine-sweep']:active::after {
     animation: kui-shine-sweep var(--kui-shine-sweep-duration, 700ms) var(--kui-shine-sweep-ease, ease-out) var(--kui-shine-sweep-delay, 0ms);
   }
   @keyframes kui-shine-sweep {
@@ -189,7 +193,8 @@
        makes this element a containing block. */
     perspective: var(--kui-split-flap-perspective, 600px);
   }
-  [data-kui-fx~='split-flap']:focus-visible {
+  [data-kui-fx~='split-flap']:focus-visible,
+  [data-kui-fx~='split-flap']:active {
     animation: kui-split-flap var(--kui-split-flap-duration, 600ms) var(--kui-split-flap-ease, ease-in-out) var(--kui-split-flap-delay, 0ms);
   }
   @keyframes kui-split-flap {
@@ -275,12 +280,14 @@
     mask-composite: exclude;
     pointer-events: none;
   }
-  [data-kui-fx~='border-draw']:focus-visible {
+  [data-kui-fx~='border-draw']:focus-visible,
+  [data-kui-fx~='border-draw']:active {
     --kui-border-pct: 100%;
     --kui-tx-delay-border-draw: var(--kui-border-draw-delay, 0ms);
   }
 
-  [data-kui-fx~='border-glow']:focus-visible {
+  [data-kui-fx~='border-glow']:focus-visible,
+  [data-kui-fx~='border-glow']:active {
     box-shadow: 0 0 0 3px var(--kui-border-glow-color, var(--accent, #d2691e));
     --kui-tx-delay-border-glow: var(--kui-border-glow-delay, 0ms);
   }
@@ -379,7 +386,8 @@
     pointer-events: none;
     transition: opacity var(--kui-beam-border-fade-duration, 200ms) ease-out;
   }
-  [data-kui-fx~='beam-border']:focus-visible::before {
+  [data-kui-fx~='beam-border']:focus-visible::before,
+  [data-kui-fx~='beam-border']:active::before {
     opacity: 1;
     transition-delay: var(--kui-beam-border-delay, 0ms);
     animation: kui-beam-rotate var(--kui-beam-border-duration, 4260ms) linear var(--kui-beam-border-delay, 0ms) infinite;
@@ -402,6 +410,7 @@
      leaves a readable static accent instead of the border vanishing entirely. */
   @media (prefers-reduced-motion: reduce) {
     [data-kui-fx~='beam-border']:focus-visible::before,
+    [data-kui-fx~='beam-border']:active::before,
     [data-kui-fx~='beam-border-auto']::before {
       animation: none;
       --kui-border-angle: 45deg;
@@ -433,7 +442,9 @@
    */
   @media (forced-colors: active) {
     [data-kui-fx~='border-draw']:focus-visible::before,
+    [data-kui-fx~='border-draw']:active::before,
     [data-kui-fx~='beam-border']:focus-visible::before,
+    [data-kui-fx~='beam-border']:active::before,
     [data-kui-fx~='beam-border-auto']::before {
       background: CanvasText;
     }
@@ -463,7 +474,8 @@
     transform-origin: left center;
     transition: scale var(--kui-underline-slide-duration, 260ms) var(--kui-underline-slide-ease, ease-out);
   }
-  [data-kui-fx~='underline-slide']:focus-visible::after {
+  [data-kui-fx~='underline-slide']:focus-visible::after,
+  [data-kui-fx~='underline-slide']:active::after {
     scale: 1 1;
     transition-delay: var(--kui-underline-slide-delay, 0ms);
   }
@@ -484,14 +496,16 @@
     transform-origin: center;
     transition: scale var(--kui-underline-center-duration, 260ms) var(--kui-underline-center-ease, ease-out);
   }
-  [data-kui-fx~='underline-center']:focus-visible::after {
+  [data-kui-fx~='underline-center']:focus-visible::after,
+  [data-kui-fx~='underline-center']:active::after {
     scale: 1 1;
     transition-delay: var(--kui-underline-center-delay, 0ms);
   }
 
   /* --- icon family --- */
 
-  [data-kui-fx~='icon-wiggle']:focus-visible {
+  [data-kui-fx~='icon-wiggle']:focus-visible,
+  [data-kui-fx~='icon-wiggle']:active {
     animation: kui-icon-wiggle var(--kui-icon-wiggle-duration, 500ms) var(--kui-icon-wiggle-ease, ease-in-out) var(--kui-icon-wiggle-delay, 0ms);
   }
   @keyframes kui-icon-wiggle {
@@ -502,7 +516,8 @@
     80% { rotate: 4deg; }
   }
 
-  [data-kui-fx~='icon-spin']:focus-visible {
+  [data-kui-fx~='icon-spin']:focus-visible,
+  [data-kui-fx~='icon-spin']:active {
     animation: kui-icon-spin var(--kui-icon-spin-duration, 700ms) linear var(--kui-icon-spin-delay, 0ms);
   }
   @keyframes kui-icon-spin {
@@ -510,7 +525,8 @@
     to { rotate: 360deg; }
   }
 
-  [data-kui-fx~='icon-bounce']:focus-visible {
+  [data-kui-fx~='icon-bounce']:focus-visible,
+  [data-kui-fx~='icon-bounce']:active {
     animation: kui-icon-bounce var(--kui-icon-bounce-duration, 500ms) var(--kui-icon-bounce-ease, ease-out) var(--kui-icon-bounce-delay, 0ms);
   }
   @keyframes kui-icon-bounce {
@@ -523,19 +539,8 @@
   /* --- press family --- */
 
   /*
-   * `press-depth`: the `:active` state, which is the one interaction state this file had never
-   * expressed. Twenty-two names above it, every one with a `:focus-visible` twin, and the only
-   * `:active` selector anywhere in the library was a coarse-pointer fallback in `media.css`.
-   *
-   * **No `@media (hover: hover) and (pointer: fine)` gate, deliberately, and this is the one place
-   * in the file where that is not an oversight.** The gate on every `:hover` rule above exists for
-   * a single failure: a tap on a touchscreen leaves `:hover` matching with no pointer left to move
-   * away, so the element sits permanently in its hovered state. `:active` cannot fail that way —
-   * it is bound to the press itself and the browser releases it on pointerup (and on the touch
-   * being cancelled by a scroll), so the state has an end even where a hover does not. A press
-   * effect is also worth *more* on a touchscreen than on a desktop, not less: touch has no hover
-   * to signal that a control is live, so the press is the only affordance a tap ever gets. Scoping
-   * this to fine pointers would remove it from exactly the devices that need it.
+   * `press-depth` responds only while the visitor presses. Like the press fallbacks above,
+   * its state ends on release or when native scrolling cancels the contact.
    *
    * The honest limit, since it is a real one: `:active` is what the *browser* decides, and a
    * keyboard press reaches it only on elements the browser treats as activatable. `<button>` and
@@ -698,6 +703,11 @@
     --kui-label-swap-dx: 0%;
     --kui-label-swap-dy: calc(-1 * var(--kui-label-swap-distance, 100%));
   }
+  [data-kui-fx~='masked-label-swap-x'],
+  [data-kui-fx~='masked-label-swap-diagonal'] {
+    justify-items: stretch;
+    text-align: center;
+  }
   [data-kui-fx~='masked-label-swap-x'] {
     --kui-label-swap-dx: var(--kui-label-swap-distance, 100%);
     --kui-label-swap-dy: 0%;
@@ -705,11 +715,6 @@
   [data-kui-fx~='masked-label-swap-diagonal'] {
     --kui-label-swap-dx: var(--kui-label-swap-distance, 100%);
     --kui-label-swap-dy: calc(-1 * var(--kui-label-swap-distance, 100%));
-  }
-
-  :is([data-kui-fx~='masked-label-swap-x'], [data-kui-fx~='masked-label-swap-diagonal']) > [data-kui-swap] {
-    justify-self: stretch;
-    text-align: center;
   }
 
   [data-kui-label-swap-tap='shown'],

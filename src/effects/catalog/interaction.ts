@@ -21,7 +21,7 @@ import {
   withTimingContract,
 } from '../shared.js'
 import type { TimingContract, TimingToken } from '../shared.js'
-import { HOVER_TRANSITIONS, parallaxOffset, STYLESHEET_ANIMATED_HOVERS, supportsFineHover, tiltAngles } from './interaction-shared.js'
+import { HOVER_TRANSITIONS, parallaxOffset, STYLESHEET_ANIMATED_HOVERS, supportsFineHover, tiltAngles, trackPointer } from './interaction-shared.js'
 import { STATE_PRESETS, STATE_PRIMITIVES } from './interaction-states.js'
 import { REVEAL_PRESETS, REVEAL_PRIMITIVES } from './interaction-reveal.js'
 import { CURSOR_TRAIL } from './cursor-trail.js'
@@ -231,8 +231,7 @@ function pointerPrimitive(
     defaultActivation: 'load',
     perfClass: 'continuous',
     // A tilt or cursor-follow effect only exists while the pointer is present; there is no
-    // meaningful "shortened" version of tracking a position. `prepare` itself checks
-    // `supportsFineHover` and no-ops on touch, which is the coarse-pointer half of this rule.
+    // meaningful "shortened" version of tracking a position.
     reducedMotion: 'disable',
     // None of the three timing tokens has anything to bite on here: a tilt is a pure function of
     // where the pointer is *right now*, and the cursor dots are springs chasing it, so there is no
@@ -280,7 +279,6 @@ function springDepsFor(ctx: PrepareContext): SpringDeps {
  * @overallScore 100
  */
 function prepareTilt3d(el: Element, params: EffectParams, ctx: PrepareContext): Cleanup {
-  if (!supportsFineHover(ctx.win)) return () => {}
   const node = el as HTMLElement
   const maxAngle = params.num('maxAngle', 14)
   const perspective = params.text('perspective', '800px')
@@ -303,18 +301,17 @@ function prepareTilt3d(el: Element, params: EffectParams, ctx: PrepareContext): 
     writeAngles(0, 0, 400)
   }
   function onFocus(): void {
+    if (!node.matches(':focus-visible')) return
     const focus = focusTiltAngles(maxAngle)
     writeAngles(focus.rotateX, focus.rotateY, 250)
   }
 
-  node.addEventListener('pointermove', onMove, { passive: true })
-  node.addEventListener('pointerleave', reset, { passive: true })
+  const stopTracking = trackPointer(node, onMove, reset)
   node.addEventListener('focus', onFocus)
   node.addEventListener('blur', reset)
 
   return () => {
-    node.removeEventListener('pointermove', onMove)
-    node.removeEventListener('pointerleave', reset)
+    stopTracking()
     node.removeEventListener('focus', onFocus)
     node.removeEventListener('blur', reset)
   }
@@ -349,8 +346,7 @@ function writeParallaxLayers(layers: ParallaxLayer[], x: number, y: number, tran
  * @complexity O(1) time per pointer event in a fixed layer count; O(d) space in layer count.
  * @overallScore 100
  */
-function prepareTiltParallax(el: Element, params: EffectParams, ctx: PrepareContext): Cleanup {
-  if (!supportsFineHover(ctx.win)) return () => {}
+function prepareTiltParallax(el: Element, params: EffectParams): Cleanup {
   const node = el as HTMLElement
   const strength = params.num('strength', 24)
   const layers = collectParallaxLayers(node)
@@ -365,14 +361,12 @@ function prepareTiltParallax(el: Element, params: EffectParams, ctx: PrepareCont
     writeParallaxLayers(layers, 0, 0, 400)
   }
 
-  node.addEventListener('pointermove', onMove, { passive: true })
-  node.addEventListener('pointerleave', reset, { passive: true })
+  const stopTracking = trackPointer(node, onMove, reset)
   node.addEventListener('focus', reset)
   node.addEventListener('blur', reset)
 
   return () => {
-    node.removeEventListener('pointermove', onMove)
-    node.removeEventListener('pointerleave', reset)
+    stopTracking()
     node.removeEventListener('focus', reset)
     node.removeEventListener('blur', reset)
     for (const layer of layers) layer.ledger.restore()
@@ -559,8 +553,7 @@ function prepareCursorDot(el: Element, params: EffectParams, ctx: PrepareContext
  * @overallScore 100
  */
 function prepareSpotlight(el: Element, params: EffectParams, ctx: PrepareContext): Cleanup {
-  if (!supportsFineHover(ctx.win)) return () => {}
-  const parked = params.is('gradient', 'flashlight')
+  const parked = params.is('gradient', 'flashlight') && supportsFineHover(ctx.win)
   const node = el as HTMLElement
   // The glow overlay is `position: absolute; inset: 0`, keyed off `::before` in CSS — it needs a
   // positioned ancestor to anchor to. Only claimed when the author left `position` at its
@@ -581,18 +574,17 @@ function prepareSpotlight(el: Element, params: EffectParams, ctx: PrepareContext
     writeSpot('50%', '50%', parked)
   }
   function onFocus(): void {
+    if (!node.matches(':focus-visible')) return
     writeSpot('50%', '50%', true)
   }
 
-  node.addEventListener('pointermove', onMove, { passive: true })
-  node.addEventListener('pointerleave', hide, { passive: true })
+  const stopTracking = trackPointer(node, onMove, hide)
   node.addEventListener('focus', onFocus)
   node.addEventListener('blur', hide)
   if (parked) writeSpot('50%', '50%', true)
 
   return () => {
-    node.removeEventListener('pointermove', onMove)
-    node.removeEventListener('pointerleave', hide)
+    stopTracking()
     node.removeEventListener('focus', onFocus)
     node.removeEventListener('blur', hide)
   }
