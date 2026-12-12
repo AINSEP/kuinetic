@@ -8,7 +8,7 @@ A composition of several of these names can itself be given a name, with no buil
 `data-kui-define` — see [Architecture §3.3](/docs.html?doc=design#33-named-bundles-data-kui-define). Those
 names are yours and are not listed here.
 
-**Counts:** **322** named effects, **51 primitive families** — the table below enumerates all 51,
+**Counts:** **320** named effects, **51 primitive families** — the table below enumerates all 51,
 so this is a count rather than a floor. Note that 49 names come from a
 single family (the entrance/exit matrix), so name count is not work count. The families below are
 the architectural grouping, not registry ids — the registry holds more entries than that, because a
@@ -84,7 +84,7 @@ A bare timing slot an effect cannot use is marked `honoured: false`, with the re
 | 19 | `scramble` | js | x | scramble, decode |
 | 20 | `count` | js | x | numbers, odometer |
 | 21 | `pointer-follow` | js | t | magnetic, cursor, spotlight |
-| 22 | `tilt` | js | r | 3D tilt, pointer depth layers and grids |
+| 22 | `tilt` | js | r | pointer-driven tilt and layered parallax |
 | 23 | `marquee` | css | t | seamless infinite scroll |
 | 24 | `var-font` | css | x | variable font axis animation |
 | 25 | `parallax` | css | t | scroll-linked movement |
@@ -776,6 +776,29 @@ Primitives 21, 22, plus CSS.
 | cursor | `cursor-follow` `cursor-lag` `cursor-label` `cursor-spotlight` `cursor-invert` `cursor-trail` |
 | proximity | `proximity-field` `proximity-glow` |
 
+> **`tilt-parallax`** moves descendants with a numeric `data-depth` as the pointer moves.
+> Higher positive depths move farther. `strength:` sets the movement in pixels at the edge
+> for a layer of depth `1` (default `24`). Lay out the layers in your own markup and CSS.
+>
+> ```html
+> <div data-kui="tilt-parallax strength:32">
+>   <img src="/media/clouds.jpg" alt="" data-depth="0.15">
+>   <span data-depth="0.8">Cloud study</span>
+> </div>
+> ```
+>
+> **`tilt-3d`** tilts its host as one plane. To tilt a whole grid, apply it to the grid container.
+> `maxAngle:` sets the tilt at the edge (default `14` degrees), and `perspective:` sets the
+> viewing distance (default `800px`).
+>
+> ```html
+> <ul class="gallery-grid" data-kui="tilt-3d maxAngle:10 perspective:1000px">
+>   <li>North</li><li>South</li><li>East</li><li>West</li>
+> </ul>
+> ```
+>
+> Both effects settle on pointer leave and stay at rest on coarse pointers and under reduced motion.
+
 The four dot followers accept `over:` for descendants supplying per-target shapes and content.
 
 `cursor-spotlight gradient:flashlight` darkens the box and lights a circle round the pointer. The
@@ -1162,14 +1185,13 @@ Primitives 1, 5, 35, 36, 47, plus the View Transitions API.
 
 ---
 
-## N. 3D & perspective — 15 names
+## N. 3D & perspective — 13 names
 
-Primitives 14, 22, 38, 46, 48.
+Primitives 14, 38, 46, 48.
 
 `card-flip-x` · `card-flip-y` · `flip-card` · `cube-rotate` · `book-page-turn` ·
 `fold-panel` · `carousel-3d` · `carousel-3d-high` · `carousel-3d-low` ·
-`carousel-3d-inside` · `carousel-orbit` · `carousel-stack` · `carousel-loop` · `depth-layers-pointer` ·
-`perspective-grid`
+`carousel-3d-inside` · `carousel-orbit` · `carousel-stack` · `carousel-loop`
 
 ### Named parts for composites
 
@@ -1668,29 +1690,6 @@ provide the ring recipe; these are flat strokes with no tube shading.
 > Under `prefers-reduced-motion` the travel between slides is shortened by the policy layer and
 > everything else keeps working: the arrows still step, the drag still follows, the right slide is
 > still marked. Reduced motion is a request for less movement, never for less function.
-
-> **`depth-layers-pointer`** uses `tilt-parallax` to move descendants with a numeric
-> `data-depth` as the pointer moves. Higher positive depths move farther. `strength:` sets the movement in pixels at the edge for a layer of depth
-> `1` (default `24`). Lay out the layers in your own markup and CSS.
->
-> ```html
-> <div data-kui="depth-layers-pointer strength:32">
->   <img src="/media/clouds.jpg" alt="" data-depth="0.15">
->   <span data-depth="0.8">Cloud study</span>
-> </div>
-> ```
->
-> **`perspective-grid`** uses `tilt-3d` to tip an authored grid as one plane. Put the effect on
-> the element you lay out with CSS Grid. `maxAngle:` sets the tilt at the edge (default `14` degrees), and
-> `perspective:` sets the viewing distance (default `800px`).
->
-> ```html
-> <ul class="gallery-grid" data-kui="perspective-grid maxAngle:10 perspective:1000px">
->   <li>North</li><li>South</li><li>East</li><li>West</li>
-> </ul>
-> ```
->
-> Both effects settle on pointer leave and stay at rest on coarse pointers and under reduced motion.
 
 ---
 
@@ -2363,7 +2362,7 @@ these manage UI behaviour such as dialogs, an ARIA carousel, and popovers. They 
 | K Feedback & status | 17 |
 | L Page transitions | 8 |
 | M Navigation | 8 |
-| N 3D & perspective | 15 |
+| N 3D & perspective | 13 |
 | O Forms & inputs | 13 |
 | P Motion paths | 5 |
 | Q Discrete open/close | 6 |
@@ -2372,13 +2371,13 @@ these manage UI behaviour such as dialogs, an ARIA carousel, and popovers. They 
 | T Showcase | 14 |
 | Gestures & physics | 14 |
 | Generic tween | 2 |
-| **Total shipped** | **322** |
+| **Total shipped** | **320** |
 | Documented but not yet shipped | 0 |
 
 The shipped total counts `magnetic` once, although it appears under both Hover & pointer and
 Gestures & physics.
 
-Registry renderer split: **167 `css-keyframes`** · **155 `javascript`** (including setup-only widgets).
+Registry renderer split: **167 `css-keyframes`** · **153 `javascript`** (including setup-only widgets).
 That ratio is the whole architecture — over half of the catalog is keyframes plus a
 metadata row, and ships with zero runtime JS on browsers with native timelines.
 
@@ -2575,7 +2574,7 @@ or `timeline:scroll distance:200vh`. The authored images supply the alternative 
 # Getting Started
 
 This page is the fast path: install it, write one attribute, see it move. For the full list of
-322 named effects see the [Catalog](/docs.html?doc=catalog); for why the library is built the way it is —
+320 named effects see the [Catalog](/docs.html?doc=catalog); for why the library is built the way it is —
 the channel model, activation vs. timeline, the packaging strategy — see
 [Architecture](/docs.html?doc=design).
 
@@ -3864,7 +3863,7 @@ Without JavaScript, these examples retain their authored HTML. Linked lightbox i
 
 ## Where next
 
-- **[Catalog](/docs.html?doc=catalog)** — all 322 named effects, grouped by category, with renderer and
+- **[Catalog](/docs.html?doc=catalog)** — all 320 named effects, grouped by category, with renderer and
   channel metadata for each.
 - **[Architecture](/docs.html?doc=design)** — the attribute grammar, the composition model, and why the
   library is built the way it is.

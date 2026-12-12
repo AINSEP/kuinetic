@@ -1643,7 +1643,6 @@ export interface EffectParamsMap {
   "curtain-wipe": WipeParams
   decode: ScrambleTextParams
   "depth-layer": ParallaxParams
-  "depth-layers-pointer": TiltParallaxParams
   "device-frame": DeviceFrameParams
   "donut-sweep": StrokeSweepParams
   "dot-grid-drift": AmbientTintParams
@@ -1757,7 +1756,6 @@ export interface EffectParamsMap {
   "path-swoop": MotionPathParams
   "path-wave": MotionPathParams
   "pause-scope": PauseScopeParams
-  "perspective-grid": Tilt3dParams
   "pin-section": PinParams
   "pin-spacer": PinParams
   "pin-until": PinParams

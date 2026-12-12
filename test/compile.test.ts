@@ -200,6 +200,9 @@ describe('compile — composition', () => {
   })
 
   it('names the purpose-built combo when a real collision has one', () => {
+    // fade-up and fade-blur-in both animate opacity during the entrance, so they conflict.
+    expect(run('fade-up, fade-blur-in').warnings.join()).toContain('cannot compose')
+
     for (const declaration of ['fade-up, zoom-in-up', 'zoom-in-up, fade-up']) {
       expect(run(declaration).warnings.join()).toContain('Use the "fade-zoom-rise" effect instead.')
     }
