@@ -45,10 +45,12 @@ import { repeatDirectImages } from './row-copies.js'
 
 export { stackFace, stackPlace }
 
+const MIN_STACK_AUTOPLAY_MS = 500
+
 function prepareFan(el: Element, params: EffectParams, ctx: PrepareContext): Cleanup {
   if (params.is('travel', 'auto')) ctx.warn('carousel-stack travel:auto is not available on shape:fan — using 220')
   return prepareSpatialDeck(el, params, ctx, {
-    id: 'spatial-stack', label: 'carousel-stack', measure: false,
+    id: 'spatial-stack', label: 'carousel-stack', measure: false, minAutoplayMs: MIN_STACK_AUTOPLAY_MS,
     hostAttributes: { 'data-kui-stack-shape': 'fan' },
     // Match the opacity ramp in CSS. On short decks only the inner pair splays out.
     faceOf(...[place, , count]) {
@@ -77,6 +79,7 @@ function prepareSpatialStack(el: Element, params: EffectParams, ctx: PrepareCont
   return prepareSpatialDeck(el, params, ctx, {
     id: 'spatial-stack',
     label: 'carousel-stack',
+    minAutoplayMs: MIN_STACK_AUTOPLAY_MS,
     faceOf: (place, offset, count) => {
       if (!swipe) return stackFace(offset, offset - place, count, depth)
       const ahead = stackPlace(offset, count) - (offset - place)

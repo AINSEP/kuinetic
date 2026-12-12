@@ -463,7 +463,7 @@ export function createActivationBinder(options: ActivationBinderOptions = {}): A
           ),
         )
       }
-      cleanups.push(...bindEventSides(eventBindings, sources, sides, spec))
+      cleanups.push(...bindEventSides(eventBindings, { target: el, sources }, sides, spec))
       return cleanups.length === 0
         ? NOOP
         : () => {
@@ -489,7 +489,7 @@ interface Side {
 
 function bindEventSides(
   bindings: EventSourceBindings,
-  sources: readonly Element[],
+  { target, sources }: { target: Element; sources: readonly Element[] },
   sides: readonly Side[],
   spec: ActivationSpec,
 ): Cleanup[] {
@@ -498,7 +498,7 @@ function bindEventSides(
     if (side.trigger.kind === 'immediate') side.run()
     if (side.trigger.kind !== 'events') return []
     const name = spec.names[index]
-    if (name === 'hover' && index === 0) return [bindHover(bindings, sources, { enter: side.run, leave })]
+    if (name === 'hover' && index === 0) return [bindHover(bindings, sources, { target, enter: side.run, leave })]
     if (name === 'unhover' && leave) return []
     const namedHover = name === 'hover' || name === 'unhover'
     return [bindings.bind({

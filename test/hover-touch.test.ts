@@ -1,10 +1,52 @@
 // @vitest-environment jsdom
 import { expect, it, vi } from 'vitest'
 import { createActivationBinder } from '../src/core/activation.js'
+import { Animator } from '../src/core/animator.js'
+import { collectingReporter } from '../src/core/reporter.js'
+import { CAPS } from './support/animator-harness.js'
+import { catalogRegistry } from './support/registry.js'
 
 function pointer(target: Element, type: string, pointerType = 'touch'): void {
-  target.dispatchEvent(Object.assign(new Event(type, { bubbles: true }), { pointerType }))
+  target.dispatchEvent(Object.assign(new Event(type, { bubbles: true }), { pointerType, isPrimary: true }))
 }
+
+it('plays once on a tap when the same element also has a contact hover preset', async () => {
+  document.body.innerHTML = `
+    <button id="trigger" data-kui="pop">
+      <span id="target" data-kui="fade-up, pop on:hover/unhover via:#trigger">Open</span>
+    </button>`
+  const source = document.querySelector('#trigger')!
+  const target = document.querySelector('#target')!
+  const press = 'data-kui-touch-press'
+  const started = vi.fn()
+  const animator = new Animator({
+    root: document.body, registry: catalogRegistry(), capabilities: CAPS, reporter: collectingReporter(),
+  })
+  try {
+    animator.start()
+    const ready = new Promise<void>((resolve) => target.addEventListener('kui:finish', () => resolve(), { once: true }))
+    // Arm the preset's contact listener before delivering the tap.
+    animator.activate(target)
+    await ready
+    target.addEventListener('kui:start', started)
+
+    pointer(target, 'pointerenter')
+    pointer(target, 'pointerdown')
+    expect(target.hasAttribute(press)).toBe(false)
+    expect(source.hasAttribute(press)).toBe(true)
+    expect(started).not.toHaveBeenCalled()
+    pointer(target, 'pointerup')
+    target.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }))
+    pointer(target, 'pointerleave')
+    expect(started).toHaveBeenCalledOnce()
+    expect(animator.stateOf(target)?.direction).toBe('forward')
+    expect(target.hasAttribute(press)).toBe(false)
+    expect(source.hasAttribute(press)).toBe(false)
+  } finally {
+    animator.destroy()
+    document.body.replaceChildren()
+  }
+})
 
 it('ignores touch crossings and cancelled gestures, then toggles once per tap', () => {
   const binder = createActivationBinder()

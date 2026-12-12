@@ -96,6 +96,18 @@ describe('carousel autoplay:', () => {
     expect(step()).toBe('0')
   })
 
+  it.each([
+    ['carousel-stack', '500ms', '1', []],
+    ['carousel-stack shape:fan', '-250ms', '2', ['carousel-stack autoplay: minimum is 0.5s; clamped to 0.5s']],
+  ])('starts %s on its first 500ms interval (%s)', (effect, period, expected, messages) => {
+    start(`<div id="deck" data-kui="${effect} autoplay:${period}">${SLIDES}</div>`)
+    expect(reporter.messages).toEqual(messages)
+    vi.advanceTimersByTime(499)
+    expect(step()).toBe('0')
+    vi.advanceTimersByTime(1)
+    expect(step()).toBe(expected)
+  })
+
   it('does not move without the parameter', () => {
     start(`<div id="deck" data-kui="carousel">${SLIDES}</div>`)
     vi.advanceTimersByTime(60_000)

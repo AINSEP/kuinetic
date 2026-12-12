@@ -274,7 +274,6 @@
 <body>
 
   <header class="site-header" data-od-id="header" data-kui="header-hide-on-scroll" data-nav-root>
-    <div class="kui-nav-backdrop" data-nav-backdrop hidden></div>
     <a href="./index.html" class="logo" aria-label="kUInetic home">
       <span class="logo-mark" aria-hidden="true"><span class="logo-dot" data-kui="orbit 3.5s"></span></span>
       <strong class="wordmark">k<b>UI</b>netic</strong>
@@ -375,11 +374,10 @@
             <!-- noise-overlay cut 2026-08-26 — human call, the rewritten version wasn't useful.
                  Commented out, not deleted, in step with ambient.ts / ambient.css; uncomment
                  alongside them (and bump the count above back to 2) to revive.
-            <figure class="demo-card" data-show-code>
+            <figure class="demo-card" data-show-code="auto">
               <div class="ambient-stage is-dark">
                 <div class="ambient-fx" data-kui="noise-overlay" style="color:#ffffff; mix-blend-mode:overlay;"></div>
               </div>
-              <figcaption>data-kui="noise-overlay"</figcaption>
             </figure>
             -->
             <figure class="demo-card" data-show-code="auto">
@@ -405,13 +403,12 @@
         <div class="matrix-group">
           <p class="matrix-group-label">Floating &amp; orbiting shapes</p>
           <div class="demo-grid" data-kui="cascade:90ms">
-            <figure class="demo-card tone-a" data-show-code>
+            <figure class="demo-card tone-a" data-show-code="auto">
               <div class="ambient-stage">
                 <div class="ambient-shape" data-kui="floating-shapes"></div>
                 <div class="ambient-shape" data-kui="floating-shapes 5s 300ms"></div>
                 <div class="ambient-shape" data-kui="floating-shapes 7s 600ms"></div>
               </div>
-              <figcaption>data-kui="floating-shapes"</figcaption>
             </figure>
             <figure class="demo-card tone-b" data-show-code="auto">
               <div class="ambient-stage"><div class="ambient-orb" data-kui="float"></div></div>
@@ -452,14 +449,13 @@
         <div class="matrix-group">
           <p class="matrix-group-label">Loading indicators</p>
           <div class="demo-grid" data-kui="cascade:90ms">
-            <figure class="demo-card tone-a" data-show-code>
+            <figure class="demo-card tone-a" data-show-code="auto">
               <div class="feedback-body">
                 <div class="feedback-stage" style="flex-direction: column; align-items: stretch; gap: 0.5rem;">
                   <div class="skeleton-block" data-kui="skeleton-shimmer" style="width: 90%"></div>
                   <div class="skeleton-block" data-kui="skeleton-shimmer 1.6s 120ms" style="width: 65%"></div>
                 </div>
               </div>
-              <figcaption>data-kui="skeleton-shimmer"</figcaption>
             </figure>
 
             <figure class="demo-card tone-b" data-show-code="auto">
@@ -773,6 +769,39 @@
             </figure>
           </div>
           <button type="button" class="motion-pause" id="loops-pause"></button>
+        </div>
+      </section>
+
+      <section data-od-id="pause-video-hero">
+        <div class="section-head"><h2>Background video</h2></div>
+        <div class="demo-grid">
+          <figure class="demo-card is-wide" style="min-block-size:18rem" data-show-code="auto"
+            data-kui="pause-scope pause:#hero-clip-pause, video-hero src:./assets/webdesign/kling-animate-anything.mp4 poster:./assets/webdesign/kling-animate-anything-poster.jpg">
+            <figcaption style="margin-block-start:auto">
+              <code>video-hero</code>
+              <button type="button" class="motion-pause" id="hero-clip-pause">Pause</button>
+            </figcaption>
+          </figure>
+        </div>
+      </section>
+
+      <section data-od-id="pointer-scenes">
+        <div class="section-head"><h2>Pointer depth</h2></div>
+        <div class="demo-grid">
+          <figure class="demo-card" data-show-code="auto">
+            <div class="pointer-depth-sample" data-kui="tilt-parallax strength:32">
+              <img src="./assets/modeling/modeling_07.jpg" alt="Purple-lit portrait in a beret and round sunglasses" data-depth="0.15" loading="lazy" />
+              <strong data-depth="0.8">Ultraviolet</strong>
+            </div>
+          </figure>
+          <figure class="demo-card" data-show-code="auto">
+            <div class="tilt-grid-sample" data-kui="tilt-3d maxAngle:14">
+              <img src="./assets/modeling/modeling_07.jpg" alt="Purple-lit portrait" loading="lazy" />
+              <img src="./assets/modeling/modeling_18.jpg" alt="Orange-lit portrait" loading="lazy" />
+              <img src="./assets/modeling/modeling_19.jpg" alt="Green-lit portrait" loading="lazy" />
+              <img src="./assets/modeling/modeling_03.jpg" alt="Gold-lit portrait" loading="lazy" />
+            </div>
+          </figure>
         </div>
       </section>
 

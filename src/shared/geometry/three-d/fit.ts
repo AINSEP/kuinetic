@@ -183,8 +183,21 @@ function projectCorner(g: HelixGeometry, p: Placement, x: number, y: number): [n
   return [px * factor, py * factor]
 }
 
+/** The horizontal pole moves the centre through X/Z tilt while the card only yaws. */
+function projectVerticalCorner(g: HelixGeometry, p: Placement, x: number, y: number): [number, number] | undefined {
+  const { sinA, cosA, sinT, cosT, y0: axial } = p
+  const z = g.radius * cosA * cosT - axial * sinT - (g.camera ? 0 : x * sinA)
+  if (z >= g.perspective - 1) return undefined
+  const factor = g.perspective / (g.perspective - z)
+  return [
+    (axial * cosT + g.radius * cosA * sinT + x * (g.camera ? 1 : cosA)) * factor,
+    (y - g.radius * sinA) * factor,
+  ]
+}
+
 /** Project the CSS helix's card corners across its reachable places, once per geometry change. */
-export function projectHelix(g: HelixGeometry): ProjectedBounds {
+export function projectHelix(g: HelixGeometry, axis: 'x' | 'y' = 'y'): ProjectedBounds {
+  const corner = axis === 'x' ? projectVerticalCorner : projectCorner
   const bounds = { minX: Infinity, maxX: -Infinity, minY: Infinity, maxY: -Infinity }
   const count = Math.max(1, g.count)
   const low = Math.floor(count / 2) - count + .5
@@ -197,7 +210,7 @@ export function projectHelix(g: HelixGeometry): ProjectedBounds {
     const placement = { sinA: Math.sin(angle), cosA: Math.cos(angle), sinT, cosT,
       y0: (place - helixCentre(count)) * g.rise }
     for (const [cx, cy] of [[-1, -1], [-1, 1], [1, -1], [1, 1]]) {
-      const point = projectCorner(g, placement, cx! * g.width / 2, cy! * g.height / 2)
+      const point = corner(g, placement, cx! * g.width / 2, cy! * g.height / 2)
       if (!point) return { minX: -Infinity, maxX: Infinity, minY: -Infinity, maxY: Infinity }
       bounds.minX = Math.min(bounds.minX, point[0])
       bounds.maxX = Math.max(bounds.maxX, point[0])

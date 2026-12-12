@@ -74,8 +74,9 @@ it('stacks visible content by default and bounds long content before enabling de
 
 it('gives focus priority over a different hovered card and removes reduced-motion delay', () => {
   const desktop = atRuleBlocks(css, query)[0]!
-  const focused = `${host} > :is(:focus-visible, :has(:focus-visible))`
-  const hovered = `${host}:not(:has(:focus-visible)) > :hover`
+  const keyboardFocus = ':focus-visible:not([data-kui-pointer-focus-return])'
+  const focused = `${host} > :is(${keyboardFocus}, :has(${keyboardFocus}))`
+  const hovered = `${host}:not(:has(${keyboardFocus})) > :hover`
   expect(desktop).not.toContain(':focus-within')
   expect(ruleBodies(desktop, focused)[0]).toContain('flex-grow: var(--kui-group-expand-grow, 4);')
   expect(ruleBodies(desktop, hovered)[0]).toContain('flex-grow: var(--kui-group-expand-grow, 4);')

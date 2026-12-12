@@ -1,6 +1,7 @@
 import type { PresetDescriptor, PrimitiveDescriptor, TrackDeclaration, TrackDescriptor, TrackSet } from './descriptors.js'
 import { DISTANCE_PARAMETERS, ENTRANCE_TIMELINES, FAR, NONE, presetsOf, trackFrom, translate } from './entrances.js'
 import type { ParameterSchema } from '../types.js'
+import { FADE_ZOOM_RISE } from './scale.js'
 
 /**
  * Filter descriptors: the two `blur` entrances, the `reveal-blur` combination, and the media
@@ -117,10 +118,10 @@ export const MEDIA_FILTER_PRESETS: readonly PresetDescriptor[] = [
 ]
 
 /**
- * Combinations with a purpose-built single keyframe, checked before channel analysis so
- * `fade-up, blur-in` resolves here instead of being rejected for both writing opacity.
+ * Single-keyframe combinations the registry can suggest when it refuses a channel collision.
  */
 export const COMBO_DESCRIPTORS: ReadonlyArray<{ readonly names: readonly string[]; readonly preset: string }> = [
   { names: ['fade-up', 'blur-in'], preset: 'fade-blur-up' },
   { names: ['fade-in', 'blur-in'], preset: 'fade-blur-in' },
+  { names: ['fade-up', 'zoom-in-up'], preset: FADE_ZOOM_RISE.name },
 ]

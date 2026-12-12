@@ -1,4 +1,4 @@
-import { clampPeriod, createAutoMotion } from '../core/auto-motion.js'
+import { clampPeriod, createAutoMotion, MIN_PERIOD_MS } from '../core/auto-motion.js'
 import type { AutoMotion, AutoMotionRequest } from '../core/auto-motion.js'
 import type { PrepareContext } from '../core/effect-context.js'
 import { createAttributeLedger } from '../core/owned-styles.js'
@@ -83,6 +83,7 @@ export interface DeckMotionRequest {
   label: string
   /** How long a manual move takes to settle, so the motion does not resume mid-transition. */
   settleMs: number
+  minAutoplayMs?: number
   /** Step the deck one place. */
   step(direction: 1 | -1): void
   onAutoplayProgress?: AutoMotionRequest['onAutoplayProgress']
@@ -114,14 +115,14 @@ export interface DeckMotion {
  * @complexity O(1) time and space.
  */
 function motionPeriods(request: DeckMotionRequest): { spin: number; autoplay: number } {
-  const { params, ctx, label } = request
+  const { params, ctx, label, minAutoplayMs = MIN_PERIOD_MS } = request
   const spinRaw = request.spin ? params.ms('spin', 0) : 0
   const autoplayRaw = params.ms('autoplay', 0)
   const spin = clampPeriod(spinRaw)
-  const autoplay = clampPeriod(autoplayRaw)
+  const autoplay = clampPeriod(autoplayRaw, minAutoplayMs)
   if (spin !== spinRaw) ctx.warn(`${label} spin: minimum is 2s; clamped to ${Math.abs(spin) / 1000}s`)
   if (autoplay !== autoplayRaw) {
-    ctx.warn(`${label} autoplay: minimum is 2s; clamped to ${Math.abs(autoplay) / 1000}s`)
+    ctx.warn(`${label} autoplay: minimum is ${minAutoplayMs / 1000}s; clamped to ${Math.abs(autoplay) / 1000}s`)
   }
   if (spin !== 0 && autoplay !== 0) {
     ctx.warn(`${label}: spin: and autoplay: are both set; spin: wins`)

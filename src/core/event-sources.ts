@@ -78,11 +78,13 @@ function bindValidity(source: Element, show: () => void, clear: () => void): Cle
   }
 }
 
-function bindDomEvent(source: Element, type: string, listener: EventListener, keyboardClick: boolean): Cleanup {
+function bindDomEvent(source: Element, type: string, listener: EventListener, options: EventSourceBindingRequest): Cleanup {
+  const { keyboardClick = true, capture = false } = options
   const releaseKeys = type === 'click' && keyboardClick ? bindButtonKeys(source) : undefined
-  source.addEventListener(type, listener, { passive: true })
+  source.addEventListener(type, listener, capture ? { passive: true, capture } : { passive: true })
   return () => {
-    source.removeEventListener(type, listener)
+    if (capture) source.removeEventListener(type, listener, true)
+    else source.removeEventListener(type, listener)
     releaseKeys?.()
   }
 }
@@ -95,6 +97,8 @@ export interface EventSourceBindingRequest {
   invalidate?(): void
   /** Use only the delivered click, without the role=button keyboard adapter. */
   keyboardClick?: boolean
+  /** Observe the event before listeners on the target or in the bubble phase. */
+  capture?: boolean
 }
 
 /** Owns shared foreign-event listeners and releases all of them on destruction. */
@@ -119,8 +123,9 @@ export function createEventSourceBindings(): EventSourceBindings {
    *
    * @complexity O(1) to retain or release; O(r) to deliver to r current callbacks.
    */
-  function retain(source: Element, type: string, { run, invalidate, keyboardClick = true }: EventSourceBindingRequest): Cleanup {
-    const key = keyboardClick ? type : `${type}\0`
+  function retain(source: Element, type: string, request: EventSourceBindingRequest): Cleanup {
+    const { run, invalidate, keyboardClick = true, capture = false } = request
+    const key = `${type}\0${keyboardClick}\0${capture}`
     let types = bindings.get(source)
     if (!types) {
       types = new Map()
@@ -136,7 +141,7 @@ export function createEventSourceBindings(): EventSourceBindings {
       }
       const clear = (): void => { for (const callback of [...runs.values()]) callback?.() }
       const release = (type === 'valid' ? bindValidity(source, listener, clear) : undefined)
-        ?? bindDomEvent(source, type, listener, keyboardClick)
+        ?? bindDomEvent(source, type, listener, request)
       binding = { runs, release }
       types.set(key, binding)
     }

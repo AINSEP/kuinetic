@@ -10,21 +10,33 @@ export function isTouchEvent(event?: InputEvent): boolean {
   return event?.pointerType === 'touch' || event?.sourceCapabilities?.firesTouchEvents === true
 }
 
+const tapTargets = new WeakMap<Event, Set<Element>>()
+
+/** Whether named hover has claimed this contact for the effects on the same element. */
+export function hoverOwnsTouchPress(event: Event, target: Element): boolean {
+  return tapTargets.get(event)?.has(target) ?? false
+}
+
+interface HoverBinding {
+  target: Element
+  enter(): void
+  leave?: () => void
+}
+
 /** Add touch taps to a named hover without treating touch pointer crossings as hover. */
 export function bindHover(
   bindings: EventSourceBindings,
   sources: readonly Element[],
-  { enter, leave }: { enter(): void; leave?: () => void },
+  hover: HoverBinding,
 ): Cleanup {
-  const releases = sources.map((source) => bindHoverSource(bindings, source, enter, leave))
+  const releases = sources.map((source) => bindHoverSource(bindings, source, hover))
   return () => { for (const release of releases) release() }
 }
 
 function bindHoverSource(
   bindings: EventSourceBindings,
   source: Element,
-  enter: () => void,
-  leave?: () => void,
+  { target, enter, leave }: HoverBinding,
 ): Cleanup {
   const sources = [source]
   let tapped = false
@@ -54,8 +66,14 @@ function bindHoverSource(
   const releases = [
     bindings.bind({ sources, types: ['pointerenter', 'focusin'], run: hover(enter) }),
     bindings.bind({ sources, types: ['click'], run: tap, keyboardClick: false }),
-    bindings.bind({ sources, types: ['pointerdown', 'pointercancel'], run: (event) => {
-      touchPress = event?.type === 'pointerdown' && isTouchEvent(event)
+    bindings.bind({ sources, types: ['pointerdown', 'pointercancel'], capture: true, run: (event) => {
+      touchPress = false
+      if (event?.type !== 'pointerdown' || !isTouchEvent(event)) return
+      touchPress = true
+      // Claim during capture so the CSS press listener can defer regardless of bind order.
+      const targets = tapTargets.get(event) ?? new Set<Element>()
+      targets.add(target)
+      tapTargets.set(event, targets)
     } }),
   ]
   if (leave) releases.push(bindings.bind({ sources, types: ['pointerleave', 'focusout'], run: hover(leave) }))

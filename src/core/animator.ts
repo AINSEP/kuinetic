@@ -601,8 +601,10 @@ export class Animator {
    * @overallScore 100
    */
   replay(el: Element, declaration?: string): void {
-    this.reset(el)
+    // Teardown needs to see a changed declaration while the departing effect still owns its
+    // rendered state. Decks use that moment to record the poses for the next arrangement.
     if (declaration !== undefined && declaration !== el.getAttribute(ATTR.source)) el.setAttribute(ATTR.source, declaration)
+    this.reset(el)
     this.process(el)
     this.activate(el)
   }

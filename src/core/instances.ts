@@ -339,6 +339,12 @@ export function createCssInstance(
     },
     destroy() {
       latchRun = undefined
+      // Let CSS discard the old playhead before a synchronous reset/process writes the same
+      // animation name back. The style ledger restores the author's declaration after teardown.
+      if (activatedBefore) {
+        ledger.set('animation-name', 'none')
+        flushComputedAnimationName(el)
+      }
       settle?.()
     },
   }
