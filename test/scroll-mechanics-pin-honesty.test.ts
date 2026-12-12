@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { build, el, scheduler, stubRect } from './support/scroll-mechanics-harness.js'
 
 /**
@@ -19,17 +19,64 @@ beforeEach(() => {
 
 describe('pin — data-kui-pinned reflects CSS, not just progress', () => {
   it('does not claim pinned when CSS keeps the element out of position: sticky', () => {
-    // `demo/scroll.html`'s `.showcase-media` sets `position: static !important` below 900px — the
-    // one thing that beats the inline `position: sticky` `installSticky` writes. Progress keeps
-    // running (it is arithmetic on the tracked ancestor, not on `node`'s own position), so the old
-    // `progress > 0 && progress < 1` test alone reported `pinned="true"` while nothing was held.
-    // Standing in for the `!important` override with a direct inline overwrite: same observable
-    // computed position, without depending on jsdom's stylesheet cascade support.
+    // Stand in for a CSS override with an inline overwrite.
     const animator = build('<div data-kui="pin-until distance:400px"></div>')
     stubContainer(-200)
     animator.start()
     el().style.position = 'static'
     scheduler.emit(200)
     expect(el().getAttribute('data-kui-pinned')).toBe('false')
+  })
+})
+
+
+afterEach(() => vi.unstubAllGlobals())
+
+describe('pin — gate:hold', () => {
+  it('tracks the scroll range below the gate without writing sticky styles', () => {
+    vi.stubGlobal('matchMedia', () => ({ matches: false }))
+    const animator = build('<div style="position: relative; top: 2px" data-kui="pin-until distance:400px above:lg gate:hold"></div>')
+    stubContainer(-100)
+    animator.start()
+
+    scheduler.emit(100)
+    expect(el().style.getPropertyValue('--kui-progress')).toBe('0.2500')
+    scheduler.emit(200)
+    expect(el().style.getPropertyValue('--kui-progress')).toBe('0.5000')
+    expect(el().getAttribute('data-kui-pinned')).toBe('false')
+    expect(el().style.position).toBe('relative')
+    expect(el().style.top).toBe('2px')
+
+    animator.destroy()
+    expect(scheduler.subscriberCount()).toBe(0)
+    expect(el().style.getPropertyValue('--kui-progress')).toBe('')
+  })
+
+  it('accepts below: and leaves invalid gate keywords on the default behavior', () => {
+    vi.stubGlobal('matchMedia', () => ({ matches: true }))
+    const animator = build(`
+      <div id="hold" data-kui="pin-section below:lg gate:hold"></div>
+      <div id="invalid" data-kui="pin-until below:lg gate:unknown"></div>
+      <div id="default" data-kui="pin-until below:lg gate:effect"></div>
+    `)
+    animator.start()
+    scheduler.emit(100)
+
+    expect(el('#hold').style.position).toBe('')
+    expect(el('#hold').getAttribute('data-kui-pinned')).toBe('false')
+    expect(el('#hold').nextElementSibling?.hasAttribute('data-kui-spacer')).toBe(true)
+    expect(el('#invalid').hasAttribute('data-kui-pinned')).toBe(false)
+    expect(el('#default').hasAttribute('data-kui-pinned')).toBe(false)
+    expect(scheduler.subscriberCount()).toBe(1)
+    animator.destroy()
+  })
+
+  it('rejects competing progress writers even on opposite gates', () => {
+    vi.stubGlobal('matchMedia', () => ({ matches: false }))
+    const animator = build('<div data-kui="pin-until above:lg gate:hold, scroll-progress below:lg"></div>')
+    animator.start()
+    expect(scheduler.subscriberCount()).toBe(1)
+    expect(el().getAttribute('data-kui-fx')).toBe('pin-until')
+    animator.destroy()
   })
 })

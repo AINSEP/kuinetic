@@ -1,3 +1,4 @@
+import { gateMatches } from '../../core/breakpoints.js'
 import { javascriptFromDescriptor } from '../../core/descriptor-bindings.js'
 import type { JavascriptPrimitiveDescriptor } from '../../shared/motion/descriptors.js'
 import { PIN_DESCRIPTOR, SCROLL_PROGRESS_DESCRIPTOR, HORIZONTAL_TRACK_DESCRIPTOR, MEDIA_SCRUB_DESCRIPTOR, SCROLL_SPY_DESCRIPTOR, SMOOTH_SCROLL_DESCRIPTOR, SCROLL_SNAP_DESCRIPTOR } from '../../shared/scroll/mechanics.js'
@@ -6,7 +7,7 @@ import { continuousSetup, deferPrepare } from '../../core/instances.js'
 import type { ContinuousSetup } from '../../core/instances.js'
 import { toPixels, ABSOLUTE_BASIS } from '../../core/js-params.js'
 import { isSameOriginPath } from '../../core/params.js'
-import type { Cleanup, EffectParams, Primitive } from '../../core/types.js'
+import type { Cleanup, EffectParams, EffectSpec, EffectVariant, Primitive } from '../../core/types.js'
 import { createAttributeLedger, createStyleLedger } from '../../core/owned-styles.js'
 import { createMeasureCache } from '../../core/scroll-scheduler.js'
 import { withTimingContract } from '../shared.js'
@@ -47,11 +48,14 @@ function installSticky(
   node: HTMLElement,
   params: EffectParams,
   ctx: PrepareContext,
+  hold = true,
 ): { spacer: HTMLElement | null; dispose: Cleanup } {
-  ctx.style.set('position', 'sticky')
-  const offset = params.text('offset-top', 'var(--kui-pin-offset, 0px)')
-  const step = params.text('step', '0')
-  ctx.style.set('top', pinTop(offset, step))
+  if (hold) {
+    ctx.style.set('position', 'sticky')
+    const offset = params.text('offset-top', 'var(--kui-pin-offset, 0px)')
+    const step = params.text('step', '0')
+    ctx.style.set('top', pinTop(offset, step))
+  }
   const inserted = params.is('spacer') ? insertSpacer(node, params.text('distance'), ctx) : null
   return { spacer: inserted?.spacer ?? null, dispose: () => inserted?.remove() }
 }
@@ -86,7 +90,8 @@ function writeProgress(ctx: PrepareContext, progress: number): void {
  */
 function preparePin(el: Element, params: EffectParams, ctx: PrepareContext): ContinuousSetup {
   const node = el as HTMLElement
-  const { spacer, dispose: unstick } = installSticky(node, params, ctx)
+  const hold = gateMatches(ctx.viewportGate, ctx.win)
+  const { spacer, dispose: unstick } = installSticky(node, params, ctx, hold)
 
   /*
    * With a spacer, track the pinned element itself and let `contentAnchor` recover the flow
@@ -109,23 +114,11 @@ function preparePin(el: Element, params: EffectParams, ctx: PrepareContext): Con
   const untrack = trackProgress(
     tracked,
     ctx,
-    { distance: params.text('distance'), contentAnchor: spacer ?? undefined, stickyEl: node },
+    { distance: params.text('distance'), contentAnchor: spacer ?? undefined, stickyEl: hold ? node : undefined },
     (progress) => {
       writeProgress(ctx, progress)
-      /*
-       * `progress` alone is not proof the element is held: it's arithmetic on the *tracked
-       * ancestor's* scroll offset, computed identically whether or not CSS actually lets `node`
-       * stick. `installSticky` writes `position: sticky` inline, but an author's `!important`
-       * media query is the one thing that still beats it — `demo/scroll.html`'s `.showcase-media`
-       * does exactly this below 900px, so the hold is deliberately dropped on narrow viewports
-       * while progress keeps running 0->1 underneath for whatever else consumes it (its
-       * `parallax-scale timeline:pin` child, for one).
-       *
-       * Reading `node`'s own computed position is what makes this attribute an honest state
-       * contract instead of a promise CSS can silently break: pinned only when the scroll range
-       * says so *and* the browser is actually resolving `node` to `sticky`.
-       */
-      const holding = isPinHolding(progress, domPosition(node) === 'sticky')
+      // The range can advance while the hold is gated off or an author overrides sticky.
+      const holding = isPinHolding(progress, hold && domPosition(node) === 'sticky')
       el.setAttribute('data-kui-pinned', holding ? 'true' : 'false')
     },
   )
@@ -677,10 +670,17 @@ function installSnapContainer(axis: 'x' | 'y', ctx: PrepareContext): void {
   if (axis === 'x') ctx.style.set('display', 'flex')
 }
 
+function pinVariant(spec: EffectSpec): EffectVariant {
+  const variant: EffectVariant = {}
+  if (spec.gate && spec.params.gate === 'hold') variant.handlesViewportGate = true
+  if (spec.name === 'stacking-cards') {
+    variant.schema = { step: { type: 'length', default: '0', cssProperty: '' } }
+  }
+  return variant
+}
+
 export const SCROLL_PRIMITIVES: Primitive[] = [
-  scrollPrimitive(PIN_DESCRIPTOR, deferPrepare(preparePin), (spec) => spec.name === 'stacking-cards' ? {
-      schema: { step: { type: 'length', default: '0', cssProperty: '' } },
-    } : {}),
+  scrollPrimitive(PIN_DESCRIPTOR, deferPrepare(preparePin), pinVariant),
 
   scrollPrimitive(SCROLL_PROGRESS_DESCRIPTOR, deferPrepare(prepareProgress), spec => ({ reducedMotion: spec.params.smooth === 'true' ? 'shorten' : 'disable' })),
 

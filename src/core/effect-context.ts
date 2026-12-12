@@ -1,3 +1,4 @@
+import type { EffectGate } from './breakpoints.js'
 import type { Capabilities } from './capabilities.js'
 import type { StyleLedger } from './owned-styles.js'
 import type { ScrollRoot, ScrollScheduler } from './scroll-scheduler.js'
@@ -20,6 +21,8 @@ export interface PrepareContext {
   timeline?: Timeline
   /** Resolved activation gate for this effect. */
   activation?: Activation
+  /** A viewport condition that this variant applies to only part of its setup. */
+  viewportGate?: EffectGate
   /** The authored host when this effect was installed through `target:`. */
   targetHost?: Element
   doc: Document

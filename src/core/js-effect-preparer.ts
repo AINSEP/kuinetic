@@ -151,7 +151,8 @@ export function createJsEffectPreparer(options: JsEffectPreparerOptions): JsEffe
           sequencedTiming(entry, warn),
         )
         try {
-          instances.push(withRepeat(prepare(el, params, ctx), spec.repeat, ctx))
+          const effectCtx = entry.variant?.handlesViewportGate ? { ...ctx, viewportGate: spec.gate } : ctx
+          instances.push(withRepeat(prepare(el, params, effectCtx), spec.repeat, effectCtx))
         } catch (error) {
           reporter.warn(`"${spec.name}" failed to initialise: ${String(error)}`, el)
         }

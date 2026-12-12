@@ -693,7 +693,9 @@ export class Animator {
     }
     const win = el.ownerDocument.defaultView ?? undefined
     for (const target of document.targets) {
-      target.plan.jsEffects = target.plan.jsEffects.filter((entry) => gateMatches(entry.spec.gate, win))
+      target.plan.jsEffects = target.plan.jsEffects.filter(
+        (entry) => entry.variant?.handlesViewportGate || gateMatches(entry.spec.gate, win),
+      )
     }
     this.watchGates(el, win, breakpointsIn(gates))
   }

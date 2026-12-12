@@ -833,6 +833,7 @@ export interface PauseScopeParams {
 
 export interface PinParams {
   distance?: FxValue
+  gate?: FxValue
   "offset-top"?: FxValue
   spacer?: FxValue
 }

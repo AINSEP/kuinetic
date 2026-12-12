@@ -82,53 +82,7 @@
   /* sticky needs a non-stretched grid item — the default `align-items: stretch` would make this
      column as tall as the copy beside it, leaving the pin nothing to travel within */
   .showcase-media { align-self: start; }
-  /* --- pin-until is a two-column pattern, and this page says so out loud below 900px ---
-     `pin-until` is the sticky-*sidebar* primitive: it holds one column still while the column
-     beside it scrolls past. Below the two-column breakpoint there is no column beside it. The
-     figure is stacked *above* `.showcase-copy` instead of next to it, so holding it does not park a
-     reference alongside what you are reading — it parks an opaque 490px card on top of it. Measured
-     at 390px before this rule existed: the frame held at y=96 while its caption sat on the first
-     beat's `<h3>` (333x22px of overlap) and the trigger chips sat on the second. (Chrome clamps a
-     sticky grid item to the *grid container* rather than to its own grid area, which is why it ran
-     the length of the section rather than stopping at the end of row 1 — but constraining it to row
-     1 would only make sticky a no-op, since with `align-self: start` row 1 is exactly the figure's
-     own height. There is no arrangement of one column in which this pin has anywhere to travel.)
-
-     So the decision is deliberate and it is not "mobile gets no animation": below 900px the section
-     stacks, and a phone reader gets the reference at full size followed by the five beats in
-     reading order. What is switched off is the *hold*, and only the hold. The effect stays mounted
-     — `--kui-progress` still runs 0->1 across the section and still drives
-     `kui-parallax-scale` on the poster inside the frame (measured at 390px: scale 1 -> 1.06
-     over the section, same as desktop). Removing `data-kui` instead would have taken that with it.
-
-     `position` is written inline by the primitive, so `!important` is the only weight that reaches
-     it. That is the CSS escape hatch doing its job, but it is also the seam: the library has no way
-     to say "pin only where there is room", and every author of a sticky sidebar will land here.
-
-     `4f18816` landed `above:`/`below:` viewport gates on the `data-kui` attribute itself
-     (`core/breakpoints.ts`), which looked like exactly this knob — and for `.pin-until-aside`
-     below, it is (see that comment). It is not one for this figure, and that was proven in a real
-     browser rather than assumed: `applyViewportGates` (`core/animator.ts`) gates the whole
-     JS-rendered `pin-until` instance as one unit, because `preparePin` does both its jobs —
-     `installSticky` and the `trackProgress` call that publishes `--kui-progress` — from inside one
-     `prepare()`. Adding `above:lg` here does refuse the hold below 1024px, exactly as intended, but
-     it takes the progress publish with it, and `kui-parallax-scale` on the poster inside
-     this frame goes dead — measured at 390px with the gate applied: scale pinned at 1.0000 across
-     the whole section instead of scaling 1 -> 1.06. That is precisely the regression the comment
-     two paragraphs up says removing `data-kui` would cause, arrived at by a different door. The
-     gate has no way to switch off only the hold and leave the progress publish running, so the
-     `!important` override stays here — a real, current limit of the gate, not a design decision
-     this page is choosing not to take advantage of. */
-  @media (max-width: 899.98px) {
-    .showcase-media {
-      position: static !important;
-      /* Nothing to do with the pin, and it would still be needed if the pin ran here. This figure
-         carries a `.kui-contract` bar whose min-content is wider than the track, and a grid item
-         keeps `min-width: auto` unless told otherwise, so the single column resolved to 362px
-         inside a 342px grid and ate the right-hand gutter. */
-      min-width: 0;
-    }
-  }
+  .showcase-media { min-width: 0; }
   /* Capped, and only since the card went vertical. The media column is ~1.3fr of the two-column
      grid — around 600px at a desktop width — and 600px of 9:16 is 1067px tall, which is taller
      than the viewport the card is supposed to be pinned inside. 22rem holds it at roughly a phone's
@@ -1468,7 +1422,7 @@
            use of the pin primitive the page goes on to document. -->
       <section class="showcase" data-od-id="marquee" aria-labelledby="showcase-title">
         <div class="showcase-grid">
-          <figure class="showcase-media" data-kui="pin-until offset-top:6rem">
+          <figure class="showcase-media" data-kui="pin-until offset-top:6rem above:lg gate:hold">
             <!-- The frame exists to clip: the image inside it scales on `timeline:pin`, and a
                  scaling element with its own border-radius spills past that radius as it grows.
                  Putting the radius, border, and shadow on a wrapper with `overflow: clip` keeps the

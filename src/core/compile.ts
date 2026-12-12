@@ -1057,7 +1057,7 @@ function resolveComposition(
   const claims: ChannelClaim[] = entries.map((e) => ({
     name: e.spec.name,
     channels: channelsFor(e),
-    gate: e.spec.gate,
+    gate: e.variant?.handlesViewportGate ? undefined : e.spec.gate,
     phase: phaseOf(e),
     additive: additivelyComposable(e),
     delivery: e.resolved.preset.delivery,

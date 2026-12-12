@@ -26,6 +26,7 @@ export const PIN_DESCRIPTOR: JavascriptPrimitiveDescriptor = {
   parameters: {
     ...distanceParam,
     ...stickyParams,
+    gate: { type: 'keyword', default: 'effect', keywords: ['effect', 'hold'], cssProperty: '' },
   },
   perfClass: 'layout',
 }

@@ -202,6 +202,10 @@ Primitives 27, 29. `js`. This is the JS-heaviest group in the catalog.
 `smooth:false` publishes directly. `smooth:true` also publishes directly under reduced motion.
 Step marks always use raw progress. Add `page:true` to measure progress across the document.
 
+Use `pin-until above:lg gate:hold` to keep publishing `--kui-progress` at every width and
+hold the pin only when the viewport gate matches. `gate:effect` is the default and switches
+off the whole pin. With `gate:hold`, an authored spacer still reserves the scroll range.
+
 > **`--kui-pin-offset` — set once, and every pin clears your header.**
 >
 > All four pinning names take `offset-top:`, which becomes the element's sticky `top`. It is spelt
