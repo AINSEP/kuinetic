@@ -107,6 +107,7 @@ const defaultPins: CatalogPin[] = [
   ['carousel-3d', 'spatial-ring', {
     ...deck, travel: '220', copies: '1', shape: 'ring', 'drag-axis': 'x', axis: 'y', rise: '32px', tilt: '12deg',
     arc: '360deg', radius: '', gap: '24px', perspective: '1600px', facing: 'radial', plane: 'depth',
+    'depth-blur': '0px',
   }],
   ['carousel-3d-high', 'spatial-ring', { ...ring, tilt: '30deg', perspective: '1200px' }],
   ['carousel-3d-low', 'spatial-ring', { ...ring, tilt: '-18deg', perspective: '1800px' }],
