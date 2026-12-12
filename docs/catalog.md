@@ -48,6 +48,8 @@ A bare timing slot an effect cannot use is marked `honoured: false`, with the re
 
 Use `latch:true` to hold the final frame once a scroll-driven effect reaches the end of its range. Before the end, progress follows scroll in both directions. This works with native `timeline:scroll` and `timeline:view`, the progress published by pins for `timeline:pin`, and effects that scrub using the library's progress tracker. Reinstalling the effect clears the latch. Pins still follow their normal sticky range.
 
+Named `on:hover` accepts a touch tap alongside mouse hover and keyboard focus. With `on:hover/unhover`, tap once to play in and tap the same source again to play out. Scrolling gestures do not trigger a tap. Use raw pointer event names when the interaction needs the browser's pointer events directly.
+
 For viewport triggers such as `on:enter` and `on:enter/leave`, `root-margin:` adjusts the observer's viewport. Use one to four `px` or `%` values in top/right/bottom/left order. Quote a multi-value margin. For example, `fade-up root-margin:'0px 0px -15% 0px'` waits until the element crosses the inset bottom edge.
 
 ## Legend

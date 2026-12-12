@@ -10,6 +10,7 @@ import type { ActivationSpec, ActivationTrigger } from '../shared/activation.js'
 
 import type { Reporter } from './reporter.js'
 import { createEventSourceBindings, resolveEventSources } from './event-sources.js'
+import { bindHover, isTouchEvent } from './hover-activation.js'
 import { checkThresholdReachability } from './threshold-reachability.js'
 import type { Crossing } from './toggle-actions.js'
 import { createTravelTracker } from './travel.js'
@@ -437,13 +438,24 @@ export function createActivationBinder(options: ActivationBinderOptions = {}): A
           ),
         )
       }
-      for (const side of sides) {
+      for (const [index, side] of sides.entries()) {
         const { trigger } = side
         if (trigger.kind === 'events') {
           eventSources ??= resolveEventSources({ el, from: request.from, reporter })
-          cleanups.push(eventBindings.bind({
-            sources: eventSources, types: trigger.types, run: side.run, invalidate: side.invalidate,
-          }))
+          const name = spec.names[index]
+          if (name === 'hover' && index === 0) {
+            cleanups.push(bindHover(eventBindings, eventSources, {
+              enter: side.run,
+              leave: spec.names[1] === 'unhover' ? request.deactivate : undefined,
+            }))
+          } else if (name !== 'unhover' || spec.source !== 'hover/unhover') {
+            cleanups.push(eventBindings.bind({
+              sources: eventSources, types: trigger.types, invalidate: side.invalidate,
+              run: (event) => {
+                if (name !== 'hover' && name !== 'unhover' || !isTouchEvent(event)) side.run()
+              },
+            }))
+          }
         }
         // `load` starts now and returns nothing to release; `manual` and `observed` have no
         // listener of their own to add here.
