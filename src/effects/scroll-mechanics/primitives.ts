@@ -61,22 +61,15 @@ function writeProgress(ctx: PrepareContext, progress: number): void {
   ctx.style.set(PROGRESS_VAR, progress.toFixed(4))
 }
 
-/**
- * Pin an element while its scroll range passes.
- *
- * Implemented with `position: sticky` rather than a per-frame transform: sticky is handled on the
- * compositor, keeps the element in normal flow, and — critically — does not remove it from the
- * accessibility or tab order the way absolute repositioning does.
- *
- * @complexity O(1) per frame; O(1) space.
- * @overallScore 100
- */
-function preparePin(el: Element, params: EffectParams, ctx: PrepareContext): ContinuousSetup {
-  const node = el as HTMLElement
+function stickyBreakpoint(win: PrepareContext['win'], value: string): MediaQueryList | undefined {
+  return isBreakpoint(value) ? win.matchMedia?.(breakpointQuery(value)) : undefined
+}
+
+function watchSticky(node: HTMLElement, params: EffectParams, ctx: PrepareContext) {
   const above = params.text('sticky-above')
   const below = params.text('sticky-below')
-  const minWidth = isBreakpoint(above) ? ctx.win.matchMedia?.(breakpointQuery(above)) : undefined
-  const maxWidth = isBreakpoint(below) ? ctx.win.matchMedia?.(breakpointQuery(below)) : undefined
+  const minWidth = stickyBreakpoint(ctx.win, above)
+  const maxWidth = stickyBreakpoint(ctx.win, below)
   // A separate ledger lets a breakpoint restore the author's position and top while progress
   // and the spacer stay active.
   const stickyStyle = minWidth || maxWidth ? createStyleLedger(node) : undefined
@@ -94,6 +87,29 @@ function preparePin(el: Element, params: EffectParams, ctx: PrepareContext): Con
   syncSticky()
   minWidth?.addEventListener?.('change', syncSticky)
   maxWidth?.addEventListener?.('change', syncSticky)
+  return {
+    isHeld: () => hold === true,
+    unwatch() {
+      minWidth?.removeEventListener?.('change', syncSticky)
+      maxWidth?.removeEventListener?.('change', syncSticky)
+    },
+    restore: () => stickyStyle?.restore(),
+  }
+}
+
+/**
+ * Pin an element while its scroll range passes.
+ *
+ * Implemented with `position: sticky` rather than a per-frame transform: sticky is handled on the
+ * compositor, keeps the element in normal flow, and — critically — does not remove it from the
+ * accessibility or tab order the way absolute repositioning does.
+ *
+ * @complexity O(1) per frame; O(1) space.
+ * @overallScore 100
+ */
+function preparePin(el: Element, params: EffectParams, ctx: PrepareContext): ContinuousSetup {
+  const node = el as HTMLElement
+  const sticky = watchSticky(node, params, ctx)
   const inserted = params.is('spacer') ? insertSpacer(node, params.text('distance'), ctx) : null
   const spacer = inserted?.spacer
 
@@ -122,22 +138,21 @@ function preparePin(el: Element, params: EffectParams, ctx: PrepareContext): Con
       distance: params.text('distance'),
       contentAnchor: spacer,
       stickyEl: node,
-      offsetOf: (element) => hold ? domOffsetTop(element) : 0,
+      offsetOf: (element) => sticky.isHeld() ? domOffsetTop(element) : 0,
     },
     (progress, _frame, raw) => {
       writeProgress(ctx, progress)
       // Progress keeps publishing when the viewport gate disables the hold or author CSS
       // overrides sticky. Report the hold using the raw range and the computed position.
-      const holding = isPinHolding(raw, hold === true && domPosition(node) === 'sticky')
+      const holding = isPinHolding(raw, sticky.isHeld() && domPosition(node) === 'sticky')
       el.setAttribute('data-kui-pinned', holding ? 'true' : 'false')
     },
   )
 
   return continuousSetup(() => {
-    minWidth?.removeEventListener?.('change', syncSticky)
-    maxWidth?.removeEventListener?.('change', syncSticky)
+    sticky.unwatch()
     untrack()
-    stickyStyle?.restore()
+    sticky.restore()
     inserted?.remove()
     el.removeAttribute('data-kui-pinned')
   })

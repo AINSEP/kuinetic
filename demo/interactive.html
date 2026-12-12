@@ -242,11 +242,8 @@
     padding: 1.1rem 1.25rem; background: none; border: none; font: inherit; font-size: 0.95rem;
     font-weight: 590; color: var(--fg); text-align: left;
   }
-  .accordion-header .plus { flex: none; color: var(--muted); transition: transform 200ms ease; }
-  /* --fg, not --accent-text: this glyph sits directly on --surface/--bg, and --accent-text is now
-     the same #e4f222 as --accent (~1.2:1 there). The rotation itself already carries the "open"
-     state, so this doesn't need to stay accent-branded to keep working. */
-  .accordion-header[aria-expanded='true'] .plus { transform: rotate(45deg); color: var(--fg); }
+  .accordion-header .plus { flex: none; color: var(--muted); }
+  .accordion-header[aria-expanded='true'] .plus { color: var(--fg); }
   /* Resting state lives in ordinary CSS (0 vs auto); the accordion-height primitive only
      supplies the animated transition between whichever two values CSS resolves to. The library
      ships this pair too (`src/css/layout.css`), but keyed on `data-kui-fx`, which the animator
@@ -887,7 +884,10 @@
             <div class="accordion-item">
               <button type="button" class="accordion-header" aria-expanded="true" aria-controls="faq-1">
                 Shipping
-                <span class="plus" aria-hidden="true">+</span>
+                <svg class="plus" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" data-kui="plus-to-minus 200ms">
+                  <path d="M2 8h12" stroke="currentColor" stroke-width="2" transform-origin="center" />
+                  <path d="M2 8h12" stroke="currentColor" stroke-width="2" transform-origin="center" />
+                </svg>
               </button>
               <div class="accordion-panel" id="faq-1" data-kui="accordion-height" data-open>
                 <div class="accordion-panel-inner">
@@ -898,7 +898,10 @@
             <div class="accordion-item">
               <button type="button" class="accordion-header" aria-expanded="false" aria-controls="faq-2">
                 Returns
-                <span class="plus" aria-hidden="true">+</span>
+                <svg class="plus" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" data-kui="plus-to-minus 200ms">
+                  <path d="M2 8h12" stroke="currentColor" stroke-width="2" transform-origin="center" />
+                  <path d="M2 8h12" stroke="currentColor" stroke-width="2" transform-origin="center" />
+                </svg>
               </button>
               <div class="accordion-panel" id="faq-2" data-kui="accordion-height">
                 <div class="accordion-panel-inner">
@@ -909,7 +912,10 @@
             <div class="accordion-item">
               <button type="button" class="accordion-header" aria-expanded="false" aria-controls="faq-3">
                 Fittings
-                <span class="plus" aria-hidden="true">+</span>
+                <svg class="plus" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" data-kui="plus-to-minus 200ms">
+                  <path d="M2 8h12" stroke="currentColor" stroke-width="2" transform-origin="center" />
+                  <path d="M2 8h12" stroke="currentColor" stroke-width="2" transform-origin="center" />
+                </svg>
               </button>
               <div class="accordion-panel" id="faq-3" data-kui="accordion-height">
                 <div class="accordion-panel-inner">

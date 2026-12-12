@@ -404,7 +404,7 @@ export function compileTargets(
     plan.defaultActivation = resolveDefaultActivation(
       composed.map((entry) => ({
         phase: phaseOf(entry),
-        defaultActivation: entry.resolved.primitive.defaultActivation,
+        defaultActivation: entry.variant?.defaultActivation ?? entry.resolved.primitive.defaultActivation,
       })),
     )
     const tileFit = group.find((entry) => entry.tileFit)?.tileFit

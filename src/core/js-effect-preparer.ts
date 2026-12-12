@@ -20,6 +20,7 @@ export interface PrepareJsEffectsRequest {
   signal: AbortSignal
   ledger: StyleLedger
   cancel?: () => void
+  drivePlayback?: PrepareContext['drivePlayback']
   replay?: PrepareContext['replay']
 }
 
@@ -101,7 +102,8 @@ export function createJsEffectPreparer(options: JsEffectPreparerOptions): JsEffe
    * @complexity O(1) time, O(1) space.
    * @overallScore 100
    */
-  function contextFor(el: Element, { signal, ledger, timeline, activation, cancel, replay, targetHost, scrollLatch }: Omit<PrepareJsEffectsRequest, 'el' | 'plan'> & { timeline: Timeline }): PrepareContext {
+  function contextFor(request: PrepareJsEffectsRequest): PrepareContext {
+    const { el, signal, ledger, timeline = 'time', activation, cancel, drivePlayback, replay, targetHost, scrollLatch } = request
     const doc = el.ownerDocument
     return {
       doc,
@@ -118,17 +120,19 @@ export function createJsEffectPreparer(options: JsEffectPreparerOptions): JsEffe
       reducedMotion: respectReducedMotion && capabilities.reducedMotion,
       signal,
       cancel,
+      drivePlayback,
       replay,
       style: ledger,
     }
   }
 
   return {
-    prepare({ el, plan, signal, ledger, timeline = 'time', activation, cancel, replay, targetHost, scrollLatch }: PrepareJsEffectsRequest): EffectInstance[] {
+    prepare(request): EffectInstance[] {
+      const { el, plan } = request
       const instances: EffectInstance[] = []
       if (plan.jsEffects.length === 0) return instances
 
-      const ctx = contextFor(el, { signal, ledger, timeline, activation, cancel, replay, targetHost, scrollLatch })
+      const ctx = contextFor(request)
 
       for (const entry of plan.jsEffects) {
         const { spec, resolved } = entry

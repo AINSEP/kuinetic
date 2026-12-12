@@ -16,6 +16,7 @@ import {
 import type { PrimitiveDescriptor } from '../../shared/motion/descriptors.js'
 import { magneticTarget } from '../../shared/pointer/magnetic.js'
 import { releasePlan, resist } from '../../shared/gesture/math.js'
+import type { DragPoint } from '../../shared/gesture/drag.js'
 import { withTimingContract } from '../shared.js'
 import { announceSwipe } from '../swipe-event.js'
 import type { TimingToken } from '../shared.js'
@@ -91,7 +92,11 @@ function springDeps(ctx: PrepareContext): SpringDeps {
 }
 
 /** Write a translation without touching the `transform` shorthand, so channels stay honest. */
-function writeOffset(ctx: PrepareContext, x: number, y: number, publish = false, exact = false): void {
+function writeOffset(
+  ctx: PrepareContext,
+  { x, y }: DragPoint,
+  { publish = false, exact = false }: { publish?: boolean; exact?: boolean } = {},
+): void {
   ctx.style.set('translate', exact ? `${x}px ${y}px` : `${x.toFixed(2)}px ${y.toFixed(2)}px`)
   if (publish) {
     ctx.style.set('--kui-drag-x', x.toFixed(2))
@@ -108,6 +113,32 @@ function dragHandle(el: Element, selector: string): Element | null {
   if (!selector) return el
   try { return el.querySelector(selector) }
   catch { return null }
+}
+
+function createDragMotion(ctx: PrepareContext, config: SpringConfig, options: ReturnType<typeof dragOptions>) {
+  const offset = { x: 0, y: 0 }
+  const output = { publish: options.publish, exact: options.viewport }
+  const deps = springDeps(ctx)
+  const runners: DragRunners = {
+    x: createSpringRunner(config, (value) => write({ ...offset, x: value }), deps),
+    y: createSpringRunner(config, (value) => write({ ...offset, y: value }), deps),
+  }
+
+  function write(next: DragPoint): void {
+    const displayed = options.enabled ? options.render(next) : next
+    // With hard limits the visible position is also where the next pickup or release starts.
+    const current = options.viewport ? displayed : next
+    offset.x = current.x
+    offset.y = current.y
+    writeOffset(ctx, displayed, output)
+  }
+
+  function stop(): void {
+    runners.x.stop()
+    runners.y.stop()
+  }
+
+  return { offset, runners, stop, write }
 }
 
 /**
@@ -134,7 +165,6 @@ function prepareDraggable(el: Element, params: EffectParams, ctx: PrepareContext
   const options = dragOptions(el, params, ctx, handle)
   const immediate = options.viewport && ctx.reducedMotion
 
-  const offset = { x: 0, y: 0 }
   const destination = { x: 0, y: 0 }
   const target = (axis: 'x' | 'y', value: number) => (destination[axis] = options.target(axis, value))
   let dragging = false
@@ -150,20 +180,7 @@ function prepareDraggable(el: Element, params: EffectParams, ctx: PrepareContext
    * and the bug was invisible in exactly half the family.
    */
   const pickup = { x: 0, y: 0 }
-  const deps = springDeps(ctx)
-  const runners: DragRunners = {
-    x: createSpringRunner(config, (value) => write({ ...offset, x: value }), deps),
-    y: createSpringRunner(config, (value) => write({ ...offset, y: value }), deps),
-  }
-
-  function write(next: { x: number; y: number }): void {
-    const displayed = options.enabled ? options.render(next) : next
-    // With hard limits the visible position is also where the next pickup or release starts.
-    const current = options.viewport ? displayed : next
-    offset.x = current.x
-    offset.y = current.y
-    writeOffset(ctx, displayed.x, displayed.y, options.publish, options.viewport)
-  }
+  const { offset, runners, stop, write } = createDragMotion(ctx, config, options)
 
   options.onResize(() => {
     if (options.viewport) write(offset)
@@ -174,8 +191,7 @@ function prepareDraggable(el: Element, params: EffectParams, ctx: PrepareContext
     handle,
     {
       onStart() {
-        runners.x.stop()
-        runners.y.stop()
+        stop()
         options.pickup()
         dragging = true
         // Read after `stop()`: a drag begun mid-throw picks up from where the spring had got to,
@@ -209,8 +225,7 @@ function prepareDraggable(el: Element, params: EffectParams, ctx: PrepareContext
 
   return () => {
     stopRecognising()
-    runners.x.stop()
-    runners.y.stop()
+    stop()
     options.destroy()
     el.removeAttribute('data-kui-dragging')
   }
@@ -348,11 +363,11 @@ function prepareMagnetic(el: Element, params: EffectParams, ctx: PrepareContext)
   const offset = { x: 0, y: 0 }
   const runnerX = createSpringRunner(config, (value) => {
     offset.x = value
-    writeOffset(ctx, offset.x, offset.y)
+    writeOffset(ctx, offset)
   }, deps)
   const runnerY = createSpringRunner(config, (value) => {
     offset.y = value
-    writeOffset(ctx, offset.x, offset.y)
+    writeOffset(ctx, offset)
   }, deps)
 
   const onPointerMove = (event: PointerEvent): void => {

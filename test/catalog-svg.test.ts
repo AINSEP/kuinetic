@@ -389,6 +389,41 @@ describe('shape-fill outlines', () => {
   })
 })
 
+describe('shape-fill click toggles', () => {
+  it('starts a pressed fill at its endpoint and restores the button on reset', async () => {
+    const animator = build(`<button aria-pressed="true" aria-label="Like"><svg>
+      <path d="${SQUARE}" data-kui="heart-fill outline:true toggle:click"/>
+    </svg></button>`)
+    const button = document.querySelector('button')!
+    const solid = document.querySelector('path')!
+    const track = {
+      animationName: 'kui-heart-fill',
+      playbackRate: 1,
+      playState: 'paused',
+      finished: new Promise(() => {}),
+      play: vi.fn(),
+      finish: vi.fn(),
+      cancel: vi.fn(),
+    }
+    solid.getAnimations = () => [track as unknown as Animation]
+    try {
+      animator.start()
+      await Promise.resolve()
+      expect(track.finish).toHaveBeenCalledOnce()
+      button.click()
+      expect(button.getAttribute('aria-pressed')).toBe('false')
+      expect(button.getAttribute('aria-label')).toBe('Like')
+      expect(track.playbackRate).toBe(-1)
+      animator.reset(solid)
+      button.click()
+      expect(button.getAttribute('aria-pressed')).toBe('true')
+      expect(solid.previousElementSibling).toBeNull()
+    } finally {
+      animator.destroy()
+    }
+  })
+})
+
 describe('path-morph prepare', () => {
   afterEach(() => {
     vi.unstubAllGlobals()

@@ -1071,6 +1071,7 @@ export interface ShapeFillParams {
   ease?: FxValue
   outline?: FxValue
   stagger?: FxValue
+  toggle?: FxValue
 }
 
 export interface ShineSweepParams {
