@@ -61,7 +61,10 @@ function filterChildren(
     hidden.delete(child)
   }
   for (const child of children) {
-    if (excludes(child) && !child.hasAttribute('hidden')) attributesFor(child, hidden).set('hidden', '')
+    if (!excludes(child) || child.matches('[hidden]:not([hidden="until-found"])')) continue
+    const attrs = attributesFor(child, hidden)
+    attrs.set('hidden', '')
+    attrs.set('data-kui-filtered', '')
   }
 }
 

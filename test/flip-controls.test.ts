@@ -23,11 +23,14 @@ describe('managed FLIP controls', () => {
         <i id="r" data-color="red">a</i>
         <i id="b" data-color="blue">b</i>
         <i id="authored" data-color="blue" hidden>c</i>
+        <i id="findable" data-color="blue" hidden="until-found">findable</i>
         <i id="detached" data-color="blue">d</i>
       </div>`).start()
     item('#red span').click()
     expect(item('#r').hidden).toBe(false)
     expect(item('#b').hidden).toBe(true)
+    expect(item('#b').hasAttribute('data-kui-filtered')).toBe(true)
+    expect(item('#findable').getAttribute('hidden')).toBe('')
     expect(button('#red').getAttribute('aria-pressed')).toBe('true')
     button('#disabled').dispatchEvent(new MouseEvent('click', { bubbles: true }))
     expect(item('#b').hidden).toBe(true)
@@ -39,6 +42,8 @@ describe('managed FLIP controls', () => {
     expect(detached.hidden).toBe(false)
     button('#all').click()
     expect(item('#b').hidden).toBe(false)
+    expect(item('#b').hasAttribute('data-kui-filtered')).toBe(false)
+    expect(item('#findable').getAttribute('hidden')).toBe('until-found')
     expect(item('#authored').hidden).toBe(true)
 
     button('#red').click()

@@ -14,7 +14,8 @@ export async function run({ browser }) {
     const button = document.querySelector('#filter-controls [value="classic"]')
     button.click()
     await new Promise(requestAnimationFrame)
-    const visible = [...document.querySelectorAll('#filter-gallery > :not([hidden])')]
+    const visible = [...document.querySelectorAll('#filter-gallery > *')]
+      .filter((child) => getComputedStyle(child).display !== 'none')
     return { tones: visible.map((child) => child.dataset.tone), pressed: button.getAttribute('aria-pressed') }
   })
   check('the filter buttons control item visibility and selected state',
