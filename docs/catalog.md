@@ -266,6 +266,9 @@ when the default `spacer:true` is used.
 >
 > Two rules, and neither of them mentions how many steps there are.
 >
+> Use `target:@children` as shorthand for `target:':scope > *'` to select the host's direct
+> children when searching inside the host.
+>
 > **Quote a selector containing spaces or commas.** The `data-kui` grammar separates parameters with
 > spaces and effects with commas, so `target:.stops > li` would parse `> li` as two stray tokens.
 > Quoting is the escape, and it lets one `target:` drive several parallel groups at once — the copy

@@ -115,6 +115,10 @@ describe('parse', () => {
     })
   })
 
+  it.each(['fade-up', 'scroll-snap-x'])('expands target:@children for %s', (name) => {
+    expect(parse(`${name} target:@children`)).toEqual(parse(`${name} target:':scope > *'`))
+  })
+
   it('parses multiple comma-separated effects with independent args', () => {
     const { specs } = parse('fade-up 800ms, blur-in 400ms')
     expect(specs).toHaveLength(2)

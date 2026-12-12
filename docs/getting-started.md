@@ -625,6 +625,9 @@ animate genuinely lives somewhere else on the page:
 <nav data-kui="glow-pulse target:'#cart-badge' scope:page"></nav>
 ```
 
+Use `fade-up target:@children` to animate the host's direct children. The shorthand expands to
+`target:':scope > *'` and uses the effect's usual `scope:` rules.
+
 Quote a selector containing spaces or commas, the same escape every other selector-taking
 parameter in this library uses — `target:.stops > li` would otherwise parse `> li` as a second,
 stray effect segment. Forgetting the quotes on a selector that opens with a class/id/attribute/

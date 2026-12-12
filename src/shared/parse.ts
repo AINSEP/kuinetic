@@ -493,7 +493,8 @@ function applyToken(token: NonTimeToken, spec: EffectSpec, context: GateContext)
   if (token.key in spec.params) {
     result.warnings.push(`duplicate parameter "${token.key}" in "${segment}"`)
   }
-  spec.params[token.key] = token.value
+  spec.params[token.key] =
+    token.key === 'target' && token.value === '@children' ? ':scope > *' : token.value
 }
 
 /**
