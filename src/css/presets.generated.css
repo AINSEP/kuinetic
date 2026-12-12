@@ -526,6 +526,12 @@
     --kui-reveal-ease: ease-out;
   }
 
+  [data-kui-fx~='fade-zoom-rise'] {
+    --kui-fade-zoom-duration: 600ms;
+    --kui-fade-zoom-delay: 0ms;
+    --kui-fade-zoom-ease: ease-out;
+  }
+
   [data-kui-fx~='flip-card'] {
     --kui-card-toggle-duration: 700ms;
     --kui-card-toggle-delay: 0ms;
@@ -1060,6 +1066,12 @@
     --kui-redaction-reveal-duration: 600ms;
     --kui-redaction-reveal-delay: 0ms;
     --kui-redaction-reveal-ease: ease-out;
+  }
+
+  [data-kui-fx~='reveal-direction-aware'] {
+    --kui-direction-reveal-duration: 600ms;
+    --kui-direction-reveal-delay: 0ms;
+    --kui-direction-reveal-ease: ease-out;
   }
 
   [data-kui-fx~='reveal-once'] {
@@ -1764,6 +1776,7 @@
   html[data-kui-cloak] :is([data-kui~='fade-left'], [data-kui~='fade-left,'], [data-kui~=',fade-left'], [data-kui~=',fade-left,']):not([data-kui-state]),
   html[data-kui-cloak] :is([data-kui~='fade-right'], [data-kui~='fade-right,'], [data-kui~=',fade-right'], [data-kui~=',fade-right,']):not([data-kui-state]),
   html[data-kui-cloak] :is([data-kui~='fade-up'], [data-kui~='fade-up,'], [data-kui~=',fade-up'], [data-kui~=',fade-up,']):not([data-kui-state]),
+  html[data-kui-cloak] :is([data-kui~='fade-zoom-rise'], [data-kui~='fade-zoom-rise,'], [data-kui~=',fade-zoom-rise'], [data-kui~=',fade-zoom-rise,']):not([data-kui-state]),
   html[data-kui-cloak] :is([data-kui~='flip-in-x'], [data-kui~='flip-in-x,'], [data-kui~=',flip-in-x'], [data-kui~=',flip-in-x,']):not([data-kui-state]),
   html[data-kui-cloak] :is([data-kui~='flip-in-y'], [data-kui~='flip-in-y,'], [data-kui~=',flip-in-y'], [data-kui~=',flip-in-y,']):not([data-kui-state]),
   html[data-kui-cloak] :is([data-kui~='fold-panel'], [data-kui~='fold-panel,'], [data-kui~=',fold-panel'], [data-kui~=',fold-panel,']):not([data-kui-state]),
@@ -1783,6 +1796,7 @@
   html[data-kui-cloak] :is([data-kui~='pop-in'], [data-kui~='pop-in,'], [data-kui~=',pop-in'], [data-kui~=',pop-in,']):not([data-kui-state]),
   html[data-kui-cloak] :is([data-kui~='progress-bar'], [data-kui~='progress-bar,'], [data-kui~=',progress-bar'], [data-kui~=',progress-bar,']):not([data-kui-state]),
   html[data-kui-cloak] :is([data-kui~='progress-ring'], [data-kui~='progress-ring,'], [data-kui~=',progress-ring'], [data-kui~=',progress-ring,']):not([data-kui-state]),
+  html[data-kui-cloak] :is([data-kui~='reveal-direction-aware'], [data-kui~='reveal-direction-aware,'], [data-kui~=',reveal-direction-aware'], [data-kui~=',reveal-direction-aware,']):not([data-kui-state]),
   html[data-kui-cloak] :is([data-kui~='reveal-once'], [data-kui~='reveal-once,'], [data-kui~=',reveal-once'], [data-kui~=',reveal-once,']):not([data-kui-state]),
   html[data-kui-cloak] :is([data-kui~='roll-in'], [data-kui~='roll-in,'], [data-kui~=',roll-in'], [data-kui~=',roll-in,']):not([data-kui-state]),
   html[data-kui-cloak] :is([data-kui~='rotate-in'], [data-kui~='rotate-in,'], [data-kui~=',rotate-in'], [data-kui~=',rotate-in,']):not([data-kui-state]),
@@ -1875,6 +1889,7 @@
   html[data-kui-cloak] :is([data-kui~='fade-left'], [data-kui~='fade-left,'], [data-kui~=',fade-left'], [data-kui~=',fade-left,']):not([data-kui-state]),
   html[data-kui-cloak] :is([data-kui~='fade-right'], [data-kui~='fade-right,'], [data-kui~=',fade-right'], [data-kui~=',fade-right,']):not([data-kui-state]),
   html[data-kui-cloak] :is([data-kui~='fade-up'], [data-kui~='fade-up,'], [data-kui~=',fade-up'], [data-kui~=',fade-up,']):not([data-kui-state]),
+  html[data-kui-cloak] :is([data-kui~='fade-zoom-rise'], [data-kui~='fade-zoom-rise,'], [data-kui~=',fade-zoom-rise'], [data-kui~=',fade-zoom-rise,']):not([data-kui-state]),
   html[data-kui-cloak] :is([data-kui~='flip-in-x'], [data-kui~='flip-in-x,'], [data-kui~=',flip-in-x'], [data-kui~=',flip-in-x,']):not([data-kui-state]),
   html[data-kui-cloak] :is([data-kui~='flip-in-y'], [data-kui~='flip-in-y,'], [data-kui~=',flip-in-y'], [data-kui~=',flip-in-y,']):not([data-kui-state]),
   html[data-kui-cloak] :is([data-kui~='fold-panel'], [data-kui~='fold-panel,'], [data-kui~=',fold-panel'], [data-kui~=',fold-panel,']):not([data-kui-state]),
@@ -1894,6 +1909,7 @@
   html[data-kui-cloak] :is([data-kui~='pop-in'], [data-kui~='pop-in,'], [data-kui~=',pop-in'], [data-kui~=',pop-in,']):not([data-kui-state]),
   html[data-kui-cloak] :is([data-kui~='progress-bar'], [data-kui~='progress-bar,'], [data-kui~=',progress-bar'], [data-kui~=',progress-bar,']):not([data-kui-state]),
   html[data-kui-cloak] :is([data-kui~='progress-ring'], [data-kui~='progress-ring,'], [data-kui~=',progress-ring'], [data-kui~=',progress-ring,']):not([data-kui-state]),
+  html[data-kui-cloak] :is([data-kui~='reveal-direction-aware'], [data-kui~='reveal-direction-aware,'], [data-kui~=',reveal-direction-aware'], [data-kui~=',reveal-direction-aware,']):not([data-kui-state]),
   html[data-kui-cloak] :is([data-kui~='reveal-once'], [data-kui~='reveal-once,'], [data-kui~=',reveal-once'], [data-kui~=',reveal-once,']):not([data-kui-state]),
   html[data-kui-cloak] :is([data-kui~='roll-in'], [data-kui~='roll-in,'], [data-kui~=',roll-in'], [data-kui~=',roll-in,']):not([data-kui-state]),
   html[data-kui-cloak] :is([data-kui~='rotate-in'], [data-kui~='rotate-in,'], [data-kui~=',rotate-in'], [data-kui~=',rotate-in,']):not([data-kui-state]),

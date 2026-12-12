@@ -81,7 +81,7 @@ function stubFrames(): { tick: (count: number) => void } {
 }
 
 describe('interaction catalog registration', () => {
-  it('registers 34 section I names (magnetic, already built elsewhere, is not part of this set)', () => {
+  it('registers the 34 hover names plus two pointer scenes', () => {
     // 13 hover + 8 pointer (incl. `cursor-trail`) + `beam-border-auto` + the three state effects (`press-depth`,
     // `group-dim`, `group-expand`, in `interaction-states.ts`) + the nine reveal-shaped names in
     // `interaction-reveal.ts` (`masked-label-swap` and its two axis siblings, `hover-intent`, the
@@ -90,7 +90,7 @@ describe('interaction catalog registration', () => {
     // matching `:hover` *and* `:focus-visible` rule, which is exactly the contract all thirteen exist
     // outside of — see `catalog-interaction-states.test.ts` and `catalog-interaction-reveal.test.ts`
     // for the contract each keeps instead.
-    expect(INTERACTION_PRESETS).toHaveLength(34)
+    expect(INTERACTION_PRESETS).toHaveLength(36)
     expect(HOVER_PRESETS).toHaveLength(13)
     expect(POINTER_PRESETS).toHaveLength(8)
     const reg = registry()
@@ -162,7 +162,7 @@ describe('pointer-tracking effects (real JS)', () => {
     instance.destroy()
   })
 
-  it.each(['tilt-3d', 'tilt-parallax', 'cursor-spotlight'] as const)(
+  it.each(['tilt-3d', 'tilt-parallax', 'cursor-spotlight', 'depth-layers-pointer', 'perspective-grid'] as const)(
     '%s no-ops on a coarse pointer, each carrying its own guard',
     (name) => {
       const reg = registry()
@@ -176,17 +176,18 @@ describe('pointer-tracking effects (real JS)', () => {
     },
   )
 
-  it('tilt-3d writes a perspective/rotate transform on pointermove and resets on pointerleave', () => {
+  it.each(['tilt-3d', 'perspective-grid'])('%s tilts one plane on pointermove and resets on pointerleave', (name) => {
     const reg = registry()
-    const resolved = reg.resolve('tilt-3d')!
+    const resolved = reg.resolve(name)!
     const el = document.createElement('div')
     document.body.append(el)
     stubRect(el, { left: 0, top: 0, width: 200, height: 100 })
 
-    const instance = resolved.primitive.prepare!(el, createParams({ maxAngle: '14' }), fakeCtx(el))
+    const instance = resolved.primitive.prepare!(el, createParams({ maxAngle: '14', perspective: '700px' }), fakeCtx(el))
     instance.activate()
 
     el.dispatchEvent(pointerEvent('pointermove', 180, 50)) // near the right edge, vertical centre
+    expect(el.style.transform).toContain('perspective(700px)')
     expect((el as HTMLElement).style.transform).toContain('rotateY(')
     expect((el as HTMLElement).style.transform).not.toContain('rotateY(0.00deg)')
 
@@ -258,9 +259,9 @@ describe('pointer-tracking effects (real JS)', () => {
     expect(conic.vars['--kui-spotlight-layer']).toBeUndefined()
   })
 
-  it('tilt-parallax moves [data-depth] children opposite the pointer, scaled by depth', () => {
+  it.each(['tilt-parallax', 'depth-layers-pointer'])('%s moves descendants by their authored depth', (name) => {
     const reg = registry()
-    const resolved = reg.resolve('tilt-parallax')!
+    const resolved = reg.resolve(name)!
     const el = document.createElement('div')
     el.innerHTML = '<span data-depth="10"></span><span data-depth="20"></span>'
     document.body.append(el)

@@ -8,8 +8,8 @@ A composition of several of these names can itself be given a name, with no buil
 `data-kui-define` — see [Architecture §3.3](/docs.html?doc=design#33-named-bundles-data-kui-define). Those
 names are yours and are not listed here.
 
-**Counts:** **318** named effects, **51 primitive families** — the table below enumerates all 51,
-so this is a count rather than a floor. Note that 48 names come from a
+**Counts:** **322** named effects, **51 primitive families** — the table below enumerates all 51,
+so this is a count rather than a floor. Note that 49 names come from a
 single family (the entrance/exit matrix), so name count is not work count. The families below are
 the architectural grouping, not registry ids — the registry holds more entries than that, because a
 family like `reveal` registers a few sibling primitives so that channel-conflict detection can tell
@@ -63,7 +63,7 @@ A bare timing slot an effect cannot use is marked `honoured: false`, with the re
 
 | # | Primitive | Renderer | Channels | Powers |
 |---|---|---|---|---|
-| 1 | `reveal` | css | o,t | entrance/exit matrix, scroll reveals |
+| 1 | `reveal` | css | o,t | entrance/exit matrix, direction-aware scroll reveals |
 | 2 | `scale-in` | css | s | zoom, pop |
 | 3 | `rotate-in` | css | r | rotate, roll, swing |
 | 4 | `blur` | css | f | blur-in/out, duotone, grayscale |
@@ -84,7 +84,7 @@ A bare timing slot an effect cannot use is marked `honoured: false`, with the re
 | 19 | `scramble` | js | x | scramble, decode |
 | 20 | `count` | js | x | numbers, odometer |
 | 21 | `pointer-follow` | js | t | magnetic, cursor, spotlight |
-| 22 | `tilt` | js | r | 3D tilt |
+| 22 | `tilt` | js | r | 3D tilt, pointer depth layers and grids |
 | 23 | `marquee` | css | t | seamless infinite scroll |
 | 24 | `var-font` | css | x | variable font axis animation |
 | 25 | `parallax` | css | t | scroll-linked movement |
@@ -117,7 +117,7 @@ A bare timing slot an effect cannot use is marked `honoured: false`, with the re
 
 ---
 
-## A. Entrance & exit matrix — 48 names
+## A. Entrance & exit matrix — 49 names
 
 Primitives 1–4. All `css`. The largest name group, the smallest amount of code.
 
@@ -130,8 +130,13 @@ Primitives 1–4. All `css`. The largest name group, the smallest amount of code
 | **flip** | `flip-in-x` `flip-in-y` `flip-out-x` `flip-out-y` |
 | **rotate** | `rotate-in` `rotate-out` `rotate-in-left` `rotate-in-right` `roll-in` `roll-out` `swing-in` |
 | **blur** | `blur-in` `blur-out` |
-| **combo presets** | `fade-blur-up` `fade-blur-in` (single tested keyframe — no channel conflict) |
+| **combo presets** | `fade-blur-up` `fade-blur-in` `fade-zoom-rise` |
 | **easing character** | `bounce-in` `bounce-in-up` `bounce-in-down` `back-in-up` `back-in-down` |
+
+**`fade-zoom-rise`** fades, rises, and scales in with one keyframe and one timing. Use it when
+a pair such as `fade-up, zoom-in-up` would both claim the same vertical translation. The preset
+takes `opacity:` (default `0`), `distance:` (default `24px`), and `scale:` (default `0.92`).
+For example, `data-kui="fade-zoom-rise distance:48px scale:0.82 800ms"`.
 
 On an SVG shape, `data-kui="swing-in origin:right-angle angle:-45deg 500ms"` pivots around
 the top-left of the shape's fill box, not the SVG viewBox or the outside of its stroke.
@@ -145,13 +150,13 @@ Only presets backed by `rotate` accept `origin:right-angle`. Omit it to keep the
 
 ---
 
-## B. Scroll reveal & parallax — 12 shipped, 1 planned
+## B. Scroll reveal & parallax — 13 names
 
 Primitives 1, 25, 26. `css` with native timelines; observer fallback for `on:enter`.
 
 `reveal-once` · `parallax-y` · `parallax-x` · `parallax-scale` · `parallax-rotate` ·
 `depth-layer` · `scroll-progress-bar` · `scroll-progress-bar-y` · `scroll-progress-ring` ·
-`scroll-fade` · `scroll-desaturate` · `scroll-skew` · `reveal-direction-aware`†
+`scroll-fade` · `scroll-desaturate` · `scroll-skew` · `reveal-direction-aware`
 
 > `parallax-*` and `scroll-*` use `timeline:` in `data-kui`, with optional `range:` — they are
 > progress-linked and reverse on scroll-up by design.
@@ -173,12 +178,16 @@ written, `to:` wins and differing values warn.
 > property beside `translate`/`rotate`/`scale`. It is the only effect in the catalog that touches
 > `transform`, and it declares its own `skew` channel to keep it that way.
 
-> **† Not yet implemented.** `reveal-direction-aware` needs to know which way the page is
-> travelling, which no CSS timeline exposes — it would be the library's first JS scroll-direction
-> primitive, so it is a decision rather than an oversight. `reveal-repeat` used to be listed here
-> and has been removed outright: it was byte-identical to `reveal-once` once the activation binder
-> stopped re-observing after first entry.
-
+> **`reveal-direction-aware`** plays once on entry. It starts below the element while scrolling
+> down and above while scrolling up, using the most recent vertical movement of the scroll
+> container. With no movement yet it starts below. The origin stays fixed throughout playback.
+> It accepts `distance:` (default `24px`), `opacity:` (default `0`), ordinary time-based timing, and
+> `on:manual` for programmatic activation. Under reduced motion the content remains at rest.
+>
+> ```html
+> <article data-kui="reveal-direction-aware distance:36px 600ms">Field notes</article>
+> ```
+>
 > `reveal-once` is itself byte-identical to section A's `fade-up` — same primitive, same
 > keyframes, no parameter differs. It earns its keep by living in this section: someone scanning
 > for scroll-triggered reveals finds it here without needing to know `fade-up` is the same
@@ -656,10 +665,15 @@ The initial visible square is about 21vmin.
 > frame, not a blank box.
 >
 > ```html
-> <section data-kui="video-hero src:/media/hero.mp4 poster:/media/hero.jpg">
+> <section data-kui="pause-scope pause:#hero-pause, video-hero src:/media/hero.mp4 poster:/media/hero.jpg">
 >   <h1 data-kui="split-chars on:load">Animate anything</h1>
+>   <button type="button" id="hero-pause"></button>
 > </section>
 > ```
+>
+> Both video presets honor `pause-scope` on the same element or an ancestor. The library sets the
+> button's Pause/Play text and `aria-pressed`. A paused backdrop stays paused as it leaves and
+> re-enters view. Resuming honors `autoplay:` and reduced motion.
 >
 > **`slat-assemble`** slices a wrapped `<img>` into `slats:` background-sliced strips and flies
 > them in staggered, landing assembled over the original picture — the one `prep` name in this
@@ -1145,16 +1159,29 @@ Primitives 1, 5, 35, 36, 47, plus the View Transitions API.
 
 ---
 
-## N. 3D & perspective — 13 shipped, 2 planned
+## N. 3D & perspective — 15 names
 
 Primitives 14, 22, 38, 46, 48.
 
 `card-flip-x` · `card-flip-y` · `flip-card` · `cube-rotate` · `book-page-turn` ·
 `fold-panel` · `carousel-3d` · `carousel-3d-high` · `carousel-3d-low` ·
-`carousel-3d-inside` · `carousel-orbit` · `carousel-stack` · `carousel-loop` · `depth-layers-pointer`† ·
-`perspective-grid`†
+`carousel-3d-inside` · `carousel-orbit` · `carousel-stack` · `carousel-loop` · `depth-layers-pointer` ·
+`perspective-grid`
 
-`cube-rotate parts:cube` stamps exactly six authored children as front, back, right, left, top
+### Named parts for composites
+
+Composite effects can expose a child's role as `data-kui-part="role"`. Select the role with
+`[data-kui-part~="role"]` so the selector also matches a part with a modifier such as
+`data-kui-part="control injected"`. Scope the selector to the composite host so it only reaches
+the intended instance.
+
+Use the markup documented by each effect. For example, a positional `flip-card` marks its first
+two faces `front` and `back`, and `hamburger-to-x` marks its positional bars `bar`. The library
+adds these markers during setup. When you supply the documented classes, use those classes in
+your styles. `parts:` selects an effect's structure where supported.
+
+The `cube-rotate parts:cube` structure uses the more specific `data-kui-cube-face` marker. It stamps exactly six
+authored children as front, back, right, left, top
 and bottom, without injecting controls. Set `--kui-cube-size` and matching host width/height;
 `tumble:true 8s ease:linear repeat:infinite` selects a continuous three-axis turn. Plain cube-rotate
 keeps its 90-degree result and target relocation. Face paint is authored, so fixed brightness is
@@ -1636,7 +1663,28 @@ provide the ring recipe; these are flat strokes with no tube shading.
 > everything else keeps working: the arrows still step, the drag still follows, the right slide is
 > still marked. Reduced motion is a request for less movement, never for less function.
 
-> **† Not yet implemented.** `depth-layers-pointer` · `perspective-grid` are documented here but are not registered in `src/effects` — `data-kui` will not resolve them. Verified against the live registry.
+> **`depth-layers-pointer`** uses `tilt-parallax` to move descendants with a numeric
+> `data-depth` as the pointer moves. Higher positive depths move farther. `strength:` sets the movement in pixels at the edge for a layer of depth
+> `1` (default `24`). Lay out the layers in your own markup and CSS.
+>
+> ```html
+> <div data-kui="depth-layers-pointer strength:32">
+>   <img src="/media/clouds.jpg" alt="" data-depth="0.15">
+>   <span data-depth="0.8">Cloud study</span>
+> </div>
+> ```
+>
+> **`perspective-grid`** uses `tilt-3d` to tip an authored grid as one plane. Put the effect on
+> the element you lay out with CSS Grid. `maxAngle:` sets the tilt at the edge (default `14` degrees), and
+> `perspective:` sets the viewing distance (default `800px`).
+>
+> ```html
+> <ul class="gallery-grid" data-kui="perspective-grid maxAngle:10 perspective:1000px">
+>   <li>North</li><li>South</li><li>East</li><li>West</li>
+> </ul>
+> ```
+>
+> Both effects settle on pointer leave and stay at rest on coarse pointers and under reduced motion.
 
 ---
 
@@ -2277,7 +2325,7 @@ these manage UI behaviour such as dialogs, an ARIA carousel, and popovers. They 
 > **Subtree pause (`pause-scope`).** The catalog uses `pause-scope` to pause its tiles. Use
 > `<section data-kui="pause-scope pause:.btn">` with an authored button whose `aria-pressed` state
 > tracks the pause. Set `paused:true` to start paused. The scope covers CSS animations, JavaScript
-> animations with a Web Animations handle, and participating schedulers.
+> animations with a Web Animations handle, managed video playback, and participating schedulers.
 
 > **Effect switcher (`switcher`).** Put `switcher stage:#preview` on a group of authored buttons.
 > Each button's `value` replaces and replays the stage's `data-kui`, and the selected button gets
@@ -2291,8 +2339,8 @@ these manage UI behaviour such as dialogs, an ARIA carousel, and popovers. They 
 
 | Section | Names |
 |---|---|
-| A Entrance/exit | 48 |
-| B Scroll reveal & parallax | 12 (+1 planned) |
+| A Entrance/exit | 49 |
+| B Scroll reveal & parallax | 13 |
 | C Scroll mechanics | 12 |
 | D Text & typography | 27 |
 | E SVG & icons | 18 |
@@ -2304,7 +2352,7 @@ these manage UI behaviour such as dialogs, an ARIA carousel, and popovers. They 
 | K Feedback & status | 17 |
 | L Page transitions | 8 |
 | M Navigation | 8 |
-| N 3D & perspective | 13 (+2 planned) |
+| N 3D & perspective | 15 |
 | O Forms & inputs | 13 |
 | P Motion paths | 5 |
 | Q Discrete open/close | 6 |
@@ -2313,13 +2361,13 @@ these manage UI behaviour such as dialogs, an ARIA carousel, and popovers. They 
 | T Showcase | 14 |
 | Gestures & physics | 14 |
 | Generic tween | 2 |
-| **Total shipped** | **318** |
-| Documented but not yet shipped | 3 |
+| **Total shipped** | **322** |
+| Documented but not yet shipped | 0 |
 
 The shipped total counts `magnetic` once, although it appears under both Hover & pointer and
 Gestures & physics.
 
-Registry renderer split: **165 `css-keyframes`** · **153 `javascript`** (including setup-only widgets).
+Registry renderer split: **167 `css-keyframes`** · **155 `javascript`** (including setup-only widgets).
 That ratio is the whole architecture — over half of the catalog is keyframes plus a
 metadata row, and ships with zero runtime JS on browsers with native timelines.
 
@@ -2503,7 +2551,7 @@ The clipped `gallery-backstage` recipe is a near match per the owner’s Chrome 
 # Getting Started
 
 This page is the fast path: install it, write one attribute, see it move. For the full list of
-318 named effects see the [Catalog](/docs.html?doc=catalog); for why the library is built the way it is —
+322 named effects see the [Catalog](/docs.html?doc=catalog); for why the library is built the way it is —
 the channel model, activation vs. timeline, the packaging strategy — see
 [Architecture](/docs.html?doc=design).
 
@@ -3792,7 +3840,7 @@ Without JavaScript, these examples retain their authored HTML. Linked lightbox i
 
 ## Where next
 
-- **[Catalog](/docs.html?doc=catalog)** — all 318 named effects, grouped by category, with renderer and
+- **[Catalog](/docs.html?doc=catalog)** — all 322 named effects, grouped by category, with renderer and
   channel metadata for each.
 - **[Architecture](/docs.html?doc=design)** — the attribute grammar, the composition model, and why the
   library is built the way it is.

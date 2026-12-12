@@ -16,7 +16,7 @@ import { AUTO_HEIGHT_DESCRIPTOR, ACCORDION_HEIGHT_PRESET } from '../layout/size.
 import { AMBIENT_GRADIENT_DESCRIPTOR, AMBIENT_GRADIENT_RING_DESCRIPTOR, AMBIENT_PULSE_DESCRIPTOR } from '../motion/ambient.js'
 import { BURST_PRIMITIVE_DESCRIPTORS } from '../motion/bursts.js'
 import { DISCRETE_PRIMITIVE_DESCRIPTORS } from '../motion/discrete.js'
-import { REVEAL_DESCRIPTOR } from '../motion/entrances.js'
+import { DIRECTION_REVEAL_DESCRIPTOR, REVEAL_DESCRIPTOR } from '../motion/entrances.js'
 import { FEEDBACK_PRIMITIVE_DESCRIPTORS } from '../motion/feedback.js'
 import { BLUR_DESCRIPTOR, REVEAL_BLUR_DESCRIPTOR, MEDIA_FILTER_DESCRIPTOR, MEDIA_BLUR_UP_DESCRIPTOR } from '../motion/filters.js'
 import { HOVER_DESCRIPTORS, CONTINUOUS_BORDER_DESCRIPTOR } from '../motion/hover.js'
@@ -28,7 +28,7 @@ import { NAV_CSS_PRIMITIVE_DESCRIPTORS, NAV_JS_PRIMITIVE_DESCRIPTORS } from '../
 import { PRESS_DESCRIPTOR } from '../motion/press.js'
 import { WIPE_DESCRIPTOR } from '../motion/reveals.js'
 import { ROTATE_DESCRIPTOR, ROLL_DESCRIPTOR, FLIP_DESCRIPTOR } from '../motion/rotation.js'
-import { SCALE_DESCRIPTOR, SCALE_MOVE_DESCRIPTOR } from '../motion/scale.js'
+import { FADE_ZOOM_DESCRIPTOR, SCALE_DESCRIPTOR, SCALE_MOVE_DESCRIPTOR } from '../motion/scale.js'
 import { GROUP_DESCRIPTORS } from '../motion/states.js'
 import { ROTATE_STATIC_DESCRIPTOR } from '../motion/transforms.js'
 import { MOTION_PATH_DESCRIPTOR, MOTION_PATH_TRACK_SETS } from '../path/motion-path.js'
@@ -53,7 +53,7 @@ import { FLIP_PRESETS } from '../layout/flip.js'
 import { AMBIENT_PRESET_DESCRIPTORS } from '../motion/ambient.js'
 import { BURST_PRESET_DESCRIPTORS } from '../motion/bursts.js'
 import { DISCRETE_PRESET_DESCRIPTORS } from '../motion/discrete.js'
-import { ENTRANCE_PRESET_DESCRIPTORS, FADE_PRESETS, SLIDE_PRESETS, LOGICAL_PRESETS, FADE_UP, REVEAL_ONCE } from '../motion/entrances.js'
+import { ENTRANCE_PRESET_DESCRIPTORS, FADE_PRESETS, SLIDE_PRESETS, LOGICAL_PRESETS, FADE_UP, REVEAL_ONCE, DIRECTION_REVEAL_PRESET } from '../motion/entrances.js'
 import { FEEDBACK_PRESET_DESCRIPTORS } from '../motion/feedback.js'
 import { BLUR_PRESETS, MEDIA_FILTER_PRESETS } from '../motion/filters.js'
 import { HOVER_PRESET_DESCRIPTORS } from '../motion/hover.js'
@@ -63,11 +63,11 @@ import { METER_PRESET_DESCRIPTORS } from '../motion/meters.js'
 import { NAV_CSS_PRESET_DESCRIPTORS, NAV_JS_PRESET_DESCRIPTORS } from '../motion/navigation.js'
 import { WIPE_PRESETS } from '../motion/reveals.js'
 import { FLIP_PRESETS as ROTATION_FLIP_PRESETS, ROTATE_PRESETS } from '../motion/rotation.js'
-import { ZOOM_PRESETS, CHARACTER_PRESETS } from '../motion/scale.js'
+import { ZOOM_PRESETS, CHARACTER_PRESETS, FADE_ZOOM_RISE } from '../motion/scale.js'
 import { STATE_PRESET_DESCRIPTORS } from '../motion/states.js'
 import { ROTATE_STATIC_PRESET } from '../motion/transforms.js'
 import { MOTION_PATH_PRESETS } from '../path/motion-path.js'
-import { POINTER_PRESET_DESCRIPTORS, REVEAL_PRESET_DESCRIPTORS } from '../pointer/descriptors.js'
+import { POINTER_PRESET_DESCRIPTORS, POINTER_SCENE_PRESET_DESCRIPTORS, REVEAL_PRESET_DESCRIPTORS } from '../pointer/descriptors.js'
 import { SCROLL_PRESET_DESCRIPTORS } from '../scroll/tracks.js'
 import { COMPARE_PRESET_DESCRIPTORS, COMPARE_DESCRIPTOR } from '../showcase/compare.js'
 import { DEVICE_FRAME_PRESET_DESCRIPTORS, HOTSPOTS_PRESET_DESCRIPTORS, SCROLL_STORY_PRESET_DESCRIPTORS, SLOW_MO_PRESET_DESCRIPTORS, YOUTUBE_PRESET_DESCRIPTORS, DEVICE_FRAME_DESCRIPTOR, HOTSPOTS_DESCRIPTOR, SCROLL_STORY_DESCRIPTOR, SLOW_MO_DESCRIPTOR, YOUTUBE_DESCRIPTOR } from '../showcase/controls.js'
@@ -102,7 +102,7 @@ import { SVG_DRAW_TRACK_SETS } from '../svg/draw.js'
 import { PLAYBACK_TRACK_SETS } from '../text/playback.js'
 import { SPLIT_TRACK_SETS } from '../text/reveal.js'
 import { TEXT_TRACK_SETS } from '../text/tracks.js'
-import { REVEAL_TRACKS } from '../motion/entrances.js'
+import { DIRECTION_REVEAL_TRACK, REVEAL_TRACKS } from '../motion/entrances.js'
 import { CURTAIN_TRACKS } from '../transitions/curtain.js'
 import { WARP_TRACKS } from '../showcase/slides.js'
 import { VIEW_TRANSITION_TRACKS } from '../transitions/view.js'
@@ -137,6 +137,7 @@ const primitives: readonly PrimitiveDescriptor[] = flat<PrimitiveDescriptor>(
   BURST_PRIMITIVE_DESCRIPTORS,
   DISCRETE_PRIMITIVE_DESCRIPTORS,
   REVEAL_DESCRIPTOR,
+  DIRECTION_REVEAL_DESCRIPTOR,
   FEEDBACK_PRIMITIVE_DESCRIPTORS,
   BLUR_DESCRIPTOR,
   REVEAL_BLUR_DESCRIPTOR,
@@ -165,6 +166,7 @@ const primitives: readonly PrimitiveDescriptor[] = flat<PrimitiveDescriptor>(
   FLIP_DESCRIPTOR,
   SCALE_DESCRIPTOR,
   SCALE_MOVE_DESCRIPTOR,
+  FADE_ZOOM_DESCRIPTOR,
   GROUP_DESCRIPTORS,
   ROTATE_STATIC_DESCRIPTOR,
   MOTION_PATH_DESCRIPTOR,
@@ -254,6 +256,7 @@ const presets: readonly PresetDescriptor[] = flat<PresetDescriptor>(
   LOGICAL_PRESETS,
   FADE_UP,
   REVEAL_ONCE,
+  DIRECTION_REVEAL_PRESET,
   FEEDBACK_PRESET_DESCRIPTORS,
   BLUR_PRESETS,
   MEDIA_FILTER_PRESETS,
@@ -268,11 +271,13 @@ const presets: readonly PresetDescriptor[] = flat<PresetDescriptor>(
   ROTATION_FLIP_PRESETS,
   ROTATE_PRESETS,
   ZOOM_PRESETS,
+  FADE_ZOOM_RISE,
   CHARACTER_PRESETS,
   STATE_PRESET_DESCRIPTORS,
   ROTATE_STATIC_PRESET,
   MOTION_PATH_PRESETS,
   POINTER_PRESET_DESCRIPTORS,
+  POINTER_SCENE_PRESET_DESCRIPTORS,
   REVEAL_PRESET_DESCRIPTORS,
   SCROLL_PRESET_DESCRIPTORS,
   COMPARE_PRESET_DESCRIPTORS,
@@ -335,6 +340,7 @@ const trackSets = [
 const tracks: readonly TrackDescriptor[] = flat<TrackDescriptor>(
   ...trackSets.map(({ tracks: own }) => own),
   REVEAL_TRACKS,
+  DIRECTION_REVEAL_TRACK,
   CURTAIN_TRACKS,
   WARP_TRACKS,
   VIEW_TRANSITION_TRACKS

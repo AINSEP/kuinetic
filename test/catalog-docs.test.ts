@@ -196,45 +196,18 @@ function documentedNames(): Map<string, string> {
   return names
 }
 
-/**
- * Names the catalog knowingly documents ahead of implementation, each carrying a `†` and an
- * explanation in its section. All three need JavaScript — scroll direction or pointer tracking —
- * which is a decision the library has not taken, not an oversight. (`page-morph` was the fourth,
- * and shipped: `effects/catalog/view-transitions.ts`.)
- *
- * Implementing one means deleting it from here. Adding one means the same conversation happened
- * again, which is the point of it being a hand-written list rather than "anything with a dagger".
- */
-const KNOWN_PLANNED = ['depth-layers-pointer', 'perspective-grid', 'reveal-direction-aware']
-
 const documented = documentedNames()
 const registered = new Set(catalogRegistry().names())
 // Families are the catalog's curated grouping, not the registry's individual primitive IDs.
 const families = [...catalog.matchAll(/^\| \d{1,3} \| `/gm)].length
 
 describe('docs/catalog.md against the live registry', () => {
-  it('extracts the registered and planned names from the document', () => {
-    // Backstop against the extractor silently matching nothing after a reformat, which would make
-    // the documented-name resolution check pass vacuously.
-    expect(documented.size).toBe(registered.size + KNOWN_PLANNED.length)
-  })
-
-  it('every documented name either resolves or is a known planned name', () => {
+  it('every documented name resolves', () => {
     const broken = [...documented]
-      .filter(([name]) => !registered.has(name) && !KNOWN_PLANNED.includes(name))
+      .filter(([name]) => !registered.has(name))
       .map(([name, section]) => `${name} (${section})`)
     expect(broken).toEqual([])
-  })
-
-  it('every known planned name is still marked with a dagger in the document', () => {
-    const unmarked = KNOWN_PLANNED.filter((name) => !catalog.includes(`\`${name}\`†`))
-    expect(unmarked).toEqual([])
-  })
-
-  it('every known planned name is genuinely still unregistered', () => {
-    // The list going stale in the other direction: implementing one and forgetting to remove it
-    // here would leave a shipped effect permanently excused from the resolution check above.
-    expect(KNOWN_PLANNED.filter((name) => registered.has(name))).toEqual([])
+    expect(catalog).not.toContain('`†')
   })
 
   it('every registered effect is documented somewhere', () => {
@@ -291,7 +264,7 @@ describe('docs/catalog.md against the live registry', () => {
     expect(catalog).toContain(`**${registered.size}** named effects, **${families} primitive families**`)
     expect(catalog).toContain(`## The ${families} primitive families`)
     expect(Number(shipped?.[1])).toBe(registered.size)
-    expect(Number(planned?.[1])).toBe(KNOWN_PLANNED.length)
+    expect(Number(planned?.[1])).toBe(0)
   })
 
   /*

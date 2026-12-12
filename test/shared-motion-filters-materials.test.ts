@@ -49,14 +49,16 @@ describe('shared filter presets — the blur entrances and combos', () => {
     expect(registry.resolve(name)!.preset).toEqual(expected)
   })
 
-  it('keeps both combos, and each resolves to a registered preset', () => {
+  it('exposes the suggested combos, and each resolves to a registered preset', () => {
     expect(COMBO_DESCRIPTORS).toEqual([
       { names: ['fade-up', 'blur-in'], preset: 'fade-blur-up' },
       { names: ['fade-in', 'blur-in'], preset: 'fade-blur-in' },
+      { names: ['fade-up', 'zoom-in-up'], preset: 'fade-zoom-rise' },
     ])
     expect(COMBOS).toEqual([
       [['fade-up', 'blur-in'], 'fade-blur-up'],
       [['fade-in', 'blur-in'], 'fade-blur-in'],
+      [['fade-up', 'zoom-in-up'], 'fade-zoom-rise'],
     ])
     for (const [, preset] of COMBOS) expect(registry.resolve(preset)).toBeDefined()
   })
