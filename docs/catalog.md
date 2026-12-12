@@ -727,6 +727,18 @@ change, which then includes it.
 Any watched DOM change inside the host ends a move in flight, so avoid live-updating content in the
 moving items. Removed nodes are not kept: selection, removal and notifications stay yours.
 
+To let FLIP make the change itself, connect native buttons with `controls:`:
+
+- `flip-filter controls:'#filters button[value]' by:data-tone` shows children whose
+  `data-tone` matches the clicked button's `value`. Use `value=""` to show all available items.
+- `flip-sort controls:'#sort button[value]' by:data-size` sorts numeric child values using
+  buttons with `value="asc"` or `value="desc"`. Missing and non-numeric values stay at the end.
+- `flip-shuffle controls:'#shuffle button'` shuffles when a button without a `value` is clicked.
+  Add `by:data-tone` to let valued buttons in the same group filter the items.
+
+Standalone declarations still animate DOM changes supplied by the application. The buttons
+apply their changes immediately under reduced motion.
+
 With `flip-reorder leave:fade 300ms`, the app marks an attached direct child with
 the `data-kui-leaving` attribute and removes it on its bubbling `kui:leave-end` event. The original row fades
 out of flow while survivors close the gap; removing the mark reverses the request and restores
@@ -873,8 +885,8 @@ The `stagger` option suits the vertical and diagonal presets; on `-x` each lette
 > top/bottom, up and down for left/right — to stay at least 8px inside the viewport, so an image on
 > a word near the edge of a phone is never cut off. `anchored-preview` (no
 > suffix) springs from the top, matching where a tooltip normally reads; `-bottom`, `-left` and
-> `-right` are the other three sides. On touch screens, tap a focusable trigger to keep the preview open until
-> focus moves away.
+> `-right` are the other three sides. On touch screens, tap a focusable trigger to keep the preview
+> open until focus moves away.
 >
 > ```html
 > <span data-kui="anchored-preview" class="avatar-wrap" tabindex="0">
@@ -1170,7 +1182,10 @@ Primitives 14, 22, 38, 46, 48.
 stamps six authored children as front, back, right, left, top and bottom, then turns 90 degrees
 to present the next face. Set `--kui-cube-size` and matching host width and height.
 `angle:` overrides the turn in either form. Add `tumble:true 8s ease:linear repeat:infinite` for
-a continuous three-axis turn of the six-face cube.
+a continuous three-axis turn of the six-face cube. Face paint is authored, so fixed brightness is
+an approximation of world lighting. For entrance sequences, animate an outer wrapper and use
+`angle:` on the inner cube for a still pose. Tilt wrappers around rotating dashed SVG circles
+provide the ring recipe. These are flat strokes with no tube shading.
 
 `book-page-turn` hinges on the left edge and holds the turned page at its final angle
 (`-160deg` by default), showing the reverse of a single surface. Add `repeat:2 yoyo:true` to

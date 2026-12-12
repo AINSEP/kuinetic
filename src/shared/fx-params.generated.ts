@@ -451,6 +451,8 @@ export interface Flip3dParams {
 
 export interface FlipContainerParams {
   attribute?: FxValue
+  by?: FxValue
+  controls?: FxValue
   delay?: FxValue
   duration?: FxValue
   ease?: FxValue

@@ -14,7 +14,6 @@ import {
   rebaseBox,
   sameChain,
   scrollStableBox,
-  shuffledOrder,
   sumScroll,
 } from '../../shared/layout/flip.js'
 import type { Box } from '../../shared/layout/flip.js'
@@ -34,6 +33,9 @@ import { waapiEasingValue } from '../../core/easing.js'
 import type { Cleanup, EffectParams, EffectSpec, EffectVariant, ParameterSchema, Primitive } from '../../core/types.js'
 import { effectDelayMs, effectEasing } from '../shared.js'
 import { cloneParameters } from '../../core/descriptor-bindings.js'
+import { SUBTREE_CHANNEL } from '../../core/types.js'
+import { flipControlMode, prepareFlipControls, shuffleChildren } from './controls.js'
+import type { FlipControlMode } from './controls.js'
 
 /**
  * Layout-transition primitives.
@@ -172,20 +174,36 @@ function prepareFlipContainer(el: Element, params: EffectParams, ctx: PrepareCon
   return () => { stop(); leave?.destroy() }
 }
 
+function prepareControlledFlip(el: Element, params: EffectParams, ctx: PrepareContext, mode: FlipControlMode): Cleanup {
+  const stop = prepareFlipContainer(el, params, ctx)
+  const unbind = prepareFlipControls(el, params, ctx, mode)
+  return () => { stop(); unbind() }
+}
+
 function flipVariant(spec: EffectSpec, warn: (message: string) => void): EffectVariant {
   const nested = spec.params.nested === 'true'
   const leaving = spec.params.leave === 'fade'
   const { channels, warning } = flipVariantPlan(nested, leaving)
   if (warning) warn(warning)
-  return {
-    // A plain host claims nothing: no `channels` key at all, not an empty list.
-    ...(channels ? { channels } : {}),
-    // App signals must complete even while activation is gated, including reduced motion.
-    ...(leaving && !nested ? { prepare: (el, params, ctx) => {
-      const stop = prepareFlipContainer(el, params, ctx)
-      return createJsInstance({ activate() {}, destroy: stop })
-    } } : {}),
+
+  const variant: EffectVariant = channels ? { channels } : {}
+  const mode = flipControlMode(spec)
+  const setup = mode
+    ? (el: Element, params: EffectParams, ctx: PrepareContext) => prepareControlledFlip(el, params, ctx, mode)
+    : prepareFlipContainer
+  if (mode) {
+    variant.channels ??= [SUBTREE_CHANNEL]
+    variant.reducedMotion = 'shorten'
+    variant.prepare = deferPrepare(setup)
   }
+  // App signals must complete even while activation is gated, including reduced motion.
+  if (leaving && !nested) {
+    variant.prepare = (el, params, ctx) => {
+      const stop = setup(el, params, ctx)
+      return createJsInstance({ activate() {}, destroy: stop })
+    }
+  }
+  return variant
 }
 
 /**
@@ -373,20 +391,6 @@ function watchAttribute(root: Element, attribute: string, onChange: () => void):
   return () => observer.disconnect()
 }
 
-/**
- * One `every:` demonstration step of `flip-container`: permute the host's element children and
- * re-append them in the new order — the same DOM write an author's own shuffle makes, which the
- * FLIP watcher then animates. Prefers a derangement (never leaves the order unchanged when there
- * are two or more children). `Math.random` on purpose: a demo, not layout. Nothing is restored;
- * `reset()` does not undo a cycle.
- */
-function cycleFlipContainer(el: Element): void {
-  const kids = Array.from(el.children)
-  if (kids.length < 2) return
-  // `Math.random` on purpose: a demo shuffle, not security or layout.
-  for (const index of shuffledOrder(kids.length, Math.random)) el.appendChild(kids[index] as Element)
-}
-
 /** One `every:` step of `auto-height`: toggle the watched attribute (default `data-open`). Not undone by reset. */
 function cycleAutoHeight(el: Element, params: EffectParams): void {
   const attribute = params.text('attribute', 'data-open')
@@ -399,7 +403,7 @@ export const LAYOUT_PRIMITIVES: Primitive[] = [
     [...FLIP_CONTAINER_DESCRIPTOR.channels],
     FLIP_CONTAINER_PARAMETERS,
     deferPrepare(prepareFlipContainer),
-  ), variantFor: flipVariant, cycle: cycleFlipContainer },
+  ), variantFor: flipVariant, cycle: shuffleChildren },
 
   { ...layoutPrimitive(
     AUTO_HEIGHT_DESCRIPTOR.id,

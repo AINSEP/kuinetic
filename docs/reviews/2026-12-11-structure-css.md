@@ -22,3 +22,5 @@
 ## Implementation notes
 
 - Gradient rings use a masked pseudo-element and its existing composition channel. The existing `mask` channel describes effects that intentionally mask the host. The rings need no new masking contract.
+
+- Managed FLIP controls reuse the existing click delegation and FLIP observer. JavaScript changes DOM order and visibility so reading order follows sort order and the existing observer can animate the transition.
