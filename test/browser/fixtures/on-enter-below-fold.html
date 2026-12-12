@@ -63,6 +63,13 @@
     <div class="row"><div id="progress-bar" class="probe" data-kui="progress-bar 250ms"></div></div>
     <div class="row"><div id="chart-bar-grow" class="probe" data-kui="chart-bar-grow 250ms"></div></div>
 
+    <div class="row"><div id="wipe-up" class="probe" data-kui="wipe-up 150ms threshold:25%"></div></div>
+    <div class="row"><div id="wipe-down" class="probe" data-kui="wipe-down 150ms threshold:50%"></div></div>
+    <div class="row"><div id="wipe-left" class="probe" data-kui="wipe-left 150ms threshold:0.75"></div></div>
+    <div class="row"><div id="wipe-right" class="probe" data-kui="wipe-right 150ms threshold:100%"></div></div>
+    <div class="row"><div id="wipe-circle" class="probe" data-kui="wipe-circle 150ms threshold:50%"></div></div>
+    <div class="row"><div id="wipe-diagonal" class="probe" data-kui="wipe-diagonal 150ms on:enter/leave" data-kui-threshold="100%"></div></div>
+
     <script src="../../../demo/kuinetic.js"></script>
     <script>
       window.__kui = kuinetic.kuinetic({ reporter: kuinetic.silentReporter() }).start()

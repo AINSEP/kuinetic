@@ -1,6 +1,8 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
+import { compile } from '../src/core/compile.js'
+import { parse } from '../src/core/parse.js'
 import type { EffectSpec } from '../src/core/types.js'
 import { presetFromDescriptor } from '../src/effects/catalog/descriptor-bindings.js'
 import { generatedKeyframeBlocks, trackKeyframesCss } from '../src/effects/catalog/track-css.js'
@@ -80,6 +82,7 @@ describe('shared scale and rotation presets — the 22 names', () => {
       name,
       primitive,
       keyframes: track,
+      ...(descriptor.channels ? { channels: descriptor.channels } : {}),
       ...(params ? { params } : {}),
       ...(phase === 'entrance' ? { cloak: true } : {}),
       phase,
@@ -97,6 +100,21 @@ describe('shared scale and rotation presets — the 22 names', () => {
     expect(named('back-in-up').track).toBe(named('bounce-in-up').track)
     expect(named('zoom-in').params).toBeUndefined()
     expect(named('rotate-in').params).toBeUndefined()
+  })
+
+  it.each([
+    ['rotate-out', 'rotate'],
+    ['zoom-out', 'scale'],
+    ['pop-out', 'scale'],
+  ])('%s claims opacity and shortens under reduced motion', (name, motion) => {
+    const plan = compile(parse(name), registry, 'time')
+    expect(plan.channels).toEqual([motion, 'opacity'])
+    const entrance = name.replace('-out', '-in')
+    expect(compile(parse(entrance), registry, 'time').channels).toEqual([motion])
+    expect(plan.reducedMotion).toBe('shorten')
+    expect(compile(parse(`${name}, fade-out`), registry, 'time').warnings).toEqual([
+      expect.stringContaining('opacity'),
+    ])
   })
 
   it('never starts from a zero-area box, which would block activation', () => {
@@ -123,15 +141,18 @@ describe('shared scale and rotation tracks — exact CSS bytes', () => {
 
   const expected: Record<string, string> = {
     'kui-zoom-in': block('kui-zoom-in', 'from', [SCALE]),
-    'kui-zoom-out': block('kui-zoom-out', 'to', [SCALE]),
+    'kui-zoom-out': block('kui-zoom-out', 'to', ['opacity: 0', SCALE]),
     'kui-zoom-in-up': block('kui-zoom-in-up', 'from', [SCALE, `translate: 0 ${DIST}`]),
     'kui-zoom-in-down': block('kui-zoom-in-down', 'from', [SCALE, `translate: 0 calc(${DIST} * -1)`]),
+    'kui-fade-zoom-rise': block('kui-fade-zoom-rise', 'from', [
+      'opacity: var(--kui-from-opacity, 0)', `translate: 0 ${DIST}`, SCALE,
+    ]),
     'kui-flip-in-x': block('kui-flip-in-x', 'from', [flip('X')]),
     'kui-flip-in-y': block('kui-flip-in-y', 'from', [flip('Y')]),
     'kui-flip-out-x': block('kui-flip-out-x', 'to', [flip('X')]),
     'kui-flip-out-y': block('kui-flip-out-y', 'to', [flip('Y')]),
     'kui-rotate-in': block('kui-rotate-in', 'from', [`rotate: ${angle('-8deg')}`]),
-    'kui-rotate-out': block('kui-rotate-out', 'to', [`rotate: ${angle('-8deg')}`]),
+    'kui-rotate-out': block('kui-rotate-out', 'to', ['opacity: 0', `rotate: ${angle('-8deg')}`]),
     'kui-swing-in': block('kui-swing-in', 'from', [`rotate: ${angle('-15deg')}`]),
     'kui-roll-in': block('kui-roll-in', 'from', [`rotate: ${angle('-120deg')}`, `translate: calc(${DIST} * -1) 0`]),
     'kui-roll-out': block('kui-roll-out', 'to', [`rotate: ${angle('-120deg')}`, `translate: ${DIST} 0`]),
@@ -241,7 +262,7 @@ describe('shared scale and rotation descriptors — primitives', () => {
     expect(Object.keys(SCALE_MOVE_DESCRIPTOR.parameters)).toEqual(['distance', 'scale'])
   })
 
-  it('keeps the right-angle pivot a web variant on the registered rotate primitive', () => {
+  it('keeps the right-angle pivot a web variant on rotate', () => {
     const variantFor = registry.getPrimitive('rotate')!.variantFor!
     const spec = { params: { origin: 'right-angle' } } as unknown as EffectSpec
     expect(variantFor(spec, () => undefined)).toMatchObject({

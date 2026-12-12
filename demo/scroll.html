@@ -1307,7 +1307,7 @@
              `card-flip-y`, which is a one-shot entrance with nothing on the other side. The state
              is `aria-pressed` on the control, read with `:has()`, so the button's accessibility
              state and the card's visual state are the same fact rather than two that can drift. -->
-        <div class="hero-video" data-kui="slide-up 700ms 90ms, blur-in 700ms 90ms on:load">
+        <div class="hero-video" data-kui="slide-up 700ms delay:90ms, blur-in 700ms delay:90ms on:load">
           <div class="hero-flip" id="hero-flip-demo" data-kui="flip-card">
             <div class="kui-face-front" role="group" aria-label="Noomo Labs">
               <video data-kui="video" poster="./assets/webdesign/noomo-labs-3d-interaction-poster.jpg" muted loop playsinline preload="none"
@@ -1331,7 +1331,7 @@
           </div>
         </div>
 
-        <div class="demo-hero-actions" data-kui="fade-up 700ms 220ms">
+        <div class="demo-hero-actions" data-kui="fade-up 700ms delay:220ms">
           <a href="#matrix" class="btn btn-primary">Scroll the matrix</a>
           <a href="./docs.html?doc=catalog" class="btn btn-accent" data-kui="shine-sweep">Read the catalog docs →</a>
         </div>

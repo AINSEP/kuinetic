@@ -79,12 +79,12 @@ export const MEDIA_CSS_PRIMITIVES: Primitive[] = [
   {
     ...primitiveFromDescriptor(WIPE_DESCRIPTOR),
     variantFor(spec, warn): EffectVariant {
-      if (spec.params['start-size'] === undefined) return {}
-      if (spec.name !== 'curtain-reveal') {
+      if (spec.params['start-size'] !== undefined) {
+        if (spec.name === 'curtain-reveal') return { keyframes: ['kui-curtain-square'] }
         warn('start-size: only applies to curtain-reveal')
-        return {}
       }
-      return { keyframes: ['kui-curtain-square'] }
+      // Keep the shared clip claim alongside the mask, so two reveals still conflict.
+      return spec.name.startsWith('wipe-') ? { channels: ['mask'] } : {}
     },
   },
   {

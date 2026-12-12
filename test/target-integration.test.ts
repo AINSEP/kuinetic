@@ -681,6 +681,25 @@ describe('multi-group claims compile to one union install', () => {
     const normalized = item.getAttribute(ATTR.normalized) ?? ''
     expect(normalized.split(' ')).toEqual(expect.arrayContaining(['fade-up', 'blur-in']))
   })
+
+  it('reports a composition refusal from overlapping groups once across host replay', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    try {
+      const { animator } = build(
+        '<div id="host" data-kui="fade-up target:.item, slide-left target:.featured">' +
+          '<p class="item featured"></p><p class="item featured"></p></div>',
+      )
+      const host = document.getElementById('host')!
+      animator.replay(host)
+
+      expect(warn).toHaveBeenCalledWith(expect.stringContaining(
+        '[kuinetic] div#host: cannot compose: "fade-up" and "slide-left"',
+      ), host)
+      expect(warn.mock.calls.filter(([message]) => String(message).includes('cannot compose:'))).toHaveLength(1)
+    } finally {
+      warn.mockRestore()
+    }
+  })
 })
 
 describe('data-kui-unmatched', () => {

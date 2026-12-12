@@ -172,6 +172,7 @@ export interface CountParams {
   decimals?: FxValue
   delay?: FxValue
   duration?: FxValue
+  ease?: FxValue
   format?: FxValue
   from?: FxValue
   to?: FxValue
@@ -283,6 +284,7 @@ export interface DraggableParams {
   bounds?: FxValue
   damping?: FxValue
   detents?: FxValue
+  handle?: FxValue
   inertia?: FxValue
   limits?: FxValue
   lock?: FxValue

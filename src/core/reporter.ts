@@ -9,9 +9,8 @@ export interface Reporter {
 }
 
 /**
- * Reporter that writes to the console with a library prefix.
+ * Default animator reporter. Writes to the console with a library prefix.
  *
- * @returns A reporter suitable for development builds.
  * @complexity O(1) time, O(1) space.
  * @overallScore 100
  */
@@ -25,7 +24,7 @@ export function consoleReporter(): Reporter {
 }
 
 /**
- * Reporter that discards everything. The production default.
+ * Reporter that discards everything. Pass it to opt out of console warnings.
  *
  * @complexity O(1) time, O(1) space.
  * @overallScore 100

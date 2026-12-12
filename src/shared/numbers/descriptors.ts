@@ -9,6 +9,7 @@ const DURATION_PROPERTY = '--kui-duration'
 const countParams: ParameterSchema = {
   duration: { type: 'time', default: '1600ms', cssProperty: DURATION_PROPERTY },
   ...TRIGGER_DELAY_PARAM,
+  ease: { type: 'easing', default: '', cssProperty: '--kui-ease' },
   from: { type: 'number', default: '0', cssProperty: '--kui-from' },
   to: { type: 'number', default: '100', cssProperty: '--kui-to' },
   decimals: {

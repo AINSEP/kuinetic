@@ -334,6 +334,8 @@ export interface TransitionSegment {
 export interface Preset {
   name: string
   primitive: string
+  /** Replaces the primitive's channel claims for this preset. */
+  channels?: Channel[]
   /** Internal: turn `values:` into a local group of generated targets. */
   generatedTargets?: {
     selector: string

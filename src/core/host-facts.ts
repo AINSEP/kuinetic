@@ -21,9 +21,9 @@
  * nothing here knows what an effect, a primitive or a registry is. `resolveDefaultActivation` takes
  * {@link ActivationClaim}s rather than compiled entries for exactly that reason — the same
  * structural-input argument `channels.ts` makes for `ChannelClaim`, and it is what keeps the
- * type-only import of `CompiledPlan` below from becoming a runtime cycle.
+ * type-only import of `CompiledTarget` below from becoming a runtime cycle.
  */
-import type { CompiledPlan } from './compile.js'
+import type { CompiledTarget } from './compile.js'
 import type { Activation, EffectPhase, ReducedMotionPolicy } from './types.js'
 
 /** `disable` is the strongest claim: if any effect must not run, none of the list should. */
@@ -73,7 +73,7 @@ export interface ActivationClaim {
  * entrance's silence a position. It is materialised *only* when something else declared a value to
  * beat — a lone `fade-up` still compiles `defaultActivation: undefined`, exactly as before.
  *
- * ## No warning, and that was measured rather than assumed
+ * ## Competing primitive defaults
  *
  * Silently picking one is what caused this, so a diagnostic is the obvious accompaniment. Two
  * definitions were tried against the catalog and both are noise, not signal:
@@ -119,13 +119,42 @@ export function resolveDefaultActivation(claims: ActivationClaim[]): Activation 
  * Mutates the plans in place rather than returning a new list: `buildPlan` already built each one,
  * and threading a copy through here for one field write would cost more than it clarifies.
  *
- * @complexity O(g) time in the group count; O(1) space.
+ * Also reports conflicting authored activations when a segment's scoped `on:` lands back on the
+ * host (for example, when its preset refuses retargeting). The host's inline `on:` still wins.
+ *
+ * @complexity O(g + s + w) time for groups, host segments and warnings; O(w + s) space.
  * @overallScore 100
  */
-export function mergeHostFacts(targets: { plan: CompiledPlan }[]): void {
+export function mergeHostFacts(
+  targets: CompiledTarget[],
+  authoredActivation: Activation | undefined,
+  warnings: string[],
+): void {
+  const host = targets.find(isHostTarget)
+  if (host && authoredActivation !== undefined) warnHostActivations(host, authoredActivation, warnings)
+
   let reducedMotion: ReducedMotionPolicy = 'shorten'
   for (const { plan } of targets) reducedMotion = strictestPolicy(reducedMotion, plan.reducedMotion)
   for (const { plan } of targets) plan.reducedMotion = reducedMotion
+}
+
+export function isHostTarget(target: Pick<CompiledTarget, 'selector' | 'split'>): boolean {
+  return target.selector === '' && target.split === undefined
+}
+
+function warnHostActivations(host: CompiledTarget, authoredActivation: Activation, warnings: string[]): void {
+  if (host.hoists?.activation === undefined) return
+  // The parser already checks unscoped on: tokens. The host's specs still carry the
+  // scoped on: tokens that did not reach a derived group.
+  const reported = new Set(warnings)
+  for (const spec of host.specs) {
+    const activation = spec.hoists?.activation
+    if (activation === undefined || activation === authoredActivation) continue
+    const warning = `conflicting activations "${authoredActivation}" and "${activation}"`
+    if (reported.has(warning)) continue
+    reported.add(warning)
+    warnings.push(warning)
+  }
 }
 
 /**
