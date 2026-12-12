@@ -2,6 +2,7 @@ import { TWEEN_GROUP_ORDER, TWEEN_VOCABULARY } from './properties.js'
 import type { TweenGroup } from './properties.js'
 import type { TweenDirection } from './model.js'
 import { MAX_WAYPOINTS } from './waypoints.js'
+import { TWEEN_GEOMETRY_PARAMS } from './descriptors.js'
 
 /**
  * The generic tween's keyframe blocks, as data.
@@ -87,7 +88,7 @@ export const TWEEN_GROUP_WRITES: Readonly<Record<TweenGroup, TweenGroupWrite>> =
 }
 
 /** The ident of the block a group renders through at one kind. */
-export function tweenBlockId(group: TweenGroup, kind: TweenBlockKind): string {
+export function tweenBlockId(group: string, kind: TweenBlockKind): string {
   return typeof kind === 'number' ? `kui-tween-keys${String(kind)}-${group}` : `kui-tween-${kind}-${group}`
 }
 
@@ -145,6 +146,22 @@ export function tweenBlock(group: TweenGroup, kind: TweenBlockKind): TweenBlock 
  * @overallScore 100
  */
 export function tweenBlocks(): TweenBlock[] {
-  const kinds: TweenBlockKind[] = ['to', 'from', ...Array.from({ length: MAX_WAYPOINTS - 1 }, (_, index) => index + 2)]
-  return TWEEN_GROUP_ORDER.flatMap((group) => kinds.map((kind) => tweenBlock(group, kind)))
+  return TWEEN_GROUP_ORDER.flatMap((group) => TWEEN_BLOCK_KINDS.map((kind) => tweenBlock(group, kind)))
+}
+
+const TWEEN_BLOCK_KINDS: readonly TweenBlockKind[] = [
+  'to', 'from', ...Array.from({ length: MAX_WAYPOINTS - 1 }, (_, index) => index + 2),
+]
+
+/** Geometry adds one track per CSS property, using the effect's own easing on every segment. */
+export function geometryTweenBlocks() {
+  return Object.keys(TWEEN_GEOMETRY_PARAMS).flatMap((key) => TWEEN_BLOCK_KINDS.map((kind) => ({
+    id: tweenBlockId(key, kind),
+    property: key.replace(/^svg-/, ''),
+    stops: tweenStops(kind),
+  })))
+}
+
+export function tweenPropertySlot(id: string, step: Exclude<TweenBlockStop['values'], null>): string {
+  return `--${id}-${step === 'plain' ? 0 : step - 1}`
 }

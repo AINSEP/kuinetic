@@ -181,7 +181,9 @@ export const VAR_AXIS_DESCRIPTOR: PrimitiveDescriptor = { id: 'var-axis', channe
 export const TEXT_MARQUEE_DESCRIPTOR: PrimitiveDescriptor = {
   id: 'text-marquee',
   channels: ['translate', 'discrete'],
-  parameters: {},
+  parameters: {
+    speed: { type: 'number', default: '0', finite: true, minimum: 0, cssProperty: '--kui-marquee-speed' },
+  },
   timelines: ['time', 'scroll'],
   reducedMotion: 'disable',
 }

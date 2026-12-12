@@ -69,7 +69,7 @@ import type { Reporter } from './reporter.js'
 import { createCssInstance } from './instances.js'
 import { createLedgerSet } from './owned-styles.js'
 import type { LedgerSet } from './owned-styles.js'
-import { applyStagger, releaseStagger, releaseStaggerGroup, restageAfterRemoval, restageAround } from './stagger.js'
+import { applyStagger, releaseStagger, releaseStaggerGroup, restageAfterRemoval, restageAround, stageStaggerEntrances } from './stagger.js'
 import { planStyles } from './style-plan.js'
 import type { StylePlan } from './style-plan.js'
 import { queryScoped, selectorBreadth } from './target.js'
@@ -148,6 +148,7 @@ interface GroupWrites {
 }
 
 function cssRestartMode(activation: Activation | null, config: ElementConfig, target: CompiledTarget) {
+  if (activation === 'enter-hover') return 'restart'
   const trigger = activation && resolveActivationSpec(activation)
   if (!trigger || trigger.end || trigger.start.kind !== 'events') return
   if (config.activationSource !== undefined) return trigger.source === 'click' ? 'remote-click' : 'restart'
@@ -600,8 +601,10 @@ export class Animator {
    * @overallScore 100
    */
   replay(el: Element, declaration?: string): void {
-    this.reset(el)
+    // Teardown needs to see a changed declaration while the departing effect still owns its
+    // rendered state. Decks use that moment to record the poses for the next arrangement.
     if (declaration !== undefined && declaration !== el.getAttribute(ATTR.source)) el.setAttribute(ATTR.source, declaration)
+    this.reset(el)
     this.process(el)
     this.activate(el)
   }
@@ -946,11 +949,14 @@ export class Animator {
       // viewport-gated track compiles to `var(--kui-above-md, kui-in-up)` and splitting that on
       // commas yields two fragments, neither of which is a keyframe name. See
       // `CompiledPlan.keyframeNames`.
-      const mode = cssRestartMode(stylePlan.activation, context.config, target) ?? (stylePlan.gate === 'scrubbed')
+      const mode = context.config.scrollLatch && stylePlan.gate === 'native-timeline'
+        ? 'latch'
+        : cssRestartMode(stylePlan.activation, context.config, target) ?? (stylePlan.gate === 'scrubbed')
       state.instances.push(createCssInstance(match, matchLedger, target.plan.keyframeNames, mode, target.plan.repeatDelays))
     }
     const jsInstances = this.jsEffectPreparer.prepare({
       timeline: context.config.timeline,
+      scrollLatch: context.config.scrollLatch,
       activation: context.config.activation,
       targetHost: state.host,
       el: match,
@@ -1062,14 +1068,19 @@ export class Animator {
       this.activateOne(el)
       return
     }
-    // A grouped derived match is activated by its host's one group binding (B-a), never its own.
-    if (skipsOwnBinding(state)) return
-    // `planStyles` only sets `activation: null` when `gate !== 'deferred'` (see style-plan.ts);
-    // the early return just above guarantees `gate === 'deferred'` here, so this is always real.
+    // A grouped match enters with its group but replays when the visitor hovers that match.
     const activation = stylePlan.activation!
+    if (activation === 'enter-hover') this.bindFinishedHover(el, state)
+    if (!skipsOwnBinding(state)) this.bindDeferredGate(el, state, config, activation)
+  }
+
+  private bindDeferredGate(el: Element, state: InstanceState, config: ElementConfig, activation: Activation): void {
+    const actions = config.actions
     const releaseBinding = this.binder.bind(el, activation, {
       threshold: config.threshold,
+      ...(config.rootMargin === undefined ? {} : { rootMargin: config.rootMargin }),
       from: config.activationSource,
+      stageEnter: this.staggersOnEnter(activation, config) ? this.stageEntrances : undefined,
       activate: () => this.activateOne(el),
       deactivate: () => this.deactivate(el),
       // Only when the author asked for the four-way reading. Absent, the binder keeps its two-way
@@ -1099,6 +1110,27 @@ export class Animator {
     if (!actions && isOneShot(resolveActivationSpec(activation))) {
       state.releaseActivation = releaseOnce
     }
+  }
+
+  private staggersOnEnter(activation: Activation, config: ElementConfig): boolean {
+    return (activation === 'enter' || activation === 'enter-hover') &&
+      config.timeline === 'time' && config.actions === undefined && config.activationSource === undefined
+  }
+
+  private readonly stageEntrances = (members: readonly Element[]): void => {
+    stageStaggerEntrances(members, (member, cleanup) => {
+      this.states.get(member)!.controller.signal.addEventListener('abort', cleanup, { once: true })
+    })
+  }
+
+  private bindFinishedHover(el: Element, state: InstanceState): void {
+    const release = this.binder.bind(el, 'hover', {
+      threshold: '0%',
+      activate: () => {
+        if (state.status === 'finished' && !state.cancelled) this.activateOne(el)
+      },
+    })
+    state.controller.signal.addEventListener('abort', release)
   }
 
   /**

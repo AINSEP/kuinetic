@@ -1,4 +1,5 @@
 import type { PrepareContext } from '../../core/effect-context.js'
+import { isPausedByScope, watchPauseScope } from '../../core/pause-scope.js'
 import type { Cleanup } from '../../core/types.js'
 import { focalPosition, isVideoSource, paintsOverlay } from '../../shared/media/background.js'
 import { bindVideoPlayback, playVideo } from './media-shared.js'
@@ -317,9 +318,17 @@ export function startPlayback(
   // a calmer one.
   if (options.reducedMotion || options.autoplay === 'never') return () => {}
   if (options.autoplay === 'always') {
-    playVideo(video)
-    return () => {
+    const pause = (): void => {
       if (!video.paused) video.pause()
+    }
+    const unwatch = watchPauseScope(video, video.ownerDocument, (paused) => {
+      if (paused) pause()
+      else playVideo(video)
+    })
+    if (!isPausedByScope(video)) playVideo(video)
+    return () => {
+      unwatch()
+      pause()
     }
   }
   return autoplayInView(video, win)

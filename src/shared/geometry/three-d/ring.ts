@@ -213,9 +213,9 @@ export function ringTravelSign(pole: number, arcDeg: number, inside: boolean, pi
 /** The ring's own parameters, layered over the shared deck ones. */
 export const RING_OWN_PARAMETERS = {
   copies: { type: 'number', default: '1', cssProperty: '--kui-copies', integer: true, finite: true, minimum: 1 },
-  shape: { type: 'keyword', default: 'ring', keywords: ['ring', 'helix', 'sphere', 'coverflow'], cssProperty: '--kui-ring-shape' },
+  shape: { type: 'keyword', default: 'ring', keywords: ['ring', 'helix', 'sphere', 'coverflow', 'curve'], cssProperty: '--kui-ring-shape' },
   'drag-axis': { type: 'keyword', default: 'x', keywords: ['x', 'both'], cssProperty: '--kui-drag-axis' },
-  /** `y` turns about a vertical pole; `x` is a drum turning about a horizontal one. */
+  /** `y` turns about a vertical pole; `x` turns an outward ring or helix about a horizontal one. */
   axis: { type: 'keyword', default: 'y', keywords: ['y', 'x'], cssProperty: '--kui-ring-axis' },
   rise: { type: 'length', default: '32px', cssProperty: '--kui-helix-rise' },
   /** A real angle; positive tilts the camera up and over the ring, the opposite sign of the `rotateX()` it compiles to. */

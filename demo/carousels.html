@@ -70,20 +70,18 @@
     .demo-hero .pill-row { margin-top: 0.5rem; }
     .demo-hero .kui-contract { justify-self: start; }
     /* The orbit's host is a square, 2 x radius + one card: too tall for this stage, so it shrinks whole, around its centre. */
-    .switch-deck[data-kui~='carousel-orbit'] { scale: 0.67; }
+    .switch-deck[data-kui-fx~='carousel-orbit'] { scale: 0.67; }
   }
   .switch-deck {
-    --card-w: clamp(84px, 24vw, 150px); width: 100%; gap: 20px; cursor: grab;
-    transition: translate 620ms cubic-bezier(0.22, 1, 0.36, 1), scale 620ms cubic-bezier(0.22, 1, 0.36, 1);
+    --card-w: clamp(84px, 24vw, 150px); position: relative; width: 100%; gap: 20px; cursor: grab;
   }
-  /* A ring seen from above hangs low on its host (carousel-3d: 88px above the centre, 153px below), so it is lifted to sit evenly. Same timing as the cards. */
-  .switch-deck:is([data-kui~='carousel-3d'], [data-kui~='carousel-3d-high']) { translate: 0 calc(var(--card-w) * -0.32); }
+  /* A ring seen from above hangs low on its host, so lift it to sit evenly. */
+  .switch-deck:is([data-kui-fx~='carousel-3d'], [data-kui-fx~='carousel-3d-high']) { top: calc(var(--card-w) * -0.32); }
   /* A ring seen from inside is wider than the stage at any card size, so it shrinks whole and no card is sliced at the stage's edge. Its sweep sits 0.385 of a card left of centre, so it is nudged back. */
-  .switch-deck[data-kui~='carousel-3d-inside'] { --fit: 0.65; scale: var(--fit); translate: calc(var(--card-w) * 0.385 * var(--fit)) 0; }
-  @media (max-width: 1199px) { .switch-deck[data-kui~='carousel-3d-inside'] { --fit: 0.52; } }
-  @media (max-width: 999px) { .switch-deck[data-kui~='carousel-3d-inside'] { --fit: 0.7; } }
-  @media (max-width: 767px) { .switch-deck[data-kui~='carousel-3d-inside'] { --fit: 0.48; } }
-  @media (prefers-reduced-motion: reduce) { .switch-deck { transition: none; } }
+  .switch-deck[data-kui-fx~='carousel-3d-inside'] { --fit: 0.65; scale: var(--fit); left: calc(var(--card-w) * 0.385 * var(--fit)); }
+  @media (max-width: 1199px) { .switch-deck[data-kui-fx~='carousel-3d-inside'] { --fit: 0.52; } }
+  @media (max-width: 999px) { .switch-deck[data-kui-fx~='carousel-3d-inside'] { --fit: 0.7; } }
+  @media (max-width: 767px) { .switch-deck[data-kui-fx~='carousel-3d-inside'] { --fit: 0.48; } }
 
   /* ---------- groups and demos, as showcase.html ---------- */
   .group-head h2 { font-size: clamp(1.75rem, 1vw + 1.4rem, 2.35rem); letter-spacing: -0.03em; line-height: 1.08; max-width: 22ch; }
@@ -94,10 +92,9 @@
   .stage-foot { margin-top: 1.25rem; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0.6rem; }
 
   main .kui-contract {
-    display: inline-flex; flex-direction: row; align-items: center; justify-content: flex-start;
-    flex-wrap: nowrap; gap: 0.85rem;
+    display: inline-flex;
     max-width: 100%; margin: 1.35rem 0 0;
-    padding: 0.45rem 0.5rem 0.45rem 0.95rem;
+    padding: 0.45rem 0.95rem;
     border-radius: 10px;
     font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
     font-size: 0.76rem; line-height: 1.5;
@@ -105,14 +102,13 @@
   }
   :root[data-theme='dark'] main .kui-contract { color: var(--accent-ink); background: var(--accent); }
   main .kui-contract code {
-    min-width: 8ch; overflow-x: auto; white-space: nowrap;
+    max-width: 100%; overflow-x: auto; white-space: nowrap;
     font: inherit; color: inherit; background: none; border: none; padding: 0;
     padding-bottom: 0.3rem;
     scrollbar-width: thin;
     padding-right: 1.75rem;
     mask-image: linear-gradient(to right, #000 calc(100% - 1.75rem), transparent 100%);
   }
-  main .kui-contract .kui-show-code-toggle { margin: 0; opacity: 1; }
 
   .motion-pause {
     display: inline-flex; align-items: center; gap: 0.45rem;
@@ -150,11 +146,12 @@
   .orbit { width: min(100%, 760px); --card-w: clamp(64px, 11vw, 104px); --card-ratio: 1; }
   .orbit-word { margin: 0; font-size: clamp(1.35rem, 0.4rem + 4.6vw, 4.25rem); font-weight: 800; letter-spacing: -0.04em; line-height: 1; color: var(--fg); }
 
-  .helix { inline-size: min(100%, 560px); margin-inline: auto; --card-w: 100px; --card-ratio: 10 / 13; }
+  .stage.fit-stage { overflow: visible; }
+  .helix { inline-size: min(100%, 560px); margin-inline: auto; --card-w: clamp(76px, 22vw, 100px); --card-ratio: 10 / 13; }
   .drum { inline-size: min(100%, 460px); margin-inline: auto; --card-w: min(420px, 84vw); --card-ratio: 16 / 10; }
   .spheres { display: grid; gap: 2rem; }
   @media (min-width: 900px) { .spheres { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-  .sphere-cell { display: grid; justify-items: center; gap: 1rem; overflow-x: clip; padding-block: 2rem; }
+  .sphere-cell { display: grid; justify-items: center; gap: 1rem; padding-block: 2rem; }
   .sphere { --card-w: clamp(44px, 13vw, 56px); --card-ratio: 8 / 11; }
 
   /* The ring is far wider than the window and sits mostly above it: only its bottom arc shows. Pinned to the window's bottom, so a shorter window keeps the arc. */
@@ -230,6 +227,7 @@
   /* The section is tall and the demo sticks, so the row stays on screen for its whole distance. */
   .scroll-area { min-block-size: 300vh; }
   .scroll-pin { position: sticky; top: 12vh; }
+  #curve-scroll-demo { max-inline-size: 75svh; margin-inline: auto; }
   .ripple > img { --phase: calc((var(--kui-row-centre) + var(--kui-row-cycle) + var(--kui-row-x)) / var(--kui-row-width) * 360deg); translate: 0 calc(clamp(-24, var(--kui-motion-speed, 0) / 12, 24) * 1px * sin(var(--phase))); }
   /* Portrait art: a taller slot and a centred crop keep the subject in frame. */
   #ripple-demo > img, #tilt-demo > img { inline-size: 170px; block-size: 240px; object-position: center; }
@@ -371,7 +369,6 @@
 <body>
 
   <header class="site-header" data-od-id="header" data-kui="header-hide-on-scroll" data-nav-root>
-    <div class="kui-nav-backdrop" data-nav-backdrop hidden></div>
     <a href="./index.html" class="logo" aria-label="kUInetic home">
       <span class="logo-mark" aria-hidden="true"><span class="logo-dot" data-kui="orbit 3.5s"></span></span>
       <strong class="wordmark">k<b>UI</b>netic</strong>
@@ -411,7 +408,7 @@
             <button type="button" value="carousel-loop target:img spin:40s hover:none pause:#switch-pause lightbox:true">carousel-loop</button>
             <button type="button" class="motion-pause" id="switch-pause" aria-label="Pause"></button>
           </div>
-          <p class="kui-contract"><code id="switcher-attr">data-kui="carousel-3d target:img spin:40s hover:none pause:#switch-pause lightbox:true"</code><button type="button" class="kui-show-code-toggle" data-show-code-target="switcher-deck">Show code</button></p>
+          <p class="kui-contract"><code id="switcher-attr"></code><button type="button" class="kui-show-code-toggle" data-show-code-target="switcher-deck">Show code</button></p>
           <nav class="hero-index" aria-label="On this page">
             <a href="#rings">Rings</a>
             <a href="#stacks">Stacks</a>
@@ -445,7 +442,7 @@
         <article class="demo" id="carousel-3d">
           <div class="demo-head">
             <h3>Four ring views</h3>
-            <p class="kui-contract"><code>data-kui="carousel-3d tilt:12deg target:img spin:32s hover:none pause:#rings-pause lightbox:true"</code><button type="button" class="kui-show-code-toggle" data-show-code-target="rings-demo">Show code</button></p>
+            <p class="kui-contract"><code data-show-code-caption></code><button type="button" class="kui-show-code-toggle" data-show-code-target="rings-demo">Show code</button></p>
           </div>
           <div class="stage">
             <div class="rings-row" id="rings-demo">
@@ -660,8 +657,8 @@
           <h3>Helix</h3>
           <p class="kui-contract"><code data-show-code-caption></code><button type="button" class="kui-show-code-toggle" data-show-code-target="helix-demo">Show code</button></p>
         </div>
-        <div class="stage">
-          <div class="helix" id="helix-demo" aria-label="Pop-art comic halftone portraits, on a helix" data-kui="carousel-3d shape:helix rise:32px arc:540deg radius:240px spin:30s hover:none target:img pause:#helix-pause lightbox:true">
+        <div class="stage fit-stage">
+          <div class="helix" id="helix-demo" aria-label="Pop-art comic halftone portraits, on a helix" data-kui="carousel-3d shape:helix axis:x rise:32px arc:540deg radius:170px spin:30s hover:none target:img pause:#helix-pause lightbox:true">
             <img class="card" src="./assets/anim-comic/comic-01.jpg" alt="Pop-art faces cut into four colour strips, halftone dots over each" loading="lazy" />
             <img class="card" src="./assets/anim-comic/comic-02.jpg" alt="A man looking up against a yellow starburst on hot pink" loading="lazy" />
             <img class="card" src="./assets/anim-comic/comic-03.jpg" alt="A blue-toned pop-art face in profile with wide eyes" loading="lazy" />
@@ -707,12 +704,29 @@
         </div>
       </article>
 
+      <article class="demo" id="gallery-curve">
+        <div class="demo-head">
+          <h3>Curved images</h3>
+          <p class="kui-contract"><code data-show-code-caption></code><button type="button" class="kui-show-code-toggle" data-show-code-target="curve-timed-demo">Show code</button></p>
+        </div>
+        <div class="stage" id="curve-timed-demo" aria-label="Curving pastel landscapes" data-kui="carousel-3d shape:curve spin:16s hover:none controls:arrows pause:#curve-timed-pause">
+          <figure><img src="./assets/pastel-surreal/pastel-03.jpg" alt="A woman resting on a peach cloud beside pink stairs" width="800" height="1000" loading="lazy" /></figure>
+          <figure><img src="./assets/pastel-surreal/pastel-24.jpg" alt="A glass arch in a lavender field" width="800" height="1000" loading="lazy" /></figure>
+          <figure><img src="./assets/pastel-surreal/pastel-34.jpg" alt="A glowing door standing in lavender water" width="800" height="1000" loading="lazy" /></figure>
+          <figure><img src="./assets/pastel-surreal/pastel-42.jpg" alt="Pink arches over a flower garden" width="800" height="1000" loading="lazy" /></figure>
+          <figure><img src="./assets/pastel-surreal/pastel-52.jpg" alt="An arched niche holding a small cloud" width="800" height="1000" loading="lazy" /></figure>
+        </div>
+        <div class="stage-foot">
+          <button type="button" class="motion-pause" id="curve-timed-pause" aria-label="Pause the curve"></button>
+        </div>
+      </article>
+
       <article class="demo" id="gallery-sphere">
         <div class="demo-head">
           <h3>Sphere</h3>
           <p class="kui-contract"><code data-show-code-caption></code><button type="button" class="kui-show-code-toggle" data-show-code-target="sphere-demo">Show code</button></p>
         </div>
-        <div class="stage spheres" id="sphere-demo">
+        <div class="stage fit-stage spheres" id="sphere-demo">
           <div class="sphere-cell">
             <div class="sphere" aria-label="Portraits, on a spinning sphere" data-kui="carousel-3d shape:sphere gap:48px spin:30s hover:none target:img pause:#sphere-pause lightbox:true">
               <img class="card" src="./assets/modeling/modeling_01.jpg" alt="Silver-haired woman, eyes covered by a red satin blindfold" loading="lazy" />
@@ -760,7 +774,7 @@
             <p class="kui-contract"><code data-show-code-caption></code><button type="button" class="kui-show-code-toggle" data-show-code-target="stack-demo">Show code</button></p>
           </div>
           <div class="stage stack-stage">
-            <div class="plain-stack" id="stack-demo" aria-label="Painted landscapes, stacked" data-kui="carousel-stack target:img autoplay:2s hover:none pause:#stack-pause lightbox:true">
+            <div class="plain-stack" id="stack-demo" aria-label="Painted landscapes, stacked" data-kui="carousel-stack target:img autoplay:500ms duration:320ms hover:none pause:#stack-pause lightbox:true">
               <img class="card" src="./assets/anim-ghibli/ghibli-01.jpg" alt="A lone tree on a green hilltop under a blue sky" loading="lazy" />
               <img class="card" src="./assets/anim-ghibli/ghibli-02.jpg" alt="A black cat on a stone bridge over a turquoise stream" loading="lazy" />
               <img class="card" src="./assets/anim-ghibli/ghibli-03.jpg" alt="A black cat on a wall above a harbour town and a floating castle" loading="lazy" />
@@ -1142,6 +1156,22 @@
           </div>
         </article>
 
+        <article class="demo scroll-area" id="gallery-curve-scroll">
+          <div class="demo-head">
+            <h3>Scroll-driven curve</h3>
+            <p class="kui-contract"><code data-show-code-caption></code><button type="button" class="kui-show-code-toggle" data-show-code-target="curve-scroll-demo">Show code</button></p>
+          </div>
+          <div class="scroll-pin">
+            <div class="stage" id="curve-scroll-demo" aria-label="Curving forest scenes, driven by scroll" data-kui="carousel-3d shape:curve timeline:scroll distance:200vh">
+              <figure><img src="./assets/fantasy-glowforest/glowforest-02.jpg" alt="Violet trees beside a starlit stream" width="900" height="1600" loading="lazy" /></figure>
+              <figure><img src="./assets/fantasy-glowforest/glowforest-08.jpg" alt="Glowing stags in a neon forest" width="900" height="1600" loading="lazy" /></figure>
+              <figure><img src="./assets/fantasy-glowforest/glowforest-09.jpg" alt="Lime-green mushrooms in a mossy woodland" width="900" height="1600" loading="lazy" /></figure>
+              <figure><img src="./assets/fantasy-glowforest/glowforest-10.jpg" alt="Teal mushrooms on a dark log" width="900" height="1600" loading="lazy" /></figure>
+              <figure><img src="./assets/fantasy-glowforest/glowforest-12.jpg" alt="A willow tree with pink lights beside a lake" width="900" height="1600" loading="lazy" /></figure>
+            </div>
+          </div>
+        </article>
+
         <article class="demo" id="gallery-archive">
           <div class="demo-head">
             <h3>Column or line</h3>
@@ -1205,6 +1235,34 @@
           </article>
         </div>
 
+        <article class="demo" id="carousel-warp">
+          <div class="demo-head">
+            <h3>Warp slideshow</h3>
+            <p class="kui-contract"><code data-show-code-caption></code><button type="button" class="kui-show-code-toggle" data-show-code-target="warp-advanced">Show code</button></p>
+          </div>
+          <div id="warp-advanced" data-kui="pause-scope pause:#warp-advanced-pause">
+            <div class="shows">
+              <div class="show" aria-label="Colourful cityscapes" data-kui="carousel-warp autoplay:5s target:'.show-list > li'">
+                <ul class="show-list">
+                  <li><img src="./assets/candy-architecture/candy-16.jpg" alt="A pink terrace and an orange door" loading="lazy" /></li>
+                  <li><img src="./assets/candy-architecture/candy-19.jpg" alt="White curved buildings under blue sky" loading="lazy" /></li>
+                  <li><img src="./assets/candy-architecture/candy-22.jpg" alt="A pink cloud shaped like a skyscraper" loading="lazy" /></li>
+                </ul>
+              </div>
+              <div class="show" aria-label="Painted countryside" data-kui="carousel-warp autoplay:6s target:'.show-list > li'">
+                <ul class="show-list">
+                  <li><img src="./assets/anim-ghibli/ghibli-01.jpg" alt="A lone tree on a green hilltop" loading="lazy" /></li>
+                  <li><img src="./assets/anim-ghibli/ghibli-04.jpg" alt="A pink blossom tree reflected in a lake" loading="lazy" /></li>
+                  <li><img src="./assets/anim-ghibli/ghibli-10.jpg" alt="A cottage and a swing beneath a huge cloud" loading="lazy" /></li>
+                </ul>
+              </div>
+            </div>
+            <div class="stage-foot">
+              <button type="button" class="btn" id="warp-advanced-pause" aria-label="Pause both slideshows"></button>
+            </div>
+          </div>
+        </article>
+
         <article class="demo" id="carousel">
           <div class="demo-head">
             <h3>Step deck</h3>
@@ -1235,7 +1293,7 @@
           <div class="stage vdecks">
             <div class="vdeck-card">
               <h4>With <code>swipe-y</code></h4>
-              <p class="kui-contract"><code>&lt;div data-kui="swipe-y"&gt;&lt;div data-kui="carousel target:.vdeck-slide controls:auto …"&gt;</code><button type="button" class="kui-show-code-toggle" data-show-code-target="vdeck-swipe-demo">Show code</button></p>
+              <p class="kui-contract"><code data-show-code-caption></code><button type="button" class="kui-show-code-toggle" data-show-code-target="vdeck-swipe-demo">Show code</button></p>
               <div class="vdeck-swipe" id="vdeck-swipe-demo" data-kui="swipe-y">
                 <div class="vdeck" data-kui="carousel target:.vdeck-slide controls:auto peek:56% rest:0.6 main:0.85">
                   <div class="vdeck-viewport">

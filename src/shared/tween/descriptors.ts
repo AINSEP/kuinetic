@@ -26,7 +26,7 @@ const timelines: readonly Timeline[] = ['time', 'view', 'scroll', 'pin']
 
 // Authored properties select both the tracks and the channel claims.
 export const TWEEN_DESCRIPTOR: PrimitiveDescriptor = {
-  id: 'tween', channels: [], parameters, timelines, perfClass: 'layout',
+  id: 'tween', channels: [], parameters, timelines, perfClass: 'paint',
 }
 export const TWEEN_FROM_DESCRIPTOR: PrimitiveDescriptor = { ...TWEEN_DESCRIPTOR, id: 'tween-from' }
 

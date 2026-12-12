@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { compile } from '../src/core/compile.js'
 import { createParams } from '../src/core/js-params.js'
 import { createStyleLedger } from '../src/core/owned-styles.js'
@@ -12,7 +12,10 @@ import { catalogRegistry } from './support/registry.js'
 const registry = catalogRegistry()
 const plan = (source: string) => compile(parse(source), registry, 'time')
 
-afterEach(() => document.body.replaceChildren())
+afterEach(() => {
+  vi.unstubAllGlobals()
+  document.body.replaceChildren()
+})
 
 describe('tween CSS properties', () => {
   it('accepts length-valued geometry and case-sensitive custom properties through typed fx', () => {
@@ -40,56 +43,102 @@ describe('tween CSS properties', () => {
     expect(plan('tween --kui-tween-x:3 --:2').warnings.join()).toContain('unknown parameter')
   })
 
-  it('installs shareable CSS rules while resolving each nested element’s own values', () => {
+  it('uses static geometry blocks with local slots and creates no style elements', () => {
     document.body.innerHTML = `<div id="parent" data-kui="tween width:'40,80,120'">
       <div id="child" data-kui="tween width:'10,,30'"></div>
     </div>`
     const parent = document.querySelector<HTMLElement>('#parent')!
     const child = document.querySelector<HTMLElement>('#child')!
+    const styleElements = [...document.querySelectorAll('style')]
     const animator = animatorOverBody().start()
     try {
       const name = parent.style.animationName
+      expect(name).toBe('kui-tween-keys3-width')
       expect(child.style.animationName).toBe(name)
-      const sheets = Array.from(document.head.querySelectorAll('style')).filter((sheet) => sheet.textContent!.includes(name))
-      expect(sheets).toHaveLength(1)
-      expect(sheets[0]!.textContent).toContain(`50% { width: var(--${name}-1); }`)
+      expect([...document.querySelectorAll('style')]).toEqual(styleElements)
       expect(parent.style.getPropertyValue(`--${name}-1`)).toBe('80px')
       expect(child.style.getPropertyValue(`--${name}-1`)).toBe('10px')
       animator.reset(child)
       expect(child.hasAttribute('style')).toBe(false)
-      expect(sheets[0]!.isConnected).toBe(true)
       animator.reset(parent)
-      expect(sheets[0]!.isConnected).toBe(false)
+      expect(parent.hasAttribute('style')).toBe(false)
     } finally {
       animator.destroy()
     }
   })
 
-  it('keeps tween-from rules in the animated element’s shadow root', () => {
+  it('shares constructed tween-from rules in a shadow root and releases the last user', () => {
+    const registerProperty = vi.fn()
+    vi.stubGlobal('CSS', { registerProperty, supports: () => true })
     const root = document.createElement('div').attachShadow({ mode: 'open' })
-    const el = document.createElement('div')
-    root.append(el)
+    Object.defineProperty(root, 'adoptedStyleSheets', { value: [], writable: true })
+    const elements = [document.createElement('div'), document.createElement('div')]
+    root.append(...elements)
     const compiled = plan('tween-from --size:10px')
     const cssName = compiled.keyframeNames[0]!
     const entry = compiled.jsEffects[0]!
-    const style = createStyleLedger(el)
-    const instance = entry.variant!.prepare!(el, createParams({}), { style } as PrepareContext)
+    const styles = elements.map((el) => createStyleLedger(el))
+    const instances = elements.map((el, i) => entry.variant!.prepare!(el, createParams({}), { style: styles[i] } as PrepareContext))
     try {
-      expect(instance.setupOnly).toBe(true)
-      expect(root.querySelector('style')?.textContent).toBe(`@keyframes ${cssName} { from { --size: var(--${cssName}-0); } }`)
-      expect(el.style.getPropertyValue(`--${cssName}-0`)).toBe('10px')
+      expect(instances.every(({ setupOnly }) => setupOnly)).toBe(true)
+      expect(registerProperty).toHaveBeenCalledTimes(1)
+      expect(registerProperty).toHaveBeenCalledWith({
+        name: '--size', syntax: '<length-percentage>', initialValue: '0px', inherits: true,
+      })
+      expect(root.querySelector('style')).toBeNull()
+      expect(root.adoptedStyleSheets).toHaveLength(1)
+      expect(root.adoptedStyleSheets[0]!.cssRules).toHaveLength(1)
+      expect(root.adoptedStyleSheets[0]!.cssRules[0]!.cssText).toContain(`--size: var(--${cssName}-0)`)
+      expect(elements[0]!.style.getPropertyValue(`--${cssName}-0`)).toBe('10px')
+      instances[0]!.destroy()
+      expect(root.adoptedStyleSheets).toHaveLength(1)
+    } finally {
+      instances[1]!.destroy()
+      styles.forEach((style) => style.restore())
+    }
+    expect(root.adoptedStyleSheets).toEqual([])
+  })
+
+  it('plays custom keyframes when registration is missing and leaves the stylesheet list clean', () => {
+    vi.stubGlobal('CSS', {})
+    const root = document.createElement('div').attachShadow({ mode: 'open' })
+    Object.defineProperty(root, 'adoptedStyleSheets', { value: [], writable: true })
+    const el = document.createElement('div')
+    root.append(el)
+    const effect = plan("tween --label:'closed,open'").jsEffects[0]!
+    const style = createStyleLedger(el)
+    const instance = effect.variant!.prepare!(el, createParams({}), { style } as PrepareContext)
+    try {
+      expect(root.adoptedStyleSheets[0]!.cssRules).toHaveLength(1)
+      expect(root.querySelector('style')).toBeNull()
     } finally {
       instance.destroy()
       style.restore()
     }
-    expect(root.querySelector('style')).toBeNull()
+    expect(root.adoptedStyleSheets).toEqual([])
   })
 
   it('keeps alternative viewport gates on distinct value slots', () => {
     const compiled = plan('tween width:80 below:md, tween width:140 above:md')
-    expect(compiled.keyframeNames).toHaveLength(2)
-    expect(compiled.keyframeNames[0]).not.toBe(compiled.keyframeNames[1])
+    expect(compiled.keyframeNames).toEqual(['kui-tween-to-width', 'kui-tween-to-width'])
+    const slot = '--kui-tween-to-width-0'
+    const below = `${slot}-any-md-any-any`
+    const above = `${slot}-md-any-any-any`
+    expect(compiled.vars[below]).toBe('var(--kui-below-md-value) 80px')
+    expect(compiled.vars[above]).toBe('var(--kui-above-md-value) 140px')
+    expect(compiled.vars[slot]).toBe(`var(${above}, var(${below}))`)
     expect(compiled.warnings).toEqual([])
+  })
+
+  it('classifies only geometry tracks as layout in a mixed tween', () => {
+    const compiled = plan("tween opacity:0.5 width:80 svg-x:'10,20' --level:'0,1'")
+    expect(compiled.keyframePerfClasses).toEqual(['paint', 'layout', 'layout', 'paint'])
+    expect(plan('tween-from x:20 opacity:0').keyframePerfClasses).toEqual(['paint', 'paint'])
+    const toggle = plan('tween width:80 --level:1 toggle:true').jsEffects[0]!
+    expect(toggle.variant?.transitions).toMatchObject([
+      { property: 'width', perfClass: 'layout' },
+      { property: '--level', perfClass: 'paint' },
+    ])
   })
 
   it('uses scalar destinations for toggles and refuses lists', () => {

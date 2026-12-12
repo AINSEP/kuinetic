@@ -29,9 +29,9 @@ export const MAX_FRAME_MS = 100
  * @complexity O(1) time and space.
  * @overallScore 100
  */
-export function clampPeriod(ms: number): number {
+export function clampPeriod(ms: number, minimumMs = MIN_PERIOD_MS): number {
   if (!Number.isFinite(ms) || ms === 0) return 0
-  return Math.sign(ms) * Math.max(MIN_PERIOD_MS, Math.abs(ms))
+  return Math.sign(ms) * Math.max(minimumMs, Math.abs(ms))
 }
 
 /**

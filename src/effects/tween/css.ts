@@ -1,5 +1,5 @@
 import type { TweenBlock, TweenBlockRead, TweenBlockStop } from '../../shared/tween/tracks.js'
-import { tweenBlocks } from '../../shared/tween/tracks.js'
+import { geometryTweenBlocks, tweenBlocks, tweenPropertySlot } from '../../shared/tween/tracks.js'
 
 /**
  * The web's rendering of a shared tween block: `--kui-tween-*` custom-property names and CSS
@@ -65,5 +65,14 @@ export function tweenKeyframesCss(block: TweenBlock): string {
 
 /** Every tween block's CSS by ident, for the generator to splice into `tween.css` in place. */
 export function generatedTweenBlocks(): Record<string, string> {
-  return Object.fromEntries(tweenBlocks().map((block) => [block.id, tweenKeyframesCss(block)]))
+  const groups = tweenBlocks().map((block) => [block.id, tweenKeyframesCss(block)])
+  const geometry = geometryTweenBlocks().map(({ id, property, stops }) => {
+    const frames = stops.flatMap(({ at, values }) => {
+      if (values === null) return []
+      const selector = typeof at === 'number' ? `${at}%` : at
+      return [`    ${selector} { ${property}: var(${tweenPropertySlot(id, values)}); }`]
+    })
+    return [id, `  @keyframes ${id} {\n${frames.join('\n')}\n  }`]
+  })
+  return Object.fromEntries([...groups, ...geometry])
 }

@@ -157,6 +157,24 @@ describe('parse', () => {
       expect(parse('fade-up on:hover').activation).toBe('hover')
     })
 
+    it('hoists a quoted root margin and rejects unsupported observer units', () => {
+      expect(parse("fade-up root-margin:'0px 0px -12.5% 0PX'").rootMargin).toBe('0px 0px -12.5% 0px')
+      expect(parse('fade-up target:.item root-margin:-20px').specs[0]?.hoists?.rootMargin).toBe('-20px')
+      expect(parse('fade-up root-margin:2rem').warnings.join()).toContain('one to four px or % values')
+      expect(parse("fade-up root-margin:'0px 0px 0px 0px 0px'").rootMargin).toBeUndefined()
+    })
+
+    it('accepts true and false for a scroll latch and scopes a target override', () => {
+      expect(parse('parallax-y latch:true').latch).toBe('true')
+      expect(parse('fade-up target:.item latch:false').specs[0]?.hoists?.latch).toBe('false')
+      expect(parse('fade-up latch:once').warnings.join()).toContain('expected true or false')
+    })
+
+    it('accepts the hover-replaying entrance as a standalone activation', () => {
+      expect(parse('fade-up on:enter-hover').activation).toBe('enter-hover')
+      expect(parse('fade-up on:enter-hover/leave').warnings.join()).toContain('must be used on its own')
+    })
+
     it('hoists timeline: and threshold:', () => {
       const result = parse('parallax-y timeline:view threshold:30%')
       expect(result.timeline).toBe('view')

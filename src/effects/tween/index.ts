@@ -1,6 +1,7 @@
 import type { Registry } from '../../core/registry.js'
 import type {
   EffectSpec,
+  EffectInstance,
   EffectVariant,
   ParameterSchema,
   Preset,
@@ -13,8 +14,11 @@ import type { PrimitiveDescriptor } from '../../shared/motion/descriptors.js'
 import { createJsInstance } from '../../core/instances.js'
 import { claimStyleValue } from '../../core/owned-styles.js'
 import { prepareToggle, toggleProperty } from './toggle.js'
-import { installPropertyRule, readPropertyTracks } from './css-properties.js'
+import { readPropertyTracks } from './css-properties.js'
 import type { PropertyTrack } from './css-properties.js'
+import { adoptCustomTweenRule, registerCustomTweenProperty } from './custom-properties.js'
+import { gateMatches } from '../../core/breakpoints.js'
+import type { PrepareContext } from '../../core/effect-context.js'
 import { TWEEN_GROUP_CHANNELS, TWEEN_PROPERTIES, TWEEN_SCHEMA } from './properties.js'
 import type { TweenGroup } from './properties.js'
 import { planTween, readTween } from '../../shared/tween/model.js'
@@ -35,7 +39,7 @@ import { writeWaypoints } from './waypoints.js'
  * **It renders as CSS keyframes, like the rest of the catalog.** That is worth stating because
  * "arbitrary values" reads like a reason to reach for JavaScript, and it is not one: the compiler
  * already writes author values into custom properties. The grouped vocabulary selects shipped
- * keyframes; additional web properties use a generated rule with the same CSS timing.
+ * keyframes. Site-defined custom properties use a constructed stylesheet with the same timing.
  *
  * **The other half of "from the element's current state" is free.** A keyframe block that declares
  * only a `to` step has its `from` step constructed by the browser from the element's own computed
@@ -98,7 +102,7 @@ function buildVariant(
   const read = readTween(direction, spec.params, warn)
   const { params } = read
   const touched = read.groups
-  const { tracks: properties, schema } = readPropertyTracks(direction, spec.gate, params, warn)
+  const { tracks: properties, schema, gatedVars } = readPropertyTracks(direction, spec.gate, params, warn)
   if (touched.length === 0 && properties.length === 0) {
     warn(
       `"${spec.name}" names no properties to animate — add at least one, e.g. ` +
@@ -119,19 +123,25 @@ function buildVariant(
       ...plan.tracks.map(({ group, waypoints }) => tweenKeyframesFor(group, direction, waypoints?.count)),
       ...properties.map(({ name }) => name),
     ],
+    keyframePerfClasses: [
+      ...plan.tracks.map(() => 'paint' as const),
+      ...properties.map(({ perfClass }) => perfClass),
+    ],
     params,
     schema,
+    gatedVars,
   }
-  const toggle = plan.toggle.eligible && properties.every(({ slots }) => Object.keys(slots).length === 1)
+  const toggle = plan.toggle.eligible && properties.every(({ values }) => values.length === 1)
   if (plan.toggle.requested && !toggle) warn('toggle:true needs a scalar tween')
   if (toggle) {
     variant.keyframes = []
+    delete variant.keyframePerfClasses
     variant.transitions = [
       ...touched.map((group) => ({ property: toggleProperty(group), easing: `var(--kui-tween-${group}-ease, var(--kui-tween-${group}-default-ease, ease-out))` })),
-      ...properties.map(({ property }) => ({ property })),
+      ...properties.map(({ property, perfClass }) => ({ property, perfClass })),
     ]
   }
-  variant.prepare = prepareTween(touched, toggle, params.perspective, properties)
+  variant.prepare = prepareTween(touched, toggle, properties, { perspective: params.perspective, gate: spec.gate })
   return variant
 }
 
@@ -159,32 +169,56 @@ function writeGroupSchema(
 function prepareTween(
   touched: TweenGroup[],
   toggle: boolean,
-  perspective: string | undefined,
   properties: PropertyTrack[],
+  { perspective, gate }: { perspective: string | undefined; gate: EffectSpec['gate'] },
 ): EffectVariant['prepare'] {
-  if (!toggle && perspective === undefined && properties.length === 0) return
+  const custom = properties.filter(({ property }) => property.startsWith('--'))
+  if (!toggle && perspective === undefined && custom.length === 0) return
   return (el, params, ctx) => {
     const parent = el.parentElement
     const distance = params.text('perspective')
     const release = parent && distance ? claimStyleValue(parent, 'perspective', distance) : undefined
-    for (const { slots } of properties) {
+    for (const track of custom) {
+      registerCustomTweenProperty(el, track)
+      const { slots } = track
       for (const [slot, value] of Object.entries(slots)) ctx.style.set(slot, value)
     }
-    if (!toggle) {
-      const removeRules = properties.map((track) => installPropertyRule(el, track))
-      return { ...inertInstance(() => {
-        removeRules.forEach((remove) => remove())
-        release?.()
-      }), setupOnly: true }
-    }
-    const stopToggle = prepareToggle(el, touched, ctx, properties.map(({ property, slots }) => ({
-      property, to: `var(${Object.keys(slots)[0]!})`,
+    if (!toggle) return prepareCustomTracks(el, ctx, custom, { gate, release })
+    const stopToggle = prepareToggle(el, touched, ctx, properties.map(({ property, slots, values }) => ({
+      property, to: property.startsWith('--') ? `var(${Object.keys(slots)[0]!})` : values[0]!,
     })))
     return createJsInstance({ activate() {}, destroy() {
       stopToggle()
       release?.()
     } })
   }
+}
+
+function prepareCustomTracks(
+  el: Element,
+  ctx: PrepareContext,
+  tracks: PropertyTrack[],
+  { gate, release }: { gate: EffectSpec['gate']; release?: () => void },
+): EffectInstance {
+  const fallback: PropertyTrack[] = []
+  const cleanups = tracks.flatMap((track) => {
+    const cleanup = adoptCustomTweenRule(el, track)
+    if (cleanup) return [cleanup]
+    if (track.kind !== 'from') fallback.push(track)
+    return []
+  })
+  const destroy = (): void => {
+    cleanups.forEach((cleanup) => cleanup())
+    release?.()
+  }
+  if (fallback.length === 0) return { ...inertInstance(destroy), setupOnly: true }
+  return createJsInstance({
+    activate() {
+      if (!gateMatches(gate, ctx.win)) return
+      for (const { property, values } of fallback) ctx.style.set(property, values.at(-1)!)
+    },
+    destroy,
+  })
 }
 
 /**
@@ -218,8 +252,7 @@ function groupEasing(direction: TweenDirection, authored: TweenEasing) {
  *
  * `channels: []` is the honest static answer and not an oversight: on its own the primitive writes
  * nothing, and every channel it ends up claiming comes from `variantFor` reading the attribute.
- * `perfClass: 'layout'` is the upper bound because the same primitive can animate dimensions
- * and compositor properties.
+ * Geometry tracks override the primitive's paint classification with layout.
  *
  * @complexity O(p) time and space in the shared schema's size.
  * @overallScore 100

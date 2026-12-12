@@ -62,6 +62,42 @@ describe('createCssInstance ownership', () => {
     await expect(instance.finished).resolves.toBeUndefined()
   })
 
+  it('latches each owned native animation independently when it finishes', async () => {
+    const el = document.createElement('div')
+    let end!: () => void
+    const owned = { ...fakeAnimation('kui-in-up'), pause: vi.fn(), finished: new Promise<Animation>((resolve) => { end = () => resolve(owned) }) }
+    const consumer = { ...fakeAnimation('consumer'), pause: vi.fn() }
+    withAnimations(el, [owned, consumer])
+    const instance = createCssInstance(el, createStyleLedger(el), ['kui-in-up'], 'latch')
+    instance.activate()
+    expect(owned.pause).not.toHaveBeenCalled()
+    end()
+    await instance.finished
+    expect(owned.pause).toHaveBeenCalledOnce()
+    expect(consumer.pause).not.toHaveBeenCalled()
+  })
+
+  it.each(['cancel', 'destroy'] as const)('disarms a pending latch on %s', async (stop) => {
+    const el = document.createElement('div')
+    const owned = { ...fakeAnimation('kui-in-up'), pause: vi.fn() }
+    withAnimations(el, [owned])
+    const instance = createCssInstance(el, createStyleLedger(el), ['kui-in-up'], 'latch')
+    instance.activate()
+    instance[stop]()
+    await instance.finished
+    expect(owned.pause).not.toHaveBeenCalled()
+  })
+
+  it('settles a latched animation whose native completion rejects', async () => {
+    const el = document.createElement('div')
+    const owned = { ...fakeAnimation('kui-in-up'), pause: vi.fn(), finished: Promise.reject(new Error('canceled')) }
+    withAnimations(el, [owned])
+    const instance = createCssInstance(el, createStyleLedger(el), ['kui-in-up'], 'latch')
+    instance.activate()
+    await instance.finished
+    expect(owned.pause).not.toHaveBeenCalled()
+  })
+
   it('settles a scrubbed instance immediately and never touches its play state', async () => {
     // `timeline: pin` compiles to a paused animation seeked by `--kui-progress`, so it has no
     // notion of "starting". Writing `running` on activate would hand it to the document timeline
@@ -94,6 +130,20 @@ describe('createCssInstance ownership', () => {
     expect(owned.finish).toHaveBeenCalledOnce()
     expect(consumer.cancel).not.toHaveBeenCalled()
     expect(consumer.finish).not.toHaveBeenCalled()
+  })
+
+  it('drops an activated animation name before the ledger restores the author style', () => {
+    const el = document.createElement('div')
+    el.style.animationName = 'author-pulse'
+    const ledger = createStyleLedger(el)
+    ledger.set('animation-name', 'kui-in-up')
+    const instance = createCssInstance(el, ledger, ['kui-in-up'])
+    instance.activate()
+
+    instance.destroy()
+    expect(getComputedStyle(el).animationName).toBe('none')
+    ledger.restore()
+    expect(el.style.animationName).toBe('author-pulse')
   })
 
   it('reverses only a finished owned animation on repeat activation', () => {

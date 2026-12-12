@@ -8,7 +8,9 @@
  * pointer-tracking arithmetic.
  */
 
-import type { TransitionSegment } from '../../core/types.js'
+import type { Cleanup, TransitionSegment } from '../../core/types.js'
+import { hoverOwnsTouchPress } from '../../core/hover-activation.js'
+import { createAttributeLedger } from '../../core/owned-styles.js'
 
 export { parallaxOffset, tiltAngles } from '../../shared/pointer/tilt.js'
 
@@ -22,6 +24,65 @@ export { parallaxOffset, tiltAngles } from '../../shared/pointer/tilt.js'
  */
 export function supportsFineHover(win: Window): boolean {
   return win.matchMedia?.('(hover: hover) and (pointer: fine)').matches ?? true
+}
+
+/** Track hover or a primary finger. Native scrolling can cancel the contact and end tracking. */
+export function trackPointer(
+  el: HTMLElement,
+  update: (event: PointerEvent) => void,
+  reset: () => void,
+): Cleanup {
+  const move = (event: PointerEvent): void => {
+    if (event.pointerType !== 'touch' || event.isPrimary) update(event)
+  }
+  const press = (event: PointerEvent): void => {
+    if (event.pointerType === 'touch') move(event)
+  }
+  const leave = (event: PointerEvent): void => {
+    if (event.pointerType !== 'touch' || event.isPrimary) reset()
+  }
+  el.addEventListener('pointerdown', press, { passive: true })
+  el.addEventListener('pointermove', move, { passive: true })
+  el.addEventListener('pointerleave', leave, { passive: true })
+  return () => {
+    el.removeEventListener('pointerdown', press)
+    el.removeEventListener('pointermove', move)
+    el.removeEventListener('pointerleave', leave)
+  }
+}
+
+const TOUCH_PRESS_ATTR = 'data-kui-touch-press'
+const touchPresses = new WeakMap<HTMLElement, { users: number; dispose: Cleanup }>()
+
+/** A touchscreen may synthesize CSS :active only when the finger lifts. Publish the contact. */
+export function bindTouchPress(el: HTMLElement): Cleanup {
+  let press = touchPresses.get(el)
+  if (!press) {
+    const attributes = createAttributeLedger(el)
+    const isTouch = (event: PointerEvent): boolean => event.pointerType === 'touch' && event.isPrimary
+    const start = (event: PointerEvent): void => {
+      if (isTouch(event) && !hoverOwnsTouchPress(event, el)) attributes.set(TOUCH_PRESS_ATTR, '')
+    }
+    const stop = (event: PointerEvent): void => {
+      if (isTouch(event)) attributes.restore()
+    }
+    el.addEventListener('pointerdown', start, { passive: true })
+    el.addEventListener('pointerleave', stop, { passive: true })
+    press = { users: 0, dispose: () => {
+      el.removeEventListener('pointerdown', start)
+      el.removeEventListener('pointerleave', stop)
+      attributes.restore()
+    } }
+    touchPresses.set(el, press)
+  }
+  press.users += 1
+  return () => {
+    press.users -= 1
+    if (press.users === 0) {
+      press.dispose()
+      touchPresses.delete(el)
+    }
+  }
 }
 
 /**

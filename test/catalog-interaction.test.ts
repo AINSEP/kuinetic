@@ -115,17 +115,45 @@ describe('discrete hover/focus effects (CSS-driven, no-op prepare)', () => {
     }
   })
 
-  it('ships a :focus-visible rule and a fine-pointer :hover mirror for every hover name', () => {
+  it('ships focus, hover, and press states for every hover name', () => {
     for (const preset of HOVER_PRESETS) {
       const selector = `[data-kui-fx~='${preset.name}']`
       expect(css, `${preset.name}: missing :focus-visible`).toContain(`${selector}:focus-visible`)
       expect(css, `${preset.name}: missing :hover`).toContain(`${selector}:hover`)
+      expect(css, `${preset.name}: missing touch press`).toContain(`${selector}[data-kui-touch-press]`)
     }
   })
 
   it('scopes every :hover rule to fine-pointer devices, and gives cursor dots a coarse-pointer fallback', () => {
     expect(css).toContain('@media (hover: hover) and (pointer: fine)')
     expect(css).toContain('@media (pointer: coarse)')
+  })
+
+  it('keeps the touch press shared by composed hover effects until the last effect is released', () => {
+    const reg = registry()
+    const el = document.createElement('button')
+    const effects = ['lift', 'shine-sweep'].map((name) =>
+      reg.resolve(name)!.primitive.prepare!(el, createParams({}), fakeCtx(el)))
+    const emit = (type: string, pointerType: string, isPrimary: boolean) =>
+      el.dispatchEvent(Object.assign(new Event(type), { pointerType, isPrimary }))
+    const pressed = () => el.hasAttribute('data-kui-touch-press')
+    effects[0]!.activate()
+    effects[1]!.activate()
+    emit('pointerdown', 'mouse', true)
+    emit('pointerdown', 'touch', false)
+    expect(pressed()).toBe(false)
+    emit('pointerdown', 'touch', true)
+    expect(pressed()).toBe(true)
+    effects[0]!.destroy()
+    emit('pointerleave', 'mouse', true)
+    expect(pressed()).toBe(true)
+    emit('pointerleave', 'touch', true)
+    expect(pressed()).toBe(false)
+    emit('pointerdown', 'touch', true)
+    expect(pressed()).toBe(true)
+    effects[1]!.destroy()
+    emit('pointerdown', 'touch', true)
+    expect(pressed()).toBe(false)
   })
 })
 
@@ -161,20 +189,6 @@ describe('pointer-tracking effects (real JS)', () => {
     expect(document.body.querySelectorAll('.kui-cursor-dot')).toHaveLength(before)
     instance.destroy()
   })
-
-  it.each(['tilt-3d', 'tilt-parallax', 'cursor-spotlight'] as const)(
-    '%s no-ops on a coarse pointer, each carrying its own guard',
-    (name) => {
-      const reg = registry()
-      const resolved = reg.resolve(name)!
-      const el = document.createElement('div')
-      document.body.append(el)
-      const coarseWin = { matchMedia: () => ({ matches: false }) } as unknown as Window
-      const instance = resolved.primitive.prepare!(el, createParams({}), fakeCtx(el, { win: coarseWin }))
-      expect(() => instance.activate()).not.toThrow()
-      instance.destroy()
-    },
-  )
 
   it('tilt-3d writes a perspective/rotate transform on pointermove and resets on pointerleave', () => {
     const reg = registry()
@@ -258,6 +272,25 @@ describe('pointer-tracking effects (real JS)', () => {
     expect(conic.vars['--kui-spotlight-layer']).toBeUndefined()
   })
 
+  it('leaves the flashlight veil off at rest on coarse pointers', () => {
+    const el = document.createElement('div')
+    stubRect(el, { left: 0, top: 0, width: 100, height: 100 })
+    const win = {
+      getComputedStyle: window.getComputedStyle.bind(window),
+      matchMedia: () => ({ matches: false }),
+    } as unknown as Window
+    const primitive = registry().resolve('cursor-spotlight')!.primitive
+    const instance = primitive.prepare!(el, createParams({ gradient: 'flashlight' }), fakeCtx(el, { win }))
+    instance.activate()
+    const opacity = () => el.style.getPropertyValue('--kui-spotlight-opacity')
+    expect(opacity()).toBe('')
+    el.dispatchEvent(Object.assign(pointerEvent('pointerdown', 30, 40), { pointerType: 'touch', isPrimary: true }))
+    expect(opacity()).toBe('1')
+    el.dispatchEvent(Object.assign(new Event('pointerleave'), { pointerType: 'touch', isPrimary: true }))
+    expect(opacity()).toBe('0')
+    instance.destroy()
+  })
+
   it('tilt-parallax moves [data-depth] children opposite the pointer, scaled by depth', () => {
     const reg = registry()
     const resolved = reg.resolve('tilt-parallax')!
@@ -305,6 +338,7 @@ describe('pointer-tracking effects (real JS)', () => {
     const reg = registry()
     const resolved = reg.resolve('tilt-3d')!
     const el = document.createElement('div')
+    el.tabIndex = 0
     document.body.append(el)
     stubRect(el, { left: 0, top: 0, width: 200, height: 100 })
 
@@ -312,9 +346,11 @@ describe('pointer-tracking effects (real JS)', () => {
     instance.activate()
 
     el.dispatchEvent(new Event('focus'))
+    expect(el.style.transform).toBe('')
+    el.focus()
     expect((el as HTMLElement).style.transform).toContain('rotateX(-7.00deg) rotateY(7.00deg)')
 
-    el.dispatchEvent(new Event('blur'))
+    el.blur()
     expect((el as HTMLElement).style.transform).toContain('rotateX(0.00deg) rotateY(0.00deg)')
 
     instance.destroy()
@@ -324,6 +360,7 @@ describe('pointer-tracking effects (real JS)', () => {
     const reg = registry()
     const resolved = reg.resolve('cursor-spotlight')!
     const el = document.createElement('div')
+    el.tabIndex = 0
     document.body.append(el)
     stubRect(el, { left: 10, top: 10, width: 100, height: 100 })
 
@@ -331,11 +368,13 @@ describe('pointer-tracking effects (real JS)', () => {
     instance.activate()
 
     el.dispatchEvent(new Event('focus'))
+    expect(el.style.getPropertyValue('--kui-spotlight-opacity')).toBe('')
+    el.focus()
     expect((el as HTMLElement).style.getPropertyValue('--kui-x')).toBe('50%')
     expect((el as HTMLElement).style.getPropertyValue('--kui-y')).toBe('50%')
     expect((el as HTMLElement).style.getPropertyValue('--kui-spotlight-opacity')).toBe('1')
 
-    el.dispatchEvent(new Event('blur'))
+    el.blur()
     expect((el as HTMLElement).style.getPropertyValue('--kui-spotlight-opacity')).toBe('0')
 
     instance.destroy()

@@ -1,4 +1,5 @@
-import type { EffectGate } from './breakpoints.js'
+import { gateProperty } from './breakpoints.js'
+import type { EffectGate, GateDirection } from './breakpoints.js'
 import {
   additiveResolution,
   claimsOverlap,
@@ -43,6 +44,7 @@ import type {
   NamedActivation,
   ParameterSchema,
   ParsedValue,
+  PerfClass,
   Preset,
   ReducedMotionPolicy,
   SegmentHoistKey,
@@ -172,6 +174,8 @@ export interface CompiledPlan {
    * `finished` while the animation was still visibly running.
    */
   keyframeNames: string[]
+  /** Performance classifications in keyframe order when a variant classifies its tracks. */
+  keyframePerfClasses?: PerfClass[]
   repeatDelays?: AnimationTracks['repeatDelays']
   /** Effects whose renderer needs JS setup. */
   jsEffects: Entry[]
@@ -495,6 +499,8 @@ const HOIST_LABELS: Record<SegmentHoistKey, string> = {
   timeline: 'timelines',
   range: 'ranges',
   threshold: 'thresholds',
+  rootMargin: 'root margins',
+  latch: 'scroll latches',
   cascade: 'stagger steps',
   spread: 'stagger budgets',
   order: 'stagger orders',
@@ -1144,13 +1150,29 @@ function keyframeInputs(entry: Entry): Map<string, string> {
   const authored = authoredParams(entry)
   const isTween = entry.spec.name === 'tween' || entry.spec.name === 'tween-from'
   const schema = schemaFor(entry)
+  const gatedSlots = entry.variant?.gatedVars ?? {}
   const keys = isTween ? [...new Set([...Object.keys(entry.variant?.schema ?? {}), ...Object.keys(authored)])] : Object.keys(schema)
   return new Map(keys.flatMap((key) => {
     const param = Object.hasOwn(schema, key) ? schema[key] : undefined
     if (!param?.cssProperty) return []
     const fallback = isTween ? '' : param.default
-    return [[param.cssProperty, authored[key] ?? entry.resolved.preset.params?.[key] ?? fallback]]
+    const slot = gatedSlots[param.cssProperty] ?? param.cssProperty
+    return [[slot, authored[key] ?? entry.resolved.preset.params?.[key] ?? fallback]]
   }))
+}
+
+/** Gate-specific inputs are invalid outside their band, so the static slot picks the live input. */
+function bindGatedVars(vars: Record<string, string>, entry: Entry): void {
+  if (!entry.variant?.gatedVars || !entry.spec.gate) return
+  const flags = (Object.entries(entry.spec.gate) as [GateDirection, NonNullable<EffectGate[GateDirection]>][])
+    .map(([direction, bp]) => `var(${gateProperty(direction, bp)}-value)`).join(' ')
+  for (const [source, target] of Object.entries(entry.variant.gatedVars)) {
+    const value = vars[source]
+    if (value === undefined) continue
+    vars[source] = `${flags} ${value}`
+    const fallback = vars[target]
+    vars[target] = fallback === undefined ? `var(${source})` : `var(${source}, ${fallback})`
+  }
 }
 
 function orderHandoffs(entries: Entry[], claims: ChannelClaim[]): Entry[] {
@@ -1231,6 +1253,7 @@ function buildPlan(
       plan.vars,
       resolveParams(authoredParams(entry), schemaFor(entry), (m) => warnings.push(m)),
     )
+    bindGatedVars(plan.vars, entry)
 
     if (primitive.renderer === 'css-keyframes') pushTrack(tracks, entry, step)
     if (primitive.renderer !== 'css-keyframes' || entry.variant?.prepare) plan.jsEffects.push(positioned(entry, step))
@@ -1239,6 +1262,7 @@ function buildPlan(
 
   Object.assign(plan.declarations, declarationsFor(tracks, timeline))
   plan.keyframeNames = tracks.keyframes
+  if (entries.some(({ variant }) => variant?.keyframePerfClasses)) plan.keyframePerfClasses = tracks.perfClasses
   if (tracks.repeatDelays) plan.repeatDelays = tracks.repeatDelays
   if (transitionSegments.length > 0) plan.transition = transitionSegments.join(', ')
   // `activations`/`timelines` start `undefined` only until the loop's first iteration; `compile`

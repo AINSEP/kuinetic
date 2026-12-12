@@ -18,6 +18,8 @@ import type { Activation, Timeline } from './types.js'
 export interface PrepareContext {
   /** Resolved element-wide timeline; omitted by older embedding contexts means time. */
   timeline?: Timeline
+  /** Hold the scroll range endpoint once reached. */
+  scrollLatch?: boolean
   /** Resolved activation gate for this effect. */
   activation?: Activation
   /** The authored host when this effect was installed through `target:`. */

@@ -1,7 +1,7 @@
 import { validate } from '../../core/params.js'
-import type { Cleanup, EffectSpec, ParamSpec, ParameterSchema } from '../../core/types.js'
+import type { EffectSpec, ParamSpec, ParameterSchema, PerfClass } from '../../core/types.js'
 import { TWEEN_GEOMETRY_PARAMS } from '../../shared/tween/descriptors.js'
-import { tweenStops } from '../../shared/tween/tracks.js'
+import { tweenBlockId, tweenPropertySlot } from '../../shared/tween/tracks.js'
 import type { TweenBlockKind } from '../../shared/tween/tracks.js'
 import { clampWaypoints, readWaypoints } from '../../shared/tween/waypoints.js'
 import type { TweenDirection } from '../../shared/tween/model.js'
@@ -14,13 +14,17 @@ const CSS_WIDE = /^(?:inherit|initial|unset|revert|revert-layer)$/i
 export interface PropertyTrack {
   property: string
   name: string
-  rule: string
+  kind: TweenBlockKind
+  perfClass: PerfClass
+  values: string[]
   slots: Record<string, string>
 }
 
-function propertyFor(key: string): string | undefined {
-  if (Object.hasOwn(TWEEN_GEOMETRY_PARAMS, key)) return key.replace(/^svg-/, '')
-  if (CUSTOM_NAME.test(key) && !key.startsWith('--kui-')) return key
+type PropertySpec = Pick<EffectSpec, 'gate'> & { direction: TweenDirection }
+
+function parameterFor(key: string): ParamSpec | undefined {
+  if (Object.hasOwn(TWEEN_GEOMETRY_PARAMS, key)) return TWEEN_GEOMETRY_PARAMS[key]
+  if (CUSTOM_NAME.test(key) && !key.startsWith('--kui-')) return CUSTOM_VALUE
 }
 
 function checkedValue(key: string, raw: string, spec: ParamSpec, warn: (message: string) => void): string | undefined {
@@ -29,101 +33,61 @@ function checkedValue(key: string, raw: string, spec: ParamSpec, warn: (message:
   warn(`parameter "${key}": ${result.reason ?? 'unsupported CSS value'} — got "${raw}"`)
 }
 
-function makeTrack(
-  property: string,
-  kind: TweenBlockKind,
-  values: string[],
-  gate: EffectSpec['gate'],
-): PropertyTrack {
-  // Keep conditional tracks on their own input slots. The compiler can install both at once.
-  const band = [gate?.above, gate?.below, gate?.wide, gate?.narrow].map((edge) => edge ?? 'any').join('-')
-  const name = `kui-tween-property-${kind}-${band}-${property}`
-  const slots: Record<string, string> = {}
-  const frames = tweenStops(kind).flatMap(({ at, values: step }) => {
-    if (step === null) return []
-    const index = step === 'plain' ? 0 : step - 1
-    const slot = `--${name}-${index}`
-    slots[slot] = values[index]!
-    const selector = typeof at === 'number' ? `${at}%` : at
-    return [`${selector} { ${property}: var(${slot}); }`]
-  })
-  return { property, name, slots, rule: `@keyframes ${name} { ${frames.join(' ')} }` }
-}
-
 /** Extend the web tween with length-valued geometry and site-defined CSS properties. */
 export function readPropertyTracks(
   direction: TweenDirection,
   gate: EffectSpec['gate'],
   params: Record<string, string>,
   warn: (message: string) => void,
-): { tracks: PropertyTrack[]; schema: ParameterSchema } {
+): { tracks: PropertyTrack[]; schema: ParameterSchema; gatedVars: Record<string, string> } {
   const tracks: PropertyTrack[] = []
   const schema: ParameterSchema = {}
+  const gatedVars: Record<string, string> = {}
+  const output = { schema, gatedVars, params }
   for (const [key, raw] of Object.entries(params)) {
-    const property = propertyFor(key)
-    if (!property) continue
+    const spec = parameterFor(key)
+    if (!spec) continue
     delete params[key]
-    const track = readTrack(key, raw, { property, direction, gate }, warn)
+    const track = readTrack({ key, raw, spec }, { direction, gate }, warn)
     if (!track) continue
     tracks.push(track)
-    for (const [slot, value] of Object.entries(track.slots)) {
-      // Text slots are applied via CSSOM at setup. Declaring them here also lets the compiler
-      // see which inputs two same-channel sequence steps would share.
-      params[slot] = value
-      schema[slot] = { ...CUSTOM_VALUE, cssProperty: slot }
-    }
+    writeSlots(track, spec, gate, output)
   }
-  return { tracks, schema }
+  return { tracks, schema, gatedVars }
+}
+
+function writeSlots(
+  track: PropertyTrack,
+  spec: ParamSpec,
+  gate: EffectSpec['gate'],
+  { schema, gatedVars, params }: { schema: ParameterSchema; gatedVars: Record<string, string>; params: Record<string, string> },
+): void {
+  const band = spec !== CUSTOM_VALUE && gate ? gateBand(gate) : undefined
+  for (const [slot, value] of Object.entries(track.slots)) {
+    const input = band ? `${slot}-${band}` : slot
+    if (band) gatedVars[input] = slot
+    params[input] = value
+    schema[input] = { ...spec, cssProperty: input }
+  }
+}
+
+function gateBand(gate: EffectSpec['gate']): string {
+  return [gate?.above, gate?.below, gate?.wide, gate?.narrow].map((edge) => edge ?? 'any').join('-')
 }
 
 function readTrack(
-  key: string,
-  raw: string,
-  { property, direction, gate }: { property: string; direction: TweenDirection; gate: EffectSpec['gate'] },
+  { key, raw, spec }: { key: string; raw: string; spec: ParamSpec },
+  { direction, gate }: PropertySpec,
   warn: (message: string) => void,
 ): PropertyTrack | undefined {
-  const spec = TWEEN_GEOMETRY_PARAMS[key] ?? CUSTOM_VALUE
   const parts = clampWaypoints(key, readWaypoints(raw), warn)
   const checked = parts.map((value, i) => checkedValue(parts.length === 1 ? key : `${key}[${i + 1}]`, value, spec, warn))
   const first = checked.find((value) => value !== undefined)
   if (first === undefined) return
-  return makeTrack(property, parts.length === 1 ? direction : parts.length, checked.map((value) => value ?? first), gate)
-}
-
-interface InstalledRule {
-  style: HTMLStyleElement
-  users: number
-}
-
-const rootRules = new WeakMap<Document | ShadowRoot, Map<string, InstalledRule>>()
-
-function sheetRoot(el: Element): Document | ShadowRoot {
-  const root = el.getRootNode()
-  return 'host' in root ? root as ShadowRoot : el.ownerDocument
-}
-
-/** Only CSS identifiers enter the stylesheet text. Values are written through the style ledger. */
-export function installPropertyRule(el: Element, track: PropertyTrack): Cleanup {
-  const root = sheetRoot(el)
-  let rules = rootRules.get(root)
-  if (!rules) {
-    rules = new Map()
-    rootRules.set(root, rules)
-  }
-  let installed = rules.get(track.name)
-  if (!installed) {
-    const style = el.ownerDocument.createElement('style')
-    style.textContent = track.rule
-    const container = 'host' in root ? root : root.head
-    container.append(style)
-    installed = { style, users: 0 }
-    rules.set(track.name, installed)
-  }
-  installed.users++
-  return () => {
-    if (--installed.users === 0) {
-      installed.style.remove()
-      rules.delete(track.name)
-    }
-  }
+  const values = checked.map((value) => value ?? first)
+  const kind = values.length === 1 ? direction : values.length
+  const geometry = spec !== CUSTOM_VALUE
+  const name = geometry ? tweenBlockId(key, kind) : `kui-tween-property-${kind}-${gateBand(gate)}-${key}`
+  const slots = Object.fromEntries(values.map((value, i) => [tweenPropertySlot(name, i + 1), value]))
+  return { property: geometry ? key.replace(/^svg-/, '') : key, name, kind, values, slots, perfClass: geometry ? 'layout' : 'paint' }
 }

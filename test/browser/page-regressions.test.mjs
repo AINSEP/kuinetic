@@ -53,8 +53,8 @@ export async function run({ browser }) {
             await checkPausedPathSwap(page, `${file} @ ${viewportName}`, check)
             await checkFormAnimations(page, `${file} @ ${viewportName}`, check)
           }
-          if (file === 'icons-transitions.html' && viewportName === 'phone') {
-            await checkMobileMenu(page, check)
+          if (['docs.html', 'icons-transitions.html', 'scroll.html'].includes(file) && viewportName === 'phone') {
+            await checkMobileMenu(page, file, check)
           }
           if (file === 'icons-transitions.html' && viewportName === 'desktop') {
             await checkIconInput(page, 'keyboard', check)
@@ -85,6 +85,21 @@ async function checkIconInput(page, input, check) {
   if (input === 'touch') await play.tap()
   else await play.press('Enter')
   const playing = [await play.getAttribute('aria-pressed'), await play.getAttribute('aria-label')]
+  await nextFrames(page)
+  const bars = await play.locator('[data-kui-part="bar"]').evaluateAll(async (parts) => {
+    await Promise.all(parts.flatMap((part) => part.getAnimations().map((animation) => animation.finished)))
+    return parts.map((part) => {
+      const { width, height, left, right, top } = part.getBoundingClientRect()
+      const style = getComputedStyle(part)
+      return { width, height, left, right, top, clip: style.clipPath, visible: part.checkVisibility({ opacityProperty: true }) }
+    })
+  })
+  check(
+    `Pause renders two visible vertical bars after ${input} activation`,
+    bars.length === 2 && bars.every(({ width, height, clip, visible }) => height > width * 2 && width > 0 && clip === 'none' && visible) &&
+      bars[0].right < bars[1].left && Math.abs(bars[0].top - bars[1].top) < 1,
+    JSON.stringify(bars),
+  )
   if (input === 'touch') await play.tap()
   else await play.press('Space')
   const paused = [await play.getAttribute('aria-pressed'), await play.getAttribute('aria-label')]
@@ -120,7 +135,7 @@ async function checkIconDisclosures(page, check) {
   }
 }
 
-async function checkMobileMenu(page, check) {
+async function checkMobileMenu(page, file, check) {
   const hamburger = page.locator('[data-nav-hamburger]')
   const read = () => hamburger.evaluate((button) => [
     button.getAttribute('aria-expanded'),
@@ -129,6 +144,21 @@ async function checkMobileMenu(page, check) {
   ])
   await hamburger.tap()
   const opened = await read()
+  const scrim = await page.locator('[data-nav-backdrop]').evaluate((el) => {
+    const { top, left, right, bottom } = el.getBoundingClientRect()
+    return {
+      coversViewport: top === 0 && left === 0 && right === innerWidth && bottom === innerHeight,
+      catchesOutsideTap: [
+        [1, 1], [innerWidth - 2, 1], [1, innerHeight - 2], [innerWidth - 2, innerHeight - 2],
+      ].every(([x, y]) => document.elementFromPoint(x, y) === el),
+    }
+  })
+  await page.touchscreen.tap(4, VIEWPORTS.phone.viewport.height - 4)
+  const tapped = await read()
+  check(`${file}: mobile scrim covers the viewport and closes on an outside tap`,
+    scrim.coversViewport && scrim.catchesOutsideTap && JSON.stringify(tapped) === '["false",true,true]',
+    JSON.stringify({ scrim, tapped }))
+  await hamburger.tap()
   await page.keyboard.press('Escape')
   const escaped = await read()
   await hamburger.tap()
@@ -141,7 +171,7 @@ async function checkMobileMenu(page, check) {
   const phone = await read()
   const states = { opened, escaped, reopened, desktop, phone }
   check(
-    'mobile menu closes on Escape and breakpoint change',
+    `${file}: mobile menu closes on Escape and breakpoint change`,
     JSON.stringify(Object.values(states)) === JSON.stringify([
       ['true', false, false], ['false', true, true], ['true', false, false], ['false', false, true], ['false', true, true],
     ]),
@@ -271,7 +301,16 @@ async function checkHeroTaps(page, label, check) {
   )
   // The chip opens the code modal, which covers the dots; close it the way a user would.
   await page.keyboard.press('Escape')
-  await page.locator('.video-hero-dot[data-slide-target="1"]').click()
+  const dots = page.locator('.video-hero-dot')
+  const targets = await dots.evaluateAll((buttons) => buttons.map((button) => {
+    const { width, height, left, right } = button.getBoundingClientRect()
+    return { width, height, left, right }
+  }))
+  check(`${label}: hero dots have separate 24px hit areas`,
+    targets.length === 3 && targets.every(({ width, height, left }, i) =>
+      width >= 24 && height >= 24 && (i === 0 || targets[i - 1].right <= left)),
+    JSON.stringify(targets))
+  await dots.nth(1).click({ position: { x: 2, y: 2 } })
   const active = await page.evaluate(() => document.querySelector('.video-hero-slide.is-active')?.id)
   check(
     `${label}: clicking a hero dot switches the slide`,

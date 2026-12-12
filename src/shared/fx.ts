@@ -48,6 +48,7 @@ export interface FxStepKeys {
   every?: string | number
 }
 
+/** Case-sensitive CSS custom property names. The runtime validates names and reserves `--kui-*`. */
 type TweenCustomProperties<N> = N extends 'tween' | 'tween-from'
   ? { [name: `--${string}`]: string | number | undefined }
   : unknown

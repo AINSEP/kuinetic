@@ -80,6 +80,10 @@
   /* ---------- demo grid / cards (identical vocabulary to every other CSS Animations page) ---------- */
   .demo-grid { margin-top: 2.5rem; display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 1.25rem; }
   .matrix-group .demo-grid { margin-top: 0.85rem; }
+  .warp-demo { width: min(100%, 26rem); }
+  .warp-demo ul { margin: 0.85rem 0 0; padding: 0; list-style: none; }
+  .warp-demo img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 12px; }
+  .warp-demo > button { margin-top: 0.85rem; }
   .demo-card { display: flex; flex-direction: column; overflow: clip; border-radius: 12px; border: 1px solid var(--border); background: var(--bg); color: var(--fg); }
   .demo-card figcaption,
   .demo-card .demo-card-caption {
@@ -123,6 +127,8 @@
   }
   .mini-toggle:hover, .mini-toggle[aria-expanded='true'], .mini-toggle[aria-pressed='true'] { border-color: var(--fg); }
   .mini-toggle [data-kui-part='bar'] { width: 15px; height: 2px; border-radius: 1px; background: currentColor; flex: none; }
+  .mini-toggle.is-play { flex-direction: row; gap: 4px; --kui-bar-gap: 2px; }
+  .mini-toggle.is-play [data-kui-part='bar'] { width: 6px; height: 15px; }
   .mini-menu { display: flex; flex-direction: column; gap: 0.35rem; font-size: 0.85rem; }
   .mini-menu[hidden] { display: none; }
   .mini-answer { font-size: 0.82rem; color: var(--muted); max-width: 22ch; }
@@ -151,7 +157,6 @@
 <body>
 
   <header class="site-header" data-od-id="header" data-kui="header-hide-on-scroll" data-nav-root>
-    <div class="kui-nav-backdrop" data-nav-backdrop hidden></div>
     <a href="./index.html" class="logo" aria-label="kUInetic home">
       <span class="logo-mark" aria-hidden="true"><span class="logo-dot" data-kui="orbit 3.5s"></span></span>
       <strong class="wordmark">k<b>UI</b>netic</strong>
@@ -362,7 +367,7 @@
               <div class="toggle-stage">
                 <button
                   type="button"
-                  class="mini-toggle"
+                  class="mini-toggle is-play"
                   data-kui="play-to-pause toggle:click"
                   aria-pressed="false"
                   aria-label="Play"
@@ -482,6 +487,20 @@
           </div>
         </div>
 
+        <div class="matrix-group">
+          <h3>Warp transition</h3>
+          <p class="kui-contract"><code data-show-code-caption></code><button type="button" class="kui-show-code-toggle" data-show-code-target="warp-basic">Show code</button></p>
+          <div class="warp-demo" id="warp-basic" data-kui="pause-scope pause:#warp-basic-pause">
+            <div aria-label="Pastel landscapes" data-kui="carousel-warp autoplay:5s">
+              <ul>
+                <li><img src="./assets/pastel-surreal/pastel-13.jpg" alt="Pink stairs beneath a peach arch" loading="lazy" /></li>
+                <li><img src="./assets/pastel-surreal/pastel-25.jpg" alt="White columns on still water" loading="lazy" /></li>
+                <li><img src="./assets/pastel-surreal/pastel-30.jpg" alt="Pastel clouds over a pale pink desert" loading="lazy" /></li>
+              </ul>
+            </div>
+            <button type="button" class="btn" id="warp-basic-pause" aria-label="Pause the section"></button>
+          </div>
+        </div>
       </section>
 
     </div>

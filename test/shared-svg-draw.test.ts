@@ -199,7 +199,7 @@ describe('svg draw names — generated keyframes in svg.css', () => {
     'kui-checkmark-draw': dash('kui-checkmark-draw'),
     'kui-cross-draw': dash('kui-cross-draw'),
     'kui-chart-line-draw': dash('kui-chart-line-draw'),
-    'kui-gradient-stroke': '  @keyframes kui-gradient-stroke {\n    from { stroke: var(--kui-stroke-from, currentColor); }\n    50% { stroke: var(--kui-stroke-via, currentColor); }\n    to { stroke: var(--kui-stroke-to, currentColor); }\n  }',
+    'kui-gradient-stroke': '  @keyframes kui-gradient-stroke {\n    from { stroke: var(--kui-stroke-from, currentColor); }\n    50% { stroke: var(--kui-stroke-via, var(--accent, #d2691e)); }\n    to { stroke: var(--kui-stroke-to, currentColor); }\n  }',
     'kui-heart-fill': '  @keyframes kui-heart-fill {\n    from { clip-path: inset(100% 0 0 0); }\n    to { clip-path: inset(0 0 0 0); }\n  }',
     'kui-bookmark-fill': '  @keyframes kui-bookmark-fill {\n    from { clip-path: inset(100% 0 0 0); }\n    to { clip-path: inset(0 0 0 0); }\n  }',
     'kui-chart-area-fill': '  @keyframes kui-chart-area-fill {\n    from { clip-path: inset(0 100% 0 0); }\n    to { clip-path: inset(0 0 0 0); }\n  }',
