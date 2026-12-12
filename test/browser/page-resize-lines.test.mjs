@@ -82,8 +82,8 @@ async function collectHosts(page, linePresets) {
   )
 }
 
-/** A scroll request isn't a landing. Keep the heading in view until on:enter installs its lines. */
-export function lineHostReady(index) {
+/** Keep the heading in view until its activation has run, even if the reveal already ended. */
+export function lineHostActivated(index) {
   const host = window.__lineHosts[index]
   const { top, bottom } = host.getBoundingClientRect()
   const middle = (top + bottom) / 2
@@ -91,10 +91,18 @@ export function lineHostReady(index) {
     host.scrollIntoView({ block: 'center', behavior: 'instant' })
     return false
   }
-  return host.querySelector(':scope > .kui-split-decorative .kui-split-line') !== null
+  const state = host.getAttribute('data-kui-state')
+  return state === 'running' || state === 'finished'
+}
+
+export function lineHostReady(index) {
+  return window.__lineHosts[index].querySelector(':scope > .kui-split-decorative .kui-split-line') !== null
 }
 
 async function revealHost(page, index) {
+  // start() binds on:enter synchronously, but the first scroll on index.html still has to
+  // deliver the intersection. Give activation the page readiness budget before timing the split.
+  await page.waitForFunction(lineHostActivated, index, { timeout: 20000 })
   await page.waitForFunction(lineHostReady, index, { timeout: 3000 })
 }
 
