@@ -2280,7 +2280,7 @@ these manage UI behaviour such as dialogs, an ARIA carousel, and popovers. They 
 > **Subtree pause (`pause-scope`).** The catalog uses `pause-scope` to pause its tiles. Use
 > `<section data-kui="pause-scope pause:.btn">` with an authored button whose `aria-pressed` state
 > tracks the pause. Set `paused:true` to start paused. The scope covers CSS animations, JavaScript
-> animations with a Web Animations handle, and participating schedulers.
+> animations with a Web Animations handle, and participating schedulers including slideshow autoplay.
 
 > **Effect switcher (`switcher`).** Put `switcher stage:#preview` on a group of authored buttons.
 > Each button's `value` replaces and replays the stage's `data-kui`, and the selected button gets
@@ -2494,6 +2494,19 @@ The clipped `gallery-backstage` recipe is a near match per the owner’s Chrome 
 `carousel-3d shape:sphere gap:0px spin:30s` keeps the ring's places and adds one latitude per card, so controls and the live card work as usual; the live card can sit near a pole. Far cards stay visible and cannot be clicked.
 
 `carousel-3d shape:coverflow target:img controls:auto` centres the active image and angles the neighbouring cards away in depth. Direct images need no layout CSS. Add `copies:2` for two visual sets of direct images. Copies are inert, and generated dots and keyboard lightbox opening refer to the originals.
+
+`carousel-3d shape:curve` bends each slide image across a set of 3D strips. Use one direct
+`<img>` inside each slide wrapper, and give the images matching aspect ratios. The curve deepens
+as a slide travels away from the centre. The same layout works with buttons, `spin:`, `autoplay:`,
+or `timeline:scroll distance:200vh`. The authored images supply the alternative text. For example:
+
+```html
+<div data-kui="carousel-3d shape:curve controls:auto timeline:scroll distance:200vh" aria-label="Landscapes">
+  <figure><img src="coast.jpg" alt="Cliffs above the sea"></figure>
+  <figure><img src="hills.jpg" alt="Sunlit rolling hills"></figure>
+  <figure><img src="forest.jpg" alt="A trail into a pine forest"></figure>
+</div>
+```
 
 `carousel-loop shape:panels target:img controls:auto copies:auto lightbox:true` expands the selected card in a responsive window of up to three panels. A mouse can preview another panel without changing the selection. On touch, tap an inactive panel to select it, then tap the active panel to open the lightbox. Use the arrow keys to select and Enter to open. `copies:auto` fills a short window of direct images with decorative copies that do not add steps or gallery items.
 

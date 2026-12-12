@@ -12,6 +12,7 @@ import { deferPrepare } from '../../core/instances.js'
 import { frameScheduler } from '../../core/element-size.js'
 import type { Registry } from '../../core/registry.js'
 import type { StyleLedger } from '../../core/owned-styles.js'
+import { createCurveAttachment } from './curve.js'
 import { prepareSpatialDeck } from './deck.js'
 import { deckSourceVariant } from './sources.js'
 import { createHelixFit } from './shape-fit.js'
@@ -276,10 +277,13 @@ function ringFitAttachment(el: Element, params: EffectParams, ctx: PrepareContex
  * @complexity O(n) per flip and per drag frame in the slot count; O(n) space in slots ever touched.
  */
 function prepareSpatialRing(el: Element, params: EffectParams, ctx: PrepareContext): Cleanup {
-  if (params.is('shape', 'coverflow')) return prepareSpatialDeck(el, params, ctx, {
-    id: 'spatial-ring', label: 'carousel', measure: false, hostAttributes: { 'data-kui-ring-shape': 'coverflow' },
+  const curved = params.is('shape', 'curve')
+  if (curved || params.is('shape', 'coverflow')) return prepareSpatialDeck(el, params, ctx, {
+    id: 'spatial-ring', label: 'carousel', measure: false,
+    hostAttributes: { 'data-kui-ring-shape': curved ? 'curve' : 'coverflow' },
     faceOf: coverflowFace,
-    repeat: originals => repeatDirectImages(el, originals, params.num('copies', 1), ctx.warn),
+    attach: curved ? createCurveAttachment : undefined,
+    repeat: curved ? undefined : originals => repeatDirectImages(el, originals, params.num('copies', 1), ctx.warn),
   })
   return prepareRingLayout(el, params, ctx)
 }
@@ -376,6 +380,14 @@ export function degreesOf(value: string, fallbackDeg: number): number {
   }
 }
 
+const SHAPE_CHANNEL = attributeChannel('data-kui-ring-shape')
+const RING_SHAPE_CHANNELS = new Map<string | undefined, string[]>([
+  ['helix', [CHANNEL.opacity, CHANNEL.scale, SHAPE_CHANNEL]],
+  ['sphere', [CHANNEL.scale, SHAPE_CHANNEL]],
+  ['coverflow', [CHANNEL.opacity, SHAPE_CHANNEL]],
+  ['curve', [CHANNEL.opacity, SHAPE_CHANNEL]],
+])
+
 /**
  * The ring primitive.
  *
@@ -412,9 +424,7 @@ export const SPATIAL_RING_PRIMITIVE: Primitive = {
     if (spec.params.rise && spec.params.shape !== 'helix') warn('carousel rise: requires shape:helix; ignored.')
     if (spec.params['drag-axis'] === 'both' && spec.params.shape !== 'sphere') warn('carousel drag-axis:both requires shape:sphere; ignored.')
     return { channels: [...(deckSourceVariant(spec).channels ?? []),
-      ...(spec.params.shape === 'helix' ? [CHANNEL.opacity, CHANNEL.scale, attributeChannel('data-kui-ring-shape')] : []),
-      ...(spec.params.shape === 'sphere' ? [CHANNEL.scale, attributeChannel('data-kui-ring-shape')] : []),
-      ...(spec.params.shape === 'coverflow' ? [CHANNEL.opacity, attributeChannel('data-kui-ring-shape')] : []),
+      ...(RING_SHAPE_CHANNELS.get(spec.params.shape) ?? []),
       // The drum's host `scale:` is written by CSS (`--kui-shape-fit`), as the helix's is.
       ...(spec.params.axis === 'x' ? [CHANNEL.scale] : [])] }
   },

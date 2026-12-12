@@ -231,6 +231,7 @@
   /* The section is tall and the demo sticks, so the row stays on screen for its whole distance. */
   .scroll-area { min-block-size: 300vh; }
   .scroll-pin { position: sticky; top: 12vh; }
+  #curve-scroll-demo { max-inline-size: 75svh; margin-inline: auto; }
   .ripple > img { --phase: calc((var(--kui-row-centre) + var(--kui-row-cycle) + var(--kui-row-x)) / var(--kui-row-width) * 360deg); translate: 0 calc(clamp(-24, var(--kui-motion-speed, 0) / 12, 24) * 1px * sin(var(--phase))); }
   /* Portrait art: a taller slot and a centred crop keep the subject in frame. */
   #ripple-demo > img, #tilt-demo > img { inline-size: 170px; block-size: 240px; object-position: center; }
@@ -708,6 +709,23 @@
         </div>
       </article>
 
+      <article class="demo" id="gallery-curve">
+        <div class="demo-head">
+          <h3>Curved images</h3>
+          <p class="kui-contract"><code data-show-code-caption></code><button type="button" class="kui-show-code-toggle" data-show-code-target="curve-timed-demo">Show code</button></p>
+        </div>
+        <div class="stage" id="curve-timed-demo" aria-label="Curving pastel landscapes" data-kui="carousel-3d shape:curve spin:16s hover:none controls:arrows pause:#curve-timed-pause">
+          <figure><img src="./assets/pastel-surreal/pastel-03.jpg" alt="A woman resting on a peach cloud beside pink stairs" width="800" height="1000" loading="lazy" /></figure>
+          <figure><img src="./assets/pastel-surreal/pastel-24.jpg" alt="A glass arch in a lavender field" width="800" height="1000" loading="lazy" /></figure>
+          <figure><img src="./assets/pastel-surreal/pastel-34.jpg" alt="A glowing door standing in lavender water" width="800" height="1000" loading="lazy" /></figure>
+          <figure><img src="./assets/pastel-surreal/pastel-42.jpg" alt="Pink arches over a flower garden" width="800" height="1000" loading="lazy" /></figure>
+          <figure><img src="./assets/pastel-surreal/pastel-52.jpg" alt="An arched niche holding a small cloud" width="800" height="1000" loading="lazy" /></figure>
+        </div>
+        <div class="stage-foot">
+          <button type="button" class="motion-pause" id="curve-timed-pause" aria-label="Pause the curve"></button>
+        </div>
+      </article>
+
       <article class="demo" id="gallery-sphere">
         <div class="demo-head">
           <h3>Sphere</h3>
@@ -1143,6 +1161,22 @@
           </div>
         </article>
 
+        <article class="demo scroll-area" id="gallery-curve-scroll">
+          <div class="demo-head">
+            <h3>Scroll-driven curve</h3>
+            <p class="kui-contract"><code data-show-code-caption></code><button type="button" class="kui-show-code-toggle" data-show-code-target="curve-scroll-demo">Show code</button></p>
+          </div>
+          <div class="scroll-pin">
+            <div class="stage" id="curve-scroll-demo" aria-label="Curving forest scenes, driven by scroll" data-kui="carousel-3d shape:curve timeline:scroll distance:200vh">
+              <figure><img src="./assets/fantasy-glowforest/glowforest-02.jpg" alt="Violet trees beside a starlit stream" width="900" height="1600" loading="lazy" /></figure>
+              <figure><img src="./assets/fantasy-glowforest/glowforest-08.jpg" alt="Glowing stags in a neon forest" width="900" height="1600" loading="lazy" /></figure>
+              <figure><img src="./assets/fantasy-glowforest/glowforest-09.jpg" alt="Lime-green mushrooms in a mossy woodland" width="900" height="1600" loading="lazy" /></figure>
+              <figure><img src="./assets/fantasy-glowforest/glowforest-10.jpg" alt="Teal mushrooms on a dark log" width="900" height="1600" loading="lazy" /></figure>
+              <figure><img src="./assets/fantasy-glowforest/glowforest-12.jpg" alt="A willow tree with pink lights beside a lake" width="900" height="1600" loading="lazy" /></figure>
+            </div>
+          </div>
+        </article>
+
         <article class="demo" id="gallery-archive">
           <div class="demo-head">
             <h3>Column or line</h3>
@@ -1229,7 +1263,7 @@
               </div>
             </div>
             <div class="stage-foot">
-              <button type="button" class="motion-pause" id="warp-advanced-pause" aria-label="Pause both slideshows"></button>
+              <button type="button" class="btn" id="warp-advanced-pause" aria-label="Pause both slideshows"></button>
             </div>
           </div>
         </article>
