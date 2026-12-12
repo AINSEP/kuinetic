@@ -16,12 +16,11 @@ function setup(source: string) {
   document.body.innerHTML = source
   let deliver!: IntersectionObserverCallback
   const observer = { observe: vi.fn(), unobserve: vi.fn(), disconnect: vi.fn() } as unknown as IntersectionObserver
-  const binder = createActivationBinder({
-    createObserver(callback) {
-      deliver = callback
-      return observer
-    },
+  const createObserver = vi.fn((callback: IntersectionObserverCallback, _init: IntersectionObserverInit) => {
+    deliver = callback
+    return observer
   })
+  const binder = createActivationBinder({ createObserver })
   animator = new Animator({ root: document.body, registry: catalogRegistry(), capabilities: CAPS, binder })
   animator.start()
   const item = (id: string): HTMLElement => document.getElementById(id)!
@@ -29,7 +28,7 @@ function setup(source: string) {
     deliver(states.map(([id, isIntersecting]) => ({ target: item(id), isIntersecting })) as unknown as IntersectionObserverEntry[], observer)
   }
   const stagger = (id: string): string => item(id).style.getPropertyValue('--kui-enter-offset')
-  return { item, notify, stagger }
+  return { item, notify, stagger, createObserver }
 }
 
 it('compacts the arriving siblings, keeps their order, and restarts the rank for the next batch', () => {
@@ -56,7 +55,9 @@ it('compacts the arriving siblings, keeps their order, and restarts the rank for
   expect(item('a').style.animationDelay).toContain('var(--kui-enter-offset, var(--kui-stagger-offset')
 
   animator!.reset(item('a'))
+  notify(['a', true])
   expect(stagger('a')).toBe('')
+  expect(observedDelay).toHaveBeenCalledOnce()
 })
 
 it('uses the spread budget only for arrivals from the same group', () => {
@@ -86,4 +87,43 @@ it('uses the spread budget only for arrivals from the same group', () => {
 
   notify(['b', true])
   expect(stagger('b')).toBe('calc(0ms + 0 * (0ms))')
+})
+
+it('gives a grouped target its scoped observation margin', () => {
+  const { item, notify, createObserver } = setup(`
+    <section id="host" data-kui="fade-up target:.card cascade:80ms root-margin:-40px">
+      <div id="card" class="card"></div>
+    </section>`)
+  expect(createObserver.mock.calls.map(([, init]) => init)).toEqual([{ threshold: 0, rootMargin: '-40px' }])
+  expect(item('card').dataset.kuiState).toBe('ready')
+  notify(['host', true])
+  expect(item('card').dataset.kuiState).toBe('running')
+})
+
+it('preserves the enclosing cascade offset when only part of a nested group enters', () => {
+  const { notify, stagger } = setup(`
+    <section data-kui="cascade:40ms">
+      <div data-kui="fade-up on:manual"></div>
+      <section data-kui="fade-up on:manual cascade:80ms">
+        <div id="a" data-kui="fade-up"></div>
+        <div id="b" data-kui="fade-up"></div>
+        <div id="c" data-kui="fade-up"></div>
+      </section>
+    </section>`)
+  notify(['b', true], ['c', true])
+  const enclosing = 'calc(0ms + 1 * var(--kui-stagger-step-0))'
+  expect(stagger('b')).toBe(`calc(${enclosing} + 0 * (80ms))`)
+  expect(stagger('c')).toBe(`calc(${enclosing} + 1 * (80ms))`)
+})
+
+it('disregards a group declaration removed while its entrance is still waiting', () => {
+  const { item, notify, stagger } = setup(`
+    <section id="group" data-kui="cascade:80ms">
+      <div id="a" data-kui="fade-up"></div>
+      <div id="b" data-kui="fade-up"></div>
+    </section>`)
+  item('group').removeAttribute('data-kui')
+  notify(['b', true])
+  expect(item('b').dataset.kuiState).toBe('running')
+  expect(stagger('b')).toBe('')
 })

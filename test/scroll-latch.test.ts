@@ -1,5 +1,8 @@
 // @vitest-environment jsdom
-import { expect, it } from 'vitest'
+import { expect, it, vi } from 'vitest'
+import { Animator } from '../src/core/animator.js'
+import { CAPS } from './support/animator-harness.js'
+import { catalogRegistry } from './support/registry.js'
 import { build, el, scheduler, stubRect } from './support/scroll-mechanics-harness.js'
 
 it('tracks backwards before the endpoint, then latches until reinstalled', () => {
@@ -47,6 +50,31 @@ it('latches the page-length source of scroll-progress too', () => {
     animator.destroy()
     if (oldHeight) Object.defineProperty(scroller, 'scrollHeight', oldHeight)
     else Reflect.deleteProperty(scroller, 'scrollHeight')
+    document.body.replaceChildren()
+  }
+})
+
+it('latches a native scroll timeline and leaves a time-driven animation running normally', async () => {
+  document.body.innerHTML = `
+    <div id="scroll" data-kui="scroll-fade timeline:scroll latch:true"></div>
+    <div id="clock" data-kui="fade-up on:load latch:true"></div>`
+  const cases = [
+    { element: el('#scroll'), name: 'kui-scroll-fade', pause: vi.fn() },
+    { element: el('#clock'), name: 'kui-in-up', pause: vi.fn() },
+  ]
+  for (const { element, name, pause } of cases) {
+    element.getAnimations = () => [{
+      animationName: name, finished: Promise.resolve(), pause,
+    }] as unknown as Animation[]
+  }
+  const animator = new Animator({ root: document.body, registry: catalogRegistry(), capabilities: CAPS })
+  animator.start()
+  try {
+    await Promise.resolve()
+    expect(cases[0]!.pause).toHaveBeenCalledOnce()
+    expect(cases[1]!.pause).not.toHaveBeenCalled()
+  } finally {
+    animator.destroy()
     document.body.replaceChildren()
   }
 })

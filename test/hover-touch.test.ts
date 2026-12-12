@@ -88,3 +88,34 @@ it('does not turn raw pointerenter into tap handling', () => {
   expect(activate).toHaveBeenCalledOnce()
   binder.destroy()
 })
+
+it('accepts focus-visible reached during a touch press and ignores keyboard clicks as taps', () => {
+  const binder = createActivationBinder()
+  const target = document.createElement('button')
+  document.body.append(target)
+  const activate = vi.fn()
+  binder.bind(target, 'hover', { threshold: '0%', activate })
+  try {
+    pointer(target, 'pointerdown')
+    target.focus()
+    expect(target.matches(':focus-visible')).toBe(true)
+    expect(activate).toHaveBeenCalledOnce()
+    target.dispatchEvent(new MouseEvent('click', { detail: 0 }))
+    expect(activate).toHaveBeenCalledOnce()
+  } finally {
+    binder.destroy()
+    target.remove()
+  }
+})
+
+it('ignores touch pointer crossings for a standalone unhover', () => {
+  const binder = createActivationBinder()
+  const target = document.createElement('button')
+  const activate = vi.fn()
+  binder.bind(target, 'unhover', { threshold: '0%', activate })
+  pointer(target, 'pointerleave')
+  expect(activate).not.toHaveBeenCalled()
+  pointer(target, 'pointerleave', 'mouse')
+  expect(activate).toHaveBeenCalledOnce()
+  binder.destroy()
+})
