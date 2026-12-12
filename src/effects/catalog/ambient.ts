@@ -37,7 +37,7 @@ export const AMBIENT_PRIMITIVES: Primitive[] = [
     reducedMotion: 'disable',
     perfClass: 'continuous',
   }),
-  cssPrimitive(AMBIENT_GRADIENT_RING_DESCRIPTOR.id, AMBIENT_GRADIENT_RING_DESCRIPTOR.channels, {
+  cssPrimitive(AMBIENT_GRADIENT_RING_DESCRIPTOR.id, [...AMBIENT_GRADIENT_RING_DESCRIPTOR.channels], {
     parameters: AMBIENT_GRADIENT_RING_DESCRIPTOR.parameters,
     defaultActivation: 'load',
     reducedMotion: 'disable',
