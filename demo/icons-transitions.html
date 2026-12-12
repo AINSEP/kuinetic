@@ -80,6 +80,10 @@
   /* ---------- demo grid / cards (identical vocabulary to every other CSS Animations page) ---------- */
   .demo-grid { margin-top: 2.5rem; display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 1.25rem; }
   .matrix-group .demo-grid { margin-top: 0.85rem; }
+  .warp-demo { width: min(100%, 26rem); }
+  .warp-demo ul { margin: 0.85rem 0 0; padding: 0; list-style: none; }
+  .warp-demo img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 12px; }
+  .warp-demo > button { margin-top: 0.85rem; }
   .demo-card { display: flex; flex-direction: column; overflow: clip; border-radius: 12px; border: 1px solid var(--border); background: var(--bg); color: var(--fg); }
   .demo-card figcaption,
   .demo-card .demo-card-caption {
@@ -482,6 +486,20 @@
           </div>
         </div>
 
+        <div class="matrix-group">
+          <h3>Warp transition</h3>
+          <p class="kui-contract"><code data-show-code-caption></code><button type="button" class="kui-show-code-toggle" data-show-code-target="warp-basic">Show code</button></p>
+          <div class="warp-demo" id="warp-basic" data-kui="pause-scope pause:#warp-basic-pause">
+            <div aria-label="Pastel landscapes" data-kui="carousel-warp autoplay:5s">
+              <ul>
+                <li><img src="./assets/pastel-surreal/pastel-13.jpg" alt="Pink stairs beneath a peach arch" loading="lazy" /></li>
+                <li><img src="./assets/pastel-surreal/pastel-25.jpg" alt="White columns on still water" loading="lazy" /></li>
+                <li><img src="./assets/pastel-surreal/pastel-30.jpg" alt="Pastel clouds over a pale pink desert" loading="lazy" /></li>
+              </ul>
+            </div>
+            <button type="button" class="btn" id="warp-basic-pause" aria-label="Pause the section"></button>
+          </div>
+        </div>
       </section>
 
     </div>

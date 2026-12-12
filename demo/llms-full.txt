@@ -1324,9 +1324,9 @@ provide the ring recipe; these are flat strokes with no tube shading.
 > front card sits at its true size, and the host reserves the drum's projected height and scales
 > itself down to fit the viewport (unless an ancestor clips vertical overflow). `tilt:` looks at
 > the drum from the side, so most drums want `tilt:0deg`. Mouse and pen drag vertically; touch keeps
-> scrolling the page, so a drum never traps a phone. ArrowUp and ArrowDown step it. It needs an
-> outward depth ring: not with `shape:`, `plane:screen` or `carousel-3d-inside` (it warns and is
-> ignored).
+> scrolling the page, so a drum never traps a phone. ArrowUp and ArrowDown step it. Use it on an
+> outward depth ring or with `shape:helix`. It is ignored with a warning on inside rings, screen
+> rings and spheres.
 >
 > ```html
 > <div data-kui="carousel-3d axis:x tilt:0deg spin:30s hover:none pause:.drum-pause" aria-label="Work"> … </div>
@@ -1392,7 +1392,10 @@ provide the ring recipe; these are flat strokes with no tube shading.
 >
 > `autoplay:` is the stepped version — the deck rests on each slide for that long, then moves to the
 > next with the ordinary transition, like `carousel-fade autoplay:`. Negative steps backwards. If
-> both are set, `spin:` wins. Either one is floored at 2s.
+> both are set, `spin:` wins. The minimum is 2s for spin and for other spatial autoplay.
+> `carousel-stack` accepts autoplay periods from 500ms. The countdown starts when the deck
+> enters view and restarts after a pause. Use a shorter `duration:` to let each transition finish
+> before the next step.
 >
 > On spatial decks (`carousel-3d`, its variants, `carousel-stack`, and `carousel-loop`), `timer:true` publishes
 > `--kui-autoplay-progress` as a number from 0 to 1 during the current autoplay wait. It resets
@@ -2284,7 +2287,7 @@ these manage UI behaviour such as dialogs, an ARIA carousel, and popovers. They 
 > **Subtree pause (`pause-scope`).** The catalog uses `pause-scope` to pause its tiles. Use
 > `<section data-kui="pause-scope pause:.btn">` with an authored button whose `aria-pressed` state
 > tracks the pause. Set `paused:true` to start paused. The scope covers CSS animations, JavaScript
-> animations with a Web Animations handle, and participating schedulers.
+> animations with a Web Animations handle, and participating schedulers including slideshow autoplay.
 
 > **Effect switcher (`switcher`).** Put `switcher stage:#preview` on a group of authored buttons.
 > Each button's `value` replaces and replays the stage's `data-kui`, and the selected button gets
@@ -2490,7 +2493,7 @@ Use `curve:'…'` on plain text for an automatically repeated label and a measur
 authored `<textPath>` when you need explicit `from:` and `to:` offsets. Those offsets must share a
 numeric unit. Both modes support `timeline:scroll` or a timed duration with optional `loop:true`.
 
-`carousel-3d shape:helix rise:32px arc:540deg radius:240px` makes a fitted vertical helix with visible far backs and faded open ends; inside and screen rings warn and ignore shape.
+`carousel-3d shape:helix rise:32px arc:540deg radius:240px` fits a helix with visible far backs and faded open ends. Add `axis:x` to turn about a horizontal pole. Cards travel vertically, stay upright, and keep the far half inert. With `axis:x`, `rise:` sets the horizontal stride. Inside and screen rings warn and ignore the helix shape.
 
 Keep scroll-driven text paths in a sticky stage for their full distance so the SVG stays visible throughout the travel.
 The clipped `gallery-backstage` recipe is a near match per the owner’s Chrome check: its flat cards have small gaps where the sheet’s trapezoids touch; it adds no parameters.
@@ -2498,6 +2501,19 @@ The clipped `gallery-backstage` recipe is a near match per the owner’s Chrome 
 `carousel-3d shape:sphere gap:0px spin:30s` keeps the ring's places and adds one latitude per card, so controls and the live card work as usual; the live card can sit near a pole. Far cards stay visible and cannot be clicked.
 
 `carousel-3d shape:coverflow target:img controls:auto` centres the active image and angles the neighbouring cards away in depth. Direct images need no layout CSS. Add `copies:2` for two visual sets of direct images. Copies are inert, and generated dots and keyboard lightbox opening refer to the originals.
+
+`carousel-3d shape:curve` bends each slide image across a set of 3D strips. Use one direct
+`<img>` inside each slide wrapper, and give the images matching aspect ratios. The curve deepens
+as a slide travels away from the centre. The same layout works with buttons, `spin:`, `autoplay:`,
+or `timeline:scroll distance:200vh`. The authored images supply the alternative text. For example:
+
+```html
+<div data-kui="carousel-3d shape:curve controls:auto timeline:scroll distance:200vh" aria-label="Landscapes">
+  <figure><img src="coast.jpg" alt="Cliffs above the sea"></figure>
+  <figure><img src="hills.jpg" alt="Sunlit rolling hills"></figure>
+  <figure><img src="forest.jpg" alt="A trail into a pine forest"></figure>
+</div>
+```
 
 `carousel-loop shape:panels target:img controls:auto copies:auto lightbox:true` expands the selected card in a responsive window of up to three panels. A mouse can preview another panel without changing the selection. On touch, tap an inactive panel to select it, then tap the active panel to open the lightbox. Use the arrow keys to select and Enter to open. `copies:auto` fills a short window of direct images with decorative copies that do not add steps or gallery items.
 

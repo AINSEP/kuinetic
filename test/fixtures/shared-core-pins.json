@@ -130,7 +130,7 @@
   "css": {
     "src/css/ambient.css": "c41c7e45d7820db8f119f667f748d379e603d77bafba9cc9297bcf57c9468c79",
     "src/css/base.css": "6252755cb6f9d477676070254c0b2a96394046f475b76d4007f09b377a806948",
-    "src/css/carousel.css": "059122331797e89807a346aa42f367d76daa4aed6f81793ffe6ac6c0e7419470",
+    "src/css/carousel.css": "40097afd7582704e91baa101fc02d8cfa072a0ee23691ff8513657497ee96e83",
     "src/css/curtains.css": "6faa1dae5cb95708b01cbc63982918866085ccc108dc2991171de8361c09ac93",
     "src/css/discrete.css": "6b29bf4e67376aa48666fbc6446fb7d2de07ba29f22c8c47dcb76f1853a9fa1b",
     "src/css/entrance.css": "42a9a5762700831b591e30ae28cc38d929b9ae41498e67916784b3e0d97950a3",
@@ -157,5 +157,5 @@
     "src/showcase/presets.generated.css": "3719fafd718ec51dd73bc888eb91ed51e19a8e8cfbd5053645a088eabe5ddd28",
     "src/showcase/showcase.css": "c8bf2287ab3759a9615d6f6e3bce645413c7805b39949ac9fdfaf9261e5c8800"
   },
-  "compileFingerprint": "95fed26420b6b43b3f4163df03457fe3530919913370c4358095ecc88307be8c"
+  "compileFingerprint": "a22499bb48513216672f67f7ac6c144697d8ed6afa6c22326634604bdd764567"
 }
