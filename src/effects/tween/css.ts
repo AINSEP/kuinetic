@@ -77,6 +77,7 @@ function propertyKeyframesCss(id: string, property: string, stops: readonly Twee
 export interface TweenKeyframeRule {
   name: string
   css: string
+  evenName?: string
   fallback?: PropertyTrack
 }
 
@@ -94,7 +95,7 @@ export function renderTweenTracks(
     if (!waypoints || !stops) return tweenKeyframesFor(group, direction, waypoints?.count)
     const block = tweenBlock(group, waypoints.count)
     const name = prefix + block.id
-    rules.push({ name, css: tweenKeyframesCss({ ...block, id: name, stops }) })
+    rules.push({ name, css: tweenKeyframesCss({ ...block, id: name, stops }), evenName: block.id })
     return name
   })
   const propertyNames = properties.map((track) => {
@@ -104,6 +105,7 @@ export function renderTweenTracks(
     if (uneven || custom) {
       rules.push({
         name, css: propertyKeyframesCss(name, track.property, uneven ?? tweenStops(track.kind), track.name),
+        evenName: custom ? undefined : track.name,
         fallback: custom && track.kind !== 'from' ? track : undefined,
       })
     }

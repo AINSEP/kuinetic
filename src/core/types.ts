@@ -175,6 +175,8 @@ export interface EffectVariant {
   keyframes?: string[]
   /** Keyframe ident → custom property holding its name once a runtime value is ready. */
   keyframeGates?: Readonly<Record<string, string>>
+  /** Additional keyframe names a runtime gate can select during preparation. */
+  keyframeFallbacks?: string[]
   /** Performance classifications in keyframe order, overriding the primitive's default. */
   keyframePerfClasses?: PerfClass[]
   /** Maps gate-specific parameter slots to the static slots read by the keyframes. */
