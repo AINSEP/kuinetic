@@ -173,6 +173,13 @@ export async function run({ browser }) {
     for (const { file } of pages) {
       const { context, page } = await openDemoPage(browser, origin, file, VIEWPORTS.desktop)
       try {
+        // Snapping is the page's presentation, not what this check measures. A
+        // scrollIntoView in a snapping document can be re-snapped within the same
+        // frame, so the IntersectionObserver may deliver no entry for the
+        // jumped-past host and its on:enter never fires (see
+        // crossing-skipped-jump.test.mjs). The scroll-snap primitive writes
+        // scroll-snap-type inline, hence !important.
+        await page.addStyleTag({ content: 'html{scroll-snap-type:none !important}' })
         const hosts = await collectHosts(page, linePresets)
         check(`${file}: source names a line preset and the page has hosts for it`, hosts.length > 0, `${hosts.length} hosts`)
         const testable = hosts.filter((host) => {
