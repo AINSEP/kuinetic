@@ -177,6 +177,10 @@ and paired triggers still play it back out on their exit event.
 or commas. After this animation finishes, pressing Play again restarts it, just as it would with
 `data-kui-on="click from:#t-play"`. Inside `data-kui`, `from:` remains an effect parameter.
 
+Prefix a scalar tween value with `+=` or `-=` to offset its computed value when the tween
+first activates. For example, `data-kui="tween x:+=100 on:click"` moves the element 100px
+from its current x translation. `tween rotate:-=45` subtracts 45 degrees.
+
 ### Playing an animation back out
 
 Write two activations separated by a slash and the effect plays forward on the first and backwards

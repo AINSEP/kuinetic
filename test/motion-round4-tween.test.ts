@@ -24,6 +24,79 @@ const markup = [
 ]
 
 describe('round 4 tween', () => {
+  it('reads the current style on first activation and restores the resolved slots on reset', () => {
+    const el = document.createElement('div')
+    el.style.translate = '10px 25%'
+    el.style.rotate = '30deg'
+    el.style.opacity = '0.75'
+    el.setAttribute('data-kui', 'tween x:"+=100" y:-=20px rotate:+=45 opacity:-=25% on:manual')
+    document.body.append(el)
+    const reporter = collectingReporter()
+    const animator = animatorOverBody(reporter).start()
+    try {
+      expect(el.style.getPropertyValue('--kui-tween-x')).toBe('')
+      expect(el.style.getPropertyValue('--kui-tween-to-translate-ready')).toBe('none')
+      el.style.translate = '35px 25%'
+      animator.activate(el)
+      expect(el.style.getPropertyValue('--kui-tween-x')).toBe('135px')
+      expect(el.style.getPropertyValue('--kui-tween-y')).toBe('calc(25% - 20px)')
+      expect(el.style.getPropertyValue('--kui-tween-rotate')).toBe('75deg')
+      expect(el.style.getPropertyValue('--kui-tween-opacity')).toBe('0.5')
+      expect(el.style.getPropertyValue('--kui-tween-to-translate-ready')).toBe('kui-tween-to-translate')
+      expect(reporter.messages).toEqual([])
+      animator.reset(el)
+      expect(el.style.getPropertyValue('--kui-tween-x')).toBe('')
+      expect(el.style.getPropertyValue('--kui-tween-to-translate-ready')).toBe('')
+      expect(el.style.translate).toBe('35px 25%')
+    } finally {
+      animator.destroy()
+      el.remove()
+    }
+  })
+
+  it('offsets a from-tween and respects an absolute scale axis override', () => {
+    const el = document.createElement('div')
+    el.style.scale = '2 3'
+    el.setAttribute('data-kui', 'tween-from scale:+=50% scale-x:4 on:load')
+    document.body.append(el)
+    const animator = animatorOverBody().start()
+    try {
+      expect(el.style.getPropertyValue('--kui-tween-from-scale-x')).toBe('4')
+      expect(el.style.getPropertyValue('--kui-tween-from-scale-y')).toBe('3.5')
+    } finally {
+      animator.destroy()
+      el.remove()
+    }
+  })
+
+  it('re-reads a relative toggle destination after returning to rest', () => {
+    const el = document.createElement('div')
+    el.style.borderRadius = '8px'
+    el.setAttribute('data-kui', 'tween border-radius:+=4px toggle:true on:load')
+    document.body.append(el)
+    const animator = animatorOverBody().start()
+    try {
+      el.click()
+      expect(el.style.getPropertyValue('--kui-tween-border-radius')).toBe('12px')
+      el.click()
+      el.style.borderRadius = '16px'
+      el.click()
+      expect(el.style.getPropertyValue('--kui-tween-border-radius')).toBe('20px')
+    } finally {
+      animator.destroy()
+      el.remove()
+    }
+  })
+
+  it.each(['x:+=', 'x:+=45deg', 'z:-=10%', 'color:+=red', "x:'0,+=10'"])(
+    'warns about unsupported relative values in %s',
+    (source) => {
+      const compiled = plan(`tween ${source}`)
+      expect(compiled.warnings.join()).toContain('relative')
+      expect(compiled.jsEffects).toEqual([])
+    },
+  )
+
   it('lets a tween with perspective reverse its CSS animation', () => {
     document.body.innerHTML = '<div><div data-kui="tween z:140px perspective:700px on:hover/unhover"></div></div>'
     const reporter = collectingReporter()

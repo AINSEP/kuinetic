@@ -173,7 +173,8 @@ export function pushTrack(tracks: AnimationTracks, entry: Entry, step: SequenceS
       tracks.repeatDelays ??= new Map()
       tracks.repeatDelays.set(tracks.names.length, spec.repeatDelay)
     }
-    tracks.names.push(gatedAnimationName(name, spec.gate))
+    const gate = entry.variant?.keyframeGates?.[name]
+    tracks.names.push(gatedAnimationName(gate ? `var(${gate}, none)` : name, spec.gate))
     tracks.keyframes.push(name)
     tracks.durations.push(duration)
     tracks.delays.push(delay)

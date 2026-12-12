@@ -171,6 +171,8 @@ export interface EffectVariant {
    * `keyframes` name. Empty means this spec animates nothing and emits no `animation` declaration.
    */
   keyframes?: string[]
+  /** Keyframe ident → custom property holding its name once a runtime value is ready. */
+  keyframeGates?: Readonly<Record<string, string>>
   /**
    * Authored parameter values to resolve in place of `spec.params`.
    *

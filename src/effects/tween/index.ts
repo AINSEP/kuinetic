@@ -13,6 +13,7 @@ import type { PrimitiveDescriptor } from '../../shared/motion/descriptors.js'
 import { createJsInstance } from '../../core/instances.js'
 import { claimStyleValue } from '../../core/owned-styles.js'
 import { prepareToggle, toggleProperty } from './toggle.js'
+import { gateRelativeTracks, relativeSlots, resolveRelative } from './relative.js'
 import { TWEEN_GROUP_CHANNELS, TWEEN_PROPERTIES, TWEEN_SCHEMA } from './properties.js'
 import type { TweenGroup } from './properties.js'
 import { planTween, readTween } from '../../shared/tween/model.js'
@@ -139,18 +140,41 @@ function buildVariant(
     variant.keyframes = []
     variant.transitions = touched.map((group) => ({ property: toggleProperty(group), easing: `var(--kui-tween-${group}-ease, var(--kui-tween-${group}-default-ease, ease-out))` }))
   }
-  variant.prepare = prepareTween(touched, toggle, params.perspective)
+  const slots = relativeSlots(read, schema)
+  if (!toggle) gateRelativeTracks(variant, touched, slots)
+  variant.prepare = prepareTween(touched, toggle, params.perspective, { slots, gates: variant.keyframeGates })
   return variant
 }
 
-function prepareTween(touched: TweenGroup[], toggle: boolean, perspective: string | undefined): EffectVariant['prepare'] {
-  if (!toggle && perspective === undefined) return
+function prepareTween(
+  touched: TweenGroup[],
+  toggle: boolean,
+  perspective: string | undefined,
+  relative: { slots: ReturnType<typeof relativeSlots>; gates?: EffectVariant['keyframeGates'] },
+): EffectVariant['prepare'] {
+  if (!toggle && perspective === undefined && relative.slots.length === 0) return
+  const { slots, gates } = relative
   return (el, params, ctx) => {
     const parent = el.parentElement
     const distance = params.text('perspective')
     const release = parent && distance ? claimStyleValue(parent, 'perspective', distance) : undefined
-    if (!toggle) return { ...inertInstance(release), setupOnly: true }
-    const stopToggle = prepareToggle(el, touched, ctx)
+    const resolve = () => resolveRelative(el, slots, ctx)
+    if (!toggle) {
+      const instance = { ...inertInstance(release), setupOnly: true as const }
+      if (!gates) return instance
+      let resolved = false
+      return {
+        ...instance,
+        activateBeforeCss: true,
+        activate() {
+          if (resolved) return
+          resolve()
+          for (const [name, gate] of Object.entries(gates)) ctx.style.set(gate, name)
+          resolved = true
+        },
+      }
+    }
+    const stopToggle = prepareToggle(el, touched, ctx, slots.length ? resolve : undefined)
     return createJsInstance({ activate() {}, destroy() {
       stopToggle()
       release?.()

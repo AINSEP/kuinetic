@@ -17,14 +17,15 @@ function destination(group: TweenGroup): string {
   return value(toggleProperty(group))
 }
 
-/** Clicks write opted-in destinations or release to the current stylesheet; no style reads. */
-export function prepareToggle(el: Element, groups: readonly TweenGroup[], ctx: PrepareContext): Cleanup {
+/** Clicks write opted-in destinations or release to the current stylesheet. */
+export function prepareToggle(el: Element, groups: readonly TweenGroup[], ctx: PrepareContext, beforeOn?: () => void): Cleanup {
   const states = groups.map((group) => {
     const property = toggleProperty(group)
     return { property, to: destination(group) }
   })
   let on = false
   const toggle = (): void => {
+    if (!on) beforeOn?.()
     on = !on
     for (const state of states) ctx.style.set(state.property, on ? state.to : ctx.style.peek(state.property)!)
   }

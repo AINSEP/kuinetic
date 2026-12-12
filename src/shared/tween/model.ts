@@ -1,5 +1,5 @@
-import { TWEEN_GROUP_ORDER, TWEEN_VOCABULARY, tweenProperty, tweenValue } from './properties.js'
-import type { TweenGroup } from './properties.js'
+import { TWEEN_GROUP_ORDER, TWEEN_VOCABULARY, tweenDelta, tweenProperty, tweenValue } from './properties.js'
+import type { TweenDelta, TweenGroup } from './properties.js'
 import { acceptWaypoints, collectWaypoints, readWaypoints } from './waypoints.js'
 import type { GroupWaypoints } from './waypoints.js'
 
@@ -47,6 +47,8 @@ export interface TweenRead {
   params: Record<string, string>
   /** Vocabulary key → its authored list (one entry for a plain value), in author order. */
   values: [string, string[]][]
+  /** Scalar offsets that need the host's computed style before they become endpoints. */
+  relative: Map<string, TweenDelta>
   /** The groups the author touched, in render order. */
   groups: TweenGroup[]
   /** Values at the animation's start that the zero-area check reads; see {@link startStates}. */
@@ -75,6 +77,7 @@ export function authoredValues(
   authored: Readonly<Record<string, string>>,
   params: Record<string, string>,
   warn: (message: string) => void,
+  relative?: Map<string, TweenDelta>,
 ): [string, string[]][] {
   const values: [string, string[]][] = []
   for (const [key, raw] of Object.entries(authored)) {
@@ -85,6 +88,11 @@ export function authoredValues(
     }
     const list = readWaypoints(raw)
     values.push([key, list])
+    if (relative && list.length === 1 && /^[+-]=/.test(list[0]!)) {
+      const delta = tweenDelta(key, list[0]!, warn)
+      if (delta) relative.set(key, delta)
+      continue
+    }
     // The plain value is written whatever the shape: for a list it is the broadcast fallback.
     const accepted = tweenValue(key, list[0]!, warn)
     if (accepted !== undefined) params[key] = accepted
@@ -124,11 +132,13 @@ export function readTween(
   warn: (message: string) => void,
 ): TweenRead {
   const params: Record<string, string> = Object.create(null)
-  const values = authoredValues(authored, params, warn)
+  const relative = new Map<string, TweenDelta>()
+  const values = authoredValues(authored, params, warn, relative)
   const touched = new Set(values.map(([key]) => TWEEN_VOCABULARY[key]!.group))
   return {
     params,
     values,
+    relative,
     groups: TWEEN_GROUP_ORDER.filter((group) => touched.has(group)),
     starts: startStates(direction, values, params),
   }

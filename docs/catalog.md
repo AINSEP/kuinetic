@@ -2405,6 +2405,15 @@ Two names over one primitive family, sitting outside the lettered A–T sections
 > are dropped, because on a custom property they would affect that variable rather than the
 > animated property. `width`, `height`, and `clip-path` are outside this vocabulary.
 >
+> **Relative values.** Use `+=` or `-=` before a single numeric value to offset the element's
+> computed value when the tween first activates. If its current `translate` is `30px 0`,
+> `tween x:+=100` moves x to 130px and `tween-from x:-=50` starts x at −20px and returns to 30px.
+> The same implied units apply, so `rotate:+=45` adds 45 degrees and `opacity:-=10%` subtracts
+> 0.1. CSS combines compatible units, as in `x:+=2rem` over a pixel offset. A relative
+> `scale` offsets both current axes, and an explicit `scale-x` or `scale-y` still takes
+> precedence. With `toggle:true`, each click toward the destination reads the current value.
+> Relative offsets in waypoint entries and on color properties warn.
+>
 > **Channels are read off your attribute**, not fixed in advance: `tween x:100` owns `translate`
 > and so cannot be composed with `fade-up`, while `tween opacity:0` owns `opacity` and can be
 > composed with anything that does not. That is why this is one family and not one effect.
