@@ -249,10 +249,16 @@ describe('the sphere angle is the one animated value', () => {
   })
 
   it('drives the sphere billboard and depth blur from it', () => {
+    // The billboard sits on the slot, not the artwork: a grouped (filtered) child used to
+    // flatten the 3D transform it carried, which collapsed the sphere's depth order.
+    const slot = body(
+      "[data-kui-ring-shape='sphere'][data-kui-ring-facing='camera']:not([data-kui-ring-plane='screen']) [data-kui-step-offset] {",
+    )
+    expect(slot).toContain('rotateY(calc(-1 * var(--kui-sphere-angle)))')
     const billboard = body(
       "[data-kui-ring-shape='sphere'][data-kui-ring-facing='camera']:not([data-kui-ring-plane='screen']) [data-kui-step-offset] > * {",
     )
-    expect(billboard).toContain('rotateY(calc(-1 * var(--kui-sphere-angle)))')
+    expect(billboard).toContain('transform: none')
     const artwork = body(
       "[data-kui-ring-shape='sphere'][data-kui-ring-depth-blur='true'] [data-kui-step-offset] > [data-kui-sphere-artwork] {",
     )
