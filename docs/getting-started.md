@@ -141,6 +141,11 @@ switches from `enter` to `hover`, `click`, `focus`, or `manual`.
 <div class="doc-demo-box" data-kui="tilt-3d maxAngle:16" style="cursor: pointer;">tilt-3d — hover me</div>
 ```
 
+Use `cursor-follow over:.badge snap:center dot-class:badge-cursor` on a container to spring its
+follower to the centre of hovered `.badge` descendants. Style the generated dot with
+`.badge-cursor` in CSS. For a photo trail, use `cursor-trail images:'.trail-src' spacing:40px`
+on a container with source images marked `class="trail-src"`.
+
 ---
 
 ## Any event can start an animation
@@ -253,7 +258,8 @@ reader or a no-JS crawler reads it, unchanged, at every instant.
 ```
 
 Use `typewriter loop:true` to type and erase the original text in a cycle. `typewriter-loop`
-is the equivalent preset. A `words:` list cycles through its entries on its own.
+is the equivalent preset. A `words:` list cycles through its entries on its own. Use
+`typewriter-loop erase:scatter` to send the letters drifting and fading after each hold.
 
 ```html
 <h2 data-kui="tween-from y:-1.1em rotate:-70deg opacity:0 900ms split:chars cascade:32ms on:enter every:6s">You can also tween and scroll</h2>
