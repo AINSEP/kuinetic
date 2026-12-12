@@ -1154,6 +1154,7 @@ export interface SpatialRingParams {
   controls?: FxValue
   copies?: FxValue
   delay?: FxValue
+  "depth-blur"?: FxValue
   distance?: FxValue
   "drag-axis"?: FxValue
   duration?: FxValue

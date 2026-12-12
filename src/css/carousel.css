@@ -129,6 +129,7 @@
      * falls back to the radius they wanted.
      */
     --kui-ring-fit: initial;
+    --kui-sphere-depth-blur: initial;
   }
 
   /*
@@ -811,22 +812,32 @@
     transition: none;
   }
   [data-kui-ring-shape='sphere'] {
+    --kui-sphere-tilt: calc(var(--kui-ring-tilt) + var(--kui-sphere-pitch, 0deg));
     scale: var(--kui-shape-fit, 1);
     min-block-size: var(--kui-shape-height, calc(2 * var(--kui-sphere-radius, 200px) + var(--kui-item-height, 180px)));
   }
   [data-kui-ring-shape='sphere'] [data-kui-step-offset] {
     --kui-ring-radius: var(--kui-sphere-radius, 200px);
     backface-visibility: visible;
-    transform: rotateX(calc(var(--kui-ring-tilt) + var(--kui-sphere-pitch, 0deg))) rotateY(var(--kui-ring-angle))
+    transform: rotateX(var(--kui-sphere-tilt)) rotateY(var(--kui-ring-angle))
       rotateX(var(--kui-sphere-lat, 0deg)) translateZ(var(--kui-ring-radius)) var(--kui-ring-billboard,);
   }
   [data-kui-ring-shape='sphere'][data-kui-ring-facing='camera']:not([data-kui-ring-plane='screen']) [data-kui-step-offset] > * {
     transform: rotateX(calc(-1 * var(--kui-sphere-lat, 0deg))) rotateY(calc(-1 * var(--kui-ring-angle)))
-      rotateX(calc(-1 * (var(--kui-ring-tilt) + var(--kui-sphere-pitch, 0deg))));
+      rotateX(calc(-1 * var(--kui-sphere-tilt)));
   }
   [data-kui-ring-shape='sphere'][data-kui-ring-facing='camera']:not([data-kui-ring-plane='screen']) img[data-kui-step-offset] {
     --kui-ring-billboard: rotateX(calc(-1 * var(--kui-sphere-lat, 0deg))) rotateY(calc(-1 * var(--kui-ring-angle)))
-      rotateX(calc(-1 * (var(--kui-ring-tilt) + var(--kui-sphere-pitch, 0deg))));
+      rotateX(calc(-1 * var(--kui-sphere-tilt)));
+  }
+  [data-kui-ring-shape='sphere'][data-kui-ring-depth-blur='true'] [data-kui-step-offset] > [data-kui-sphere-artwork] {
+    /* The slot centre's Z divided by the radius, from the same rotations as its placement. */
+    --kui-sphere-z: calc(
+      cos(var(--kui-sphere-tilt)) * cos(var(--kui-ring-angle)) * cos(var(--kui-sphere-lat, 0deg))
+        - sin(var(--kui-sphere-tilt)) * sin(var(--kui-sphere-lat, 0deg))
+    );
+    /* Filter the flat artwork so the slot can still carry its billboard into the 3D context. */
+    filter: blur(calc(clamp(0, (1 - var(--kui-sphere-z)) / 2, 1) * max(0px, var(--kui-sphere-depth-blur))));
   }
   /* Panels grow in place; changing the three-card window never translates the strip. */
   [data-kui-row-shape='panels'] {

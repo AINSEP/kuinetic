@@ -77,12 +77,15 @@ export const DECK_PARAMETERS: ParameterSchema = {
   scope: SCOPE_PARAM,
 }
 
-const RING_PARAMETERS: ParameterSchema = { ...DECK_PARAMETERS, ...RING_OWN_PARAMETERS }
+const RING_PARAMETERS: ParameterSchema = {
+  ...DECK_PARAMETERS,
+  ...RING_OWN_PARAMETERS,
+  'depth-blur': { type: 'length', default: '0px', cssProperty: '--kui-sphere-depth-blur' },
+}
 
 export const SPATIAL_RING_DESCRIPTOR: JavascriptPrimitiveDescriptor = {
   id: 'spatial-ring',
-  // What `deck.ts` writes on the host (the cards, the step index, the drag), then the two
-  // attributes only the ring's own layout publishes.
+  // The shared deck channels followed by attributes published by the ring layout.
   channels: [
     CHANNEL.skew,
     'discrete',
@@ -90,6 +93,7 @@ export const SPATIAL_RING_DESCRIPTOR: JavascriptPrimitiveDescriptor = {
     attributeChannel('data-kui-ring-facing'),
     attributeChannel('data-kui-ring-plane'),
     attributeChannel('data-kui-ring-axis'),
+    attributeChannel('data-kui-ring-depth-blur'),
   ],
   parameters: RING_PARAMETERS,
   timelines: ['time', 'scroll'],

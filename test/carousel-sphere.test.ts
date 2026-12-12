@@ -192,6 +192,26 @@ it('claims the fit scale for a sphere only and diagnoses drag-axis without one',
   expect(compile(parse('carousel-3d drag-axis:both'), registry, 'time').warnings.join()).toContain('requires shape:sphere')
 })
 
+it('compiles a blur length and only enables it for an outward sphere', () => {
+  const registry = catalogRegistry()
+  const plan = compile(parse('carousel-3d shape:sphere depth-blur:1vw'), registry, 'time')
+  expect(plan.warnings).toEqual([])
+  expect(plan.vars['--kui-sphere-depth-blur']).toBe('1vw')
+  expect(compile(parse('carousel-3d depth-blur:8px'), registry, 'time').warnings.join()).toContain('depth-blur: requires shape:sphere')
+  expect(compile(parse('carousel-3d shape:sphere depth-blur:soft'), registry, 'time').warnings.join()).toContain('parameter "depth-blur"')
+  const { host } = mount('carousel-orbit shape:sphere depth-blur:8px')
+  expect(host.hasAttribute('data-kui-ring-depth-blur')).toBe(false)
+})
+
+it('releases the sphere blur on teardown', () => {
+  const { host } = mount('carousel-3d shape:sphere depth-blur:8px')
+  expect(host.getAttribute('data-kui-ring-depth-blur')).toBe('true')
+  animator!.destroy()
+  animator = undefined
+  expect(host.hasAttribute('data-kui-ring-depth-blur')).toBe(false)
+  expect(host.style.getPropertyValue('--kui-sphere-depth-blur')).toBe('')
+})
+
 it.each([
   'carousel-3d shape:sphere gap:0px spin:30s',
   'carousel-3d shape:sphere gap:0px drag-axis:both',
