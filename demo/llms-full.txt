@@ -45,6 +45,18 @@ can also be scoped to a group.
 as `written` per step, with bare values under their name.
 A bare timing slot an effect cannot use is marked `honoured: false`, with the reason.
 
+## Scroll and hover triggers
+
+Use `latch:true` to hold the final frame once a scroll-driven effect reaches the end of its range. Before the end, progress follows scroll in both directions. This works with native `timeline:scroll` and `timeline:view`, the progress published by pins for `timeline:pin`, and effects that scrub using the library's progress tracker. Reinstalling the effect clears the latch. Pins still follow their normal sticky range.
+
+Named `on:hover` accepts a touch tap alongside mouse hover and keyboard focus. With `on:hover/unhover`, tap once to play in and tap the same source again to play out. Touch activation waits for a completed tap. When a named hover binding can start the same element's effects from that tap, it takes priority over the hover presets' contact feedback. Use raw pointer event names to respond to individual pointer events.
+
+Use `on:enter-hover` to play once on viewport entry and replay from the beginning when the visitor hovers, focuses, or taps after the animation finishes. For example, `fade-up on:enter-hover` waits for viewport entry, then replays forward on the next hover after completion.
+
+For ordinary child groups with `cascade:` or `spread:`, one-shot viewport entrances stagger only siblings reported together. Each partial group starts from its first arriving member, follows the authored order, and divides a `spread:` budget among the members in that arrival. A lone arrival uses its own delay.
+
+For viewport triggers such as `on:enter` and `on:enter/leave`, `root-margin:` adjusts the observer's viewport. Use one to four `px` or `%` values in top/right/bottom/left order. Quote a multi-value margin. For example, `fade-up root-margin:'0px 0px -15% 0px'` waits until the element crosses the inset bottom edge.
+
 ## Legend
 
 - **Renderer** — `css` (keyframes only) · `waapi` · `js` (per-frame) · `prep` (JS DOM surgery, then CSS)
@@ -85,7 +97,7 @@ A bare timing slot an effect cannot use is marked `honoured: false`, with the re
 | 20 | `count` | js | x | numbers, odometer |
 | 21 | `pointer-follow` | js | t | magnetic, cursor, spotlight |
 | 22 | `tilt` | js | r | pointer-driven tilt and layered parallax |
-| 23 | `marquee` | css | t | seamless infinite scroll |
+| 23 | `marquee` | css | t | seamless infinite scroll, optional `speed:80` in pixels per second |
 | 24 | `var-font` | css | x | variable font axis animation |
 | 25 | `parallax` | css | t | scroll-linked movement |
 | 26 | `progress` | css | s | scroll progress bar/ring |
@@ -379,6 +391,8 @@ Primitives 17–19, 13, 23, 24.
 | line | `underline-draw` |
 | variable font | `var-weight` `var-width` `var-slant` `var-axis` |
 | structural | `word-cycler` `marquee` `marquee-scroll-linked` `redaction-reveal` `text-3d-extrude` |
+
+Use `marquee speed:80` for a time-driven marquee whose track contains two identical copies. One cycle covers half the track width, and the runtime recalculates its duration when that width changes. An explicit duration such as `marquee 12s` controls the cycle when supplied. An explicit easing shapes the within-cycle pace. `speed:0` leaves the default timing in place, and scroll-linked marquees take their pace from scroll.
 
 `typewriter words:'Websites|Apps|Games'` loops the list. The default `erase:delete` removes typed
 graphemes one at a time. In either list or loop mode, `erase:scatter` drifts, rotates and fades
@@ -1172,8 +1186,10 @@ Primitives 1, 5, 35, 36, 47, plus the View Transitions API.
 > @view-transition { navigation: auto; types: kui-page-slide; }
 > ```
 >
-> `types:` picks the motion for the page *behind* the morph. Three are shipped, matching the three
-> names above: `kui-page-fade`, `kui-page-slide`, `kui-curtain-wipe`. Omit `types:` for the
+> `types:` picks the motion for the page *behind* the morph. Options include `kui-page-fade`,
+> `kui-page-slide`, `kui-curtain-wipe` and `kui-tv-static`. The last shows shifting monochrome
+> noise between the snapshots. Use it on navigation with `types: kui-tv-static`, or on a
+> `view-swap` control with `type:kui-tv-static`. Omit `types:` for the
 > browser's own cross-fade. Tune all of it from `:root` with `--kui-vt-duration`,
 > `--kui-vt-delay`, `--kui-vt-ease` and `--kui-vt-distance` — these are page-level rather than
 > per-effect because the `::view-transition` pseudo-elements hang off the document root and no
@@ -1209,6 +1225,8 @@ Primitives 1, 5, 35, 36, 47, plus the View Transitions API.
 ---
 
 ## M. Navigation — 8 names
+
+A header can reveal when a different element leaves the viewport. Put `data-kui="fade-down on:leave/enter via:#hero"` on the header to reveal it after `#hero` leaves and reverse when the hero returns. The observer uses the first selector match and waits for a real leave after intersection. Use `on:leave` for a one-shot reveal.
 
 `menu-stagger-open` · `menu-fullscreen` · `header-shrink` · `header-hide-on-scroll` ·
 `dropdown-open` · `drawer-slide` · `mega-menu-drop` · `back-to-top-fade`
@@ -2573,7 +2591,7 @@ Changing `data-kui` from one carousel to another on a live host glides each card
 `release:free` adds a finite drag coast; ordinary rows still snap on release.
 True `dir="rtl"` reverses inline layout, drag mapping and horizontal keys; positive `spin:` travels right in RTL.
 
-Spatial decks accept `timeline:scroll distance:200vh`; the span moves one logical cycle and disables spin/autoplay.
+Spatial decks accept `timeline:scroll distance:200vh`. The span moves one logical cycle and disables spin and autoplay. Add `start-offset:120` to begin 120 pixels later, or `start-offset:-120` to begin 120 pixels earlier. The offset shifts the whole span and follows the resolved scroll container.
 The timeline also scrubs composed effects on that host and `control()` refuses its scroll-owned playhead; put time effects on a wrapper.
 `speed:true` publishes signed physical pixels per second as `--kui-motion-speed` for drag, spin and scroll, with a finite decay to zero.
 

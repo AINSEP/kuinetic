@@ -1,4 +1,5 @@
 import { BREAKPOINT_NAMES } from './breakpoints.js'
+import { SCROLL_LATCH_PARAM } from '../shared/scroll/parameters.js'
 import type { GateDirection } from './breakpoints.js'
 import { decimalNumber, validate } from './params.js'
 import { parse } from './parse.js'
@@ -367,12 +368,14 @@ const RM_POLICIES = Object.keys({ shorten: 0, crossfade: 0, disable: 0 } satisfi
  * the parser by `test/describe.test.ts`: each spelling must land in this field.
  */
 const ELEMENT_KEYS: Record<ElementField, KeySpec> = {
-  activation: { key: 'on', type: 'text', default: '', spellings: ['enter', 'load', 'hover', 'click', 'hover/unhover'] },
+  activation: { key: 'on', type: 'text', default: '', spellings: ['enter', 'load', 'hover', 'click', 'hover/unhover', 'enter-hover'] },
   via: { key: 'via', type: 'text', default: '', spellings: ['#play'] },
   actions: { key: 'actions', type: 'text', default: '', spellings: ['play/pause/resume/reset', 'play/none/none/reset'] },
   timeline: { key: 'timeline', type: 'keyword', default: '', spellings: TIMELINES, keywords: TIMELINES },
   range: { key: 'range', type: 'text', default: '', spellings: ["'entry 0% cover 60%'", "'0% 100%'"] },
   threshold: { key: 'threshold', type: 'percentage', default: '', spellings: ['0%', '25%'] },
+  latch: { key: 'latch', type: 'keyword', default: '', spellings: SCROLL_LATCH_PARAM.keywords, keywords: SCROLL_LATCH_PARAM.keywords },
+  rootMargin: { key: 'root-margin', type: 'text', default: '', spellings: ['0px', "'0px 0px -15% 0px'"] },
   cascade: { key: 'cascade', type: 'time', default: '', spellings: ['90ms', '0.09s'] },
   spread: { key: 'spread', type: 'time', default: '', spellings: ['600ms', '0.6s'] },
   order: { key: 'order', type: 'text', default: '', spellings: ['start', 'end', 'center', 'edges', 'random', '3'] },

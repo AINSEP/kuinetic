@@ -124,10 +124,11 @@ function preparePin(el: Element, params: EffectParams, ctx: PrepareContext): Con
       stickyEl: node,
       offsetOf: (element) => hold ? domOffsetTop(element) : 0,
     },
-    (progress) => {
+    (progress, _frame, raw) => {
       writeProgress(ctx, progress)
-      // The range can advance while the hold is gated off or an author overrides sticky.
-      const holding = isPinHolding(progress, hold === true && domPosition(node) === 'sticky')
+      // Progress keeps publishing when the viewport gate disables the hold or author CSS
+      // overrides sticky. Report the hold using the raw range and the computed position.
+      const holding = isPinHolding(raw, hold === true && domPosition(node) === 'sticky')
       el.setAttribute('data-kui-pinned', holding ? 'true' : 'false')
     },
   )

@@ -129,7 +129,7 @@
   },
   "css": {
     "src/css/ambient.css": "c5da90f421adc6eba2334f11243cbc24f0f8264585a04642a9052c39bf66c97a",
-    "src/css/base.css": "6252755cb6f9d477676070254c0b2a96394046f475b76d4007f09b377a806948",
+    "src/css/base.css": "35d14421e05fd9f4f4f2c3f8c07663c7a0ab65c8731d41a2ccf692d56b6ecde1",
     "src/css/carousel.css": "40097afd7582704e91baa101fc02d8cfa072a0ee23691ff8513657497ee96e83",
     "src/css/curtains.css": "6faa1dae5cb95708b01cbc63982918866085ccc108dc2991171de8361c09ac93",
     "src/css/discrete.css": "6b29bf4e67376aa48666fbc6446fb7d2de07ba29f22c8c47dcb76f1853a9fa1b",
@@ -153,9 +153,9 @@
     "src/css/text.css": "177506fb65f163465c1b4b053d16ca35d54466c943a04ad1667c61429cedc41e",
     "src/css/three-d.css": "2ac548eed9f4d300754491fe1a35094d7d06019555980bd62698ba747b9162c9",
     "src/css/tween.css": "45e93a883e2c2eccc7fc490c03fe2c35f6df7814bf142ce8a253f9aec004edcf",
-    "src/css/view-transitions.css": "d38479a32632c0e353aa5dda9a1a207fc57c13e962e9afe9429fb5641be28665",
+    "src/css/view-transitions.css": "7801d28631f1efd9766c7d3ecd28536489fdbd8a670269cb30e29df7a19bbcf5",
     "src/showcase/presets.generated.css": "3719fafd718ec51dd73bc888eb91ed51e19a8e8cfbd5053645a088eabe5ddd28",
     "src/showcase/showcase.css": "7993b6f77ef346e21d1483aa610c378827b72662d0a97dbacf1922f731ed0a95"
   },
-  "compileFingerprint": "7c5226cfc94938f816d64bcd7c77195620920da801222cd5950930b2ffa8b983"
+  "compileFingerprint": "284faabfdcfdd929adbe14ccf96c10a0d5637af2daf60a78461ffb463ddd12a7"
 }

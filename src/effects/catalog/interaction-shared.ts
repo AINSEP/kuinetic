@@ -9,6 +9,7 @@
  */
 
 import type { Cleanup, TransitionSegment } from '../../core/types.js'
+import { hoverOwnsTouchPress } from '../../core/hover-activation.js'
 import { createAttributeLedger } from '../../core/owned-styles.js'
 
 export { parallaxOffset, tiltAngles } from '../../shared/pointer/tilt.js'
@@ -60,7 +61,7 @@ export function bindTouchPress(el: HTMLElement): Cleanup {
     const attributes = createAttributeLedger(el)
     const isTouch = (event: PointerEvent): boolean => event.pointerType === 'touch' && event.isPrimary
     const start = (event: PointerEvent): void => {
-      if (isTouch(event)) attributes.set(TOUCH_PRESS_ATTR, '')
+      if (isTouch(event) && !hoverOwnsTouchPress(event, el)) attributes.set(TOUCH_PRESS_ATTR, '')
     }
     const stop = (event: PointerEvent): void => {
       if (isTouch(event)) attributes.restore()

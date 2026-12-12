@@ -85,7 +85,7 @@ describe('text styling — primitives', () => {
     ['var-width', ['font'], 'shorten', ['time'], undefined, { from: '--kui-from-width', to: '--kui-to-width' }],
     ['var-slant', ['font'], 'shorten', ['time'], undefined, { from: '--kui-from-slant', to: '--kui-to-slant' }],
     ['var-axis', ['font'], 'shorten', ['time'], undefined, { axis: '--kui-axis', from: '--kui-from-axis', to: '--kui-to-axis' }],
-    ['text-marquee', ['translate', 'discrete'], 'disable', ['time', 'scroll'], 'load', {}],
+    ['text-marquee', ['translate', 'discrete'], 'disable', ['time', 'scroll'], 'load', { speed: '--kui-marquee-speed' }],
     ['redaction-reveal', ['clip', 'discrete', 'pseudo-before'], 'shorten', ['time'], undefined, {}],
     ['text-3d-extrude', ['rotate', 'translate', 'text-shadow', 'discrete'], 'shorten', ['time'], undefined, { angle: '--kui-from-angle', distance: '--kui-distance' }],
   ] as const
@@ -118,10 +118,12 @@ describe('text styling — primitives', () => {
     expect(registry.getPrimitive('text-marquee')!.parameters.ease!.cssProperty).toBe('--kui-text-marquee-ease')
   })
 
-  it('keeps the two variants as the shared decisions and every other primitive plain', () => {
+  it('keeps the shared variants and gives marquee a speed setup variant', () => {
     expect(registry.getPrimitive('var-axis')!.variantFor).toBe(varAxisVariant)
     expect(registry.getPrimitive('text-gradient-sweep')!.variantFor).toBe(gradientSweepVariant)
-    for (const [id] of rows.filter(([id]) => id !== 'var-axis' && id !== 'text-gradient-sweep')) {
+    expect(registry.getPrimitive('text-marquee')!.variantFor).toBeTypeOf('function')
+    const variants = ['var-axis', 'text-gradient-sweep', 'text-marquee']
+    for (const [id] of rows.filter(([id]) => !variants.includes(id))) {
       expect(registry.getPrimitive(id)!.variantFor, id).toBeUndefined()
     }
   })

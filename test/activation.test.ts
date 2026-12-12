@@ -224,6 +224,20 @@ describe('activation observer ownership', () => {
     expect(observers[0]?.disconnect).toHaveBeenCalledOnce()
   })
 
+  it('shares observers by threshold and root margin', () => {
+    const createObserver = vi.fn(() => ({
+      observe: vi.fn(), unobserve: vi.fn(), disconnect: vi.fn(),
+    }) as unknown as IntersectionObserver)
+    const binder = createActivationBinder({ createObserver })
+    for (const rootMargin of ['0px 0px -20% 0px', '0px 0px -20% 0px', '40px']) {
+      binder.bind(document.createElement('div'), 'enter', { threshold: '0%', rootMargin, activate: vi.fn() })
+    }
+    expect(createObserver).toHaveBeenCalledTimes(2)
+    expect(createObserver).toHaveBeenNthCalledWith(1, expect.any(Function), { threshold: 0, rootMargin: '0px 0px -20% 0px' })
+    expect(createObserver).toHaveBeenNthCalledWith(2, expect.any(Function), { threshold: 0, rootMargin: '40px' })
+    binder.destroy()
+  })
+
   it('activates and releases only the intersecting entries, skipping the rest', () => {
     let deliver: IntersectionObserverCallback = () => {}
     const createObserver = vi.fn((callback: IntersectionObserverCallback) => {
@@ -429,6 +443,37 @@ describe('activation observer ownership', () => {
         )
       return { binder, el, activate, deactivate, observer, send }
     }
+
+    it('reveals a header when its foreign sentinel leaves and reverses when it returns', () => {
+      const { binder, el: sentinel, activate, deactivate, observer, send } = observedHarness()
+      const header = document.createElement('header')
+      sentinel.id = 'broadcast-hero'
+      document.body.append(header, sentinel)
+      const release = binder.bind(header, 'leave/enter', { from: '#broadcast-hero', threshold: '0%', activate, deactivate })
+      try {
+        expect(observer.observe.mock.calls).toEqual([[sentinel]])
+        send(false)
+        expect(activate).not.toHaveBeenCalled()
+        send(true)
+        deactivate.mockClear()
+        send(false)
+        expect(activate).toHaveBeenCalledOnce()
+        send(true)
+        expect(deactivate).toHaveBeenCalledOnce()
+      } finally {
+        release()
+        header.remove()
+        sentinel.remove()
+      }
+      expect(observer.unobserve).toHaveBeenCalledWith(sentinel)
+    })
+
+    it('fails open when an observed entrance source is missing', () => {
+      const { binder, el, activate, observer } = observedHarness()
+      binder.bind(el, 'enter', { from: '#missing-broadcast-hero', threshold: '0%', activate })
+      expect(activate).toHaveBeenCalledOnce()
+      expect(observer.observe).not.toHaveBeenCalled()
+    })
 
     it('keeps observing for enter/leave so scroll-away can reverse', () => {
       const { binder, el, activate, deactivate, observer, send } = observedHarness()

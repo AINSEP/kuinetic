@@ -309,7 +309,7 @@ function staggerDelay(base: string, step?: string): string {
 
 /** Ordinary DOM members can pick up a nested offset even if their group is staged later. */
 export function withNestedStagger(delay: string): string {
-  return delay.replaceAll(FLAT_STAGGER, `var(--kui-stagger-offset, ${FLAT_STAGGER})`)
+  return delay.replaceAll(FLAT_STAGGER, `var(--kui-enter-offset, var(--kui-stagger-offset, ${FLAT_STAGGER}))`)
     .replaceAll(FLAT_SPAN, `var(--kui-stagger-span, ${FLAT_SPAN})`)
 }
 
