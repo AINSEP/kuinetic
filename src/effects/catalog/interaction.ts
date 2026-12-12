@@ -17,11 +17,12 @@ import { DEFAULT_SPRING, createSpringRunner, defaultSpringDeps } from '../../cor
 import type { SpringConfig, SpringDeps } from '../../core/spring.js'
 import {
   ALL_TIMING_TOKENS,
+  mirrorTimingToCss,
   stylesheetTimingPrepare,
   withTimingContract,
 } from '../shared.js'
 import type { TimingContract, TimingToken } from '../shared.js'
-import { HOVER_TRANSITIONS, parallaxOffset, STYLESHEET_ANIMATED_HOVERS, supportsFineHover, tiltAngles, trackPointer } from './interaction-shared.js'
+import { bindTouchPress, HOVER_TRANSITIONS, parallaxOffset, STYLESHEET_ANIMATED_HOVERS, supportsFineHover, tiltAngles, trackPointer } from './interaction-shared.js'
 import { STATE_PRESETS, STATE_PRIMITIVES } from './interaction-states.js'
 import { REVEAL_PRESETS, REVEAL_PRIMITIVES } from './interaction-reveal.js'
 import { CURSOR_TRAIL } from './cursor-trail.js'
@@ -48,16 +49,15 @@ import { cloneParameters } from '../../core/descriptor-bindings.js'
  * library's own `on:hover` activation only listens for `pointerenter`/`focusin` and never
  * un-triggers on leave (see `core/activation.ts`), which is right for a one-shot reveal but wrong
  * for a button that should visibly settle back down when the pointer moves away. These are
- * therefore registered with a near-no-op `prepare` purely so `data-kui="lift"` parses,
- * channel-conflicts, and picks up author parameter overrides — the actual, fully reversible motion
- * is native `:hover`/`:focus-visible` CSS in `interaction.css`, gated to fine-pointer devices so a
- * tap does not leave an element stuck "hovered".
+ * therefore render as CSS in `interaction.css`. Fine-pointer hover and focus use native
+ * pseudo-classes. Touch uses an attribute for the duration of contact, since the browser may
+ * start applying `:active` only after a finger releases.
  *
- * "Near"-no-op because of one thing only: the positional spelling of timing. `lift duration:400ms`
+ * `prepare` also mirrors the positional spelling of timing. `lift duration:400ms`
  * reaches the stylesheet on its own (`resolveParams` writes every `key:value` override inline),
  * but `lift 400ms` does not — `declarations.ts`'s `pushTrack`, which is what turns the positional tokens into
- * declarations, runs for `css-keyframes` primitives and no others. So `stylesheetTimingPrepare`
- * mirrors the positional tokens onto the same namespaced properties the rules already read, and
+ * declarations, runs for `css-keyframes` primitives and no others. We mirror the positional
+ * tokens onto the same namespaced properties the rules already read and
  * warns for the ones a given rule pins. See `effects/shared.ts`.
  *
  * The other seven (`tilt-3d`, `tilt-parallax`, `cursor-*`) genuinely need JavaScript: continuous
@@ -110,10 +110,10 @@ function hoverPrimitive(descriptor: PrimitiveDescriptor, timing: HoverTiming): P
     // 'shorten', not 'disable': the real motion lives in CSS transitions and `:hover`-scoped
     // pseudo-element rules, which the policy layer shortens via `base.css`.
     reducedMotion: descriptor.reducedMotion!,
-    // Not `inertInstance()`: the rule reads `--kui-<id>-duration`/`-delay`/`-ease`, and
-    // `resolveParams` writes those only from the `key:value` spelling, so `lift 400ms` reached
-    // nothing. See `stylesheetTimingPrepare`.
-    prepare: stylesheetTimingPrepare(descriptor.id, timing),
+    prepare: withTimingContract(descriptor.id, timing, deferPrepare((el, params, ctx) => {
+      mirrorTimingToCss(descriptor.id, timing.honours, params, ctx)
+      return bindTouchPress(el as HTMLElement)
+    })),
   }
 }
 

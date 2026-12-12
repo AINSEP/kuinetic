@@ -120,13 +120,40 @@ describe('discrete hover/focus effects (CSS-driven, no-op prepare)', () => {
       const selector = `[data-kui-fx~='${preset.name}']`
       expect(css, `${preset.name}: missing :focus-visible`).toContain(`${selector}:focus-visible`)
       expect(css, `${preset.name}: missing :hover`).toContain(`${selector}:hover`)
-      expect(css, `${preset.name}: missing :active`).toContain(`${selector}:active`)
+      expect(css, `${preset.name}: missing touch press`).toContain(`${selector}[data-kui-touch-press]`)
     }
   })
 
   it('scopes every :hover rule to fine-pointer devices, and gives cursor dots a coarse-pointer fallback', () => {
     expect(css).toContain('@media (hover: hover) and (pointer: fine)')
     expect(css).toContain('@media (pointer: coarse)')
+  })
+
+  it('keeps the touch press shared by composed hover effects until the last effect is released', () => {
+    const reg = registry()
+    const el = document.createElement('button')
+    const effects = ['lift', 'shine-sweep'].map((name) =>
+      reg.resolve(name)!.primitive.prepare!(el, createParams({}), fakeCtx(el)))
+    const emit = (type: string, pointerType: string, isPrimary: boolean) =>
+      el.dispatchEvent(Object.assign(new Event(type), { pointerType, isPrimary }))
+    const pressed = () => el.hasAttribute('data-kui-touch-press')
+    effects[0]!.activate()
+    effects[1]!.activate()
+    emit('pointerdown', 'mouse', true)
+    emit('pointerdown', 'touch', false)
+    expect(pressed()).toBe(false)
+    emit('pointerdown', 'touch', true)
+    expect(pressed()).toBe(true)
+    effects[0]!.destroy()
+    emit('pointerleave', 'mouse', true)
+    expect(pressed()).toBe(true)
+    emit('pointerleave', 'touch', true)
+    expect(pressed()).toBe(false)
+    emit('pointerdown', 'touch', true)
+    expect(pressed()).toBe(true)
+    effects[1]!.destroy()
+    emit('pointerdown', 'touch', true)
+    expect(pressed()).toBe(false)
   })
 })
 
@@ -248,8 +275,10 @@ describe('pointer-tracking effects (real JS)', () => {
   it('leaves the flashlight veil off at rest on coarse pointers', () => {
     const el = document.createElement('div')
     stubRect(el, { left: 0, top: 0, width: 100, height: 100 })
-    const win = Object.create(window) as Window
-    win.matchMedia = () => ({ matches: false }) as MediaQueryList
+    const win = {
+      getComputedStyle: window.getComputedStyle.bind(window),
+      matchMedia: () => ({ matches: false }),
+    } as unknown as Window
     const primitive = registry().resolve('cursor-spotlight')!.primitive
     const instance = primitive.prepare!(el, createParams({ gradient: 'flashlight' }), fakeCtx(el, { win }))
     instance.activate()

@@ -6,8 +6,8 @@
  * `interaction.ts`'s file comment). Every `:hover` rule is scoped to
  * `@media (hover: hover) and (pointer: fine)` so a tap on a touchscreen never leaves an element
  * stuck "hovered" with no pointer to leave it; the matching `:focus-visible` rule is never scoped
- * that way, so keyboard users reach the same state on every pointer type. The native
- * `:active` state also starts the motion on a press.
+ * that way, so keyboard users reach the same state on every pointer type. The runtime publishes
+ * primary touch contact so the same styles apply while a finger is down.
  *
  * `--kui-<primitive>-delay` is declared on the `:hover`/`:focus-visible` rules and deliberately
  * *not* on the base rule they transition from. A `transition` shorthand resets `transition-delay`
@@ -66,7 +66,7 @@
   /* --- button family --- */
 
   [data-kui-fx~='lift']:focus-visible,
-  [data-kui-fx~='lift']:active {
+  [data-kui-fx~='lift'][data-kui-touch-press] {
     translate: 0 calc(var(--kui-lift-distance, 6px) * -1);
     --kui-tx-delay-lift: var(--kui-lift-delay, 0ms);
   }
@@ -78,18 +78,18 @@
      different channel, so `channels.ts` can tell you when the two collide instead of letting
      one silently overwrite the other's transform. */
   [data-kui-fx~='pop']:focus-visible,
-  [data-kui-fx~='pop']:active {
+  [data-kui-fx~='pop'][data-kui-touch-press] {
     scale: var(--kui-pop-scale, 1.06);
     --kui-tx-delay-pop: var(--kui-pop-delay, 0ms);
   }
 
-  [data-kui-fx~='pop'][style*='--kui-pop-press:']:active {
+  [data-kui-fx~='pop'][style*='--kui-pop-press:']:is(:active, [data-kui-touch-press]) {
     scale: var(--kui-pop-press);
     --kui-tx-delay-pop: 0ms;
   }
 
   [data-kui-fx~='lift-shadow']:focus-visible,
-  [data-kui-fx~='lift-shadow']:active {
+  [data-kui-fx~='lift-shadow'][data-kui-touch-press] {
     translate: 0 calc(var(--kui-lift-distance, 6px) * -1);
     box-shadow: 0 14px 28px -12px rgb(0 0 0 / 0.45);
     --kui-tx-delay-lift-shadow: var(--kui-lift-shadow-delay, 0ms);
@@ -128,7 +128,7 @@
     pointer-events: none;
   }
   [data-kui-fx~='shine-sweep']:focus-visible::after,
-  [data-kui-fx~='shine-sweep']:active::after {
+  [data-kui-fx~='shine-sweep'][data-kui-touch-press]::after {
     animation: kui-shine-sweep var(--kui-shine-sweep-duration, 700ms) var(--kui-shine-sweep-ease, ease-out) var(--kui-shine-sweep-delay, 0ms);
   }
   @keyframes kui-shine-sweep {
@@ -194,7 +194,7 @@
     perspective: var(--kui-split-flap-perspective, 600px);
   }
   [data-kui-fx~='split-flap']:focus-visible,
-  [data-kui-fx~='split-flap']:active {
+  [data-kui-fx~='split-flap'][data-kui-touch-press] {
     animation: kui-split-flap var(--kui-split-flap-duration, 600ms) var(--kui-split-flap-ease, ease-in-out) var(--kui-split-flap-delay, 0ms);
   }
   @keyframes kui-split-flap {
@@ -281,13 +281,13 @@
     pointer-events: none;
   }
   [data-kui-fx~='border-draw']:focus-visible,
-  [data-kui-fx~='border-draw']:active {
+  [data-kui-fx~='border-draw'][data-kui-touch-press] {
     --kui-border-pct: 100%;
     --kui-tx-delay-border-draw: var(--kui-border-draw-delay, 0ms);
   }
 
   [data-kui-fx~='border-glow']:focus-visible,
-  [data-kui-fx~='border-glow']:active {
+  [data-kui-fx~='border-glow'][data-kui-touch-press] {
     box-shadow: 0 0 0 3px var(--kui-border-glow-color, var(--accent, #d2691e));
     --kui-tx-delay-border-glow: var(--kui-border-glow-delay, 0ms);
   }
@@ -387,7 +387,7 @@
     transition: opacity var(--kui-beam-border-fade-duration, 200ms) ease-out;
   }
   [data-kui-fx~='beam-border']:focus-visible::before,
-  [data-kui-fx~='beam-border']:active::before {
+  [data-kui-fx~='beam-border'][data-kui-touch-press]::before {
     opacity: 1;
     transition-delay: var(--kui-beam-border-delay, 0ms);
     animation: kui-beam-rotate var(--kui-beam-border-duration, 4260ms) linear var(--kui-beam-border-delay, 0ms) infinite;
@@ -410,7 +410,7 @@
      leaves a readable static accent instead of the border vanishing entirely. */
   @media (prefers-reduced-motion: reduce) {
     [data-kui-fx~='beam-border']:focus-visible::before,
-    [data-kui-fx~='beam-border']:active::before,
+    [data-kui-fx~='beam-border'][data-kui-touch-press]::before,
     [data-kui-fx~='beam-border-auto']::before {
       animation: none;
       --kui-border-angle: 45deg;
@@ -442,9 +442,9 @@
    */
   @media (forced-colors: active) {
     [data-kui-fx~='border-draw']:focus-visible::before,
-    [data-kui-fx~='border-draw']:active::before,
+    [data-kui-fx~='border-draw'][data-kui-touch-press]::before,
     [data-kui-fx~='beam-border']:focus-visible::before,
-    [data-kui-fx~='beam-border']:active::before,
+    [data-kui-fx~='beam-border'][data-kui-touch-press]::before,
     [data-kui-fx~='beam-border-auto']::before {
       background: CanvasText;
     }
@@ -475,7 +475,7 @@
     transition: scale var(--kui-underline-slide-duration, 260ms) var(--kui-underline-slide-ease, ease-out);
   }
   [data-kui-fx~='underline-slide']:focus-visible::after,
-  [data-kui-fx~='underline-slide']:active::after {
+  [data-kui-fx~='underline-slide'][data-kui-touch-press]::after {
     scale: 1 1;
     transition-delay: var(--kui-underline-slide-delay, 0ms);
   }
@@ -497,7 +497,7 @@
     transition: scale var(--kui-underline-center-duration, 260ms) var(--kui-underline-center-ease, ease-out);
   }
   [data-kui-fx~='underline-center']:focus-visible::after,
-  [data-kui-fx~='underline-center']:active::after {
+  [data-kui-fx~='underline-center'][data-kui-touch-press]::after {
     scale: 1 1;
     transition-delay: var(--kui-underline-center-delay, 0ms);
   }
@@ -505,7 +505,7 @@
   /* --- icon family --- */
 
   [data-kui-fx~='icon-wiggle']:focus-visible,
-  [data-kui-fx~='icon-wiggle']:active {
+  [data-kui-fx~='icon-wiggle'][data-kui-touch-press] {
     animation: kui-icon-wiggle var(--kui-icon-wiggle-duration, 500ms) var(--kui-icon-wiggle-ease, ease-in-out) var(--kui-icon-wiggle-delay, 0ms);
   }
   @keyframes kui-icon-wiggle {
@@ -517,7 +517,7 @@
   }
 
   [data-kui-fx~='icon-spin']:focus-visible,
-  [data-kui-fx~='icon-spin']:active {
+  [data-kui-fx~='icon-spin'][data-kui-touch-press] {
     animation: kui-icon-spin var(--kui-icon-spin-duration, 700ms) linear var(--kui-icon-spin-delay, 0ms);
   }
   @keyframes kui-icon-spin {
@@ -526,7 +526,7 @@
   }
 
   [data-kui-fx~='icon-bounce']:focus-visible,
-  [data-kui-fx~='icon-bounce']:active {
+  [data-kui-fx~='icon-bounce'][data-kui-touch-press] {
     animation: kui-icon-bounce var(--kui-icon-bounce-duration, 500ms) var(--kui-icon-bounce-ease, ease-out) var(--kui-icon-bounce-delay, 0ms);
   }
   @keyframes kui-icon-bounce {
@@ -539,8 +539,7 @@
   /* --- press family --- */
 
   /*
-   * `press-depth` responds only while the visitor presses. Like the press fallbacks above,
-   * its state ends on release or when native scrolling cancels the contact.
+   * `press-depth` responds to the browser's native press state.
    *
    * The honest limit, since it is a real one: `:active` is what the *browser* decides, and a
    * keyboard press reaches it only on elements the browser treats as activatable. `<button>` and
