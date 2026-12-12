@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Eased stagger starts</title>
+<link rel="stylesheet" href="../../../demo/kuinetic.css">
+<script defer src="../../../demo/kuinetic.js"></script>
+<ul id="straight" data-kui="spread:600ms">
+  <li data-kui="fade-in 400ms ease-in on:load">Mercury</li>
+  <li data-kui="fade-in 400ms ease-in on:load">Venus</li>
+  <li data-kui="fade-in 400ms ease-in on:load">Earth</li>
+</ul>
+<ul id="eased" data-kui="spread:600ms stagger-ease:ease-out">
+  <li data-kui="fade-in 400ms ease-in on:load">Mars</li>
+  <li data-kui="fade-in 400ms ease-in on:load">Jupiter</li>
+  <li data-kui="fade-in 400ms ease-in on:load">Saturn</li>
+</ul>
+<ul id="targeted" data-kui="fade-in 400ms ease-in on:load target:li spread:600ms stagger-ease:ease-out">
+  <li>Uranus</li>
+  <li>Neptune</li>
+  <li>Pluto</li>
+</ul>
+</html>

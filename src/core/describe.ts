@@ -1,4 +1,5 @@
 import { BREAKPOINT_NAMES } from './breakpoints.js'
+import { STAGGER_EASE_PARAM } from '../shared/easing.js'
 import { SCROLL_LATCH_PARAM } from '../shared/scroll/parameters.js'
 import type { GateDirection } from './breakpoints.js'
 import { decimalNumber, validate } from './params.js'
@@ -378,6 +379,7 @@ const ELEMENT_KEYS: Record<ElementField, KeySpec> = {
   rootMargin: { key: 'root-margin', type: 'text', default: '', spellings: ['0px', "'0px 0px -15% 0px'"] },
   cascade: { key: 'cascade', type: 'time', default: '', spellings: ['90ms', '0.09s'] },
   spread: { key: 'spread', type: 'time', default: '', spellings: ['600ms', '0.6s'] },
+  staggerEase: { key: 'stagger-ease', type: 'keyword', default: '', spellings: STAGGER_EASE_PARAM.keywords, keywords: STAGGER_EASE_PARAM.keywords },
   order: { key: 'order', type: 'text', default: '', spellings: ['start', 'end', 'center', 'edges', 'random', '3'] },
   cols: { key: 'cols', type: 'text', default: '', spellings: ['auto', '4'] },
   along: { key: 'along', type: 'keyword', default: '', spellings: ['x', 'y'], keywords: ['x', 'y'] },

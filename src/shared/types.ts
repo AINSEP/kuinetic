@@ -1,4 +1,5 @@
 import type { EffectGate } from './breakpoints.js'
+import type { StaggerEase } from './easing.js'
 
 /**
  * Core type model.
@@ -456,7 +457,7 @@ export interface EffectSpec {
  */
 export type SegmentHoists = Pick<
   ParsedValue,
-  'activation' | 'via' | 'actions' | 'timeline' | 'range' | 'threshold' | 'rootMargin' | 'latch' | 'cascade' | 'spread' | 'order' | 'cols' | 'along'
+  'activation' | 'via' | 'actions' | 'timeline' | 'range' | 'threshold' | 'rootMargin' | 'latch' | 'cascade' | 'spread' | 'staggerEase' | 'order' | 'cols' | 'along'
 >
 
 /**
@@ -478,6 +479,7 @@ export const SEGMENT_HOIST_KEYS = [
   'latch',
   'cascade',
   'spread',
+  'staggerEase',
   'order',
   'cols',
   'along',
@@ -525,6 +527,8 @@ export interface ParsedValue {
    * to `--kui-stagger`, and `var(--speed)` divides exactly as well as `600ms` does.
    */
   spread?: string
+  /** Shape the start gaps within a `spread:` budget. */
+  staggerEase?: StaggerEase
   /** Where the stagger wave starts. */
   order?: string
   /**
