@@ -287,7 +287,8 @@ describe('motion path distance waypoints', () => {
     expect(plan.channels).toEqual(['offset'])
     expect(plan.keyframeNames).toEqual(['kui-motion-distance-5'])
     expect(plan.declarations['animation-duration']).toBe('4s')
-    expect(plan.declarations['animation-timing-function']).toBe('linear')
+    expect(plan.declarations['animation-timing-function']).toBe('var(--kui-motion-path-ease, ease-out)')
+    expect(plan.vars['--kui-motion-path-ease']).toBe('linear')
     expect(plan.vars).toMatchObject({
       '--kui-motion-distance-1': '0%', '--kui-motion-distance-2': '60%', '--kui-motion-distance-3': '60%',
       '--kui-motion-distance-4': '30%', '--kui-motion-distance-5': '100%',

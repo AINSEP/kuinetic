@@ -1884,7 +1884,7 @@ guide along the route, including any `viewbox:` fit. The guide is off by default
 >
 > **Distance waypoints.** Use two to eight percentages in a quoted list to replace `from:` and
 > `to:`. The values are evenly spaced in time. Repeat one to hold at that point or decrease
-> it to retrace part of the curve. Relative to the authored path, `rotate:auto` follows its
+> it to retrace part of the curve. An invalid list falls back to `from:` and `to:`. Relative to the authored path, `rotate:auto` follows its
 > tangent even during a retrace. Use the same `target:`, `cascade:` and `at:` options as a tween
 > to stagger travellers and time independent motion or appearance tracks.
 >
@@ -2405,8 +2405,8 @@ Two names over one primitive family, sitting outside the lettered A–T sections
 >     <div data-kui="tween-from y:40 opacity:0 600ms on:enter">
 >
 > **Properties.** `x` `y` `z` (translate) · `rotate` · `scale` `scale-x` `scale-y` · `opacity` ·
-> `blur` `brightness` `saturate` `grayscale` `contrast` `hue-rotate` `invert` `sepia` (filter) · `color` · `background-color` · `border-radius`. Anything
-> else is reported by name rather than ignored. A bare number takes the unit the property implies
+> `blur` `brightness` `saturate` `grayscale` `contrast` `hue-rotate` `invert` `sepia` (filter) · `color` · `background-color` · `border-radius`.
+> A bare number takes the unit the property implies
 > — `x:100` is `100px`, `rotate:45` is `45deg` — and a value containing spaces or a comma must be
 > quoted, e.g. `x:"calc(100% - 20px)"`. Scientific notation and a leading plus work too:
 > `x:1e3` means 1000px and `rotate:+45` means 45deg. CSS resolves angle expressions such as
@@ -2418,9 +2418,9 @@ Two names over one primitive family, sitting outside the lettered A–T sections
 > animated property.
 >
 > **Size and SVG geometry.** `width` and `height` accept CSS lengths and percentages.
-> SVG geometry takes the same values on supporting shapes: `cx`, `cy`, `r`, `rx`, `ry`,
-> `svg-x`, and `svg-y`. The last two map to SVG’s CSS `x` and `y`; plain `x` and `y`
-> still translate. Geometry tweens override the presentation attributes through CSS for the
+> SVG geometry keys `cx`, `cy`, `r`, `rx`, `ry`, `svg-x`, and `svg-y` take the same values
+> on supporting shapes. `svg-x` and `svg-y` map to SVG’s CSS geometry properties.
+> Geometry tweens override the presentation attributes through CSS for the
 > duration and fill. Use `path-morph` for path data.
 >
 >     <div style="width: 80px" data-kui="tween width:180 height:60% 700ms"></div>
@@ -2453,8 +2453,7 @@ Two names over one primitive family, sitting outside the lettered A–T sections
 > every other library spells as a keyframe array (`animate(el, { x: [0, 100, 40] })`), and the one
 > thing the catalog had no primitive for at all.
 >
-> Each group uses one CSS animation, with a keyframe at each value in the list. Even spacing is not a simplification but the mechanism: a keyframe's percentage is
-> the one part of a block that cannot be a `var()`. Repeat a value to hold it for a step.
+> Each group uses one CSS animation with evenly spaced keyframes. Repeat a value to hold it for a step.
 > The Burst demo's `x:'0%,0%,var(--spot-x),var(--spot-x),0%'` divides its 6s cycle into
 > four 1.5s legs: hold at rest, travel out, hold at the destination, then return.
 >
@@ -2485,8 +2484,6 @@ Two names over one primitive family, sitting outside the lettered A–T sections
 >
 > **Two positions.** `tween x:140 toggle:true 900ms ease:spring` installs a host click listener; each click transitions to the scalar destination or back to the current resting style, retargeting interruptions with a curve each way.
 > This option supports scalars on `tween` only; waypoint lists and `tween-from` are excluded, and `delay:` is ignored by toggle transitions.
->
-> Waypoint offsets are evenly spaced. Repeat a value to hold it for another segment.
 >
 > **A zero-scale start warns about viewport activation.** `tween-from scale:0`, a list starting
 > at zero (`tween scale:'0,1'`), or a zero scalar axis held beside a scale waypoint list all
