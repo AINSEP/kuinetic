@@ -1389,7 +1389,10 @@ provide the ring recipe; these are flat strokes with no tube shading.
 >
 > `autoplay:` is the stepped version — the deck rests on each slide for that long, then moves to the
 > next with the ordinary transition, like `carousel-fade autoplay:`. Negative steps backwards. If
-> both are set, `spin:` wins. Either one is floored at 2s.
+> both are set, `spin:` wins. The minimum is 2s for spin and for other spatial autoplay.
+> `carousel-stack` accepts autoplay periods from 500ms. The countdown starts when the deck
+> enters view and restarts after a pause. Use a shorter `duration:` to let each transition finish
+> before the next step.
 >
 > On spatial decks (`carousel-3d`, its variants, `carousel-stack`, and `carousel-loop`), `timer:true` publishes
 > `--kui-autoplay-progress` as a number from 0 to 1 during the current autoplay wait. It resets

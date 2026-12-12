@@ -241,7 +241,7 @@ export const SHOWCASE_NOTES: ParamNotes = {
     whenOmitted: 'Off: the stack moves only when asked. A negative time runs it backwards.',
   },
   'spatial-stack.autoplay': {
-    why: 'How long the front card rests before the next comes up; 2s at least.',
+    why: 'How long the front card rests before the next comes up; 500ms at least.',
     whenOmitted: 'Off. If spin is also set, spin wins.',
   },
   'spatial-stack.lightbox': {
