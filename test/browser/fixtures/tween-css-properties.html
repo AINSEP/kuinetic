@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Tween CSS properties</title>
+<link rel="stylesheet" href="../../../demo/kuinetic.css">
+<style>
+  @property --progress {
+    syntax: "<number>";
+    inherits: false;
+    initial-value: 0;
+  }
+  #size { width: 40px; height: 20px; }
+  #custom { --progress: 1; }
+</style>
+<div id="size" data-kui="tween width:120 height:60 1s ease:linear on:manual"></div>
+<div id="custom" data-kui="tween-from --progress:'0,0.8,1' --label:'closed,open' 1s ease:linear on:manual"></div>
+<svg width="140" height="100" viewBox="0 0 140 100">
+  <circle id="circle" cx="20" cy="30" r="5" data-kui="tween cx:100 r:15 1s ease:linear on:manual" />
+  <rect id="rect" x="30" y="15" width="15" height="10" data-kui="tween-from svg-x:10 svg-y:5 1s ease:linear on:manual" />
+</svg>
+<script src="../../../demo/kuinetic.js" data-kui-manual></script>
+<script>
+  window.animator = kuinetic.kuinetic().start()
+</script>
+</html>

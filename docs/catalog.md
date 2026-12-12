@@ -2403,7 +2403,24 @@ Two names over one primitive family, sitting outside the lettered A–T sections
 > `z` and `blur` require lengths without percentages; blur and numeric filter amounts cannot be
 > negative. CSS-wide keywords (`inherit`, `initial`, `unset`, `revert`, `revert-layer`) warn and
 > are dropped, because on a custom property they would affect that variable rather than the
-> animated property. `width`, `height`, and `clip-path` are outside this vocabulary.
+> animated property.
+>
+> **Size and SVG geometry.** `width` and `height` accept CSS lengths and percentages.
+> SVG geometry takes the same values on supporting shapes: `cx`, `cy`, `r`, `rx`, `ry`,
+> `svg-x`, and `svg-y`. The last two map to SVG’s CSS `x` and `y`; plain `x` and `y`
+> still translate. Geometry tweens override the presentation attributes through CSS for the
+> duration and fill. Use `path-morph` for path data.
+>
+>     <div style="width: 80px" data-kui="tween width:180 height:60% 700ms"></div>
+>     <circle cx="20" cy="20" r="6" data-kui="tween cx:80 r:'6,12,6' 700ms" />
+>
+> **Custom properties.** Write the case-sensitive name and a CSS value, for example
+> `tween --progress:'0,0.8,0.3' 900ms`. Register `--progress` with CSS `@property` and a
+> numeric syntax for smooth interpolation. Unregistered custom properties change discretely.
+> Names beginning with `--kui-` are reserved for the library.
+>
+> These properties use the effect’s easing and timing. The runtime installs the required CSS
+> keyframes in the element’s document or shadow root. Width and height can trigger layout.
 >
 > **Channels are read off your attribute**, not fixed in advance: `tween x:100` owns `translate`
 > and so cannot be composed with `fade-up`, while `tween opacity:0` owns `opacity` and can be
@@ -2424,8 +2441,7 @@ Two names over one primitive family, sitting outside the lettered A–T sections
 > every other library spells as a keyframe array (`animate(el, { x: [0, 100, 40] })`), and the one
 > thing the catalog had no primitive for at all.
 >
-> It is still one static `@keyframes` block and one CSS animation per group; the list picks
-> which block. Even spacing is not a simplification but the mechanism: a keyframe's percentage is
+> Each group uses one CSS animation, with a keyframe at each value in the list. Even spacing is not a simplification but the mechanism: a keyframe's percentage is
 > the one part of a block that cannot be a `var()`. Repeat a value to hold it for a step.
 > The Burst demo's `x:'0%,0%,var(--spot-x),var(--spot-x),0%'` divides its 6s cycle into
 > four 1.5s legs: hold at rest, travel out, hold at the destination, then return.
@@ -2458,9 +2474,7 @@ Two names over one primitive family, sitting outside the lettered A–T sections
 > **Two positions.** `tween x:140 toggle:true 900ms ease:spring` installs a host click listener; each click transitions to the scalar destination or back to the current resting style, retargeting interruptions with a curve each way.
 > This option supports scalars on `tween` only; waypoint lists and `tween-from` are excluded, and `delay:` is ignored by toggle transitions.
 >
-> Arbitrary per-waypoint offsets are not supported: this compiler selects shipped blocks and has
-> no custom-keyframe emission hook, while CSS selectors require literal percentages. Offsets
-> would need a compiler extension; they cannot be supplied through the existing CSS variables.
+> Waypoint offsets are evenly spaced. Repeat a value to hold it for another segment.
 >
 > **A zero-scale start warns about viewport activation.** `tween-from scale:0`, a list starting
 > at zero (`tween scale:'0,1'`), or a zero scalar axis held beside a scale waypoint list all

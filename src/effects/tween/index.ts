@@ -13,13 +13,14 @@ import type { PrimitiveDescriptor } from '../../shared/motion/descriptors.js'
 import { createJsInstance } from '../../core/instances.js'
 import { claimStyleValue } from '../../core/owned-styles.js'
 import { prepareToggle, toggleProperty } from './toggle.js'
+import { installPropertyRule, readPropertyTracks } from './css-properties.js'
+import type { PropertyTrack } from './css-properties.js'
 import { TWEEN_GROUP_CHANNELS, TWEEN_PROPERTIES, TWEEN_SCHEMA } from './properties.js'
 import type { TweenGroup } from './properties.js'
 import { planTween, readTween } from '../../shared/tween/model.js'
 import type { TweenDirection, TweenEasing } from '../../shared/tween/model.js'
 import { tweenKeyframesFor } from '../../shared/tween/tracks.js'
 import { writeWaypoints } from './waypoints.js'
-import type { GroupWaypoints } from './waypoints.js'
 
 /**
  * The generic tween — the one effect that is not in the catalog.
@@ -33,10 +34,8 @@ import type { GroupWaypoints } from './waypoints.js'
  *
  * **It renders as CSS keyframes, like the rest of the catalog.** That is worth stating because
  * "arbitrary values" reads like a reason to reach for JavaScript, and it is not one: the compiler
- * already writes author values into custom properties, and a static `@keyframes` block that
- * interpolates `var(--kui-tween-x)` is an ordinary CSS animation running off the main thread. The
- * arbitrary part is the *value*, which CSS was always going to resolve at computed-value time
- * anyway; the *properties* are a fixed vocabulary (see `properties.ts`) with a keyframe block each.
+ * already writes author values into custom properties. The grouped vocabulary selects shipped
+ * keyframes; additional web properties use a generated rule with the same CSS timing.
  *
  * **The other half of "from the element's current state" is free.** A keyframe block that declares
  * only a `to` step has its `from` step constructed by the browser from the element's own computed
@@ -99,7 +98,8 @@ function buildVariant(
   const read = readTween(direction, spec.params, warn)
   const { params } = read
   const touched = read.groups
-  if (touched.length === 0) {
+  const { tracks: properties, schema } = readPropertyTracks(direction, spec.gate, params, warn)
+  if (touched.length === 0 && properties.length === 0) {
     warn(
       `"${spec.name}" names no properties to animate — add at least one, e.g. ` +
         `"${spec.name} x:100" (known: ${Object.keys(TWEEN_PROPERTIES).join(', ')})`,
@@ -109,48 +109,77 @@ function buildVariant(
   warnZeroScale(spec.name, read.starts, warn)
 
   const plan = planTween(direction, read, spec.easing, warn)
-  const waypoints = new Map(plan.tracks.flatMap((track) => (track.waypoints ? [[track.group, track.waypoints] as const] : [])))
-  const schema: ParameterSchema = {}
   for (const accepted of plan.accepted.values()) writeWaypoints(accepted, params, schema)
+  writeGroupSchema(direction, plan, schema, params)
+
+  const variant: EffectVariant = {
+    channels: [...touched.map((group) => TWEEN_GROUP_CHANNELS[group]), ...properties.map(({ property }) => property),
+      ...(TWEEN_ORIGINS.some((origin) => origin === params.origin?.trim()) ? ['transform-origin'] : [])],
+    keyframes: [
+      ...plan.tracks.map(({ group, waypoints }) => tweenKeyframesFor(group, direction, waypoints?.count)),
+      ...properties.map(({ name }) => name),
+    ],
+    params,
+    schema,
+  }
+  const toggle = plan.toggle.eligible && properties.every(({ slots }) => Object.keys(slots).length === 1)
+  if (plan.toggle.requested && !toggle) warn('toggle:true needs a scalar tween')
+  if (toggle) {
+    variant.keyframes = []
+    variant.transitions = [
+      ...touched.map((group) => ({ property: toggleProperty(group), easing: `var(--kui-tween-${group}-ease, var(--kui-tween-${group}-default-ease, ease-out))` })),
+      ...properties.map(({ property }) => ({ property })),
+    ]
+  }
+  variant.prepare = prepareTween(touched, toggle, params.perspective, properties)
+  return variant
+}
+
+function writeGroupSchema(
+  direction: TweenDirection,
+  plan: ReturnType<typeof planTween>,
+  schema: ParameterSchema,
+  params: Record<string, string>,
+): void {
   plan.tracks.forEach((track) => {
     const { group } = track
     const key = `${group}[ease]`
     const easing = groupEasing(direction, track.easing)
     params[key] = easing.value
     // Scalar from/to blocks can hand off a property without overwriting each other's inputs.
-    const prefix = direction === 'from' && !waypoints.has(group) ? '--kui-tween-from-' : '--kui-tween-'
+    const prefix = direction === 'from' && !track.waypoints ? '--kui-tween-from-' : '--kui-tween-'
     for (const [name, property] of Object.entries(TWEEN_PROPERTIES)) {
       if (property.group === group) schema[name] = { ...property.spec, cssProperty: `${prefix}${name}` }
     }
     schema[`${group}-ease`] = { ...TWEEN_SCHEMA[`${group}-ease`]!, cssProperty: `${prefix}${group}-ease` }
     schema[key] = { ...easing.schema, cssProperty: `${prefix}${group}-default-ease` }
   })
-
-  const variant: EffectVariant = {
-    channels: [...touched.map((group) => TWEEN_GROUP_CHANNELS[group]),
-      ...(TWEEN_ORIGINS.some((origin) => origin === params.origin?.trim()) ? ['transform-origin'] : [])],
-    keyframes: touched.map((group) => keyframesFor(group, direction, waypoints.get(group))),
-    params,
-    schema,
-  }
-  const toggle = plan.toggle.eligible
-  if (plan.toggle.requested && !toggle) warn('toggle:true needs a scalar tween')
-  if (toggle) {
-    variant.keyframes = []
-    variant.transitions = touched.map((group) => ({ property: toggleProperty(group), easing: `var(--kui-tween-${group}-ease, var(--kui-tween-${group}-default-ease, ease-out))` }))
-  }
-  variant.prepare = prepareTween(touched, toggle, params.perspective)
-  return variant
 }
 
-function prepareTween(touched: TweenGroup[], toggle: boolean, perspective: string | undefined): EffectVariant['prepare'] {
-  if (!toggle && perspective === undefined) return
+function prepareTween(
+  touched: TweenGroup[],
+  toggle: boolean,
+  perspective: string | undefined,
+  properties: PropertyTrack[],
+): EffectVariant['prepare'] {
+  if (!toggle && perspective === undefined && properties.length === 0) return
   return (el, params, ctx) => {
     const parent = el.parentElement
     const distance = params.text('perspective')
     const release = parent && distance ? claimStyleValue(parent, 'perspective', distance) : undefined
-    if (!toggle) return { ...inertInstance(release), setupOnly: true }
-    const stopToggle = prepareToggle(el, touched, ctx)
+    for (const { slots } of properties) {
+      for (const [slot, value] of Object.entries(slots)) ctx.style.set(slot, value)
+    }
+    if (!toggle) {
+      const removeRules = properties.map((track) => installPropertyRule(el, track))
+      return { ...inertInstance(() => {
+        removeRules.forEach((remove) => remove())
+        release?.()
+      }), setupOnly: true }
+    }
+    const stopToggle = prepareToggle(el, touched, ctx, properties.map(({ property, slots }) => ({
+      property, to: `var(${Object.keys(slots)[0]!})`,
+    })))
     return createJsInstance({ activate() {}, destroy() {
       stopToggle()
       release?.()
@@ -185,28 +214,12 @@ function groupEasing(direction: TweenDirection, authored: TweenEasing) {
 }
 
 /**
- * Which block renders one group: the half-keyframe pair the two-point tween has always used, or the
- * fully explicit N-step block a waypoint list selects.
- *
- * @complexity O(1) time and space.
- * @overallScore 100
- */
-function keyframesFor(
-  group: TweenGroup,
-  direction: TweenDirection,
-  waypoints: GroupWaypoints | undefined,
-): string {
-  return tweenKeyframesFor(group, direction, waypoints?.count)
-}
-
-/**
  * One direction of the tween.
  *
  * `channels: []` is the honest static answer and not an oversight: on its own the primitive writes
  * nothing, and every channel it ends up claiming comes from `variantFor` reading the attribute.
- * `perfClass: 'paint'` is the upper bound across the vocabulary — the transform and opacity groups
- * are compositor work, but `color` and `background-color` repaint, and a primitive gets one class
- * for all the attributes that can be written with it.
+ * `perfClass: 'layout'` is the upper bound because the same primitive can animate dimensions
+ * and compositor properties.
  *
  * @complexity O(p) time and space in the shared schema's size.
  * @overallScore 100

@@ -112,7 +112,7 @@ function stepPosition(index: number, count: number): number {
  * The stops of one block. `to` keeps an easing-only start and writes its end; `from` writes its
  * start only; a waypoint block writes every step and gives all but the last an easing.
  */
-function stopsFor(kind: TweenBlockKind): TweenBlockStop[] {
+export function tweenStops(kind: TweenBlockKind): TweenBlockStop[] {
   if (kind === 'to') {
     return [
       { at: 'from', easing: true, values: null },
@@ -134,7 +134,7 @@ function stopsFor(kind: TweenBlockKind): TweenBlockStop[] {
  * @overallScore 100
  */
 export function tweenBlock(group: TweenGroup, kind: TweenBlockKind): TweenBlock {
-  return { id: tweenBlockId(group, kind), group, kind, write: TWEEN_GROUP_WRITES[group], stops: stopsFor(kind) }
+  return { id: tweenBlockId(group, kind), group, kind, write: TWEEN_GROUP_WRITES[group], stops: tweenStops(kind) }
 }
 
 /**

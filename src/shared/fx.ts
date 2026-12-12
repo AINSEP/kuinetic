@@ -48,6 +48,10 @@ export interface FxStepKeys {
   every?: string | number
 }
 
+type TweenCustomProperties<N> = N extends 'tween' | 'tween-from'
+  ? { [name: `--${string}`]: string | number | undefined }
+  : unknown
+
 /**
  * One effect segment as an object.
  *
@@ -56,7 +60,7 @@ export interface FxStepKeys {
  * parameter: `FxStep<'my-effect'>`.
  */
 export type FxStep<N extends string = EffectName> = N extends EffectName
-  ? { readonly effect: N } & FxStepKeys & EffectParamsMap[N]
+  ? { readonly effect: N } & FxStepKeys & EffectParamsMap[N] & TweenCustomProperties<N>
   : { readonly effect: N } & FxStepKeys & { [param: string]: FxValue | undefined }
 
 /**

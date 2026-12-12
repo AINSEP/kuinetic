@@ -48,6 +48,7 @@ const tween = {
   'translate-ease': 'ease-out', 'rotate-ease': 'ease-out', 'scale-ease': 'ease-out', 'opacity-ease': 'ease-out',
   'filter-ease': 'ease-out', 'color-ease': 'ease-out', 'background-ease': 'ease-out', 'border-radius-ease': 'ease-out',
   origin: '', perspective: '', toggle: 'false',
+  width: '', height: '', cx: '', cy: '', r: '', rx: '', ry: '', 'svg-x': '', 'svg-y': '',
 }
 
 // main:src/effects/catalog/{core,ambient,feedback,media}.ts and main:src/effects/shared.ts
