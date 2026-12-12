@@ -74,53 +74,7 @@
   /* sticky needs a non-stretched grid item — the default `align-items: stretch` would make this
      column as tall as the copy beside it, leaving the pin nothing to travel within */
   .showcase-media { align-self: start; }
-  /* --- pin-until is a two-column pattern, and this page says so out loud below 900px ---
-     `pin-until` is the sticky-*sidebar* primitive: it holds one column still while the column
-     beside it scrolls past. Below the two-column breakpoint there is no column beside it. The
-     figure is stacked *above* `.showcase-copy` instead of next to it, so holding it does not park a
-     reference alongside what you are reading — it parks an opaque 490px card on top of it. Measured
-     at 390px before this rule existed: the frame held at y=96 while its caption sat on the first
-     beat's `<h3>` (333x22px of overlap) and the trigger chips sat on the second. (Chrome clamps a
-     sticky grid item to the *grid container* rather than to its own grid area, which is why it ran
-     the length of the section rather than stopping at the end of row 1 — but constraining it to row
-     1 would only make sticky a no-op, since with `align-self: start` row 1 is exactly the figure's
-     own height. There is no arrangement of one column in which this pin has anywhere to travel.)
-
-     So the decision is deliberate and it is not "mobile gets no animation": below 900px the section
-     stacks, and a phone reader gets the reference at full size followed by the five beats in
-     reading order. What is switched off is the *hold*, and only the hold. The effect stays mounted
-     — `--kui-progress` still runs 0->1 across the section and still drives
-     `kui-parallax-scale` on the poster inside the frame (measured at 390px: scale 1 -> 1.06
-     over the section, same as desktop). Removing `data-kui` instead would have taken that with it.
-
-     `position` is written inline by the primitive, so `!important` is the only weight that reaches
-     it. That is the CSS escape hatch doing its job, but it is also the seam: the library has no way
-     to say "pin only where there is room", and every author of a sticky sidebar will land here.
-
-     `4f18816` landed `above:`/`below:` viewport gates on the `data-kui` attribute itself
-     (`core/breakpoints.ts`), which looked like exactly this knob — and for `.pin-until-aside`
-     below, it is (see that comment). It is not one for this figure, and that was proven in a real
-     browser rather than assumed: `applyViewportGates` (`core/animator.ts`) gates the whole
-     JS-rendered `pin-until` instance as one unit, because `preparePin` does both its jobs —
-     `installSticky` and the `trackProgress` call that publishes `--kui-progress` — from inside one
-     `prepare()`. Adding `above:lg` here does refuse the hold below 1024px, exactly as intended, but
-     it takes the progress publish with it, and `kui-parallax-scale` on the poster inside
-     this frame goes dead — measured at 390px with the gate applied: scale pinned at 1.0000 across
-     the whole section instead of scaling 1 -> 1.06. That is precisely the regression the comment
-     two paragraphs up says removing `data-kui` would cause, arrived at by a different door. The
-     gate has no way to switch off only the hold and leave the progress publish running, so the
-     `!important` override stays here — a real, current limit of the gate, not a design decision
-     this page is choosing not to take advantage of. */
-  @media (max-width: 899.98px) {
-    .showcase-media {
-      position: static !important;
-      /* Nothing to do with the pin, and it would still be needed if the pin ran here. This figure
-         carries a `.kui-contract` bar whose min-content is wider than the track, and a grid item
-         keeps `min-width: auto` unless told otherwise, so the single column resolved to 362px
-         inside a 342px grid and ate the right-hand gutter. */
-      min-width: 0;
-    }
-  }
+  .showcase-media { min-width: 0; }
   /* Capped, and only since the card went vertical. The media column is ~1.3fr of the two-column
      grid — around 600px at a desktop width — and 600px of 9:16 is 1067px tall, which is taller
      than the viewport the card is supposed to be pinned inside. 22rem holds it at roughly a phone's
@@ -477,7 +431,7 @@
      of the pinned element too. Splitting the attribute across two elements changes nothing about
      the arithmetic either: `preparePin` tracks `node.parentElement`, and that is `.rotate-stage`
      both before and after. */
-  .rotate-pin-stage { min-height: var(--kui-pin-room); display: grid; place-items: center; }
+  .rotate-pin-stage { display: grid; place-items: center; }
   /* 235vh is not arbitrary, and it is not the sibling's number either: it is the 200vh spacer
      `pin-section distance:200vh` inserts, plus ~35vh of deliberate hold. That hold is the point:
      sticky releases when the containing block scrolls past, not when the rotation finishes, so the
@@ -602,7 +556,6 @@
      the composition sat 87px lower than centred. */
   .pin-section-card {
     position: relative; overflow: clip; background: var(--surface);
-    min-height: var(--kui-pin-room); box-sizing: border-box;
     display: grid; grid-template-columns: 1fr;
     align-content: center; align-items: center; gap: 2rem;
     /* Was 6.5rem on top to clear the sticky pill header. This comment has now been wrong about
@@ -693,15 +646,9 @@
      reading order — and the aside's own prose says so, so the reader is not told a pin is holding
      while nothing holds.
 
-     Unlike the showcase, this one *does* use `4f18816`'s `above:lg` gate on the `data-kui`
-     attribute below instead of a CSS override — the aside has no `timeline:pin` child depending on
-     its `--kui-progress`, so gating the whole `pin-until` instance off below the breakpoint (which
-     is what `above:`/`below:` does — see the showcase's comment for why that is a real limit, not
-     a style choice, over there) costs nothing here. `lg` (1024px) rather than this layout's own
-     800px for the reason given at the showcase: the gate's scale has no name at 800px, and `md`
-     (768px) is still inside the one-column band. The trade is the same too — idle rather than held
-     for 800-1024px, never held too early. Verified in a real browser at the boundary and across a
-     live resize crossing it in both directions, by `test/browser/scroll-page-mobile.test.mjs`.
+     The aside uses the whole-effect gate `above:lg`. The showcase uses `sticky-above:lg` to
+     keep publishing progress to its `timeline:pin` descendants below that breakpoint. Both
+     begin holding at 1024px, when both layouts have two columns.
 
      `min-width: 0` is a separate fix that would be needed either way: the aside's min-content is
      474px — `.kui-contract` is `inline-flex` with `flex-wrap: nowrap`, so the code and its chip
@@ -1396,7 +1343,7 @@
            use of the pin primitive the page goes on to document. -->
       <section class="showcase" data-od-id="marquee" aria-labelledby="showcase-title">
         <div class="showcase-grid">
-          <figure class="showcase-media" data-kui="pin-until offset-top:6rem">
+          <figure class="showcase-media" data-kui="pin-until offset-top:6rem sticky-above:lg">
             <!-- The frame exists to clip: the image inside it scales on `timeline:pin`, and a
                  scaling element with its own border-radius spills past that radius as it grows.
                  Putting the radius, border, and shadow on a wrapper with `overflow: clip` keeps the
@@ -1654,7 +1601,7 @@
                  the pattern; the chip still mounts into the card's own figcaption, because
                  `mountToggle` looks for one anywhere inside the element it is given. The caption
                  names the card's own effect, matching every other card in this group. -->
-            <div class="rotate-pin-stage" data-kui="pin-section distance:200vh" data-show-code>
+            <div class="rotate-pin-stage kui-pin-fill" data-kui="pin-section distance:200vh" data-show-code>
               <figure class="parallax-card rotate-pin-card" data-kui="parallax-rotate from:-180deg to:0deg timeline:pin">
                 <div class="parallax-frame" style="--ar: 617 / 450">
                   <img src="./assets/webdesign/zenrixa-agency-hero.jpg" alt="The Zenrixa creative agency homepage — a black 3D bust in orange visor beside the headline &quot;We start from zero&quot;" loading="lazy" />
@@ -1688,7 +1635,7 @@
                  `.track-stage`: `position: absolute` decouples it from the card's own
                  `align-content: center`, so it does not shift the video+list composition. -->
             <div class="pin-section-stage">
-              <div class="pin-section-card" id="pin-section-demo" data-kui="pin-section distance:200vh">
+              <div class="pin-section-card kui-pin-fill" id="pin-section-demo" data-kui="pin-section distance:200vh">
                 <figcaption class="kui-contract pin-section-contract"><code data-show-code-caption></code><button type="button" class="kui-show-code-toggle" data-show-code-target="pin-section-demo">Show code</button></figcaption>
                 <div class="pin-section-media">
                   <div id="pin-flip-demo" data-kui="flip-card">

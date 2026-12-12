@@ -1,3 +1,4 @@
+import { breakpointQuery, isBreakpoint } from '../../core/breakpoints.js'
 import { javascriptFromDescriptor } from '../../core/descriptor-bindings.js'
 import type { JavascriptPrimitiveDescriptor } from '../../shared/motion/descriptors.js'
 import { PIN_DESCRIPTOR, SCROLL_PROGRESS_DESCRIPTOR, HORIZONTAL_TRACK_DESCRIPTOR, MEDIA_SCRUB_DESCRIPTOR, SCROLL_SPY_DESCRIPTOR, SMOOTH_SCROLL_DESCRIPTOR, SCROLL_SNAP_DESCRIPTOR } from '../../shared/scroll/mechanics.js'
@@ -6,8 +7,9 @@ import { continuousSetup, deferPrepare } from '../../core/instances.js'
 import type { ContinuousSetup } from '../../core/instances.js'
 import { toPixels, ABSOLUTE_BASIS } from '../../core/js-params.js'
 import { isSameOriginPath } from '../../core/params.js'
-import type { Cleanup, EffectParams, Primitive } from '../../core/types.js'
+import type { Cleanup, EffectParams, EffectSpec, EffectVariant, Primitive } from '../../core/types.js'
 import { createAttributeLedger, createStyleLedger } from '../../core/owned-styles.js'
+import type { StyleLedger } from '../../core/owned-styles.js'
 import { createMeasureCache } from '../../core/scroll-scheduler.js'
 import { withTimingContract } from '../shared.js'
 import { createStepMarker } from '../step-marking.js'
@@ -17,7 +19,7 @@ import { startSnapAutoplay } from './snap-autoplay.js'
 import { queryScoped, resolveTarget, scopeParam } from '../../core/target.js'
 import type { TargetScope } from '../../core/target.js'
 import { prepareScrollSpy } from './scroll-spy.js'
-import { domPosition, trackProgress } from './tracker.js'
+import { domOffsetTop, domPosition, trackProgress } from './tracker.js'
 import { smoothProgress, trackPageProgress } from './progress-output.js'
 
 /**
@@ -33,27 +35,12 @@ import { smoothProgress, trackPageProgress } from './progress-output.js'
 
 const PROGRESS_VAR = '--kui-progress'
 
-/**
- * Hold an element still for its range, and reserve the room that requires.
- *
- * Sticky only holds while its containing block is still on screen, so an effect that runs longer
- * than its parent silently does nothing — the single most common way authors get sticky wrong.
- * `spacer:true` is the honest fix and is what the presets that need it turn on.
- *
- * @complexity O(1) time and space.
- * @overallScore 100
- */
-function installSticky(
-  node: HTMLElement,
-  params: EffectParams,
-  ctx: PrepareContext,
-): { spacer: HTMLElement | null; dispose: Cleanup } {
-  ctx.style.set('position', 'sticky')
+/** Set the sticky position and offset shared by pins and managed media scrubs. */
+function setSticky(style: StyleLedger, params: EffectParams): void {
+  style.set('position', 'sticky')
   const offset = params.text('offset-top', 'var(--kui-pin-offset, 0px)')
   const step = params.text('step', '0')
-  ctx.style.set('top', pinTop(offset, step))
-  const inserted = params.is('spacer') ? insertSpacer(node, params.text('distance'), ctx) : null
-  return { spacer: inserted?.spacer ?? null, dispose: () => inserted?.remove() }
+  style.set('top', pinTop(offset, step))
 }
 
 function scrollPrimitive(
@@ -86,7 +73,29 @@ function writeProgress(ctx: PrepareContext, progress: number): void {
  */
 function preparePin(el: Element, params: EffectParams, ctx: PrepareContext): ContinuousSetup {
   const node = el as HTMLElement
-  const { spacer, dispose: unstick } = installSticky(node, params, ctx)
+  const above = params.text('sticky-above')
+  const below = params.text('sticky-below')
+  const minWidth = isBreakpoint(above) ? ctx.win.matchMedia?.(breakpointQuery(above)) : undefined
+  const maxWidth = isBreakpoint(below) ? ctx.win.matchMedia?.(breakpointQuery(below)) : undefined
+  // A separate ledger lets a breakpoint restore the author's position and top while progress
+  // and the spacer stay active.
+  const stickyStyle = minWidth || maxWidth ? createStyleLedger(node) : undefined
+  let hold: boolean | undefined
+
+  function syncSticky(): void {
+    const matches = minWidth?.matches !== false && maxWidth?.matches !== true
+    if (hold === matches) return
+    hold = matches
+    if (hold) setSticky(stickyStyle ?? ctx.style, params)
+    else stickyStyle?.restore()
+    ctx.invalidate()
+  }
+
+  syncSticky()
+  minWidth?.addEventListener?.('change', syncSticky)
+  maxWidth?.addEventListener?.('change', syncSticky)
+  const inserted = params.is('spacer') ? insertSpacer(node, params.text('distance'), ctx) : null
+  const spacer = inserted?.spacer
 
   /*
    * With a spacer, track the pinned element itself and let `contentAnchor` recover the flow
@@ -109,35 +118,27 @@ function preparePin(el: Element, params: EffectParams, ctx: PrepareContext): Con
   const untrack = trackProgress(
     tracked,
     ctx,
-    { distance: params.text('distance'), contentAnchor: spacer ?? undefined, stickyEl: node },
+    {
+      distance: params.text('distance'),
+      contentAnchor: spacer,
+      stickyEl: node,
+      offsetOf: (element) => hold ? domOffsetTop(element) : 0,
+    },
     (progress, _frame, raw) => {
       writeProgress(ctx, progress)
-      /*
-       * `progress` alone is not proof the element is held: it's arithmetic on the *tracked
-       * ancestor's* scroll offset, computed identically whether or not CSS actually lets `node`
-       * stick. `installSticky` writes `position: sticky` inline, but an author's `!important`
-       * media query is the one thing that still beats it — `demo/scroll.html`'s `.showcase-media`
-       * does exactly this below 900px, so the hold is deliberately dropped on narrow viewports
-       * while progress keeps running 0->1 underneath for whatever else consumes it (its
-       * `parallax-scale timeline:pin` child, for one).
-       *
-       * Reading `node`'s own computed position is what makes this attribute an honest state
-       * contract instead of a promise CSS can silently break: pinned only when the scroll range
-       * says so *and* the browser is actually resolving `node` to `sticky`.
-       */
-      const holding = isPinHolding(raw, domPosition(node) === 'sticky')
+      // Progress keeps publishing when the viewport gate disables the hold or author CSS
+      // overrides sticky. Report the hold using the raw range and the computed position.
+      const holding = isPinHolding(raw, hold === true && domPosition(node) === 'sticky')
       el.setAttribute('data-kui-pinned', holding ? 'true' : 'false')
     },
   )
 
-  // Inline styles are restored by the animator's ledger, so teardown only undoes what the
-  // ledger cannot see: the inserted spacer and the state attribute.
-  // `continuousSetup` because a pin has no end — it scrubs for as long as the page is scrolled.
-  // Without it the element reports `data-kui-state="finished"` on the first microtask, before it
-  // has even engaged.
   return continuousSetup(() => {
+    minWidth?.removeEventListener?.('change', syncSticky)
+    maxWidth?.removeEventListener?.('change', syncSticky)
     untrack()
-    unstick()
+    stickyStyle?.restore()
+    inserted?.remove()
     el.removeAttribute('data-kui-pinned')
   })
 }
@@ -427,7 +428,8 @@ function prepareMediaScrub(el: Element, params: EffectParams, ctx: PrepareContex
    * Without it nothing changes: `video-scrub`, and any page positioning its own scrub, behave
    * exactly as before.
    */
-  const managed = params.is('spacer') ? installSticky(el as HTMLElement, params, ctx) : null
+  const managed = params.is('spacer') ? insertSpacer(el as HTMLElement, params.text('distance'), ctx) : null
+  if (managed) setSticky(ctx.style, params)
   /*
    * Progress is then measured against that spacer, not the parent — and this is the reason the
    * spacer could not simply be switched on before. `geometrySource` escapes a sticky subtree by
@@ -438,7 +440,7 @@ function prepareMediaScrub(el: Element, params: EffectParams, ctx: PrepareContex
    * problem.
    */
   const contentAnchor = managed?.spacer ?? undefined
-  // `installSticky` puts `el` itself under `position: sticky` when `spacer:true` — same element
+  // `setSticky` puts `el` itself under `position: sticky` when `spacer:true` — same element
   // `trackProgress` below is called on — so `el` is the offset to read back. Left undefined when
   // unmanaged: a page-authored sticky ancestor (`video-scrub`) is escaped by `geometrySource`
   // already, but its offset is not this primitive's to know. See `TrackOptions.stickyEl`.
@@ -455,7 +457,7 @@ function prepareMediaScrub(el: Element, params: EffectParams, ctx: PrepareContex
   // Continuous: a scrub follows scroll position for as long as the page is scrolled.
   return continuousSetup(() => {
     scrub()
-    managed?.dispose()
+    managed?.remove()
   })
 }
 
@@ -677,10 +679,16 @@ function installSnapContainer(axis: 'x' | 'y', ctx: PrepareContext): void {
   if (axis === 'x') ctx.style.set('display', 'flex')
 }
 
+function pinVariant(spec: EffectSpec): EffectVariant {
+  const variant: EffectVariant = {}
+  if (spec.name === 'stacking-cards') {
+    variant.schema = { step: { type: 'length', default: '0', cssProperty: '' } }
+  }
+  return variant
+}
+
 export const SCROLL_PRIMITIVES: Primitive[] = [
-  scrollPrimitive(PIN_DESCRIPTOR, deferPrepare(preparePin), (spec) => spec.name === 'stacking-cards' ? {
-      schema: { step: { type: 'length', default: '0', cssProperty: '' } },
-    } : {}),
+  scrollPrimitive(PIN_DESCRIPTOR, deferPrepare(preparePin), pinVariant),
 
   scrollPrimitive(SCROLL_PROGRESS_DESCRIPTOR, deferPrepare(prepareProgress), spec => ({ reducedMotion: spec.params.smooth === 'true' ? 'shorten' : 'disable' })),
 

@@ -228,6 +228,16 @@ Primitives 27, 29. `js`. This is the JS-heaviest group in the catalog.
 > Use `scroll-progress page:true smooth:true` to publish smoothed document-wide progress.
 > A bar can read it with `scale: var(--kui-progress, 0) 1` and `transform-origin: left`.
 
+Use `pin-until sticky-above:lg` to enable sticky positioning at `lg` and wider while
+publishing `--kui-progress` at every width. Use `sticky-below:` to hold below a breakpoint.
+An authored spacer reserves the scroll range at every width. The standard `above:` and
+`below:` conditions control the entire effect.
+
+Add `.kui-pin-fill` to make the pin at least as tall as the viewport room below its
+`offset-top:`. Use `.kui-pin-bleed` in a centered page container for a clipped,
+viewport-wide pin with that exact height. The bleed fits the usable width when the
+page has a classic scrollbar.
+
 > **`--kui-pin-offset` — set once, and every pin clears your header.**
 >
 > All four pinning names take `offset-top:`, which becomes the element's sticky `top`. It is spelt
@@ -523,6 +533,9 @@ Omit `values:` to animate authored shapes.
 The first hover or focus starts the interactive morph, including with `on:hover`. Path data can
 mix `M/L/H/V/C/Z` commands. Unsupported commands warn and leave the path unchanged.
 
+Use `label:'Diamond preview'` on a morphing SVG path to give it an accessible name and
+an image role. Existing `role`, `aria-label`, and `aria-labelledby` attributes take precedence.
+
 Write `icon-morph to:#rounded` or `blob-morph to:#rounded` to reference another SVG
 `<path id="rounded" d="…">` in the same document or shadow root. For a self-contained example,
 put it in the same SVG's `<defs>`. The animated path keeps its starting `d` and snapshots
@@ -766,6 +779,18 @@ change, which then includes it.
 Any watched DOM change inside the host ends a move in flight, so avoid live-updating content in the
 moving items. Removed nodes are not kept: selection, removal and notifications stay yours.
 
+To let FLIP make the change itself, connect native buttons with `controls:`:
+
+- `flip-filter controls:'#filters button[value]' by:data-tone` shows children with the clicked
+  button's value. Use `value=""` to show all available items.
+- `flip-sort controls:'#sort button[value]' by:data-size` sorts numeric child values using
+  buttons with `value="asc"` or `value="desc"`. Missing and non-numeric values stay at the end.
+- `flip-shuffle controls:'#shuffle button'` shuffles when a button without a `value` is clicked.
+  Add `by:data-tone` to let valued buttons in the same group filter the items.
+
+Standalone declarations still animate DOM changes supplied by the application. The buttons
+apply their changes immediately under reduced motion.
+
 With `flip-reorder leave:fade 300ms`, the app marks an attached direct child with
 the `data-kui-leaving` attribute and removes it on its bubbling `kui:leave-end` event. The original row fades
 out of flow while survivors close the gap; removing the mark reverses the request and restores
@@ -947,7 +972,8 @@ The `stagger` option suits the vertical and diagonal presets; on `-x` each lette
 > top/bottom, up and down for left/right — to stay at least 8px inside the viewport, so an image on
 > a word near the edge of a phone is never cut off. `anchored-preview` (no
 > suffix) springs from the top, matching where a tooltip normally reads; `-bottom`, `-left` and
-> `-right` are the other three sides.
+> `-right` are the other three sides. On touch screens, tap a focusable trigger to keep the preview
+> open until focus moves away.
 >
 > ```html
 > <span data-kui="anchored-preview" class="avatar-wrap" tabindex="0">
@@ -1051,6 +1077,7 @@ The `stagger` option suits the vertical and diagonal presets; on `-x` each lette
 > duration/delay/ease — the delay is hover intent, applied on the way in and never on the way out.
 > It claims a channel of its own (`group`) because it paints its children's opacity rather than
 > its own, so `fade-in, group-dim` on one container composes; a second `group-*` effect would not.
+> On touch screens, tapping a focusable child dims its siblings until focus moves away.
 > Because its rules reach past the element carrying them, `target:` refuses to relocate it.
 
 **`grow:`** on `group-expand` is the active direct child's unitless `flex-grow` (default `4`,
@@ -1080,10 +1107,9 @@ Primitives 8, 9, 11, 12. Almost entirely `css`.
 `scanline` · `dot-grid-drift` · `line-grid-drift` · `floating-shapes` · `float` · `bob` · `orbit` ·
 `starfield` · `glow-pulse` · `spotlight-follow` · `wave-blob`
 
-> `gradient-border` is `gradient-rotate-border`'s author-coloured sibling: same ring mask and
-> `background-position` spin, but a `from:` → `to:` → `from:` two-stop list instead of the
-> four-stop rainbow. Both, like `beam-border`, subtract their own content box to leave a ring —
-> put the name on its own element, never on real content, or the mask deletes the content.
+> `gradient-border` sweeps from `from:` to `to:` and back. `gradient-rotate-border` defaults
+> to four colors. Both paint their animated ring on `::before`, leaving the host's background,
+> padding and content intact. Use either effect directly on a card or container with content.
 
 > **Colours.** `from:` sets `--kui-ambient-c1`; `to:` sets `--kui-ambient-c2`. Both inherit, so an
 > outer `aurora from:#f0f to:#0ff` retints any ambient effect nested inside it — that sharing is
@@ -1253,14 +1279,19 @@ two faces `front` and `back`, and `hamburger-to-x` marks its positional bars `ba
 adds these markers during setup. When you supply the documented classes, use those classes in
 your styles. `parts:` selects an effect's structure where supported.
 
-The `cube-rotate parts:cube` structure uses the more specific `data-kui-cube-face` marker. It stamps exactly six
-authored children as front, back, right, left, top
-and bottom, without injecting controls. Set `--kui-cube-size` and matching host width/height;
-`tumble:true 8s ease:linear repeat:infinite` selects a continuous three-axis turn. Plain cube-rotate
-keeps its 90-degree result and target relocation. Face paint is authored, so fixed brightness is
+`cube-rotate` turns a single surface a full revolution by default. `cube-rotate parts:cube`
+uses `data-kui-cube-face` to mark six authored children as front, back, right, left, top and bottom, then turns 90 degrees
+to present the next face. Set `--kui-cube-size` and matching host width and height.
+`angle:` overrides the turn in either form. Add `tumble:true 8s ease:linear repeat:infinite` for
+a continuous three-axis turn of the six-face cube. Face paint is authored, so fixed brightness is
 an approximation of world lighting. For entrance sequences, animate an outer wrapper and use
 `angle:` on the inner cube for a still pose. Tilt wrappers around rotating dashed SVG circles
-provide the ring recipe; these are flat strokes with no tube shading.
+provide the ring recipe. These are flat strokes with no tube shading.
+
+`book-page-turn` hinges on the left edge and holds the turned page at its final angle
+(`-160deg` by default), showing the reverse of a single surface. Add `repeat:2 yoyo:true` to
+return to the front. Put the page directly inside a `.kui-book-spread` to place the spine at
+the center of a two-page space.
 
 > **`card-flip-y` and `flip-card` are not the same thing**, and the similar names are worth
 > reading twice. `card-flip-y` is an *entrance*: one keyframe, half a turn, played once, nothing on

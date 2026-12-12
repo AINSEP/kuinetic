@@ -472,6 +472,8 @@ export interface Flip3dParams {
 
 export interface FlipContainerParams {
   attribute?: FxValue
+  by?: FxValue
+  controls?: FxValue
   delay?: FxValue
   duration?: FxValue
   ease?: FxValue
@@ -843,6 +845,7 @@ export interface PathMorphParams {
   duration?: FxValue
   ease?: FxValue
   from?: FxValue
+  label?: FxValue
   loop?: FxValue
   to?: FxValue
 }
@@ -856,6 +859,8 @@ export interface PinParams {
   distance?: FxValue
   "offset-top"?: FxValue
   spacer?: FxValue
+  "sticky-above"?: FxValue
+  "sticky-below"?: FxValue
 }
 
 export interface PopParams {

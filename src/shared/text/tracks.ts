@@ -190,7 +190,7 @@ export const TEXT_MARQUEE_DESCRIPTOR: PrimitiveDescriptor = {
 /** `discrete` too: the rule pins `display: inline-block` for sizing. */
 export const REDACTION_REVEAL_DESCRIPTOR: PrimitiveDescriptor = {
   id: 'redaction-reveal',
-  channels: ['clip', 'discrete'],
+  channels: ['clip', 'discrete', 'pseudo-before'],
   parameters: {},
 }
 /** `text-shadow` and `discrete` for the static six-layer extrusion and its `inline-block` sizing. */

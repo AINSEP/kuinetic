@@ -168,6 +168,8 @@ export const LAYOUT_TIMING_PARAMETERS = {
 } as const satisfies ParameterSchema
 
 export const FLIP_CONTAINER_PARAMETERS = {
+  controls: { type: 'text', default: '', cssProperty: '' },
+  by: { type: 'text', default: '', cssProperty: '' },
   attribute: { type: 'text', default: '', cssProperty: '--kui-flip-attribute' },
   leave: { type: 'keyword', default: 'none', keywords: ['none', 'fade'], cssProperty: '--kui-flip-leave' },
   nested: { type: 'keyword', default: 'false', keywords: ['true', 'false'], cssProperty: '--kui-flip-nested' },

@@ -51,17 +51,6 @@ describe('ambient catalog', () => {
   })
 })
 
-/**
- * `gradient-border` is the author-coloured two-stop sibling of `gradient-rotate-border`. It animates
- * the native `background-position` rather than an angle held in a custom property — a native
- * property interpolates without needing `@property` registration, so the sweep cannot silently
- * degrade to a discrete 0deg/360deg flip (which is visually indistinguishable from not animating at
- * all).
- *
- * The name carries the `-border` suffix because the rule subtracts its own content box
- * (`mask-composite: exclude`) to leave a ring. Under its old name, `gradient`, the same rule read as
- * a background fill and silently masked away any real content it was applied to.
- */
 describe('gradient-border from/to params', () => {
   it('is registered as its own name, distinct from the four-stop gradient-rotate-border', () => {
     const registry = ambientRegistry()
@@ -101,7 +90,7 @@ describe('gradient-border from/to params', () => {
   })
 
   it('repeats the from stop at 100% so the sweep loops seamlessly', () => {
-    const rule = css.slice(css.indexOf("[data-kui-fx~='gradient-border'] {"))
+    const rule = css.slice(css.indexOf("[data-kui-fx~='gradient-border']::before {\n    background-image:"))
     const stops = rule.slice(0, rule.indexOf('}'))
     expect(stops).toContain(
       'var(--kui-ambient-c1, var(--kui-c1, #7c3aed)),\n' +
@@ -111,9 +100,11 @@ describe('gradient-border from/to params', () => {
     expect(css).toContain('@keyframes kui-gradient-border {')
   })
 
-  it('animates a native property, not a custom one, so it needs no @property registration', () => {
-    const frames = css.slice(css.indexOf('@keyframes kui-gradient-border {'))
-    expect(frames.slice(0, frames.indexOf('}\n  }'))).toContain('background-position:')
+  it('animates the ring without masking the host', () => {
+    expect(css).toContain('@property --kui-gradient-border-position')
+    expect(css).toMatch(/\[data-kui-fx~='gradient-border'\]::before \{[^}]*mask-composite: exclude/)
+    expect(css).toMatch(/@keyframes kui-gradient-border \{\s*from \{\s*--kui-gradient-border-position: 0%/)
+    expect(css).not.toMatch(/\[data-kui-fx~='gradient-border'\] \{[^}]*\b(?:mask|padding):/)
   })
 })
 
@@ -206,10 +197,11 @@ describe('to: is only offered where a second stop exists', () => {
     // must be a two-stop name; anything else silently regains the swallowing `to:`.
     const registry = ambientRegistry()
     for (const preset of AMBIENT_PRESETS) {
-      const start = css.indexOf(`[data-kui-fx~='${preset.name}'] {`)
-      if (start === -1) continue
-      const rule = css.slice(start, css.indexOf('\n  }', start))
-      const readsSecondStop = /--kui-ambient-c[2-4],/.test(rule)
+      const selector = `[data-kui-fx~='${preset.name}']`
+      const rules = css.split('}').filter((rule) =>
+        rule.includes(`${selector} {`) || rule.includes(`${selector}::before {`),
+      )
+      const readsSecondStop = rules.some((rule) => /--kui-ambient-c[2-4],/.test(rule))
       const takesTo = 'to' in registry.resolve(preset.name)!.primitive.parameters
       expect({ name: preset.name, takesTo }).toEqual({ name: preset.name, takesTo: readsSecondStop })
     }

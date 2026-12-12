@@ -106,10 +106,9 @@
   .open-panel { width: min(100%, 36rem); }
   .open-pics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.5rem; }
 
-  .scene-stage > .scene:not([hidden]) { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.5rem; padding: 0.5rem; }
+  .scene-pictures { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.5rem; padding: 0.5rem; }
 
-  /* Offset 0: the image is meant to end up filling the screen, and the page header hides on scroll. */
-  .grow-pin { --kui-pin-offset: 0px; height: 100svh; width: 100vw; margin-top: 1.5rem; margin-inline: calc(50% - 50vw); overflow: clip; background: var(--accent-ink); }
+  .grow-pin { margin-top: 1.5rem; background: var(--accent-ink); }
   .grow-pin img { display: block; width: 100%; height: 100%; object-fit: cover; transform-origin: center; }
 </style>
 </head>
@@ -490,7 +489,7 @@
           <h2 data-kui="fade-up on:enter">Image grow</h2>
           <button type="button" class="kui-show-code-toggle" data-show-code-target="grow-demo">Show code</button>
         </div>
-        <div class="grow-pin" id="grow-demo" data-kui="pin-section distance:150vh">
+        <div class="grow-pin kui-pin-bleed" id="grow-demo" data-kui="pin-section distance:150vh offset-top:0px">
           <img src="./assets/modeling/magenta-suit-wide.jpg" alt="A model in a magenta suit and heels, seated on a magenta floor against a magenta wall" data-kui="curtain-reveal start-size:60vmin timeline:pin ease:linear, parallax-scale from:0.35 to:1 timeline:pin ease:linear" />
         </div>
       </section>
@@ -502,36 +501,42 @@
         </div>
         <div id="pixel-demo">
           <div class="pill-row" role="group" aria-label="Change scene with a curtain">
-            <button type="button" aria-controls="pixel-stage" data-kui='curtain attribute:data-scene value:next values:"one two three" scenes:.scene cover:pixels reveal:pixels scope:true'>Pixels</button>
-            <button type="button" aria-controls="pixel-stage" data-kui='curtain attribute:data-scene value:next values:"one two three" scenes:.scene cover:wipe reveal:wipe scope:true'>Wipe</button>
-            <button type="button" aria-controls="pixel-stage" data-kui='curtain attribute:data-scene value:next values:"one two three" scenes:.scene cover:clip-wipe reveal:clip-wipe scope:true'>Clip wipe</button>
-            <button type="button" aria-controls="pixel-stage" data-kui='curtain attribute:data-scene value:next values:"one two three" scenes:.scene cover:fade reveal:fade scope:true'>Fade</button>
-            <button type="button" aria-controls="pixel-stage" data-kui='curtain attribute:data-scene value:next values:"one two three" scenes:.scene cover:iris reveal:iris scope:true'>Iris</button>
-            <button type="button" aria-controls="pixel-stage" data-kui='curtain attribute:data-scene value:next values:"one two three" scenes:.scene cover:doors reveal:doors scope:true'>Doors</button>
-            <button type="button" aria-controls="pixel-stage" data-kui='curtain attribute:data-scene value:next values:"one two three" scenes:.scene cover:blinds reveal:blinds scope:true'>Blinds</button>
-            <button type="button" aria-controls="pixel-stage" data-kui='curtain attribute:data-scene value:next values:"one two three" scenes:.scene cover:stagger-wipe reveal:stagger-wipe scope:true'>Stagger wipe</button>
-            <button type="button" aria-controls="pixel-stage" data-kui='curtain attribute:data-scene value:next values:"one two three" scenes:.scene cover:shutter reveal:shutter scope:true'>Shutter</button>
+            <button type="button" aria-controls="pixel-stage" data-kui='curtain attribute:data-scene value:next values:"one two three" scenes:[data-scene-panel] cover:pixels reveal:pixels scope:true'>Pixels</button>
+            <button type="button" aria-controls="pixel-stage" data-kui='curtain attribute:data-scene value:next values:"one two three" scenes:[data-scene-panel] cover:wipe reveal:wipe scope:true'>Wipe</button>
+            <button type="button" aria-controls="pixel-stage" data-kui='curtain attribute:data-scene value:next values:"one two three" scenes:[data-scene-panel] cover:clip-wipe reveal:clip-wipe scope:true'>Clip wipe</button>
+            <button type="button" aria-controls="pixel-stage" data-kui='curtain attribute:data-scene value:next values:"one two three" scenes:[data-scene-panel] cover:fade reveal:fade scope:true'>Fade</button>
+            <button type="button" aria-controls="pixel-stage" data-kui='curtain attribute:data-scene value:next values:"one two three" scenes:[data-scene-panel] cover:iris reveal:iris scope:true'>Iris</button>
+            <button type="button" aria-controls="pixel-stage" data-kui='curtain attribute:data-scene value:next values:"one two three" scenes:[data-scene-panel] cover:doors reveal:doors scope:true'>Doors</button>
+            <button type="button" aria-controls="pixel-stage" data-kui='curtain attribute:data-scene value:next values:"one two three" scenes:[data-scene-panel] cover:blinds reveal:blinds scope:true'>Blinds</button>
+            <button type="button" aria-controls="pixel-stage" data-kui='curtain attribute:data-scene value:next values:"one two three" scenes:[data-scene-panel] cover:stagger-wipe reveal:stagger-wipe scope:true'>Stagger wipe</button>
+            <button type="button" aria-controls="pixel-stage" data-kui='curtain attribute:data-scene value:next values:"one two three" scenes:[data-scene-panel] cover:shutter reveal:shutter scope:true'>Shutter</button>
           </div>
           <figure class="demo-card switch-card">
-            <div class="scene-stage" id="pixel-stage" data-scene="one">
-              <div class="scene">
-                <img src="./assets/modeling/modeling_09.jpg" alt="Side-profile portrait in red-toned light, red headphones and a swept-up updo" />
-                <img src="./assets/modeling/yellow-paint-blue-bob.jpg" alt="Beauty portrait against a yellow backdrop, a blue bob and a yellow paint patch across one eye" />
-                <img src="./assets/modeling/lilac-turban.jpg" alt="Profile portrait in a sculpted lilac wrapped turban and matching fringed knit" />
+            <div id="pixel-stage" data-scene="one">
+              <div data-scene-panel>
+                <div class="scene-pictures">
+                  <img src="./assets/modeling/modeling_09.jpg" alt="Side-profile portrait in red-toned light, red headphones and a swept-up updo" />
+                  <img src="./assets/modeling/yellow-paint-blue-bob.jpg" alt="Beauty portrait against a yellow backdrop, a blue bob and a yellow paint patch across one eye" />
+                  <img src="./assets/modeling/lilac-turban.jpg" alt="Profile portrait in a sculpted lilac wrapped turban and matching fringed knit" />
+                </div>
               </div>
-              <div class="scene" hidden>
-                <img src="./assets/modeling/modeling_16.jpg" alt="Portrait in an emerald blazer and afro, dramatic window-shadow lighting against green" />
-                <img src="./assets/modeling/cobalt-profile.jpg" alt="Sculptural profile lit in cobalt blue, wearing clear-framed glasses, on a lilac backdrop" />
-                <img src="./assets/modeling/modeling_12.jpg" alt="Bold black and yellow face paint with cat-eye glasses, red lips" />
+              <div data-scene-panel hidden>
+                <div class="scene-pictures">
+                  <img src="./assets/modeling/modeling_16.jpg" alt="Portrait in an emerald blazer and afro, dramatic window-shadow lighting against green" />
+                  <img src="./assets/modeling/cobalt-profile.jpg" alt="Sculptural profile lit in cobalt blue, wearing clear-framed glasses, on a lilac backdrop" />
+                  <img src="./assets/modeling/modeling_12.jpg" alt="Bold black and yellow face paint with cat-eye glasses, red lips" />
+                </div>
               </div>
-              <div class="scene" hidden>
-                <img src="./assets/modeling/teal-sculpted-hat.jpg" alt="Monochrome teal portrait in a curved sculptural hat" />
-                <img src="./assets/modeling/modeling_20.jpg" alt="Close-up portrait rendered in glossy magenta, dramatic reflective lighting" />
-                <img src="./assets/modeling/modeling_21.jpg" alt="Side profile beauty portrait lit in magenta, glossy pink jacket and diamond earring" />
+              <div data-scene-panel hidden>
+                <div class="scene-pictures">
+                  <img src="./assets/modeling/teal-sculpted-hat.jpg" alt="Monochrome teal portrait in a curved sculptural hat" />
+                  <img src="./assets/modeling/modeling_20.jpg" alt="Close-up portrait rendered in glossy magenta, dramatic reflective lighting" />
+                  <img src="./assets/modeling/modeling_21.jpg" alt="Side profile beauty portrait lit in magenta, glossy pink jacket and diamond earring" />
+                </div>
               </div>
             </div>
             <figcaption class="kui-has-toggle">
-              <code>data-kui="curtain … scope:true"</code>
+              <code>data-kui="curtain scenes:[data-scene-panel] … scope:true"</code>
               <button type="button" class="kui-show-code-toggle" data-show-code-target="pixel-demo">Show code</button>
             </figcaption>
           </figure>
