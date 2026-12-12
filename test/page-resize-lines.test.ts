@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from 'vitest'
 // @ts-expect-error The browser suite is plain JavaScript outside the TS project.
-import { lineHostReady, lineHostSnapshot } from './browser/page-resize-lines.test.mjs'
+import { lineHostActivated, lineHostReady, lineHostSnapshot } from './browser/page-resize-lines.test.mjs'
 
 afterEach(() => { vi.unstubAllGlobals() })
 
@@ -32,14 +32,21 @@ it('rechecks a missed landing and still requires the selected heading to split',
   const host = {
     getBoundingClientRect: () => ({ top, bottom: top + 60 }),
     scrollIntoView: vi.fn(),
+    getAttribute: vi.fn().mockReturnValue('ready'),
     querySelector: vi.fn().mockReturnValue(null),
   }
   vi.stubGlobal('window', { innerHeight: 900, __lineHosts: [host] })
 
-  expect(lineHostReady(0)).toBe(false)
-  expect(lineHostReady(0)).toBe(false)
+  expect(lineHostActivated(0)).toBe(false)
+  expect(lineHostActivated(0)).toBe(false)
   expect(host.scrollIntoView).toHaveBeenCalledTimes(2)
   top = 420
+  expect(lineHostActivated(0)).toBe(false)
+  expect(host.getAttribute).toHaveBeenCalledWith('data-kui-state')
+  host.getAttribute.mockReturnValue('running')
+  expect(lineHostActivated(0)).toBe(true)
+  host.getAttribute.mockReturnValue('finished')
+  expect(lineHostActivated(0)).toBe(true)
   expect(lineHostReady(0)).toBe(false)
   expect(host.querySelector).toHaveBeenCalledWith(':scope > .kui-split-decorative .kui-split-line')
   host.querySelector.mockReturnValue({})
@@ -47,6 +54,6 @@ it('rechecks a missed landing and still requires the selected heading to split',
   expect(host.scrollIntoView).toHaveBeenCalledTimes(2)
 
   top = -120
-  expect(lineHostReady(0)).toBe(false)
+  expect(lineHostActivated(0)).toBe(false)
   expect(host.scrollIntoView).toHaveBeenCalledTimes(3)
 })
