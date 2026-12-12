@@ -128,7 +128,7 @@ export const SPATIAL_ROW_DESCRIPTOR: JavascriptPrimitiveDescriptor = {
   reducedMotion: 'shorten',
 }
 
-export const ROW_PRESET_DESCRIPTORS: readonly PresetDescriptor[] = [
+export const ROW_PRESET_DESCRIPTORS = [
   {
     name: 'carousel-loop',
     primitive: 'spatial-row',
@@ -136,7 +136,7 @@ export const ROW_PRESET_DESCRIPTORS: readonly PresetDescriptor[] = [
     phase: 'idle',
     cloak: true,
   },
-]
+] as const satisfies readonly PresetDescriptor[]
 
 const STACK_PARAMETERS: ParameterSchema = {
   ...DECK_PARAMETERS,
@@ -188,7 +188,7 @@ export const SPATIAL_STACK_DESCRIPTOR: JavascriptPrimitiveDescriptor = {
   reducedMotion: 'shorten',
 }
 
-export const STACK_PRESET_DESCRIPTORS: readonly PresetDescriptor[] = [
+export const STACK_PRESET_DESCRIPTORS = [
   {
     name: 'carousel-stack',
     primitive: 'spatial-stack',
@@ -196,4 +196,4 @@ export const STACK_PRESET_DESCRIPTORS: readonly PresetDescriptor[] = [
     phase: 'idle',
     cloak: true,
   },
-]
+] as const satisfies readonly PresetDescriptor[]

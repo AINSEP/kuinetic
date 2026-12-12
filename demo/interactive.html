@@ -384,9 +384,7 @@
   /* ---------- page-specific: 3D ---------- */
   .three-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 1.25rem; }
   .three-stage { min-height: 460px; padding: 2rem 1rem; }
-  .three-pic { display: block; width: min(280px, 100%); aspect-ratio: 3 / 4; object-fit: cover; object-position: top; border-radius: 10px; transition: translate 300ms ease, width 300ms ease; }
-  /* book-page-turn hinges on the left edge and lands to its left, so the spine sits mid-stage. */
-  .three-pic[data-kui^="book-page-turn"] { width: min(280px, 52%); translate: 50% 0; }
+  .three-pic { display: block; width: min(280px, 100%); aspect-ratio: 3 / 4; object-fit: cover; object-position: top; border-radius: 10px; }
   .three-cube { --kui-cube-size: clamp(150px, 16vw, 220px); width: var(--kui-cube-size); height: var(--kui-cube-size); }
   .three-cube > img { object-position: top; border: 1px solid var(--border); }
   .motion-pause { display: inline-flex; align-items: center; gap: 0.45rem; }
@@ -502,11 +500,8 @@
   .morph-detail img { height: clamp(300px, 40vw, 460px); width: auto; }
   .morph-detail h3 { margin: 0; font-size: clamp(1.15rem, 1rem + 1.5vw, 2.1rem); line-height: 1.05; letter-spacing: -0.03em; }
 
-  /* ---------- no hover: what each pointer effect does on a touchscreen ---------- */
+  /* ---------- show trail sources in a row on touch screens ---------- */
   @media (hover: none), (pointer: coarse) {
-    /* A tap gives focus but not :focus-visible, so the tap has to be named here. */
-    .preview-word:focus { --kui-anchored-preview-shown: 1; }
-    #dim-grid:has(.demo-card:focus) > .demo-card:not(:focus) { opacity: var(--kui-group-dim-opacity, 0.4); }
     /* No pointer to follow: the trail's pictures sit in a row instead. */
     .trail-sources { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.75rem; margin-top: 1.5rem; }
     .trail-sources img { display: block; width: 100%; aspect-ratio: 3 / 4; object-fit: cover; object-position: top; border-radius: 8px; }
@@ -551,7 +546,7 @@
                nested markup like the <code> badges used elsewhere on this line would get flattened
                to plain text and never come back, so "before"/"after" stay plain words here instead
                of styled badges. -->
-          <div class="demo-hero-actions" data-kui="fade-up 700ms 160ms">
+          <div class="demo-hero-actions" data-kui="fade-up 700ms delay:160ms">
             <a href="#gestures" class="btn btn-primary">Feel the gestures</a>
             <a href="./docs.html?doc=catalog" class="btn btn-accent" data-kui="shine-sweep">Read the catalog docs →</a>
           </div>
@@ -755,15 +750,15 @@
           <h2 data-kui="fade-up on:enter">Layout &amp; FLIP</h2>
         </div>
 
-        <div class="matrix-group">
+        <div class="matrix-group" id="filter-demo">
           <p class="matrix-group-label">flip-filter</p>
           <div class="matrix-group-controls" id="filter-controls">
-            <button type="button" data-filter="all" class="is-active">All</button>
-            <button type="button" data-filter="classic">Classic</button>
-            <button type="button" data-filter="futuristic">Futuristic</button>
-            <button type="button" class="kui-show-code-toggle" data-show-code-target="filter-gallery">Show code</button>
+            <button type="button" value="" aria-pressed="true">All</button>
+            <button type="button" value="classic">Classic</button>
+            <button type="button" value="futuristic">Futuristic</button>
+            <button type="button" class="kui-show-code-toggle" data-show-code-target="filter-demo">Show code</button>
           </div>
-          <div class="demo-grid" id="filter-gallery" data-kui="flip-filter">
+          <div class="demo-grid" id="filter-gallery" data-kui="flip-filter controls:'#filter-controls button[value]' by:data-tone">
             <figure class="demo-card" data-tone="futuristic"><img src="./assets/silver-glitter.jpg" alt="Close-up portrait of a model in a rhinestone-mesh hood and turtleneck, red lipstick and a nose ring" loading="lazy" /><figcaption>futuristic</figcaption></figure>
             <figure class="demo-card" data-tone="classic"><img src="./assets/chap.jpg" alt="Portrait of a man in a tan blazer and cream sweater with sunglasses tucked into the collar, standing outdoors" loading="lazy" /><figcaption>classic</figcaption></figure>
             <figure class="demo-card" data-tone="futuristic"><img src="./assets/futurism/asian-red-visor.jpg" alt="Portrait of a model with white hair wearing a glowing red LED visor and white high-collar jacket against a dark red background" loading="lazy" /><figcaption>futuristic</figcaption></figure>
@@ -804,14 +799,14 @@
           </div>
         </div>
 
-        <div class="matrix-group">
+        <div class="matrix-group" id="sort-demo">
           <p class="matrix-group-label">flip-sort</p>
-          <div class="matrix-group-controls">
-            <button type="button" id="sort-asc">Sort ascending</button>
-            <button type="button" id="sort-desc">Sort descending</button>
-            <button type="button" class="kui-show-code-toggle" data-show-code-target="sort-grid">Show code</button>
+          <div class="matrix-group-controls" id="sort-controls">
+            <button type="button" id="sort-asc" value="asc">Sort ascending</button>
+            <button type="button" id="sort-desc" value="desc">Sort descending</button>
+            <button type="button" class="kui-show-code-toggle" data-show-code-target="sort-demo">Show code</button>
           </div>
-          <div class="demo-grid" id="sort-grid" data-kui="flip-sort">
+          <div class="demo-grid" id="sort-grid" data-kui="flip-sort controls:'#sort-controls button[value]' by:data-size">
             <!-- Captions are fixed identity labels, one per photo, not effect names or a plain
                  "order: N" — a label that names what the card actually shows and travels with it as
                  flip-sort reorders by data-size is what lets a viewer tell "this one" from "that
@@ -823,16 +818,16 @@
           </div>
         </div>
 
-        <div class="matrix-group">
+        <div class="matrix-group" id="shuffle-demo">
           <p class="matrix-group-label">flip-shuffle</p>
           <div class="matrix-group-controls" id="shuffle-controls">
             <button type="button" id="shuffle-btn">Shuffle order</button>
-            <button type="button" data-filter="all" class="is-active">All</button>
-            <button type="button" data-filter="classic">Classic</button>
-            <button type="button" data-filter="futuristic">Futuristic</button>
-            <button type="button" class="kui-show-code-toggle" data-show-code-target="shuffle-grid">Show code</button>
+            <button type="button" value="" aria-pressed="true">All</button>
+            <button type="button" value="classic">Classic</button>
+            <button type="button" value="futuristic">Futuristic</button>
+            <button type="button" class="kui-show-code-toggle" data-show-code-target="shuffle-demo">Show code</button>
           </div>
-          <div class="demo-grid" id="shuffle-grid" data-kui="flip-shuffle, pop-in 500ms target:.demo-card cascade:60ms on:click via:#replay">
+          <div class="demo-grid" id="shuffle-grid" data-kui="flip-shuffle controls:'#shuffle-controls button:not(.kui-show-code-toggle)' by:data-tone, pop-in 500ms target:.demo-card cascade:60ms on:click via:#replay">
             <figure class="demo-card" data-tone="futuristic"><img src="./assets/white-shades.jpg" alt="Close-up portrait of a model in an all-white hooded outfit and mirrored wraparound sunglasses with bold red lipstick" loading="lazy" /></figure>
             <figure class="demo-card" data-tone="classic"><img src="./assets/chap.jpg" alt="Portrait of a man in a tan blazer and cream sweater with sunglasses tucked into the collar, standing outdoors" loading="lazy" /></figure>
             <figure class="demo-card" data-tone="classic"><img src="./assets/spotted-shirt.jpg" alt="Portrait of a man in a bold navy-and-cream swirl-print turtleneck sweater on a city street" loading="lazy" /></figure>
@@ -1093,7 +1088,7 @@
           </div>
           <div class="three-grid">
             <figure class="gesture-arena" data-show-code>
-              <div class="gesture-stage three-stage">
+              <div class="gesture-stage three-stage kui-book-spread">
                 <img class="three-pic" id="flip-stage" src="./assets/futurism/red-fashion.jpg" alt="Face under a glossy crimson visor helmet with ringed earrings and a lip spike" data-kui="card-flip-y 1200ms on:enter" />
               </div>
               <figcaption class="switch-line"><span id="flip-line"></span></figcaption>
@@ -1135,6 +1130,18 @@
             </figure>
             <figure class="demo-card" data-show-code="auto">
               <img class="media-replay" src="./assets/futurism/asian-white-visor.jpg" alt="Face under a white visor and helmet with a pink glow, white hair and a quilted high collar" data-kui="lightbox-open 900ms on:enter" />
+            </figure>
+          </div>
+        </div>
+
+        <div class="matrix-group">
+          <p class="matrix-group-label">lightbox open:wipe &amp; open:pop</p>
+          <div class="demo-grid is-duo">
+            <figure class="demo-card" data-show-code="auto">
+              <div data-kui="lightbox open:wipe"><a href="./assets/futurism/strange-hat.jpg"><img src="./assets/futurism/strange-hat.jpg" alt="Profile portrait of a model wearing a glowing translucent sculptural headpiece shaped like a shell, dusk cityscape behind" loading="lazy" /></a></div>
+            </figure>
+            <figure class="demo-card" data-show-code="auto">
+              <div data-kui="lightbox open:pop"><a href="./assets/futurism/gold-helmet.jpg"><img src="./assets/futurism/gold-helmet.jpg" alt="Portrait in a mirrored gold visor helmet and a gold chain collar" loading="lazy" /></a></div>
             </figure>
           </div>
         </div>
@@ -1395,56 +1402,10 @@
         })
       }
 
-      // flip-filter — gallery filtered by the `hidden` attribute (native MutationObserver trigger)
-      var filterGallery = document.querySelector('#filter-gallery')
-      var filterButtons = document.querySelectorAll('#filter-controls [data-filter]')
-      filterButtons.forEach(function (button) {
-        button.addEventListener('click', function () {
-          var wanted = button.dataset.filter
-          filterButtons.forEach(function (b) { b.classList.toggle('is-active', b === button) })
-          Array.prototype.slice.call(filterGallery.children).forEach(function (item) {
-            item.hidden = wanted !== 'all' && item.dataset.tone !== wanted
-          })
-        })
-      })
-
       // flip-reorder — click any card to bring it to the front
       var reorderGrid = document.querySelector('#reorder-grid')
       reorderGrid.querySelectorAll('.demo-card').forEach(function (card) {
         onActivate(card, function () { reorderGrid.prepend(card) })
-      })
-
-      // flip-sort — sort by data-size ascending/descending
-      var sortGrid = document.querySelector('#sort-grid')
-      function sortBy(direction) {
-        var cards = Array.prototype.slice.call(sortGrid.children)
-        cards.sort(function (a, b) { return direction * (Number(a.dataset.size) - Number(b.dataset.size)) })
-        cards.forEach(function (card) { sortGrid.appendChild(card) })
-      }
-      document.querySelector('#sort-asc').addEventListener('click', function () { sortBy(1) })
-      document.querySelector('#sort-desc').addEventListener('click', function () { sortBy(-1) })
-
-      // flip-shuffle — randomize order
-      var shuffleGrid = document.querySelector('#shuffle-grid')
-      document.querySelector('#shuffle-btn').addEventListener('click', function () {
-        var cards = Array.prototype.slice.call(shuffleGrid.children)
-        for (var i = cards.length - 1; i > 0; i--) {
-          var j = Math.floor(Math.random() * (i + 1))
-          var tmp = cards[i]; cards[i] = cards[j]; cards[j] = tmp
-        }
-        cards.forEach(function (card) { shuffleGrid.appendChild(card) })
-      })
-
-      // flip-shuffle — filter by tone, same classic/futuristic split as flip-filter/masonry-reflow
-      var shuffleButtons = document.querySelectorAll('#shuffle-controls [data-filter]')
-      shuffleButtons.forEach(function (button) {
-        button.addEventListener('click', function () {
-          var wanted = button.dataset.filter
-          shuffleButtons.forEach(function (b) { b.classList.toggle('is-active', b === button) })
-          Array.prototype.slice.call(shuffleGrid.children).forEach(function (item) {
-            item.hidden = wanted !== 'all' && item.dataset.tone !== wanted
-          })
-        })
       })
 
       // grid-to-list — toggle the layout class watched by FLIP

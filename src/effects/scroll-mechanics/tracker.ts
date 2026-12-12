@@ -100,7 +100,7 @@ export interface TrackOptions {
    * `pin-spacer` card: 71 of those 88px, the rest eaten by an unrelated layout shift in the probe
    * — see `docs/live-testing-backlog.md` D8.
    *
-   * Left undefined for primitives that never call `installSticky` themselves (`scroll-progress`,
+   * Left undefined for primitives that never set sticky themselves (`scroll-progress`,
    * `scroll-spy`, the bare `horizontal-scroll` form, `video-scrub`) — a page-authored sticky
    * ancestor is still escaped by `geometrySource`, but its offset is unknowable from here, so
    * progress there is unchanged: 0 at the sticky ancestor's untouched flow top, same as before.

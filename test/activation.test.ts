@@ -726,8 +726,7 @@ describe('a positive visibility threshold', () => {
   })
 
   it('leaves a zero threshold meaning any intersection at all', () => {
-    // A zero-area box intersects with a ratio of 0. `0 >= 0` would happen to work; the short-circuit
-    // is what makes it true by construction rather than by arithmetic accident.
+    // Edge-adjacent boxes can intersect with zero overlap.
     const { send, activate } = harness('0%', 'enter')
 
     send({ intersecting: true, ratio: 0 })
@@ -825,10 +824,10 @@ describe('an unreachable visibility threshold', () => {
   // Varies the knob: the same geometry maxes out around 33%, so 25% is genuinely reachable even
   // though this particular run never happens to cross it — a fast scroll must not be misread as
   // geometric impossibility.
-  it('does not warn a threshold the same geometry could still satisfy', () => {
+  it('does not warn a reachable threshold after an intersection with zero overlap', () => {
     const { send, reporter } = harness('25%')
 
-    send(true, 0.01)
+    send(true, 0)
     send(false, 0)
 
     expect(reporter.messages).toEqual([])

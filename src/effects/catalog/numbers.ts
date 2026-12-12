@@ -104,7 +104,7 @@ export interface NumberTween {
 
 /**
  * Resolve the timing `tweenNumber` needs from an effect's validated params: duration (already
- * reduced-motion aware), the authored delay, the staged cascade offset, and positional easing.
+ * reduced-motion aware), the authored delay and easing, and the staged cascade offset.
  *
  * @complexity O(1) time and space beyond `resolveEasing`'s own bounded solve.
  * @overallScore 100
@@ -118,7 +118,7 @@ function tweenTimingFor(
     durationMs: tweenDurationMs(params, ctx),
     delayMs: tweenTiming(0, effectDelayMs(params), false).delayMs,
     staggerDelayMs: () => parentStaggerDelayMs(ctx.targetHost ?? el, ctx.win),
-    easing: resolveEasing(params.timing.easing, ctx.warn),
+    easing: resolveEasing(effectEasing(params) || undefined, ctx.warn),
   }
 }
 

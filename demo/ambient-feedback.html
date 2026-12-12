@@ -148,17 +148,8 @@
   .ambient-shape:nth-child(1) { left: 28%; top: 34%; }
   .ambient-shape:nth-child(2) { left: 55%; top: 22%; background: color-mix(in srgb, #60a5fa 65%, white 15%); }
   .ambient-shape:nth-child(3) { left: 68%; top: 58%; background: color-mix(in srgb, #34d399 65%, white 15%); }
-  /* Border-family effects. beam-border paints its ring into a `::before` pseudo-element (safe to
-     nest real content inside), but gradient-rotate-border and gradient-border apply
-     `mask-composite: exclude` directly to the element carrying `data-kui` — which also masks away
-     any real DOM children placed inside it, not just its own background (the `-border` suffix on
-     both names is there to say so). So the ring and the photo can't be parent/child
-     here: `.ambient-border-ring` is an empty sibling absolutely filling the pad (nothing lost when
-     its content-box gets masked out), and `.ambient-border-inner` independently shows the photo,
-     inset by the same 3px the ring's own padding reserves. */
   .ambient-border-pad { flex: none; position: relative; aspect-ratio: 4 / 3; }
   .ambient-border-pad[role='button'] { cursor: pointer; }
-  .ambient-border-ring { position: absolute; inset: 0; }
   .ambient-border-inner { position: absolute; inset: 3px; border-radius: 8px; overflow: clip; background: var(--surface); }
   .ambient-border-inner img { display: block; width: 100%; height: 100%; object-fit: cover; }
 
@@ -300,7 +291,7 @@
         <div class="hero-copy">
           <p class="kicker" data-kui="split-chars stagger:60ms on:load">CSS Animations · Ambient &amp; Feedback</p>
           <h1 data-kui="fade-up 700ms">Ambient backgrounds &amp; feedback states.</h1>
-          <div class="demo-hero-actions" data-kui="fade-up 700ms 160ms">
+          <div class="demo-hero-actions" data-kui="fade-up 700ms delay:160ms">
             <a href="#ambient" class="btn btn-primary">Scroll the effects</a>
             <a href="./docs.html?doc=catalog" class="btn btn-accent" data-kui="shine-sweep">Read the catalog docs →</a>
           </div>
@@ -336,8 +327,7 @@
           <p class="matrix-group-label">Border treatments</p>
           <div class="demo-grid" data-kui="cascade:90ms">
             <figure class="demo-card" data-show-code="auto">
-              <div class="ambient-border-pad">
-                <div class="ambient-border-ring" data-kui="gradient-rotate-border"></div>
+              <div class="ambient-border-pad" data-kui="gradient-rotate-border">
                 <div class="ambient-border-inner">
                   <img src="./assets/futurism/vr_headset_dark_studio.jpg" alt="Woman in a white sweatshirt and VR headset sitting in a black room with white strip lights and a checkerboard floor" loading="lazy" />
                 </div>
@@ -351,8 +341,7 @@
               </div>
             </figure>
             <figure class="demo-card" data-show-code="auto">
-              <div class="ambient-border-pad">
-                <div class="ambient-border-ring" data-kui="gradient-border from:purple to:yellow"></div>
+              <div class="ambient-border-pad" data-kui="gradient-border from:purple to:yellow">
                 <div class="ambient-border-inner">
                   <img src="./assets/futurism/gold-helmet.jpg" alt="Portrait in a mirrored gold visor helmet with a chain-mail collar against a grey backdrop" loading="lazy" />
                 </div>
@@ -406,8 +395,8 @@
             <figure class="demo-card tone-a" data-show-code="auto">
               <div class="ambient-stage">
                 <div class="ambient-shape" data-kui="floating-shapes"></div>
-                <div class="ambient-shape" data-kui="floating-shapes 5s 300ms"></div>
-                <div class="ambient-shape" data-kui="floating-shapes 7s 600ms"></div>
+                <div class="ambient-shape" data-kui="floating-shapes 5s delay:300ms"></div>
+                <div class="ambient-shape" data-kui="floating-shapes 7s delay:600ms"></div>
               </div>
             </figure>
             <figure class="demo-card tone-b" data-show-code="auto">
@@ -453,7 +442,7 @@
               <div class="feedback-body">
                 <div class="feedback-stage" style="flex-direction: column; align-items: stretch; gap: 0.5rem;">
                   <div class="skeleton-block" data-kui="skeleton-shimmer" style="width: 90%"></div>
-                  <div class="skeleton-block" data-kui="skeleton-shimmer 1.6s 120ms" style="width: 65%"></div>
+                  <div class="skeleton-block" data-kui="skeleton-shimmer 1.6s delay:120ms" style="width: 65%"></div>
                 </div>
               </div>
             </figure>

@@ -166,6 +166,17 @@ describe('compile — composition', () => {
     expect(plan.declarations['animation-fill-mode']).toBe('both, both')
   })
 
+  it('keeps a named delay on the second effect without changing its duration', () => {
+    const plan = run('slide-up 900ms, blur-in 600ms delay:1800ms')
+    expect(plan.warnings).toEqual([])
+    expect(plan.vars).toEqual({ '--kui-blur-delay': '1800ms' })
+    expect(plan.declarations['animation-duration']).toBe('900ms, 600ms')
+    expect(plan.declarations['animation-delay']).toBe(
+      'calc(var(--kui-reveal-delay, 0ms) + var(--kui-i, 0) * var(--kui-stagger, 0ms)), ' +
+        'calc(var(--kui-blur-delay, 0ms) + var(--kui-i, 0) * var(--kui-stagger, 0ms))',
+    )
+  })
+
   it('gives a looping effect its own iteration-count var, not a shared scalar', () => {
     // Regression: a bare `animation-iteration-count: infinite` on gradient-mesh's own CSS rule
     // would apply to every track sharing this element's `animation-name` list (CSS repeats a

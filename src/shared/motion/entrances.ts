@@ -88,7 +88,7 @@ const trackIn = (id: string, move?: TrackDeclaration): TrackDescriptor =>
   trackFrom(id, move ? [OPACITY_FROM, move] : [OPACITY_FROM])
 
 /** An exit names only `to`, and always fades to 0. */
-const trackOut = (id: string, move?: TrackDeclaration): TrackDescriptor =>
+export const trackOut = (id: string, move?: TrackDeclaration): TrackDescriptor =>
   trackTo(id, [{ property: 'opacity', values: [{ literal: '0' }] }, ...(move ? [move] : [])])
 
 // Keyframes are named for the direction of travel (`kui-in-left` starts on the right); the

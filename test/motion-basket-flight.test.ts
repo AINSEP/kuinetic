@@ -35,7 +35,7 @@ describe('button-triggered image flights and app-owned basket state', () => {
     expect(purchases).toBe(1)
     expect(calls).toHaveLength(2)
     expect(calls[0]!.node.getAttribute('src')).toContain('/first.jpg')
-    expect(calls[0]!.frames[0]).toEqual({ translate: '-760px 20px', scale: '3.125 2.34375' })
+    expect(calls[0]!.frames[0]).toEqual({ translate: '-760px 20px', width: '100px', height: '75px' })
     expect(calls[0]!.options).toMatchObject({ duration: 700, delay: 30, easing: 'linear' })
     expect(calls[1]!.options.composite).toBe('add')
     expect(calls[1]!.frames[1]!.translate).toBe('0px -60px')

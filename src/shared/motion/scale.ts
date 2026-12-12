@@ -10,7 +10,7 @@ import {
   NONE,
   presetsOf,
   trackFrom,
-  trackTo,
+  trackOut,
   translate,
 } from './entrances.js'
 
@@ -59,11 +59,11 @@ const FADE_ZOOM_RISE_TRACK = trackFrom('kui-fade-zoom-rise', [
 
 /** Grows in from `scale`. The resting end stays implicit. */
 const ZOOM_IN_TRACK = trackFrom('kui-zoom-in', [SCALE_FROM])
-const ZOOM_OUT_TRACK = trackTo('kui-zoom-out', [SCALE_FROM])
+const ZOOM_OUT_TRACK = trackOut('kui-zoom-out', SCALE_FROM)
 const ZOOM_IN_UP_TRACK = trackFrom('kui-zoom-in-up', [SCALE_FROM, translate(NONE, FAR)])
 const ZOOM_IN_DOWN_TRACK = trackFrom('kui-zoom-in-down', [SCALE_FROM, translate(NONE, NEAR)])
 
-/** The `scale` and `scale-move` tracks, each rendered against its own primitive's parameters. */
+/** Scale tracks, each rendered against its own primitive's parameters. */
 export const SCALE_TRACK_SETS: readonly TrackSet[] = [
   { primitive: SCALE_DESCRIPTOR, tracks: [ZOOM_IN_TRACK, ZOOM_OUT_TRACK] },
   { primitive: SCALE_MOVE_DESCRIPTOR, tracks: [ZOOM_IN_UP_TRACK, ZOOM_IN_DOWN_TRACK] },
@@ -81,9 +81,9 @@ const POP_IN = scale('pop-in', ZOOM_IN_TRACK, 'entrance', { scale: '0.6', ease: 
 
 export const ZOOM_PRESETS: readonly PresetDescriptor[] = [
   scale('zoom-in', ZOOM_IN_TRACK, 'entrance'),
-  scale('zoom-out', ZOOM_OUT_TRACK, 'exit'),
+  { ...scale('zoom-out', ZOOM_OUT_TRACK, 'exit'), channels: ['scale', 'opacity'] },
   POP_IN,
-  scale('pop-out', ZOOM_OUT_TRACK, 'exit', { scale: '0.6', ease: 'back-in' }),
+  { ...scale('pop-out', ZOOM_OUT_TRACK, 'exit', { scale: '0.6', ease: 'back-in' }), channels: ['scale', 'opacity'] },
   scaleMove('zoom-in-up', ZOOM_IN_UP_TRACK, 'entrance'),
   scaleMove('zoom-in-down', ZOOM_IN_DOWN_TRACK, 'entrance'),
 ]
