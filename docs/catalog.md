@@ -206,6 +206,10 @@ Use `pin-until above:lg gate:hold` to keep publishing `--kui-progress` at every 
 hold the pin only when the viewport gate matches. `gate:effect` is the default and switches
 off the whole pin. With `gate:hold`, an authored spacer still reserves the scroll range.
 
+Add `.kui-pin-fill` to make the pin at least as tall as the viewport room below its
+`offset-top:`. Use `.kui-pin-bleed` in a centered page container for a clipped,
+viewport-wide pin with that exact height.
+
 > **`--kui-pin-offset` — set once, and every pin clears your header.**
 >
 > All four pinning names take `offset-top:`, which becomes the element's sticky `top`. It is spelt

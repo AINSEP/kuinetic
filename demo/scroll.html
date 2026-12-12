@@ -496,7 +496,7 @@
      of the pinned element too. Splitting the attribute across two elements changes nothing about
      the arithmetic either: `preparePin` tracks `node.parentElement`, and that is `.rotate-stage`
      both before and after. */
-  .rotate-pin-stage { min-height: var(--kui-pin-room); display: grid; place-items: center; }
+  .rotate-pin-stage { display: grid; place-items: center; }
   /* 235vh is not arbitrary, and it is not the sibling's number either: it is the 200vh spacer
      `pin-section distance:200vh` inserts, plus ~35vh of deliberate hold. That hold is the point:
      sticky releases when the containing block scrolls past, not when the rotation finishes, so the
@@ -621,7 +621,6 @@
      the composition sat 87px lower than centred. */
   .pin-section-card {
     position: relative; overflow: clip; background: var(--surface);
-    min-height: var(--kui-pin-room); box-sizing: border-box;
     display: grid; grid-template-columns: 1fr;
     align-content: center; align-items: center; gap: 2rem;
     /* Was 6.5rem on top to clear the sticky pill header. This comment has now been wrong about
@@ -1630,7 +1629,7 @@
                  the pattern; the chip still mounts into the card's own figcaption, because
                  `mountToggle` looks for one anywhere inside the element it is given. The caption
                  names the card's own effect, matching every other card in this group. -->
-            <div class="rotate-pin-stage" data-kui="pin-section distance:200vh" data-show-code>
+            <div class="rotate-pin-stage kui-pin-fill" data-kui="pin-section distance:200vh" data-show-code>
               <figure class="parallax-card rotate-pin-card" data-kui="parallax-rotate from:-180deg to:0deg timeline:pin">
                 <div class="parallax-frame" style="--ar: 617 / 450">
                   <img src="./assets/webdesign/zenrixa-agency-hero.jpg" alt="The Zenrixa creative agency homepage — a black 3D bust in orange visor beside the headline &quot;We start from zero&quot;" loading="lazy" />
@@ -1664,7 +1663,7 @@
                  `.track-stage`: `position: absolute` decouples it from the card's own
                  `align-content: center`, so it does not shift the video+list composition. -->
             <div class="pin-section-stage">
-              <div class="pin-section-card" data-kui="pin-section distance:200vh">
+              <div class="pin-section-card kui-pin-fill" data-kui="pin-section distance:200vh">
                 <figcaption class="kui-contract pin-section-contract"><code>data-kui="pin-section distance:200vh"</code></figcaption>
                 <div class="pin-section-media">
                   <div id="pin-flip-demo" data-kui="flip-card">

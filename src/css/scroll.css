@@ -14,6 +14,21 @@
  * docs/live-testing-backlog.md D3.
  */
 @layer kui.effects {
+  .kui-pin-fill,
+  .kui-pin-bleed {
+    --kui-pin-room: max(0px, calc(100dvh - var(--kui-offset-top, var(--kui-pin-offset, 0px))));
+    box-sizing: border-box;
+  }
+
+  .kui-pin-fill { min-height: var(--kui-pin-room); }
+
+  .kui-pin-bleed {
+    height: var(--kui-pin-room);
+    width: 100vw;
+    margin-inline: calc(50% - 50vw);
+    overflow: clip;
+  }
+
   @keyframes kui-parallax-y {
     from {
       translate: 0 calc(var(--kui-gate-distance, var(--kui-distance, 100px)) * -1);

@@ -1,0 +1,41 @@
+import { fileURLToPath } from 'node:url'
+import { createChecker } from '../../scripts/browser-harness.mjs'
+
+export const name = 'pin-fill'
+
+export async function run({ browser }) {
+  const { check, results } = createChecker()
+  const page = await browser.newPage({ viewport: { width: 800, height: 600 } })
+  await page.setContent(`
+    <style>body { margin: 0 } main { width: 480px; margin: auto; --kui-pin-offset: 32px }</style>
+    <main>
+      <div id="fill" class="kui-pin-fill" data-kui="pin-section">
+        <div style="height: 720px">Tall content</div>
+      </div>
+      <div id="bleed" class="kui-pin-bleed" data-kui="pin-section offset-top:48px"></div>
+    </main>
+  `)
+  await page.addStyleTag({ path: fileURLToPath(new URL('../../demo/kuinetic.css', import.meta.url)) })
+  await page.addScriptTag({ path: fileURLToPath(new URL('../../demo/kuinetic.js', import.meta.url)) })
+  await page.evaluate(() => window.kuinetic.kuinetic().start())
+
+  const dimensions = await page.evaluate(() => {
+    const fill = document.querySelector('#fill')
+    const bleed = document.querySelector('#bleed')
+    const rect = bleed.getBoundingClientRect()
+    return {
+      fillHeight: fill.offsetHeight,
+      fillMinimum: getComputedStyle(fill).minHeight,
+      bleed: { left: rect.left, right: rect.right, height: rect.height },
+      clip: getComputedStyle(bleed).overflow,
+      offset: getComputedStyle(bleed).top,
+    }
+  })
+  check('the pin fill is a floor so tall content can still fit',
+    dimensions.fillHeight === 720 && dimensions.fillMinimum === '568px', JSON.stringify(dimensions))
+  check('the bleed reaches both edges and fits below the pin offset',
+    dimensions.bleed.left === 0 && dimensions.bleed.right === 800 && dimensions.bleed.height === 552 &&
+      dimensions.clip === 'clip' && dimensions.offset === '48px', JSON.stringify(dimensions))
+  await page.close()
+  return results
+}
