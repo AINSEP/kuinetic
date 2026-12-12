@@ -1,13 +1,23 @@
 import type { PresetDescriptor, PrimitiveDescriptor } from '../motion/descriptors.js'
 import { CSS_TIMING_PARAMETERS } from '../timing/parameters.js'
-import type { ParameterSchema, Timeline } from '../types.js'
+import type { ParamSpec, ParameterSchema, Timeline } from '../types.js'
 import { TWEEN_SCHEMA } from './properties.js'
 
 export const TWEEN_ORIGINS = ['top', 'right', 'bottom', 'left', 'center']
 
+const geometryLength: ParamSpec = { type: 'length', default: '', cssProperty: '' }
+
+/** Web geometry uses CSS lengths and a separate track for each property. */
+export const TWEEN_GEOMETRY_PARAMS: ParameterSchema = {
+  width: geometryLength, height: geometryLength,
+  cx: geometryLength, cy: geometryLength, r: geometryLength, rx: geometryLength, ry: geometryLength,
+  'svg-x': geometryLength, 'svg-y': geometryLength,
+}
+
 const parameters: ParameterSchema = {
   ...CSS_TIMING_PARAMETERS,
   ...TWEEN_SCHEMA,
+  ...TWEEN_GEOMETRY_PARAMS,
   origin: { type: 'keyword', default: '', keywords: TWEEN_ORIGINS, cssProperty: 'transform-origin' },
   perspective: { type: 'length', default: '', cssProperty: '' },
   toggle: { type: 'keyword', default: 'false', keywords: ['true', 'false'], cssProperty: '--kui-tween-toggle' },

@@ -1670,4 +1670,581 @@
       border-radius: var(--kui-tween-border-radius-8, var(--kui-tween-border-radius, 0px));
     }
   }
+
+  /* Size and SVG geometry use the same static waypoint pattern. */
+  @keyframes kui-tween-to-width {
+    to { width: var(--kui-tween-to-width-0); }
+  }
+
+  @keyframes kui-tween-from-width {
+    from { width: var(--kui-tween-from-width-0); }
+  }
+
+  @keyframes kui-tween-keys2-width {
+    0% { width: var(--kui-tween-keys2-width-0); }
+    100% { width: var(--kui-tween-keys2-width-1); }
+  }
+
+  @keyframes kui-tween-keys3-width {
+    0% { width: var(--kui-tween-keys3-width-0); }
+    50% { width: var(--kui-tween-keys3-width-1); }
+    100% { width: var(--kui-tween-keys3-width-2); }
+  }
+
+  @keyframes kui-tween-keys4-width {
+    0% { width: var(--kui-tween-keys4-width-0); }
+    33.333% { width: var(--kui-tween-keys4-width-1); }
+    66.667% { width: var(--kui-tween-keys4-width-2); }
+    100% { width: var(--kui-tween-keys4-width-3); }
+  }
+
+  @keyframes kui-tween-keys5-width {
+    0% { width: var(--kui-tween-keys5-width-0); }
+    25% { width: var(--kui-tween-keys5-width-1); }
+    50% { width: var(--kui-tween-keys5-width-2); }
+    75% { width: var(--kui-tween-keys5-width-3); }
+    100% { width: var(--kui-tween-keys5-width-4); }
+  }
+
+  @keyframes kui-tween-keys6-width {
+    0% { width: var(--kui-tween-keys6-width-0); }
+    20% { width: var(--kui-tween-keys6-width-1); }
+    40% { width: var(--kui-tween-keys6-width-2); }
+    60% { width: var(--kui-tween-keys6-width-3); }
+    80% { width: var(--kui-tween-keys6-width-4); }
+    100% { width: var(--kui-tween-keys6-width-5); }
+  }
+
+  @keyframes kui-tween-keys7-width {
+    0% { width: var(--kui-tween-keys7-width-0); }
+    16.667% { width: var(--kui-tween-keys7-width-1); }
+    33.333% { width: var(--kui-tween-keys7-width-2); }
+    50% { width: var(--kui-tween-keys7-width-3); }
+    66.667% { width: var(--kui-tween-keys7-width-4); }
+    83.333% { width: var(--kui-tween-keys7-width-5); }
+    100% { width: var(--kui-tween-keys7-width-6); }
+  }
+
+  @keyframes kui-tween-keys8-width {
+    0% { width: var(--kui-tween-keys8-width-0); }
+    14.286% { width: var(--kui-tween-keys8-width-1); }
+    28.571% { width: var(--kui-tween-keys8-width-2); }
+    42.857% { width: var(--kui-tween-keys8-width-3); }
+    57.143% { width: var(--kui-tween-keys8-width-4); }
+    71.429% { width: var(--kui-tween-keys8-width-5); }
+    85.714% { width: var(--kui-tween-keys8-width-6); }
+    100% { width: var(--kui-tween-keys8-width-7); }
+  }
+
+  @keyframes kui-tween-to-height {
+    to { height: var(--kui-tween-to-height-0); }
+  }
+
+  @keyframes kui-tween-from-height {
+    from { height: var(--kui-tween-from-height-0); }
+  }
+
+  @keyframes kui-tween-keys2-height {
+    0% { height: var(--kui-tween-keys2-height-0); }
+    100% { height: var(--kui-tween-keys2-height-1); }
+  }
+
+  @keyframes kui-tween-keys3-height {
+    0% { height: var(--kui-tween-keys3-height-0); }
+    50% { height: var(--kui-tween-keys3-height-1); }
+    100% { height: var(--kui-tween-keys3-height-2); }
+  }
+
+  @keyframes kui-tween-keys4-height {
+    0% { height: var(--kui-tween-keys4-height-0); }
+    33.333% { height: var(--kui-tween-keys4-height-1); }
+    66.667% { height: var(--kui-tween-keys4-height-2); }
+    100% { height: var(--kui-tween-keys4-height-3); }
+  }
+
+  @keyframes kui-tween-keys5-height {
+    0% { height: var(--kui-tween-keys5-height-0); }
+    25% { height: var(--kui-tween-keys5-height-1); }
+    50% { height: var(--kui-tween-keys5-height-2); }
+    75% { height: var(--kui-tween-keys5-height-3); }
+    100% { height: var(--kui-tween-keys5-height-4); }
+  }
+
+  @keyframes kui-tween-keys6-height {
+    0% { height: var(--kui-tween-keys6-height-0); }
+    20% { height: var(--kui-tween-keys6-height-1); }
+    40% { height: var(--kui-tween-keys6-height-2); }
+    60% { height: var(--kui-tween-keys6-height-3); }
+    80% { height: var(--kui-tween-keys6-height-4); }
+    100% { height: var(--kui-tween-keys6-height-5); }
+  }
+
+  @keyframes kui-tween-keys7-height {
+    0% { height: var(--kui-tween-keys7-height-0); }
+    16.667% { height: var(--kui-tween-keys7-height-1); }
+    33.333% { height: var(--kui-tween-keys7-height-2); }
+    50% { height: var(--kui-tween-keys7-height-3); }
+    66.667% { height: var(--kui-tween-keys7-height-4); }
+    83.333% { height: var(--kui-tween-keys7-height-5); }
+    100% { height: var(--kui-tween-keys7-height-6); }
+  }
+
+  @keyframes kui-tween-keys8-height {
+    0% { height: var(--kui-tween-keys8-height-0); }
+    14.286% { height: var(--kui-tween-keys8-height-1); }
+    28.571% { height: var(--kui-tween-keys8-height-2); }
+    42.857% { height: var(--kui-tween-keys8-height-3); }
+    57.143% { height: var(--kui-tween-keys8-height-4); }
+    71.429% { height: var(--kui-tween-keys8-height-5); }
+    85.714% { height: var(--kui-tween-keys8-height-6); }
+    100% { height: var(--kui-tween-keys8-height-7); }
+  }
+
+  @keyframes kui-tween-to-cx {
+    to { cx: var(--kui-tween-to-cx-0); }
+  }
+
+  @keyframes kui-tween-from-cx {
+    from { cx: var(--kui-tween-from-cx-0); }
+  }
+
+  @keyframes kui-tween-keys2-cx {
+    0% { cx: var(--kui-tween-keys2-cx-0); }
+    100% { cx: var(--kui-tween-keys2-cx-1); }
+  }
+
+  @keyframes kui-tween-keys3-cx {
+    0% { cx: var(--kui-tween-keys3-cx-0); }
+    50% { cx: var(--kui-tween-keys3-cx-1); }
+    100% { cx: var(--kui-tween-keys3-cx-2); }
+  }
+
+  @keyframes kui-tween-keys4-cx {
+    0% { cx: var(--kui-tween-keys4-cx-0); }
+    33.333% { cx: var(--kui-tween-keys4-cx-1); }
+    66.667% { cx: var(--kui-tween-keys4-cx-2); }
+    100% { cx: var(--kui-tween-keys4-cx-3); }
+  }
+
+  @keyframes kui-tween-keys5-cx {
+    0% { cx: var(--kui-tween-keys5-cx-0); }
+    25% { cx: var(--kui-tween-keys5-cx-1); }
+    50% { cx: var(--kui-tween-keys5-cx-2); }
+    75% { cx: var(--kui-tween-keys5-cx-3); }
+    100% { cx: var(--kui-tween-keys5-cx-4); }
+  }
+
+  @keyframes kui-tween-keys6-cx {
+    0% { cx: var(--kui-tween-keys6-cx-0); }
+    20% { cx: var(--kui-tween-keys6-cx-1); }
+    40% { cx: var(--kui-tween-keys6-cx-2); }
+    60% { cx: var(--kui-tween-keys6-cx-3); }
+    80% { cx: var(--kui-tween-keys6-cx-4); }
+    100% { cx: var(--kui-tween-keys6-cx-5); }
+  }
+
+  @keyframes kui-tween-keys7-cx {
+    0% { cx: var(--kui-tween-keys7-cx-0); }
+    16.667% { cx: var(--kui-tween-keys7-cx-1); }
+    33.333% { cx: var(--kui-tween-keys7-cx-2); }
+    50% { cx: var(--kui-tween-keys7-cx-3); }
+    66.667% { cx: var(--kui-tween-keys7-cx-4); }
+    83.333% { cx: var(--kui-tween-keys7-cx-5); }
+    100% { cx: var(--kui-tween-keys7-cx-6); }
+  }
+
+  @keyframes kui-tween-keys8-cx {
+    0% { cx: var(--kui-tween-keys8-cx-0); }
+    14.286% { cx: var(--kui-tween-keys8-cx-1); }
+    28.571% { cx: var(--kui-tween-keys8-cx-2); }
+    42.857% { cx: var(--kui-tween-keys8-cx-3); }
+    57.143% { cx: var(--kui-tween-keys8-cx-4); }
+    71.429% { cx: var(--kui-tween-keys8-cx-5); }
+    85.714% { cx: var(--kui-tween-keys8-cx-6); }
+    100% { cx: var(--kui-tween-keys8-cx-7); }
+  }
+
+  @keyframes kui-tween-to-cy {
+    to { cy: var(--kui-tween-to-cy-0); }
+  }
+
+  @keyframes kui-tween-from-cy {
+    from { cy: var(--kui-tween-from-cy-0); }
+  }
+
+  @keyframes kui-tween-keys2-cy {
+    0% { cy: var(--kui-tween-keys2-cy-0); }
+    100% { cy: var(--kui-tween-keys2-cy-1); }
+  }
+
+  @keyframes kui-tween-keys3-cy {
+    0% { cy: var(--kui-tween-keys3-cy-0); }
+    50% { cy: var(--kui-tween-keys3-cy-1); }
+    100% { cy: var(--kui-tween-keys3-cy-2); }
+  }
+
+  @keyframes kui-tween-keys4-cy {
+    0% { cy: var(--kui-tween-keys4-cy-0); }
+    33.333% { cy: var(--kui-tween-keys4-cy-1); }
+    66.667% { cy: var(--kui-tween-keys4-cy-2); }
+    100% { cy: var(--kui-tween-keys4-cy-3); }
+  }
+
+  @keyframes kui-tween-keys5-cy {
+    0% { cy: var(--kui-tween-keys5-cy-0); }
+    25% { cy: var(--kui-tween-keys5-cy-1); }
+    50% { cy: var(--kui-tween-keys5-cy-2); }
+    75% { cy: var(--kui-tween-keys5-cy-3); }
+    100% { cy: var(--kui-tween-keys5-cy-4); }
+  }
+
+  @keyframes kui-tween-keys6-cy {
+    0% { cy: var(--kui-tween-keys6-cy-0); }
+    20% { cy: var(--kui-tween-keys6-cy-1); }
+    40% { cy: var(--kui-tween-keys6-cy-2); }
+    60% { cy: var(--kui-tween-keys6-cy-3); }
+    80% { cy: var(--kui-tween-keys6-cy-4); }
+    100% { cy: var(--kui-tween-keys6-cy-5); }
+  }
+
+  @keyframes kui-tween-keys7-cy {
+    0% { cy: var(--kui-tween-keys7-cy-0); }
+    16.667% { cy: var(--kui-tween-keys7-cy-1); }
+    33.333% { cy: var(--kui-tween-keys7-cy-2); }
+    50% { cy: var(--kui-tween-keys7-cy-3); }
+    66.667% { cy: var(--kui-tween-keys7-cy-4); }
+    83.333% { cy: var(--kui-tween-keys7-cy-5); }
+    100% { cy: var(--kui-tween-keys7-cy-6); }
+  }
+
+  @keyframes kui-tween-keys8-cy {
+    0% { cy: var(--kui-tween-keys8-cy-0); }
+    14.286% { cy: var(--kui-tween-keys8-cy-1); }
+    28.571% { cy: var(--kui-tween-keys8-cy-2); }
+    42.857% { cy: var(--kui-tween-keys8-cy-3); }
+    57.143% { cy: var(--kui-tween-keys8-cy-4); }
+    71.429% { cy: var(--kui-tween-keys8-cy-5); }
+    85.714% { cy: var(--kui-tween-keys8-cy-6); }
+    100% { cy: var(--kui-tween-keys8-cy-7); }
+  }
+
+  @keyframes kui-tween-to-r {
+    to { r: var(--kui-tween-to-r-0); }
+  }
+
+  @keyframes kui-tween-from-r {
+    from { r: var(--kui-tween-from-r-0); }
+  }
+
+  @keyframes kui-tween-keys2-r {
+    0% { r: var(--kui-tween-keys2-r-0); }
+    100% { r: var(--kui-tween-keys2-r-1); }
+  }
+
+  @keyframes kui-tween-keys3-r {
+    0% { r: var(--kui-tween-keys3-r-0); }
+    50% { r: var(--kui-tween-keys3-r-1); }
+    100% { r: var(--kui-tween-keys3-r-2); }
+  }
+
+  @keyframes kui-tween-keys4-r {
+    0% { r: var(--kui-tween-keys4-r-0); }
+    33.333% { r: var(--kui-tween-keys4-r-1); }
+    66.667% { r: var(--kui-tween-keys4-r-2); }
+    100% { r: var(--kui-tween-keys4-r-3); }
+  }
+
+  @keyframes kui-tween-keys5-r {
+    0% { r: var(--kui-tween-keys5-r-0); }
+    25% { r: var(--kui-tween-keys5-r-1); }
+    50% { r: var(--kui-tween-keys5-r-2); }
+    75% { r: var(--kui-tween-keys5-r-3); }
+    100% { r: var(--kui-tween-keys5-r-4); }
+  }
+
+  @keyframes kui-tween-keys6-r {
+    0% { r: var(--kui-tween-keys6-r-0); }
+    20% { r: var(--kui-tween-keys6-r-1); }
+    40% { r: var(--kui-tween-keys6-r-2); }
+    60% { r: var(--kui-tween-keys6-r-3); }
+    80% { r: var(--kui-tween-keys6-r-4); }
+    100% { r: var(--kui-tween-keys6-r-5); }
+  }
+
+  @keyframes kui-tween-keys7-r {
+    0% { r: var(--kui-tween-keys7-r-0); }
+    16.667% { r: var(--kui-tween-keys7-r-1); }
+    33.333% { r: var(--kui-tween-keys7-r-2); }
+    50% { r: var(--kui-tween-keys7-r-3); }
+    66.667% { r: var(--kui-tween-keys7-r-4); }
+    83.333% { r: var(--kui-tween-keys7-r-5); }
+    100% { r: var(--kui-tween-keys7-r-6); }
+  }
+
+  @keyframes kui-tween-keys8-r {
+    0% { r: var(--kui-tween-keys8-r-0); }
+    14.286% { r: var(--kui-tween-keys8-r-1); }
+    28.571% { r: var(--kui-tween-keys8-r-2); }
+    42.857% { r: var(--kui-tween-keys8-r-3); }
+    57.143% { r: var(--kui-tween-keys8-r-4); }
+    71.429% { r: var(--kui-tween-keys8-r-5); }
+    85.714% { r: var(--kui-tween-keys8-r-6); }
+    100% { r: var(--kui-tween-keys8-r-7); }
+  }
+
+  @keyframes kui-tween-to-rx {
+    to { rx: var(--kui-tween-to-rx-0); }
+  }
+
+  @keyframes kui-tween-from-rx {
+    from { rx: var(--kui-tween-from-rx-0); }
+  }
+
+  @keyframes kui-tween-keys2-rx {
+    0% { rx: var(--kui-tween-keys2-rx-0); }
+    100% { rx: var(--kui-tween-keys2-rx-1); }
+  }
+
+  @keyframes kui-tween-keys3-rx {
+    0% { rx: var(--kui-tween-keys3-rx-0); }
+    50% { rx: var(--kui-tween-keys3-rx-1); }
+    100% { rx: var(--kui-tween-keys3-rx-2); }
+  }
+
+  @keyframes kui-tween-keys4-rx {
+    0% { rx: var(--kui-tween-keys4-rx-0); }
+    33.333% { rx: var(--kui-tween-keys4-rx-1); }
+    66.667% { rx: var(--kui-tween-keys4-rx-2); }
+    100% { rx: var(--kui-tween-keys4-rx-3); }
+  }
+
+  @keyframes kui-tween-keys5-rx {
+    0% { rx: var(--kui-tween-keys5-rx-0); }
+    25% { rx: var(--kui-tween-keys5-rx-1); }
+    50% { rx: var(--kui-tween-keys5-rx-2); }
+    75% { rx: var(--kui-tween-keys5-rx-3); }
+    100% { rx: var(--kui-tween-keys5-rx-4); }
+  }
+
+  @keyframes kui-tween-keys6-rx {
+    0% { rx: var(--kui-tween-keys6-rx-0); }
+    20% { rx: var(--kui-tween-keys6-rx-1); }
+    40% { rx: var(--kui-tween-keys6-rx-2); }
+    60% { rx: var(--kui-tween-keys6-rx-3); }
+    80% { rx: var(--kui-tween-keys6-rx-4); }
+    100% { rx: var(--kui-tween-keys6-rx-5); }
+  }
+
+  @keyframes kui-tween-keys7-rx {
+    0% { rx: var(--kui-tween-keys7-rx-0); }
+    16.667% { rx: var(--kui-tween-keys7-rx-1); }
+    33.333% { rx: var(--kui-tween-keys7-rx-2); }
+    50% { rx: var(--kui-tween-keys7-rx-3); }
+    66.667% { rx: var(--kui-tween-keys7-rx-4); }
+    83.333% { rx: var(--kui-tween-keys7-rx-5); }
+    100% { rx: var(--kui-tween-keys7-rx-6); }
+  }
+
+  @keyframes kui-tween-keys8-rx {
+    0% { rx: var(--kui-tween-keys8-rx-0); }
+    14.286% { rx: var(--kui-tween-keys8-rx-1); }
+    28.571% { rx: var(--kui-tween-keys8-rx-2); }
+    42.857% { rx: var(--kui-tween-keys8-rx-3); }
+    57.143% { rx: var(--kui-tween-keys8-rx-4); }
+    71.429% { rx: var(--kui-tween-keys8-rx-5); }
+    85.714% { rx: var(--kui-tween-keys8-rx-6); }
+    100% { rx: var(--kui-tween-keys8-rx-7); }
+  }
+
+  @keyframes kui-tween-to-ry {
+    to { ry: var(--kui-tween-to-ry-0); }
+  }
+
+  @keyframes kui-tween-from-ry {
+    from { ry: var(--kui-tween-from-ry-0); }
+  }
+
+  @keyframes kui-tween-keys2-ry {
+    0% { ry: var(--kui-tween-keys2-ry-0); }
+    100% { ry: var(--kui-tween-keys2-ry-1); }
+  }
+
+  @keyframes kui-tween-keys3-ry {
+    0% { ry: var(--kui-tween-keys3-ry-0); }
+    50% { ry: var(--kui-tween-keys3-ry-1); }
+    100% { ry: var(--kui-tween-keys3-ry-2); }
+  }
+
+  @keyframes kui-tween-keys4-ry {
+    0% { ry: var(--kui-tween-keys4-ry-0); }
+    33.333% { ry: var(--kui-tween-keys4-ry-1); }
+    66.667% { ry: var(--kui-tween-keys4-ry-2); }
+    100% { ry: var(--kui-tween-keys4-ry-3); }
+  }
+
+  @keyframes kui-tween-keys5-ry {
+    0% { ry: var(--kui-tween-keys5-ry-0); }
+    25% { ry: var(--kui-tween-keys5-ry-1); }
+    50% { ry: var(--kui-tween-keys5-ry-2); }
+    75% { ry: var(--kui-tween-keys5-ry-3); }
+    100% { ry: var(--kui-tween-keys5-ry-4); }
+  }
+
+  @keyframes kui-tween-keys6-ry {
+    0% { ry: var(--kui-tween-keys6-ry-0); }
+    20% { ry: var(--kui-tween-keys6-ry-1); }
+    40% { ry: var(--kui-tween-keys6-ry-2); }
+    60% { ry: var(--kui-tween-keys6-ry-3); }
+    80% { ry: var(--kui-tween-keys6-ry-4); }
+    100% { ry: var(--kui-tween-keys6-ry-5); }
+  }
+
+  @keyframes kui-tween-keys7-ry {
+    0% { ry: var(--kui-tween-keys7-ry-0); }
+    16.667% { ry: var(--kui-tween-keys7-ry-1); }
+    33.333% { ry: var(--kui-tween-keys7-ry-2); }
+    50% { ry: var(--kui-tween-keys7-ry-3); }
+    66.667% { ry: var(--kui-tween-keys7-ry-4); }
+    83.333% { ry: var(--kui-tween-keys7-ry-5); }
+    100% { ry: var(--kui-tween-keys7-ry-6); }
+  }
+
+  @keyframes kui-tween-keys8-ry {
+    0% { ry: var(--kui-tween-keys8-ry-0); }
+    14.286% { ry: var(--kui-tween-keys8-ry-1); }
+    28.571% { ry: var(--kui-tween-keys8-ry-2); }
+    42.857% { ry: var(--kui-tween-keys8-ry-3); }
+    57.143% { ry: var(--kui-tween-keys8-ry-4); }
+    71.429% { ry: var(--kui-tween-keys8-ry-5); }
+    85.714% { ry: var(--kui-tween-keys8-ry-6); }
+    100% { ry: var(--kui-tween-keys8-ry-7); }
+  }
+
+  @keyframes kui-tween-to-svg-x {
+    to { x: var(--kui-tween-to-svg-x-0); }
+  }
+
+  @keyframes kui-tween-from-svg-x {
+    from { x: var(--kui-tween-from-svg-x-0); }
+  }
+
+  @keyframes kui-tween-keys2-svg-x {
+    0% { x: var(--kui-tween-keys2-svg-x-0); }
+    100% { x: var(--kui-tween-keys2-svg-x-1); }
+  }
+
+  @keyframes kui-tween-keys3-svg-x {
+    0% { x: var(--kui-tween-keys3-svg-x-0); }
+    50% { x: var(--kui-tween-keys3-svg-x-1); }
+    100% { x: var(--kui-tween-keys3-svg-x-2); }
+  }
+
+  @keyframes kui-tween-keys4-svg-x {
+    0% { x: var(--kui-tween-keys4-svg-x-0); }
+    33.333% { x: var(--kui-tween-keys4-svg-x-1); }
+    66.667% { x: var(--kui-tween-keys4-svg-x-2); }
+    100% { x: var(--kui-tween-keys4-svg-x-3); }
+  }
+
+  @keyframes kui-tween-keys5-svg-x {
+    0% { x: var(--kui-tween-keys5-svg-x-0); }
+    25% { x: var(--kui-tween-keys5-svg-x-1); }
+    50% { x: var(--kui-tween-keys5-svg-x-2); }
+    75% { x: var(--kui-tween-keys5-svg-x-3); }
+    100% { x: var(--kui-tween-keys5-svg-x-4); }
+  }
+
+  @keyframes kui-tween-keys6-svg-x {
+    0% { x: var(--kui-tween-keys6-svg-x-0); }
+    20% { x: var(--kui-tween-keys6-svg-x-1); }
+    40% { x: var(--kui-tween-keys6-svg-x-2); }
+    60% { x: var(--kui-tween-keys6-svg-x-3); }
+    80% { x: var(--kui-tween-keys6-svg-x-4); }
+    100% { x: var(--kui-tween-keys6-svg-x-5); }
+  }
+
+  @keyframes kui-tween-keys7-svg-x {
+    0% { x: var(--kui-tween-keys7-svg-x-0); }
+    16.667% { x: var(--kui-tween-keys7-svg-x-1); }
+    33.333% { x: var(--kui-tween-keys7-svg-x-2); }
+    50% { x: var(--kui-tween-keys7-svg-x-3); }
+    66.667% { x: var(--kui-tween-keys7-svg-x-4); }
+    83.333% { x: var(--kui-tween-keys7-svg-x-5); }
+    100% { x: var(--kui-tween-keys7-svg-x-6); }
+  }
+
+  @keyframes kui-tween-keys8-svg-x {
+    0% { x: var(--kui-tween-keys8-svg-x-0); }
+    14.286% { x: var(--kui-tween-keys8-svg-x-1); }
+    28.571% { x: var(--kui-tween-keys8-svg-x-2); }
+    42.857% { x: var(--kui-tween-keys8-svg-x-3); }
+    57.143% { x: var(--kui-tween-keys8-svg-x-4); }
+    71.429% { x: var(--kui-tween-keys8-svg-x-5); }
+    85.714% { x: var(--kui-tween-keys8-svg-x-6); }
+    100% { x: var(--kui-tween-keys8-svg-x-7); }
+  }
+
+  @keyframes kui-tween-to-svg-y {
+    to { y: var(--kui-tween-to-svg-y-0); }
+  }
+
+  @keyframes kui-tween-from-svg-y {
+    from { y: var(--kui-tween-from-svg-y-0); }
+  }
+
+  @keyframes kui-tween-keys2-svg-y {
+    0% { y: var(--kui-tween-keys2-svg-y-0); }
+    100% { y: var(--kui-tween-keys2-svg-y-1); }
+  }
+
+  @keyframes kui-tween-keys3-svg-y {
+    0% { y: var(--kui-tween-keys3-svg-y-0); }
+    50% { y: var(--kui-tween-keys3-svg-y-1); }
+    100% { y: var(--kui-tween-keys3-svg-y-2); }
+  }
+
+  @keyframes kui-tween-keys4-svg-y {
+    0% { y: var(--kui-tween-keys4-svg-y-0); }
+    33.333% { y: var(--kui-tween-keys4-svg-y-1); }
+    66.667% { y: var(--kui-tween-keys4-svg-y-2); }
+    100% { y: var(--kui-tween-keys4-svg-y-3); }
+  }
+
+  @keyframes kui-tween-keys5-svg-y {
+    0% { y: var(--kui-tween-keys5-svg-y-0); }
+    25% { y: var(--kui-tween-keys5-svg-y-1); }
+    50% { y: var(--kui-tween-keys5-svg-y-2); }
+    75% { y: var(--kui-tween-keys5-svg-y-3); }
+    100% { y: var(--kui-tween-keys5-svg-y-4); }
+  }
+
+  @keyframes kui-tween-keys6-svg-y {
+    0% { y: var(--kui-tween-keys6-svg-y-0); }
+    20% { y: var(--kui-tween-keys6-svg-y-1); }
+    40% { y: var(--kui-tween-keys6-svg-y-2); }
+    60% { y: var(--kui-tween-keys6-svg-y-3); }
+    80% { y: var(--kui-tween-keys6-svg-y-4); }
+    100% { y: var(--kui-tween-keys6-svg-y-5); }
+  }
+
+  @keyframes kui-tween-keys7-svg-y {
+    0% { y: var(--kui-tween-keys7-svg-y-0); }
+    16.667% { y: var(--kui-tween-keys7-svg-y-1); }
+    33.333% { y: var(--kui-tween-keys7-svg-y-2); }
+    50% { y: var(--kui-tween-keys7-svg-y-3); }
+    66.667% { y: var(--kui-tween-keys7-svg-y-4); }
+    83.333% { y: var(--kui-tween-keys7-svg-y-5); }
+    100% { y: var(--kui-tween-keys7-svg-y-6); }
+  }
+
+  @keyframes kui-tween-keys8-svg-y {
+    0% { y: var(--kui-tween-keys8-svg-y-0); }
+    14.286% { y: var(--kui-tween-keys8-svg-y-1); }
+    28.571% { y: var(--kui-tween-keys8-svg-y-2); }
+    42.857% { y: var(--kui-tween-keys8-svg-y-3); }
+    57.143% { y: var(--kui-tween-keys8-svg-y-4); }
+    71.429% { y: var(--kui-tween-keys8-svg-y-5); }
+    85.714% { y: var(--kui-tween-keys8-svg-y-6); }
+    100% { y: var(--kui-tween-keys8-svg-y-7); }
+  }
 }

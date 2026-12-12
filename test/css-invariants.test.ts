@@ -8,6 +8,7 @@ import { describe, expect, it } from 'vitest'
 import { BREAKPOINTS } from '../src/core/breakpoints.js'
 import { compile } from '../src/core/compile.js'
 import { parse } from '../src/core/parse.js'
+import { MAX_WAYPOINTS } from '../src/shared/tween/waypoints.js'
 import { cloakTokenForms, gateReleaseSelector } from '../src/core/cloak-selectors.js'
 import { SCROLL_PRESETS } from '../src/effects/scroll-mechanics/presets.js'
 import { CHANNEL_PROPERTIES } from './support/channel-properties.js'
@@ -89,6 +90,14 @@ describe('CSS keyframes', () => {
     }
     const tumble = compile(parse('cube-rotate parts:cube tumble:true'), registry, 'time')
     for (const name of tumble.keyframeNames) referenced.add(name)
+    for (let count = 2; count <= MAX_WAYPOINTS; count++) {
+      const values = Array.from({ length: count }, (_, i) => `${i * 10}%`).join(',')
+      const plan = compile(parse(`motion-path distance:'${values}'`), registry, 'time')
+      expect(plan.keyframeNames).toHaveLength(1)
+      const name = plan.keyframeNames[0]!
+      expect(keyframes.get(name)).toEqual(new Set(['offset-distance']))
+      referenced.add(name)
+    }
     const orphans = [...keyframes.keys()].filter(
       (name) => !referenced.has(name) && !inlineAnimationRefs.has(name),
     )

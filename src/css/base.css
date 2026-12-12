@@ -97,16 +97,28 @@
      * that cannot fail. There is no such syntax for `@container` itself, so both switches default
      * ON instead, and the blocks below turn OFF only the one that does not apply.
      */
+    /* The -value flags are whitespace inside a gate and invalid outside it.
+       Static tween keyframes use them to pick values from the matching band. */
     --kui-wide-sm: initial;
+    --kui-wide-sm-value:  ;
     --kui-narrow-sm: initial;
+    --kui-narrow-sm-value:  ;
     --kui-wide-md: initial;
+    --kui-wide-md-value:  ;
     --kui-narrow-md: initial;
+    --kui-narrow-md-value:  ;
     --kui-wide-lg: initial;
+    --kui-wide-lg-value:  ;
     --kui-narrow-lg: initial;
+    --kui-narrow-lg-value:  ;
     --kui-wide-xl: initial;
+    --kui-wide-xl-value:  ;
     --kui-narrow-xl: initial;
+    --kui-narrow-xl-value:  ;
     --kui-wide-2xl: initial;
+    --kui-wide-2xl-value:  ;
     --kui-narrow-2xl: initial;
+    --kui-narrow-2xl-value:  ;
   }
 
   :dir(rtl) [data-kui-fx] {
@@ -154,49 +166,69 @@
    */
   :root {
     --kui-above-sm: none;
+    --kui-above-sm-value: initial;
     --kui-below-sm: initial;
+    --kui-below-sm-value:  ;
     --kui-above-md: none;
+    --kui-above-md-value: initial;
     --kui-below-md: initial;
+    --kui-below-md-value:  ;
     --kui-above-lg: none;
+    --kui-above-lg-value: initial;
     --kui-below-lg: initial;
+    --kui-below-lg-value:  ;
     --kui-above-xl: none;
+    --kui-above-xl-value: initial;
     --kui-below-xl: initial;
+    --kui-below-xl-value:  ;
     --kui-above-2xl: none;
+    --kui-above-2xl-value: initial;
     --kui-below-2xl: initial;
+    --kui-below-2xl-value:  ;
   }
 
   @media (min-width: 40rem) {
     :root {
       --kui-above-sm: initial;
+      --kui-above-sm-value:  ;
       --kui-below-sm: none;
+      --kui-below-sm-value: initial;
     }
   }
 
   @media (min-width: 48rem) {
     :root {
       --kui-above-md: initial;
+      --kui-above-md-value:  ;
       --kui-below-md: none;
+      --kui-below-md-value: initial;
     }
   }
 
   @media (min-width: 64rem) {
     :root {
       --kui-above-lg: initial;
+      --kui-above-lg-value:  ;
       --kui-below-lg: none;
+      --kui-below-lg-value: initial;
     }
   }
 
   @media (min-width: 80rem) {
     :root {
       --kui-above-xl: initial;
+      --kui-above-xl-value:  ;
       --kui-below-xl: none;
+      --kui-below-xl-value: initial;
     }
   }
 
   @media (min-width: 96rem) {
     :root {
       --kui-above-2xl: initial;
+      --kui-above-2xl-value:  ;
       --kui-below-2xl: none;
+      --kui-below-2xl-value: initial;
     }
   }
 
@@ -221,55 +253,65 @@
   @container (min-width: 40rem) {
     [data-kui-fx] {
       --kui-narrow-sm: none;
+      --kui-narrow-sm-value: initial;
     }
   }
   @container not (min-width: 40rem) {
     [data-kui-fx] {
       --kui-wide-sm: none;
+      --kui-wide-sm-value: initial;
     }
   }
 
   @container (min-width: 48rem) {
     [data-kui-fx] {
       --kui-narrow-md: none;
+      --kui-narrow-md-value: initial;
     }
   }
   @container not (min-width: 48rem) {
     [data-kui-fx] {
       --kui-wide-md: none;
+      --kui-wide-md-value: initial;
     }
   }
 
   @container (min-width: 64rem) {
     [data-kui-fx] {
       --kui-narrow-lg: none;
+      --kui-narrow-lg-value: initial;
     }
   }
   @container not (min-width: 64rem) {
     [data-kui-fx] {
       --kui-wide-lg: none;
+      --kui-wide-lg-value: initial;
     }
   }
 
   @container (min-width: 80rem) {
     [data-kui-fx] {
       --kui-narrow-xl: none;
+      --kui-narrow-xl-value: initial;
     }
   }
   @container not (min-width: 80rem) {
     [data-kui-fx] {
       --kui-wide-xl: none;
+      --kui-wide-xl-value: initial;
     }
   }
 
   @container (min-width: 96rem) {
     [data-kui-fx] {
       --kui-narrow-2xl: none;
+      --kui-narrow-2xl-value: initial;
     }
   }
   @container not (min-width: 96rem) {
     [data-kui-fx] {
       --kui-wide-2xl: none;
+      --kui-wide-2xl-value: initial;
     }
   }
 

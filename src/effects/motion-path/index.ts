@@ -1,6 +1,11 @@
-import type { Preset, Primitive } from '../../core/types.js'
+import { validate } from '../../core/params.js'
+import type { EffectSpec, EffectVariant, ParameterSchema, Preset, Primitive } from '../../core/types.js'
 import type { Registry } from '../../core/registry.js'
-import { MOTION_PATH_DESCRIPTOR, MOTION_PATH_PRESETS as MOTION_PATH_DESCRIPTORS } from '../../shared/path/motion-path.js'
+import {
+  MOTION_PATH_DESCRIPTOR, MOTION_PATH_PARAMS, MOTION_PATH_PRESETS as MOTION_PATH_DESCRIPTORS,
+  motionDistanceSlot, motionDistanceTrack,
+} from '../../shared/path/motion-path.js'
+import { clampWaypoints, readWaypoints } from '../../shared/tween/waypoints.js'
 import { primitiveFromDescriptor, presetFromDescriptor } from '../catalog/descriptor-bindings.js'
 import { preparePathFit } from './fit.js'
 
@@ -10,6 +15,31 @@ import { preparePathFit } from './fit.js'
  * data in `src/shared/path/motion-path.ts` (which also explains the coordinate system); this file
  * adds the web-only parts, the optional viewbox-fit `prepare` hook and the registry rows.
  */
+
+function distanceVariant(spec: EffectSpec, warn: (message: string) => void): EffectVariant {
+  const raw = spec.params.distance
+  if (raw === undefined) return {}
+  const values = clampWaypoints('distance', readWaypoints(raw), warn)
+  if (values.length < 2) {
+    warn('motion path distance needs at least two percentages; using from/to')
+    return {}
+  }
+  const params = { ...spec.params }
+  const schema: ParameterSchema = {}
+  for (const [index, value] of values.entries()) {
+    const key = `distance[${index + 1}]`
+    const result = validate(value, MOTION_PATH_PARAMS.from!)
+    if (!result.ok) {
+      warn(`parameter "${key}": ${result.reason} — got "${value}", using from/to`)
+      return {}
+    }
+    params[key] = result.value
+    schema[key] = { ...MOTION_PATH_PARAMS.from!, cssProperty: motionDistanceSlot(index) }
+  }
+  delete params.from
+  delete params.to
+  return { params, schema, keyframes: [motionDistanceTrack(values.length)] }
+}
 
 /**
  * The one primitive. `perfClass: 'compositor'` is the shared default and is honest here:
@@ -23,8 +53,10 @@ import { preparePathFit } from './fit.js'
 export const MOTION_PATH_PRIMITIVES: Primitive[] = [
   {
     ...primitiveFromDescriptor(MOTION_PATH_DESCRIPTOR),
-    variantFor(spec) {
-      return spec.params.viewbox || spec.params.guide === 'true' ? { prepare: preparePathFit } : {}
+    variantFor(spec, warn) {
+      const variant = distanceVariant(spec, warn)
+      if (spec.params.viewbox || spec.params.guide === 'true') variant.prepare = preparePathFit
+      return variant
     },
   },
 ]

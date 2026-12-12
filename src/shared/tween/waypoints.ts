@@ -124,7 +124,7 @@ function padToCount(
  * @complexity O(1) time and space.
  * @overallScore 100
  */
-function clampCount(key: string, values: string[], warn: (message: string) => void): string[] {
+export function clampWaypoints(key: string, values: string[], warn: (message: string) => void): string[] {
   if (values.length <= MAX_WAYPOINTS) return values
   // `!`, not `?? ''`: the early return above means this line is only reached with *more* than
   // `MAX_WAYPOINTS` values, so the last surviving one always exists. A fallback here would be a
@@ -154,7 +154,7 @@ export function collectWaypoints(
     if (raw.length < MIN_WAYPOINTS) continue
     const property = tweenProperty(key)
     if (!property) continue
-    const values = clampCount(key, raw, warn).map((value) =>
+    const values = clampWaypoints(key, raw, warn).map((value) =>
       withImpliedUnit(value.trim(), property.type),
     )
     const group = byGroup.get(property.group) ?? { count: 0, keys: new Map<string, string[]>() }
