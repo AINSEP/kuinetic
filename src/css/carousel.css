@@ -835,7 +835,6 @@
   [data-kui-ring-shape='sphere'] [data-kui-step-offset] {
     --kui-ring-radius: var(--kui-sphere-radius, 200px);
     --kui-sphere-angle: var(--kui-ring-angle);
-    backface-visibility: visible;
     transform: rotateX(var(--kui-sphere-tilt)) rotateY(var(--kui-sphere-angle))
       rotateX(var(--kui-sphere-lat, 0deg)) translateZ(var(--kui-ring-radius)) var(--kui-ring-billboard,);
     /*
@@ -845,6 +844,16 @@
      * rules still zero the duration.
      */
     transition-property: --kui-sphere-angle;
+  }
+  /*
+   * An outward sphere shows the far cards' backs, so their slots' back faces must paint. A
+   * camera-facing one does not: its artwork is billboarded by the rule below and faces the viewer
+   * from every place, so the slot's own back face paints nothing. Leaving it visible hands the 3D
+   * sorter a plane whose normal points away from the viewer, and the far slot is then ordered over
+   * the near one. Keep the base rule's `hidden` there.
+   */
+  [data-kui-ring-shape='sphere']:not([data-kui-ring-facing='camera']) [data-kui-step-offset] {
+    backface-visibility: visible;
   }
   [data-kui-ring-shape='sphere'][data-kui-ring-facing='camera']:not([data-kui-ring-plane='screen']) [data-kui-step-offset] > * {
     transform: rotateX(calc(-1 * var(--kui-sphere-lat, 0deg))) rotateY(calc(-1 * var(--kui-sphere-angle)))

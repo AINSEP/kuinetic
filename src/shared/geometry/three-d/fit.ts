@@ -273,7 +273,11 @@ function drumCorner(g: HelixGeometry, angle: number, x: number, y: number): [num
 
 /** A sphere's silhouette is a circle at any rotation, so it needs no sampling and stays right under a second axis. */
 export function projectSphere(g: HelixGeometry): ProjectedBounds {
-  const reach = Math.hypot(g.radius, g.width / 2, g.height / 2)
+  // A camera-facing card keeps its flat half-extents in the view plane instead of turning with
+  // the sphere, so its farthest corner is the radius plus the card's half-diagonal, not the
+  // diagonal of (radius, half width, half height). The radial card is bounded by the latter.
+  const flat = Math.hypot(g.width / 2, g.height / 2)
+  const reach = g.camera ? g.radius + flat : Math.hypot(g.radius, g.width / 2, g.height / 2)
   if (reach >= g.perspective - 1) return { minX: -Infinity, maxX: Infinity, minY: -Infinity, maxY: Infinity }
   const edge = reach * g.perspective / Math.sqrt(g.perspective ** 2 - reach ** 2)
   return { minX: -edge, maxX: edge, minY: -edge, maxY: edge }
