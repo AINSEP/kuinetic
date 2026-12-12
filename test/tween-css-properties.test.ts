@@ -67,6 +67,60 @@ describe('tween CSS properties', () => {
     }
   })
 
+  it('resolves a relative width from the computed value at activation', () => {
+    const source = 'tween width:+=20 opacity:0.5 on:manual'
+    document.body.innerHTML = `<div data-kui="${source}" style="width: 40px"></div>`
+    const el = document.body.firstElementChild as HTMLElement
+    const animator = animatorOverBody().start()
+    const slot = '--kui-tween-to-width-0'
+    const ready = '--kui-tween-to-width-ready'
+    try {
+      expect(plan(source).keyframePerfClasses).toEqual(['paint', 'layout'])
+      expect(el.style.getPropertyValue(slot)).toBe('')
+      expect(el.style.getPropertyValue(ready)).toBe('none')
+      el.style.width = '65px'
+      animator.activate(el)
+      expect(el.style.getPropertyValue(slot)).toBe('85px')
+      expect(el.style.getPropertyValue(ready)).toBe('kui-tween-to-width')
+      animator.reset(el)
+      expect(el.style.getPropertyValue(slot)).toBe('')
+      expect(el.style.width).toBe('65px')
+    } finally {
+      animator.destroy()
+    }
+  })
+
+  it('resolves a custom property before enabling its constructed keyframes', () => {
+    const registerProperty = vi.fn()
+    vi.stubGlobal('CSS', { registerProperty, supports: (property: string) => property === 'left' })
+    const host = document.body.appendChild(document.createElement('div'))
+    const root = host.attachShadow({ mode: 'open' })
+    Object.defineProperty(root, 'adoptedStyleSheets', { value: [], writable: true })
+    const el = root.appendChild(document.createElement('div'))
+    el.style.setProperty('--offset', '12px')
+    const compiled = plan('tween --offset:+=8px')
+    const name = compiled.keyframeNames[0]!
+    const entry = compiled.jsEffects[0]!
+    const style = createStyleLedger(el)
+    const warn = vi.fn()
+    const instance = entry.variant!.prepare!(el, createParams({}), { style, win: window, warn } as unknown as PrepareContext)
+    try {
+      expect(registerProperty).not.toHaveBeenCalled()
+      instance.activate()
+      expect(warn).not.toHaveBeenCalled()
+      expect(registerProperty).toHaveBeenCalledWith({
+        name: '--offset', syntax: '<length-percentage>', initialValue: '0px', inherits: true,
+      })
+      expect(el.style.getPropertyValue(`--${name}-0`)).toBe('20px')
+      expect(el.style.getPropertyValue(`--${name}-ready`)).toBe(name)
+      expect(root.adoptedStyleSheets[0]!.cssRules[0]!.cssText).toContain(`--offset: var(--${name}-0)`)
+      expect(root.querySelector('style')).toBeNull()
+    } finally {
+      instance.destroy()
+      style.restore()
+    }
+  })
+
   it('shares constructed tween-from rules in a shadow root and releases the last user', () => {
     const registerProperty = vi.fn()
     vi.stubGlobal('CSS', { registerProperty, supports: () => true })

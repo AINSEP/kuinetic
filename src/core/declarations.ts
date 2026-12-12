@@ -175,7 +175,7 @@ export function pushTrack(tracks: AnimationTracks, entry: Entry, step: SequenceS
       tracks.repeatDelays ??= new Map()
       tracks.repeatDelays.set(tracks.names.length, spec.repeatDelay)
     }
-    tracks.names.push(gatedAnimationName(name, spec.gate))
+    tracks.names.push(trackName(entry, name))
     tracks.keyframes.push(name)
     tracks.perfClasses.push(entry.variant?.keyframePerfClasses?.[index] ?? resolved.primitive.perfClass)
     tracks.durations.push(duration)
@@ -188,6 +188,11 @@ export function pushTrack(tracks: AnimationTracks, entry: Entry, step: SequenceS
     tracks.directions.push(direction)
     tracks.compositions.push(composition)
   }
+}
+
+function trackName(entry: Entry, name: string): string {
+  const ready = entry.variant?.keyframeGates?.[name]
+  return gatedAnimationName(ready ? `var(${ready}, none)` : name, entry.spec.gate)
 }
 
 function fillFor(entry: Entry, index: number): string {

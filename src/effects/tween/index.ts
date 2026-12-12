@@ -17,6 +17,7 @@ import { prepareToggle, toggleProperty } from './toggle.js'
 import { readPropertyTracks } from './css-properties.js'
 import type { PropertyTrack } from './css-properties.js'
 import { adoptCustomTweenRule, registerCustomTweenProperty } from './custom-properties.js'
+import { gateRelativeTracks, relativeTracks, resolveRelative } from './relative.js'
 import { gateMatches } from '../../core/breakpoints.js'
 import type { PrepareContext } from '../../core/effect-context.js'
 import { TWEEN_GROUP_CHANNELS, TWEEN_PROPERTIES, TWEEN_SCHEMA } from './properties.js'
@@ -131,7 +132,8 @@ function buildVariant(
     schema,
     gatedVars,
   }
-  const toggle = plan.toggle.eligible && properties.every(({ values }) => values.length === 1)
+  const relative = relativeTracks(variant, read, plan, properties)
+  const toggle = plan.toggle.eligible && properties.every(({ kind }) => typeof kind !== 'number')
   if (plan.toggle.requested && !toggle) warn('toggle:true needs a scalar tween')
   if (toggle) {
     variant.keyframes = []
@@ -141,7 +143,10 @@ function buildVariant(
       ...properties.map(({ property, perfClass }) => ({ property, perfClass })),
     ]
   }
-  variant.prepare = prepareTween(touched, toggle, properties, { perspective: params.perspective, gate: spec.gate })
+  if (!toggle) gateRelativeTracks(variant, relative, spec.gate)
+  variant.prepare = prepareTween(touched, toggle, properties, {
+    perspective: params.perspective, gate: spec.gate, relative, ready: variant.keyframeGates,
+  })
   return variant
 }
 
@@ -166,27 +171,48 @@ function writeGroupSchema(
   })
 }
 
+interface TweenSetup {
+  perspective: string | undefined
+  gate: EffectSpec['gate']
+  relative: ReturnType<typeof relativeTracks>
+  ready: EffectVariant['keyframeGates']
+}
+
 function prepareTween(
   touched: TweenGroup[],
   toggle: boolean,
   properties: PropertyTrack[],
-  { perspective, gate }: { perspective: string | undefined; gate: EffectSpec['gate'] },
+  { perspective, gate, relative, ready }: TweenSetup,
 ): EffectVariant['prepare'] {
   const custom = properties.filter(({ property }) => property.startsWith('--'))
-  if (!toggle && perspective === undefined && custom.length === 0) return
+  if (!toggle && perspective === undefined && custom.length === 0 && relative.length === 0) return
   return (el, params, ctx) => {
     const parent = el.parentElement
     const distance = params.text('perspective')
     const release = parent && distance ? claimStyleValue(parent, 'perspective', distance) : undefined
     for (const track of custom) {
+      if (track.relative) continue
       registerCustomTweenProperty(el, track)
       const { slots } = track
       for (const [slot, value] of Object.entries(slots)) ctx.style.set(slot, value)
     }
-    if (!toggle) return prepareCustomTracks(el, ctx, custom, { gate, release })
-    const stopToggle = prepareToggle(el, touched, ctx, properties.map(({ property, slots, values }) => ({
-      property, to: property.startsWith('--') ? `var(${Object.keys(slots)[0]!})` : values[0]!,
-    })))
+    const resolve = () => {
+      const resolved = resolveRelative(el, relative, ctx)
+      for (const track of custom) {
+        if (track.relative && resolved.has(track.property)) {
+          registerCustomTweenProperty(el, { ...track, values: [track.relative.delta.amount] })
+        }
+      }
+      return resolved
+    }
+    if (!toggle) return prepareCustomTracks(el, ctx, custom, { gate, release, resolve, ready, relative })
+    const stopToggle = prepareToggle(el, touched, ctx, {
+      properties: properties.map(toggleDestination),
+      blocked: () => {
+        const resolved = resolve()
+        return new Set(relative.filter(({ property }) => !resolved.has(property)).map(({ property }) => property))
+      },
+    })
     return createJsInstance({ activate() {}, destroy() {
       stopToggle()
       release?.()
@@ -194,11 +220,19 @@ function prepareTween(
   }
 }
 
+function toggleDestination({ property, slots, values, relative }: PropertyTrack): { property: string; to: string } {
+  const slot = relative?.slot ?? (property.startsWith('--') ? Object.keys(slots)[0] : undefined)
+  return { property, to: slot ? `var(${slot})` : values[0]! }
+}
+
 function prepareCustomTracks(
   el: Element,
   ctx: PrepareContext,
   tracks: PropertyTrack[],
-  { gate, release }: { gate: EffectSpec['gate']; release?: () => void },
+  { gate, release, resolve, ready, relative }: Omit<TweenSetup, 'perspective'> & {
+    release?: () => void
+    resolve: () => Map<string, string>
+  },
 ): EffectInstance {
   const fallback: PropertyTrack[] = []
   const cleanups = tracks.flatMap((track) => {
@@ -211,14 +245,31 @@ function prepareCustomTracks(
     cleanups.forEach((cleanup) => cleanup())
     release?.()
   }
-  if (fallback.length === 0) return { ...inertInstance(destroy), setupOnly: true }
-  return createJsInstance({
+  const settleFallback = (resolved?: Map<string, string>): void => {
+    if (fallback.length === 0 || !gateMatches(gate, ctx.win)) return
+    for (const { property, values } of fallback) {
+      const value = resolved?.get(property) ?? values.at(-1)
+      if (value !== undefined) ctx.style.set(property, value)
+    }
+  }
+  if (!ready && fallback.length > 0) return createJsInstance({ activate: () => settleFallback(), destroy })
+  const instance = { ...inertInstance(destroy), setupOnly: true as const }
+  if (!ready) return instance
+  // Replay remounts this instance. In-place repeats and reversals keep the same endpoints.
+  let activated = false
+  return {
+    ...instance,
+    activateBeforeCss: true,
     activate() {
-      if (!gateMatches(gate, ctx.win)) return
-      for (const { property, values } of fallback) ctx.style.set(property, values.at(-1)!)
+      if (activated) return
+      const resolved = resolve()
+      for (const { name, property } of relative) {
+        if (resolved.has(property)) ctx.style.set(ready[name]!, name)
+      }
+      settleFallback(resolved)
+      activated = true
     },
-    destroy,
-  })
+  }
 }
 
 /**

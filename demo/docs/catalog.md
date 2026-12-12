@@ -2656,6 +2656,17 @@ Two names over one primitive family, sitting outside the lettered A–T sections
 > stylesheet in the document or shadow root. This works with a `style-src` policy that omits
 > `'unsafe-inline'`. On browsers without constructed stylesheets, the tween settles at its end value.
 >
+> **Relative values.** Use `+=` or `-=` before a single numeric value to offset the element's
+> computed value when the tween activates or replays after reset. If its current `translate` is `30px 0`,
+> `tween x:+=100` moves x to 130px and `tween-from x:-=50` starts x at −20px and returns to 30px.
+> The same implied units apply, so `rotate:+=45` adds 45 degrees and `opacity:-=10%` subtracts
+> 0.1. CSS combines compatible units, as in `x:+=2rem` over a pixel offset. A relative
+> `scale` offsets both current axes, and an explicit `scale-x` or `scale-y` still takes
+> precedence. Geometry tracks such as `width:+=20` and numeric custom properties such as
+> `--size:+=20px` also use their computed values. With `toggle:true`, each click toward
+> the destination reads the current value. An invalid offset or an incompatible computed
+> value warns and leaves the property at rest. Relative offsets are scalar values.
+>
 > **Channels are read off your attribute**, not fixed in advance: `tween x:100` owns `translate`
 > and so cannot be composed with `fade-up`, while `tween opacity:0` owns `opacity` and can be
 > composed with anything that does not. That is why this is one family and not one effect.

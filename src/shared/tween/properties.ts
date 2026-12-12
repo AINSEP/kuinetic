@@ -145,14 +145,47 @@ export function withImpliedUnit(raw: string, type: ParamSpec['type']): string {
 
 /**
  * Slot-specific constraints on top of the shared param types: percentages are lengths for x/y but
- * not z or blur, a negative blur invalidates the whole filter list, and CSS-wide keywords are
+ * not z or blur, blur and border radius are non-negative, and CSS-wide keywords are
  * unsafe (`--kui-tween-color: inherit` inherits the custom property, not the element's colour).
  */
 function slotProblem(key: string, value: string): string | undefined {
   if (/^(?:inherit|initial|unset|revert|revert-layer)$/i.test(value)) return 'CSS-wide keyword cannot be passed through a tween custom property'
   if ((key === 'z' || key === 'blur') && value.includes('%')) return 'expected a length without percentages'
-  if (key === 'blur' && Number.parseFloat(value) < 0) return 'blur must be non-negative'
+  if ((key === 'blur' || key === 'border-radius') && Number.parseFloat(value) < 0) return `${key} must be non-negative`
   return undefined
+}
+
+export interface TweenDelta {
+  operator: '+' | '-'
+  amount: string
+}
+
+export function tweenNumeric(value: string): { magnitude: number; unit: string } | undefined {
+  const match = /^([-+]?(?:\d*\.\d+|\d+)(?:e[-+]?\d+)?)([a-z]*|%)$/i.exec(value)
+  if (!match) return
+  const magnitude = Number(match[1])
+  if (Number.isFinite(magnitude)) return { magnitude, unit: match[2]!.toLowerCase() }
+}
+
+/** Validate a scalar offset using the property's units. Bounds apply to the resolved value. */
+export function tweenDelta(
+  key: string,
+  raw: string,
+  type: ValueParamSpec['type'],
+  warn: (message: string) => void,
+): TweenDelta | undefined {
+  const amount = withImpliedUnit(raw.slice(2), type)
+  const result = validate(amount, { type, default: '', cssProperty: '' })
+  if (type === 'color' || !result.ok || !tweenNumeric(result.value) ||
+      ((key === 'z' || key === 'blur') && amount.endsWith('%'))) {
+    warn(`parameter "${key}": invalid relative tween offset "${raw}" for ${type}`)
+    return undefined
+  }
+  const negative = result.value.startsWith('-')
+  return {
+    operator: raw.startsWith('-') !== negative ? '-' : '+',
+    amount: negative ? result.value.slice(1) : result.value,
+  }
 }
 
 /**
@@ -169,7 +202,7 @@ export function tweenValue(
 ): string | undefined {
   const spec = tweenSpec(key, '')
   const value = withImpliedUnit(raw, spec.type)
-  const reason = slotProblem(key, value)
+  const reason = /^[+-]=/.test(value) ? 'relative offsets require a scalar tween value' : slotProblem(key, value)
   const result = reason ? { ok: false, reason, value } : validate(value, spec)
   if (!result.ok) {
     warn(`parameter "${label}": ${result.reason} — got "${raw}", using default "${spec.default}"`)

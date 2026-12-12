@@ -17,22 +17,33 @@ function destination(group: TweenGroup): string {
   return value(toggleProperty(group))
 }
 
-/** Clicks write opted-in destinations or release to the current stylesheet; no style reads. */
+interface ToggleDestination {
+  property: string
+  to: string
+}
+
+/** Clicks write the available destinations or release to the current stylesheet. */
 export function prepareToggle(
   el: Element,
   groups: readonly TweenGroup[],
   ctx: PrepareContext,
-  properties: { property: string; to: string }[],
+  { properties, blocked }: { properties: ToggleDestination[]; blocked?: () => ReadonlySet<string> },
 ): Cleanup {
   const states = groups.map((group) => {
     const property = toggleProperty(group)
     return { property, to: destination(group) }
   })
   states.push(...properties)
-  let on = false
+  let active: ToggleDestination[] = []
   const toggle = (): void => {
-    on = !on
-    for (const state of states) ctx.style.set(state.property, on ? state.to : ctx.style.peek(state.property)!)
+    if (active.length > 0) {
+      for (const { property } of active) ctx.style.set(property, ctx.style.peek(property)!)
+      active = []
+      return
+    }
+    const skip = blocked?.()
+    active = states.filter(({ property }) => !skip?.has(property))
+    for (const { property, to } of active) ctx.style.set(property, to)
   }
   el.addEventListener('click', toggle)
   return () => el.removeEventListener('click', toggle)

@@ -171,6 +171,8 @@ export interface EffectVariant {
    * `keyframes` name. Empty means this spec animates nothing and emits no `animation` declaration.
    */
   keyframes?: string[]
+  /** Keyframe ident → custom property holding its name once a runtime value is ready. */
+  keyframeGates?: Readonly<Record<string, string>>
   /** Performance classifications in keyframe order, overriding the primitive's default. */
   keyframePerfClasses?: PerfClass[]
   /** Maps gate-specific parameter slots to the static slots read by the keyframes. */
