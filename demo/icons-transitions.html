@@ -123,6 +123,8 @@
   }
   .mini-toggle:hover, .mini-toggle[aria-expanded='true'], .mini-toggle[aria-pressed='true'] { border-color: var(--fg); }
   .mini-toggle [data-kui-part='bar'] { width: 15px; height: 2px; border-radius: 1px; background: currentColor; flex: none; }
+  .mini-toggle.is-play { flex-direction: row; gap: 4px; --kui-bar-gap: 2px; }
+  .mini-toggle.is-play [data-kui-part='bar'] { width: 6px; height: 15px; }
   .mini-menu { display: flex; flex-direction: column; gap: 0.35rem; font-size: 0.85rem; }
   .mini-menu[hidden] { display: none; }
   .mini-answer { font-size: 0.82rem; color: var(--muted); max-width: 22ch; }
@@ -361,7 +363,7 @@
               <div class="toggle-stage">
                 <button
                   type="button"
-                  class="mini-toggle"
+                  class="mini-toggle is-play"
                   data-kui="play-to-pause toggle:click"
                   aria-pressed="false"
                   aria-label="Play"

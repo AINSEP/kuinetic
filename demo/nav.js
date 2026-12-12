@@ -157,6 +157,7 @@
       // A fixed descendant of the blurred header is sized against the header.
       backdrop = document.createElement('div')
       backdrop.className = 'kui-nav-backdrop'
+      backdrop.setAttribute('data-nav-backdrop', '')
       backdrop.hidden = true
       document.body.appendChild(backdrop)
     }
