@@ -24,11 +24,16 @@ function group(source: string, count = 3): HTMLElement {
   return ul
 }
 
-/** A `getComputedStyle` returning `value` for the stagger time and nothing else. */
+/** A `getComputedStyle` returning `value` for the stagger time and the real style for everything else. */
 function stubStaggerTime(value: string): void {
-  vi.spyOn(window, 'getComputedStyle').mockReturnValue({
-    getPropertyValue: (name: string) => (name === '--kui-stagger-time' ? value : ''),
-  } as CSSStyleDeclaration)
+  const real = window.getComputedStyle.bind(window)
+  vi.spyOn(window, 'getComputedStyle').mockImplementation((el: Element, pseudo?: string | null) => {
+    const actual = real(el, pseudo)
+    return {
+      getPropertyValue: (name: string) =>
+        name === '--kui-stagger-time' ? value : actual.getPropertyValue(name),
+    } as CSSStyleDeclaration
+  })
 }
 
 afterEach(() => {
