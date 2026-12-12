@@ -53,7 +53,7 @@ export async function run({ browser }) {
             await checkPausedPathSwap(page, `${file} @ ${viewportName}`, check)
             await checkFormAnimations(page, `${file} @ ${viewportName}`, check)
           }
-          if (['icons-transitions.html', 'scroll.html'].includes(file) && viewportName === 'phone') {
+          if (['docs.html', 'icons-transitions.html', 'scroll.html'].includes(file) && viewportName === 'phone') {
             await checkMobileMenu(page, file, check)
           }
           if (file === 'icons-transitions.html' && viewportName === 'desktop') {
@@ -148,7 +148,9 @@ async function checkMobileMenu(page, file, check) {
     const { top, left, right, bottom } = el.getBoundingClientRect()
     return {
       coversViewport: top === 0 && left === 0 && right === innerWidth && bottom === innerHeight,
-      catchesOutsideTap: document.elementFromPoint(4, innerHeight - 4) === el,
+      catchesOutsideTap: [
+        [1, 1], [innerWidth - 2, 1], [1, innerHeight - 2], [innerWidth - 2, innerHeight - 2],
+      ].every(([x, y]) => document.elementFromPoint(x, y) === el),
     }
   })
   await page.touchscreen.tap(4, VIEWPORTS.phone.viewport.height - 4)
