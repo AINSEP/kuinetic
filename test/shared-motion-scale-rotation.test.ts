@@ -15,6 +15,7 @@ import {
 } from '../src/shared/motion/rotation.js'
 import {
   CHARACTER_PRESETS,
+  FADE_ZOOM_DESCRIPTOR,
   SCALE_DESCRIPTOR,
   SCALE_MOVE_DESCRIPTOR,
   SCALE_TRACK_SETS,
@@ -126,6 +127,11 @@ describe('shared scale and rotation tracks — exact CSS bytes', () => {
     'kui-zoom-out': block('kui-zoom-out', 'to', [SCALE]),
     'kui-zoom-in-up': block('kui-zoom-in-up', 'from', [SCALE, `translate: 0 ${DIST}`]),
     'kui-zoom-in-down': block('kui-zoom-in-down', 'from', [SCALE, `translate: 0 calc(${DIST} * -1)`]),
+    'kui-fade-zoom-rise': block('kui-fade-zoom-rise', 'from', [
+      'opacity: var(--kui-from-opacity, 0)',
+      `translate: 0 ${DIST}`,
+      SCALE,
+    ]),
     'kui-flip-in-x': block('kui-flip-in-x', 'from', [flip('X')]),
     'kui-flip-in-y': block('kui-flip-in-y', 'from', [flip('Y')]),
     'kui-flip-out-x': block('kui-flip-out-x', 'to', [flip('X')]),
@@ -218,7 +224,7 @@ describe('shared scale and rotation tracks — ready-state behaviour', () => {
 describe('shared scale and rotation descriptors — primitives', () => {
   const registry = catalogRegistry()
 
-  it.each([SCALE_DESCRIPTOR, SCALE_MOVE_DESCRIPTOR, ROTATE_DESCRIPTOR, ROLL_DESCRIPTOR, FLIP_DESCRIPTOR])(
+  it.each([SCALE_DESCRIPTOR, SCALE_MOVE_DESCRIPTOR, FADE_ZOOM_DESCRIPTOR, ROTATE_DESCRIPTOR, ROLL_DESCRIPTOR, FLIP_DESCRIPTOR])(
     'registers $id with the descriptor channels, timelines and parameters',
     (descriptor) => {
       const primitive = registry.getPrimitive(descriptor.id)!

@@ -95,6 +95,11 @@ export const CATALOG_CORE_NOTES: ParamNotes = {
     whenOmitted: 'Assumes a path length of 100.',
   },
 
+  'direction-reveal.distance': 'How far above or below its resting place the element starts.',
+  'direction-reveal.opacity': 'Starting opacity before the element fades in.',
+  'fade-zoom.distance': 'How far below its resting place the element starts.',
+  'fade-zoom.opacity': 'Starting opacity before the element fades in.',
+  'fade-zoom.scale': 'Starting size relative to the resting element. Use 1 for full size.',
   'reveal.distance': 'How far the element travels while it appears.',
   'reveal.opacity': 'How see-through the element is when it starts; 0 is invisible.',
 
