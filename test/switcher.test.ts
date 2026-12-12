@@ -65,8 +65,9 @@ it('same choice replays forward', async () => {
   expect(stage.getAttribute(ATTR.state)).toBe('finished')
   button.click()
   await new Promise((resolve) => setTimeout(resolve, 0))
-  const restarts = set.mock.calls.filter(([key, value]) => key === 'animation-name' && value === 'none')
-  expect(restarts).toHaveLength(2)
+  const clears = set.mock.calls.filter(([key, value]) => key === 'animation-name' && value === 'none')
+  // Each activation restarts the track. The second click also clears the old track on teardown.
+  expect(clears).toHaveLength(3)
   expect(start).toHaveBeenCalledTimes(2)
   expect(reverse).not.toHaveBeenCalled()
 })
