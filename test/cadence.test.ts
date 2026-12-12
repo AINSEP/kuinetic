@@ -55,7 +55,7 @@ interface Probe {
   finish(): void
 }
 
-function probeRegistry(probe: Probe, options: { cycle?: () => void } = {}): Registry {
+function probeRegistry(probe: Probe, options: { cycle?: () => void; setupOnly?: true } = {}): Registry {
   const primitive: Primitive = {
     id: 'probe',
     renderer: 'javascript',
@@ -73,6 +73,7 @@ function probeRegistry(probe: Probe, options: { cycle?: () => void } = {}): Regi
       let resolve: () => void = () => {}
       return {
         finite: true,
+        setupOnly: options.setupOnly,
         activate: () => {
           probe.activates++
           finished = new Promise<void>((r) => {
@@ -251,6 +252,25 @@ describe('every: tick ordering', () => {
       await elapse(3000)
       expect([finite.activates, loop.activates, loop.prepares]).toEqual([2, 3, 2])
       expect(finishes).not.toHaveBeenCalled()
+    } finally {
+      animator.destroy()
+    }
+  })
+
+  it('replays a finished timed effect without waiting for a setup-only sibling', async () => {
+    const timed = newProbe()
+    const setup = newProbe()
+    const registry = probeRegistry(timed)
+    const primitive = probeRegistry(setup, { setupOnly: true }).resolve('probe-effect')!.primitive
+    registry.registerPrimitive({ ...primitive, id: 'setup-probe', channels: ['setup'] })
+    registry.registerPreset({ name: 'setup-effect', primitive: 'setup-probe' })
+    const { animator } = mount('probe-effect on:manual every:3s, setup-effect', registry)
+    try {
+      await elapse(6000)
+      expect([timed.activates, setup.activates]).toEqual([1, 1])
+      timed.finish()
+      await elapse(3000)
+      expect([timed.activates, setup.activates]).toEqual([2, 2])
     } finally {
       animator.destroy()
     }
@@ -438,6 +458,23 @@ describe('every: period and grammar', () => {
 })
 
 describe('every: lifecycle', () => {
+  it('skips a reset host until it has been processed again', async () => {
+    const probe = newProbe()
+    const { animator, host } = mount('probe-effect on:manual every:3s', probeRegistry(probe))
+    try {
+      animator.reset(host)
+      expect(animator.stateOf(host)).toBeUndefined()
+      await elapse(3000)
+      expect([probe.prepares, probe.activates]).toEqual([1, 0])
+
+      animator.process(host)
+      await elapse(3000)
+      expect([probe.prepares, probe.activates]).toEqual([2, 1])
+    } finally {
+      animator.destroy()
+    }
+  })
+
   it('releases the cadence when the attribute drops every:', async () => {
     const probe = newProbe()
     const { animator, host } = mount('probe-effect on:manual every:3s', probeRegistry(probe))

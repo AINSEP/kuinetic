@@ -10,7 +10,10 @@ export const TEXT_NOTES: ParamNotes = {
   'fade-open.radius': 'Corner radius throughout an inset reveal.',
   'count.from': 'The number the counter starts at.',
   'count.to': 'The number the counter ends on.',
-  'count.decimals': 'How many digits to show after the decimal point; ignored by compact, which shows at most one.',
+  'count.decimals': {
+    why: 'Sets the digits after the decimal point (0–6), except compact always shows at most one.',
+    whenOmitted: 'Uses just enough digits for both ends, up to six, based on the displayed value for percentages.',
+  },
   'count.format': {
     why: 'How the number is written: plain, as money, as a percent, or shortened like 1.2K.',
     whenOmitted: 'Plain number. Percent expects a fraction, so 0.82 shows 82%.',

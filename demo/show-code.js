@@ -1034,14 +1034,17 @@
   }
 
   function captionCode(sourceEl) {
-    return dataKuiElements(sourceEl).map(el => node('code', null, captionText(el)))
+    return dataKuiElements(sourceEl).map(el => {
+      const code = node('code', null, captionText(el))
+      code.setAttribute('data-show-code-caption', '')
+      return code
+    })
   }
 
   function mountCaption(liveEl, label) {
     const caption = liveEl.matches('figure') ? node('figcaption') : node('p', 'demo-card-caption')
     caption.setAttribute('data-show-code-caption', '')
     if (label !== 'auto') caption.append(node('span', 'what', label))
-    caption.append(...captionCode(liveEl))
     liveEl.append(caption)
     return caption
   }
@@ -1067,12 +1070,14 @@
       const card = liveEl.closest('figure, .text-demo, .pillar, .g-card, [data-show-code]') ?? liveEl.parentElement
       card.appendChild(button)
     }
-    return (source) => {
+    const update = (source) => {
       sourceEl = source
       if (!caption?.hasAttribute('data-show-code-caption')) return
-      for (const code of caption.querySelectorAll(':scope > code')) code.remove()
+      for (const code of caption.querySelectorAll(':scope > code[data-show-code-caption]')) code.remove()
       button.before(...captionCode(source))
     }
+    update(liveEl)
+    return update
   }
 
   /**
