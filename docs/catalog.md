@@ -1536,6 +1536,20 @@ the center of a two-page space.
 > the page. The second axis needs an outward depth ring with `shape:sphere`. That works on
 > `carousel-3d`, `carousel-3d-high`, `carousel-3d-low`, or `carousel-orbit` with `plane:depth`.
 >
+> **`depth-blur:`** sets a maximum CSS blur length for `shape:sphere`. The closest point on the
+> sphere is sharp, and the blur increases with distance up to that length at the farthest point.
+> Mark one flat artwork element directly inside each slide with `data-kui-sphere-artwork`.
+> A bare image still works as a slide. Omit `depth-blur:` or use `0px` to keep all artwork sharp.
+> With reduced motion, the sphere rests without automatic spin or blur and the controls still work.
+>
+> ```html
+> <div data-kui="carousel-3d shape:sphere facing:camera drag-axis:both depth-blur:8px" aria-label="Landscapes">
+>   <div><img data-kui-sphere-artwork src="coast.jpg" alt="Cliffs above the sea"></div>
+>   <div><img data-kui-sphere-artwork src="hills.jpg" alt="Sunlit rolling hills"></div>
+>   <div><img data-kui-sphere-artwork src="forest.jpg" alt="A trail into a pine forest"></div>
+> </div>
+> ```
+>
 > Arrow keys (both axes), Page Up/Down, Home and End all step the ring, and the container is given
 > `tabindex="0"` unless you set one yourself. **Labelling is yours**: the library invents no ARIA
 > role, for the same reason `step-progress` does not — a guessed `role` on markup it did not author

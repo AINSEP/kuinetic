@@ -237,6 +237,18 @@ function ringShape(el: Element, params: EffectParams, ctx: PrepareContext): 'hel
   return shape
 }
 
+function ringShapeAttributes(shape: ReturnType<typeof ringShape>, params: EffectParams, ctx: PrepareContext): Record<string, string> {
+  if (!shape) return {}
+  const attributes: Record<string, string> = { 'data-kui-ring-shape': shape }
+  const depthBlur = Number.parseFloat(params.text('depth-blur', '0px'))
+  // CSS resolves relative lengths and expressions. Literal nonpositive values need no filter.
+  const blurEnabled = depthBlur > 0 || Number.isNaN(depthBlur)
+  if (shape === 'sphere' && !ctx.reducedMotion && blurEnabled) {
+    attributes['data-kui-ring-depth-blur'] = 'true'
+  }
+  return attributes
+}
+
 /** A horizontal pole is supported by the outward ring and helix. */
 function ringAxis(el: Element, params: EffectParams, ctx: PrepareContext, outwardDepth: boolean): 'x' | 'y' {
   if (!params.is('axis', 'x')) return 'y'
@@ -323,7 +335,7 @@ function prepareRingLayout(el: Element, params: EffectParams, ctx: PrepareContex
      */
     measure: !shape && (params.text('radius') === '' || plane === 'screen'),
     hostAttributes: {
-      ...(shape ? { 'data-kui-ring-shape': shape } : {}),
+      ...ringShapeAttributes(shape, params, ctx),
       /*
        * `facing:` and `plane:` reach CSS as attributes, not only as the custom properties their
        * specs declare. A stylesheet cannot select on the *value* of a custom property — `@container
@@ -423,6 +435,7 @@ export const SPATIAL_RING_PRIMITIVE: Primitive = {
   variantFor: (spec, warn) => {
     if (spec.params.rise && spec.params.shape !== 'helix') warn('carousel rise: requires shape:helix; ignored.')
     if (spec.params['drag-axis'] === 'both' && spec.params.shape !== 'sphere') warn('carousel drag-axis:both requires shape:sphere; ignored.')
+    if (spec.params['depth-blur'] && spec.params.shape !== 'sphere') warn('carousel depth-blur: requires shape:sphere; ignored.')
     return { channels: [...(deckSourceVariant(spec).channels ?? []),
       ...(RING_SHAPE_CHANNELS.get(spec.params.shape) ?? []),
       // The drum's host `scale:` is written by CSS (`--kui-shape-fit`), as the helix's is.

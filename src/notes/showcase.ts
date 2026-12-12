@@ -15,6 +15,10 @@ export const SHOWCASE_NOTES: ParamNotes = {
   'spatial-ring.copies': 'How many sets of the direct images to lay out around a full ring in the screen plane.',
   'spatial-ring.shape': 'Arranges cards as a ring, helix, sphere, coverflow or curved image deck.',
   'spatial-ring.drag-axis': 'Lets a drag also tumble a sphere vertically when set to both.',
+  'spatial-ring.depth-blur': {
+    why: 'Sets the blur limit for a sphere’s farthest artwork marked data-kui-sphere-artwork.',
+    whenOmitted: 'Artwork stays sharp, as it does with reduced motion.',
+  },
   'spatial-ring.rise': 'The vertical distance between neighboring cards when shape is helix.',
   'spatial-ring.distance': 'How much scrolling moves the deck through one full cycle on a scroll timeline.',
   'spatial-ring.speed': 'Publishes signed movement speed in pixels per second when true.',
