@@ -255,6 +255,9 @@ describe('the sphere angle is the one animated value', () => {
       "[data-kui-ring-shape='sphere'][data-kui-ring-facing='camera']:not([data-kui-ring-plane='screen']) [data-kui-step-offset] {",
     )
     expect(slot).toContain('rotateY(calc(-1 * var(--kui-sphere-angle)))')
+    // The slot is one plane: with the billboard on it and flat children, a preserve-3d slot would
+    // only nest a 3D context that stops Chromium depth-sorting it against its siblings.
+    expect(slot).toContain('transform-style: flat')
     const billboard = body(
       "[data-kui-ring-shape='sphere'][data-kui-ring-facing='camera']:not([data-kui-ring-plane='screen']) [data-kui-step-offset] > * {",
     )
