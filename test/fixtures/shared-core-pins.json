@@ -130,7 +130,7 @@
   "css": {
     "src/css/ambient.css": "c5da90f421adc6eba2334f11243cbc24f0f8264585a04642a9052c39bf66c97a",
     "src/css/base.css": "fe9e753612dbb4f7c684c7c87692a0cd19115547bbca669c0825f8aabf33798d",
-    "src/css/carousel.css": "0024b9d1b4b66f7fb34adb0845df0992f7e64d913821bead1e661320f185adb8",
+    "src/css/carousel.css": "cb8d7286a8ffa221d6522f1fb885b488a5d58cb39487440291b24b5b279580d3",
     "src/css/curtains.css": "6faa1dae5cb95708b01cbc63982918866085ccc108dc2991171de8361c09ac93",
     "src/css/discrete.css": "6b29bf4e67376aa48666fbc6446fb7d2de07ba29f22c8c47dcb76f1853a9fa1b",
     "src/css/entrance.css": "96db492f5864be6ff8a7ffa714d83dab0e680cdd75ca5c369ba5d3e035abfb0c",
