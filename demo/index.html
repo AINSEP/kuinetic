@@ -849,7 +849,7 @@
 
   .hero h1 {
     margin: 0;
-    font-size: 5.1cqw;
+    font-size: 4.7cqw;
     white-space: nowrap;
     font-weight: 560;
     line-height: 0.98;
@@ -1935,7 +1935,7 @@
     align-items: center;
     justify-content: center;
     width: auto;
-    justify-self: start;
+    align-self: center;
     font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
     font-size: 0.68rem;
     font-weight: 500;
@@ -1997,6 +1997,7 @@
     font-size: 0.76rem; line-height: 1.5;
     color: #ffffff; background: var(--accent-ink);
   }
+  main .kui-contract > button { align-self: flex-start; }
   :root[data-theme='dark'] main .kui-contract { color: var(--accent-ink); background: var(--accent); }
   main .kui-contract code {
     max-width: 100%; overflow-x: auto; white-space: nowrap;
@@ -2154,7 +2155,7 @@
           <div class="hero-title-row">
             <span class="hero-title-spacer" aria-hidden="true">Made by Leon A.</span>
             <div class="hero-title-col">
-              <h1 data-kui="split-chars 2000ms on:load">CSS animation library for HTML attributes</h1>
+              <h1 data-kui="split-chars 2000ms on:load">CSS animation library driven by HTML attributes</h1>
             </div>
             <span class="hero-title-spacer-end" aria-hidden="true">Declarative Animation Library</span>
           </div>
@@ -2215,7 +2216,7 @@
                  `.hero-title-caption`; kept the same entrance timing since it's still the first
                  thing (besides the headline) meant to be read. -->
             <p class="kicker hero-media-eyebrow" data-kui="fade-up 600ms 100ms">Declarative Animation Library</p>
-            <p class="kicker hero-media-caption" data-kui="fade-up 600ms 350ms">Easy For Beginners. Made for Designers</p>
+            <p class="kicker hero-media-caption" data-kui="fade-up 600ms 350ms">For beginners and designers</p>
           </div>
 
           <div class="hero-actions" data-kui="fade-up 700ms 540ms">
@@ -2498,7 +2499,7 @@
           </div>
           <div class="play-stage">
             <p class="attr-line">data-kui="<span class="v" id="compose-attr">—</span>"</p>
-            <p class="compose-verdict" id="compose-verdict" data-ok="true" role="status">Nothing selected. Tick an effect to build the attribute.</p>
+            <p class="compose-verdict" id="compose-verdict" data-ok="true" role="status">Select an effect to build the attribute.</p>
             <div class="compose-frame">
               <p class="compose-target" id="compose-target">Disjoint channels compose without a conflict.</p>
             </div>
@@ -3887,7 +3888,7 @@ kuinetic({ observe: true }).start()</code></pre>
         if (names.length === 0) {
           attr.textContent = '—'
           verdict.setAttribute('data-ok', 'true')
-          verdict.textContent = 'Nothing selected. Tick an effect to build the attribute.'
+          verdict.textContent = 'Select an effect to build the attribute.'
           // Selecting back down to nothing (e.g. picking "None") has to tear down whatever was
           // previously installed — leaving the old data-kui in place would keep that effect's
           // state alive on the target while the UI above claims nothing is selected.

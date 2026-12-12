@@ -427,7 +427,7 @@ footer { padding: 3rem 0 4rem; border-top: 1px solid var(--border); }
   align-items: center;
   justify-content: center;
   width: auto;
-  justify-self: start;
+  align-self: center;
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   font-size: 0.68rem;
   font-weight: 500;
@@ -465,8 +465,9 @@ main .kui-contract {
   gap: 0.7rem;
 }
 
-.kui-has-toggle > code[data-show-code-caption],
-[data-show-code-caption].kui-has-toggle > code {
+:is(.kui-has-toggle, .kui-contract) > button { align-self: flex-start; }
+
+.kui-has-toggle > code {
   font: inherit;
   overflow-wrap: anywhere;
 }
