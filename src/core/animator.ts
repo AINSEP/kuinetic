@@ -23,6 +23,7 @@
    worth lifting out and the split would describe something. Length on its own is not that signal.
    If length alone ever became the complaint, the budget is the thing to argue with, not this
    file. */
+import { REFUSAL_PREFIX } from '../shared/composition/decisions.js'
 import {
   createActivationBinder,
   isOneShot,
@@ -64,7 +65,7 @@ import type { ScrollRoot, ScrollScheduler } from './scroll-scheduler.js'
 import { play } from './play.js'
 import type { PlaybackHandle, PlayOptions, Target } from './play.js'
 import { Registry } from './registry.js'
-import { silentReporter } from './reporter.js'
+import { consoleReporter } from './reporter.js'
 import type { Reporter } from './reporter.js'
 import { createCssInstance } from './instances.js'
 import { createLedgerSet } from './owned-styles.js'
@@ -160,7 +161,7 @@ export interface AnimatorOptions {
   registry?: Registry
   /** Environment capabilities. Injected so timeline and fallback paths are testable. */
   capabilities?: Capabilities
-  /** Diagnostic sink. Defaults to silent; pass `consoleReporter()` in development. */
+  /** Diagnostic sink. Defaults to `consoleReporter()`. Pass `silentReporter()` to opt out. */
   reporter?: Reporter
   /** Activation strategy. Injected so tests can drive visibility without layout. */
   binder?: ActivationBinder
@@ -229,6 +230,8 @@ export class Animator {
   private readonly shouldObserve: boolean
   /** Runtime truth. Attributes are for CSS and debugging; they make a poor state machine. */
   private readonly states = new WeakMap<Element, InstanceState>()
+  /** Kept across recompiles so replay does not repeat the same refusal. */
+  private readonly reportedRefusals = new WeakMap<Element, Set<string>>()
   /** Iterable lifecycle index; the WeakMap remains the fast state lookup. */
   private readonly liveElements = new Set<Element>()
   /**
@@ -327,6 +330,7 @@ export class Animator {
       stateOf: (el) => this.states.get(el),
       install: (request) => this.install(request),
       installAggregate: (request) => this.installAggregate(request),
+      reportPlanWarning: (el, warning) => this.reportPlanWarning(el, warning),
       resolveGroupMatches: (host, target) => this.resolveGroupMatches(host, target),
       resolveActivation: (el, config, plan) => this.resolveActivation(el, config, plan),
       release: (el) => this.release(el),
@@ -615,13 +619,13 @@ export class Animator {
    * where the detected capabilities live, and `targets[0]`'s channel union is the merged one, so it
    * runs once per element rather than once per `target:` group.
    *
-   * @complexity O(w) time in the total warning count; O(1) space.
+   * @complexity O(w) time in the total warning count; O(w) space for new refusals.
    * @overallScore 100
    */
   private reportCompiled(el: Element, document: CompiledDocument): void {
     for (const warning of document.warnings) this.reporter.warn(warning, el)
     for (const target of document.targets) {
-      for (const warning of target.plan.warnings) this.reporter.warn(warning, el)
+      for (const warning of target.plan.warnings) this.reportPlanWarning(el, warning)
     }
     // Union of every group's channels (each `target:` group now compiles its own — P1), not only
     // the host group's: an unsupported channel in a group nobody happens to look at first must
@@ -630,6 +634,28 @@ export class Animator {
     for (const warning of unsupportedChannelWarnings(channels, this.capabilities)) {
       this.reporter.warn(warning, el)
     }
+  }
+
+  /**
+   * Add the authoring element to a composition refusal and report it once per element.
+   *
+   * @complexity O(1) amortised time and space per warning, excluding message length.
+   * @overallScore 100
+   */
+  private reportPlanWarning(el: Element, warning: string): void {
+    if (!warning.startsWith(REFUSAL_PREFIX)) {
+      this.reporter.warn(warning, el)
+      return
+    }
+    let seen = this.reportedRefusals.get(el)
+    if (!seen) {
+      seen = new Set<string>()
+      this.reportedRefusals.set(el, seen)
+    }
+    if (seen.has(warning)) return
+    seen.add(warning)
+    const name = el.id ? `${el.localName}#${el.id}` : el.localName
+    this.reporter.warn(`${name}: ${warning}`, el)
   }
 
   /**
@@ -1821,7 +1847,7 @@ export function createAnimator(options: AnimatorOptions = {}): Animator {
 function resolveCollaborators(options: AnimatorOptions) {
   const root = options.root ?? (globalThis.document as ParentNode)
   const capabilities = options.capabilities ?? detect()
-  const reporter = options.reporter ?? silentReporter()
+  const reporter = options.reporter ?? consoleReporter()
   const scheduler = options.scheduler ?? createScrollScheduler()
   const rootResolver = options.rootResolver ?? defaultRootResolver(root)
   const respectReducedMotion = (options.reducedMotion ?? 'respect') === 'respect'

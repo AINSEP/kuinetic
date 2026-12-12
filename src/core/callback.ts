@@ -48,7 +48,7 @@ export interface CallbackRequest {
   el: Element
   /** The authored `func:` value — a bare global name, unvalidated by `parse.ts`. */
   name: string
-  /** Diagnostic sink. Silent by default, exactly as it is for an unknown effect name. */
+  /** The animator's diagnostic sink. */
   reporter: Reporter
   /** The instance's teardown signal, so the listener detaches with everything else. */
   signal: AbortSignal
@@ -89,7 +89,7 @@ export function bindCallback(request: CallbackRequest): void {
     // `addEventListener` gives a listener. Not wrapped in `try`/`catch`: an exception thrown by an
     // author's own function should surface exactly as it would from a hand-written listener —
     // reported by the page's normal error handling — rather than being swallowed into a library
-    // reporter that is silent by default. Event dispatch already isolates it from the animator.
+    // reporter. Event dispatch already isolates it from the animator.
     Reflect.apply(fn, el, [event as LifecycleEvent])
   }
 

@@ -237,7 +237,7 @@ Reversing needs a real playhead, which only CSS-rendered effects have. Pair an e
 JavaScript-rendered effect (`split-flap`, `draggable`, `count-up`) and the library warns rather than
 doing nothing quietly. And because the list is open, a misspelled event can no longer be rejected as
 "unknown" — so `data-kui-on="clik"` warns that no such DOM event exists and suggests `click`
-instead. Turn warnings on with `kuinetic({ reporter: consoleReporter() })` while developing.
+instead.
 
 ---
 
@@ -382,9 +382,13 @@ declaration — no extra markup, no wrapper element.
 ```
 
 Two effects that write the same CSS property can compose if the compiler can prove their playback
-windows don't overlap and their keyframe inputs can coexist. Unresolved collisions warn and keep
-the first effect. Mutually exclusive viewport gates (`fade-up below:md, fade-left above:md`) also
-let effects share a property. See [Architecture §4](?doc=design#4-composition-the-channel-model).
+windows don't overlap and their keyframe inputs can coexist. Unresolved collisions keep the
+first effect. The default console warning identifies the element, the conflicting effects, and
+which effects were dropped. Replaying the element won't repeat the same refusal. To silence
+diagnostics, pass `kuinetic({ reporter: silentReporter() })`.
+
+Mutually exclusive viewport gates (`fade-up below:md, fade-left above:md`) also let effects share
+a property. See [Architecture §4](?doc=design#4-composition-the-channel-model).
 
 ---
 
@@ -550,8 +554,7 @@ refused with a warning naming both:
 A bundle can also name another bundle. A bundle that reaches itself warns with the path it took
 and drops that one reference, so nothing hangs.
 
-Six things the library will tell you about in the console (with `consoleReporter()`), rather than
-failing quietly:
+The default reporter prints these bundle warnings to the console.
 
 | What you wrote | What you'll hear |
 |---|---|
@@ -643,8 +646,8 @@ Collisions are resolved in this order:
   collision: it installs once, compiled from the union of both groups' effects, so a conflict
   between them is caught exactly as it would be in a hand-written comma list on that element.
 
-**A selector that matches nothing doesn't fail silently.** Past the console warning
-(`consoleReporter()`), the host itself carries `data-kui-unmatched="<selector>, <selector>"` —
+**A selector that matches nothing warns.** The host also carries
+`data-kui-unmatched="<selector>, <selector>"` —
 every group selector (and any unquoted-selector warning from above) that came back empty — so you
 can find the miss by inspecting the element, no reporter required. It's removed the moment every
 group finds at least one match.
@@ -972,8 +975,7 @@ Four things to know before you reach for it:
 - **The name has to be on `window`.** A top-level `function onReveal() {}` in a classic `<script>`
   puts it there, and so does `window.onReveal = …`. `const`, `let`, and anything inside a
   `<script type="module">` deliberately do not — that is a JavaScript rule, not a library one.
-  A name that resolves to nothing warns (with `consoleReporter()`; the default reporter is silent)
-  and the animation is otherwise unaffected.
+  A name that resolves to nothing warns and the animation continues.
 - **It is looked up when the animation finishes, not when the page is scanned**, so a `<script>`
   that runs after kUInetic started still works.
 - **Never build a `func:` value out of untrusted input.** The attribute names a function and the
@@ -1031,8 +1033,7 @@ again, activate the element (`play()`, `kui.activate()`, or its own entrance eve
 turns a reversing playhead around rather than restarting it. `handle.play()` is the counterpart to
 `pause()` and does not change direction.
 
-Both are listed on `handle.uncontrolled`, and both are reported through the animator's reporter, so
-`kuinetic({ reporter: consoleReporter() })` prints the reason during development. An element that
+Both are listed on `handle.uncontrolled`, and the animator's reporter explains why. An element that
 composes both kinds is still controlled as far as it can be: the CSS half responds, the rest is
 named.
 

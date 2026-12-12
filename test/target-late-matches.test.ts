@@ -76,6 +76,7 @@ function makeHarness(): Harness {
   const port: AnimatorPort = {
     registry: {} as never,
     reporter: { warn: vi.fn(), error: vi.fn() } as never,
+    reportPlanWarning: vi.fn(),
     binder: {} as never,
     capabilities: {} as never,
     respectReducedMotion: true,

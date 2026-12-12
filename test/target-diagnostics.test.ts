@@ -86,6 +86,7 @@ function fakePort(registry: Registry): {
   const port: AnimatorPort = {
     registry,
     reporter,
+    reportPlanWarning: notUsed('reportPlanWarning'),
     binder: fakeBinder(),
     capabilities: CAPS,
     respectReducedMotion: true,

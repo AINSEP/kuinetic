@@ -1088,12 +1088,6 @@ function resolveComposition(
    * next line, so an author who wrote `fade-up, lift` gets a page with no lift and a message that
    * never uses the word. That is the whole reason this read as "the attribute silently did nothing"
    * rather than "the library removed an effect" — the removal was the one fact left out.
-   *
-   * Kept inside the existing single-reporter contract deliberately. `animator.ts:222` and
-   * `control.ts:350` both record that every diagnostic goes to one sink and `consoleReporter()`
-   * makes them loud together; a private channel for this one message would be exactly the split
-   * those comments rejected. Whether a *destructive* diagnostic should outrank the silent default
-   * is a separate question about the default itself, not about this call site.
    */
   warnings.push(refusalWarning(entries.map((e) => e.spec.name), conflicts, clobbers, remedy))
   return [entries[0]!]

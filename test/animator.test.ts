@@ -1,11 +1,11 @@
 // @vitest-environment jsdom
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { Animator, createAnimator } from '../src/core/animator.js'
 import { ATTR } from '../src/core/attrs.js'
 import type { Capabilities } from '../src/core/capabilities.js'
 import { KUI_EVENT } from '../src/core/control.js'
-import { collectingReporter } from '../src/core/reporter.js'
-import type { CollectingReporter } from '../src/core/reporter.js'
+import { collectingReporter, silentReporter } from '../src/core/reporter.js'
+import type { CollectingReporter, Reporter } from '../src/core/reporter.js'
 import { Registry } from '../src/core/registry.js'
 import { inertInstance } from '../src/core/types.js'
 import type { EffectInstance, Primitive } from '../src/core/types.js'
@@ -88,6 +88,65 @@ describe('Animator — unknown effects', () => {
   it('installs the valid effect when only one name in a list is unknown', () => {
     build('<div data-kui="fade-up, bogus"></div>')
     expect(el().getAttribute(ATTR.normalized)).toBe('fade-up')
+  })
+})
+
+describe('Animator — composition refusals', () => {
+  const declaration = 'fade-up, slide-left'
+  const pair = '"fade-up" and "slide-left"'
+  const message = `cannot compose: ${pair} both animate opacity; ${pair} both animate translate. ` +
+    'Dropped "slide-left" — only "fade-up" will run.'
+  let animator: Animator
+
+  beforeEach(() => {
+    document.body.innerHTML = `<div id="first" data-kui="${declaration}"></div>`
+  })
+
+  afterEach(() => {
+    animator.destroy()
+    vi.restoreAllMocks()
+  })
+
+  function start(reporter?: Reporter): void {
+    animator = new Animator({
+      root: document.body,
+      registry: catalogRegistry(),
+      capabilities: CAPS,
+      binder: fakeBinder(),
+      reporter,
+    })
+    animator.start()
+  }
+
+  it('warns by default once per element across replay', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    document.body.insertAdjacentHTML('beforeend', `<div id="second" data-kui="${declaration}"></div>`)
+    start()
+    const first = el('#first')
+    const second = el('#second')
+    animator.replay(first)
+    animator.replay(second)
+
+    expect(first.getAttribute(ATTR.normalized)).toBe('fade-up')
+    expect(warn).toHaveBeenCalledTimes(2)
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining(`[kuinetic] div#first: ${message}`), first)
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining(`[kuinetic] div#second: ${message}`), second)
+  })
+
+  it('uses the injected reporter for refusals', () => {
+    const consoleWarn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const warn = vi.fn()
+    start({ warn })
+
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining(`div#first: ${message}`), el('#first'))
+    expect(consoleWarn).not.toHaveBeenCalled()
+  })
+
+  it('can opt out with the silent reporter', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    start(silentReporter())
+
+    expect(warn).not.toHaveBeenCalled()
   })
 })
 
