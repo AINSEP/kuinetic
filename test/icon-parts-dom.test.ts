@@ -17,7 +17,7 @@ import { catalogRegistry } from './support/registry.js'
 import { Animator } from '../src/core/animator.js'
 import { createActivationBinder } from '../src/core/activation.js'
 import { collectingReporter } from '../src/core/reporter.js'
-import { CAPS, fakeRoot, idleScheduler } from './support/js-effect-harness.js'
+import { build, CAPS, fakeRoot, idleScheduler } from './support/js-effect-harness.js'
 
 /** A minimal `PrepareContext` with a real `AbortController`, so `ctx.signal.dispatchEvent`-style
  *  teardown (via `controller.abort()`) exercises the same path the animator's own release does. */
@@ -59,6 +59,29 @@ afterEach(() => {
 })
 
 describe('withIconParts', () => {
+  it('follows the nearest expansion controller and releases the observer on reset', async () => {
+    const animator = build(`<div aria-expanded="true">
+      <button aria-expanded="false"><span><span data-kui="plus-to-minus"><i></i><i></i></span></span></button>
+    </div>`).start()
+    const button = document.querySelector('button')!
+    const indicator = document.querySelector('[data-kui]')!
+    const pose = 'data-kui-icon-expanded'
+    try {
+      expect(indicator.getAttribute(pose)).toBe('false')
+      button.setAttribute('aria-expanded', 'true')
+      await Promise.resolve()
+      expect(indicator.getAttribute(pose)).toBe('true')
+      expect(indicator.hasAttribute('aria-expanded')).toBe(false)
+      expect(button.hasAttribute('data-kui-fx')).toBe(false)
+      animator.reset(indicator)
+      button.setAttribute('aria-expanded', 'false')
+      await Promise.resolve()
+      expect(indicator.hasAttribute(pose)).toBe(false)
+    } finally {
+      animator.destroy()
+    }
+  })
+
   it.each([false, true])('installs 3/2/2 decorative bars, including under reduced motion (%s)', reducedMotion => {
     document.body.innerHTML = `
       <button data-kui="hamburger-to-x" aria-expanded="false" aria-label="Menu"> </button>

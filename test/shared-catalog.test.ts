@@ -169,7 +169,13 @@ describe('shared catalog — keyframe tracks', () => {
     const generated = generatedKeyframeTargets().flatMap(({ blocks }) => Object.keys(blocks))
     const catalogTracks = Object.values(tiers).flatMap(({ catalog }) => catalog.tracks)
     const expected = [...catalogTracks, ...tweenBlocks(), ...geometryTweenBlocks()].map(({ id }) => id)
-    expect(generated.sort()).toEqual(expected.sort())
+    const compareIds = (a: string, b: string): number => {
+      if (a === b) return 0
+      return a < b ? -1 : 1
+    }
+    generated.sort(compareIds)
+    expected.sort(compareIds)
+    expect(generated).toEqual(expected)
   })
 })
 

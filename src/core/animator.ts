@@ -990,6 +990,13 @@ export class Animator {
       signal: context.signal,
       ledger: matchLedger,
       cancel: () => this.cancel(match),
+      drivePlayback: (forward, settle) => {
+        if (forward) this.activateOne(match)
+        else this.reverseOne(match)
+        if (settle && !context.signal.aborted) {
+          for (const instance of state.instances) runQuietly(() => instance.finish())
+        }
+      },
       replay: (stage, declaration) => this.replay(stage, declaration),
     })
     state.instances.splice(firstInstance, 0, ...jsInstances.filter((instance) => instance.activateBeforeCss))

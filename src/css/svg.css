@@ -163,6 +163,10 @@
     opacity: 0;
   }
 
+  /* Fill toggles use an immediate pose when the animator respects reduced motion. */
+  [data-kui-fill-pressed] { animation-name: none !important; }
+  [data-kui-fill-pressed='false'] { clip-path: inset(100% 0 0 0) !important; }
+
   /* A bar grows from its baseline, never from its centre — same rule as `progress-bar`. */
   @keyframes kui-chart-bar-grow {
     from { scale: 1 var(--kui-gate-bar-from, var(--kui-bar-from, 0)); }
@@ -336,16 +340,25 @@
   /* Split from a single shared selector list: the host half now writes the merged transition's
      per-preset delay slot, while `.kui-bar` — a different box the merge does not reach — keeps
      the plain `transition-delay` longhand it always had. */
-  [data-kui-fx~='plus-to-minus'][aria-expanded='true'] {
+  [data-kui-fx~='plus-to-minus']:is([aria-expanded='true'], [data-kui-icon-expanded='true']:not([aria-expanded])) {
     rotate: 90deg;
     --kui-tx-delay-plus-to-minus: var(--kui-icon-toggle-delay, 0ms);
   }
 
-  [data-kui-fx~='plus-to-minus'][aria-expanded='true'] .kui-bar {
+  [data-kui-fx~='plus-to-minus']:is([aria-expanded='true'], [data-kui-icon-expanded='true']:not([aria-expanded])) .kui-bar {
     transition-delay: var(--kui-icon-toggle-delay, 0ms);
   }
 
-  [data-kui-fx~='plus-to-minus'][aria-expanded='true'] .kui-bar:nth-child(1) {
+  [data-kui-fx~='plus-to-minus']:is([aria-expanded='true'], [data-kui-icon-expanded='true']:not([aria-expanded])) .kui-bar:nth-child(1) {
     scale: 0;
+  }
+}
+
+@layer kui.policy {
+  @media (prefers-reduced-motion: reduce) {
+    /* The remaining bar needs the quarter turn to read as a horizontal minus. */
+    [data-kui-rm='disable'][data-kui-fx~='plus-to-minus']:is([aria-expanded='true'], [data-kui-icon-expanded='true']:not([aria-expanded])) {
+      rotate: 90deg !important;
+    }
   }
 }

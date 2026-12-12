@@ -29,6 +29,7 @@ export const SHAPE_FILL_DESCRIPTOR: PrimitiveDescriptor = {
   channels: [CHANNEL.clip],
   parameters: {
     outline: { type: 'keyword', default: 'false', keywords: ['true', 'false'], cssProperty: '' },
+    toggle: { type: 'keyword', default: 'none', keywords: ['none', 'click'], cssProperty: '' },
   } as const satisfies ParameterSchema,
 }
 
