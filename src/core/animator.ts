@@ -1097,6 +1097,14 @@ export class Animator {
       this.warnAboutCrossings(el, state, stylePlan.activation ?? config.activation, actions)
     }
 
+    // A pin can publish progress on the same element as the CSS animation it drives.
+    if (stylePlan.gate === 'scrubbed' && config.scrollLatch && !plan.channels.includes('progress')) {
+      this.reporter.warn(
+        'timeline:pin follows --kui-progress. Set latch:true on the progress source (such as pin-section) instead of the CSS target.',
+        el,
+      )
+    }
+
     if (stylePlan.gate !== 'deferred') {
       this.activateOne(el)
       return
