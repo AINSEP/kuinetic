@@ -861,6 +861,13 @@
   [data-kui-ring-shape='sphere'][data-kui-ring-facing='camera']:not([data-kui-ring-plane='screen']) [data-kui-step-offset] {
     --kui-ring-billboard: rotateX(calc(-1 * var(--kui-sphere-lat, 0deg))) rotateY(calc(-1 * var(--kui-sphere-angle)))
       rotateX(calc(-1 * var(--kui-sphere-tilt)));
+    /*
+     * Flat, like every other ring slot. The billboard is on this element now and its children are
+     * flat below, so the slot has no 3D content of its own to preserve; a nested 3D context here
+     * only stops Chromium depth-sorting the slot against its siblings, and the far card then wins
+     * the hit test by DOM order.
+     */
+    transform-style: flat;
   }
   /* The slot carries the billboard now; its children stay flat so a filter on one cannot flatten the 3D. */
   [data-kui-ring-shape='sphere'][data-kui-ring-facing='camera']:not([data-kui-ring-plane='screen']) [data-kui-step-offset] > * {

@@ -76,6 +76,10 @@ async function checkOverlap(page, check) {
     const hitOrder = () => [...new Set(document.elementsFromPoint(x, y)
       .map(node => slots.indexOf(node.closest('[data-kui-step-offset]')))
       .filter(i => i >= 0))]
+    const hitSlot = () => {
+      const node = document.elementFromPoint(x, y)
+      return slots.indexOf(node?.closest('[data-kui-step-offset]') ?? null)
+    }
     const normal = hitOrder()
     const inert = far.inert
     // Temporarily allow the far slide to receive hits to check real 3D ordering at the overlap.
@@ -83,9 +87,11 @@ async function checkOverlap(page, check) {
     delete far.dataset.kuiRingFace
     far.inert = false
     const depth = hitOrder()
+    // The singular hit test beside the plural one: if these disagree, the list is not depth-sorted.
+    const point = hitSlot()
     far.dataset.kuiRingFace = face
     far.inert = inert
-    return { overlap: bottom > top, inert, normal, depth }
+    return { overlap: bottom > top, inert, normal, depth, point }
   })
   check('the sphere hits the near artwork first and the far slide is normally inert',
     result.overlap && result.inert && result.normal[0] === 0 && !result.normal.includes(2) &&
