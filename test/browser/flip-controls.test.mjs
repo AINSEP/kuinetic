@@ -12,9 +12,12 @@ export async function run({ browser }) {
 
   const filtered = await page.evaluate(async () => {
     const button = document.querySelector('#filter-controls [value="classic"]')
+    const cards = [...document.querySelectorAll('#filter-gallery > *')]
+    // Override the demo's own [hidden] fallback so the library must hide excluded cards.
+    cards.forEach((card, index) => { card.style.display = index % 2 ? 'flex' : 'grid' })
     button.click()
     await new Promise(requestAnimationFrame)
-    const visible = [...document.querySelectorAll('#filter-gallery > :not([hidden])')]
+    const visible = cards.filter((card) => getComputedStyle(card).display !== 'none')
     return { tones: visible.map((child) => child.dataset.tone), pressed: button.getAttribute('aria-pressed') }
   })
   check('the filter buttons control item visibility and selected state',
