@@ -27,11 +27,12 @@ const sampleDirection: NonNullable<Primitive['prepare']> = (el, _params, ctx) =>
         // IntersectionObserver may deliver before the scheduler samples the scroll event.
         sample(root.metrics().scrollTop)
         ctx.style.set('--kui-scroll-reveal-sign', String(sign))
-        stop()
+        if (ctx.oneShotActivation) stop()
       },
       destroy: stop,
     }),
     setupOnly: true,
+    activateBeforeCss: true,
   }
 }
 

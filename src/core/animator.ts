@@ -148,6 +148,10 @@ interface GroupWrites {
   hasCssAnimation: boolean
 }
 
+function isOneShotBinding(activation: Activation, config: ElementConfig): boolean {
+  return !config.actions && isOneShot(resolveActivationSpec(activation))
+}
+
 function cssRestartMode(activation: Activation | null, config: ElementConfig, target: CompiledTarget) {
   if (activation === 'enter-hover') return 'restart'
   const trigger = activation && resolveActivationSpec(activation)
@@ -984,6 +988,7 @@ export class Animator {
       timeline: context.config.timeline,
       scrollLatch: context.config.scrollLatch,
       activation: context.config.activation,
+      oneShotActivation: isOneShotBinding(context.config.activation, context.config),
       targetHost: state.host,
       el: match,
       plan: target.plan,
@@ -1140,7 +1145,7 @@ export class Animator {
     // ever deliver its exit. `isOneShot` is that distinction; see `activation.ts`.
     // Never for a four-way binding: `activation.ts` does not release one either, because an element
     // that named the other three crossings is asking to be told about them.
-    if (!actions && isOneShot(resolveActivationSpec(activation))) {
+    if (isOneShotBinding(activation, config)) {
       state.releaseActivation = releaseOnce
     }
   }

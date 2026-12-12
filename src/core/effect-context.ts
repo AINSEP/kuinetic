@@ -22,6 +22,8 @@ export interface PrepareContext {
   scrollLatch?: boolean
   /** Resolved activation gate for this effect. */
   activation?: Activation
+  /** Whether the activation binding is released on its first entry. */
+  oneShotActivation?: boolean
   /** The authored host when this effect was installed through `target:`. */
   targetHost?: Element
   doc: Document

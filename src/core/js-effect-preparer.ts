@@ -14,6 +14,7 @@ export interface PrepareJsEffectsRequest {
   timeline?: Timeline
   scrollLatch?: boolean
   activation?: PrepareContext['activation']
+  oneShotActivation?: boolean
   targetHost?: Element
   el: Element
   plan: CompiledPlan
@@ -110,6 +111,7 @@ export function createJsEffectPreparer(options: JsEffectPreparerOptions): JsEffe
       timeline,
       scrollLatch,
       activation,
+      oneShotActivation: request.oneShotActivation,
       targetHost,
       win: doc.defaultView ?? (globalThis as unknown as Window),
       scheduler,
