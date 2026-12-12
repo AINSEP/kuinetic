@@ -1321,6 +1321,7 @@ export interface TextMarqueeParams {
   delay?: FxValue
   duration?: FxValue
   ease?: FxValue
+  speed?: FxValue
   stagger?: FxValue
 }
 

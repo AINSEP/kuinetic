@@ -88,7 +88,7 @@ For viewport triggers such as `on:enter` and `on:enter/leave`, `root-margin:` ad
 | 20 | `count` | js | x | numbers, odometer |
 | 21 | `pointer-follow` | js | t | magnetic, cursor, spotlight |
 | 22 | `tilt` | js | r | 3D tilt |
-| 23 | `marquee` | css | t | seamless infinite scroll |
+| 23 | `marquee` | css | t | seamless infinite scroll, optional `speed:80` in pixels per second |
 | 24 | `var-font` | css | x | variable font axis animation |
 | 25 | `parallax` | css | t | scroll-linked movement |
 | 26 | `progress` | css | s | scroll progress bar/ring |
@@ -117,6 +117,9 @@ For viewport triggers such as `on:enter` and `on:enter/leave`, `root-margin:` ad
 | 49 | `youtube` | js | x | inline YouTube poster and click-to-play player |
 | 50 | `video` | js | x | visibility- and activity-aware playback for muted video |
 | 51 | `switcher` | js | x | authored buttons that switch a stage's effect or attribute |
+
+Use `marquee speed:80` for a time-driven marquee whose track contains two identical copies. One cycle covers half the track width, and the runtime recalculates its duration when that width changes. An explicit duration such as `marquee 12s` controls the cycle when supplied. An explicit easing shapes the within-cycle pace. `speed:0` leaves the default timing in place, and scroll-linked marquees take their pace from scroll.
+
 
 ---
 

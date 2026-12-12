@@ -10,3 +10,5 @@
 - NEEDS-OWNER — Declarative pseudo-element animation depends on the open painter ownership decision. Choose how `::before` and `::after` painters claim slots, encode those claims in composition, then bind declarative tracks to those slots and test for collisions and cleanup.
 - OPEN — TV-static page transition.
 - OPEN — Header trigger keyed to another element leaving the viewport.
+
+Marquee speed uses a resize measurement in the existing CSS effect. The browser animates the track, and JavaScript converts half its laid-out width to a duration because that width is the track's own travel distance.
