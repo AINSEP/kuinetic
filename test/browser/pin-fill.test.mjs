@@ -21,6 +21,12 @@ export async function run({ browser }) {
       <div id="bleed" class="kui-pin-bleed" data-kui="pin-section offset-top:48px"></div>
     </main>
   `)
+  // Root clientWidth can include the reserved gutter. Capture the marginless
+  // body's usable width and the page's scroll extent before loading pin styles.
+  const baseline = await page.evaluate(() => ({
+    usableWidth: document.body.getBoundingClientRect().width,
+    scrollWidth: document.documentElement.scrollWidth,
+  }))
   await page.addStyleTag({ path: fileURLToPath(new URL('../../demo/kuinetic.css', import.meta.url)) })
   await page.addScriptTag({ path: fileURLToPath(new URL('../../demo/kuinetic.js', import.meta.url)) })
   await page.evaluate(() => window.kuinetic.kuinetic().start())
@@ -33,7 +39,6 @@ export async function run({ browser }) {
       fillHeight: fill.offsetHeight,
       fillMinimum: getComputedStyle(fill).minHeight,
       bleed: { left: rect.left, right: rect.right, height: rect.height },
-      clientWidth: document.documentElement.clientWidth,
       scrollWidth: document.documentElement.scrollWidth,
       clip: getComputedStyle(bleed).overflow,
       offset: getComputedStyle(bleed).top,
@@ -42,9 +47,11 @@ export async function run({ browser }) {
   check('the pin fill is a floor so tall content can still fit',
     dimensions.fillHeight === 720 && dimensions.fillMinimum === '568px', JSON.stringify(dimensions))
   check('the bleed fits the scrollport even inside a nested query container',
-    Math.abs(dimensions.bleed.left) < 1 && Math.abs(dimensions.bleed.right - dimensions.clientWidth) < 1 &&
-      dimensions.scrollWidth === dimensions.clientWidth && dimensions.bleed.height === 552 &&
-      dimensions.clip === 'clip' && dimensions.offset === '48px', JSON.stringify(dimensions))
+    Math.abs(dimensions.bleed.left) < 1 && Math.abs(dimensions.bleed.right - baseline.usableWidth) < 1 &&
+      dimensions.scrollWidth === baseline.scrollWidth, JSON.stringify({ baseline, dimensions }))
+  check('the bleed clips to the room below its own pin offset',
+    dimensions.bleed.height === 552 && dimensions.clip === 'clip' && dimensions.offset === '48px',
+    JSON.stringify(dimensions))
   await page.close()
   return results
 }
