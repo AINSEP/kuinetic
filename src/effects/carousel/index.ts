@@ -294,7 +294,7 @@ function prepareSpatialRing(el: Element, params: EffectParams, ctx: PrepareConte
     id: 'spatial-ring', label: 'carousel', measure: false,
     hostAttributes: { 'data-kui-ring-shape': curved ? 'curve' : 'coverflow' },
     faceOf: coverflowFace,
-    attach: curved ? createCurveAttachment : undefined,
+    attach: curved ? () => createCurveAttachment(ctx.warn) : undefined,
     repeat: curved ? undefined : originals => repeatDirectImages(el, originals, params.num('copies', 1), ctx.warn),
   })
   return prepareRingLayout(el, params, ctx)

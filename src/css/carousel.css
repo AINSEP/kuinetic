@@ -686,6 +686,15 @@
     --kui-curve-distance: var(--kui-coverflow-distance);
     transition-property: transform, opacity, visibility, z-index, --kui-curve-distance;
   }
+  /* Keep the mesh in the image's row so captions get their own space. */
+  [data-kui-ring-shape='curve'] [data-kui-step-offset]:has(> [data-kui-curve-mesh]) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-content: start;
+  }
+  [data-kui-ring-shape='curve'] [data-kui-step-offset] > img:has(+ [data-kui-curve-mesh]) {
+    grid-area: 1 / 1;
+  }
   [data-kui-ring-shape='curve'] [data-kui-step-offset] > img {
     display: block;
     inline-size: 100%;
@@ -700,8 +709,9 @@
     opacity: 0;
   }
   [data-kui-curve-mesh] {
-    position: absolute;
-    inset: 0;
+    grid-area: 1 / 1;
+    place-self: stretch;
+    position: relative;
     pointer-events: none;
     transform-style: preserve-3d;
   }

@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, expect, it, vi } from 'vitest'
+import { collectingReporter } from '../src/core/reporter.js'
 import { createCurveAttachment } from '../src/effects/carousel/curve.js'
 import { build } from './support/js-effect-harness.js'
 
@@ -21,8 +22,10 @@ it('uses the resolved image, preserves its alt text and cleans up as slides are 
   const left = first!.querySelector('img')!
   const right = second!.querySelector('img')!
   setSource(left, 'https://example.com/cliffs.jpg', 640)
-  const attachment = createCurveAttachment()
+  const warn = vi.fn()
+  const attachment = createCurveAttachment(warn)
   attachment.render([first!, second!, text!], 3)
+  expect(warn).not.toHaveBeenCalled()
   const mesh = first!.querySelector<HTMLSpanElement>('[data-kui-curve-mesh]')!
   const pending = second!.querySelector<HTMLSpanElement>('[data-kui-curve-mesh]')!
   expect(mesh.getAttribute('aria-hidden')).toBe('true')
@@ -53,6 +56,19 @@ it('uses the resolved image, preserves its alt text and cleans up as slides are 
   expect(pending.isConnected).toBe(false)
   right.dispatchEvent(new Event('load'))
   expect(pending.getAttribute('style')).toBeNull()
+})
+
+it('warns once for direct images and still curves wrapped images beside them', () => {
+  vi.useFakeTimers()
+  const reporter = collectingReporter()
+  const animator = build(`<div data-kui="carousel-3d shape:curve autoplay:2s">
+    <img alt="Cliffs"><img alt="Hills"><figure><img alt="Trees"><figcaption>Trees</figcaption></figure>
+  </div>`, reporter)
+  animator.start()
+  vi.advanceTimersByTime(2000)
+  expect(reporter.messages.filter(message => message.includes('Wrap each <img> in a <figure>'))).toHaveLength(1)
+  expect(document.querySelector('figure > img + [data-kui-curve-mesh] + figcaption')?.textContent).toBe('Trees')
+  animator.destroy()
 })
 
 it('registers the curve as a carousel-3d shape and advances it on the normal timed deck', () => {

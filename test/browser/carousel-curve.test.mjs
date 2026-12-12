@@ -59,6 +59,22 @@ export async function run({ browser }) {
   const desktop = await readCurve(first)
   check('the image and its 3D curve scale with the viewport',
     desktop.width > original.width * 1.5 && Math.abs(desktop.edge) > Math.abs(original.edge), JSON.stringify(desktop))
+  const captioned = await first.evaluate(figure => {
+    const caption = document.createElement('figcaption')
+    caption.textContent = 'Landscape'
+    figure.append(caption)
+    const image = figure.querySelector('img')
+    const mesh = figure.querySelector('[data-kui-curve-mesh]')
+    return {
+      imageHeight: image.offsetHeight,
+      meshHeight: mesh.offsetHeight,
+      meshBottom: mesh.offsetTop + mesh.offsetHeight,
+      captionTop: caption.offsetTop,
+    }
+  })
+  check('curve strips stop at the image edge above a caption',
+    captioned.imageHeight > 0 && captioned.meshHeight === captioned.imageHeight &&
+    captioned.meshBottom <= captioned.captionTop, JSON.stringify(captioned))
   await context.close()
   return results
 }
