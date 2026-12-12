@@ -1398,13 +1398,13 @@
         transition: opacity var(--kui-group-expand-duration, 400ms) var(--kui-group-expand-ease, ease-out),
           visibility var(--kui-group-expand-duration, 400ms) var(--kui-group-expand-ease, ease-out);
       }
-      [data-kui-fx~='group-expand'] > :is(:focus-visible, :has(:focus-visible)),
-      [data-kui-fx~='group-expand']:not(:has(:focus-visible)) > :hover {
+      [data-kui-fx~='group-expand'] > :is(:focus-visible:not([data-kui-pointer-focus-return]), :has(:focus-visible:not([data-kui-pointer-focus-return]))),
+      [data-kui-fx~='group-expand']:not(:has(:focus-visible:not([data-kui-pointer-focus-return]))) > :hover {
         flex-grow: var(--kui-group-expand-grow, 4);
         transition-delay: var(--kui-group-expand-delay, 0ms);
       }
-      [data-kui-fx~='group-expand'] > :is(:focus-visible, :has(:focus-visible)) [data-kui-expand-content],
-      [data-kui-fx~='group-expand']:not(:has(:focus-visible)) > :hover [data-kui-expand-content] {
+      [data-kui-fx~='group-expand'] > :is(:focus-visible:not([data-kui-pointer-focus-return]), :has(:focus-visible:not([data-kui-pointer-focus-return]))) [data-kui-expand-content],
+      [data-kui-fx~='group-expand']:not(:has(:focus-visible:not([data-kui-pointer-focus-return]))) > :hover [data-kui-expand-content] {
         opacity: 1;
         visibility: visible;
         transition-delay: var(--kui-group-expand-delay, 0ms);

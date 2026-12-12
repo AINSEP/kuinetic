@@ -25,6 +25,27 @@ afterEach(() => {
 })
 
 describe('shared modal shell', () => {
+  it.each([
+    { keyboard: false, restored: true, marked: true },
+    { keyboard: true, restored: true, marked: false },
+    { keyboard: false, restored: false, marked: false },
+  ])('marks returned pointer focus only ($keyboard, $restored)', ({ keyboard, restored, marked }) => {
+    const shell = acquireModalShell(document)
+    const opener = document.createElement('button')
+    document.body.append(opener)
+    opener.focus()
+    vi.spyOn(opener, 'matches').mockReturnValue(keyboard)
+    shell.open({ ...content('Viewer'), opener })
+    if (!restored) opener.blur()
+    shell.dismiss()
+    vi.advanceTimersByTime(20)
+
+    expect(opener.hasAttribute('data-kui-pointer-focus-return')).toBe(marked)
+    opener.blur()
+    expect(opener.hasAttribute('data-kui-pointer-focus-return')).toBe(false)
+    shell.release()
+  })
+
   it('owns flight cleanup across re-entry and another owner releasing', () => {
     const first = acquireModalShell(document)
     const second = acquireModalShell(document)
