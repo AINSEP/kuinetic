@@ -154,7 +154,8 @@ Primitives 1, 25, 26. `css` with native timelines; observer fallback for `on:ent
 `scroll-fade` · `scroll-desaturate` · `scroll-skew` · `reveal-direction-aware`†
 
 > `parallax-*` and `scroll-*` use `timeline:` in `data-kui`, with optional `range:` — they are
-> progress-linked and reverse on scroll-up by design.
+> progress-linked and reverse on scroll-up by design. The scroll-linked keyframes in this group
+> use linear easing by default so motion follows scroll progress directly.
 
 Use `parallax-scale from:1 to:1.06`, `parallax-rotate from:-180deg to:0deg`, or
 `scroll-skew from:20deg to:0deg` to set both ends. The old `scale:` and `angle:` keys are
@@ -432,7 +433,8 @@ kUInetic generates the plotted shapes. Keep labels and any baseline in your mark
 Omit `values:` to animate authored shapes.
 
 > **`gradient-stroke`** travels the stroke *colour* between `--kui-stroke-from`, `--kui-stroke-via`,
-> and `--kui-stroke-to`, and loops. The literal reading of the name — an animated
+> and `--kui-stroke-to`, and loops. By default it moves from `currentColor` through the theme
+> accent and back. The literal reading of the name — an animated
 > `<linearGradient>` paint server — is not reachable from CSS scoped to the path, because the
 > gradient is a separate element in `<defs>`. It owns the `stroke` channel, so it will not compose
 > with a draw; the conflict detector says so rather than silently dropping one.
@@ -537,6 +539,8 @@ Primitives 5, 6, 7, 4, 30, 31, 50.
 `duotone-hover` · `grayscale-hover` · `saturate-hover` · `image-parallax-frame` ·
 `before-after-wipe` · `lightbox-open` · `slat-assemble` · `bg` · `background` ·
 `video-backdrop` · `video-hero` · `image-flight` · `line-boil` · `video`
+
+> `image-parallax-frame` uses linear easing by default on its scroll or view timeline.
 
 > Add `data-kui="video"` to a muted video to play it only while visible and active.
 > On a slideshow, `media:active` opts its muted slide videos in without tagging each clip.
@@ -764,7 +768,8 @@ The four dot followers accept `over:` for descendants supplying per-target shape
 `cursor-spotlight gradient:flashlight` darkens the box and lights a circle round the pointer. The
 veil stays up at rest, with the light parked in the middle on setup, pointerleave and blur.
 `--kui-spotlight-size` sets the light's radius (default `180px`) and `--kui-spotlight-veil` the veil
-colour (default `rgb(0 0 0 / 0.86)`). Touch screens have no fine pointer, so the box stays fully lit.
+colour (default `rgb(0 0 0 / 0.86)`). On touchscreens, the veil appears during contact and lifts
+on release.
 
 `cursor-trail images:'.trail-src' spacing:60px` requires `images:` to select source `<img>` descendants
 of the host. It reuses their URLs in a pool of up to 24 inert photos under the host's text.
@@ -792,7 +797,8 @@ Target rects update on pointer/focus events; text height and content are read on
 Touch and reduced motion keep the existing opt-out; keyboard focus on a matching descendant shows the follower at its centre.
 Three nested `cursor-lag` hosts with different stiffness/damping already give multifollow; no chain driver is needed.
 
-> Every hover effect ships a `:focus-visible` equivalent and a coarse-pointer fallback.
+> The button, border, link, and icon hover presets also respond to keyboard focus and to touch
+> while the primary finger is down.
 
 > **`border-draw`** paints its ring on a masked pseudo-element, not with `border-image`. That is
 > worth stating because it changed: `border-image` ignores `border-radius` outright — the spec draws
@@ -816,8 +822,8 @@ Three nested `cursor-lag` hosts with different stiffness/damping already give mu
 > `<button data-kui="masked-label-swap"><span data-kui-swap="from">Download</span><span
 > data-kui-swap="to">Get the file</span></button>` — real elements with real text, not
 > `::before`/`content`, which cannot be selected or copied and reaches assistive technology
-> inconsistently. Params: `distance:` (travel, `100%` of the part's own box by default, so the
-> outgoing copy clears the clip exactly as the incoming one lands) plus duration/delay/ease. It
+> inconsistently. Params: `distance:` (travel, `100%` by default). For horizontal movement, the
+> labels share the width of the larger copy. The effect also accepts duration, delay, and ease. It
 > claims `discrete` (it pins `display: inline-grid` to stack the copies) and a `label-swap` box
 > channel of its own, so `lift, masked-label-swap` composes and two axes on one host do not.
 
@@ -942,15 +948,15 @@ The `stagger` option suits the vertical and diagonal presets; on `-x` each lette
 > against the viewport only when nothing between the card's `::before` and the viewport establishes
 > its own containing block — a `transform`, `filter`, `perspective`, or `will-change: transform` on
 > an ancestor (a card also running `tilt-3d`, say) breaks it for that card specifically. Nothing
-> warns about this; it is a visual check, not a compile-time one. Coarse pointers get no proximity
-> light at all — there is no "hover near" on a touchscreen — and keyboard users see no glow either,
-> since a shared light source has no single point to jump to the way one element's own midpoint is.
+> warns about this; it is a visual check, not a compile-time one. The proximity light follows the
+> primary finger during contact. A shared light source has no single point to use for keyboard focus.
 
-> **`press-depth`** is the section's one `:active` effect: hold the control and it scales down
-> while its shadow collapses toward the surface. It is the one rule in the file with no
-> fine-pointer gate, deliberately — a press is released with the pointer, so it cannot leave an
-> element stuck the way a tap on a `:hover` rule can, and touch is the pointer type with no hover
-> to signal a control is live at all. `<button>` and `<a href>` hold `:active` for a Space/Enter
+> `tilt-3d`, `tilt-parallax`, and `cursor-spotlight` also respond while the primary finger is in
+> contact. They settle on release and let the browser scroll normally.
+
+> **`press-depth`** scales a pressed control down while its shadow collapses toward the surface.
+> On touchscreens, the control returns to rest when the visitor lifts their finger.
+> `<button>` and `<a href>` hold `:active` for a Space/Enter
 > press too, so the keyboard equivalent is native rather than a mirrored rule; a
 > `<div role="button">` gets no `:active` from a keypress in any engine and needs a real button.
 > Params: `scale:` (default `0.96`), `depth:` (the shadow's offset, blur and spread scale together
@@ -1032,8 +1038,8 @@ Primitives 9, 10, 13, 15.
 `ripple` · `badge-pop` · `count-bump` · `heart-burst` · `confetti-burst` · `copy-confirm` ·
 `pull-to-refresh`
 
-`wobble direction:pointer on:hover` chooses its initial displacement and tilt from the fine
-pointer's entry side; plain `wobble` keeps its fixed motion and `y:` option.
+`wobble direction:pointer on:hover` chooses its initial displacement and tilt from where the
+pointer enters or the primary finger touches. Plain `wobble` keeps its fixed motion and `y:` option.
 
 `ripple origin:pointer` and `confetti-burst origin:pointer` start at the click, or at the center for non-pointer activation.
 Inspect `:scope > [data-kui-feedback-layer="ripple"]` on the host. Its `::after` paints the disc,
@@ -1647,6 +1653,9 @@ Primitives 1, 10, 15.
 `label-float` · `input-underline-grow` · `focus-ring-grow` · `validate-shake` ·
 `validate-check` · `strength-meter` · `toggle-morph` · `checkbox-draw` · `radio-fill` ·
 `range-fill` · `submit-to-spinner-to-check` · `step-progress` · `carousel`
+
+> `focus-ring-grow` grows on focus and reverses on blur. In forced colors, the focused control or
+> its wrapper gets a system-color outline.
 
 > **`carousel`** is the same primitive as `step-progress` under the name you would actually type on
 > a deck of slides — an index that wraps reads as a progress bar when its steps are segments and as

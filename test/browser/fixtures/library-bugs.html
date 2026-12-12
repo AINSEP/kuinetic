@@ -8,6 +8,11 @@
   <style>
     .below-fold { margin-top: 1200px; width: 200px; height: 100px; background: teal; }
     #label { font: 24px monospace; white-space: nowrap; padding: 0; border: 0; }
+    #group img { width: 80px; height: 60px; }
+    #story { color-scheme: dark; background: #32202f; }
+    #story li { display: grid; align-items: center; }
+    #touch { display: grid; grid-template-columns: repeat(2, 150px); gap: 10px; }
+    #touch > * { display: block; min-height: 60px; }
   </style>
 </head>
 <body>
@@ -21,8 +26,34 @@
   <div id="ring" data-kui="focus-ring-grow 80ms on:focus/blur via:#input, zoom-in 80ms">
     <input id="input" aria-label="Focus ring" />
   </div>
+  <button id="plain-ring" data-kui="focus-ring-grow 80ms">Plain focus ring</button>
+  <div id="group" data-kui="group-expand 80ms, lightbox 80ms">
+    <a href="../../../demo/assets/spotted-shirt.jpg"><img src="../../../demo/assets/spotted-shirt.jpg" alt="Shirt" /></a>
+    <a href="../../../demo/assets/black-cover.jpg"><img src="../../../demo/assets/black-cover.jpg" alt="Cover" /></a>
+  </div>
+  <div id="touch">
+    <button id="touch-tilt" data-kui="tilt-3d">Tilt</button>
+    <div id="touch-parallax" data-kui="tilt-parallax"><span data-depth="1">Layer</span></div>
+    <button id="touch-spot" data-kui="cursor-spotlight gradient:flashlight">Spotlight</button>
+    <div id="touch-proximity" data-kui="proximity-field"><span data-kui="proximity-glow">Glow</span></div>
+    <div id="touch-wobble" data-kui="wobble direction:pointer on:hover">Wobble</div>
+    <div id="touch-cursor" data-kui="cursor-follow">Cursor</div>
+    <button id="touch-hover" data-kui="lift 60ms, shine-sweep 600ms">Press feedback</button>
+  </div>
   <div id="wipe" class="below-fold" data-kui="wipe-circle on:enter 120ms">Wipe</div>
   <div id="curtain" class="below-fold" data-kui="curtain-reveal on:enter 120ms">Curtain</div>
+  <section id="story" data-kui="scroll-story">
+    <div>
+      <img src="../../../demo/assets/spotted-shirt.jpg" alt="Shirt" />
+      <img src="../../../demo/assets/black-cover.jpg" alt="Cover" />
+    </div>
+    <ol><li>Step one</li><li>Step two</li></ol>
+  </section>
+  <section class="below-fold" id="lazy-deck" data-kui="carousel-3d lightbox:true radius:90px" aria-label="Lazy ring">
+    <img width="90" height="60" src="../../../demo/assets/chap.jpg" alt="Chap" loading="lazy" />
+    <img width="90" height="60" src="../../../demo/assets/light_art.jpg" alt="Light art" loading="lazy" />
+    <img width="90" height="60" src="../../../demo/assets/vase-dress.jpg" alt="Vase dress" loading="lazy" />
+  </section>
   <script src="../../../demo/kuinetic.js"></script>
   <script>window.__kui = kuinetic.kuinetic({ observe: false }).start()</script>
 </body>
