@@ -78,9 +78,8 @@
   }
   .title-cap + .title-cap { margin-top: 1rem; }
 
-  /* Bounce in: the photo rests at the right end of its track and hops in from the left. */
-  .hop-track { min-height: 0; display: flex; justify-content: flex-end; align-items: flex-end; padding-top: 80px; }
-  .hop-track img { width: 42%; height: 100%; }
+  .hop-track { position: relative; min-height: 0; overflow: clip; border-radius: 16px; background: var(--bg); }
+  .hop-track img { position: absolute; right: 0; bottom: 0; width: clamp(5rem, 27%, 10rem); height: auto; aspect-ratio: 4 / 5; }
   /* Together: one full-width tile, four photos. */
   .bento .is-full { grid-column: 1 / -1; }
   .stagger-row { min-height: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: clamp(0.6rem, 1.5vw, 1.2rem); }
@@ -121,7 +120,6 @@
   .burst { aspect-ratio: 16 / 9; }
   .burst img { width: 15%; aspect-ratio: 3 / 4; }
   .burst .core { width: 19%; z-index: 2; }
-  .burst .card { rotate: var(--tilt); }
   .burst .card:nth-child(1) { --spot-x: -272%; --spot-y: -56%; --tilt: -11deg; }
   .burst .card:nth-child(2) { --spot-x: -266%; --spot-y:  60%; --tilt: 7deg; }
   .burst .card:nth-child(3) { --spot-x: -138%; --spot-y: -72%; --tilt: 5deg; }
@@ -135,6 +133,20 @@
      The path visits back (top), right, front (bottom), left: small and dim at the back, big at the front. */
   .conveyor { aspect-ratio: 16 / 7; --left: -300%; --right: 300%; --back: -58%; --front: 52%; }
   .conveyor img { width: 14%; aspect-ratio: 4 / 5; }
+
+  .paths {
+    aspect-ratio: 16 / 8;
+    background: radial-gradient(ellipse at 50% 50%, color-mix(in srgb, var(--accent) 15%, var(--bg)), var(--bg) 72%);
+  }
+  .path-runner { position: absolute; inset: 0; margin: auto; width: 12%; aspect-ratio: 3 / 4; }
+  .path-runner.route-back { width: 9%; }
+  .path-runner.route-front { z-index: 1; }
+  .stage .path-runner img { position: static; width: 100%; height: 100%; }
+
+  @media (prefers-reduced-motion: reduce) {
+    .paths { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); align-content: center; gap: 2%; padding: 4%; }
+    .paths .path-runner { position: static; width: 100%; margin: 0; }
+  }
 
   /* The closing line: split:chars cuts it into letters; the tag on the heading drops them in. */
   .tw-say-wrap { padding-block: clamp(4rem, 10vw, 8rem) clamp(3rem, 8vw, 6rem); }
@@ -158,7 +170,8 @@
     .bento .is-full { grid-row: span 2; }
     .stagger-row, .stagger-row.is-five { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .stagger-row.is-five img:last-child { grid-column: 1 / -1; }
-    .hop-track img { width: 62%; }
+    .hop-track img { width: 42%; }
+    .paths { aspect-ratio: 5 / 4; }
     /* Phones: the word fills the width, so the stickers sit in a row above its right end. */
     .sticker.s1, .sticker.s2, .sticker.s3, .sticker.s4, .sticker.s5 { width: 34px; top: auto; bottom: calc(100% + 10px); left: auto; }
     .sticker.s1 { right: 0; }
@@ -246,7 +259,9 @@
             <img src="./assets/splash/splash-08.jpg" alt="Fist punching through a sheet of water" data-kui="tween-from y:-180px 1300ms ease:spring(bounce:0.55) every:4s" />
           </figure>
           <figure class="tile is-wide" data-show-code="Bounce in">
-            <div class="hop-track" data-kui="tween-from x:-340px 1800ms ease:linear on:enter every:4.5s"><img src="./assets/splash/splash-25.jpg" alt="Dancer in a dripping yellow-and-black paint dress" data-kui="tween 300ms y:-72px ease:circ-out repeat:6 yoyo:true on:enter every:4.5s" /></div>
+            <div class="hop-track" data-kui="motion-path path:'M 0 74 A 74 74 0 0 1 148 74 A 40 40 0 0 1 228 74 A 16 16 0 0 1 260 74' viewbox:'0 0 260 74' 1650ms ease:linear target:img on:enter every:4.5s">
+              <img src="./assets/splash/splash-25.jpg" alt="Dancer in a dripping yellow-and-black paint dress" />
+            </div>
           </figure>
           <figure class="tile is-wide" data-show-code="Combo">
             <img src="./assets/splash/splash-27.jpg" alt="Laughing face covered in paint" data-kui="tween 500ms y:'0px,-70px,0px' ease:ease-out every:4s, tween 600ms rotate:'0deg,360deg' at:-250ms, tween 450ms scale-x:'1,1.15,1' scale-y:'1,0.85,1' at:+0ms" />
@@ -342,12 +357,30 @@
             <img class="stage ripple" src="./assets/splash/splash-56.jpg" alt="Dancer leaping between pink and cyan powder bursts" data-kui="tween 1400ms scale:'1,0.3,1' rotate:'0deg,90deg,0deg' border-radius:'0%,50%,0%' ease:ease-in-out split:tiles cascade:120ms cols:8 rows:5 order:center on:enter every:5s" />
           </figure>
           <figure class="tile is-scene" data-show-code>
-            <div class="stage burst" data-kui="tween 6s repeat:infinite ease:ease-in-out x:'0%,0%,var(--spot-x),var(--spot-x),0%' y:'0%,0%,var(--spot-y),var(--spot-y),0%' target:.card cascade:40ms"><img class="card" src="./assets/splash/splash-40.jpg" alt="Smiling woman with blue and pink powder on her face" /><img class="card" src="./assets/splash/splash-42.jpg" alt="Girl with cotton-candy clouds around her head" /><img class="card" src="./assets/splash/splash-43.jpg" alt="Woman in sunglasses blowing pink powder from her hand" /><img class="card" src="./assets/splash/splash-44.jpg" alt="Smiling boy covered in magenta powder" /><img class="card" src="./assets/splash/splash-46.jpg" alt="Blue powder bursting across a face" /><img class="card" src="./assets/splash/splash-48.jpg" alt="Laughing woman splashed with orange and blue paint" /><img class="card" src="./assets/splash/splash-50.jpg" alt="Dancer with arms raised inside arcs of purple powder" /><img class="card" src="./assets/splash/splash-51.jpg" alt="Woman splashed with blue and red liquid" /><img class="core" src="./assets/splash/splash-41.jpg" alt="Laughing woman in a rainbow powder cloud" data-kui="tween 6s repeat:infinite ease:ease-in-out scale:'1,1,1.25,1.25,1'" /></div>
-            <figcaption data-show-code-caption><span class="what">Burst</span><code>CSS variables: .burst .card:nth-child(1) { --spot-x: -272%; --spot-y: -56%; }</code></figcaption>
+            <div class="stage burst" id="t-burst" data-kui="tween 6s repeat:infinite ease:ease-in-out x:'0%,0%,var(--spot-x),var(--spot-x),0%' y:'0%,0%,var(--spot-y),var(--spot-y),0%' rotate:'var(--tilt),var(--tilt)' target:.card cascade:40ms"><img class="card" src="./assets/splash/splash-40.jpg" alt="Smiling woman with blue and pink powder on her face" /><img class="card" src="./assets/splash/splash-42.jpg" alt="Girl with cotton-candy clouds around her head" /><img class="card" src="./assets/splash/splash-43.jpg" alt="Woman in sunglasses blowing pink powder from her hand" /><img class="card" src="./assets/splash/splash-44.jpg" alt="Smiling boy covered in magenta powder" /><img class="card" src="./assets/splash/splash-46.jpg" alt="Blue powder bursting across a face" /><img class="card" src="./assets/splash/splash-48.jpg" alt="Laughing woman splashed with orange and blue paint" /><img class="card" src="./assets/splash/splash-50.jpg" alt="Dancer with arms raised inside arcs of purple powder" /><img class="card" src="./assets/splash/splash-51.jpg" alt="Woman splashed with blue and red liquid" /><img class="core" src="./assets/splash/splash-41.jpg" alt="Laughing woman in a rainbow powder cloud" data-kui="tween 6s repeat:infinite ease:ease-in-out scale:'1,1,1.25,1.25,1'" /></div>
+            <figcaption data-show-code-caption><span class="what">Burst</span><code>CSS variables: .burst .card:nth-child(1) { --spot-x: -272%; --spot-y: -56%; --tilt: -11deg; }</code></figcaption>
           </figure>
           <figure class="tile is-scene" data-show-code>
             <div class="stage conveyor" data-kui="tween 7s repeat:infinite ease:linear x:'0%,var(--right),0%,var(--left),0%' y:'var(--back),0%,var(--front),0%,var(--back)' scale:'0.7,0.95,1.2,0.95,0.7' brightness:'0.45,0.8,1,0.8,0.45' target:.card cascade:1s"><img class="card" src="./assets/splash/splash-45.jpg" alt="Smiling woman with powder-covered hands and face" /><img class="card" src="./assets/splash/splash-49.jpg" alt="Woman in a teal dress inside a cloud of colored powder" /><img class="card" src="./assets/splash/splash-52.jpg" alt="Dancer arching back inside a ring of pink powder" /><img class="card" src="./assets/splash/splash-53.jpg" alt="Dancer flipping her hair through blue powder" /><img class="card" src="./assets/splash/splash-54.jpg" alt="Dancer in a skirt of white powder" /><img class="card" src="./assets/splash/splash-55.jpg" alt="Bearded face in round glasses covered in powder" /><img class="card" src="./assets/splash/splash-47.jpg" alt="Woman in a yellow jacket with yellow powder flying from her hair" /></div>
             <figcaption data-show-code-caption><span class="what">Follow the leader</span><code>CSS variables: .conveyor { --left: -300%; --right: 300%; --back: -58%; --front: 52%; }</code></figcaption>
+          </figure>
+          <figure class="tile is-scene" data-show-code="Crossing paths">
+            <div class="stage paths" id="t-paths" data-kui-reveal data-kui-on="enter"
+              data-kui="motion-path rm:disable path:'M 10 138 C 10 34 166 0 240 77 S 422 275 590 146 C 617 65 460 19 355 97 S 190 295 10 138 Z' viewbox:'0 0 600 280' anchor:center distance:'0%,26%,48%,48%,34%,73%,100%' 6.8s ease:linear repeat:infinite target:.route-back cascade:650ms,
+              tween opacity:'0,0.7,0.7,0.45,0.7,0.7,0' scale:'0.7,0.9,1.05,0.9,1.05,0.9,0.7' rotate:'-15deg,0deg,12deg,0deg,-12deg,0deg,-15deg' 6.8s ease:linear repeat:infinite target:'.route-back img' cascade:650ms at:with,
+              motion-path path:'M 590 168 C 550 5 386 22 303 132 S 102 249 10 156 C -24 85 158 11 232 130 S 511 293 590 168 Z' viewbox:'0 0 600 280' anchor:center distance:'0%,16%,38%,60%,52%,84%,100%' 6.8s ease:linear repeat:infinite target:.route-front cascade:520ms at:with+320ms,
+              tween opacity:'0,1,1,1,1,1,0' scale:'0.65,0.9,1.12,0.9,1.12,0.9,0.65' rotate:'15deg,0deg,-12deg,0deg,12deg,0deg,15deg' 6.8s ease:linear repeat:infinite target:'.route-front img' cascade:520ms at:with">
+              <div class="path-runner route-back"><img src="./assets/splash/splash-23.jpg" alt="Woman swept up in rainbow paint" /></div>
+              <div class="path-runner route-back"><img src="./assets/splash/splash-28.jpg" alt="Face glazed in glossy paint" /></div>
+              <div class="path-runner route-back"><img src="./assets/splash/splash-32.jpg" alt="Figure under an umbrella in pink powder" /></div>
+              <div class="path-runner route-back"><img src="./assets/splash/splash-35.jpg" alt="Woman lit in neon pink and blue" /></div>
+              <div class="path-runner route-back"><img src="./assets/splash/splash-36.jpg" alt="Face painted deep blue against orange" /></div>
+              <div class="path-runner route-front"><img src="./assets/splash/splash-41.jpg" alt="Laughing woman in a cloud of rainbow powder" /></div>
+              <div class="path-runner route-front"><img src="./assets/splash/splash-46.jpg" alt="Blue powder bursting across a face" /></div>
+              <div class="path-runner route-front"><img src="./assets/splash/splash-49.jpg" alt="Woman in a teal dress in colored powder" /></div>
+              <div class="path-runner route-front"><img src="./assets/splash/splash-53.jpg" alt="Dancer flipping her hair through blue powder" /></div>
+              <div class="path-runner route-front"><img src="./assets/splash/splash-56.jpg" alt="Dancer leaping between cyan and pink bursts" /></div>
+            </div>
           </figure>
         </div>
       </section>
@@ -360,8 +393,8 @@
         <div class="band-head"><h2 id="scroll-heading">Scroll</h2></div>
         <div class="adv">
           <figure class="tile is-scene">
-            <div class="pin-box"><div id="t-sburst" data-kui="pin-section distance:160vh, tween x:'0%,var(--spot-x)' y:'0%,var(--spot-y)' ease:linear target:.card timeline:pin"><div class="stage burst"><img class="card" src="./assets/splash/splash-40.jpg" alt="Smiling woman with blue and pink powder on her face" /><img class="card" src="./assets/splash/splash-42.jpg" alt="Girl with cotton-candy clouds around her head" /><img class="card" src="./assets/splash/splash-43.jpg" alt="Woman in sunglasses blowing pink powder from her hand" /><img class="card" src="./assets/splash/splash-44.jpg" alt="Smiling boy covered in magenta powder" /><img class="card" src="./assets/splash/splash-46.jpg" alt="Blue powder bursting across a face" /><img class="card" src="./assets/splash/splash-48.jpg" alt="Laughing woman splashed with orange and blue paint" /><img class="card" src="./assets/splash/splash-50.jpg" alt="Dancer with arms raised inside arcs of purple powder" /><img class="card" src="./assets/splash/splash-51.jpg" alt="Woman splashed with blue and red liquid" /><img class="core" src="./assets/splash/splash-41.jpg" alt="Laughing woman in a rainbow powder cloud" data-kui="tween scale:'1,1.25' ease:linear timeline:pin" /></div></div></div>
-            <figcaption><span class="what">Burst on scroll</span><code data-show-code-caption></code><button type="button" class="kui-show-code-toggle" data-show-code-target="t-sburst">Show code</button><code>CSS variables: .burst .card:nth-child(1) { --spot-x: -272%; --spot-y: -56%; }</code></figcaption>
+            <div class="pin-box"><div id="t-sburst" data-kui="pin-section distance:160vh, tween x:'0%,var(--spot-x)' y:'0%,var(--spot-y)' ease:linear rotate:'var(--tilt),var(--tilt)' target:.card timeline:pin"><div class="stage burst"><img class="card" src="./assets/splash/splash-40.jpg" alt="Smiling woman with blue and pink powder on her face" /><img class="card" src="./assets/splash/splash-42.jpg" alt="Girl with cotton-candy clouds around her head" /><img class="card" src="./assets/splash/splash-43.jpg" alt="Woman in sunglasses blowing pink powder from her hand" /><img class="card" src="./assets/splash/splash-44.jpg" alt="Smiling boy covered in magenta powder" /><img class="card" src="./assets/splash/splash-46.jpg" alt="Blue powder bursting across a face" /><img class="card" src="./assets/splash/splash-48.jpg" alt="Laughing woman splashed with orange and blue paint" /><img class="card" src="./assets/splash/splash-50.jpg" alt="Dancer with arms raised inside arcs of purple powder" /><img class="card" src="./assets/splash/splash-51.jpg" alt="Woman splashed with blue and red liquid" /><img class="core" src="./assets/splash/splash-41.jpg" alt="Laughing woman in a rainbow powder cloud" data-kui="tween scale:'1,1.25' ease:linear timeline:pin" /></div></div></div>
+            <figcaption><span class="what">Burst on scroll</span><code data-show-code-caption></code><button type="button" class="kui-show-code-toggle" data-show-code-target="t-sburst">Show code</button><code>CSS variables: .burst .card:nth-child(1) { --spot-x: -272%; --spot-y: -56%; --tilt: -11deg; }</code></figcaption>
           </figure>
           <figure class="tile is-scene">
             <div class="stage strip-stage"><div class="strip" id="t-strip" data-kui="tween x:'var(--strip-from),var(--strip-to)' ease:linear timeline:view"><img src="./assets/splash/splash-60.jpg" alt="Woman in glasses with blue and pink paint running down her face" /><img src="./assets/splash/splash-61.jpg" alt="Dancer between blue, yellow and red paint splashes" /><img src="./assets/splash/splash-62.jpg" alt="Woman wrapped in a splash of purple paint" /><img src="./assets/splash/splash-63.jpg" alt="Woman under a sheet of green paint" /><img src="./assets/splash/splash-64.jpg" alt="Dancer in a yellow dress made of splashing liquid" /><img src="./assets/splash/splash-65.jpg" alt="Woman in a gown of teal and yellow water" /><img src="./assets/splash/splash-66.jpg" alt="Woman in a white suit splattered with rainbow paint" /><img src="./assets/splash/splash-67.jpg" alt="Woman in a yellow dress melting down stone stairs" /></div></div>

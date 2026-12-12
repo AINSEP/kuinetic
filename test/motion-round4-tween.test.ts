@@ -138,7 +138,7 @@ describe('round 4 tween', () => {
     expect(plan('tween x:140').jsEffects).toEqual([])
     expect(plan('tween x:140').declarations['animation-name']).toBe('kui-tween-to-translate')
     expect(plan('tween border-radius:50%, fade-in').warnings).toEqual([])
-    expect(plan('tween width:100 height:100').warnings.join(' ')).toContain('unknown parameter')
+    expect(plan('tween widht:100 heigth:100').warnings.join(' ')).toContain('unknown parameter')
   })
   it.each(["tween x:'0,10' toggle:true", 'tween-from x:10 toggle:true'])('refuses unsupported toggles: %s', (source) => {
     expect(plan(source).warnings.join(' ')).toContain('toggle:true needs a scalar tween')
@@ -149,7 +149,7 @@ describe('round 4 tween', () => {
     el.style.setProperty('border-radius', '8px')
     const style = createStyleLedger(el)
     const ctx = { win: window, style } as unknown as PrepareContext
-    const stop = prepareToggle(el, ['border-radius'], ctx)
+    const stop = prepareToggle(el, ['border-radius'], ctx, [])
     el.click()
     expect(el.style.borderRadius).toBe('var(--kui-tween-border-radius, 0px)')
     el.click()
@@ -165,7 +165,7 @@ describe('round 4 tween', () => {
     const el = document.createElement('div')
     const groups: TweenGroup[] = ['translate', 'rotate', 'scale', 'opacity', 'filter', 'color', 'background']
     const stop = prepareToggle(el, groups,
-      { win: window, style: { set } } as unknown as PrepareContext)
+      { win: window, style: { set } } as unknown as PrepareContext, [])
     el.click()
     expect(set.mock.calls.map(([key]) => key)).toEqual(['translate', 'rotate', 'scale', 'opacity', 'filter', 'color', 'background-color'])
     expect(set.mock.calls.find(([key]) => key === 'scale')![1]).toContain('var(--kui-tween-scale-x, var(--kui-tween-scale, 1))')

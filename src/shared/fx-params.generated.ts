@@ -761,6 +761,7 @@ export interface MeterStarsParams {
 export interface MotionPathParams {
   anchor?: FxValue
   delay?: FxValue
+  distance?: FxValue
   duration?: FxValue
   ease?: FxValue
   from?: FxValue
@@ -1408,19 +1409,25 @@ export interface TweenParams {
   color?: FxValue
   "color-ease"?: FxValue
   contrast?: FxValue
+  cx?: FxValue
+  cy?: FxValue
   delay?: FxValue
   duration?: FxValue
   ease?: FxValue
   "filter-ease"?: FxValue
   grayscale?: FxValue
+  height?: FxValue
   "hue-rotate"?: FxValue
   invert?: FxValue
   opacity?: FxValue
   "opacity-ease"?: FxValue
   origin?: FxValue
   perspective?: FxValue
+  r?: FxValue
   rotate?: FxValue
   "rotate-ease"?: FxValue
+  rx?: FxValue
+  ry?: FxValue
   saturate?: FxValue
   scale?: FxValue
   "scale-ease"?: FxValue
@@ -1428,8 +1435,11 @@ export interface TweenParams {
   "scale-y"?: FxValue
   sepia?: FxValue
   stagger?: FxValue
+  "svg-x"?: FxValue
+  "svg-y"?: FxValue
   toggle?: FxValue
   "translate-ease"?: FxValue
+  width?: FxValue
   x?: FxValue
   y?: FxValue
   z?: FxValue
@@ -1445,19 +1455,25 @@ export interface TweenFromParams {
   color?: FxValue
   "color-ease"?: FxValue
   contrast?: FxValue
+  cx?: FxValue
+  cy?: FxValue
   delay?: FxValue
   duration?: FxValue
   ease?: FxValue
   "filter-ease"?: FxValue
   grayscale?: FxValue
+  height?: FxValue
   "hue-rotate"?: FxValue
   invert?: FxValue
   opacity?: FxValue
   "opacity-ease"?: FxValue
   origin?: FxValue
   perspective?: FxValue
+  r?: FxValue
   rotate?: FxValue
   "rotate-ease"?: FxValue
+  rx?: FxValue
+  ry?: FxValue
   saturate?: FxValue
   scale?: FxValue
   "scale-ease"?: FxValue
@@ -1465,8 +1481,11 @@ export interface TweenFromParams {
   "scale-y"?: FxValue
   sepia?: FxValue
   stagger?: FxValue
+  "svg-x"?: FxValue
+  "svg-y"?: FxValue
   toggle?: FxValue
   "translate-ease"?: FxValue
+  width?: FxValue
   x?: FxValue
   y?: FxValue
   z?: FxValue

@@ -5,7 +5,7 @@ import { timingProperty } from './registry.js'
 import { directionValue, playbackExpression } from './repeat.js'
 import { durationExpression } from './sequence.js'
 import type { SequenceStep } from './sequence.js'
-import type { Timeline } from './types.js'
+import type { PerfClass, Timeline } from './types.js'
 
 /**
  * The CSS-emission half of the compiler: how one resolved entry becomes longhand declarations.
@@ -29,6 +29,7 @@ export interface AnimationTracks {
   names: string[]
   /** The ident inside it, for `CompiledPlan.keyframeNames`. Same length, same order. */
   keyframes: string[]
+  perfClasses: PerfClass[]
   durations: string[]
   /**
    * Where each track *starts*, as an unwrapped `calc()` sum. Left unwrapped because
@@ -79,6 +80,7 @@ export function emptyTracks(): AnimationTracks {
   return {
     names: [],
     keyframes: [],
+    perfClasses: [],
     durations: [],
     delays: [],
     ends: [],
@@ -175,6 +177,7 @@ export function pushTrack(tracks: AnimationTracks, entry: Entry, step: SequenceS
     }
     tracks.names.push(gatedAnimationName(name, spec.gate))
     tracks.keyframes.push(name)
+    tracks.perfClasses.push(entry.variant?.keyframePerfClasses?.[index] ?? resolved.primitive.perfClass)
     tracks.durations.push(duration)
     tracks.delays.push(delay)
     tracks.ends.push(end)
