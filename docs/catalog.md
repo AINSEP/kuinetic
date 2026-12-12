@@ -1100,8 +1100,10 @@ Primitives 1, 5, 35, 36, 47, plus the View Transitions API.
 > @view-transition { navigation: auto; types: kui-page-slide; }
 > ```
 >
-> `types:` picks the motion for the page *behind* the morph. Three are shipped, matching the three
-> names above: `kui-page-fade`, `kui-page-slide`, `kui-curtain-wipe`. Omit `types:` for the
+> `types:` picks the motion for the page *behind* the morph. Options include `kui-page-fade`,
+> `kui-page-slide`, `kui-curtain-wipe` and `kui-tv-static`. The last shows shifting monochrome
+> noise between the snapshots. Use it on navigation with `types: kui-tv-static`, or on a
+> `view-swap` control with `type:kui-tv-static`. Omit `types:` for the
 > browser's own cross-fade. Tune all of it from `:root` with `--kui-vt-duration`,
 > `--kui-vt-delay`, `--kui-vt-ease` and `--kui-vt-distance` — these are page-level rather than
 > per-effect because the `::view-transition` pseudo-elements hang off the document root and no
