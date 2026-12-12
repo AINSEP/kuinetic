@@ -1019,10 +1019,8 @@ function additivelyComposable(entry: Entry): boolean {
 /**
  * Decide whether a comma list may compose.
  *
- * Order matters: a purpose-built combo preset beats channel analysis, because `fade-up, blur-in`
- * has a tested single-keyframe implementation even though both effects write `opacity`.
- * A genuine collision falls back to the first effect rather than emitting a visibly wrong
- * animation, and always warns.
+ * An unresolved collision falls back to the first effect and always warns. A registered combo
+ * can suggest a single-keyframe declaration that combines the two motions with shared timing.
  *
  * Each segment reaches the detector with three facts about it, not one, because "these two write
  * the same property" is only the first of three questions:
@@ -1046,8 +1044,7 @@ function additivelyComposable(entry: Entry): boolean {
  * rather than consulted. Marking a track additive answers "these two both write `translate`"; it
  * has nothing to say about a rule that never becomes active.
  *
- * @returns The entries to compile — the original list, the same list marked additive, a single
- *   combo, or a single effect.
+ * @returns The entries to compile — the original list, the same list marked additive, or its first effect.
  * @complexity O(e * c) time in effects and their channels; O(c) space.
  * @overallScore 100
  */

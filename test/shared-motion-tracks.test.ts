@@ -131,6 +131,7 @@ describe('shared entrances — fades, slides, logical slides and reveal-once', (
     ['fade-in', 'kui-in', 'entrance', undefined],
     ['fade-out', 'kui-out', 'exit', undefined],
     ['fade-up', 'kui-in-up', 'entrance', undefined],
+    ['fade-up-right', 'kui-in-up-right', 'entrance', undefined],
     ['fade-down', 'kui-in-down', 'entrance', undefined],
     ['fade-left', 'kui-in-right', 'entrance', undefined],
     ['fade-right', 'kui-in-left', 'entrance', undefined],
@@ -170,7 +171,7 @@ describe('shared entrances — fades, slides, logical slides and reveal-once', (
     })
   })
 
-  it('describes exactly the 23 names, each once', () => {
+  it('describes exactly the listed names, each once', () => {
     expect(descriptors.map((descriptor) => descriptor.name)).toEqual(rows.map(([name]) => name))
     expect(ENTRANCE_PRESET_DESCRIPTORS.map((descriptor) => descriptor.name)).toEqual(
       expect.arrayContaining(rows.map(([name]) => name)),
@@ -197,6 +198,7 @@ describe('shared entrances — fades, slides, logical slides and reveal-once', (
       'kui-out-right': block('kui-out-right', 'to', ['opacity: 0', `translate: ${DIST} 0`]),
       'kui-in-inline-start': block('kui-in-inline-start', 'from', [FROM, `translate: calc(${DIST} * ${DIR}) 0`]),
       'kui-in-inline-end': block('kui-in-inline-end', 'from', [FROM, `translate: calc(${DIST} * ${DIR} * -1) 0`]),
+      'kui-in-up-right': block('kui-in-up-right', 'from', [FROM, `translate: ${DIST} ${DIST}`]),
     }
     const blocks = generatedKeyframeBlocks()
     for (const [id, css] of Object.entries(expected)) {

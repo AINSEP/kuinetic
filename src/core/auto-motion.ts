@@ -3,7 +3,7 @@ import type { ViewerDetail } from './deck-viewer.js'
 import type { PrepareContext } from './effect-context.js'
 import { isPausedByScope, watchPauseScope } from './pause-scope.js'
 import type { Cleanup } from './types.js'
-import { motionActive, spinAdvance } from '../shared/timing/cadence.js'
+import { clampPeriod, motionActive, spinAdvance } from '../shared/timing/cadence.js'
 
 /**
  * The library's one scheduler for motion that starts on its own: a deck's continuous `spin:` and
@@ -150,6 +150,9 @@ export function createAutoMotion(request: AutoMotionRequest): AutoMotion {
   }
 
   const win = ctx.win
+  const Observer = (win as Window & { IntersectionObserver?: typeof IntersectionObserver }).IntersectionObserver
+  const autoplayPeriod = Math.abs(autoplayMs)
+  const shortAutoplay = clampPeriod(autoplayMs) !== autoplayMs
   request.onAutoplayProgress?.(0)
   /*
    * Reduced motion starts paused rather than disabling the feature, which is `slideshow`'s rule:
@@ -159,7 +162,8 @@ export function createAutoMotion(request: AutoMotionRequest): AutoMotion {
   let userPaused = ctx.reducedMotion || request.startPaused === true
   let hovered = false
   let focused = false
-  let onscreen = true
+  // A short interval can expire before the observer's first offscreen report.
+  let onscreen = !Observer || !shortAutoplay
   let gesture = false
   let held = false
   /*
@@ -239,17 +243,17 @@ export function createAutoMotion(request: AutoMotionRequest): AutoMotion {
   }
 
   /** Arm the next autoplay step, unless one is already pending. */
-  const armAutoplay = (): void => {
+  const armAutoplay = (elapsed: number): void => {
     if (timer !== null) return
     timer = win.setTimeout(() => {
       clearAutoplay()
       step(autoplayMs > 0 ? 1 : -1)
       update()
-    }, Math.abs(autoplayMs))
+    }, Math.max(0, autoplayPeriod - elapsed))
     if (request.onAutoplayProgress) {
-      const startedAt = Date.now()
+      const startedAt = Date.now() - elapsed
       const tickTimer = (): void => {
-        request.onAutoplayProgress!(Math.max(0, Math.min(1, (Date.now() - startedAt) / Math.abs(autoplayMs))))
+        request.onAutoplayProgress!(Math.max(0, Math.min(1, (Date.now() - startedAt) / autoplayPeriod)))
         frame = requestFrame(tickTimer)
       }
       tickTimer()
@@ -266,10 +270,10 @@ export function createAutoMotion(request: AutoMotionRequest): AutoMotion {
     }
   }
 
-  function update(): void {
+  function update(elapsed = 0): void {
     const running = active()
     if (spinMs !== 0) (running ? startSpin : stopSpin)()
-    if (autoplayMs !== 0) (running ? armAutoplay : clearAutoplay)()
+    if (autoplayMs !== 0) (running ? armAutoplay : clearAutoplay)(elapsed)
   }
 
   const onEnter = (): void => { hovered = true; update() }
@@ -326,12 +330,19 @@ export function createAutoMotion(request: AutoMotionRequest): AutoMotion {
    * A realm with no observer is treated as always on screen — the motion still works, it just does
    * not stop.
    */
-  const Observer = (win as Window & { IntersectionObserver?: typeof IntersectionObserver })
-    .IntersectionObserver
   const observer = Observer
     ? new Observer((entries) => {
-        for (const entry of entries) onscreen = entry.isIntersecting
-        update()
+        let enteredAt: number | undefined
+        for (const entry of entries) {
+          if (!entry.isIntersecting) enteredAt = undefined
+          else if (!onscreen) enteredAt = entry.time
+          onscreen = entry.isIntersecting
+        }
+        // The browser timestamps the crossing before it delivers the observer callback.
+        if (shortAutoplay && enteredAt !== undefined) {
+          clearAutoplay()
+          update(Math.max(0, win.performance.now() - enteredAt))
+        } else update()
       })
     : null
   observer?.observe(el)

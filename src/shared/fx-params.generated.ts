@@ -1676,6 +1676,7 @@ export interface EffectParamsMap {
   "fade-out-up": RevealParams
   "fade-right": RevealParams
   "fade-up": RevealParams
+  "fade-up-right": RevealParams
   "fade-zoom-rise": FadeZoomParams
   "flip-card": CardToggleParams
   "flip-filter": FlipContainerParams

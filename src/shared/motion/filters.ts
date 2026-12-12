@@ -1,5 +1,5 @@
 import type { PresetDescriptor, PrimitiveDescriptor, TrackDeclaration, TrackDescriptor, TrackSet } from './descriptors.js'
-import { DISTANCE_PARAMETERS, ENTRANCE_TIMELINES, FAR, NONE, presetsOf, trackFrom, translate } from './entrances.js'
+import { DISTANCE_PARAMETERS, ENTRANCE_TIMELINES, FADE_UP_RIGHT, FAR, NONE, presetsOf, trackFrom, translate } from './entrances.js'
 import type { ParameterSchema } from '../types.js'
 import { FADE_ZOOM_RISE } from './scale.js'
 
@@ -124,4 +124,6 @@ export const COMBO_DESCRIPTORS: ReadonlyArray<{ readonly names: readonly string[
   { names: ['fade-up', 'blur-in'], preset: 'fade-blur-up' },
   { names: ['fade-in', 'blur-in'], preset: 'fade-blur-in' },
   { names: ['fade-up', 'zoom-in-up'], preset: FADE_ZOOM_RISE.name },
+  { names: ['fade-up', 'slide-right'], preset: FADE_UP_RIGHT.name },
+  { names: ['fade-up', 'fade-right'], preset: FADE_UP_RIGHT.name },
 ]

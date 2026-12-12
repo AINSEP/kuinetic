@@ -220,6 +220,22 @@ describe('compile — composition', () => {
     })
   })
 
+  it.each(['fade-up, slide-right', 'slide-right, fade-up', 'fade-up, fade-right'])(
+    'suggests a diagonal fade when %s collides', (declaration) => {
+      const plan = run(declaration)
+      expect(plan.fxNames).toEqual([declaration.split(',')[0]])
+      expect(plan.warnings.join()).toContain('Use the "fade-up-right" effect instead.')
+    },
+  )
+
+  it('compiles the diagonal fade with one track and a shared distance', () => {
+    const plan = run('fade-up-right distance:40px opacity:20% duration:600ms ease:ease-out')
+    expect(plan.warnings).toEqual([])
+    expect(plan.fxNames).toEqual(['fade-up-right'])
+    expect(plan.declarations['animation-name']).toBe('kui-in-up-right')
+    expect(plan.vars).toMatchObject({ '--kui-distance': '40px', '--kui-from-opacity': '0.2' })
+  })
+
   it('rejects a channel collision, keeps the first effect, and names both sides', () => {
     const plan = run('fade-up, fade-left')
     expect(plan.fxNames).toEqual(['fade-up'])

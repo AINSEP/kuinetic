@@ -76,6 +76,7 @@
     "test:pages": "npm run build && node scripts/run-browser-tests.mjs --only page-",
     "generate:css": "node scripts/generate-preset-css.mjs",
     "generate:fx": "node scripts/generate-fx-types.mjs",
+    "build:qa": "npm run generate:css && node scripts/build-visual-qa.mjs",
     "check:generated": "node scripts/generate-fx-types.mjs --check",
     "record": "npm run build && node scripts/verify-browser.mjs --record",
     "check:showcase": "npm run build && node scripts/check-showcase.mjs",
