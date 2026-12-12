@@ -656,10 +656,15 @@ The initial visible square is about 21vmin.
 > frame, not a blank box.
 >
 > ```html
-> <section data-kui="video-hero src:/media/hero.mp4 poster:/media/hero.jpg">
+> <section data-kui="pause-scope pause:#hero-pause, video-hero src:/media/hero.mp4 poster:/media/hero.jpg">
 >   <h1 data-kui="split-chars on:load">Animate anything</h1>
+>   <button type="button" id="hero-pause"></button>
 > </section>
 > ```
+>
+> Both video presets honor `pause-scope` on the same element or an ancestor. The library sets the
+> button's Pause/Play text and `aria-pressed`. A paused backdrop stays paused as it leaves and
+> re-enters view. Resuming honors `autoplay:` and reduced motion.
 >
 > **`slat-assemble`** slices a wrapped `<img>` into `slats:` background-sliced strips and flies
 > them in staggered, landing assembled over the original picture — the one `prep` name in this
@@ -2290,7 +2295,7 @@ these manage UI behaviour such as dialogs, an ARIA carousel, and popovers. They 
 > **Subtree pause (`pause-scope`).** The catalog uses `pause-scope` to pause its tiles. Use
 > `<section data-kui="pause-scope pause:.btn">` with an authored button whose `aria-pressed` state
 > tracks the pause. Set `paused:true` to start paused. The scope covers CSS animations, JavaScript
-> animations with a Web Animations handle, and participating schedulers.
+> animations with a Web Animations handle, managed video playback, and participating schedulers.
 
 > **Effect switcher (`switcher`).** Put `switcher stage:#preview` on a group of authored buttons.
 > Each button's `value` replaces and replays the stage's `data-kui`, and the selected button gets
