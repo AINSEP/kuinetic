@@ -45,7 +45,7 @@ describe('scroll — the eleven names', () => {
   })
 
   it.each(rows)('%s plays %s/%s and registers unchanged', (name, primitive, track, params) => {
-    const expected = { name, primitive, keyframes: track, ...(params ? { params } : {}) }
+    const expected = { name, primitive, keyframes: track, params: { ease: 'linear', ...params } }
     const descriptor = SCROLL_PRESET_DESCRIPTORS.find((candidate) => candidate.name === name)!
     expect(presetFromDescriptor(descriptor)).toEqual(expected)
     expect(registry.resolve(name)!.preset).toEqual(expected)
