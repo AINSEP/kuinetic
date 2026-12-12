@@ -49,11 +49,11 @@ A bare timing slot an effect cannot use is marked `honoured: false`, with the re
 
 Use `latch:true` to hold the final frame once a scroll-driven effect reaches the end of its range. Before the end, progress follows scroll in both directions. This works with native `timeline:scroll` and `timeline:view`, the progress published by pins for `timeline:pin`, and effects that scrub using the library's progress tracker. Reinstalling the effect clears the latch. Pins still follow their normal sticky range.
 
-Named `on:hover` accepts a touch tap alongside mouse hover and keyboard focus. With `on:hover/unhover`, tap once to play in and tap the same source again to play out. Scrolling gestures do not trigger a tap. Use raw pointer event names when the interaction needs the browser's pointer events directly.
+Named `on:hover` accepts a touch tap alongside mouse hover and keyboard focus. With `on:hover/unhover`, tap once to play in and tap the same source again to play out. Touch activation waits for a completed tap. Use raw pointer event names to respond to individual pointer events.
 
-Use `on:enter-hover` to play once on viewport entry and replay from the beginning when the visitor hovers, focuses, or taps after the animation finishes. For example, `fade-up on:enter-hover` keeps its entrance gate and accepts replay without reversing.
+Use `on:enter-hover` to play once on viewport entry and replay from the beginning when the visitor hovers, focuses, or taps after the animation finishes. For example, `fade-up on:enter-hover` waits for viewport entry, then replays forward on the next hover after completion.
 
-For ordinary child groups with `cascade:` or `spread:`, one-shot viewport entrances stagger only siblings reported together. Each partial group starts from its first arriving member, follows the authored order, and divides a `spread:` budget among the members in that arrival. A lone arrival adds no sibling delay.
+For ordinary child groups with `cascade:` or `spread:`, one-shot viewport entrances stagger only siblings reported together. Each partial group starts from its first arriving member, follows the authored order, and divides a `spread:` budget among the members in that arrival. A lone arrival uses its own delay.
 
 For viewport triggers such as `on:enter` and `on:enter/leave`, `root-margin:` adjusts the observer's viewport. Use one to four `px` or `%` values in top/right/bottom/left order. Quote a multi-value margin. For example, `fade-up root-margin:'0px 0px -15% 0px'` waits until the element crosses the inset bottom edge.
 
@@ -2493,7 +2493,7 @@ Changing `data-kui` from one carousel to another on a live host glides each card
 `release:free` adds a finite drag coast; ordinary rows still snap on release.
 True `dir="rtl"` reverses inline layout, drag mapping and horizontal keys; positive `spin:` travels right in RTL.
 
-Spatial decks accept `timeline:scroll distance:200vh`; the span moves one logical cycle and disables spin/autoplay. Add `start-offset:120` to begin 120 pixels later, or `start-offset:-120` to begin 120 pixels earlier. The offset shifts the whole span and follows the resolved scroll container.
+Spatial decks accept `timeline:scroll distance:200vh`. The span moves one logical cycle and disables spin and autoplay. Add `start-offset:120` to begin 120 pixels later, or `start-offset:-120` to begin 120 pixels earlier. The offset shifts the whole span and follows the resolved scroll container.
 The timeline also scrubs composed effects on that host and `control()` refuses its scroll-owned playhead; put time effects on a wrapper.
 `speed:true` publishes signed physical pixels per second as `--kui-motion-speed` for drag, spin and scroll, with a finite decay to zero.
 

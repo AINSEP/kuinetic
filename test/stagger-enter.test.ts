@@ -16,11 +16,14 @@ function setup(source: string) {
   document.body.innerHTML = source
   let deliver!: IntersectionObserverCallback
   const observer = { observe: vi.fn(), unobserve: vi.fn(), disconnect: vi.fn() } as unknown as IntersectionObserver
-  const createObserver = vi.fn((callback: IntersectionObserverCallback, _init: IntersectionObserverInit) => {
-    deliver = callback
-    return observer
+  const inits: IntersectionObserverInit[] = []
+  const binder = createActivationBinder({
+    createObserver(callback, init) {
+      deliver = callback
+      inits.push(init)
+      return observer
+    },
   })
-  const binder = createActivationBinder({ createObserver })
   animator = new Animator({ root: document.body, registry: catalogRegistry(), capabilities: CAPS, binder })
   animator.start()
   const item = (id: string): HTMLElement => document.getElementById(id)!
@@ -28,7 +31,7 @@ function setup(source: string) {
     deliver(states.map(([id, isIntersecting]) => ({ target: item(id), isIntersecting })) as unknown as IntersectionObserverEntry[], observer)
   }
   const stagger = (id: string): string => item(id).style.getPropertyValue('--kui-enter-offset')
-  return { item, notify, stagger, createObserver }
+  return { item, notify, stagger, inits }
 }
 
 it('compacts the arriving siblings, keeps their order, and restarts the rank for the next batch', () => {
@@ -90,11 +93,11 @@ it('uses the spread budget only for arrivals from the same group', () => {
 })
 
 it('gives a grouped target its scoped observation margin', () => {
-  const { item, notify, createObserver } = setup(`
+  const { item, notify, inits } = setup(`
     <section id="host" data-kui="fade-up target:.card cascade:80ms root-margin:-40px">
       <div id="card" class="card"></div>
     </section>`)
-  expect(createObserver.mock.calls.map(([, init]) => init)).toEqual([{ threshold: 0, rootMargin: '-40px' }])
+  expect(inits).toEqual([{ threshold: 0, rootMargin: '-40px' }])
   expect(item('card').dataset.kuiState).toBe('ready')
   notify(['host', true])
   expect(item('card').dataset.kuiState).toBe('running')
