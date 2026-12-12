@@ -1492,7 +1492,7 @@
               </div>
             </div>
 
-            <p class="kui-contract"><code id="flip-trigger-token">data-kui="flip-card trigger:hover-toggle"</code></p>
+            <p class="kui-contract"><code id="flip-trigger-token"></code></p>
             <div class="trigger-switch" role="group" aria-label="flip-card trigger value" data-kui="switcher stage:#showcase-flip-demo print:#flip-trigger-token">
               <span class="trigger-switch-label" aria-hidden="true">trigger:</span>
               <button type="button" class="trigger-chip" value="flip-card trigger:click">click</button>
@@ -1553,7 +1553,7 @@
                  `trigger:hover`, not the showcase's `hover-toggle` — these are short silent site
                  captures, not something you sit and watch, so the back is a peek that returns the
                  moment the pointer leaves rather than a state you have to undo. -->
-            <figure class="demo-card" style="--ar: 632 / 418" data-show-code>
+            <figure class="demo-card" style="--ar: 632 / 418" data-show-code="auto">
               <div class="matrix-flip" data-kui="flip-card trigger:hover">
                 <div class="kui-face-front" role="group" aria-label="IRIS_AI">
                   <video poster="./assets/webdesign/iris-ai-motion-poster.jpg" muted loop playsinline preload="none"
@@ -1571,7 +1571,6 @@
                   </video>
                 </div>
               </div>
-              <figcaption>data-kui="flip-card trigger:hover" · front face on data-kui="parallax-scale from:0.2 to:1 timeline:view"</figcaption>
             </figure>
           </div>
         </div>
@@ -1588,13 +1587,12 @@
             <figure class="demo-card" style="--ar: 692 / 400" data-kui="zoom-in timeline:view" data-show-code="auto">
               <img src="./assets/webdesign/hbo-got-hero.jpg" alt="The HBO Game of Thrones show page — Daenerys in close-up with a dragon on her shoulder beside the series title and a watch-trailer link" loading="lazy" />
             </figure>
-            <figure class="demo-card" style="--ar: 646 / 404" data-kui="bounce-in-up, rotate-in angle:180deg, blur-in timeline:view" data-show-code>
+            <figure class="demo-card" style="--ar: 646 / 404" data-kui="bounce-in-up, rotate-in angle:180deg, blur-in timeline:view" data-show-code="auto">
               <video data-kui="video" poster="./assets/webdesign/deadpool3-cinedaily-hero-poster.jpg" muted loop playsinline preload="none"
                      aria-label="The Cine Daily film-news site running a Deadpool III feature — the character stands arms crossed over an oversized DEADPOOL title with the cast listed above">
                 <source src="./assets/webdesign/deadpool3-cinedaily-hero.webm" type="video/webm" />
                 <source src="./assets/webdesign/deadpool3-cinedaily-hero.mp4" type="video/mp4" />
               </video>
-              <figcaption>data-kui="bounce-in-up, rotate-in angle:180deg, blur-in timeline:view"</figcaption>
             </figure>
           </div>
         </div>
@@ -1602,13 +1600,12 @@
         <div class="matrix-group">
           <p class="matrix-group-label">Reveal, fade &amp; skew</p>
           <div class="demo-grid">
-            <figure class="demo-card" style="--ar: 1200 / 900" data-kui="reveal-once" data-show-code>
+            <figure class="demo-card" style="--ar: 1200 / 900" data-kui="reveal-once" data-show-code="auto">
               <video data-kui="video" poster="./assets/webdesign/fuselab-spatial-clinic-poster.jpg" muted loop playsinline preload="none"
                      aria-label="A spatial clinic-scheduling interface by fuselab creative — translucent patient cards and a weekly availability grid floating in a sunlit living room, panels sliding and resolving as a doctor's calendar fills in">
                 <source src="./assets/webdesign/fuselab-spatial-clinic.webm" type="video/webm" />
                 <source src="./assets/webdesign/fuselab-spatial-clinic.mp4" type="video/mp4" />
               </video>
-              <figcaption>data-kui="reveal-once"</figcaption>
             </figure>
             <figure class="demo-card" style="--ar: 736 / 505" data-kui="scroll-fade timeline:view" data-show-code="auto">
               <img src="./assets/webdesign/modera-furniture-spatial-ui.jpg" alt="The MODERA furniture store as a spatial interface — a translucent glass shopping panel floating in a dark room above a low leather sofa, showing an armchair listing, a Great Value Deals card, and a team panel" loading="lazy" />
@@ -1698,7 +1695,7 @@
         <div class="matrix-group">
           <p class="matrix-group-label">Pinning</p>
 
-          <figure class="pin-section-figure" data-show-code>
+          <figure class="pin-section-figure">
             <!-- Used to sit here, above the stage, on the reasoning that a control naming an effect
                  has to be next to that effect. True, but incomplete: "next to" only got the reader
                  the caption for the one screen before the pin engaged — the instant the 200vh hold
@@ -1710,8 +1707,8 @@
                  `.track-stage`: `position: absolute` decouples it from the card's own
                  `align-content: center`, so it does not shift the video+list composition. -->
             <div class="pin-section-stage">
-              <div class="pin-section-card" data-kui="pin-section distance:200vh">
-                <figcaption class="kui-contract pin-section-contract"><code>data-kui="pin-section distance:200vh"</code></figcaption>
+              <div class="pin-section-card" id="pin-section-demo" data-kui="pin-section distance:200vh">
+                <figcaption class="kui-contract pin-section-contract"><code data-show-code-caption></code><button type="button" class="kui-show-code-toggle" data-show-code-target="pin-section-demo">Show code</button></figcaption>
                 <div class="pin-section-media">
                   <div id="pin-flip-demo" data-kui="flip-card">
                     <div class="kui-face-front" role="group" aria-label="7 Minutes">
@@ -1869,22 +1866,22 @@
 
         <div class="matrix-group">
           <p class="matrix-group-label">Progress &amp; steps</p>
-          <p class="kui-contract"><code>data-kui="scroll-progress distance:140vh"</code><button type="button" class="kui-show-code-toggle" data-show-code-target="progress-demo">Show code</button></p>
-          <p class="kui-contract"><code>data-kui="scroll-progress smooth:true distance:140vh"</code><button type="button" class="kui-show-code-toggle" data-show-code-target="progress-demo">Show code</button></p>
-          <p class="kui-contract"><code>data-kui="scroll-progress smooth:true page:true"</code><button type="button" class="kui-show-code-toggle" data-show-code-target="progress-demo">Show code</button></p>
-          <div class="progress-room" id="progress-demo">
+          <p class="kui-contract"><code data-show-code-caption></code><button type="button" class="kui-show-code-toggle" data-show-code-target="progress-local">Show code</button></p>
+          <p class="kui-contract"><code data-show-code-caption></code><button type="button" class="kui-show-code-toggle" data-show-code-target="progress-smooth">Show code</button></p>
+          <p class="kui-contract"><code data-show-code-caption></code><button type="button" class="kui-show-code-toggle" data-show-code-target="progress-page">Show code</button></p>
+          <div class="progress-room">
             <div class="progress-stage">
               <div class="progress-pair">
-                <figure class="progress-wipe" data-kui="scroll-progress distance:140vh">
+                <figure class="progress-wipe" id="progress-local" data-kui="scroll-progress distance:140vh">
                   <img src="./assets/dark-premium/dark-03.jpg" alt="The Arko Bureau interiors site — a huge ARKOBUREAU wordmark over a dark kitchen with white blossoms" loading="lazy" />
                   <figcaption>scroll-progress</figcaption>
                 </figure>
-                <figure class="progress-wipe" data-kui="scroll-progress smooth:true distance:140vh">
+                <figure class="progress-wipe" id="progress-smooth" data-kui="scroll-progress smooth:true distance:140vh">
                   <img src="./assets/dark-premium/dark-04.jpg" alt="A branding studio hero — a glossy orange 3D asterisk beside the line Moving Brands Forward" loading="lazy" />
                   <figcaption>scroll-progress smooth:true</figcaption>
                 </figure>
               </div>
-              <div class="progress-page" data-kui="scroll-progress smooth:true page:true" aria-hidden="true"><span></span></div>
+              <div class="progress-page" id="progress-page" data-kui="scroll-progress smooth:true page:true" aria-hidden="true"><span></span></div>
             </div>
           </div>
 
