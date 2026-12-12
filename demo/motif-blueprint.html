@@ -874,13 +874,13 @@
 
       <p class="fig">Sheet 01 &nbsp;/&nbsp; Fig. 00 &nbsp;/&nbsp; Title block</p>
 
-      <h1 class="mark" data-kui="fade-in 420ms 0ms steps(5,end)">k<b>UI</b>netic</h1>
+      <h1 class="mark" data-kui="fade-in 420ms delay:0ms ease:steps(5,end)">k<b>UI</b>netic</h1>
 
-      <p class="spec-line" data-kui="fade-up 460ms 120ms steps(6,end)">
+      <p class="spec-line" data-kui="fade-up 460ms delay:120ms ease:steps(6,end)">
         A CSS animation library<br />authored in HTML attributes
       </p>
 
-      <p class="lede" data-kui="fade-up 460ms 220ms steps(6,end)">
+      <p class="lede" data-kui="fade-up 460ms delay:220ms ease:steps(6,end)">
         You write one attribute on one element — <code>data-kui="fade-up"</code> — and the library
         compiles it into a real CSS <code>@keyframes</code> animation and, where the browser has
         them, a native scroll-driven timeline. <b>No animation loop. No JavaScript to write.</b>
@@ -894,12 +894,12 @@
            one's
            counter runs on its own. -->
       <div class="titleblock" data-kui="cascade:70ms">
-        <div class="tb" data-kui="fade-up 420ms 0ms steps(5,end)"><span class="tb-k">Effects</span><span class="tb-v" data-kui="count-up 1200ms to:255">0</span></div>
-        <div class="tb" data-kui="fade-up 420ms 0ms steps(5,end)"><span class="tb-k">Primitives</span><span class="tb-v" data-kui="count-up 1200ms to:31">0</span></div>
-        <div class="tb" data-kui="fade-up 420ms 0ms steps(5,end)"><span class="tb-k">CSS keyframes</span><span class="tb-v" data-kui="count-up 1200ms to:168">0</span></div>
-        <div class="tb" data-kui="fade-up 420ms 0ms steps(5,end)"><span class="tb-k">Sections</span><span class="tb-v" data-kui="count-up 1200ms to:15">0</span></div>
-        <div class="tb" data-kui="fade-up 420ms 0ms steps(5,end)"><span class="tb-k">Files to add</span><span class="tb-v" data-kui="count-up 1200ms to:2">0</span></div>
-        <div class="tb" data-kui="fade-up 420ms 0ms steps(5,end)"><span class="tb-k">Build step</span><span class="tb-v sm">NONE</span></div>
+        <div class="tb" data-kui="fade-up 420ms delay:0ms ease:steps(5,end)"><span class="tb-k">Effects</span><span class="tb-v" data-kui="count-up 1200ms to:255">0</span></div>
+        <div class="tb" data-kui="fade-up 420ms delay:0ms ease:steps(5,end)"><span class="tb-k">Primitives</span><span class="tb-v" data-kui="count-up 1200ms to:31">0</span></div>
+        <div class="tb" data-kui="fade-up 420ms delay:0ms ease:steps(5,end)"><span class="tb-k">CSS keyframes</span><span class="tb-v" data-kui="count-up 1200ms to:168">0</span></div>
+        <div class="tb" data-kui="fade-up 420ms delay:0ms ease:steps(5,end)"><span class="tb-k">Sections</span><span class="tb-v" data-kui="count-up 1200ms to:15">0</span></div>
+        <div class="tb" data-kui="fade-up 420ms delay:0ms ease:steps(5,end)"><span class="tb-k">Files to add</span><span class="tb-v" data-kui="count-up 1200ms to:2">0</span></div>
+        <div class="tb" data-kui="fade-up 420ms delay:0ms ease:steps(5,end)"><span class="tb-k">Build step</span><span class="tb-v sm">NONE</span></div>
       </div>
 
       <div class="keys">
@@ -941,8 +941,8 @@
   <div class="wrap">
     <section class="plate" id="mechanism">
       <p class="fig">Fig. 01 &nbsp;/&nbsp; Mechanism &nbsp;/&nbsp; Exploded view</p>
-      <h2 class="plate-h" data-kui="fade-up 460ms 0ms steps(6,end)">One attribute in.<br />Three real CSS artefacts out.</h2>
-      <p class="lede" data-kui="fade-up 460ms 80ms steps(6,end)">
+      <h2 class="plate-h" data-kui="fade-up 460ms delay:0ms ease:steps(6,end)">One attribute in.<br />Three real CSS artefacts out.</h2>
+      <p class="lede" data-kui="fade-up 460ms delay:80ms ease:steps(6,end)">
         Nothing here is a metaphor for compilation. The attribute is parsed, resolved against a
         registry, and turned into ordinary CSS the browser runs on its own. Each panel below is
         quoted from the file named on it.
@@ -951,17 +951,16 @@
       <div class="mech">
 
         <!-- INPUT --------------------------------------------------------------------------- -->
-        <div class="frame mech-src" data-kui="fade-up 480ms 0ms steps(6,end)">
+        <div class="frame mech-src" data-kui="fade-up 480ms delay:0ms ease:steps(6,end)">
           <p class="ref">Ref. IN — authored markup <span class="src">your page</span></p>
 <pre><code>&lt;h2 <span class="k">data-kui="fade-up"</span>&gt;
   One attribute.
 &lt;/h2&gt;</code></pre>
 
           <p class="note" style="margin-top:0.9rem">
-            That is the whole authoring surface. Timing is positional and optional —
-            <code>fade-up 900ms 150ms ease-out</code> reads duration, delay, easing, in that
-            order. <code>steps(8,end)</code> is a legal easing token too, which is what gives this
-            sheet its stepped, plotted motion.
+            Timing is optional. <code>fade-up 900ms delay:150ms ease:ease-out</code> sets the
+            duration, delay, and easing. <code>ease:steps(8,end)</code> gives this sheet its
+            stepped, plotted motion.
           </p>
 
           <div class="stamp">
@@ -982,7 +981,7 @@
 
           <div class="mech-row">
             <div class="lead" aria-hidden="true"><s></s><i></i><u></u></div>
-            <div class="frame" data-kui="fade-left 460ms 60ms steps(6,end)">
+            <div class="frame" data-kui="fade-left 460ms delay:60ms ease:steps(6,end)">
               <p class="ref">Ref. A-1 — parameter defaults <span class="src">src/css/presets.generated.css:412</span></p>
 <pre><code><span class="c">/* generated from the preset's declared params */</span>
 [data-kui-fx~=<span class="k">'fade-up'</span>] {
@@ -999,7 +998,7 @@
 
           <div class="mech-row">
             <div class="lead" aria-hidden="true"><s></s><i></i><u></u></div>
-            <div class="frame" data-kui="fade-left 460ms 140ms steps(6,end)">
+            <div class="frame" data-kui="fade-left 460ms delay:140ms ease:steps(6,end)">
               <p class="ref">Ref. A-2 — the keyframe block <span class="src">src/css/entrance.css:23</span></p>
 <pre><code>@keyframes <span class="k">kui-in-up</span> {
   from {
@@ -1016,7 +1015,7 @@
 
           <div class="mech-row">
             <div class="lead" aria-hidden="true"><s></s><i></i><u></u></div>
-            <div class="frame" data-kui="fade-left 460ms 220ms steps(6,end)">
+            <div class="frame" data-kui="fade-left 460ms delay:220ms ease:steps(6,end)">
               <p class="ref">Ref. A-3 — the declaration written on the element <span class="src">src/core/compile.ts:287</span></p>
 <pre><code>animation-name: <span class="k">kui-in-up</span>;
 animation-duration: var(--kui-reveal-duration, 600ms);
@@ -1054,8 +1053,8 @@ animation-fill-mode: both;</code></pre>
   <div class="wrap">
     <section class="plate" id="specimen">
       <p class="fig">Fig. 02 &nbsp;/&nbsp; Specimen &nbsp;/&nbsp; Component selector</p>
-      <h2 class="plate-h" data-kui="fade-up 460ms 0ms steps(6,end)">Throw a switch. Read the instrument.</h2>
-      <p class="lede" data-kui="fade-up 460ms 80ms steps(6,end)">
+      <h2 class="plate-h" data-kui="fade-up 460ms delay:0ms ease:steps(6,end)">Throw a switch. Read the instrument.</h2>
+      <p class="lede" data-kui="fade-up 460ms delay:80ms ease:steps(6,end)">
         Each switch writes a different <code>data-kui</code> value onto the same specimen and the
         runtime recompiles it in place. No rebuild, no re-render, nothing else on the page
         touched. The readout under the plate is <b>measured off the live element</b> after each
@@ -1064,7 +1063,7 @@ animation-fill-mode: both;</code></pre>
 
       <div class="spec" data-playground>
 
-        <div class="frame" data-kui="fade-up 480ms 0ms steps(6,end)">
+        <div class="frame" data-kui="fade-up 480ms delay:0ms ease:steps(6,end)">
           <p class="ref">Ref. B-1 — selector bank <span class="src">14 positions</span></p>
           <div class="switches" role="group" aria-label="Choose an effect">
             <button type="button" class="sw" aria-pressed="true"  data-fx="wipe-circle 1400ms">wipe-circle</button>
@@ -1080,16 +1079,15 @@ animation-fill-mode: both;</code></pre>
             <button type="button" class="sw" aria-pressed="false" data-fx="zoom-in-up 1400ms">zoom-in-up</button>
             <button type="button" class="sw" aria-pressed="false" data-fx="flip-in-x 1400ms">flip-in-x</button>
             <button type="button" class="sw" aria-pressed="false" data-fx="roll-in 1400ms">roll-in</button>
-            <button type="button" class="sw" aria-pressed="false" data-fx="fade-up 900ms 0ms steps(8,end)">fade-up · steps(8)</button>
+            <button type="button" class="sw" aria-pressed="false" data-fx="fade-up 900ms delay:0ms ease:steps(8,end)">fade-up · steps(8)</button>
           </div>
           <p class="note" style="margin-top:0.9rem">
             The last position is the same <code>fade-up</code> from Fig. 01 with a
-            <code>steps(8,end)</code> easing token in the third positional slot — the plotted,
-            eight-frame version of an otherwise smooth ramp.
+            stepped easing <code>ease:steps(8,end)</code>, which advances the ramp in eight frames.
           </p>
         </div>
 
-        <div class="frame stage-frame" data-kui="fade-up 480ms 100ms steps(6,end)">
+        <div class="frame stage-frame" data-kui="fade-up 480ms delay:100ms ease:steps(6,end)">
           <!-- The attribute goes on the wrapper, not the <img>: `slat-assemble` builds a stage of
                slats around the picture it is given, so it needs a wrapper — and every other
                entrance works on a wrapper too, keeping all 14 positions on one footing. -->
@@ -1116,8 +1114,8 @@ animation-fill-mode: both;</code></pre>
   <div class="wrap">
     <section class="plate" id="profile">
       <p class="fig">Fig. 03 &nbsp;/&nbsp; Motion profile &nbsp;/&nbsp; Plotted traces</p>
-      <h2 class="plate-h" data-kui="fade-up 460ms 0ms steps(6,end)">Easing is a value you type.</h2>
-      <p class="lede" data-kui="fade-up 460ms 80ms steps(6,end)">
+      <h2 class="plate-h" data-kui="fade-up 460ms delay:0ms ease:steps(6,end)">Easing is a value you type.</h2>
+      <p class="lede" data-kui="fade-up 460ms delay:80ms ease:steps(6,end)">
         The third positional argument. A keyword, a <code>cubic-bezier()</code>, a
         <code>steps()</code>, or one of the library's named curves. Each trace below is the real
         function, plotted progress against time — and each one is drawn on screen by
@@ -1126,38 +1124,38 @@ animation-fill-mode: both;</code></pre>
 
       <div class="profiles" data-kui="cascade:180ms">
 
-        <figure class="profile frame" data-kui="fade-up 460ms 0ms steps(6,end)">
+        <figure class="profile frame" data-kui="fade-up 460ms delay:0ms ease:steps(6,end)">
           <p class="ref">Ref. C-1 <span class="src">keyword</span></p>
           <svg viewBox="0 -62 200 172" role="img" aria-label="Plot of the ease-out easing curve: a fast start settling smoothly into the target">
             <line class="target" x1="0" y1="0" x2="200" y2="0" />
             <rect class="box" x="0.5" y="0.5" width="199" height="99" />
             <path class="trace" stroke="#4fd8ff" pathLength="100"
                   d="M 0 100 C 0 100 116 0 200 0"
-                  data-kui="draw-stroke 1300ms 0ms linear on:enter" />
+                  data-kui="draw-stroke 1300ms delay:0ms ease:linear on:enter" />
           </svg>
           <figcaption><b>ease-out</b>cubic-bezier(0, 0, 0.58, 1). The default for every entrance preset in the catalogue.</figcaption>
         </figure>
 
-        <figure class="profile frame" data-kui="fade-up 460ms 0ms steps(6,end)">
+        <figure class="profile frame" data-kui="fade-up 460ms delay:0ms ease:steps(6,end)">
           <p class="ref">Ref. C-2 <span class="src">stepped</span></p>
           <svg viewBox="0 -62 200 172" role="img" aria-label="Plot of the steps(8, end) easing function: eight equal jumps forming a staircase">
             <line class="target" x1="0" y1="0" x2="200" y2="0" />
             <rect class="box" x="0.5" y="0.5" width="199" height="99" />
             <path class="trace" stroke="#4fd8ff" pathLength="100"
                   d="M 0 100 H 25 V 87.5 H 50 V 75 H 75 V 62.5 H 100 V 50 H 125 V 37.5 H 150 V 25 H 175 V 12.5 H 200 V 0"
-                  data-kui="draw-stroke 1300ms 240ms linear on:enter" />
+                  data-kui="draw-stroke 1300ms delay:240ms ease:linear on:enter" />
           </svg>
           <figcaption><b>steps(8, end)</b>Eight discrete frames instead of a ramp. Everything on this sheet moves this way.</figcaption>
         </figure>
 
-        <figure class="profile frame" data-kui="fade-up 460ms 0ms steps(6,end)">
+        <figure class="profile frame" data-kui="fade-up 460ms delay:0ms ease:steps(6,end)">
           <p class="ref">Ref. C-3 <span class="src">named</span></p>
           <svg viewBox="0 -62 200 172" role="img" aria-label="Plot of the back-out easing curve: overshoots past the target before settling back onto it">
             <line class="target" x1="0" y1="0" x2="200" y2="0" />
             <rect class="box" x="0.5" y="0.5" width="199" height="99" />
             <path class="trace" stroke="#ffb454" pathLength="100"
                   d="M 0 100 C 68 -56 128 0 200 0"
-                  data-kui="draw-stroke 1300ms 480ms linear on:enter" />
+                  data-kui="draw-stroke 1300ms delay:480ms ease:linear on:enter" />
           </svg>
           <figcaption><b>--kui-ease-back-out</b>cubic-bezier(0.34, 1.56, 0.64, 1). Rises above 1 and comes back — the overshoot <code>pop-in</code> uses.</figcaption>
         </figure>
@@ -1167,10 +1165,10 @@ animation-fill-mode: both;</code></pre>
       <p class="note" style="margin-top:1.3rem">
         <span class="tag">Ref</span>
         Named curves are declared once in <code>src/css/base.css:15–30</code> and reachable from
-        any attribute as a bare word: <code>data-kui="pop-in 500ms 0ms back-out"</code>. The draws
+        any attribute via <code>ease:</code>, as in <code>data-kui="pop-in 500ms delay:0ms ease:back-out"</code>. The draws
         themselves are <code>linear</code>, on purpose: a plotter head travels at constant speed,
         and the easing being demonstrated is in the shape of the curve, not in the pen. Traces
-        drawn with <code>data-kui="draw-stroke 1300ms 240ms linear on:enter"</code> on a
+        drawn with <code>data-kui="draw-stroke 1300ms delay:240ms ease:linear on:enter"</code> on a
         <code>&lt;path pathLength="100"&gt;</code> — <code>pathLength</code> normalises the path to
         100 units, which is the default <code>--kui-path-length</code>, so the draw needs no
         measurement and the library never calls <code>getTotalLength()</code>.
@@ -1184,15 +1182,15 @@ animation-fill-mode: both;</code></pre>
   <div class="wrap">
     <section class="plate" id="channels">
       <p class="fig">Fig. 04 &nbsp;/&nbsp; Channel allocation &nbsp;/&nbsp; Bus assignment</p>
-      <h2 class="plate-h" data-kui="fade-up 460ms 0ms steps(6,end)">Two effects share one element<br />only if they share no property.</h2>
-      <p class="lede" data-kui="fade-up 460ms 80ms steps(6,end)">
+      <h2 class="plate-h" data-kui="fade-up 460ms delay:0ms ease:steps(6,end)">Two effects share one element<br />only if they share no property.</h2>
+      <p class="lede" data-kui="fade-up 460ms delay:80ms ease:steps(6,end)">
         Every primitive declares which CSS properties it owns — its <b>channels</b>. Comma-separate
         two whose channels are disjoint and they compile into one animation. Comma-separate two
         that both want <code>translate</code> and the library keeps the first and warns in the
         console naming both. Never a silent drop.
       </p>
 
-      <div class="matrix-scroll" data-kui="fade-up 460ms 120ms steps(6,end)">
+      <div class="matrix-scroll" data-kui="fade-up 460ms delay:120ms ease:steps(6,end)">
         <table class="matrix">
           <caption class="note" style="text-align:left; padding-bottom:0.6rem">
             10 of 31 primitive families. Full table in docs/catalog.md.
@@ -1227,7 +1225,7 @@ animation-fill-mode: both;</code></pre>
       </p>
 
       <div class="verdicts">
-        <div class="verdict ok" data-kui="fade-up 460ms 0ms steps(6,end)">
+        <div class="verdict ok" data-kui="fade-up 460ms delay:0ms ease:steps(6,end)">
           <p class="verdict-h">Composes — channels disjoint</p>
 <pre><code>&lt;h1 data-kui="<span class="k">slide-up 800ms, blur-in 400ms</span>"&gt;</code></pre>
           <p class="note" style="margin-top:0.6rem">
@@ -1235,7 +1233,7 @@ animation-fill-mode: both;</code></pre>
             compiled declaration, two comma-separated tracks in each longhand list.
           </p>
         </div>
-        <div class="verdict bad" data-kui="fade-up 460ms 90ms steps(6,end)">
+        <div class="verdict bad" data-kui="fade-up 460ms delay:90ms ease:steps(6,end)">
           <p class="verdict-h">Collides — both write translate</p>
 <pre><code>&lt;h1 data-kui="<span class="a">fade-up, slide-right</span>"&gt;</code></pre>
           <p class="note" style="margin-top:0.6rem">
@@ -1253,8 +1251,8 @@ animation-fill-mode: both;</code></pre>
   <div class="wrap">
     <section class="plate" id="axes">
       <p class="fig">Fig. 05 &nbsp;/&nbsp; Drive &nbsp;/&nbsp; Two independent axes</p>
-      <h2 class="plate-h" data-kui="fade-up 460ms 0ms steps(6,end)">What starts it, and what drives it,<br />are different questions.</h2>
-      <p class="lede" data-kui="fade-up 460ms 80ms steps(6,end)">
+      <h2 class="plate-h" data-kui="fade-up 460ms delay:0ms ease:steps(6,end)">What starts it, and what drives it,<br />are different questions.</h2>
+      <p class="lede" data-kui="fade-up 460ms delay:80ms ease:steps(6,end)">
         The most common mistake with this library is treating <code>on:</code> and
         <code>timeline:</code> as two tiers of the same setting. They are separate axes. One says
         when the animation is released; the other says what supplies its progress — a clock, or
@@ -1263,7 +1261,7 @@ animation-fill-mode: both;</code></pre>
 
       <div class="axes">
 
-        <div class="frame" data-kui="fade-up 480ms 0ms steps(6,end)">
+        <div class="frame" data-kui="fade-up 480ms delay:0ms ease:steps(6,end)">
           <p class="ref">Ref. D-1 — activation <span class="src">a clock drives it</span></p>
 <pre><code>&lt;figure data-kui="fade-up <span class="k">on:enter</span>"&gt;</code></pre>
           <p class="note" style="margin-top:0.8rem">
@@ -1278,7 +1276,7 @@ animation-fill-mode: both;</code></pre>
           </div>
         </div>
 
-        <div class="frame" data-kui="fade-up 480ms 100ms steps(6,end)">
+        <div class="frame" data-kui="fade-up 480ms delay:100ms ease:steps(6,end)">
           <p class="ref">Ref. D-2 — timeline <span class="src">scroll drives it</span></p>
 <pre><code>&lt;figure data-kui="scroll-desaturate <span class="k">timeline:view</span>"&gt;
 
@@ -1319,64 +1317,64 @@ animation-range: <span class="a">entry 0% cover 60%</span>;</code></pre>
   <div class="wrap">
     <section class="plate" id="sheet-index">
       <p class="fig">Fig. 06 &nbsp;/&nbsp; Sheet index &nbsp;/&nbsp; Drawing set</p>
-      <h2 class="plate-h" data-kui="fade-up 460ms 0ms steps(6,end)">255 effects, drawn on nine further sheets.</h2>
-      <p class="lede" data-kui="fade-up 460ms 80ms steps(6,end)">
+      <h2 class="plate-h" data-kui="fade-up 460ms delay:0ms ease:steps(6,end)">255 effects, drawn on nine further sheets.</h2>
+      <p class="lede" data-kui="fade-up 460ms delay:80ms ease:steps(6,end)">
         Not one wall. Each sheet takes a section of the catalogue and shows every name in it
         running, with the attribute that produced it printed alongside.
       </p>
 
       <nav class="index" aria-label="Demo sheets" data-kui="cascade:45ms">
 
-        <a class="idx" href="./reveals.html" data-kui="fade-up 400ms 0ms steps(5,end)">
+        <a class="idx" href="./reveals.html" data-kui="fade-up 400ms delay:0ms ease:steps(5,end)">
           <span class="idx-no">SHT. 02</span>
           <span class="idx-title">Reveals</span>
           <span class="idx-desc">Section A — the entrance and exit matrix. 48 names over 29 keyframe blocks, plus composition, parameters and triggers.</span>
           <span class="idx-arrow" aria-hidden="true">→</span>
         </a>
 
-        <a class="idx" href="./scroll.html" data-kui="fade-up 400ms 0ms steps(5,end)">
+        <a class="idx" href="./scroll.html" data-kui="fade-up 400ms delay:0ms ease:steps(5,end)">
           <span class="idx-no">SHT. 03</span>
           <span class="idx-title">Scroll</span>
           <span class="idx-desc">Sections B and C — parallax, progress, pinning, scrollytelling, frame scrubbing. Native CSS timelines where the browser has them, a shared JS orchestrator where it does not.</span>
           <span class="idx-arrow" aria-hidden="true">→</span>
         </a>
 
-        <a class="idx" href="./text.html" data-kui="fade-up 400ms 0ms steps(5,end)">
+        <a class="idx" href="./text.html" data-kui="fade-up 400ms delay:0ms ease:steps(5,end)">
           <span class="idx-no">SHT. 04</span>
           <span class="idx-title">Text</span>
           <span class="idx-desc">Section D — 26 names. Segmentation, typing, scramble, colour and line, variable-font axes, marquee. One accessible reading of the text preserved throughout.</span>
           <span class="idx-arrow" aria-hidden="true">→</span>
         </a>
 
-        <a class="idx" href="./data-hover.html" data-kui="fade-up 400ms 0ms steps(5,end)">
+        <a class="idx" href="./data-hover.html" data-kui="fade-up 400ms delay:0ms ease:steps(5,end)">
           <span class="idx-no">SHT. 05</span>
           <span class="idx-title">Data &amp; Hover</span>
           <span class="idx-desc">Sections F and I — counters, rings, gauges and sparklines, alongside button, border, link, icon, tilt and cursor effects.</span>
           <span class="idx-arrow" aria-hidden="true">→</span>
         </a>
 
-        <a class="idx" href="./interactive.html" data-kui="fade-up 400ms 0ms steps(5,end)">
+        <a class="idx" href="./interactive.html" data-kui="fade-up 400ms delay:0ms ease:steps(5,end)">
           <span class="idx-no">SHT. 06</span>
           <span class="idx-title">Interactive</span>
           <span class="idx-desc">Gestures and physics plus section H — drag, throw, swipe, magnetic pull, long-press, and FLIP layout transitions driven by a spring integrator.</span>
           <span class="idx-arrow" aria-hidden="true">→</span>
         </a>
 
-        <a class="idx" href="./ambient-feedback.html" data-kui="fade-up 400ms 0ms steps(5,end)">
+        <a class="idx" href="./ambient-feedback.html" data-kui="fade-up 400ms delay:0ms ease:steps(5,end)">
           <span class="idx-no">SHT. 07</span>
           <span class="idx-title">Ambient &amp; Feedback</span>
           <span class="idx-desc">Sections J and K — gradient meshes, aurora, noise, scanlines, drifting grids; then spinners, skeletons, toasts and click reactions.</span>
           <span class="idx-arrow" aria-hidden="true">→</span>
         </a>
 
-        <a class="idx" href="./icons-transitions.html" data-kui="fade-up 400ms 0ms steps(5,end)">
+        <a class="idx" href="./icons-transitions.html" data-kui="fade-up 400ms delay:0ms ease:steps(5,end)">
           <span class="idx-no">SHT. 08</span>
           <span class="idx-title">Icons &amp; Transitions <span class="hid">[UNLISTED]</span></span>
           <span class="idx-desc">Sections E and L — every SVG draw, fill, morph and icon toggle, plus the page-transition presets.</span>
           <span class="idx-arrow" aria-hidden="true">→</span>
         </a>
 
-        <a class="idx" href="./three-d.html" data-kui="fade-up 400ms 0ms steps(5,end)">
+        <a class="idx" href="./three-d.html" data-kui="fade-up 400ms delay:0ms ease:steps(5,end)">
           <span class="idx-no">SHT. 09</span>
           <span class="idx-title">3D &amp; Perspective <span class="hid">[UNLISTED]</span></span>
           <span class="idx-desc">Section N — card-flip-x, cube-rotate, book-page-turn, fold-panel. Real keyframes with a perspective() transform, zero animation-loop JS.</span>
@@ -1399,10 +1397,10 @@ animation-range: <span class="a">entry 0% cover 60%</span>;</code></pre>
   <div class="wrap">
     <section class="plate" id="install">
       <p class="fig">Fig. 07 &nbsp;/&nbsp; Installation &nbsp;/&nbsp; Bill of materials</p>
-      <h2 class="plate-h" data-kui="fade-up 460ms 0ms steps(6,end)">Two files. No bundler.</h2>
+      <h2 class="plate-h" data-kui="fade-up 460ms delay:0ms ease:steps(6,end)">Two files. No bundler.</h2>
 
       <div class="install">
-        <div class="frame" data-kui="fade-up 480ms 0ms steps(6,end)">
+        <div class="frame" data-kui="fade-up 480ms delay:0ms ease:steps(6,end)">
           <p class="ref">Ref. E-1 — drop-in <span class="src">docs/getting-started.md</span></p>
 <pre><code>&lt;link rel="stylesheet" href="<span class="k">./kuinetic.css</span>"&gt;
 &lt;script src="<span class="k">./kuinetic.js</span>"&gt;&lt;/script&gt;
@@ -1416,7 +1414,7 @@ animation-range: <span class="a">entry 0% cover 60%</span>;</code></pre>
           </p>
         </div>
 
-        <div class="frame" data-kui="fade-up 480ms 100ms steps(6,end)">
+        <div class="frame" data-kui="fade-up 480ms delay:100ms ease:steps(6,end)">
           <p class="ref">Ref. E-2 — with a bundler</p>
 <pre><code>import { kuinetic } from '<span class="k">kuinetic</span>'
 import '<span class="k">kuinetic/css</span>'

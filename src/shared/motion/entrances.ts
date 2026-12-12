@@ -51,6 +51,16 @@ export const REVEAL_DESCRIPTOR: PrimitiveDescriptor = {
   timelines: ENTRANCE_TIMELINES,
 }
 
+export const DIRECTION_REVEAL_DESCRIPTOR: PrimitiveDescriptor = {
+  id: 'direction-reveal',
+  channels: REVEAL_DESCRIPTOR.channels,
+  parameters: DISTANCE_PARAMETERS,
+  timelines: ['time'],
+  activations: ['enter', 'manual'],
+  defaultActivation: 'enter',
+  reducedMotion: 'disable',
+}
+
 const OPACITY_FROM: TrackDeclaration = { property: 'opacity', values: [{ param: 'opacity' }] }
 export const NONE = { literal: '0' } as const
 export const FAR = { param: 'distance' } as const
@@ -78,7 +88,7 @@ const trackIn = (id: string, move?: TrackDeclaration): TrackDescriptor =>
   trackFrom(id, move ? [OPACITY_FROM, move] : [OPACITY_FROM])
 
 /** An exit names only `to`, and always fades to 0. */
-const trackOut = (id: string, move?: TrackDeclaration): TrackDescriptor =>
+export const trackOut = (id: string, move?: TrackDeclaration): TrackDescriptor =>
   trackTo(id, [{ property: 'opacity', values: [{ literal: '0' }] }, ...(move ? [move] : [])])
 
 // Keyframes are named for the direction of travel (`kui-in-left` starts on the right); the
@@ -87,6 +97,10 @@ const trackOut = (id: string, move?: TrackDeclaration): TrackDescriptor =>
 export const IN_UP_TRACK = trackIn('kui-in-up', translate(NONE, FAR))
 
 const IN_TRACK = trackIn('kui-in')
+export const DIRECTION_REVEAL_TRACK = trackIn('kui-reveal-direction-aware', translate(NONE, {
+  fn: 'calc',
+  arg: { list: [{ literal: 'var(--kui-scroll-reveal-sign, 1) *' }, FAR] },
+}))
 export const IN_DOWN_TRACK = trackIn('kui-in-down', translate(NONE, NEAR))
 const IN_LEFT_TRACK = trackIn('kui-in-left', translate(FAR, NONE))
 const IN_RIGHT_TRACK = trackIn('kui-in-right', translate(NEAR, NONE))
@@ -176,6 +190,10 @@ export const LOGICAL_PRESETS: readonly PresetDescriptor[] = [
 
 /** An alias of `fade-up`'s track with no parameter overrides. */
 export const REVEAL_ONCE = reveal('reveal-once', IN_UP_TRACK, 'entrance')
+
+export const DIRECTION_REVEAL_PRESET = presetsOf(DIRECTION_REVEAL_DESCRIPTOR.id)(
+  'reveal-direction-aware', DIRECTION_REVEAL_TRACK, 'entrance',
+)
 
 export const ENTRANCE_PRESET_DESCRIPTORS: readonly PresetDescriptor[] = [
   ...FADE_PRESETS,

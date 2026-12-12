@@ -66,6 +66,20 @@ it('drives a whole cycle from scroll, publishes signed physical speed and decays
   expect(host.style.getPropertyValue('--kui-motion-speed')).toBe('')
 })
 
+it.each([[120, 120, 280], [-120, 0, 40]])(
+  'shifts the scroll origin by %i pixels while preserving the cycle distance',
+  (offset, start, next) => {
+    expect(mount(`carousel-3d timeline:scroll distance:1600px start-offset:${offset}`).messages).toEqual([])
+    scheduler.emit(0)
+    scheduler.emit(start)
+    expect(num('--kui-step-position')).toBeCloseTo(Math.max(0, start - offset) * 3 / 1600)
+    scheduler.emit(next)
+    expect(num('--kui-step-position')).toBeCloseTo(0.3)
+    scheduler.emit(1600 + offset)
+    expect(num('--kui-step-position')).toBe(0)
+  },
+)
+
 it('samples drag without a scroll subscriber and resets after a long gap', () => {
   expect(mount('carousel-loop copies:auto speed:true').messages).toEqual([])
   expect(scheduler.subscriberCount()).toBe(0)

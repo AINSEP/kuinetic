@@ -172,6 +172,7 @@ export interface CountParams {
   decimals?: FxValue
   delay?: FxValue
   duration?: FxValue
+  ease?: FxValue
   format?: FxValue
   from?: FxValue
   to?: FxValue
@@ -269,11 +270,21 @@ export interface DeviceFrameParams {
   "screen-radius"?: FxValue
 }
 
+export interface DirectionRevealParams {
+  delay?: FxValue
+  distance?: FxValue
+  duration?: FxValue
+  ease?: FxValue
+  opacity?: FxValue
+  stagger?: FxValue
+}
+
 export interface DraggableParams {
   axis?: FxValue
   bounds?: FxValue
   damping?: FxValue
   detents?: FxValue
+  handle?: FxValue
   inertia?: FxValue
   limits?: FxValue
   lock?: FxValue
@@ -315,6 +326,16 @@ export interface FadeOpenParams {
   origin?: FxValue
   radius?: FxValue
   shape?: FxValue
+}
+
+export interface FadeZoomParams {
+  delay?: FxValue
+  distance?: FxValue
+  duration?: FxValue
+  ease?: FxValue
+  opacity?: FxValue
+  scale?: FxValue
+  stagger?: FxValue
 }
 
 export interface FeedbackBurstParams {
@@ -451,6 +472,8 @@ export interface Flip3dParams {
 
 export interface FlipContainerParams {
   attribute?: FxValue
+  by?: FxValue
+  controls?: FxValue
   delay?: FxValue
   duration?: FxValue
   ease?: FxValue
@@ -738,6 +761,7 @@ export interface MeterStarsParams {
 export interface MotionPathParams {
   anchor?: FxValue
   delay?: FxValue
+  distance?: FxValue
   duration?: FxValue
   ease?: FxValue
   from?: FxValue
@@ -822,6 +846,7 @@ export interface PathMorphParams {
   duration?: FxValue
   ease?: FxValue
   from?: FxValue
+  label?: FxValue
   loop?: FxValue
   to?: FxValue
 }
@@ -835,6 +860,8 @@ export interface PinParams {
   distance?: FxValue
   "offset-top"?: FxValue
   spacer?: FxValue
+  "sticky-above"?: FxValue
+  "sticky-below"?: FxValue
 }
 
 export interface PopParams {
@@ -1149,6 +1176,7 @@ export interface SpatialRingParams {
   shape?: FxValue
   speed?: FxValue
   spin?: FxValue
+  "start-offset"?: FxValue
   target?: FxValue
   tilt?: FxValue
   timer?: FxValue
@@ -1179,6 +1207,7 @@ export interface SpatialRowParams {
   shape?: FxValue
   speed?: FxValue
   spin?: FxValue
+  "start-offset"?: FxValue
   target?: FxValue
   timer?: FxValue
   yaw?: FxValue
@@ -1215,6 +1244,7 @@ export interface SpatialStackParams {
   shrink?: FxValue
   speed?: FxValue
   spin?: FxValue
+  "start-offset"?: FxValue
   target?: FxValue
   timer?: FxValue
   travel?: FxValue
@@ -1318,6 +1348,7 @@ export interface TextMarqueeParams {
   delay?: FxValue
   duration?: FxValue
   ease?: FxValue
+  speed?: FxValue
   stagger?: FxValue
 }
 
@@ -1378,19 +1409,25 @@ export interface TweenParams {
   color?: FxValue
   "color-ease"?: FxValue
   contrast?: FxValue
+  cx?: FxValue
+  cy?: FxValue
   delay?: FxValue
   duration?: FxValue
   ease?: FxValue
   "filter-ease"?: FxValue
   grayscale?: FxValue
+  height?: FxValue
   "hue-rotate"?: FxValue
   invert?: FxValue
   opacity?: FxValue
   "opacity-ease"?: FxValue
   origin?: FxValue
   perspective?: FxValue
+  r?: FxValue
   rotate?: FxValue
   "rotate-ease"?: FxValue
+  rx?: FxValue
+  ry?: FxValue
   saturate?: FxValue
   scale?: FxValue
   "scale-ease"?: FxValue
@@ -1398,8 +1435,11 @@ export interface TweenParams {
   "scale-y"?: FxValue
   sepia?: FxValue
   stagger?: FxValue
+  "svg-x"?: FxValue
+  "svg-y"?: FxValue
   toggle?: FxValue
   "translate-ease"?: FxValue
+  width?: FxValue
   x?: FxValue
   y?: FxValue
   z?: FxValue
@@ -1415,19 +1455,25 @@ export interface TweenFromParams {
   color?: FxValue
   "color-ease"?: FxValue
   contrast?: FxValue
+  cx?: FxValue
+  cy?: FxValue
   delay?: FxValue
   duration?: FxValue
   ease?: FxValue
   "filter-ease"?: FxValue
   grayscale?: FxValue
+  height?: FxValue
   "hue-rotate"?: FxValue
   invert?: FxValue
   opacity?: FxValue
   "opacity-ease"?: FxValue
   origin?: FxValue
   perspective?: FxValue
+  r?: FxValue
   rotate?: FxValue
   "rotate-ease"?: FxValue
+  rx?: FxValue
+  ry?: FxValue
   saturate?: FxValue
   scale?: FxValue
   "scale-ease"?: FxValue
@@ -1435,8 +1481,11 @@ export interface TweenFromParams {
   "scale-y"?: FxValue
   sepia?: FxValue
   stagger?: FxValue
+  "svg-x"?: FxValue
+  "svg-y"?: FxValue
   toggle?: FxValue
   "translate-ease"?: FxValue
+  width?: FxValue
   x?: FxValue
   y?: FxValue
   z?: FxValue
@@ -1653,6 +1702,7 @@ export interface EffectParamsMap {
   "fade-out-up": RevealParams
   "fade-right": RevealParams
   "fade-up": RevealParams
+  "fade-zoom-rise": FadeZoomParams
   "flip-card": CardToggleParams
   "flip-filter": FlipContainerParams
   "flip-in-x": Flip3dParams
@@ -1756,6 +1806,7 @@ export interface EffectParamsMap {
   "radio-fill": RadioFillParams
   "range-fill": RangeFillParams
   "redaction-reveal": RedactionRevealParams
+  "reveal-direction-aware": DirectionRevealParams
   "reveal-once": RevealParams
   ripple: FeedbackRippleParams
   "roll-in": RollParams

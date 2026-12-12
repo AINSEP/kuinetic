@@ -996,30 +996,30 @@
           -->
           <h1 class="stack t-mega">
             <span class="mask line l1"><span data-kui="slide-up 900ms on:load">Write</span></span>
-            <span class="mask line l2"><span data-kui="slide-up 900ms 120ms on:load">Motion</span></span>
-            <span class="line l3" data-kui="text-outline-fill 1100ms 380ms on:load">In HTML</span>
+            <span class="mask line l2"><span data-kui="slide-up 900ms delay:120ms on:load">Motion</span></span>
+            <span class="line l3" data-kui="text-outline-fill 1100ms delay:380ms on:load">In HTML</span>
           </h1>
         </div>
 
         <div class="hero-body">
           <div>
-            <p class="deck" data-kui="fade-up 700ms 520ms on:load">
+            <p class="deck" data-kui="fade-up 700ms delay:520ms on:load">
               kUInetic compiles HTML attributes into real CSS keyframes and native scroll-driven
               timelines. One element, one attribute — <span class="attr"><span>data-kui="fade-up"</span></span> —
               and no JavaScript for you to write.
             </p>
-            <p class="note" style="margin-top:1.1rem;" data-kui="fade-up 700ms 640ms on:load">
+            <p class="note" style="margin-top:1.1rem;" data-kui="fade-up 700ms delay:640ms on:load">
               255 named effects over 31 primitive families. Most of the catalog is keyframes plus a
               metadata row, written by the one small runtime that reads your attributes.
             </p>
           </div>
           <div class="btn-row" style="margin-top:1.4rem;" data-kui="cascade:90ms">
-            <a class="btn btn-solid" href="#lab" data-kui="fade-up 600ms 760ms on:load">Try an effect</a>
-            <a class="btn btn-line" href="./docs.html?doc=getting-started" data-kui="fade-up 600ms 760ms on:load">Get started</a>
+            <a class="btn btn-solid" href="#lab" data-kui="fade-up 600ms delay:760ms on:load">Try an effect</a>
+            <a class="btn btn-line" href="./docs.html?doc=getting-started" data-kui="fade-up 600ms delay:760ms on:load">Get started</a>
           </div>
         </div>
 
-        <figure class="hero-fig" data-kui="fade-up 900ms 300ms on:load">
+        <figure class="hero-fig" data-kui="fade-up 900ms delay:300ms on:load">
           <img
             src="./assets/modeling/cobalt-profile.jpg"
             alt="Sculptural profile lit in cobalt blue, wearing clear-framed glasses, on a lilac backdrop"
@@ -1064,9 +1064,8 @@
              instead, which is also what `unit: 'lines'` wants: it groups graphemes by measured
              line box, so real wrapping gives it real lines to reveal. -->
         <h2 class="stack t-huge" style="max-width: 13ch;" data-kui="text-reveal-mask 800ms">Click a name. Watch it change.</h2>
-        <p class="note" data-kui="fade-up 700ms 120ms">
-          One element, one attribute. Every chip below writes a different value onto the same frame
-          and the browser recompiles it — no rebuild, no re-render, nothing else on the page touched.
+        <p class="note" data-kui="fade-up 700ms delay:120ms">
+          Select an effect to update the preview.
         </p>
       </div>
 
@@ -1098,9 +1097,7 @@
           </div>
 
           <p class="note" style="margin-top:1.6rem;" data-kui="fade-up 600ms">
-            Comma-separate two effects whose channels don't overlap and they compile into one
-            declaration. Two that want the same CSS property collide, and the library says so in
-            the console instead of letting one quietly win.
+            Separate effects that animate different properties with a comma.
           </p>
         </div>
 
@@ -1191,15 +1188,15 @@
           <dd>named effects</dd>
         </div>
         <div>
-          <dt><span data-kui="count-up 1600ms 120ms to:31">31</span></dt>
+          <dt><span data-kui="count-up 1600ms delay:120ms to:31">31</span></dt>
           <dd>primitive families</dd>
         </div>
         <div>
-          <dt><span data-kui="count-up 1600ms 240ms to:15">15</span></dt>
+          <dt><span data-kui="count-up 1600ms delay:240ms to:15">15</span></dt>
           <dd>catalog sections</dd>
         </div>
         <div>
-          <dt><span data-kui="count-up 1600ms 360ms to:2">2</span></dt>
+          <dt><span data-kui="count-up 1600ms delay:360ms to:2">2</span></dt>
           <dd>files to install</dd>
         </div>
       </dl>
@@ -1303,7 +1300,7 @@
         <div>
           <p class="micro" style="margin-bottom:1rem;" data-kui="fade-up 600ms">Install</p>
           <h2 class="stack t-huge" style="max-width: 9ch;" data-kui="text-reveal-mask 800ms">No build step.</h2>
-          <p class="note" style="margin-top:1.4rem;color:rgb(240 236 225 / 0.78);" data-kui="fade-up 700ms 120ms">
+          <p class="note" style="margin-top:1.4rem;color:rgb(240 236 225 / 0.78);" data-kui="fade-up 700ms delay:120ms">
             Two files and no bundler config. <code>observe: true</code> keeps a MutationObserver
             running, so elements added later — by your app, a CMS, a client-side router — get
             picked up automatically.
@@ -1313,7 +1310,7 @@
             <a class="btn btn-line" href="./docs.html?doc=catalog" data-kui="fade-up 600ms">All 255 effects</a>
           </div>
         </div>
-        <div data-kui="fade-up 800ms 160ms">
+        <div data-kui="fade-up 800ms delay:160ms">
 <pre class="code" id="install-code"><b>&lt;link</b> rel="stylesheet" href="./kuinetic.css"<b>&gt;</b>
 <b>&lt;script</b> src="./kuinetic.js"<b>&gt;&lt;/script&gt;</b>
 <b>&lt;script&gt;</b>

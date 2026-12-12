@@ -5,7 +5,7 @@ import { timingProperty } from './registry.js'
 import { directionValue, playbackExpression } from './repeat.js'
 import { durationExpression } from './sequence.js'
 import type { SequenceStep } from './sequence.js'
-import type { Timeline } from './types.js'
+import type { PerfClass, Timeline } from './types.js'
 
 /**
  * The CSS-emission half of the compiler: how one resolved entry becomes longhand declarations.
@@ -29,6 +29,7 @@ export interface AnimationTracks {
   names: string[]
   /** The ident inside it, for `CompiledPlan.keyframeNames`. Same length, same order. */
   keyframes: string[]
+  perfClasses: PerfClass[]
   durations: string[]
   /**
    * Where each track *starts*, as an unwrapped `calc()` sum. Left unwrapped because
@@ -79,6 +80,7 @@ export function emptyTracks(): AnimationTracks {
   return {
     names: [],
     keyframes: [],
+    perfClasses: [],
     durations: [],
     delays: [],
     ends: [],
@@ -173,9 +175,9 @@ export function pushTrack(tracks: AnimationTracks, entry: Entry, step: SequenceS
       tracks.repeatDelays ??= new Map()
       tracks.repeatDelays.set(tracks.names.length, spec.repeatDelay)
     }
-    const gate = entry.variant?.keyframeGates?.[name]
-    tracks.names.push(gatedAnimationName(gate ? `var(${gate}, none)` : name, spec.gate))
+    tracks.names.push(trackName(entry, name))
     tracks.keyframes.push(name)
+    tracks.perfClasses.push(entry.variant?.keyframePerfClasses?.[index] ?? resolved.primitive.perfClass)
     tracks.durations.push(duration)
     tracks.delays.push(delay)
     tracks.ends.push(end)
@@ -186,6 +188,11 @@ export function pushTrack(tracks: AnimationTracks, entry: Entry, step: SequenceS
     tracks.directions.push(direction)
     tracks.compositions.push(composition)
   }
+}
+
+function trackName(entry: Entry, name: string): string {
+  const ready = entry.variant?.keyframeGates?.[name]
+  return gatedAnimationName(ready ? `var(${ready}, none)` : name, entry.spec.gate)
 }
 
 function fillFor(entry: Entry, index: number): string {
@@ -310,7 +317,7 @@ function staggerDelay(base: string, step?: string): string {
 
 /** Ordinary DOM members can pick up a nested offset even if their group is staged later. */
 export function withNestedStagger(delay: string): string {
-  return delay.replaceAll(FLAT_STAGGER, `var(--kui-stagger-offset, ${FLAT_STAGGER})`)
+  return delay.replaceAll(FLAT_STAGGER, `var(--kui-enter-offset, var(--kui-stagger-offset, ${FLAT_STAGGER}))`)
     .replaceAll(FLAT_SPAN, `var(--kui-stagger-span, ${FLAT_SPAN})`)
 }
 

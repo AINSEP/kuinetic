@@ -36,6 +36,13 @@
     }
   }
 
+  @keyframes kui-reveal-direction-aware {
+    from {
+      opacity: var(--kui-from-opacity, 0);
+      translate: 0 calc(var(--kui-scroll-reveal-sign, 1) * var(--kui-gate-distance, var(--kui-distance, 24px)));
+    }
+  }
+
   @keyframes kui-in-left {
     from {
       opacity: var(--kui-from-opacity, 0);
@@ -124,7 +131,7 @@
    * second, disjoint token nothing ever sets inline, unlike `--kui-distance` itself).
    */
 
-  /* --- scale (channel: scale) --- */
+  /* --- scale (channel: scale, plus opacity on exit) --- */
   @keyframes kui-zoom-in {
     from {
       scale: var(--kui-from-scale, 0.92);
@@ -133,6 +140,7 @@
 
   @keyframes kui-zoom-out {
     to {
+      opacity: 0;
       scale: var(--kui-from-scale, 0.92);
     }
   }
@@ -149,6 +157,14 @@
     from {
       scale: var(--kui-from-scale, 0.92);
       translate: 0 calc(var(--kui-gate-distance, var(--kui-distance, 24px)) * -1);
+    }
+  }
+
+  @keyframes kui-fade-zoom-rise {
+    from {
+      opacity: var(--kui-from-opacity, 0);
+      translate: 0 var(--kui-gate-distance, var(--kui-distance, 24px));
+      scale: var(--kui-from-scale, 0.92);
     }
   }
 
@@ -192,7 +208,7 @@
     }
   }
 
-  /* --- rotate (channel: rotate) --- */
+  /* --- rotate (channel: rotate, plus opacity on exit) --- */
   @keyframes kui-rotate-in {
     from {
       rotate: var(--kui-gate-from-angle, var(--kui-from-angle, -8deg));
@@ -201,6 +217,7 @@
 
   @keyframes kui-rotate-out {
     to {
+      opacity: 0;
       rotate: var(--kui-gate-from-angle, var(--kui-from-angle, -8deg));
     }
   }

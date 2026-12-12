@@ -160,15 +160,24 @@ export interface TweenDelta {
   amount: string
 }
 
-const NUMERIC_LITERAL = /^-?(?:\d+(?:\.\d+)?|\.\d+)[a-z%]*$/i
+export function tweenNumeric(value: string): { magnitude: number; unit: string } | undefined {
+  const match = /^([-+]?(?:\d*\.\d+|\d+)(?:e[-+]?\d+)?)([a-z]*|%)$/i.exec(value)
+  if (!match) return
+  const magnitude = Number(match[1])
+  if (Number.isFinite(magnitude)) return { magnitude, unit: match[2]!.toLowerCase() }
+}
 
 /** Validate a scalar offset using the property's units. Bounds apply to the resolved value. */
-export function tweenDelta(key: string, raw: string, warn: (message: string) => void): TweenDelta | undefined {
-  const { type, identity } = TWEEN_VOCABULARY[key]!
+export function tweenDelta(
+  key: string,
+  raw: string,
+  type: ValueParamSpec['type'],
+  warn: (message: string) => void,
+): TweenDelta | undefined {
   const amount = withImpliedUnit(raw.slice(2), type)
-  const result = validate(amount, { type, default: identity })
-  if (type === 'color' || !result.ok || !NUMERIC_LITERAL.test(result.value) ||
-      !Number.isFinite(Number.parseFloat(result.value)) || ((key === 'z' || key === 'blur') && amount.endsWith('%'))) {
+  const result = validate(amount, { type, default: '', cssProperty: '' })
+  if (type === 'color' || !result.ok || !tweenNumeric(result.value) ||
+      ((key === 'z' || key === 'blur') && amount.endsWith('%'))) {
     warn(`parameter "${key}": invalid relative tween offset "${raw}" for ${type}`)
     return undefined
   }

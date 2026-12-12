@@ -61,21 +61,6 @@ const PARAMETERIZED = new Map([
   ['var-axis', 'axis:wght from:100 to:900'],
 ])
 
-/**
- * The effect this probe genuinely cannot read, with the reason. It was checked by hand
- * before being excused — "the probe saw nothing" is not evidence that nothing happened, and six
- * effects were wrongly called dead that way once already.
- *
- * The count is reported in the check detail rather than quietly subtracted, so an exclusion cannot
- * grow into a blind spot nobody notices.
- */
-const UNSAMPLEABLE = new Map([
-  [
-    'gradient-stroke',
-    'animates the SVG `stroke` property; a <div> probe has no stroke to interpolate',
-  ],
-])
-
 export async function run({ browser }) {
   const { check, results } = createChecker()
 
@@ -152,14 +137,19 @@ export async function run({ browser }) {
       // `replaceChildren` and not `probe.remove()` — a reference captured once outside the loop
       // goes stale after the first swap, the stage silently fills up with 157 probes, and every
       // effect past the first screenful gets reported as paused because it is genuinely off-screen.
-      const el = document.createElement('div')
-      el.id = 'probe'
-      el.textContent = 'probe'
+      const probe = document.createElement('div')
+      probe.id = 'probe'
+      probe.textContent = 'probe'
+      // Stroke color must be sampled on rendered SVG geometry.
+      if (effect === 'gradient-stroke') {
+        probe.innerHTML = '<svg viewBox="0 0 180 80" width="180" height="80"><path d="M10 65 L90 15 L170 65" stroke="white" stroke-width="8" fill="none" /></svg>'
+      }
+      const el = probe.querySelector('path') ?? probe
       // The attribute goes on *before* the element enters the document. The runtime's watcher
       // compiles on insertion; an element added bare and decorated a tick later is simply never
       // seen, which reads exactly like a catalog of dead effects.
       el.setAttribute('data-kui', attribute)
-      stage.replaceChildren(el)
+      stage.replaceChildren(probe)
 
       // Poll rather than wait a fixed tick. `on:enter` runs off an IntersectionObserver, whose
       // first callback can be a frame or two behind insertion — sampling too early reports a
@@ -173,7 +163,7 @@ export async function run({ browser }) {
         await new Promise((resolve) => setTimeout(resolve, 40))
       }
       if (animations.length === 0) {
-        rows.push({ effect, installed: false })
+        rows.push({ effect, label: el.dataset.kuiFx, installed: false })
         continue
       }
 
@@ -239,6 +229,7 @@ export async function run({ browser }) {
 
       rows.push({
         effect,
+        label: el.dataset.kuiFx,
         installed: true,
         playStates,
         distinct: new Set(samples).size,
@@ -260,6 +251,9 @@ export async function run({ browser }) {
   }, specs)
 
   const missing = report.filter((row) => !row.installed).map((row) => row.effect)
+  const mislabeled = report.filter((row) => row.label !== row.effect).map((row) => `${row.effect} → ${row.label}`)
+  check('every probe installs under its catalog label', mislabeled.length === 0,
+    mislabeled.length === 0 ? `${report.length} labels` : mislabeled.join(', '))
   check(
     'every CSS effect installs an animation when its attribute is written',
     missing.length === 0,
@@ -269,13 +263,13 @@ export async function run({ browser }) {
   // "Distinct" rather than "endpoints differ": a `clip-path` keyframe with no `to` interpolates
   // discretely and swaps at 50%, so its endpoints *do* differ while every frame in between is one
   // of two values. Counting distinct samples is what catches the hard cut.
-  const live = report.filter((row) => row.installed && !UNSAMPLEABLE.has(row.effect))
+  const live = report.filter((row) => row.installed)
   const dead = live.filter((row) => !row.moves).map((row) => row.effect)
   check(
     'every CSS effect passes through more than one state across its timeline',
     dead.length === 0 && live.length > 100,
     dead.length === 0
-      ? `${live.length} effects move, ${UNSAMPLEABLE.size} excluded as unsampleable`
+      ? `${live.length} effects move`
       : `no visible change: ${dead.join(', ')}`,
   )
 
@@ -324,6 +318,14 @@ export async function run({ browser }) {
   })
   check('right-angle uses the SVG shape top-left rather than the viewBox',
     pivot.installed && pivot.corner < 0.1 && pivot.edge > 1, JSON.stringify(pivot))
+
+  await page.evaluate(() => {
+    document.getElementById('stage').insertAdjacentHTML('afterend',
+      '<div id="slow-zoom-out" data-kui="zoom-out on:load" style="--kui-scale-duration:2s">Zoom out</div>')
+  })
+  const zoom = page.locator('#slow-zoom-out[data-kui-fx="zoom-out"]')
+  const duration = await zoom.evaluate((element) => getComputedStyle(element).animationDuration)
+  check('zoom-out honours an inline --kui-scale-duration override', duration === '2s', duration)
 
   await context.close()
   return results

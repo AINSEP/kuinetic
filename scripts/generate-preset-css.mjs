@@ -128,7 +128,8 @@ function declarationsFor(resolved) {
   const fromPrimitive = TIMING_PARAMS.flatMap((name) => {
     if (name in params) return []
     const spec = primitive.parameters[name]
-    if (!spec || spec.default === undefined) return []
+    // An empty default leaves timing to the renderer.
+    if (!spec?.default) return []
     return declaration(name, spec.default)
   })
 

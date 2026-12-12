@@ -181,14 +181,16 @@ export const VAR_AXIS_DESCRIPTOR: PrimitiveDescriptor = { id: 'var-axis', channe
 export const TEXT_MARQUEE_DESCRIPTOR: PrimitiveDescriptor = {
   id: 'text-marquee',
   channels: ['translate', 'discrete'],
-  parameters: {},
+  parameters: {
+    speed: { type: 'number', default: '0', finite: true, minimum: 0, cssProperty: '--kui-marquee-speed' },
+  },
   timelines: ['time', 'scroll'],
   reducedMotion: 'disable',
 }
 /** `discrete` too: the rule pins `display: inline-block` for sizing. */
 export const REDACTION_REVEAL_DESCRIPTOR: PrimitiveDescriptor = {
   id: 'redaction-reveal',
-  channels: ['clip', 'discrete'],
+  channels: ['clip', 'discrete', 'pseudo-before'],
   parameters: {},
 }
 /** `text-shadow` and `discrete` for the static six-layer extrusion and its `inline-block` sizing. */

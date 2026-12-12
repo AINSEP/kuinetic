@@ -1,44 +1,7 @@
 import { fileURLToPath } from 'node:url'
 import { createChecker, createFrameRecorder } from '../../scripts/browser-harness.mjs'
 
-/**
- * `demo/scroll.html` at a real phone viewport.
- *
- * Unlike every other suite here this one drives the shipped demo page rather than a fixture,
- * because the thing being gated is a property of that page's own markup and it has already
- * regressed once. `ce7a87a` fixed a genuine mobile overlap — three sticky sidebars riding down over
- * the content beside them in a single column — by writing `position: static !important` over the
- * `position: sticky` that `data-kui="pin-until"` sets inline. That was the right call for the two
- * sidebar pins (see the comments on `.showcase-media` and `.pin-until-aside`: `pin-until` is the
- * sticky-*sidebar* pattern and there is no sidebar in one column), but the same stroke applied one
- * selector wider would take the page's other nine pins with it, and nothing would have failed.
- *
- * `4f18816` offered a better fix for one of the two: `above:lg` on `.pin-until-aside`'s own
- * `data-kui` attribute, so `preparePin` never calls `installSticky` below the gate and there is
- * nothing for a page-level override to beat. `lg` (1024px) is the nearest name on the gate's
- * closed five-name scale that is never inside its one-column band (800px), so it sits idle-with-
- * room from 800px up to 1024px rather than pinning a moment too early. `.showcase-media` was tried
- * the same way and is not gated after all — see `SIDEBAR_PINS` below for why, and its own comment
- * in `demo/scroll.html` for the full account; it keeps the `ce7a87a` CSS override. This suite locks
- * in both: the gate on one sidebar, at its boundary and across a live resize, and the CSS override
- * still holding the other.
- *
- * So this suite fixes/locks three things in place:
- *   - the nine full-width pins still pin on a phone,
- *   - the two sidebar pins are kept off in one column — one by never asking for sticky at all, one
- *     by an overridden ask — do not overlap the content they used to cover, and still publish
- *     progress so `timeline:pin` effects keep running,
- *   - and all of it still pins on a desktop viewport, so "fix mobile" cannot quietly mean
- *     "unpin everything".
- *
- * It also gates the Flip control's corner. It sat 3.1rem above its own card's bottom edge on every
- * phone, on every flip-card the page had (three then, four now — the test counts them from the DOM), because the rule that stacked the hero card's two controls was
- * scoped to `.kui-flip-control` rather than to the one card that has two.
- *
- * `resize_window` in the Chrome extension silently floors at ~500px CSS width on this machine, so a
- * mobile check driven that way tests the wrong viewport and comes back clean. `newContext` does
- * not, which is the whole reason this lives here.
- */
+// Exercise both sidebar gates, full-width pins, and the demo's phone layouts.
 export const name = 'scroll-page-mobile'
 
 const PAGE_URL = `file://${fileURLToPath(new URL('../../demo/scroll.html', import.meta.url))}`
@@ -47,30 +10,14 @@ const PHONE = { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch:
 const SMALL_PHONE = { viewport: { width: 360, height: 800 }, isMobile: true, hasTouch: true, deviceScaleFactor: 3 }
 const WIDE_PHONE = { viewport: { width: 430, height: 932 }, isMobile: true, hasTouch: true, deviceScaleFactor: 3 }
 const DESKTOP = { viewport: { width: 1280, height: 800 } }
-// Inside `.pin-until-aside`'s own two-column layout breakpoint (800px) but below the `above:lg`
-// gate (1024px) that switches its pin — the band the gate trades away. `.showcase-media` is not
-// tested at this width: it does not use the gate (see SIDEBAR_PINS below), so it has no boundary
-// here to lock in.
+// Both layouts are already two columns below the shared 1024px sticky threshold.
 const TABLET = { viewport: { width: 1000, height: 900 } }
 // Exactly `lg` (`min-width: 64rem`) — where the gate opens.
 const GATE_EDGE = { viewport: { width: 1024, height: 900 } }
 
-/**
- * The two `pin-until` sidebars, and how each one is kept off below its own two-column layout
- * breakpoint.
- *
- * Not the same mechanism, and deliberately so. `above:lg` on `.pin-until-aside`'s own `data-kui`
- * (`4f18816`) is a real fix — proven below at the gate boundary and by live resize — because that
- * subtree has no `timeline:pin` child depending on `--kui-progress`, so gating the whole
- * `pin-until` instance off costs nothing. `.showcase-media` was tried the same way first and
- * reverted: its video's `parallax-scale timeline:pin` went dead the moment the gate suppressed the
- * effect, because `applyViewportGates` (`core/animator.ts`) gates a JS-rendered primitive as one
- * unit — there is no way to keep `trackProgress` running while refusing only `installSticky`. It
- * still uses the `ce7a87a` CSS `!important` override, which vetoes the position only.
- */
 const SIDEBAR_PINS = [
-  { selector: '.showcase-media', twoColumnFrom: 900, mechanism: 'css-override', beside: '.showcase-copy' },
-  { selector: '.pin-until-aside', twoColumnFrom: 800, mechanism: 'gate', gateFrom: 1024, beside: '.pin-until-content' },
+  { selector: '.showcase-media', stateOutsideGate: 'false' },
+  { selector: '.pin-until-aside', stateOutsideGate: null },
 ]
 
 /** Whether a CSS grid container has resolved to more than one column track. */
@@ -110,19 +57,7 @@ async function openPage(browser, contextOptions) {
   return { context, page }
 }
 
-/**
- * Every element the page asks the library to pin, with what actually resolved.
- *
- * `installSticky` writes `position: sticky` inline, so `el.style.position === 'sticky'` is the ask
- * and `getComputedStyle(el).position` is the answer. A page rule that overrides the ask shows up
- * here as the two disagreeing — the state `ce7a87a` used to produce and this suite still watches
- * for, since a page-level CSS override remains a legal (if now unused) way to refuse a pin. An
- * `above:`/`below:` gate is a different, cleaner kind of "no": the primitive never calls
- * `installSticky` outside its own gate, so `asked` is false and `data-kui-pinned` is absent rather
- * than `"false"` — `preparePin` only ever sets that attribute from inside the same callback that
- * calls `installSticky`. `pinned` is `null` when the attribute was never written at all, which is
- * how a gate-refused pin is told apart from one CSS merely overrode.
- */
+/** Read inline and computed hold state alongside the progress publisher's status. */
 function readPins(page) {
   return page.evaluate(() =>
     // Elements that carry the tag, plus targets a parent tag pins on their behalf (`target:`).
@@ -143,6 +78,41 @@ async function scrollTo(page, y) {
   await page.evaluate((top) => window.scrollTo({ top, behavior: 'instant' }), y)
   await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(resolve)))
   await page.waitForTimeout(30)
+}
+
+async function checkStackingCards(page, width, check) {
+  const group = page.locator('#stacking-cards-demo')
+  await group.evaluate((el) => el.scrollIntoView({ block: 'start', behavior: 'instant' }))
+  const groupTop = await group.evaluate((el) => el.getBoundingClientRect().top + scrollY)
+  await scrollTo(page, groupTop - 200)
+
+  const cards = group.locator(':scope > figure')
+  const stops = await cards.evaluateAll((figures) => figures.map((figure) => {
+    const offset = Number.parseFloat(getComputedStyle(figure).top)
+    return { offset, start: scrollY + figure.getBoundingClientRect().top - offset }
+  }))
+  check(`four cards have increasing pin offsets at ${width}px`,
+    stops.length === 4 && stops.every(({ offset }, i) => Number.isFinite(offset) && (i === 0 || stops[i - 1].offset < offset)),
+    JSON.stringify(stops))
+
+  for (const [index, { offset, start }] of stops.entries()) {
+    if (!Number.isFinite(start)) continue
+    const samples = []
+    for (const delta of [-40, 24, 144]) {
+      await scrollTo(page, start + delta)
+      samples.push(await cards.nth(index).evaluate((card) => ({
+        top: card.getBoundingClientRect().top,
+        pinned: card.getAttribute('data-kui-pinned'),
+        progress: Number.parseFloat(card.style.getPropertyValue('--kui-progress')),
+      })))
+    }
+    const [approach, early, late] = samples
+    check(`stacking card ${index + 1} pins and advances progress at ${width}px`,
+      approach.top > offset + 20 &&
+      [early, late].every(({ top, pinned }) => Math.abs(top - offset) <= EPSILON && pinned === 'true') &&
+      late.progress > early.progress + 0.02,
+      JSON.stringify({ offset, samples }))
+  }
 }
 
 /** The largest rectangle overlap between two elements over a sweep across their shared section. */
@@ -240,19 +210,11 @@ export async function run({ browser, ARTIFACT_DIR }) {
 
     for (const pin of SIDEBAR_PINS) {
       const row = pins.find((entry) => entry.label === pin.selector.slice(1))
-      if (pin.mechanism === 'gate') {
-        check(
-          `${pin.selector} never asks for sticky below its ${pin.gateFrom}px gate, at 390px`,
-          row !== undefined && !row.asked && row.resolved === 'static' && row.pinned === null,
-          row ? `asked=${row.asked ? 'sticky' : 'none'}, resolved=${row.resolved}, pinned=${row.pinned}` : 'element not found',
-        )
-      } else {
-        check(
-          `${pin.selector} is deliberately stacked below its ${pin.twoColumnFrom}px two-column breakpoint`,
-          row !== undefined && row.asked && row.resolved === 'static',
-          row ? `asked=${row.asked ? 'sticky' : 'none'}, resolved=${row.resolved}` : 'element not found',
-        )
-      }
+      check(
+        `${pin.selector} leaves sticky off below its 1024px gate, at 390px`,
+        row !== undefined && !row.asked && row.resolved === 'static' && row.pinned === pin.stateOutsideGate,
+        row ? `asked=${row.asked ? 'sticky' : 'none'}, resolved=${row.resolved}, pinned=${row.pinned}` : 'element not found',
+      )
     }
 
     // The overlap that `ce7a87a` was reacting to. Whatever replaces the current rule has to keep
@@ -297,6 +259,7 @@ export async function run({ browser, ARTIFACT_DIR }) {
       `parallax-scale over the section: ${scales.map((value) => value.toFixed(4)).join(' -> ')}`,
     )
 
+    await checkStackingCards(page, 390, check)
     await context.close()
   }
 
@@ -312,19 +275,12 @@ export async function run({ browser, ARTIFACT_DIR }) {
       `showcase-grid two-column=${showcaseTwoCol}, pin-until-layout two-column=${asideTwoCol}`,
     )
 
-    // The trade `above:lg` makes, stated as a check rather than only as a comment: the gated
-    // sidebar is still idle here even though its own layout already has room to hold against,
-    // because the gate's closed scale has no name between its layout breakpoint (800px) and `lg`
-    // (1024px). Idle-with-room, not held-too-early, is the whole point of picking `lg` over `md`.
-    // Only the gated sidebar is checked here — `.showcase-media` does not use the gate (see
-    // `SIDEBAR_PINS`) and is already covered by the 390px and 1280px checks above/below.
-    const gatedPins = SIDEBAR_PINS.filter((pin) => pin.mechanism === 'gate')
     const pins = await readPins(page)
-    for (const pin of gatedPins) {
+    for (const pin of SIDEBAR_PINS) {
       const row = pins.find((entry) => entry.label === pin.selector.slice(1))
       check(
         `${pin.selector} still declines sticky at 1000px, though its own layout already has room`,
-        row !== undefined && !row.asked && row.resolved === 'static' && row.pinned === null,
+        row !== undefined && !row.asked && row.resolved === 'static' && row.pinned === pin.stateOutsideGate,
         row ? `asked=${row.asked ? 'sticky' : 'none'}, resolved=${row.resolved}, pinned=${row.pinned}` : 'element not found',
       )
     }
@@ -336,10 +292,10 @@ export async function run({ browser, ARTIFACT_DIR }) {
   {
     const { context, page } = await openPage(browser, GATE_EDGE)
     const pins = await readPins(page)
-    for (const pin of SIDEBAR_PINS.filter((p) => p.mechanism === 'gate')) {
+    for (const pin of SIDEBAR_PINS) {
       const row = pins.find((entry) => entry.label === pin.selector.slice(1))
       check(
-        `${pin.selector} asks for sticky again at exactly its ${pin.gateFrom}px gate`,
+        `${pin.selector} asks for sticky again at exactly its 1024px gate`,
         row !== undefined && row.asked && row.resolved === 'sticky',
         row ? `asked=${row.asked ? 'sticky' : 'none'}, resolved=${row.resolved}` : 'element not found',
       )
@@ -349,10 +305,7 @@ export async function run({ browser, ARTIFACT_DIR }) {
 
   // ---------------------------------------------------------------- gate boundary: live resize, no reload
   {
-    // The gate's `MediaQueryList` listener (`createGateWatcher`), not just the install-time read.
-    // A reader never reloads on resize, so a gate that only worked at load would be a gate that
-    // silently stopped working the moment a window changed size — the one failure mode a purely
-    // static repro (open once at each width) cannot see.
+    // The showcase pin and the whole-effect gate both respond to live breakpoint changes.
     const { context, page } = await openPage(browser, TABLET)
 
     await page.setViewportSize({ width: 1100, height: 900 })
@@ -365,7 +318,7 @@ export async function run({ browser, ARTIFACT_DIR }) {
     await page.waitForTimeout(150)
     const afterDown = await readPins(page)
 
-    for (const pin of SIDEBAR_PINS.filter((p) => p.mechanism === 'gate')) {
+    for (const pin of SIDEBAR_PINS) {
       const up = afterUp.find((entry) => entry.label === pin.selector.slice(1))
       const down = afterDown.find((entry) => entry.label === pin.selector.slice(1))
       check(
@@ -375,7 +328,7 @@ export async function run({ browser, ARTIFACT_DIR }) {
       )
       check(
         `${pin.selector} disengages again on a live resize back down, with no reload`,
-        down !== undefined && !down.asked && down.resolved === 'static',
+        down !== undefined && !down.asked && down.resolved === 'static' && down.pinned === pin.stateOutsideGate,
         down ? `asked=${down.asked ? 'sticky' : 'none'}, resolved=${down.resolved}` : 'element not found',
       )
     }
@@ -478,6 +431,43 @@ export async function run({ browser, ARTIFACT_DIR }) {
       }),
       `fade-up progress by beat at each scroll offset: ${JSON.stringify(samples)}`,
     )
+
+    const pinnedProgress = await page.$eval('.mechanics-list', (list) => {
+      // Drive the inherited pin progress at fixed values to avoid rounding to scroll pixels.
+      return [0, 0.5, 1].map((progress) => {
+        list.style.setProperty('--kui-progress', String(progress))
+        return [...list.children].map((item) => item.getAnimations()
+          .find((animation) => animation.animationName === 'kui-in-up')?.effect.getComputedTiming().progress)
+      })
+    })
+    const expected = [
+      [0, 0, 0, 0, 0, 0],
+      [0.875, 0.725, 0.575, 0.425, 0.275, 0.125],
+      [1, 1, 1, 1, 1, 1],
+    ]
+    check(
+      'grouped pin targets preserve the six-item scrub and finish together at the end of the pin',
+      pinnedProgress.every((row, index) => row.length === 6 && row.every((value, item) =>
+        Math.abs(value - expected[index][item]) < 0.00001)),
+      JSON.stringify(pinnedProgress),
+    )
+
+    const gallery = await page.evaluate(() => ({
+      frames: [...document.querySelectorAll('#scrub-demo img')].map((image) => ({
+        step: image.getAttribute('data-kui-step-state'),
+        tabIndex: image.getAttribute('tabindex'),
+      })),
+      posterTabs: [...document.querySelectorAll('.video-frame img')].map((image) => image.getAttribute('tabindex')),
+      ordinaryImageRole: document.querySelector('.progress-wipe img').getAttribute('role'),
+    }))
+    check(
+      'lightbox skips video posters and scrub frames while the scrub still owns all four frames',
+      gallery.frames.length === 4 && gallery.frames.every(({ step, tabIndex }) => step !== null && tabIndex === null) &&
+        gallery.posterTabs.length === 4 && gallery.posterTabs.every((tabIndex) => tabIndex === null) &&
+        gallery.ordinaryImageRole === 'button',
+      JSON.stringify(gallery),
+    )
+    await checkStackingCards(page, 1280, check)
     await context.close()
   }
 

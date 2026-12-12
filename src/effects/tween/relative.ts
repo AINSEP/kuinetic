@@ -1,37 +1,56 @@
 import type { PrepareContext } from '../../core/effect-context.js'
-import type { EffectVariant, ParameterSchema } from '../../core/types.js'
-import { decimalNumber } from '../../shared/params.js'
+import type { EffectSpec, EffectVariant } from '../../core/types.js'
+import { decimalNumber, isSafeCssValue, validate } from '../../shared/params.js'
 import { splitTopLevel } from '../../shared/parse.js'
-import type { TweenRead } from '../../shared/tween/model.js'
-import { TWEEN_VOCABULARY, tweenValue } from '../../shared/tween/properties.js'
-import type { TweenDelta, TweenGroup } from '../../shared/tween/properties.js'
+import type { TweenPlan, TweenRead } from '../../shared/tween/model.js'
+import { tweenNumeric, tweenProperty, tweenValue, withImpliedUnit } from '../../shared/tween/properties.js'
+import type { TweenDelta } from '../../shared/tween/properties.js'
+import { TWEEN_GROUP_WRITES } from '../../shared/tween/tracks.js'
+import { gateBand } from './css-properties.js'
+import type { PropertyTrack } from './css-properties.js'
 
 interface RelativeSlot {
   key: string
-  property: string
+  slot: string
   delta: TweenDelta
 }
 
-export function relativeSlots(read: TweenRead, schema: ParameterSchema): RelativeSlot[] {
-  return [...read.relative].flatMap(([key, delta]) => {
-    // Apply a uniform scale offset to each current axis unless the author overrode it.
-    const keys = key === 'scale'
-      ? ['scale-x', 'scale-y'].filter((axis) => read.params[axis] === undefined && !read.relative.has(axis))
-      : [key]
-    return keys.map((key) => ({ key, delta, property: schema[key]!.cssProperty! }))
-  })
+interface RelativeTrack {
+  name: string
+  property: string
+  slots: RelativeSlot[]
 }
 
-/** Keep these tracks absent until the style read so even a from-keyframe cannot mask the base. */
-export function gateRelativeTracks(variant: EffectVariant, groups: TweenGroup[], slots: RelativeSlot[]): void {
-  if (slots.length === 0) return
-  variant.keyframeGates = Object.fromEntries(slots.map(({ key }) => {
-    const name = variant.keyframes![groups.indexOf(TWEEN_VOCABULARY[key]!.group)]!
-    const gate = `--${name}-ready`
-    // An inline `none` keeps a nested tween from inheriting an active ancestor's gate.
-    variant.params![gate] = 'none'
-    variant.schema![gate] = { type: 'keyword', keywords: ['none'], default: 'none', cssProperty: gate }
-    return [name, gate]
+export function relativeTracks(
+  variant: EffectVariant,
+  read: TweenRead,
+  plan: TweenPlan,
+  properties: PropertyTrack[],
+): RelativeTrack[] {
+  const tracks = plan.tracks.flatMap(({ group }, index) => {
+    const { property, reads } = TWEEN_GROUP_WRITES[group]
+    const slots = reads.flatMap(({ key, fallback }) => {
+      const uniform = fallback && read.params[key] === undefined ? read.relative.get(fallback) : undefined
+      const delta = read.relative.get(key) ?? uniform
+      return delta ? [{ key, delta, slot: variant.schema![key]!.cssProperty! }] : []
+    })
+    return slots.length ? [{ name: variant.keyframes![index]!, property, slots }] : []
+  })
+  for (const { name, property, relative } of properties) {
+    if (relative) tracks.push({ name, property, slots: [relative] })
+  }
+  return tracks
+}
+
+/** Keep a relative track absent until a successful read, including its from-state. */
+export function gateRelativeTracks(variant: EffectVariant, tracks: RelativeTrack[], gate: EffectSpec['gate']): void {
+  if (tracks.length === 0) return
+  variant.keyframeGates = Object.fromEntries(tracks.map(({ name }) => {
+    const ready = gate ? `--${name}-ready-${gateBand(gate)}` : `--${name}-ready`
+    // A local value prevents a nested tween from inheriting an ancestor's readiness.
+    variant.params![ready] = 'none'
+    variant.schema![ready] = { type: 'keyword', keywords: ['none'], default: 'none', cssProperty: ready }
+    return [name, ready]
   }))
 }
 
@@ -48,42 +67,92 @@ function rotateValue(rendered: string): string | undefined {
   return axis === '' || axis === 'z' || axis === '0 0 1' ? parts.at(-1) : undefined
 }
 
-function currentValue(key: string, style: CSSStyleDeclaration): string | undefined {
-  const { group, identity } = TWEEN_VOCABULARY[key]!
-  const rendered = style.getPropertyValue(group).trim()
+function scaleValue(key: string, rendered: string): string | undefined {
+  const [x, y = x] = splitTopLevel(rendered, ' ')
+  return key === 'scale-y' ? y : x
+}
+
+function currentValue(key: string, property: string, style: CSSStyleDeclaration): string | undefined {
+  const rendered = style.getPropertyValue(property).trim()
+  const entry = tweenProperty(key)
+  if (!entry) return rendered || undefined
+  const { group, identity } = entry
   if (rendered === '' || rendered === 'none') return identity
   if (group === 'translate') return splitTopLevel(rendered, ' ')[['x', 'y', 'z'].indexOf(key)] ?? identity
-  if (group === 'scale') {
-    const [x, y = x] = splitTopLevel(rendered, ' ')
-    return key === 'scale-y' ? y : x
-  }
+  if (group === 'scale') return scaleValue(key, rendered)
   if (group === 'rotate') return rotateValue(rendered)
   if (group === 'filter') return filterValue(key, rendered, identity)
   return rendered
 }
 
-function addDelta(base: string, { operator, amount }: TweenDelta): string {
-  const unit = amount.replace(/^[\d.]+/, '')
-  const magnitude = Number(base.slice(0, base.length - unit.length))
-  if (base.toLowerCase().endsWith(unit.toLowerCase()) && Number.isFinite(magnitude)) {
-    const offset = Number.parseFloat(amount)
-    const sum = String(operator === '+' ? magnitude + offset : magnitude - offset)
-    return `${decimalNumber(sum) ?? sum}${unit}`
-  }
-  // CSS can combine dimensions (e.g. percent plus pixels) in the property's own reference box.
-  return `calc(${base} ${operator} ${amount})`
+function addDelta(base: string, { operator, amount }: TweenDelta): string | undefined {
+  const start = tweenNumeric(base)
+  const offset = tweenNumeric(amount)!
+  if (!start || start.unit !== offset.unit) return `calc(${base} ${operator} ${amount})`
+  const sum = String(operator === '+' ? start.magnitude + offset.magnitude : start.magnitude - offset.magnitude)
+  const number = decimalNumber(sum)
+  if (number !== undefined) return `${number}${offset.unit}`
 }
 
-/** Read the live style before writing any endpoints, then let the existing CSS tracks play. */
-export function resolveRelative(el: Element, slots: RelativeSlot[], ctx: PrepareContext): void {
-  if (slots.length === 0) return
+const CUSTOM_TYPES = [
+  ['number', 'scale'], ['length', 'left'], ['angle', 'rotate'], ['time', 'animation-delay'],
+] as const
+
+function customEndpoint(base: string, delta: TweenDelta, css?: typeof CSS): string | undefined {
+  const start = tweenNumeric(base)
+  const offset = tweenNumeric(delta.amount)!
+  if (start && Boolean(start.unit) !== Boolean(offset.unit)) return
+  const value = addDelta(base, delta)
+  if (!value || !isSafeCssValue(value)) return
+  const syntax = CUSTOM_TYPES.find(([type]) => validate(`1${offset.unit}`, { type, default: '', cssProperty: '' }).ok)
+  if (!syntax) return
+  const [type, property] = syntax
+  const compatible = start
+    ? validate(`1${start.unit}`, { type, default: '', cssProperty: '' }).ok
+    : css?.supports?.(property, value)
+  if (compatible) return value
+}
+
+function endpoint(key: string, current: string, delta: TweenDelta, css?: typeof CSS): string | undefined {
+  if (key.startsWith('--')) return customEndpoint(current, delta, css)
+  const length = { type: 'length', default: '', cssProperty: '' } as const
+  const normalize = tweenProperty(key)
+    ? (value: string) => tweenValue(key, value, () => {})
+    : (value: string) => {
+      const result = validate(withImpliedUnit(value, length.type), length)
+      if (result.ok) return result.value
+    }
+  const base = normalize(current)
+  const value = base === undefined ? undefined : addDelta(base, delta)
+  if (value !== undefined) return normalize(value)
+}
+
+function resolveTrack(track: RelativeTrack, style: CSSStyleDeclaration, ctx: PrepareContext): string[] | undefined {
+  const values: string[] = []
+  const css = (ctx.win as Window & typeof globalThis).CSS
+  for (const { key, delta } of track.slots) {
+    const current = currentValue(key, track.property, style)
+    const value = current === undefined ? undefined : endpoint(key, current, delta, css)
+    if (value === undefined) {
+      ctx.warn(`parameter "${key}": cannot resolve a relative tween from the current ${track.property}`)
+      return
+    }
+    values.push(value)
+  }
+  return values
+}
+
+/** Resolve every endpoint against the same resting style before writing any CSS input. */
+export function resolveRelative(el: Element, tracks: RelativeTrack[], ctx: PrepareContext): Map<string, string> {
+  const resolved = new Map<string, string>()
+  if (tracks.length === 0) return resolved
   const style = ctx.win.getComputedStyle(el)
-  const values = slots.map(({ key, delta }) => {
-    const current = currentValue(key, style)
-    const base = current === undefined ? undefined : tweenValue(key, current, () => {})
-    if (base !== undefined) return tweenValue(key, addDelta(base, delta), ctx.warn) ?? base
-    ctx.warn(`parameter "${key}": cannot resolve a relative tween from the current ${TWEEN_VOCABULARY[key]!.group}`)
-    return 'initial'
+  const results = tracks.map((track) => resolveTrack(track, style, ctx))
+  tracks.forEach(({ property, slots }, index) => {
+    const values = results[index]
+    if (!values) return
+    slots.forEach(({ slot }, i) => ctx.style.set(slot, values[i]!))
+    resolved.set(property, values[0]!)
   })
-  slots.forEach(({ property }, index) => ctx.style.set(property, values[index]!))
+  return resolved
 }

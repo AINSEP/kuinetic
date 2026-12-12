@@ -59,7 +59,7 @@ export const GRADIENT_STROKE_TRACK: TrackDescriptor = {
   id: 'kui-gradient-stroke',
   stops: [
     { at: 'from', declarations: [{ property: 'stroke', values: [literal('var(--kui-stroke-from, currentColor)')] }] },
-    { at: 50, declarations: [{ property: 'stroke', values: [literal('var(--kui-stroke-via, currentColor)')] }] },
+    { at: 50, declarations: [{ property: 'stroke', values: [literal('var(--kui-stroke-via, var(--accent, #d2691e))')] }] },
     { at: 'to', declarations: [{ property: 'stroke', values: [literal('var(--kui-stroke-to, currentColor)')] }] },
   ],
 }

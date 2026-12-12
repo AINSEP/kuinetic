@@ -1,8 +1,9 @@
 import { ATTR } from './attrs.js'
 import { toMilliseconds } from './js-params.js'
-import { createLedgerSet } from './owned-styles.js'
+import { createLedgerSet, createStyleLedger } from './owned-styles.js'
 import type { LedgerSet, StyleLedger } from './owned-styles.js'
 import type { Reporter } from './reporter.js'
+import type { Cleanup } from './types.js'
 import { isTargetGroupHost } from './stagger-keys.js'
 import { isGroupOnly, parse } from './parse.js'
 import { staggerRanks, roundRank } from '../shared/stagger.js'
@@ -84,6 +85,7 @@ export function indexStaggerGroup(group: Element, reporter?: Reporter): void {
   const config = resolveStaggerConfig(group.getAttribute(ATTR.source) ?? '', warnings) ?? { from: 'start' }
 
   const children = animatedChildren(group)
+  GROUP_SIZE.set(group, children.length)
   const ranks = staggerRanks(children.length, config.from, warnings, resolveLayout(config, children, warnings))
   let maxRank = 0
   for (const [index, child] of children.entries()) {
@@ -168,13 +170,17 @@ const NESTED_STAGGER = new WeakMap<Element, {
   owner: LedgerSet; depth: number; offset: string; span: string
 }>()
 
+function outerStagger(group: Element) {
+  const inherited = NESTED_STAGGER.get(group)
+  return GROUP_LEDGERS.get(group.parentElement!) === inherited?.owner ? inherited : undefined
+}
+
 function indexNestedStagger(
   group: Element,
   { children, ranks, maxRank, ledgers }: { children: Element[]; ranks: number[]; maxRank: number; ledgers: LedgerSet },
   reporter?: Reporter,
 ): void {
-  const inherited = NESTED_STAGGER.get(group)
-  const outer = GROUP_LEDGERS.get(group.parentElement!) === inherited?.owner ? inherited : undefined
+  const outer = outerStagger(group)
   const [base, outerSpan, depth] = outer ? [outer.offset, outer.span, outer.depth + 1] as const : ['0ms', '0ms', 0] as const
   // Capture the step on its declaring group, before a nested group can shadow either the
   // step or a custom property it references. The private slot differs at each active depth.
@@ -210,11 +216,61 @@ function indexNestedStagger(
  */
 const GROUP_OF_CHILD = new WeakMap<Element, Element>()
 
+const GROUP_SIZE = new WeakMap<Element, number>()
+
+/** Compact a partial viewport batch without changing the group's published ranks or other runs. */
+export function stageStaggerEntrances(
+  members: readonly Element[],
+  releaseWith: (el: Element, cleanup: Cleanup) => void,
+): void {
+  const groups = new Map<Element, HTMLElement[]>()
+  for (const member of members) {
+    const group = GROUP_OF_CHILD.get(member)
+    if (!group?.isSameNode(member.parentElement) || !GROUP_LEDGERS.has(group)) continue
+    const arriving = groups.get(group) ?? []
+    arriving.push(member as HTMLElement)
+    groups.set(group, arriving)
+  }
+  for (const [group, arriving] of groups) stageEntranceGroup(group, arriving, releaseWith)
+}
+
+function stageEntranceGroup(
+  group: Element,
+  members: readonly HTMLElement[],
+  releaseWith: (el: Element, cleanup: Cleanup) => void,
+): void {
+  if (members.length === GROUP_SIZE.get(group)) return
+  const config = resolveStaggerConfig(group.getAttribute(ATTR.source) ?? '')
+  if (!config) return
+
+  const rankOf = (member: HTMLElement): number => Number(member.style.getPropertyValue('--kui-i'))
+  const ordered = [...new Set(members.map(rankOf))].sort((a, b) => a - b)
+  const ranks = new Map(ordered.map((rank, index) => [rank, index]))
+  const span = ordered.length - 1
+  const step = resolveStep(config, span)
+  if (!step) return
+  const stepMs = config.spread
+    ? toMilliseconds(config.spread) / Math.max(1, span)
+    : toMilliseconds(group.ownerDocument.defaultView!.getComputedStyle(group).getPropertyValue('--kui-stagger'))
+  const base = outerStagger(group)?.offset ?? '0ms'
+
+  for (const member of members) {
+    const rank = ranks.get(rankOf(member))!
+    const style = createStyleLedger(member)
+    style.set('--kui-enter-offset', `calc(${base} + ${rank} * (${step}))`)
+    style.set('--kui-enter-offset-ms', String(rank * stepMs))
+    releaseWith(member, style.restore)
+  }
+}
+
 /** Read the rank and step staged by this member's current parent cascade. */
 export function parentStaggerDelayMs(member: Element, win: Window): number {
   const group = member.parentElement
   if (!group || GROUP_OF_CHILD.get(member) !== group || !GROUP_LEDGERS.has(group)) return 0
-  const rank = Number((member as HTMLElement).style.getPropertyValue('--kui-i'))
+  const style = (member as HTMLElement).style
+  const entranceOffset = style.getPropertyValue('--kui-enter-offset-ms')
+  if (entranceOffset !== '') return Number(entranceOffset)
+  const rank = Number(style.getPropertyValue('--kui-i'))
   if (!rank || !group.style.getPropertyValue('--kui-stagger')) return 0
   return rank * toMilliseconds(win.getComputedStyle(group).getPropertyValue('--kui-stagger'))
 }
@@ -285,6 +341,7 @@ function reopenLedger(group: Element): LedgerSet {
 export function releaseStaggerGroup(group: Element): void {
   GROUP_LEDGERS.get(group)?.restore()
   GROUP_LEDGERS.delete(group)
+  GROUP_SIZE.delete(group)
 }
 
 /**

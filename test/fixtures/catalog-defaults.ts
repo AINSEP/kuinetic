@@ -17,12 +17,12 @@ const kenBurns = { ...css, distance: '24px', scale: '1.12' }
 const wipe = { ...css, 'start-inset': '50%', 'start-size': '60vmin' }
 const motionPath = {
   ...css, duration: '1200ms', viewbox: '', path: 'M 0 0 L 120 0', rotate: '0deg',
-  anchor: '0 0', from: '0%', to: '100%', guide: 'false',
+  anchor: '0 0', from: '0%', to: '100%', distance: '', guide: 'false',
 }
 const iconToggle = { parts: 'bars', toggle: 'none', duration: '260ms', delay: '0ms', ease: 'ease-out' }
-const count = { duration: '1600ms', delay: '0ms', from: '0', to: '100', decimals: '0', format: 'number', currency: 'USD' }
+const count = { duration: '1600ms', delay: '0ms', ease: '', from: '0', to: '100', decimals: '', format: 'number', currency: 'USD' }
 const deck = {
-  distance: '100vh', speed: 'false', duration: '620ms', delay: '0ms', ease: 'cubic-bezier(0.22, 1, 0.36, 1)',
+  distance: '100vh', 'start-offset': '0', speed: 'false', duration: '620ms', delay: '0ms', ease: 'cubic-bezier(0.22, 1, 0.36, 1)',
   grab: 'true', target: '', controls: 'none', next: '', prev: '', jump: '', pause: '', hover: 'pause',
   spin: '0s', autoplay: '0s', timer: 'false', lightbox: 'false', scope: '',
 }
@@ -36,9 +36,10 @@ const slideshow = {
   target: '', scope: '', next: '', prev: '', jump: '', controls: 'auto', autoplay: '0s', hover: 'pause', transition: 'fade',
   swipe: 'true', mute: '', media: 'none', duration: '500ms', 'enter-delay': '0ms', ease: 'ease',
 }
-const pin = { distance: '100vh', 'offset-top': 'var(--kui-pin-offset, 0px)', spacer: 'false' }
+const sticky = { distance: '100vh', 'offset-top': 'var(--kui-pin-offset, 0px)', spacer: 'false' }
+const pin = { ...sticky, 'sticky-above': '', 'sticky-below': '' }
 const progress = { distance: '100vh', smooth: 'false', page: 'false', steps: '0', target: '', scope: '' }
-const scrub = { ...pin, frames: '1', src: '', target: '', scope: '' }
+const scrub = { ...sticky, frames: '1', src: '', target: '', scope: '' }
 const snap = { axis: 'y', strictness: 'mandatory', align: 'start', target: '', scope: '', autoplay: '0s', pause: '', hover: 'pause' }
 const tween = {
   ...css,
@@ -48,6 +49,7 @@ const tween = {
   'translate-ease': 'ease-out', 'rotate-ease': 'ease-out', 'scale-ease': 'ease-out', 'opacity-ease': 'ease-out',
   'filter-ease': 'ease-out', 'color-ease': 'ease-out', 'background-ease': 'ease-out', 'border-radius-ease': 'ease-out',
   origin: '', perspective: '', toggle: 'false',
+  width: '', height: '', cx: '', cy: '', r: '', rx: '', ry: '', 'svg-x': '', 'svg-y': '',
 }
 
 // main:src/effects/catalog/{core,ambient,feedback,media}.ts and main:src/effects/shared.ts
@@ -67,8 +69,8 @@ const defaultPins: CatalogPin[] = [
   ['bounce-in', 'scale', { ...css, scale: '0.3', ease: 'bounce' }],
   ['rotate-in-left', 'rotate', { ...css, angle: '-45deg', origin: '' }],
   ['rotate-in-right', 'rotate', { ...css, angle: '45deg', origin: '' }],
-  ['parallax-y', 'parallax', { ...css, distance: '24px' }],
-  ['depth-layer', 'parallax', { ...css, distance: '200px' }],
+  ['parallax-y', 'parallax', { ...css, ease: 'linear', distance: '24px' }],
+  ['depth-layer', 'parallax', { ...css, ease: 'linear', distance: '200px' }],
   ['gradient-mesh', 'ambient-gradient', ambient],
   ['aurora', 'ambient-gradient', ambient],
   ['gradient-rotate-border', 'ambient-gradient-ring', { ...ambient, duration: '6s', ease: 'linear' }],

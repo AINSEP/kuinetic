@@ -24,6 +24,7 @@ export const SPATIAL_DECK_CHANNELS: readonly string[] = [
 
 export const DECK_PARAMETERS: ParameterSchema = {
   ...distanceParam,
+  'start-offset': { type: 'number', default: '0', finite: true, cssProperty: '--kui-start-offset' },
   speed: { type: 'keyword', default: 'false', keywords: ['true', 'false'], cssProperty: '--kui-speed' },
   duration: { type: 'time', default: '620ms', cssProperty: '--kui-duration' },
   ...TRIGGER_DELAY_PARAM,
@@ -127,7 +128,7 @@ export const SPATIAL_ROW_DESCRIPTOR: JavascriptPrimitiveDescriptor = {
   reducedMotion: 'shorten',
 }
 
-export const ROW_PRESET_DESCRIPTORS: readonly PresetDescriptor[] = [
+export const ROW_PRESET_DESCRIPTORS = [
   {
     name: 'carousel-loop',
     primitive: 'spatial-row',
@@ -135,7 +136,7 @@ export const ROW_PRESET_DESCRIPTORS: readonly PresetDescriptor[] = [
     phase: 'idle',
     cloak: true,
   },
-]
+] as const satisfies readonly PresetDescriptor[]
 
 const STACK_PARAMETERS: ParameterSchema = {
   ...DECK_PARAMETERS,
@@ -187,7 +188,7 @@ export const SPATIAL_STACK_DESCRIPTOR: JavascriptPrimitiveDescriptor = {
   reducedMotion: 'shorten',
 }
 
-export const STACK_PRESET_DESCRIPTORS: readonly PresetDescriptor[] = [
+export const STACK_PRESET_DESCRIPTORS = [
   {
     name: 'carousel-stack',
     primitive: 'spatial-stack',
@@ -195,4 +196,4 @@ export const STACK_PRESET_DESCRIPTORS: readonly PresetDescriptor[] = [
     phase: 'idle',
     cloak: true,
   },
-]
+] as const satisfies readonly PresetDescriptor[]

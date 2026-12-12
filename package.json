@@ -77,7 +77,6 @@
     "generate:css": "node scripts/generate-preset-css.mjs",
     "generate:fx": "node scripts/generate-fx-types.mjs",
     "check:generated": "node scripts/generate-fx-types.mjs --check",
-    "generate:nav": "node scripts/generate-nav-header.mjs",
     "record": "npm run build && node scripts/verify-browser.mjs --record",
     "check:showcase": "npm run build && node scripts/check-showcase.mjs",
     "check:css-coverage": "npm run build && node scripts/check-css-coverage.mjs",

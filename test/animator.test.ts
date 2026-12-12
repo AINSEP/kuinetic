@@ -1,11 +1,11 @@
 // @vitest-environment jsdom
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { Animator, createAnimator } from '../src/core/animator.js'
 import { ATTR } from '../src/core/attrs.js'
 import type { Capabilities } from '../src/core/capabilities.js'
 import { KUI_EVENT } from '../src/core/control.js'
-import { collectingReporter } from '../src/core/reporter.js'
-import type { CollectingReporter } from '../src/core/reporter.js'
+import { collectingReporter, silentReporter } from '../src/core/reporter.js'
+import type { CollectingReporter, Reporter } from '../src/core/reporter.js'
 import { Registry } from '../src/core/registry.js'
 import { inertInstance } from '../src/core/types.js'
 import type { EffectInstance, Primitive } from '../src/core/types.js'
@@ -91,6 +91,65 @@ describe('Animator — unknown effects', () => {
   })
 })
 
+describe('Animator — composition refusals', () => {
+  const declaration = 'fade-up, slide-left'
+  const pair = '"fade-up" and "slide-left"'
+  const message = `cannot compose: ${pair} both animate opacity; ${pair} both animate translate. ` +
+    'Dropped "slide-left" — only "fade-up" will run.'
+  let animator: Animator
+
+  beforeEach(() => {
+    document.body.innerHTML = `<div id="first" data-kui="${declaration}"></div>`
+  })
+
+  afterEach(() => {
+    animator.destroy()
+    vi.restoreAllMocks()
+  })
+
+  function start(reporter?: Reporter): void {
+    animator = new Animator({
+      root: document.body,
+      registry: catalogRegistry(),
+      capabilities: CAPS,
+      binder: fakeBinder(),
+      reporter,
+    })
+    animator.start()
+  }
+
+  it('warns by default once per element across replay', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    document.body.insertAdjacentHTML('beforeend', `<div id="second" data-kui="${declaration}"></div>`)
+    start()
+    const first = el('#first')
+    const second = el('#second')
+    animator.replay(first)
+    animator.replay(second)
+
+    expect(first.getAttribute(ATTR.normalized)).toBe('fade-up')
+    expect(warn).toHaveBeenCalledTimes(2)
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining(`[kuinetic] div#first: ${message}`), first)
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining(`[kuinetic] div#second: ${message}`), second)
+  })
+
+  it('uses the injected reporter for refusals', () => {
+    const consoleWarn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const warn = vi.fn()
+    start({ warn })
+
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining(`div#first: ${message}`), el('#first'))
+    expect(consoleWarn).not.toHaveBeenCalled()
+  })
+
+  it('can opt out with the silent reporter', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    start(silentReporter())
+
+    expect(warn).not.toHaveBeenCalled()
+  })
+})
+
 describe('Animator — activation', () => {
   it('defers a reveal and starts it when the binding fires', () => {
     build('<div data-kui="fade-up"></div>')
@@ -104,6 +163,34 @@ describe('Animator — activation', () => {
   it('binds the authored activation and threshold', () => {
     build('<div data-kui="fade-up on:hover" data-kui-threshold="30%"></div>')
     expect(binder.bindings[0]).toMatchObject({ activation: 'hover', threshold: '30%' })
+  })
+
+  it.each([
+    'blur-in on:enter',
+    'card-flip-x target:.face on:enter',
+    'blur-in on:enter, zoom-in on:hover',
+    'card-flip-x target:.face on:hover, label-float target:.face on:enter',
+  ])(
+    'reports an explicit trigger conflict with %s on the host',
+    (effect) => {
+      build(`<div data-kui="fade-up on:hover, ${effect}"><div class="face"></div></div>`)
+      expect(reporter.messages.filter((message) => message.startsWith('conflicting activations')))
+        .toEqual(['conflicting activations "hover" and "enter"'])
+      expect(binder.bindings[0]?.activation).toBe('hover')
+    },
+  )
+
+  it.each([
+    'fade-up, card-flip-x target:.face on:hover',
+    'fade-up on:hover, card-flip-x target:.face',
+    'fade-up on:hover, card-flip-x target:.face on:hover',
+    'fade-up on:hover, blur-in target:.face on:enter',
+    'fade-up on:hover, blur-in split:words on:enter',
+    'blur-in target:.face on:enter, zoom-in target:.other on:hover',
+  ])('does not report a trigger conflict for %s', (source) => {
+    build(`<div data-kui="${source}"><div class="face">Text</div><div class="other"></div></div>`)
+    expect(reporter.messages.filter((message) => message.startsWith('conflicting activations')))
+      .toEqual([])
   })
 
   it('starts on:load immediately without binding', () => {

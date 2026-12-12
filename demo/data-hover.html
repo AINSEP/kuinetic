@@ -164,10 +164,9 @@
 
   /* ---------- colour hovers (section G): the same contract line as carousels.html ---------- */
   main .kui-contract {
-    display: inline-flex; flex-direction: row; align-items: center; justify-content: flex-start;
-    flex-wrap: nowrap; gap: 0.85rem;
+    display: inline-flex;
     max-width: 100%; margin: 1rem 0 0;
-    padding: 0.45rem 0.5rem 0.45rem 0.95rem;
+    padding: 0.45rem 0.95rem;
     border-radius: 10px;
     font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
     font-size: 0.76rem; line-height: 1.5;
@@ -175,14 +174,13 @@
   }
   :root[data-theme='dark'] main .kui-contract { color: var(--accent-ink); background: var(--accent); }
   main .kui-contract code {
-    min-width: 8ch; overflow-x: auto; white-space: nowrap;
+    max-width: 100%; overflow-x: auto; white-space: nowrap;
     font: inherit; color: inherit; background: none; border: none; padding: 0;
     padding-bottom: 0.3rem;
     scrollbar-width: thin;
     padding-right: 1.75rem;
     mask-image: linear-gradient(to right, #000 calc(100% - 1.75rem), transparent 100%);
   }
-  main .kui-contract .kui-show-code-toggle { margin: 0; opacity: 1; }
   .colour-set { margin-top: 1rem; display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 1rem; }
   .colour-tile {
     display: flex; align-items: center; justify-content: center; min-height: 9rem;
@@ -260,7 +258,6 @@
 <body>
 
   <header class="site-header" data-od-id="header" data-kui="header-hide-on-scroll" data-nav-root>
-    <div class="kui-nav-backdrop" data-nav-backdrop hidden></div>
     <a href="./index.html" class="logo" aria-label="kUInetic home">
       <span class="logo-mark" aria-hidden="true"><span class="logo-dot" data-kui="orbit 3.5s"></span></span>
       <strong class="wordmark">k<b>UI</b>netic</strong>
@@ -291,26 +288,32 @@
         <div class="hero-copy">
           <p class="kicker" data-kui="split-chars stagger:60ms on:load">CSS Animations · Data &amp; Hover</p>
           <h1 data-kui="fade-up 900ms">Numbers and hover.</h1>
-          <div class="demo-hero-actions" data-kui="fade-up 900ms 160ms">
+          <div class="demo-hero-actions" data-kui="fade-up 900ms delay:160ms">
             <a href="#matrix" class="btn btn-primary">Scroll the matrix</a>
             <a href="./docs.html?doc=catalog" class="btn btn-accent" data-kui="shine-sweep">Read the catalog docs →</a>
           </div>
         </div>
-        <div class="hero-media hero-media-stats">
-          <div class="hero-stat" data-kui="lift" tabindex="0">
-            <b data-kui="count-up 1800ms on:load to:2450">2,450</b>
-            <span class="hero-stat-label">data-kui="count-up" · card: "lift"</span>
+        <div class="hero-media hero-media-stats" data-kui="cascade:140ms">
+          <div data-kui="count-up 1800ms on:load to:2450 target:b">
+            <div class="hero-stat" data-kui="lift" tabindex="0">
+              <b>2,450</b>
+              <span class="hero-stat-label">data-kui="count-up" · card: "lift"</span>
+            </div>
           </div>
-          <div class="hero-stat" data-kui="shine-sweep" tabindex="0">
-            <b data-kui="count-currency 1800ms 140ms on:load to:4820 decimals:0">$4,820</b>
-            <span class="hero-stat-label">data-kui="count-currency" · card: "shine-sweep"</span>
+          <div data-kui="count-currency 1800ms on:load to:4820 decimals:0 target:b">
+            <div class="hero-stat" data-kui="shine-sweep" tabindex="0">
+              <b>$4,820</b>
+              <span class="hero-stat-label">data-kui="count-currency" · card: "shine-sweep"</span>
+            </div>
           </div>
-          <div class="hero-stat" data-kui="icon-wiggle" tabindex="0">
-            <b data-kui="count-compact 1800ms 280ms on:load to:128400">128.4K</b>
-            <span class="hero-stat-label">data-kui="count-compact" · card: "icon-wiggle"</span>
+          <div data-kui="count-compact 1800ms on:load to:128400 target:b">
+            <div class="hero-stat" data-kui="icon-wiggle" tabindex="0">
+              <b>128.4K</b>
+              <span class="hero-stat-label">data-kui="count-compact" · card: "icon-wiggle"</span>
+            </div>
           </div>
-          <div class="hero-stat">
-            <b data-kui="count-percent 1800ms 420ms on:load to:0.94">94%</b>
+          <div class="hero-stat" data-kui="count-percent 1800ms on:load to:0.94 target:b">
+            <b>94%</b>
             <span class="hero-stat-label">data-kui="count-percent"</span>
           </div>
         </div>
@@ -325,23 +328,23 @@
         <div class="matrix-group">
           <p class="matrix-group-label">Counters</p>
           <div class="demo-grid" data-kui="cascade:80ms">
-            <div class="demo-card" data-show-code="auto">
-              <div class="stat-body"><b data-kui="count-up 1800ms to:2450">2,450</b></div>
+            <div class="demo-card" data-kui="count-up 1800ms to:2450 target:b" data-show-code="auto">
+              <div class="stat-body"><b>2,450</b></div>
             </div>
-            <div class="demo-card" data-show-code="auto">
-              <div class="stat-body"><b data-kui="count-down 1800ms from:500 to:0">0</b></div>
+            <div class="demo-card" data-kui="count-down 1800ms from:500 to:0 target:b" data-show-code="auto">
+              <div class="stat-body"><b>0</b></div>
             </div>
-            <div class="demo-card" data-show-code="auto">
-              <div class="stat-body"><b data-kui="count-currency 1800ms to:4820 decimals:0">$4,820</b></div>
+            <div class="demo-card" data-kui="count-currency 1800ms to:4820 decimals:0 target:b" data-show-code="auto">
+              <div class="stat-body"><b>$4,820</b></div>
             </div>
-            <div class="demo-card" data-show-code="auto">
-              <div class="stat-body"><b data-kui="count-percent 1800ms to:0.94">94%</b></div>
+            <div class="demo-card" data-kui="count-percent 1800ms to:0.94 target:b" data-show-code="auto">
+              <div class="stat-body"><b>94%</b></div>
             </div>
-            <div class="demo-card" data-show-code="auto">
-              <div class="stat-body"><b data-kui="count-compact 1800ms to:128400">128.4K</b></div>
+            <div class="demo-card" data-kui="count-compact 1800ms to:128400 target:b" data-show-code="auto">
+              <div class="stat-body"><b>128.4K</b></div>
             </div>
-            <div class="demo-card" data-show-code="auto">
-              <div class="stat-body"><b data-kui="odometer-roll 2000ms to:4820">4,820</b></div>
+            <div class="demo-card" data-kui="odometer-roll 2000ms to:4820 target:b" data-show-code="auto">
+              <div class="stat-body"><b>4,820</b></div>
             </div>
           </div>
         </div>
@@ -363,7 +366,7 @@
 
         <div class="matrix-group">
           <p class="matrix-group-label">Rings, gauges &amp; sweeps</p>
-          <div class="demo-grid demo-grid--paper" data-kui="cascade:100ms">
+          <div class="demo-grid demo-grid--paper">
             <div class="demo-card" data-show-code="auto">
               <div class="meter-body">
                 <svg class="meter-ring" width="110" height="110" viewBox="0 0 100 100">
@@ -385,7 +388,7 @@
                     class="meter-value"
                     d="M10,50 A40,40 0 0 1 90,50"
                     stroke-width="10"
-                    data-kui="gauge-sweep 1400ms"
+                    data-kui="gauge-sweep 1400ms delay:100ms"
                   />
                 </svg>
               </div>
@@ -398,7 +401,7 @@
                     class="meter-value"
                     cx="50" cy="50" r="38" stroke-width="18"
                     transform="rotate(-90 50 50)"
-                    data-kui="donut-sweep 1400ms"
+                    data-kui="donut-sweep 1400ms delay:200ms"
                   />
                 </svg>
               </div>
@@ -410,7 +413,7 @@
                   <path
                     class="line"
                     d="M0,30 L20,10 L40,25 L60,5 L80,20 L100,8"
-                    data-kui="sparkline-draw 1400ms"
+                    data-kui="sparkline-draw 1400ms delay:300ms"
                   />
                 </svg>
               </div>
@@ -420,7 +423,7 @@
 
         <div class="matrix-group">
           <p class="matrix-group-label">Bars, segments &amp; ratings</p>
-          <div class="demo-grid demo-grid--paper" data-kui="cascade:100ms">
+          <div class="demo-grid demo-grid--paper">
             <div class="demo-card" data-show-code="auto">
               <div class="meter-body" style="flex-direction: column; align-items: stretch;">
                 <div class="meter-bar-track">
@@ -430,7 +433,7 @@
             </div>
             <div class="demo-card" data-show-code="auto">
               <div class="meter-body" style="flex-direction: column; align-items: stretch;">
-                <div class="meter-segments-track" data-kui="progress-segments 350ms target:i cascade:90ms">
+                <div class="meter-segments-track" data-kui="progress-segments 350ms delay:100ms target:i cascade:90ms">
                   <i></i>
                   <i></i>
                   <i></i>
@@ -443,7 +446,7 @@
               <div class="meter-body">
                 <div class="star-rating" aria-label="3.5 out of 5 stars">
                   <span class="empty" aria-hidden="true">★★★★★</span>
-                  <span class="filled" aria-hidden="true" data-kui="star-rating-fill 900ms">★★★★★</span>
+                  <span class="filled" aria-hidden="true" data-kui="star-rating-fill 900ms delay:200ms">★★★★★</span>
                 </div>
               </div>
             </div>
@@ -561,7 +564,7 @@
 
         <div class="matrix-group">
           <p class="matrix-group-label">Card tilt</p>
-          <div class="demo-grid" data-kui="cascade:120ms">
+          <div class="demo-grid">
             <figure class="demo-card" data-kui="tilt-3d" tabindex="0" data-show-code="auto">
               <img src="./assets/dark-premium/dark-02.jpg" alt="The Lunetra site hero — a woman in silhouette against deep blue light beside the Lunetra wordmark" loading="lazy" />
             </figure>
@@ -595,6 +598,27 @@
             <div class="cursor-zone" data-kui="cursor-spotlight" tabindex="0" data-show-code>cursor-spotlight</div>
             <div class="cursor-zone" data-kui="cursor-invert" tabindex="0" data-show-code>cursor-invert</div>
           </div>
+        </div>
+      </section>
+
+      <section data-od-id="pointer-scenes">
+        <div class="section-head"><h2>Pointer depth and perspective</h2></div>
+        <div class="demo-grid">
+          <figure class="demo-card" data-show-code="auto">
+            <div class="pointer-depth-sample" data-kui="tilt-parallax strength:40 timeline:pointer">
+              <img src="./assets/dark-premium/dark-10.jpg" alt="The Three Graces sculpture on an art museum site" data-depth="0.12" loading="lazy" />
+              <strong data-depth="0.7">Sculpture gallery</strong>
+              <small data-depth="0.4">Marble studies</small>
+            </div>
+          </figure>
+          <figure class="demo-card" data-show-code="auto">
+            <div class="tilt-grid-sample" data-kui="tilt-3d maxAngle:18 perspective:700px timeline:pointer">
+              <img src="./assets/webdesign/scrub-dua-lipa.jpg" alt="Dua Lipa artist site" loading="lazy" />
+              <img src="./assets/webdesign/scrub-grammy-damn.jpg" alt="Kendrick Lamar Grammy Awards site" loading="lazy" />
+              <img src="./assets/webdesign/scrub-starboy.jpg" alt="Starboy artist site" loading="lazy" />
+              <img src="./assets/webdesign/scrub-hendrix.jpg" alt="Hendrix Project site" loading="lazy" />
+            </div>
+          </figure>
         </div>
       </section>
 

@@ -22,6 +22,12 @@
  * at all — a ring has no from-state and no end, it has a position — so the transitions below are
  * ordinary CSS on properties the `skew` channel covers (`transform`).
  */
+@property --kui-curve-distance {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 0;
+}
+
 @layer kui.effects {
   /* `:not([data-kui-fx])`: only until the runtime arrives. See "before the runtime" below. */
   [data-kui~='carousel-loop']:not([data-kui-fx]), [data-kui-fx~='carousel-loop'] {
@@ -615,7 +621,7 @@
    * The grid centres the cards without measuring them. Each card projects its own depth, so
    * the stage can clip at the viewport without depending on a shared preserve-3d context.
    */
-  [data-kui-ring-shape='coverflow'] {
+  :is([data-kui-ring-shape='coverflow'], [data-kui-ring-shape='curve']) {
     grid-template-columns: minmax(0, 1fr);
     min-inline-size: 0;
     max-inline-size: 100%;
@@ -625,7 +631,7 @@
     isolation: isolate;
   }
 
-  [data-kui-ring-shape='coverflow'] [data-kui-step-offset] {
+  :is([data-kui-ring-shape='coverflow'], [data-kui-ring-shape='curve']) [data-kui-step-offset] {
     --kui-coverflow-place: calc(var(--kui-offset, 0) - var(--kui-ring-drift));
     --kui-coverflow-distance: max(var(--kui-coverflow-place), -1 * var(--kui-coverflow-place));
     --kui-coverflow-angle: calc(clamp(-1, var(--kui-coverflow-place), 1) * -52deg);
@@ -643,13 +649,61 @@
     transition-property: transform, opacity, visibility, z-index;
   }
 
-  [data-kui-ring-shape='coverflow'] img[data-kui-step-offset] {
+  :is([data-kui-ring-shape='coverflow'], [data-kui-ring-shape='curve']) img[data-kui-step-offset] {
     inline-size: 100%;
     block-size: auto;
   }
 
-  [data-kui-ring-shape='coverflow'] [data-kui-ring-face='back'] {
+  :is([data-kui-ring-shape='coverflow'], [data-kui-ring-shape='curve']) [data-kui-ring-face='back'] {
     visibility: hidden;
+  }
+
+  /* Curve cards bend on the same playhead as the coverflow placement. */
+  [data-kui-ring-shape='curve'] [data-kui-step-offset] {
+    position: relative;
+    container-type: inline-size;
+    inline-size: min(58%, 28rem);
+    max-inline-size: none;
+    margin: 0;
+    --kui-coverflow-angle: calc(clamp(-1, var(--kui-coverflow-place), 1) * -36deg);
+    --kui-curve-distance: var(--kui-coverflow-distance);
+    transition-property: transform, opacity, visibility, z-index, --kui-curve-distance;
+  }
+  [data-kui-ring-shape='curve'] [data-kui-step-offset] > img {
+    display: block;
+    inline-size: 100%;
+    block-size: auto;
+  }
+  [data-kui-ring-shape='curve'] [data-kui-step-offset]:has(> [data-kui-curve-mesh][style]) {
+    transform-style: preserve-3d;
+    /* Fade the strips individually, keeping the slot's 3D context intact. */
+    opacity: 1;
+  }
+  [data-kui-ring-shape='curve'] [data-kui-step-offset] > img:has(+ [data-kui-curve-mesh][style]) {
+    opacity: 0;
+  }
+  [data-kui-curve-mesh] {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    transform-style: preserve-3d;
+  }
+  [data-kui-curve-mesh][style] > span {
+    --kui-strip-width: calc(100cqw / 12);
+    --kui-strip-step: calc((38deg + min(1, var(--kui-curve-distance)) * 48deg) / 12);
+    --kui-strip-angle: calc((var(--kui-curve-strip) - 5.5) * var(--kui-strip-step));
+    --kui-strip-radius: calc(var(--kui-strip-width) / (2 * tan(var(--kui-strip-step) / 2)));
+    position: absolute;
+    inset-block: 0;
+    left: 50%;
+    /* A two-pixel overlap covers antialiasing at each projected join. */
+    inline-size: calc(var(--kui-strip-width) + 2px);
+    background: var(--kui-curve-image) no-repeat;
+    background-size: 100cqw 100%;
+    background-position: calc(-1 * var(--kui-curve-strip) * var(--kui-strip-width) + 1px) 0;
+    transform: translateX(-50%) translateZ(calc(-1 * var(--kui-strip-radius)))
+      rotateY(var(--kui-strip-angle)) translateZ(var(--kui-strip-radius));
+    opacity: clamp(0, 3 - var(--kui-curve-distance) * 2, 1);
   }
 
   /*
@@ -730,6 +784,20 @@
     transform: rotateX(var(--kui-ring-tilt)) translateY(calc(var(--kui-helix-place) * var(--kui-helix-rise, 32px)))
       rotateY(var(--kui-ring-angle)) translateZ(var(--kui-ring-radius)) var(--kui-ring-billboard,);
     transition-property: transform, opacity;
+  }
+  /* Around a horizontal pole, take pitch out of each card and yaw its face instead. */
+  [data-kui-ring-shape='helix'][data-kui-ring-axis='x'] [data-kui-step-offset] {
+    transform: rotateY(var(--kui-ring-tilt))
+      translateX(calc(var(--kui-helix-place) * var(--kui-helix-rise, 32px)))
+      rotateX(var(--kui-ring-angle)) translateZ(var(--kui-ring-radius))
+      rotateX(calc(-1 * var(--kui-ring-angle)))
+      rotateY(calc(var(--kui-helix-yaw, var(--kui-ring-angle)) - var(--kui-ring-tilt)));
+  }
+  [data-kui-ring-shape='helix'][data-kui-ring-axis='x'][data-kui-ring-facing='camera'] [data-kui-step-offset] {
+    --kui-helix-yaw: 0deg;
+  }
+  [data-kui-ring-shape='helix'][data-kui-ring-axis='x'][data-kui-ring-facing='camera'] [data-kui-step-offset] > * {
+    transform: none;
   }
   [data-kui-ring-shape='helix'][data-kui-ring-facing='camera'] [data-kui-step-offset]:has(> *) {
     opacity: 1;

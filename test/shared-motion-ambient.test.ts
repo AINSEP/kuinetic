@@ -77,7 +77,7 @@ describe('ambient — the fifteen names', () => {
 describe('ambient — primitives', () => {
   it.each([
     [AMBIENT_GRADIENT_DESCRIPTOR, ['background']],
-    [AMBIENT_GRADIENT_RING_DESCRIPTOR, ['background', 'mask', 'position', 'padding']],
+    [AMBIENT_GRADIENT_RING_DESCRIPTOR, ['pseudo-before', 'position']],
     [AMBIENT_PULSE_DESCRIPTOR, ['scale', 'opacity']],
   ] as const)('registers a primitive with the descriptor channels and parameters', (descriptor, channels) => {
     expect(descriptor.channels).toEqual(channels)
@@ -147,8 +147,8 @@ describe('ambient — exact CSS bytes', () => {
       [home, ['background-position: 0% 50%, 100% 50%, 50% 0%;']],
       ['50%', ['background-position: 60% 30%, 40% 70%, 55% 60%;']],
     ),
-    'kui-gradient-rotate-border': wipe('kui-gradient-rotate-border', '0% 50%', '300% 50%'),
-    'kui-gradient-border': wipe('kui-gradient-border', '0% 50%', '300% 50%'),
+    'kui-gradient-rotate-border': block('kui-gradient-rotate-border', ['from', ['--kui-gradient-border-position: 0%;']], ['to', ['--kui-gradient-border-position: 300%;']]),
+    'kui-gradient-border': block('kui-gradient-border', ['from', ['--kui-gradient-border-position: 0%;']], ['to', ['--kui-gradient-border-position: 300%;']]),
     'kui-scanline': wipe('kui-scanline', '0 -120%', '0 120%'),
     'kui-dot-grid-drift': wipe('kui-dot-grid-drift', '0 0', '22px 22px'),
     'kui-line-grid-drift': wipe('kui-line-grid-drift', '0 0, 0 0', '0 26px, 26px 0'),

@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest'
+// @vitest-environment jsdom
+import { describe, expect, it, vi } from 'vitest'
 import {
   CHANNEL_COMPOSITION,
   additiveChannels,
@@ -12,8 +13,10 @@ import {
 import type { ChannelClaim } from '../src/shared/composition/channels.js'
 import { additivelyComposable, derivePhase, refusalWarning } from '../src/shared/composition/decisions.js'
 import * as shim from '../src/core/channels.js'
+import { Animator } from '../src/core/animator.js'
 import { compile } from '../src/core/compile.js'
 import { parse } from '../src/core/parse.js'
+import { CAPS, fakeBinder } from './support/animator-harness.js'
 import { catalogRegistry } from './support/registry.js'
 
 const claim = (name: string, channels: string[], rest: Partial<ChannelClaim> = {}): ChannelClaim =>
@@ -221,4 +224,30 @@ describe('compile still drops a clashing segment with the same warning', () => {
       `cannot compose: "fade-up" and "fade-up" both animate opacity; "fade-up" and "fade-up" both animate translate. Dropped "fade-up" — only "fade-up" will run. ${remedy}`,
     ])
   })
+})
+
+it('reports the same refusal through the default reporter once for each element', () => {
+  const root = document.createElement('section')
+  const first = document.createElement('div')
+  const second = document.createElement('div')
+  for (const element of [first, second]) element.setAttribute('data-kui', 'fade-up, slide-left')
+  root.append(first, second)
+  const animator = new Animator({
+    root,
+    registry: catalogRegistry(),
+    capabilities: CAPS,
+    binder: fakeBinder(),
+  })
+  const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+  const message = expect.stringContaining('[kuinetic] div: cannot compose: "fade-up" and "slide-left"')
+  try {
+    animator.start()
+    expect(warn.mock.calls).toEqual([[message, first], [message, second]])
+    animator.replay(first)
+    animator.replay(second)
+    expect(warn.mock.calls).toEqual([[message, first], [message, second]])
+  } finally {
+    animator.destroy()
+    warn.mockRestore()
+  }
 })

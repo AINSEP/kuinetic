@@ -173,6 +173,10 @@ export interface EffectVariant {
   keyframes?: string[]
   /** Keyframe ident → custom property holding its name once a runtime value is ready. */
   keyframeGates?: Readonly<Record<string, string>>
+  /** Performance classifications in keyframe order, overriding the primitive's default. */
+  keyframePerfClasses?: PerfClass[]
+  /** Maps gate-specific parameter slots to the static slots read by the keyframes. */
+  gatedVars?: Record<string, string>
   /**
    * Authored parameter values to resolve in place of `spec.params`.
    *
@@ -325,6 +329,8 @@ export interface TransitionSegment {
    * the merged list, the same failure mode a shared `transition: all` shorthand has today.
    */
   property: string
+  /** Performance classification when this property differs from the primitive's default. */
+  perfClass?: PerfClass
   /** Literal, when the preset pins its own timing regardless of what the author writes. Omitted
    * means "the primitive's namespaced `--kui-<id>-duration`, or the author's positional value" —
    * the same precedence `pushTrack` already gives a compiled `animation-duration`. */
@@ -336,6 +342,8 @@ export interface TransitionSegment {
 export interface Preset {
   name: string
   primitive: string
+  /** Replaces the primitive's channel claims for this preset. */
+  channels?: Channel[]
   /** Internal: turn `values:` into a local group of generated targets. */
   generatedTargets?: {
     selector: string

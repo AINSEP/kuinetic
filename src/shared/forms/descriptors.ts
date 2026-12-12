@@ -148,15 +148,19 @@ export const FORMS_TRACK_SETS: readonly TrackSet[] = [
 
 const state = (name: string, primitive: string): PresetDescriptor => ({ name, primitive, phase: 'state' })
 
+// Qualify the transitioned CSS property with the sibling part selected by forms.css.
+const nativeState = (name: string, channels: readonly string[]): PresetDescriptor =>
+  ({ ...state(name, 'native-state'), channels })
+
 export const FORMS_PRESET_DESCRIPTORS: readonly PresetDescriptor[] = [
-  state('label-float', 'native-state'),
-  state('input-underline-grow', 'native-state'),
+  nativeState('label-float', ['label:translate', 'label:scale']),
+  nativeState('input-underline-grow', ['.kui-underline:scale']),
   { name: 'focus-ring-grow', primitive: 'focus-ring', track: FOCUS_RING_TRACK.id },
   { name: 'validate-shake', primitive: 'validate-shake', track: VALIDATE_SHAKE_TRACK.id },
   { name: 'validate-check', primitive: 'validate-check', track: VALIDATE_CHECK_TRACK.id },
   state('strength-meter', 'strength-meter'),
   state('toggle-morph', 'toggle-morph'),
-  state('checkbox-draw', 'native-state'),
+  nativeState('checkbox-draw', ['svg path:stroke-dashoffset']),
   state('radio-fill', 'radio-fill'),
   state('range-fill', 'range-fill'),
   state('submit-to-spinner-to-check', 'submit-flow'),

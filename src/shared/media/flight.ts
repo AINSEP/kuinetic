@@ -13,10 +13,9 @@ export interface FlightRect {
 export type FlightFrame = { translate: string; scale: string }
 
 /**
- * The two frames that carry an image from its `from` box to its `to` box: the first offsets and
- * scales the `to`-sized flyer onto `from`, the last is identity. A zero-size `to` divides by zero
- * and yields `Infinity` or `NaN` in the scale, exactly as the web path always did, so the host
- * must not fly an unmeasured box.
+ * Scale a `to`-sized flyer onto `from`, ending at identity. The lightbox uses independent axis
+ * scales to match a thumbnail that uses `object-fit: fill`. A zero-size `to` yields `Infinity` or
+ * `NaN` in the scale, so the host must use measured boxes.
  *
  * @complexity O(1) time and space.
  * @overallScore 100

@@ -166,6 +166,17 @@ describe('compile — composition', () => {
     expect(plan.declarations['animation-fill-mode']).toBe('both, both')
   })
 
+  it('keeps a named delay on the second effect without changing its duration', () => {
+    const plan = run('slide-up 900ms, blur-in 600ms delay:1800ms')
+    expect(plan.warnings).toEqual([])
+    expect(plan.vars).toEqual({ '--kui-blur-delay': '1800ms' })
+    expect(plan.declarations['animation-duration']).toBe('900ms, 600ms')
+    expect(plan.declarations['animation-delay']).toBe(
+      'calc(var(--kui-reveal-delay, 0ms) + var(--kui-i, 0) * var(--kui-stagger, 0ms)), ' +
+        'calc(var(--kui-blur-delay, 0ms) + var(--kui-i, 0) * var(--kui-stagger, 0ms))',
+    )
+  })
+
   it('gives a looping effect its own iteration-count var, not a shared scalar', () => {
     // Regression: a bare `animation-iteration-count: infinite` on gradient-mesh's own CSS rule
     // would apply to every track sharing this element's `animation-name` list (CSS repeats a
@@ -200,9 +211,24 @@ describe('compile — composition', () => {
   })
 
   it('names the purpose-built combo when a real collision has one', () => {
-    // fade-blur-up claims all three channels, so composing it with anything overlapping is a
-    // genuine conflict — and the warning should point at the tested single-keyframe effect.
+    // fade-up and fade-blur-in both animate opacity during the entrance, so they conflict.
     expect(run('fade-up, fade-blur-in').warnings.join()).toContain('cannot compose')
+
+    for (const declaration of ['fade-up, zoom-in-up', 'zoom-in-up, fade-up']) {
+      expect(run(declaration).warnings.join()).toContain('Use the "fade-zoom-rise" effect instead.')
+    }
+  })
+
+  it('compiles the fade and zoom combo to one entrance with three configurable channels', () => {
+    const plan = run('fade-zoom-rise distance:48px opacity:0.2 scale:0.8 800ms')
+    expect(plan.warnings).toEqual([])
+    expect(plan.declarations['animation-name']).toBe('kui-fade-zoom-rise')
+    expect(plan.declarations['animation-duration']).toBe('800ms')
+    expect(plan.vars).toMatchObject({
+      '--kui-distance': '48px',
+      '--kui-from-opacity': '0.2',
+      '--kui-from-scale': '0.8',
+    })
   })
 
   it('rejects a channel collision, keeps the first effect, and names both sides', () => {

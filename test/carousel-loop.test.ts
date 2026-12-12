@@ -403,6 +403,22 @@ describe('round 6 review regressions', () => {
     expectCoverage()
   })
 
+  it('recycles an added slide into view while the row is idle', async () => {
+    mount('carousel-loop target:a')
+    const added = document.createElement('a')
+    host.append(added)
+    slides.push(added)
+    widths.push(120)
+    stubSlide(added)
+    await Promise.resolve()
+    vi.advanceTimersByTime(20)
+    expect(host.getAttribute('data-kui-step')).toBe('0')
+    expect(host.style.getPropertyValue('--kui-item-count')).toBe('5')
+    expect(observed).toContain(added)
+    expect(visual().at(-1)).toBe(20)
+    expectCoverage()
+  })
+
   it.each(['ArrowRight', 'ArrowLeft'])('refreshes removed slides and observes the remaining set before moving %s', direction => {
     mount('carousel-loop target:a', [...wideSlides], 800)
     const removed = direction === 'ArrowRight' ? slides.shift()! : slides.pop()!
@@ -531,6 +547,28 @@ describe('panel carousel', () => {
 })
 
 describe('ticker image copies and free release', () => {
+  it('remeasures idle appends without including old copies in the strip', async () => {
+    mount('carousel-loop target:img copies:auto', [120, 120], 690)
+    const added = document.createElement('img')
+    host.append(added)
+    slides.push(added)
+    widths.push(120)
+    stubSlide(added)
+    // Equal-width images in real flex order, including any copies before the appended original.
+    Object.defineProperty(added, 'offsetLeft', { get: () => [...host.children].indexOf(added) * 140 })
+    await Promise.resolve()
+    vi.advanceTimersByTime(20)
+    expect(host.style.getPropertyValue('--kui-item-count')).toBe('3')
+    expect(added.offsetLeft + 60 + x() + cycle(2)).toBe(625)
+    expect(Array.from(host.children, node => number(node as HTMLElement, '--kui-row-centre')))
+      .toEqual([60, 200, 340, 480, 620, 760, 900, 1040, 1180])
+
+    await Promise.resolve()
+    reads.mockClear()
+    vi.advanceTimersByTime(20)
+    expect(reads).not.toHaveBeenCalled()
+  })
+
   it('builds thumbnails from originals only and keeps the active state and distance', () => {
     mount('carousel-loop target:img copies:auto controls:thumbs', [100, 180, 140, 200], 1000)
     expect(host.querySelectorAll('[data-kui-row-copy]').length).toBeGreaterThan(0)

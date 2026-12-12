@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ActivationBinder } from '../src/core/activation.js'
 import { Animator } from '../src/core/animator.js'
 import { ATTR } from '../src/core/attrs.js'
@@ -70,23 +70,31 @@ function recordingBinder(): RecordingBinder {
 }
 
 let binder: RecordingBinder
+let animator: Animator
 
-function build(html: string): void {
+function build(html: string, beforeStart?: (track: HTMLElement) => void): void {
   document.body.innerHTML = html
+  beforeStart?.(el())
   binder = recordingBinder()
-  new Animator({
+  animator = new Animator({
     root: document.body,
     registry: catalogRegistry(),
     capabilities: CAPS,
     reporter: collectingReporter(),
     binder,
-  }).start()
+  })
+  animator.start()
 }
 
 const el = (): HTMLElement => document.body.querySelector('[data-kui]') as HTMLElement
 
 beforeEach(() => {
   document.body.innerHTML = ''
+})
+
+afterEach(() => {
+  animator.destroy()
+  vi.unstubAllGlobals()
 })
 
 describe('marquee activation', () => {
@@ -111,5 +119,47 @@ describe('marquee activation', () => {
       '<div data-kui="marquee-scroll-linked timeline:scroll"><span>a</span><span>a</span></div>',
     )
     expect(el().getAttribute(ATTR.normalized)).toContain('marquee-scroll-linked')
+  })
+})
+
+describe('marquee speed', () => {
+  const duration = (): string => el().style.getPropertyValue('--kui-text-marquee-duration')
+  const easing = (): string => el().style.getPropertyValue('--kui-text-marquee-ease')
+
+  it('measures half the track, recalculates on resize and restores authored timing', () => {
+    let width = 480
+    let resized!: () => void
+    const observe = vi.fn()
+    const disconnect = vi.fn()
+    vi.stubGlobal('ResizeObserver', class {
+      constructor(notify: () => void) { resized = notify }
+      observe = observe
+      disconnect = disconnect
+    })
+    build('<div data-kui="marquee speed:80" style="--kui-text-marquee-ease:ease-in"><span>A</span><span>A</span></div>',
+      (node) => Object.defineProperty(node, 'offsetWidth', { get: () => width }))
+    expect(el().style.animationDuration).toContain('var(--kui-text-marquee-duration')
+    expect(duration()).toBe('3s')
+    expect(easing()).toBe('linear')
+    expect(observe).toHaveBeenCalledWith(el())
+
+    width = 640
+    resized()
+    expect(duration()).toBe('4s')
+
+    animator.destroy()
+    expect(disconnect).toHaveBeenCalledOnce()
+    expect(duration()).toBe('')
+    expect(easing()).toBe('ease-in')
+  })
+
+  it.each([
+    'marquee speed:0',
+    'marquee speed:80 12s',
+    'marquee-scroll-linked speed:80 timeline:scroll',
+  ])('keeps ordinary timing for %s', (effect) => {
+    build(`<div data-kui="${effect}"><span>A</span><span>A</span></div>`)
+    expect(duration()).toBe('')
+    expect(easing()).toBe('')
   })
 })

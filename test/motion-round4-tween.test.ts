@@ -69,6 +69,52 @@ describe('round 4 tween', () => {
     }
   })
 
+  it('leaves properties at rest when an offset or its computed base is invalid', () => {
+    const el = document.createElement('div')
+    el.style.translate = '35px'
+    el.style.rotate = 'x 30deg'
+    el.style.setProperty('--gap', '2s')
+    el.setAttribute('data-kui', 'tween x:+=oops rotate:+=45deg --gap:+=10px on:manual')
+    document.body.append(el)
+    const reporter = collectingReporter()
+    const animator = animatorOverBody(reporter).start()
+    try {
+      animator.activate(el)
+      expect(reporter.messages.join()).toContain('parameter "x": invalid relative tween offset')
+      expect(reporter.messages.join()).toContain('parameter "rotate": cannot resolve a relative tween')
+      expect(reporter.messages.join()).toContain('parameter "--gap": cannot resolve a relative tween')
+      expect(el.style.animationName).not.toContain('kui-tween-to-translate')
+      expect(el.style.getPropertyValue('--kui-tween-to-rotate-ready')).toBe('none')
+      expect(el.style.getPropertyValue('--kui-tween-rotate')).toBe('')
+      expect(el.style.translate).toBe('35px')
+      expect(el.style.rotate).toBe('x 30deg')
+      expect(el.style.getPropertyValue('--gap')).toBe('2s')
+    } finally {
+      animator.destroy()
+      el.remove()
+    }
+  })
+
+  it('re-resolves the endpoint when replay remounts the tween', () => {
+    const el = document.createElement('div')
+    el.style.translate = '20px'
+    el.setAttribute('data-kui', 'tween x:+=15 on:manual')
+    document.body.append(el)
+    const animator = animatorOverBody().start()
+    try {
+      animator.activate(el)
+      expect(el.style.getPropertyValue('--kui-tween-x')).toBe('35px')
+      animator.reset(el)
+      expect(el.style.getPropertyValue('--kui-tween-x')).toBe('')
+      el.style.translate = '50px'
+      animator.replay(el)
+      expect(el.style.getPropertyValue('--kui-tween-x')).toBe('65px')
+    } finally {
+      animator.destroy()
+      el.remove()
+    }
+  })
+
   it('re-reads a relative toggle destination after returning to rest', () => {
     const el = document.createElement('div')
     el.style.borderRadius = '8px'
@@ -211,7 +257,7 @@ describe('round 4 tween', () => {
     expect(plan('tween x:140').jsEffects).toEqual([])
     expect(plan('tween x:140').declarations['animation-name']).toBe('kui-tween-to-translate')
     expect(plan('tween border-radius:50%, fade-in').warnings).toEqual([])
-    expect(plan('tween width:100 height:100').warnings.join(' ')).toContain('unknown parameter')
+    expect(plan('tween widht:100 heigth:100').warnings.join(' ')).toContain('unknown parameter')
   })
   it.each(["tween x:'0,10' toggle:true", 'tween-from x:10 toggle:true'])('refuses unsupported toggles: %s', (source) => {
     expect(plan(source).warnings.join(' ')).toContain('toggle:true needs a scalar tween')
@@ -222,7 +268,7 @@ describe('round 4 tween', () => {
     el.style.setProperty('border-radius', '8px')
     const style = createStyleLedger(el)
     const ctx = { win: window, style } as unknown as PrepareContext
-    const stop = prepareToggle(el, ['border-radius'], ctx)
+    const stop = prepareToggle(el, ['border-radius'], ctx, { properties: [] })
     el.click()
     expect(el.style.borderRadius).toBe('var(--kui-tween-border-radius, 0px)')
     el.click()
@@ -238,7 +284,7 @@ describe('round 4 tween', () => {
     const el = document.createElement('div')
     const groups: TweenGroup[] = ['translate', 'rotate', 'scale', 'opacity', 'filter', 'color', 'background']
     const stop = prepareToggle(el, groups,
-      { win: window, style: { set } } as unknown as PrepareContext)
+      { win: window, style: { set } } as unknown as PrepareContext, { properties: [] })
     el.click()
     expect(set.mock.calls.map(([key]) => key)).toEqual(['translate', 'rotate', 'scale', 'opacity', 'filter', 'color', 'background-color'])
     expect(set.mock.calls.find(([key]) => key === 'scale')![1]).toContain('var(--kui-tween-scale-x, var(--kui-tween-scale, 1))')

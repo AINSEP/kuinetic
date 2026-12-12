@@ -220,6 +220,16 @@ const ICON_TOGGLE_PRIMITIVE: Primitive = {
   ),
 }
 
+function nameMorphPath(el: Element, label: string): Cleanup | undefined {
+  if (!label || el.localName !== 'path') return
+  const attrs = createAttributeLedger(el)
+  if (!el.hasAttribute('role')) attrs.set('role', 'img')
+  if (!el.hasAttribute('aria-label') && !el.hasAttribute('aria-labelledby')) {
+    attrs.set('aria-label', label)
+  }
+  return attrs.restore
+}
+
 export const SVG_PRIMITIVES: Primitive[] = [
   TEXT_PATH_PRIMITIVE,
   {
@@ -238,7 +248,16 @@ export const SVG_PRIMITIVES: Primitive[] = [
     // No `withTimingContract` wrapper: this primitive honours all three tokens, so there is
     // nothing for one to warn about.
     prepare(el, params, ctx) {
-      if (params.is('loop')) return deferredInstance(() => prepareMorphLoop(el, params, ctx))
+      const restoreName = nameMorphPath(el, params.text('label').trim())
+      if (params.is('loop')) {
+        const loop = deferredInstance(() => prepareMorphLoop(el, params, ctx))
+        const destroy = loop.destroy
+        loop.destroy = () => {
+          destroy()
+          restoreName?.()
+        }
+        return loop
+      }
       const attrs = createAttributeLedger(el)
       const { start, end } = resolveActivationSpec(ctx.activation ?? 'load')
       const focusable = [start, end].some((trigger) => trigger?.kind === 'events' &&
@@ -266,6 +285,7 @@ export const SVG_PRIMITIVES: Primitive[] = [
         destroy() {
           disarm()
           attrs.restore()
+          restoreName?.()
         },
       })
     },

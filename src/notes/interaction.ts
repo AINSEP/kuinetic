@@ -169,7 +169,7 @@ export const INTERACTION_NOTES: ParamNotes = {
   'shine-sweep.angle': 'The tilt of the shiny band as it crosses.',
   'shine-sweep.width': 'How wide the shiny band is, as a share of the element.',
 
-  'tilt-3d.maxAngle': 'The most it tilts, in degrees, with the pointer at its edge; mouse or trackpad only.',
+  'tilt-3d.maxAngle': 'The most it tilts, in degrees, with the pointer or primary finger at its edge.',
   'tilt-3d.perspective': 'How strong the 3D depth looks; a smaller distance looks more dramatic.',
 
   'tilt-parallax.strength': 'Pixels a data-depth="1" layer shifts with the pointer at the edge; other depths scale it.',

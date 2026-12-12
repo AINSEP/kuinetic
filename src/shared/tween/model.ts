@@ -80,24 +80,42 @@ export function authoredValues(
   relative?: Map<string, TweenDelta>,
 ): [string, string[]][] {
   const values: [string, string[]][] = []
+  const rejectedGroups = new Set<TweenGroup>()
+  const readValue = (key: string, list: string[]): boolean => {
+    if (relative && list.some((part) => /^[+-]=/.test(part))) {
+      if (list.length > 1) {
+        warn(`parameter "${key}": relative offsets require a scalar tween value`)
+        return false
+      }
+      const delta = tweenDelta(key, list[0]!, TWEEN_VOCABULARY[key]!.type, warn)
+      if (!delta) return false
+      relative.set(key, delta)
+      return true
+    }
+    // The plain value is written whatever the shape: for a list it is the broadcast fallback.
+    const accepted = tweenValue(key, list[0]!, warn)
+    if (accepted !== undefined) params[key] = accepted
+    return true
+  }
   for (const [key, raw] of Object.entries(authored)) {
-    if (!tweenProperty(key)) {
+    const property = tweenProperty(key)
+    if (!property) {
       // `duration`, `delay`, `ease` and `stagger` all arrive this way when spelled as pairs.
       params[key] = raw
       continue
     }
     const list = readWaypoints(raw)
     values.push([key, list])
-    if (relative && list.length === 1 && /^[+-]=/.test(list[0]!)) {
-      const delta = tweenDelta(key, list[0]!, warn)
-      if (delta) relative.set(key, delta)
-      continue
-    }
-    // The plain value is written whatever the shape: for a list it is the broadcast fallback.
-    const accepted = tweenValue(key, list[0]!, warn)
-    if (accepted !== undefined) params[key] = accepted
+    if (!readValue(key, list)) rejectedGroups.add(property.group)
   }
-  return values
+  if (rejectedGroups.size === 0) return values
+  return values.filter(([key]) => {
+    if (!rejectedGroups.has(TWEEN_VOCABULARY[key]!.group)) return true
+    // Axes and filter functions share one CSS property, so leave that whole property at rest.
+    delete params[key]
+    relative?.delete(key)
+    return false
+  })
 }
 
 /**

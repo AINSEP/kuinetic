@@ -7,7 +7,7 @@ import { AMBIENT_TRACK_SETS } from '../../shared/motion/ambient.js'
 import { FEEDBACK_TRACK_SETS } from '../../shared/motion/feedback.js'
 import { HOVER_COMPACT_TRACK_SETS, SPLIT_FLAP_TRACK_SETS, TRAIL_TRACK_SETS } from '../../shared/motion/hover.js'
 import { LOOP_TRACK_SETS } from '../../shared/motion/loops.js'
-import { REVEAL_TRACKS, REVEAL_DESCRIPTOR } from '../../shared/motion/entrances.js'
+import { DIRECTION_REVEAL_DESCRIPTOR, DIRECTION_REVEAL_TRACK, REVEAL_TRACKS, REVEAL_DESCRIPTOR } from '../../shared/motion/entrances.js'
 import { METER_TRACK_SETS } from '../../shared/motion/meters.js'
 import { MEDIA_TRACK_SETS } from '../../shared/motion/media.js'
 import { WIPE_TRACK_SETS } from '../../shared/motion/reveals.js'
@@ -105,7 +105,7 @@ const trackKeyframesFlatCss: typeof trackKeyframesCss = (track, parameters) =>
 
 /**
  * One track as the single-line `@keyframes` block `media.css` writes its wipes in:
- * `@keyframes kui-wipe-up { from { clip-path: inset(100% 0 0); } to { clip-path: inset(0 0 0); } }`.
+ * `@keyframes kui-wipe-up { from { --kui-wipe-progress: 0%; } to { --kui-wipe-progress: 100%; } }`.
  * Same stops and values as {@link trackKeyframesCss}; only the whitespace differs, and whitespace
  * is part of the shipped bytes.
  */
@@ -165,6 +165,7 @@ export function generatedKeyframeBlocks(): Record<string, string> {
   return blocksOf(
     [
       { primitive: REVEAL_DESCRIPTOR, tracks: REVEAL_TRACKS },
+      { primitive: DIRECTION_REVEAL_DESCRIPTOR, tracks: [DIRECTION_REVEAL_TRACK] },
       ...SCALE_TRACK_SETS,
       ...ROTATION_TRACK_SETS,
       ...BLUR_TRACK_SETS,

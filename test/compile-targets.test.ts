@@ -7,6 +7,7 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { compile, compileTargets, scopeHoists } from '../src/core/compile.js'
 import { resolveConfig, resolveGroupConfig } from '../src/core/element-config.js'
+import { mergeHostFacts } from '../src/core/host-facts.js'
 import { parse } from '../src/core/parse.js'
 import { Registry } from '../src/core/registry.js'
 import { SUBTREE_CHANNEL } from '../src/core/types.js'
@@ -25,6 +26,18 @@ function run(source: string) {
 function runTargets(source: string) {
   return compileTargets(parse(source), registry, 'time')
 }
+
+it('finds host activation conflicts when a derived compiled target comes first', () => {
+  const source = 'blur-in target:.face on:load, fade-up on:hover, card-flip-x target:.face on:enter'
+  const parsed = parse(source)
+  const { targets } = compileTargets(parsed, registry, 'time')
+  const [host, derived] = targets
+  expect(host?.selector).toBe('')
+  expect(derived?.selector).toBe('.face')
+  const warnings: string[] = []
+  mergeHostFacts([derived!, host!], parsed.activation, warnings)
+  expect(warnings).toEqual(['conflicting activations "hover" and "enter"'])
+})
 
 describe('compileTargets — split:', () => {
   it('scopes tile columns and rows to the split group', () => {

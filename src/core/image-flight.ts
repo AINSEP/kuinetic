@@ -1,4 +1,3 @@
-import { scaledFrames as flightFrames } from '../shared/media/flight.js'
 import { timeScaleOf } from './time-scale.js'
 
 export interface ImageFlightOptions {
@@ -12,10 +11,6 @@ export interface ImageFlightOptions {
   frames?: Keyframe[]
   lift?: number
   zIndex?: string
-}
-
-export function scaledFrames(from: DOMRect, to: DOMRect): Keyframe[] {
-  return flightFrames(from, to)
 }
 
 export interface ImageFlight {
@@ -70,11 +65,16 @@ export function flyImage(options: ImageFlightOptions): ImageFlight {
   flyer.setAttribute('aria-hidden', 'true')
   flyer.setAttribute('inert', '')
   flyer.className = 'kui-image-flight'
+  const { borderRadius, objectPosition } = image.ownerDocument.defaultView!.getComputedStyle(image)
   Object.assign(flyer.style, { position: 'fixed', pointerEvents: 'none', margin: '0', maxWidth: 'none', maxHeight: 'none',
     left: `${to.left}px`, top: `${to.top}px`, width: `${to.width}px`, height: `${to.height}px`, transformOrigin: '0 0',
-    objectFit: 'fill', zIndex: options.zIndex ?? '1', borderRadius: image.ownerDocument.defaultView!.getComputedStyle(image).borderRadius })
+    objectFit: 'cover', objectPosition, zIndex: options.zIndex ?? '1', borderRadius })
   parent.append(flyer)
-  const frames = options.frames ?? scaledFrames(from, to)
+  // Resizing the box lets cover recalculate the crop throughout the flight.
+  const frames = options.frames ?? [
+    { translate: `${from.left - to.left}px ${from.top - to.top}px`, width: `${from.width}px`, height: `${from.height}px` },
+    { translate: '0px 0px', width: `${to.width}px`, height: `${to.height}px` },
+  ]
   const { run, lift } = animateFlight(flyer, frames, options)
   let settle!: (landed: boolean) => void
   const finished = new Promise<boolean>((resolve) => { settle = resolve })

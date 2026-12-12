@@ -1,5 +1,6 @@
 import type { ParamNotes } from '../core/describe.js'
 
+const DECK_OFFSET_NOTE = 'Signed pixels that move the start and end of the scroll range together.'
 const DECK_CONTROLS_NOTE = 'Which buttons to add: dots, arrows, both (auto), thumbnails, pause only, or none.'
 
 /**
@@ -8,9 +9,11 @@ const DECK_CONTROLS_NOTE = 'Which buttons to add: dots, arrows, both (auto), thu
  * step-progress).
  */
 export const SHOWCASE_NOTES: ParamNotes = {
+  'spatial-ring.start-offset': DECK_OFFSET_NOTE,
+  'spatial-stack.start-offset': DECK_OFFSET_NOTE,
   'spatial-ring.controls': DECK_CONTROLS_NOTE,
   'spatial-ring.copies': 'How many sets of the direct images to lay out around a full ring in the screen plane.',
-  'spatial-ring.shape': 'Places cards on the usual ring, an outward vertical helix or a sphere.',
+  'spatial-ring.shape': 'Arranges cards as a ring, helix, sphere, coverflow or curved image deck.',
   'spatial-ring.drag-axis': 'Lets a drag also tumble a sphere vertically when set to both.',
   'spatial-ring.rise': 'The vertical distance between neighboring cards when shape is helix.',
   'spatial-ring.distance': 'How much scrolling moves the deck through one full cycle on a scroll timeline.',
@@ -241,7 +244,7 @@ export const SHOWCASE_NOTES: ParamNotes = {
     whenOmitted: 'Off: the stack moves only when asked. A negative time runs it backwards.',
   },
   'spatial-stack.autoplay': {
-    why: 'How long the front card rests before the next comes up; 2s at least.',
+    why: 'How long the front card rests before the next comes up; 500ms at least.',
     whenOmitted: 'Off. If spin is also set, spin wins.',
   },
   'spatial-stack.lightbox': {

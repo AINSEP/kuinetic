@@ -24,7 +24,7 @@ function verticalRoom(el: Element, ctx: PrepareContext): number | null {
 export { fitProjectedBounds, helixCentre, projectDrum, projectHelix, projectSphere }
 export type { HelixGeometry, ProjectedBounds }
 
-export interface ShapeFitRequest { el: Element; ctx: PrepareContext; styles: StyleLedger; params: EffectParams; arc: number; tilt: number; sphere?: boolean; drum?: boolean }
+export interface ShapeFitRequest { el: Element; ctx: PrepareContext; styles: StyleLedger; params: EffectParams; arc: number; tilt: number; sphere?: boolean; drum?: boolean; axis?: 'x' | 'y' }
 
 
 /** Share of the sphere's surface the cards cover by default; more than this reads as a solid clump. */
@@ -33,8 +33,8 @@ const SPHERE_COVERAGE = .3
 function derivedRadius(request: ShapeFitRequest, count: number, { width, height, gap }: { width: number; height: number; gap: number }): number {
   if (request.sphere) return Math.sqrt(count * (width + gap) * (height + gap) / (4 * Math.PI * SPHERE_COVERAGE))
   const spacing = Math.min(60, Math.max(.5, request.arc / count / 2))
-  // A drum's cards stack along their height; a helix's along their width.
-  return ((request.drum ? height : width) + gap) / (2 * Math.tan(spacing * RAD))
+  const extent = request.drum || request.axis === 'x' ? height : width
+  return (extent + gap) / (2 * Math.tan(spacing * RAD))
 }
 
 function helixGeometry(request: ShapeFitRequest, nodes: readonly Element[]): HelixGeometry | undefined {
@@ -50,13 +50,13 @@ function helixGeometry(request: ShapeFitRequest, nodes: readonly Element[]): Hel
   const radius = params.text('radius') ? length('radius') : derivedRadius(request, nodes.length, { width, height, gap: length('gap') })
   const geometry = { width, height, radius, rise: length('rise'), count: nodes.length, arc: request.arc,
     tilt: -Math.min(80, Math.max(-80, request.tilt)), perspective: length('perspective'),
-    camera: params.is('facing', 'camera') && nodes.every(node => node.localName === 'img' || !!node.firstElementChild) }
+    camera: params.is('facing', 'camera') && (request.axis === 'x' || nodes.every(node => node.localName === 'img' || !!node.firstElementChild)) }
   return Object.values(geometry).some(value => typeof value === 'number' && !Number.isFinite(value)) ? undefined : geometry
 }
 
 function projectorOf(request: ShapeFitRequest): (g: HelixGeometry) => ProjectedBounds {
   if (request.sphere) return projectSphere
-  return request.drum ? projectDrum : projectHelix
+  return request.drum ? projectDrum : g => projectHelix(g, request.axis)
 }
 
 function shapeName(request: ShapeFitRequest): string {
