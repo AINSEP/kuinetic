@@ -45,6 +45,7 @@ can also be scoped to a group.
 as `written` per step, with bare values under their name.
 A bare timing slot an effect cannot use is marked `honoured: false`, with the reason.
 
+## Scroll and hover triggers
 
 Use `latch:true` to hold the final frame once a scroll-driven effect reaches the end of its range. Before the end, progress follows scroll in both directions. This works with native `timeline:scroll` and `timeline:view`, the progress published by pins for `timeline:pin`, and effects that scrub using the library's progress tracker. Reinstalling the effect clears the latch. Pins still follow their normal sticky range.
 
@@ -52,7 +53,7 @@ Named `on:hover` accepts a touch tap alongside mouse hover and keyboard focus. W
 
 Use `on:enter-hover` to play once on viewport entry and replay from the beginning when the visitor hovers, focuses, or taps after the animation finishes. For example, `fade-up on:enter-hover` keeps its entrance gate and accepts replay without reversing.
 
-For ordinary child groups with `cascade:` or `spread:`, one-shot viewport entrances stagger only siblings reported together. Each partial group starts from its first arriving member, follows the authored order, and divides a `spread:` budget among the members in that arrival. A lone arrival starts immediately.
+For ordinary child groups with `cascade:` or `spread:`, one-shot viewport entrances stagger only siblings reported together. Each partial group starts from its first arriving member, follows the authored order, and divides a `spread:` budget among the members in that arrival. A lone arrival adds no sibling delay.
 
 For viewport triggers such as `on:enter` and `on:enter/leave`, `root-margin:` adjusts the observer's viewport. Use one to four `px` or `%` values in top/right/bottom/left order. Quote a multi-value margin. For example, `fade-up root-margin:'0px 0px -15% 0px'` waits until the element crosses the inset bottom edge.
 
@@ -125,9 +126,6 @@ For viewport triggers such as `on:enter` and `on:enter/leave`, `root-margin:` ad
 | 49 | `youtube` | js | x | inline YouTube poster and click-to-play player |
 | 50 | `video` | js | x | visibility- and activity-aware playback for muted video |
 | 51 | `switcher` | js | x | authored buttons that switch a stage's effect or attribute |
-
-Use `marquee speed:80` for a time-driven marquee whose track contains two identical copies. One cycle covers half the track width, and the runtime recalculates its duration when that width changes. An explicit duration such as `marquee 12s` controls the cycle when supplied. An explicit easing shapes the within-cycle pace. `speed:0` leaves the default timing in place, and scroll-linked marquees take their pace from scroll.
-
 
 ---
 
@@ -373,6 +371,8 @@ Primitives 17–19, 13, 23, 24.
 | line | `underline-draw` |
 | variable font | `var-weight` `var-width` `var-slant` `var-axis` |
 | structural | `word-cycler` `marquee` `marquee-scroll-linked` `redaction-reveal` `text-3d-extrude` |
+
+Use `marquee speed:80` for a time-driven marquee whose track contains two identical copies. One cycle covers half the track width, and the runtime recalculates its duration when that width changes. An explicit duration such as `marquee 12s` controls the cycle when supplied. An explicit easing shapes the within-cycle pace. `speed:0` leaves the default timing in place, and scroll-linked marquees take their pace from scroll.
 
 `typewriter words:'Websites|Apps|Games'` loops the list. The default `erase:delete` removes typed
 graphemes one at a time. In either list or loop mode, `erase:scatter` drifts, rotates and fades
@@ -1155,7 +1155,6 @@ Primitives 1, 5, 35, 36, 47, plus the View Transitions API.
 ## M. Navigation — 8 names
 
 A header can reveal when a different element leaves the viewport. Put `data-kui="fade-down on:leave/enter via:#hero"` on the header to reveal it after `#hero` leaves and reverse when the hero returns. The observer uses the first selector match and waits for a real leave after intersection. Use `on:leave` for a one-shot reveal.
-
 
 `menu-stagger-open` · `menu-fullscreen` · `header-shrink` · `header-hide-on-scroll` ·
 `dropdown-open` · `drawer-slide` · `mega-menu-drop` · `back-to-top-fade`

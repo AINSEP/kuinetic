@@ -22,7 +22,7 @@ const motionPath = {
 const iconToggle = { parts: 'bars', toggle: 'none', duration: '260ms', delay: '0ms', ease: 'ease-out' }
 const count = { duration: '1600ms', delay: '0ms', from: '0', to: '100', decimals: '', format: 'number', currency: 'USD' }
 const deck = {
-  distance: '100vh', speed: 'false', duration: '620ms', delay: '0ms', ease: 'cubic-bezier(0.22, 1, 0.36, 1)',
+  distance: '100vh', 'start-offset': '0', speed: 'false', duration: '620ms', delay: '0ms', ease: 'cubic-bezier(0.22, 1, 0.36, 1)',
   grab: 'true', target: '', controls: 'none', next: '', prev: '', jump: '', pause: '', hover: 'pause',
   spin: '0s', autoplay: '0s', timer: 'false', lightbox: 'false', scope: '',
 }

@@ -93,10 +93,10 @@ const prepareMarqueeSpeed = deferPrepare((el: Element, params: EffectParams, ctx
   update()
   const size = watchElementSize(ctx.win, update)
   size.observe(track)
-  return continuousSetup(() => {
+  return () => {
     size.disconnect()
     style.restore()
-  })
+  }
 })
 
 export const TEXT_CSS_PRIMITIVES: Primitive[] = [
