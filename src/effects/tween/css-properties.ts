@@ -1,3 +1,4 @@
+import { gateBand } from '../../core/breakpoints.js'
 import { validate } from '../../core/params.js'
 import type { EffectSpec, ParamSpec, ParameterSchema, PerfClass } from '../../core/types.js'
 import { TWEEN_GEOMETRY_PARAMS } from '../../shared/tween/descriptors.js'
@@ -83,10 +84,6 @@ function writeSlots(
     params[input] = value
     schema[input] = { ...spec, cssProperty: input }
   }
-}
-
-export function gateBand(gate: EffectSpec['gate']): string {
-  return [gate?.above, gate?.below, gate?.wide, gate?.narrow].map((edge) => edge ?? 'any').join('-')
 }
 
 function readTrack(

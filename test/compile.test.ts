@@ -478,6 +478,18 @@ describe('compile — viewport gates', () => {
     )
   })
 
+  it('keeps one parameter two gated variants author in its own band', () => {
+    // Both effects are live entries writing --kui-distance. Last-wins would hand the below-md
+    // band the above-md value; each band gets its own slot and the plain name chains them.
+    const plan = run('fade-up distance:20px below:md, fade-up distance:60px above:md')
+    expect(plan.fxNames).toEqual(['fade-up', 'fade-up'])
+    expect(plan.vars['--kui-distance-any-md-any-any']).toBe('var(--kui-below-md-value) 20px')
+    expect(plan.vars['--kui-distance-md-any-any-any']).toBe('var(--kui-above-md-value) 60px')
+    expect(plan.vars['--kui-distance']).toBe(
+      'var(--kui-distance-md-any-any-any, var(--kui-distance-any-md-any-any))',
+    )
+  })
+
   it('carries one gate across every track a variant compiles', () => {
     // A `tween` writing two property groups is still ONE effect the author gave one condition;
     // that it becomes two keyframe blocks is a fact about CSS, not something the gate may leak.

@@ -507,4 +507,28 @@ describe('scalar tween handoffs', () => {
     expect(plan.keyframeNames).toEqual(['kui-tween-keys2-rotate'])
     expect(plan.warnings.join(' ')).toContain('have disjoint playback but share the keyframe input')
   })
+
+  it.each(['+=10', '+=20'])('refuses a sequenced relative tween sharing a runtime slot (second x:%s)', (delta) => {
+    // Both endpoints land in --kui-tween-x before either plays, so the first tween would finish
+    // at the second one's endpoint. The check is on slot identity, so equal deltas are caught too.
+    const plan = run(`tween 200ms x:+=10, tween 200ms at:after x:${delta}`)
+    expect(plan.fxNames).toEqual(['tween'])
+    expect(plan.warnings.join(' ')).toContain(
+      'have disjoint playback but share the runtime slot --kui-tween-x',
+    )
+  })
+
+  it('refuses sequenced relative geometry tweens that share a runtime slot', () => {
+    const plan = run('tween 200ms width:+=10, tween 200ms at:after width:+=20')
+    expect(plan.fxNames).toEqual(['tween'])
+    expect(plan.warnings.join(' ')).toContain(
+      'have disjoint playback but share the runtime slot --kui-tween-to-width-0',
+    )
+  })
+
+  it('keeps sequenced relative tweens whose runtime slots do not overlap', () => {
+    const plan = run('tween 200ms x:+=10, tween 200ms at:after opacity:+=0.2')
+    expect(plan.fxNames).toEqual(['tween', 'tween'])
+    expect(plan.warnings).toEqual([])
+  })
 })

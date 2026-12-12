@@ -98,6 +98,16 @@ function warnZeroScale(name: string, starts: Record<string, string>, warn: (m: s
  * @complexity O(p) time and space in the number of authored parameters.
  * @overallScore 100
  */
+/**
+ * What activation writes rather than what compile writes: two sequenced tweens sharing one of
+ * these slots collide even when their deltas are identical, because both endpoints land in the
+ * same custom property before either plays.
+ */
+function markRuntimeSlots(variant: EffectVariant, relative: ReturnType<typeof relativeTracks>): void {
+  if (relative.length === 0) return
+  variant.runtimeSlots = [...new Set(relative.flatMap(({ slots }) => slots.map(({ slot }) => slot)))]
+}
+
 function buildVariant(
   direction: TweenDirection,
   spec: EffectSpec,
@@ -136,7 +146,8 @@ function buildVariant(
     schema,
     gatedVars,
   }
-  const relative = relativeTracks(variant, read, plan, properties)
+  const relative = relativeTracks(variant, read, plan, { properties, gate: spec.gate })
+  markRuntimeSlots(variant, relative)
   const toggle = plan.toggle.eligible && properties.every(({ kind }) => typeof kind !== 'number')
   if (plan.toggle.requested && !toggle) warn('toggle:true needs a scalar tween')
   if (toggle) {

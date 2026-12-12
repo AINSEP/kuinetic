@@ -1,4 +1,4 @@
-import { gateProperty } from './breakpoints.js'
+import { gateBand, gateProperty } from './breakpoints.js'
 import type { EffectGate, GateDirection } from './breakpoints.js'
 import {
   additiveResolution,
@@ -1142,6 +1142,17 @@ function recordHandoff(first: HandoffClaim, second: HandoffClaim): string | unde
   const later = keyframeInputs(after.entry)
   const clobbered = [...earlier].find(([key, value]) => later.has(key) && later.get(key) !== value)
   if (clobbered) return `"${first.claim.name}" and "${second.claim.name}" have disjoint playback but share the keyframe input ${clobbered[0]}`
+  const sharedRuntime = sharedRuntimeSlot(before.entry, after.entry)
+  if (sharedRuntime) return `"${first.claim.name}" and "${second.claim.name}" have disjoint playback but share the runtime slot ${sharedRuntime}`
+}
+
+/**
+ * Runtime slots collide on identity alone: two relative endpoints, even equal deltas, are both
+ * written into the one slot before either step plays, so the value check can never see it.
+ */
+function sharedRuntimeSlot(before: Entry, after: Entry): string | undefined {
+  const earlier = new Set(before.variant?.runtimeSlots ?? [])
+  return (after.variant?.runtimeSlots ?? []).find((slot) => earlier.has(slot))
 }
 
 function keyframeInputs(entry: Entry): Map<string, string> {
@@ -1159,11 +1170,16 @@ function keyframeInputs(entry: Entry): Map<string, string> {
   }))
 }
 
+/** The `-value` flags a gate reads: whitespace inside its band, invalid outside it. */
+function gateFlags(gate: EffectGate): string {
+  return (Object.entries(gate) as [GateDirection, NonNullable<EffectGate[GateDirection]>][])
+    .map(([direction, bp]) => `var(${gateProperty(direction, bp)}-value)`).join(' ')
+}
+
 /** Gate-specific inputs are invalid outside their band, so the static slot picks the live input. */
 function bindGatedVars(vars: Record<string, string>, entry: Entry): void {
   if (!entry.variant?.gatedVars || !entry.spec.gate) return
-  const flags = (Object.entries(entry.spec.gate) as [GateDirection, NonNullable<EffectGate[GateDirection]>][])
-    .map(([direction, bp]) => `var(${gateProperty(direction, bp)}-value)`).join(' ')
+  const flags = gateFlags(entry.spec.gate)
   for (const [source, target] of Object.entries(entry.variant.gatedVars)) {
     const value = vars[source]
     if (value === undefined) continue
@@ -1171,6 +1187,52 @@ function bindGatedVars(vars: Record<string, string>, entry: Entry): void {
     const fallback = vars[target]
     vars[target] = fallback === undefined ? `var(${source})` : `var(${source}, ${fallback})`
   }
+}
+
+/**
+ * Write one entry's resolved parameters, keeping a value two gated variants both author apart.
+ *
+ * `data-kui="fade-up distance:20px below:md, fade-up distance:60px above:md"` is two live entries
+ * writing one custom property. Written last-wins, the 60px also applies below md, where the second
+ * effect is gated off and the first is not. Each gated write instead lands in its own band-suffixed
+ * slot and the plain name chains them, the same fallback shape {@link bindGatedVars} builds for a
+ * variant's own gate-specific slots: outside a band its `-value` flag is the guaranteed-invalid
+ * value, so that slot drops out of the chain and the next one answers. Author order is kept, so
+ * when two bands overlap the later declaration still wins, exactly as ordinary CSS would.
+ *
+ * Only names written by two or more gated entries are split; a lone gated write keeps its plain
+ * name, so nothing that already compiled changes shape.
+ *
+ * @complexity O(p) time in the entry's parameter count; O(p) space for the banded slots.
+ * @overallScore 100
+ */
+function writeEntryVars(
+  vars: Record<string, string>,
+  entry: Entry,
+  resolved: Record<string, string>,
+  gatedCounts: Map<string, number>,
+): void {
+  for (const [name, value] of Object.entries(resolved)) {
+    const gate = entry.spec.gate
+    if (!gate || (gatedCounts.get(name) ?? 0) < 2) {
+      vars[name] = value
+      continue
+    }
+    const slot = `${name}-${gateBand(gate)}`
+    vars[slot] = `${gateFlags(gate)} ${value}`
+    const fallback = vars[name]
+    vars[name] = fallback === undefined ? `var(${slot})` : `var(${slot}, ${fallback})`
+  }
+}
+
+/** How many gated entries author each parameter name. */
+function countGatedWrites(resolvedVars: Map<Entry, Record<string, string>>): Map<string, number> {
+  const counts = new Map<string, number>()
+  for (const [entry, resolved] of resolvedVars) {
+    if (!entry.spec.gate) continue
+    for (const name of Object.keys(resolved)) counts.set(name, (counts.get(name) ?? 0) + 1)
+  }
+  return counts
 }
 
 function orderHandoffs(entries: Entry[], claims: ChannelClaim[]): Entry[] {
@@ -1221,6 +1283,13 @@ function buildPlan(
   // `[]` (the composed effects genuinely share nothing) — see `intersect`.
   let activations: NamedActivation[] | undefined
   let timelines: Timeline[] | undefined
+  // Resolved up front rather than inline: whether a parameter needs a per-band slot depends on
+  // every entry that authors it, and that is only knowable after the whole list is read.
+  const resolvedVars = new Map(entries.map((entry) => [
+    entry,
+    resolveParams(authoredParams(entry), schemaFor(entry), (message) => warnings.push(message)),
+  ] as const))
+  const gatedCounts = countGatedWrites(resolvedVars)
 
   for (const entry of entries) {
     const { preset, primitive } = entry.resolved
@@ -1247,10 +1316,7 @@ function buildPlan(
     // Only the author's own overrides go inline. Preset defaults are emitted as cascade rules by
     // `scripts/generate-preset-css.mjs`; writing them to element.style made them unoverridable by
     // any consumer stylesheet, which contradicts the library's whole cascade promise.
-    Object.assign(
-      plan.vars,
-      resolveParams(authoredParams(entry), schemaFor(entry), (m) => warnings.push(m)),
-    )
+    writeEntryVars(plan.vars, entry, resolvedVars.get(entry)!, gatedCounts)
     bindGatedVars(plan.vars, entry)
 
     if (primitive.renderer === 'css-keyframes') pushTrack(tracks, entry, step)

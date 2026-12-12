@@ -354,6 +354,35 @@ describe('tween CSS properties', () => {
     expect(compiled.warnings).toEqual([])
   })
 
+  it('keeps grouped values from opposite viewport gates in their own bands', () => {
+    const compiled = plan('tween x:100 below:md, tween x:200 above:md')
+    const below = '--kui-tween-x-any-md-any-any'
+    const above = '--kui-tween-x-md-any-any-any'
+    expect(compiled.vars[below]).toBe('var(--kui-below-md-value) 100px')
+    expect(compiled.vars[above]).toBe('var(--kui-above-md-value) 200px')
+    expect(compiled.vars['--kui-tween-x']).toBe(`var(${above}, var(${below}))`)
+  })
+
+  it.each([
+    ['below', false, '15px'],
+    ['above', true, '25px'],
+  ])('resolves a grouped relative tween only in its %s band', (band, matches, endpoint) => {
+    vi.stubGlobal('matchMedia', (query: string) => ({ matches: query.includes('min-width') && matches }))
+    const el = document.body.appendChild(document.createElement('div'))
+    el.style.translate = '5px'
+    el.setAttribute('data-kui', 'tween x:+=10 below:md, tween x:+=20 above:md on:manual')
+    const animator = animatorOverBody().start()
+    const own = band === 'below' ? 'any-md-any-any' : 'md-any-any-any'
+    const other = band === 'below' ? 'md-any-any-any' : 'any-md-any-any'
+    try {
+      animator.activate(el)
+      expect(el.style.getPropertyValue(`--kui-tween-x-${own}-relative`)).toBe(endpoint)
+      expect(el.style.getPropertyValue(`--kui-tween-x-${other}-relative`)).toBe('')
+    } finally {
+      animator.destroy()
+    }
+  })
+
   it('lets a gated geometry track use an endpoint resolved at activation', () => {
     const source = 'tween width:+=20 above:md on:manual'
     const slot = '--kui-tween-to-width-0'

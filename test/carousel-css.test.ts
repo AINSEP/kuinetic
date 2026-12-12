@@ -223,3 +223,40 @@ it('gives the column the line function list, so a switch interpolates, and lets 
   expect(functions("[data-kui-row-arrangement='column'] > [data-kui-step-offset] {")).toEqual(list)
   expect(css).toContain("[data-kui-row-flight='true']:not([data-kui-ring-wrap='true'], [data-kui-ring-dragging='true'])")
 })
+
+describe('the sphere angle is the one animated value', () => {
+  const bare = stripComments(css)
+  const body = (selector: string): string => {
+    const start = bare.indexOf(selector)
+    expect(start, selector).toBeGreaterThanOrEqual(0)
+    return bare.slice(start, bare.indexOf('}', start))
+  }
+
+  it('registers the sphere angle so it can interpolate', () => {
+    // Unregistered, the angle recomputes in one frame and the billboard and blur snap to the
+    // destination while the card is still travelling.
+    const property = /@property --kui-sphere-angle\s*\{([^}]*)\}/.exec(bare)?.[1] ?? ''
+    expect(property).toContain('syntax: "<angle>";')
+    expect(property).toContain('inherits: true;')
+    expect(property).toContain('initial-value: 0deg;')
+  })
+
+  it('sets it from the ring angle and transitions it rather than the transform', () => {
+    const slot = body("[data-kui-ring-shape='sphere'] [data-kui-step-offset] {")
+    expect(slot).toContain('--kui-sphere-angle: var(--kui-ring-angle);')
+    expect(slot).toContain('transition-property: --kui-sphere-angle;')
+    expect(slot).toContain('rotateY(var(--kui-sphere-angle))')
+  })
+
+  it('drives the sphere billboard and depth blur from it', () => {
+    const billboard = body(
+      "[data-kui-ring-shape='sphere'][data-kui-ring-facing='camera']:not([data-kui-ring-plane='screen']) [data-kui-step-offset] > * {",
+    )
+    expect(billboard).toContain('rotateY(calc(-1 * var(--kui-sphere-angle)))')
+    const artwork = body(
+      "[data-kui-ring-shape='sphere'][data-kui-ring-depth-blur='true'] [data-kui-step-offset] > [data-kui-sphere-artwork] {",
+    )
+    expect(artwork).toContain('cos(var(--kui-sphere-angle))')
+    expect(artwork).not.toContain('var(--kui-ring-angle)')
+  })
+})

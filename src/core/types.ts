@@ -180,6 +180,16 @@ export interface EffectVariant {
   /** Maps gate-specific parameter slots to the static slots read by the keyframes. */
   gatedVars?: Record<string, string>
   /**
+   * Custom properties this variant writes at runtime rather than at compile time.
+   *
+   * A relative tween's endpoint depends on the element's computed style, so activation writes it
+   * into the same slot the keyframes read. Two sequenced steps that share a slot overwrite each
+   * other's endpoint before either plays, and the collision is invisible to `keyframeInputs` when
+   * the authored values are identical (both relative deltas live outside `params`). Listing the
+   * slots here lets the sequenced-step check refuse that overlap on identity alone.
+   */
+  runtimeSlots?: string[]
+  /**
    * Authored parameter values to resolve in place of `spec.params`.
    *
    * For normalisation the schema cannot express — the tween reads `x:100` as `100px`, because a

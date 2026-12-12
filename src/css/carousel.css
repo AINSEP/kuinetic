@@ -20,12 +20,28 @@
  * INVARIANT: a keyframe may only write properties belonging to its primitive's declared channels.
  * `test/css-invariants.test.ts` enforces this against these files. This one compiles no keyframes
  * at all — a ring has no from-state and no end, it has a position — so the transitions below are
- * ordinary CSS on properties the `skew` channel covers (`transform`).
+ * ordinary CSS on properties the `skew` channel covers (`transform`, and the registered
+ * `--kui-sphere-angle` the sphere interpolates in its place).
  */
 @property --kui-curve-distance {
   syntax: "<number>";
   inherits: true;
   initial-value: 0;
+}
+
+/*
+ * The sphere's copy of the ring angle, registered so it can interpolate.
+ *
+ * `--kui-ring-angle` is an ordinary custom property: it recomputes instantly from the slot's offset,
+ * so a step change moves it in one frame. The sphere's placement, billboard and depth blur all read
+ * it, and only `transform` was transitioned, so the billboard and the blur snapped to the
+ * destination while the card was still travelling. A registered `<angle>` transitions like any
+ * animatable property, so one transition on this property moves all three together.
+ */
+@property --kui-sphere-angle {
+  syntax: "<angle>";
+  inherits: true;
+  initial-value: 0deg;
 }
 
 @layer kui.effects {
@@ -818,22 +834,30 @@
   }
   [data-kui-ring-shape='sphere'] [data-kui-step-offset] {
     --kui-ring-radius: var(--kui-sphere-radius, 200px);
+    --kui-sphere-angle: var(--kui-ring-angle);
     backface-visibility: visible;
-    transform: rotateX(var(--kui-sphere-tilt)) rotateY(var(--kui-ring-angle))
+    transform: rotateX(var(--kui-sphere-tilt)) rotateY(var(--kui-sphere-angle))
       rotateX(var(--kui-sphere-lat, 0deg)) translateZ(var(--kui-ring-radius)) var(--kui-ring-billboard,);
+    /*
+     * Only the angle is transitioned; `transform` then follows it frame by frame instead of
+     * interpolating its own matrix, which is what keeps placement, billboard and blur in step.
+     * Duration, ease and delay stay the ring's from the slot rule above, and the drag/spin/wrap
+     * rules still zero the duration.
+     */
+    transition-property: --kui-sphere-angle;
   }
   [data-kui-ring-shape='sphere'][data-kui-ring-facing='camera']:not([data-kui-ring-plane='screen']) [data-kui-step-offset] > * {
-    transform: rotateX(calc(-1 * var(--kui-sphere-lat, 0deg))) rotateY(calc(-1 * var(--kui-ring-angle)))
+    transform: rotateX(calc(-1 * var(--kui-sphere-lat, 0deg))) rotateY(calc(-1 * var(--kui-sphere-angle)))
       rotateX(calc(-1 * var(--kui-sphere-tilt)));
   }
   [data-kui-ring-shape='sphere'][data-kui-ring-facing='camera']:not([data-kui-ring-plane='screen']) img[data-kui-step-offset] {
-    --kui-ring-billboard: rotateX(calc(-1 * var(--kui-sphere-lat, 0deg))) rotateY(calc(-1 * var(--kui-ring-angle)))
+    --kui-ring-billboard: rotateX(calc(-1 * var(--kui-sphere-lat, 0deg))) rotateY(calc(-1 * var(--kui-sphere-angle)))
       rotateX(calc(-1 * var(--kui-sphere-tilt)));
   }
   [data-kui-ring-shape='sphere'][data-kui-ring-depth-blur='true'] [data-kui-step-offset] > [data-kui-sphere-artwork] {
     /* The slot centre's Z divided by the radius, from the same rotations as its placement. */
     --kui-sphere-z: calc(
-      cos(var(--kui-sphere-tilt)) * cos(var(--kui-ring-angle)) * cos(var(--kui-sphere-lat, 0deg))
+      cos(var(--kui-sphere-tilt)) * cos(var(--kui-sphere-angle)) * cos(var(--kui-sphere-lat, 0deg))
         - sin(var(--kui-sphere-tilt)) * sin(var(--kui-sphere-lat, 0deg))
     );
     /* Filter the flat artwork so the slot can still carry its billboard into the 3D context. */

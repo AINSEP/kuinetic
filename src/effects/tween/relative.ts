@@ -6,7 +6,7 @@ import type { TweenPlan, TweenRead } from '../../shared/tween/model.js'
 import { tweenNumeric, tweenProperty, tweenValue, withImpliedUnit } from '../../shared/tween/properties.js'
 import type { TweenDelta } from '../../shared/tween/properties.js'
 import { TWEEN_GROUP_WRITES } from '../../shared/tween/tracks.js'
-import { gateBand } from './css-properties.js'
+import { gateBand } from '../../core/breakpoints.js'
 import type { PropertyTrack } from './css-properties.js'
 
 interface RelativeSlot {
@@ -25,14 +25,25 @@ export function relativeTracks(
   variant: EffectVariant,
   read: TweenRead,
   plan: TweenPlan,
-  properties: PropertyTrack[],
+  { properties, gate }: { properties: PropertyTrack[]; gate: EffectSpec['gate'] },
 ): RelativeTrack[] {
   const tracks = plan.tracks.flatMap(({ group }, index) => {
     const { property, reads } = TWEEN_GROUP_WRITES[group]
     const slots = reads.flatMap(({ key, fallback }) => {
       const uniform = fallback && read.params[key] === undefined ? read.relative.get(fallback) : undefined
       const delta = read.relative.get(key) ?? uniform
-      return delta ? [{ key, delta, slot: variant.schema![key]!.cssProperty! }] : []
+      if (!delta) return []
+      const slot = variant.schema![key]!.cssProperty!
+      if (!gate) return [{ key, delta, slot }]
+      // A gated relative endpoint belongs to its own band: the runtime writes the band's slot and
+      // the plain slot the keyframes read is bound to it through the gated-vars chain, so another
+      // band's tween cannot overwrite it before playback.
+      const input = `${slot}-${gateBand(gate)}`
+      variant.gatedVars ??= {}
+      variant.gatedVars[input] = slot
+      variant.params![input] = `var(${input}-relative)`
+      variant.schema![input] = { ...variant.schema![key]!, cssProperty: input }
+      return [{ key, delta, slot: `${input}-relative` }]
     })
     return slots.length ? [{ name: variant.keyframes![index]!, property, slots }] : []
   })
