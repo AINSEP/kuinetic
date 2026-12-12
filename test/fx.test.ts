@@ -31,6 +31,8 @@ const PARITY: [Fx, string][] = [
     'fade-up 600ms, blur-in 400ms at:-200ms',
   ],
   [{ effect: 'fade-up', repeat: 3, yoyo: true }, 'fade-up repeat:3 yoyo:true'],
+  [{ effect: 'fade-up', on: 'enter-hover', 'root-margin': '0px 0px -50px' }, 'fade-up on:enter-hover root-margin:"0px 0px -50px"'],
+  [{ effect: 'scroll-fade', timeline: 'scroll', latch: true }, 'scroll-fade timeline:scroll latch:true'],
   [{ effect: 'fade-up', target: '.a, .b' }, 'fade-up target:".a, .b"'],
   [{ effect: 'fade-up', stagger: 80 }, 'fade-up stagger:80ms'],
   ['fade-up 400ms', 'fade-up 400ms'],

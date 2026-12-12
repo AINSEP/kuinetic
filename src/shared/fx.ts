@@ -37,6 +37,8 @@ export interface FxStepKeys {
   timeline?: string
   range?: string
   threshold?: string | number
+  'root-margin'?: string
+  latch?: boolean
   cascade?: string
   spread?: string | number
   stagger?: string | number
