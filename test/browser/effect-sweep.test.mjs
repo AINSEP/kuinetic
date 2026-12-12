@@ -325,6 +325,14 @@ export async function run({ browser }) {
   check('right-angle uses the SVG shape top-left rather than the viewBox',
     pivot.installed && pivot.corner < 0.1 && pivot.edge > 1, JSON.stringify(pivot))
 
+  await page.evaluate(() => {
+    document.getElementById('stage').insertAdjacentHTML('afterend',
+      '<div id="slow-zoom-out" data-kui="zoom-out on:load" style="--kui-scale-duration:2s">Zoom out</div>')
+  })
+  const zoom = page.locator('#slow-zoom-out[data-kui-fx="zoom-out"]')
+  const duration = await zoom.evaluate((element) => getComputedStyle(element).animationDuration)
+  check('zoom-out honours an inline --kui-scale-duration override', duration === '2s', duration)
+
   await context.close()
   return results
 }

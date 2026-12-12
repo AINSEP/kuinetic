@@ -138,6 +138,8 @@ a pair such as `fade-up, zoom-in-up` would both claim the same vertical translat
 takes `opacity:` (default `0`), `distance:` (default `24px`), and `scale:` (default `0.92`).
 For example, `data-kui="fade-zoom-rise distance:48px scale:0.82 800ms"`.
 
+`rotate-out`, `zoom-out`, and `pop-out` fade to zero opacity as they rotate or scale.
+
 On an SVG shape, `data-kui="swing-in origin:right-angle angle:-45deg 500ms"` pivots around
 the top-left of the shape's fill box, not the SVG viewBox or the outside of its stroke.
 Only presets backed by `rotate` accept `origin:right-angle`. Omit it to keep the existing pivot.
