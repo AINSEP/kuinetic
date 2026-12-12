@@ -98,6 +98,19 @@ async function revealHost(page, index) {
   await page.waitForFunction(lineHostReady, index, { timeout: 3000 })
 }
 
+/** Distinguish a detached or unactivated host from lines outside the expected wrapper. */
+export function lineHostSnapshot(index) {
+  const host = window.__lineHosts[index]
+  return {
+    connected: host.isConnected,
+    state: host.getAttribute('data-kui-state'),
+    rect: host.getBoundingClientRect().toJSON(),
+    viewport: [window.innerWidth, window.innerHeight],
+    lines: host.querySelectorAll('.kui-split-line').length,
+    html: host.outerHTML.slice(0, 400),
+  }
+}
+
 /** Line count, plus every fact the assertions need, for host `index`. */
 async function measureHost(page, index) {
   return page.evaluate((i) => {
@@ -177,7 +190,7 @@ export async function run({ browser }) {
     )
 
     for (const { file } of pages) {
-      const { context, page } = await openDemoPage(browser, origin, file, VIEWPORTS.desktop)
+      const { context, page, collected } = await openDemoPage(browser, origin, file, VIEWPORTS.desktop)
       try {
         // Give the first wide host the same settled page as every subsequent host.
         await page.evaluate(() => document.documentElement.style.setProperty('scroll-snap-type', 'none', 'important'))
@@ -195,7 +208,13 @@ export async function run({ browser }) {
           try {
             await revealHost(page, host.index)
           } catch (error) {
-            check(`${file} #${host.index} ${host.path}: lines exist after scrolling into view`, false, String(error))
+            const snapshot = await page.evaluate(lineHostSnapshot, host.index).catch(String)
+            const errors = [...collected.errors, ...collected.kuiWarnings].slice(0, 3)
+            check(
+              `${file} #${host.index} ${host.path}: lines exist after scrolling into view`,
+              false,
+              `${error} ${JSON.stringify({ snapshot, errors })}`,
+            )
             continue
           }
           await settle(page)
