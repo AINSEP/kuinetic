@@ -692,10 +692,8 @@
     --kui-label-swap-lag: 0ms;
   }
 
-  /* The axis, as two offsets. A `distance` of `100%` resolves against each part's own box, so one
-     unit of travel is exactly one label — the outgoing copy clears the clip at the same instant the
-     incoming one lands, whatever the font size. Vertical is the unsuffixed default because that is
-     what a changing number or price reads as; horizontal suits a changing call to action. */
+  /* The axis, as two offsets. Stretch the horizontal copies to the shared grid track so both
+     percentage translations clear the same width, even when the labels have different lengths. */
   [data-kui-fx~='masked-label-swap'] {
     --kui-label-swap-dx: 0%;
     --kui-label-swap-dy: calc(-1 * var(--kui-label-swap-distance, 100%));
@@ -707,6 +705,11 @@
   [data-kui-fx~='masked-label-swap-diagonal'] {
     --kui-label-swap-dx: var(--kui-label-swap-distance, 100%);
     --kui-label-swap-dy: calc(-1 * var(--kui-label-swap-distance, 100%));
+  }
+
+  :is([data-kui-fx~='masked-label-swap-x'], [data-kui-fx~='masked-label-swap-diagonal']) > [data-kui-swap] {
+    justify-self: stretch;
+    text-align: center;
   }
 
   [data-kui-label-swap-tap='shown'],

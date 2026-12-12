@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Library regressions</title>
+  <link rel="stylesheet" href="../../../demo/kuinetic.css" />
+  <style>
+    .below-fold { margin-top: 1200px; width: 200px; height: 100px; background: teal; }
+    #label { font: 24px monospace; white-space: nowrap; padding: 0; border: 0; }
+  </style>
+</head>
+<body>
+  <div id="manual" data-kui="fade-in on:manual 80ms">Manual fade</div>
+  <button id="label" data-kui="masked-label-swap-x distance:120% 60ms">
+    <span data-kui-swap="from">Newsletter registration</span>
+    <span data-kui-swap="to">Join</span>
+  </button>
+  <button id="swap" data-kui="view-swap controls:#panel attribute:data-open delay:100ms">Swap</button>
+  <div id="panel">Panel</div>
+  <div id="ring" data-kui="focus-ring-grow 80ms on:focus/blur via:#input, zoom-in 80ms">
+    <input id="input" aria-label="Focus ring" />
+  </div>
+  <div id="wipe" class="below-fold" data-kui="wipe-circle on:enter 120ms">Wipe</div>
+  <div id="curtain" class="below-fold" data-kui="curtain-reveal on:enter 120ms">Curtain</div>
+  <script src="../../../demo/kuinetic.js"></script>
+  <script>window.__kui = kuinetic.kuinetic({ observe: false }).start()</script>
+</body>
+</html>
