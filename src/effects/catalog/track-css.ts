@@ -105,7 +105,7 @@ const trackKeyframesFlatCss: typeof trackKeyframesCss = (track, parameters) =>
 
 /**
  * One track as the single-line `@keyframes` block `media.css` writes its wipes in:
- * `@keyframes kui-wipe-up { from { clip-path: inset(100% 0 0); } to { clip-path: inset(0 0 0); } }`.
+ * `@keyframes kui-wipe-up { from { --kui-wipe-progress: 0%; } to { --kui-wipe-progress: 100%; } }`.
  * Same stops and values as {@link trackKeyframesCss}; only the whitespace differs, and whitespace
  * is part of the shipped bytes.
  */

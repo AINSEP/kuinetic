@@ -9,15 +9,42 @@
   inherits: false;
   initial-value: 0px;
 }
+@property --kui-wipe-progress {
+  syntax: '<percentage>';
+  inherits: false;
+  initial-value: 100%;
+}
 @layer kui.effects {
-  @keyframes kui-wipe-up { from { clip-path: inset(100% 0 0); } to { clip-path: inset(0 0 0); } }
-  @keyframes kui-wipe-down { from { clip-path: inset(0 0 100%); } to { clip-path: inset(0 0 0); } }
-  @keyframes kui-wipe-left { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
-  @keyframes kui-wipe-right { from { clip-path: inset(0 0 0 100%); } to { clip-path: inset(0 0 0 0); } }
-  @keyframes kui-wipe-circle { from { clip-path: circle(0 at 50% 50%); } to { clip-path: circle(75% at 50% 50%); } }
+  @keyframes kui-wipe-up { from { --kui-wipe-progress: 0%; } to { --kui-wipe-progress: 100%; } }
+  @keyframes kui-wipe-down { from { --kui-wipe-progress: 0%; } to { --kui-wipe-progress: 100%; } }
+  @keyframes kui-wipe-left { from { --kui-wipe-progress: 0%; } to { --kui-wipe-progress: 100%; } }
+  @keyframes kui-wipe-right { from { --kui-wipe-progress: 0%; } to { --kui-wipe-progress: 100%; } }
+  @keyframes kui-wipe-circle { from { --kui-wipe-progress: 0%; } to { --kui-wipe-progress: 100%; } }
   @keyframes kui-wipe-diagonal {
-    from { clip-path: polygon(0 0, 0 0, 0 0); }
-    to { clip-path: polygon(0 0, 200% 0, 0 200%); }
+    from { --kui-wipe-progress: 0%; }
+    to { --kui-wipe-progress: 100%; }
+  }
+
+  /* An empty clip-path can make the observed ratio zero. A mask keeps the element hidden
+     while the observer measures its box, including during playback in either direction. */
+  [data-kui-fx~='wipe-up'] {
+    mask-image: linear-gradient(to top, #000 var(--kui-wipe-progress), transparent 0);
+  }
+  [data-kui-fx~='wipe-down'] {
+    mask-image: linear-gradient(to bottom, #000 var(--kui-wipe-progress), transparent 0);
+  }
+  [data-kui-fx~='wipe-left'] {
+    mask-image: linear-gradient(to left, #000 var(--kui-wipe-progress), transparent 0);
+  }
+  [data-kui-fx~='wipe-right'] {
+    mask-image: linear-gradient(to right, #000 var(--kui-wipe-progress), transparent 0);
+  }
+  [data-kui-fx~='wipe-circle'] {
+    /* Match the old 75% circle radius, about 106% of the centre-to-corner distance. */
+    mask-image: radial-gradient(circle farthest-corner, #000 calc(var(--kui-wipe-progress) * 1.06066), transparent 0);
+  }
+  [data-kui-fx~='wipe-diagonal'] {
+    mask-image: linear-gradient(to bottom right, #000 var(--kui-wipe-progress), transparent 0);
   }
   @keyframes kui-curtain-reveal { from { clip-path: inset(0 var(--kui-wipe-start-inset, 50%)); } to { clip-path: inset(0 0); } }
   @keyframes kui-curtain-square {

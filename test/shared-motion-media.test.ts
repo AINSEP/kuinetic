@@ -119,10 +119,10 @@ describe('media tracks — wipe and mask variants', () => {
 describe('media tracks — exact CSS bytes', () => {
   const expected: Record<string, string> = {
     'kui-wipe-circle':
-      '  @keyframes kui-wipe-circle { from { clip-path: circle(0 at 50% 50%); } to { clip-path: circle(75% at 50% 50%); } }',
+      '  @keyframes kui-wipe-circle { from { --kui-wipe-progress: 0%; } to { --kui-wipe-progress: 100%; } }',
     'kui-wipe-diagonal':
-      '  @keyframes kui-wipe-diagonal {\n    from { clip-path: polygon(0 0, 0 0, 0 0); }\n' +
-      '    to { clip-path: polygon(0 0, 200% 0, 0 200%); }\n  }',
+      '  @keyframes kui-wipe-diagonal {\n    from { --kui-wipe-progress: 0%; }\n' +
+      '    to { --kui-wipe-progress: 100%; }\n  }',
     'kui-curtain-reveal':
       '  @keyframes kui-curtain-reveal { from { clip-path: inset(0 var(--kui-wipe-start-inset, 50%)); } to { clip-path: inset(0 0); } }',
     'kui-before-after-wipe':

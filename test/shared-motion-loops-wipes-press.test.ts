@@ -97,7 +97,7 @@ describe('loops — repeat stays on the preset, not the track', () => {
 
   it('gives a composed one-shot track its own count, with no repeat leaking across', () => {
     for (const loop of LOOP_PRESETS) {
-      // wipe-up writes only clip-path, so it composes with every loop.
+      // wipe-up reveals with a mask, so it composes with every loop.
       expect(run(`${loop.name}, wipe-up`).declarations['animation-iteration-count']).toBe(
         `var(--kui-fx-${loop.name}-iterations, 1), var(--kui-fx-wipe-up-iterations, 1)`,
       )
@@ -170,33 +170,36 @@ describe('loops — exact CSS bytes', () => {
 })
 
 describe('wipes — the four rectangular names', () => {
-  // [name, track, from-inset, to-inset]
-  const rows: Array<[string, string, string, string]> = [
-    ['wipe-up', 'kui-wipe-up', 'inset(100% 0 0)', 'inset(0 0 0)'],
-    ['wipe-down', 'kui-wipe-down', 'inset(0 0 100%)', 'inset(0 0 0)'],
-    ['wipe-left', 'kui-wipe-left', 'inset(0 100% 0 0)', 'inset(0 0 0 0)'],
-    ['wipe-right', 'kui-wipe-right', 'inset(0 0 0 100%)', 'inset(0 0 0 0)'],
+  const rows: Array<[string, string, string]> = [
+    ['wipe-up', 'kui-wipe-up', 'top'],
+    ['wipe-down', 'kui-wipe-down', 'bottom'],
+    ['wipe-left', 'kui-wipe-left', 'left'],
+    ['wipe-right', 'kui-wipe-right', 'right'],
   ]
 
   it('describes exactly these four, in catalog order', () => {
     expect(WIPE_PRESETS.map((preset) => preset.name)).toEqual(rows.map(([name]) => name))
   })
 
-  it.each(rows)('%s plays %s from %s to %s and registers unchanged', (name, track, from, to) => {
+  it.each(rows)('%s plays %s towards %s and registers unchanged', (name, track, direction) => {
     const expected = { name, primitive: 'media-wipe', keyframes: track, cloak: true }
     expect(presetFromDescriptor(WIPE_PRESETS.find((preset) => preset.name === name)!)).toEqual(expected)
     expect(registry.resolve(name)!.preset).toEqual(expected)
-    const css = `  @keyframes ${track} { from { clip-path: ${from}; } to { clip-path: ${to}; } }`
+    const css = `  @keyframes ${track} { from { --kui-wipe-progress: 0%; } to { --kui-wipe-progress: 100%; } }`
     expect(generatedKeyframeTargets().find((target) => target.file === 'src/css/media.css')!.blocks[track]).toBe(css)
     expect(mediaCss).toContain(`${css}\n`)
+    expect(mediaCss).toContain(
+      `[data-kui-fx~='${name}'] {\n    mask-image: linear-gradient(to ${direction}, #000 var(--kui-wipe-progress), transparent 0);`,
+    )
   })
 
-  it('moves only paint: one clip-path, no property that could change the layout box', () => {
-    expect(WIPE_DESCRIPTOR.channels).toEqual(['clip'])
+  it('animates only the mask edge', () => {
+    expect(run('wipe-up').channels).toEqual(['clip', 'mask'])
+    expect(run('wipe-up, mask-reveal').warnings.join()).toContain('both animate mask')
     for (const { tracks } of WIPE_TRACK_SETS) {
       for (const track of tracks) {
         const properties = track.stops.flatMap((stop) => stop.declarations.map((declaration) => declaration.property))
-        expect(properties, track.id).toEqual(['clip-path', 'clip-path'])
+        expect(properties, track.id).toEqual(['--kui-wipe-progress', '--kui-wipe-progress'])
       }
     }
     const blocks = generatedKeyframeTargets().find((target) => target.file === 'src/css/media.css')!.blocks

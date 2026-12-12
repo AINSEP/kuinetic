@@ -146,8 +146,8 @@ const RATIO_EPSILON = 1e-6
  * effect there. The ratio is what the author authored.
  *
  * A zero threshold short-circuits on the boolean rather than on `0 >= 0`, so that "any intersection
- * at all" keeps meaning exactly what it meant — including for a zero-area box, whose ratio is 0
- * while it genuinely intersects.
+ * at all" keeps meaning exactly what it meant — including an edge-adjacent intersection with
+ * zero overlapping area.
  *
  * Caveat kept deliberately: a target taller than the root can never reach a high ratio (three
  * viewports of element tops out at 0.33), so `threshold:50%` on one never fires. That is the
