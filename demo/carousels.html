@@ -1205,6 +1205,34 @@
           </article>
         </div>
 
+        <article class="demo" id="carousel-warp">
+          <div class="demo-head">
+            <h3>Warp slideshow</h3>
+            <p class="kui-contract"><code data-show-code-caption></code><button type="button" class="kui-show-code-toggle" data-show-code-target="warp-advanced">Show code</button></p>
+          </div>
+          <div id="warp-advanced" data-kui="pause-scope pause:#warp-advanced-pause">
+            <div class="shows">
+              <div class="show" aria-label="Colourful cityscapes" data-kui="carousel-warp autoplay:5s target:'.show-list > li'">
+                <ul class="show-list">
+                  <li><img src="./assets/candy-architecture/candy-16.jpg" alt="A pink terrace and an orange door" loading="lazy" /></li>
+                  <li><img src="./assets/candy-architecture/candy-19.jpg" alt="White curved buildings under blue sky" loading="lazy" /></li>
+                  <li><img src="./assets/candy-architecture/candy-22.jpg" alt="A pink cloud shaped like a skyscraper" loading="lazy" /></li>
+                </ul>
+              </div>
+              <div class="show" aria-label="Painted countryside" data-kui="carousel-warp autoplay:6s target:'.show-list > li'">
+                <ul class="show-list">
+                  <li><img src="./assets/anim-ghibli/ghibli-01.jpg" alt="A lone tree on a green hilltop" loading="lazy" /></li>
+                  <li><img src="./assets/anim-ghibli/ghibli-04.jpg" alt="A pink blossom tree reflected in a lake" loading="lazy" /></li>
+                  <li><img src="./assets/anim-ghibli/ghibli-10.jpg" alt="A cottage and a swing beneath a huge cloud" loading="lazy" /></li>
+                </ul>
+              </div>
+            </div>
+            <div class="stage-foot">
+              <button type="button" class="motion-pause" id="warp-advanced-pause" aria-label="Pause both slideshows"></button>
+            </div>
+          </div>
+        </article>
+
         <article class="demo" id="carousel">
           <div class="demo-head">
             <h3>Step deck</h3>
