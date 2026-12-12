@@ -1,6 +1,6 @@
 # Tween power audit
 
-1. OPEN — Tween resolves a fixed property list with no width, height, custom properties, or SVG geometry.
-2. OPEN — Motion paths support target staggering and independent transform effects; distance only has two endpoints and cannot pause or reverse mid-track.
-3. OPEN — Angles accept `var()` since `e9c8a8a`, but both Burst scenes still tilt their cards in CSS.
-4. OPEN — The bounce demo combines a slide with repeated vertical hops; it has no shrinking semicircles.
+1. DONE (540aeb0) — Width, height, CSS variables and SVG geometry. Setup installs CSS keyframes because property names must be literal declarations. CSS drives interpolation.
+2. DONE (4dabe85) — Distance waypoints hold and retrace on staggered paths. The crossing-path demo layers two routes and ten cards (1eeca08).
+3. DONE (1eeca08) — Both Burst scenes keep their existing angles through tween waypoints that read `var(--tilt)`.
+4. DONE (1eeca08) — The entrance follows three shrinking semicircles along one path.
