@@ -528,6 +528,33 @@ describe('compile — viewport gates', () => {
   })
 })
 
+it('preserves the base value when a gated override is omitted or fails validation', () => {
+  const custom = new Registry().registerPrimitive({
+    id: 'custom-fade',
+    renderer: 'css-keyframes',
+    channels: ['opacity'],
+    parameters: { alpha: { type: 'number', default: '1', cssProperty: '--custom-alpha' } },
+    supportedTimelines: ['time'],
+    supportedActivations: ['load'],
+    perfClass: 'compositor',
+    reducedMotion: 'shorten',
+    variantFor: ({ gate }) => gate?.above ? {
+      schema: { alpha: { type: 'number', default: '1', cssProperty: '--custom-alpha-wide' } },
+      gatedVars: { '--custom-alpha-wide': '--custom-alpha' },
+    } : {},
+  }).registerPresets([
+    { name: 'base-fade', primitive: 'custom-fade', keyframes: 'base-fade' },
+    { name: 'wide-fade', primitive: 'custom-fade', keyframes: 'wide-fade' },
+  ])
+  for (const override of ['', 'alpha:banana']) {
+    const parsed = parse(`base-fade below:md alpha:0.4, wide-fade above:md ${override}`)
+    const { vars, fxNames } = compile(parsed, custom, 'time')
+    expect(fxNames).toEqual(['base-fade', 'wide-fade'])
+    expect(vars['--custom-alpha']).toBe('0.4')
+    expect(vars).not.toHaveProperty('--custom-alpha-wide')
+  }
+})
+
 describe('clock-driven composition on one channel', () => {
   it('checks authored inputs on a registered tween with no variant', () => {
     const custom = new Registry().registerPrimitive({

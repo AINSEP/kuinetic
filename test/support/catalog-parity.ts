@@ -1,6 +1,6 @@
 import type { Registry } from '../../src/core/registry.js'
 import type { Primitive } from '../../src/core/types.js'
-import type { TierCatalog } from '../../src/shared/catalog/tier.js'
+import type { TierCatalog } from '../../src/shared/motion/descriptors.js'
 import type { PresetDescriptor, PrimitiveDescriptor } from '../../src/shared/motion/descriptors.js'
 import { timingProperty } from '../../src/shared/naming.js'
 

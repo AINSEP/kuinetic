@@ -10,6 +10,13 @@ import type {
 } from '../types.js'
 import type { TweenDirection } from '../tween/model.js'
 
+/** Host-free primitives, presets and fixed keyframe tracks for one tier. */
+export interface TierCatalog {
+  readonly primitives: readonly PrimitiveDescriptor[]
+  readonly presets: readonly PresetDescriptor[]
+  readonly tracks: readonly TrackDescriptor[]
+}
+
 /**
  * Host-free descriptions of the effect catalog.
  *

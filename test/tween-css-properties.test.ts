@@ -1,9 +1,11 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { compile } from '../src/core/compile.js'
+import { KUI_EVENT } from '../src/core/control.js'
 import { createParams } from '../src/core/js-params.js'
 import { createStyleLedger } from '../src/core/owned-styles.js'
 import { parse } from '../src/core/parse.js'
+import { collectingReporter } from '../src/core/reporter.js'
 import { normalizeFx } from '../src/shared/fx.js'
 import type { PrepareContext } from '../src/core/effect-context.js'
 import { animatorOverBody } from './support/js-effect-harness.js'
@@ -11,9 +13,17 @@ import { catalogRegistry } from './support/registry.js'
 
 const registry = catalogRegistry()
 const plan = (source: string) => compile(parse(source), registry, 'time')
+const adoptedSheets = Object.getOwnPropertyDescriptor(document, 'adoptedStyleSheets')
+
+function useConstructedSheets(): void {
+  Object.defineProperty(document, 'adoptedStyleSheets', { configurable: true, value: [], writable: true })
+}
 
 afterEach(() => {
+  vi.restoreAllMocks()
   vi.unstubAllGlobals()
+  if (adoptedSheets) Object.defineProperty(document, 'adoptedStyleSheets', adoptedSheets)
+  else Reflect.deleteProperty(document, 'adoptedStyleSheets')
   document.body.replaceChildren()
 })
 
@@ -172,6 +182,132 @@ describe('tween CSS properties', () => {
     expect(root.adoptedStyleSheets).toEqual([])
   })
 
+  it('infers registrations for numbers, colors and discrete tokens without rewriting author values', () => {
+    useConstructedSheets()
+    const registerProperty = vi.fn()
+    vi.stubGlobal('CSS', { registerProperty, supports: (property: string, value: string) =>
+      property === 'color' && ['red', 'blue'].includes(value) })
+    document.body.innerHTML = `<div data-kui="tween --level:'0,1' --shade:'red,blue' --label:other --theme:var(--site-theme)"></div>`
+    const el = document.querySelector('div')!
+    const animator = animatorOverBody().start()
+    try {
+      expect(registerProperty.mock.calls.map(([definition]) => definition)).toEqual([
+        { name: '--level', syntax: '<number>', initialValue: '0', inherits: true },
+        { name: '--shade', syntax: '<color>', initialValue: 'transparent', inherits: true },
+        { name: '--label', syntax: '*', inherits: true },
+        { name: '--theme', syntax: '*', inherits: true },
+      ])
+      const sheet = document.adoptedStyleSheets[0]!
+      expect(sheet.cssRules).toHaveLength(4)
+      sheet.deleteRule(0)
+      animator.reset(el)
+      expect(sheet.cssRules).toHaveLength(0)
+      expect(document.adoptedStyleSheets).toEqual([])
+    } finally {
+      animator.destroy()
+    }
+  })
+
+  it('keeps CSS playback for an existing JS registration and when CSS.supports is unavailable', () => {
+    useConstructedSheets()
+    const registerProperty = vi.fn(({ name }: PropertyDefinition) => {
+      if (name === '--pre-registered') throw new DOMException('Already registered', 'InvalidModificationError')
+    })
+    vi.stubGlobal('CSS', { registerProperty })
+    document.body.innerHTML = '<div data-kui="tween --pre-registered:10px --new-length:20px"></div>'
+    const animator = animatorOverBody().start()
+    try {
+      expect(registerProperty).toHaveBeenCalledWith({ name: '--new-length', syntax: '*', inherits: true })
+      const rules = Array.from(document.adoptedStyleSheets[0]!.cssRules, (rule) => rule.cssText)
+      expect(rules).toEqual([expect.stringContaining('--pre-registered: var('), expect.stringContaining('--new-length: var(')])
+    } finally {
+      animator.destroy()
+    }
+  })
+
+  it.each(['imported registration', 'unreadable stylesheet'])('preserves author registrations with an %s', (source) => {
+    useConstructedSheets()
+    const registerProperty = vi.fn()
+    vi.stubGlobal('CSS', { registerProperty })
+    const registration = { name: '--author-size', syntax: '<length>' }
+    const imported = { cssRules: [{ cssRules: [{ name: '--other', syntax: '*' }, registration] }] }
+    const sheets = source === 'imported registration' ? [{
+      cssRules: [{ selectorText: '.site' }, { styleSheet: null }, { styleSheet: imported }],
+    }] : [{
+      get cssRules(): never { throw new DOMException('Cross-origin stylesheet', 'SecurityError') },
+    }]
+    vi.spyOn(document, 'styleSheets', 'get').mockReturnValue(sheets as unknown as StyleSheetList)
+    document.body.innerHTML = '<div data-kui="tween --author-size:20px"></div>'
+    const animator = animatorOverBody().start()
+    try {
+      expect(registerProperty).not.toHaveBeenCalled()
+      expect(document.adoptedStyleSheets[0]!.cssRules[0]!.cssText).toContain('--author-size: var(')
+    } finally {
+      animator.destroy()
+    }
+  })
+
+  it('settles a custom to-tween at its final value when CSSOM construction fails', () => {
+    useConstructedSheets()
+    vi.stubGlobal('CSSStyleSheet', class {
+      constructor() { throw new TypeError('Stylesheet construction is unavailable') }
+    })
+    document.body.innerHTML = `<div data-kui="tween --level:'0,1,2' offsets:'0%,25%,100%' on:manual" style="--level: 0.5"></div>`
+    const el = document.querySelector('div')!
+    const animator = animatorOverBody().start()
+    try {
+      expect(el.style.getPropertyValue('--level')).toBe('0.5')
+      animator.activate(el)
+      expect(el.style.getPropertyValue('--level')).toBe('2')
+      expect(document.adoptedStyleSheets).toEqual([])
+      animator.reset(el)
+      expect(el.style.getPropertyValue('--level')).toBe('0.5')
+    } finally {
+      animator.destroy()
+    }
+  })
+
+  it('resolves a fallback custom endpoint once per mount when CSSOM is unavailable', async () => {
+    vi.stubGlobal('CSSStyleSheet', undefined)
+    document.body.innerHTML = '<div data-kui="tween --shift:+=10px on:manual" style="--shift: 20px"></div>'
+    const el = document.querySelector('div')!
+    const animator = animatorOverBody().start()
+    try {
+      const finished = new Promise<void>((resolve) => el.addEventListener(KUI_EVENT.finish, () => resolve(), { once: true }))
+      animator.activate(el)
+      expect(el.style.getPropertyValue('--shift')).toBe('30px')
+      await finished
+      animator.activate(el)
+      expect(el.style.getPropertyValue('--shift')).toBe('30px')
+      animator.replay(el)
+      expect(el.style.getPropertyValue('--shift')).toBe('30px')
+    } finally {
+      animator.destroy()
+    }
+  })
+
+  it('keeps out-of-band and unresolved custom fallbacks at rest', () => {
+    vi.stubGlobal('CSSStyleSheet', undefined)
+    const query = { matches: true }
+    vi.stubGlobal('matchMedia', () => query)
+    document.body.innerHTML = `<div id="gated" data-kui="tween --level:1 above:md on:manual" style="--level: 0"></div>
+      <div id="invalid" data-kui="tween --shift:+=10px" style="--shift: auto"></div>
+      <div id="from" data-kui="tween-from --from-level:0" style="--from-level: 1"></div>`
+    const reporter = collectingReporter()
+    const animator = animatorOverBody(reporter).start()
+    try {
+      const gated = document.querySelector<HTMLElement>('#gated')!
+      query.matches = false
+      animator.activate(gated)
+      expect(gated.style.getPropertyValue('--level')).toBe('0')
+      expect(document.querySelector<HTMLElement>('#invalid')!.style.getPropertyValue('--shift')).toBe('auto')
+      expect(document.querySelector<HTMLElement>('#from')!.style.getPropertyValue('--from-level')).toBe('1')
+      expect(reporter.messages.join()).toContain('parameter "--shift": cannot resolve a relative tween')
+    } finally {
+      animator.destroy()
+    }
+  })
+
   it('keeps alternative viewport gates on distinct value slots', () => {
     const compiled = plan('tween width:80 below:md, tween width:140 above:md')
     expect(compiled.keyframeNames).toEqual(['kui-tween-to-width', 'kui-tween-to-width'])
@@ -182,6 +318,53 @@ describe('tween CSS properties', () => {
     expect(compiled.vars[above]).toBe('var(--kui-above-md-value) 140px')
     expect(compiled.vars[slot]).toBe(`var(${above}, var(${below}))`)
     expect(compiled.warnings).toEqual([])
+  })
+
+  it('lets a gated geometry track use an endpoint resolved at activation', () => {
+    const source = 'tween width:+=20 above:md on:manual'
+    const slot = '--kui-tween-to-width-0'
+    const input = `${slot}-md-any-any-any`
+    const endpoint = `${input}-relative`
+    const compiled = plan(source)
+    expect(compiled.warnings).toEqual([])
+    expect(compiled.vars[slot]).toBe(`var(${input})`)
+    expect(compiled.vars[input]).toBe(`var(--kui-above-md-value) var(${endpoint})`)
+
+    document.body.innerHTML = `<div data-kui="${source}" style="width: 40px"></div>`
+    const el = document.querySelector('div')!
+    const animator = animatorOverBody().start()
+    try {
+      expect(el.style.getPropertyValue(endpoint)).toBe('')
+      animator.activate(el)
+      expect(el.style.getPropertyValue(endpoint)).toBe('60px')
+      expect(el.style.getPropertyValue('--kui-tween-to-width-ready-md-any-any-any')).toBe('kui-tween-to-width')
+    } finally {
+      animator.destroy()
+    }
+  })
+
+  it('rejects relative values in geometry waypoint lists and preserves other tracks', () => {
+    const compiled = plan("tween width:'10,+=20' height:40")
+    expect(compiled.warnings).toEqual(['parameter "width": relative offsets require a scalar tween value'])
+    expect(compiled.channels).toEqual(['height'])
+    expect(compiled.keyframeNames).toEqual(['kui-tween-to-height'])
+  })
+
+  it('toggles both fixed and relative geometry and restores their resting values', () => {
+    document.body.innerHTML = '<div data-kui="tween width:60 height:+=20 toggle:true" style="width: 40px; height: 30px"></div>'
+    const el = document.querySelector('div')!
+    const animator = animatorOverBody().start()
+    try {
+      el.click()
+      expect(el.style.width).toBe('60px')
+      expect(el.style.height).toBe('var(--kui-tween-to-height-0)')
+      expect(el.style.getPropertyValue('--kui-tween-to-height-0')).toBe('50px')
+      el.click()
+      expect(el.style.width).toBe('40px')
+      expect(el.style.height).toBe('30px')
+    } finally {
+      animator.destroy()
+    }
   })
 
   it('classifies only geometry tracks as layout in a mixed tween', () => {

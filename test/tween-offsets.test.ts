@@ -30,6 +30,19 @@ describe('tween offsets', () => {
     expect(compiled.warnings).toEqual([])
   })
 
+  it('builds uneven geometry tracks with their own timing signature and original value slots', () => {
+    const compiled = plan("tween width:'20,40,60' offsets:'0%,25%,100%'")
+    const name = 'kui-tween-offsets-0-25-100-kui-tween-keys3-width'
+    expect(compiled.warnings).toEqual([])
+    expect(compiled.channels).toEqual(['width'])
+    expect(compiled.keyframeNames).toEqual([name])
+    expect(compiled.vars).toMatchObject({
+      '--kui-tween-keys3-width-0': '20px',
+      '--kui-tween-keys3-width-1': '40px',
+      '--kui-tween-keys3-width-2': '60px',
+    })
+  })
+
   it('accepts offsets through typed fx and preserves the relative scalar track', () => {
     const compiled = compile(normalizeFx({
       effect: 'tween-from', x: '0,100,40', offsets: '0%,20%,100%', rotate: '+=90',
@@ -42,7 +55,7 @@ describe('tween offsets', () => {
     expect(compiled.vars['--kui-tween-from-rotate-ready']).toBe('none')
   })
 
-  it.each(['0%,20,100%', '0%,,100%', '1%,20%,100%', '0%,20%,99%', '0%,0%,100%',
+  it.each(['0%,20,100%', '0%,,100%', 'start,20%,100%', '1%,20%,100%', '0%,20%,99%', '0%,0%,100%',
     '0%,100%,100%', '0%,120%,100%', '0%,-10%,100%', '0%,100%', '0%,20%,30%,100%'])(
     'warns and uses the evenly spaced tracks for %s', (offsets) => {
       const compiled = plan(`tween ${tracks} offsets:'${offsets}'`)

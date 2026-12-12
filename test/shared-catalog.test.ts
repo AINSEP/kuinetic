@@ -242,11 +242,11 @@ describe('shared catalog — independent tiers', () => {
     for (const prefix of ['src/shared/shader/', 'src/shared/scene/', 'src/shared/simulation/', 'src/shared/geometry/three-d/model.ts', 'src/shared/geometry/three-d/model-descriptor.ts']) {
       expect(under(defaultGraph, prefix)).toEqual([])
     }
-    expect(under(defaultGraph, 'src/shared/catalog/').sort((a, b) => a.localeCompare(b))).toEqual(['src/shared/catalog/default.ts', 'src/shared/catalog/tier.ts'])
+    expect(under(defaultGraph, 'src/shared/catalog/')).toEqual(['src/shared/catalog/default.ts'])
   })
 
   it('the advanced tier catalog reaches the advanced families and the shared descriptor types', () => {
-    expect(under(advancedGraph, 'src/shared/catalog/').sort((a, b) => a.localeCompare(b))).toEqual(['src/shared/catalog/advanced.ts', 'src/shared/catalog/tier.ts'])
+    expect(under(advancedGraph, 'src/shared/catalog/')).toEqual(['src/shared/catalog/advanced.ts'])
     expect(under(advancedGraph, 'src/shared/motion/')).toEqual(['src/shared/motion/descriptors.ts'])
     expect(under(advancedGraph, 'src/shared/shader/')).toEqual(['src/shared/shader/options.ts'])
     expect(under(advancedGraph, 'src/shared/geometry/three-d/model-descriptor.ts')).toEqual([])

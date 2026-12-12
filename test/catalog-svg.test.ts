@@ -390,6 +390,54 @@ describe('shape-fill outlines', () => {
 })
 
 describe('shape-fill click toggles', () => {
+  it.each(['plain', 'svg-button'])('refuses a click toggle without a native button (%s)', (host) => {
+    const reporter = collectingReporter()
+    const animator = build(`<svg><path d="${SQUARE}" data-kui="heart-fill toggle:click"/></svg>`, reporter)
+    const path = document.querySelector('path')!
+    if (host === 'svg-button') {
+      const button = document.createElementNS(path.namespaceURI, 'button')
+      path.before(button)
+      button.append(path)
+    }
+    try {
+      animator.start()
+      path.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+      expect(reporter.messages.join()).toContain('fill toggle:click requires a native button')
+      expect(path.closest('button')?.getAttribute('aria-pressed') ?? null).toBeNull()
+      expect(path.hasAttribute('data-kui-fill-pressed')).toBe(false)
+    } finally {
+      animator.destroy()
+    }
+  })
+
+  it('mirrors the button state without playing the fill under reduced motion', () => {
+    document.body.innerHTML = `<button aria-pressed="true"><svg>
+      <path d="${SQUARE}" data-kui="heart-fill toggle:click"/>
+    </svg></button>`
+    const button = document.querySelector('button')!
+    const path = document.querySelector('path')!
+    const animator = new Animator({
+      root: document.body,
+      registry: registry(),
+      capabilities: { ...CAPS, reducedMotion: true },
+      binder: fakeBinder(),
+      scheduler: idleScheduler,
+      rootResolver: () => fakeRoot,
+    })
+    try {
+      animator.start()
+      expect(path.getAttribute('data-kui-fill-pressed')).toBe('true')
+      button.click()
+      expect(path.getAttribute('data-kui-fill-pressed')).toBe('false')
+      expect(button.getAttribute('aria-pressed')).toBe('false')
+      animator.reset(path)
+      expect(path.hasAttribute('data-kui-fill-pressed')).toBe(false)
+      expect(button.getAttribute('aria-pressed')).toBe('true')
+    } finally {
+      animator.destroy()
+    }
+  })
+
   it('starts a pressed fill at its endpoint and restores the button on reset', async () => {
     const animator = build(`<button aria-pressed="true" aria-label="Like"><svg>
       <path d="${SQUARE}" data-kui="heart-fill outline:true toggle:click"/>

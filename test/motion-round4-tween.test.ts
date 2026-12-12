@@ -69,6 +69,106 @@ describe('round 4 tween', () => {
     }
   })
 
+  it('resolves filter offsets from the matching function or its identity', () => {
+    const el = document.body.appendChild(document.createElement('div'))
+    el.style.filter = 'blur(8px) brightness(0.5)'
+    el.setAttribute('data-kui', 'tween blur:-=-2px brightness:+=-25% saturate:+=50% on:manual')
+    const reporter = collectingReporter()
+    const animator = animatorOverBody(reporter).start()
+    try {
+      animator.activate(el)
+      expect(el.style.getPropertyValue('--kui-tween-blur')).toBe('10px')
+      expect(el.style.getPropertyValue('--kui-tween-brightness')).toBe('0.25')
+      expect(el.style.getPropertyValue('--kui-tween-saturate')).toBe('1.5')
+      expect(reporter.messages).toEqual([])
+    } finally {
+      animator.destroy()
+      el.remove()
+    }
+  })
+
+  it.each(['blur(2px) blur(8px)', 'blur(2px)'])('leaves a relative filter at rest if it cannot subtract from %s', (filter) => {
+    const el = document.body.appendChild(document.createElement('div'))
+    el.style.filter = filter
+    el.setAttribute('data-kui', 'tween blur:-=4 opacity:0.5 on:manual')
+    const reporter = collectingReporter()
+    const animator = animatorOverBody(reporter).start()
+    try {
+      animator.activate(el)
+      expect(el.style.filter).toBe(filter)
+      expect(el.style.getPropertyValue('--kui-tween-blur')).toBe('')
+      expect(el.style.getPropertyValue('--kui-tween-to-filter-ready')).toBe('none')
+      expect(el.style.getPropertyValue('--kui-tween-opacity')).toBe('0.5')
+      expect(reporter.messages.join()).toContain('parameter "blur": cannot resolve a relative tween')
+    } finally {
+      animator.destroy()
+      el.remove()
+    }
+  })
+
+  it.each([
+    ['x', '10', 'translate: none', '10px'],
+    ['y', '10', 'translate: 12px', '10px'],
+    ['scale-x', '50%', 'scale: 2', '2.5'],
+    ['rotate', '10', 'rotate: z 30deg', '40deg'],
+    ['rotate', '10', 'rotate: 0 0 1 30deg', '40deg'],
+  ])('resolves a relative %s offset of %s against %s', (key, amount, style, expected) => {
+    const el = document.body.appendChild(document.createElement('div'))
+    el.setAttribute('style', style)
+    el.setAttribute('data-kui', `tween ${key}:+=${amount} on:manual`)
+    const animator = animatorOverBody().start()
+    try {
+      animator.activate(el)
+      expect(el.style.getPropertyValue(`--kui-tween-${key}`)).toBe(expected)
+    } finally {
+      animator.destroy()
+      el.remove()
+    }
+  })
+
+  it('uses CSS.supports to resolve a custom property whose base is a length expression', () => {
+    const el = document.body.appendChild(document.createElement('div'))
+    const endpoint = 'calc(calc(50% - 10px) + 5px)'
+    const supports = vi.fn((property: string, value: string) => property === 'left' && value === endpoint)
+    vi.stubGlobal('CSS', { supports })
+    el.style.setProperty('--measure', 'calc(50% - 10px)')
+    el.setAttribute('data-kui', 'tween --measure:+=5px on:manual')
+    const reporter = collectingReporter()
+    const animator = animatorOverBody(reporter).start()
+    try {
+      animator.activate(el)
+      expect(supports).toHaveBeenCalledWith('left', endpoint)
+      expect(el.style.getPropertyValue('--measure')).toBe(endpoint)
+      expect(reporter.messages).toEqual([])
+      animator.reset(el)
+      expect(el.style.getPropertyValue('--measure')).toBe('calc(50% - 10px)')
+    } finally {
+      animator.destroy()
+      el.remove()
+      vi.unstubAllGlobals()
+    }
+  })
+
+  it.each([['', '5px'], ['0.5', '5px'], ['12px', '4qu'], ['9e188', '9e188'], ['url(#marker)', '1']])(
+    'keeps a custom property at its resting value %s when it cannot add %s', (base, delta) => {
+      const el = document.body.appendChild(document.createElement('div'))
+      el.style.setProperty('--measure', base)
+      el.setAttribute('data-kui', `tween --measure:+=${delta} on:manual`)
+      const reporter = collectingReporter()
+      const animator = animatorOverBody(reporter).start()
+      try {
+        animator.activate(el)
+        const name = plan(`tween --measure:+=${delta}`).keyframeNames[0]!
+        expect(el.style.getPropertyValue(`--${name}-ready`)).toBe('none')
+        expect(el.style.getPropertyValue('--measure')).toBe(base)
+        expect(reporter.messages.join()).toContain('parameter "--measure": cannot resolve a relative tween')
+      } finally {
+        animator.destroy()
+        el.remove()
+      }
+    },
+  )
+
   it('leaves properties at rest when an offset or its computed base is invalid', () => {
     const el = document.createElement('div')
     el.style.translate = '35px'
@@ -134,7 +234,7 @@ describe('round 4 tween', () => {
     }
   })
 
-  it.each(['x:+=', 'x:+=45deg', 'z:-=10%', 'color:+=red', "x:'0,+=10'"])(
+  it.each(['x:+=', 'x:+=45deg', 'z:-=10%', 'color:+=red', "x:'0,+=10'", '--gap:+=auto', '--gap:+=1e500px'])(
     'warns about unsupported relative values in %s',
     (source) => {
       const compiled = plan(`tween ${source}`)

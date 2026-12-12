@@ -6,7 +6,7 @@ import { IMAGE_FLIGHT_DESCRIPTOR } from '../media/flight.js'
 import { BACKGROUND_MEDIA_DESCRIPTOR, MEDIA_JS_PRESET_DESCRIPTORS, SLAT_ASSEMBLE_DESCRIPTOR, VIDEO_DESCRIPTOR } from '../media/descriptors.js'
 import { LINE_BOIL_DESCRIPTOR } from '../media/boil.js'
 import { ROW_PRESET_DESCRIPTORS, SPATIAL_RING_DESCRIPTOR, SPATIAL_ROW_DESCRIPTOR, SPATIAL_STACK_DESCRIPTOR, STACK_PRESET_DESCRIPTORS } from '../carousel/descriptors.js'
-import type { PresetDescriptor, PrimitiveDescriptor, TrackDescriptor } from '../motion/descriptors.js'
+import type { PresetDescriptor, PrimitiveDescriptor, TierCatalog, TrackDescriptor } from '../motion/descriptors.js'
 import { FORMS_PRIMITIVE_DESCRIPTORS } from '../forms/descriptors.js'
 import { FLIP_FACE_DESCRIPTOR, PAGE_REVEAL_DESCRIPTOR, BAR_DESCRIPTOR, CARD_TOGGLE_DESCRIPTOR, WIPE_DESCRIPTOR as SCENE_WIPE_DESCRIPTOR } from '../geometry/three-d/scenes.js'
 import { DRAGGABLE_DESCRIPTOR, SWIPEABLE_DESCRIPTOR, PRESSABLE_DESCRIPTOR, MAGNETIC_DESCRIPTOR } from '../gesture/descriptors.js'
@@ -106,7 +106,6 @@ import { DIRECTION_REVEAL_TRACK, REVEAL_TRACKS } from '../motion/entrances.js'
 import { CURTAIN_TRACKS } from '../transitions/curtain.js'
 import { WARP_TRACKS } from '../showcase/slides.js'
 import { VIEW_TRANSITION_TRACKS } from '../transitions/view.js'
-import type { TierCatalog } from './tier.js'
 
 /**
  * The shared descriptors of the default tier, gathered from the family modules that own them.

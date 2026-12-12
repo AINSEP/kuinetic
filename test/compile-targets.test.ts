@@ -273,6 +273,16 @@ describe('compileTargets — requiresOwnSubtree refuses relocation', () => {
     expect(document.warnings.join()).toContain('cannot be retargeted')
   })
 
+  it('reports a repeated host activation conflict once', () => {
+    const { targets, warnings } = runTargets(
+      'fade-up on:hover, card-flip-x target:.front on:enter, card-flip-y target:.back on:enter',
+    )
+    expect(targets.map(({ selector }) => selector)).toEqual([''])
+    expect(warnings.filter((warning) => warning.startsWith('conflicting activations'))).toEqual([
+      'conflicting activations "hover" and "enter"',
+    ])
+  })
+
   it('does not warn for a preset that may be retargeted', () => {
     expect(runTargets('fade-up target:h1').warnings.join()).not.toContain('cannot be retargeted')
   })

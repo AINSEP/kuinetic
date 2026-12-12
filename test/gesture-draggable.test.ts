@@ -28,13 +28,14 @@ import { catalogRegistry } from './support/registry.js'
 const draggable = GESTURE_PRIMITIVES.find((primitive) => primitive.id === 'draggable')!
 
 /** Records every `translate` the primitive writes, in order. */
-function recordingCtx(el: Element): { ctx: PrepareContext; writes: string[]; properties: Map<string, string> } {
+function recordingCtx(el: Element, reducedMotion = false): { ctx: PrepareContext; writes: string[]; properties: Map<string, string> } {
   const writes: string[] = []
   const properties = new Map<string, string>()
   const ledger = createStyleLedger(el)
   const ctx = {
     doc: document,
     win: window,
+    reducedMotion,
     warn: vi.fn(),
     style: {
       set: (property: string, value: string) => {
@@ -126,7 +127,7 @@ function viewportFixture(el: HTMLElement) {
   return size
 }
 
-function mount(params: Record<string, string> = {}, configure?: (el: HTMLElement) => void): {
+function mount(params: Record<string, string> = {}, configure?: (el: HTMLElement) => void, reducedMotion = false): {
   el: HTMLElement
   writes: string[]
   properties: Map<string, string>
@@ -136,7 +137,7 @@ function mount(params: Record<string, string> = {}, configure?: (el: HTMLElement
   const el = document.createElement('div')
   document.body.append(el)
   configure?.(el)
-  const { ctx, writes, properties } = recordingCtx(el)
+  const { ctx, writes, properties } = recordingCtx(el, reducedMotion)
   const instance = draggable.prepare!(el, createParams(params), ctx)
   instance.activate()
   return {
@@ -414,6 +415,49 @@ describe('draggable release physics', () => {
 describe('drag review regressions', () => {
   beforeEach(() => vi.useFakeTimers(FAKE_CLOCK))
   afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); vi.useRealTimers(); document.body.innerHTML = '' })
+
+  it.each(['[', '.missing'])('warns and leaves the drag inert for handle %s', (handle) => {
+    const a = mount({ handle })
+    drag(a.el, { x: 0, y: 0 }, { x: 60, y: 50 })
+    expect(a.warn).toHaveBeenCalledWith(expect.stringContaining('handle must name an existing descendant'))
+    expect(a.writes).toEqual([])
+    expect(a.el.hasAttribute('data-kui-dragging')).toBe(false)
+    a.destroy()
+  })
+
+  it('uses window bounds when the root has no size and preserves the offset while hidden', () => {
+    vi.stubGlobal('innerWidth', 200)
+    vi.stubGlobal('innerHeight', 150)
+    const a = mount({ limits: 'viewport' }, (el) => {
+      const size = viewportFixture(el)
+      size.width = 0
+      size.height = 0
+    })
+    pressAndMove(a.el, { x: 250, y: 250 })
+    expect(latest(a.writes)).toEqual({ x: 130, y: 80 })
+    const writes = a.writes.length
+    vi.mocked(a.el.getBoundingClientRect).mockReturnValueOnce(new DOMRect())
+    window.dispatchEvent(new Event('resize'))
+    expect(a.writes).toHaveLength(writes)
+    vi.stubGlobal('innerWidth', 150)
+    vi.stubGlobal('innerHeight', 120)
+    window.dispatchEvent(new Event('resize'))
+    expect(latest(a.writes)).toEqual({ x: 80, y: 50 })
+    a.destroy()
+  })
+
+  it.each([['true', 0], ['edge', 75]] as const)('settles reduced-motion viewport drag immediately with return:%s', (mode, end) => {
+    const a = mount({ limits: 'viewport', return: mode, detents: '0 75' }, viewportFixture, true)
+    pressAndMove(a.el, { x: 100, y: 60 })
+    expect(latest(a.writes)).toEqual({ x: 100, y: 60 })
+    pointer(a.el, 'pointerup', 100, 60)
+    expect(latest(a.writes)).toEqual({ x: end, y: end })
+    expect(a.el.getAttribute('data-kui-dragging')).toBe('false')
+    const writes = a.writes.length
+    vi.advanceTimersByTime(SETTLE_MS)
+    expect(a.writes).toHaveLength(writes)
+    a.destroy()
+  })
 
   it('clamps both viewport edges during a drag and measures the next pickup from its rendered offset', () => {
     const a = mount({ limits: 'viewport', bounds: '400', return: 'edge' }, viewportFixture)

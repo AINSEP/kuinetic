@@ -117,4 +117,32 @@ describe('pin — responsive sticky positioning', () => {
     expect(el().getAttribute('data-kui-fx')).toBe('pin-until')
     animator.destroy()
   })
+
+  it('keeps a sticky-below hold through unchanged events and unbinds its query on reset', () => {
+    const query = Object.assign(new EventTarget(), { matches: false })
+    const removeListener = vi.spyOn(query, 'removeEventListener')
+    vi.stubGlobal('matchMedia', () => query)
+    const animator = build('<div style="position: relative" data-kui="pin-until distance:400px sticky-below:lg"></div>')
+    stubContainer(-100)
+    try {
+      animator.start()
+      query.dispatchEvent(new Event('change'))
+      scheduler.emit(100)
+      expect(el().style.position).toBe('sticky')
+      expect(el().getAttribute('data-kui-pinned')).toBe('true')
+      query.matches = true
+      query.dispatchEvent(new Event('change'))
+      scheduler.emit(100, 1)
+      expect(el().style.position).toBe('relative')
+      expect(el().getAttribute('data-kui-pinned')).toBe('false')
+      animator.reset(el())
+      expect(removeListener).toHaveBeenCalledWith('change', expect.any(Function))
+      query.matches = false
+      query.dispatchEvent(new Event('change'))
+      expect(el().style.position).toBe('relative')
+      expect(scheduler.subscriberCount()).toBe(0)
+    } finally {
+      animator.destroy()
+    }
+  })
 })
