@@ -1931,7 +1931,7 @@
     align-items: center;
     justify-content: center;
     width: auto;
-    align-self: center;
+    justify-self: start;
     font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
     font-size: 0.68rem;
     font-weight: 500;
@@ -1985,10 +1985,9 @@
      scroll.html's own styles. Only one contract bar lives on this page, so the density-dimming
      rules scroll.html needs for thirty of them are left out — not needed for one. */
   main .kui-contract {
-    display: inline-flex; flex-direction: row; align-items: center; justify-content: flex-start;
-    flex-wrap: nowrap; gap: 0.85rem;
+    display: inline-flex; flex-direction: column; align-items: flex-start; gap: 0.7rem;
     max-width: 100%; margin: 1.35rem 0 0;
-    padding: 0.45rem 0.5rem 0.45rem 0.95rem;
+    padding: 0.45rem 0.95rem;
     border-radius: 10px;
     font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
     font-size: 0.76rem; line-height: 1.5;
@@ -1996,14 +1995,13 @@
   }
   :root[data-theme='dark'] main .kui-contract { color: var(--accent-ink); background: var(--accent); }
   main .kui-contract code {
-    min-width: 8ch; overflow-x: auto; white-space: nowrap;
+    max-width: 100%; overflow-x: auto; white-space: nowrap;
     font: inherit; color: inherit; background: none; border: none; padding: 0;
     padding-bottom: 0.3rem;
     scrollbar-width: thin;
     padding-right: 1.75rem;
     mask-image: linear-gradient(to right, #000 calc(100% - 1.75rem), transparent 100%);
   }
-  main .kui-contract .kui-show-code-toggle { margin: 0; opacity: 1; }
 
   /* ---------- install: chip picker feeding one shared panel ---------- */
 

@@ -106,7 +106,7 @@ section { padding: clamp(3.5rem, 5vw + 1rem, 6rem) 0; border-top: 1px solid var(
 section:first-of-type { border-top: none; }
 
 h1, h2, h3, h4 { margin: 0; font-weight: 510; }
-p { margin: 0; }
+p, main figure { margin: 0; }
 
 code, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
 
@@ -427,7 +427,7 @@ footer { padding: 3rem 0 4rem; border-top: 1px solid var(--border); }
   align-items: center;
   justify-content: center;
   width: auto;
-  align-self: center;
+  justify-self: start;
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   font-size: 0.68rem;
   font-weight: 500;
@@ -456,9 +456,10 @@ footer { padding: 3rem 0 4rem; border-top: 1px solid var(--border); }
   filter: none;
 }
 
-/* The caption layout show-code.js used to write as inline styles. Identical result, but now an
-   ordinary rule, so a page can override it with its own selector instead of fighting inline. */
-.kui-has-toggle {
+/* Keep the code and its opener together under the demo. */
+main .kui-has-toggle:is(figcaption, .demo-card-caption) { display: flex; }
+main .kui-has-toggle:is(figcaption, .demo-card-caption),
+main .kui-contract {
   flex-direction: column;
   align-items: flex-start;
   gap: 0.7rem;

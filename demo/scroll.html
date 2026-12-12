@@ -26,14 +26,6 @@
 <link rel="stylesheet" href="./system.css" />
 <script defer src="./nav.js"></script>
 <style>
-  /* ---------- resets ----------
-     Nearly every demo card on this page is a <figure>, and neither system.css nor kuinetic.css
-     resets it — so the UA default `margin: 1em 40px` was still in force. In the grid that meant
-     each 286px column held a 183px card floating in ~100px of phantom gutter, which read as
-     broken spacing rather than as a margin. Zero it once here and every grid on the page snaps
-     back to the gap it actually declares. */
-  figure { margin: 0; }
-
   /* ---------- demo hero ---------- */
   /* The pull-up and the 100dvh floor are shared with every other demo hero and live in
      system.css. This page's hero is the one variant: a centered flex column rather than the
@@ -328,62 +320,10 @@
      which kept the slab. The slab was the problem. Nothing else here needs restating. */
   .demo-card:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
-  /* The chip treatment itself now lives in system.css, so every demo page gets the same control.
-     What stays here is the density behaviour: at thirty-odd chips on one page they rest at 75% and
-     only the hovered card's chip comes up to full strength, so the control is discoverable without
-     thirty of them competing for attention at once. */
-  main .kui-show-code-toggle { opacity: 0.75; }
-  main .kui-show-code-toggle:hover,
-  main .kui-show-code-toggle:focus-visible,
-  figure:hover .kui-show-code-toggle,
-  .demo-card:hover .kui-show-code-toggle,
-  .spy-section:hover .kui-show-code-toggle { opacity: 1; }
-
-  /* Twenty-odd lines of chip colour overrides used to live here — bright accent on the light-mode
-     black bars, `currentColor` on the dark-mode accent bars, plus an inverted hover for the latter.
-     All of it was right, and all of it was scoped to this one page, while six other demo pages
-     painted byte-identical caption bars and got none of it. They shipped a 4.27:1 chip in light
-     mode and an invisible accent-on-accent chip in dark. That became `--kui-chip-ink` in
-     system.css, set by the surface rather than restated per page — including a `.kui-contract`
-     opt-in here, since that's this page's own component and its `<p>` form isn't a `figcaption`.
-
-     None of it is needed any more. The chip is a solid `--accent-ink`/`--accent` dark pill now
-     (system.css) — its own fill carries its own contrast wherever it sits, `.kui-contract`'s black
-     bar included, so there is no per-surface ink to set. */
-
-  /* `.kui-has-toggle` stacks the caption so a 200px-wide button has somewhere to go. A chip does
-     not need its own line, and stacking is what turned every caption on this page into a two-row
-     block — and, on the glass pills over the stacking cards and the snap-y panel, pushed the
-     button clean outside the pill it was supposed to sit in. Label left, chip right, one line. */
-  main .kui-has-toggle {
-    display: flex; flex-direction: row; align-items: center; justify-content: space-between;
-    gap: 0.75rem; flex-wrap: wrap;
-  }
-
-  /* ---------- the contract bar ----------
-     One shape for the same sentence: "this attribute is the whole effect, and here is its source."
-
-     The page had grown three versions of it. Under the pin-section demo, a black slab running the
-     full 1200px content column to hold a 34-character string. In the pin-until aside, a bordered
-     code block with a full-width button welded to its underside — two stacked boxes, both wider and
-     louder than the caption bars on every card above them. Under the scrub, a bare grey paragraph
-     with no control at all. Three sizes, three treatments, one meaning.
-
-     This is that meaning, once. `inline-flex` is the load-bearing choice: the bar is exactly as wide
-     as the attribute it prints and no wider, which is the whole answer to "it's unnecessarily long".
-     Everything else is deliberately the caption treatment the demo cards already use — black with
-     white mono in light mode, accent with black ink in dark — so it reads as the same family rather
-     than a fourth thing. */
   main .kui-contract {
-    display: inline-flex; flex-direction: row; align-items: center; justify-content: flex-start;
-    /* `nowrap`, deliberately. With wrapping on, the pin-until aside — a ~405px column — was one
-       character short of fitting `data-kui="pin-until offset-top:6rem"` and its chip on one line, so
-       the chip dropped to a second row and the bar became a two-row block again: the exact shape
-       this component replaced. The code shrinks instead (see the `code` rule below), because a
-       contract you scroll is still one bar, and a contract that wraps is two. */
-    flex-wrap: nowrap; gap: 0.85rem;
+    display: inline-flex;
     max-width: 100%; margin: 1.35rem 0 0;
-    padding: 0.45rem 0.5rem 0.45rem 0.95rem;
+    padding: 0.45rem 0.95rem;
     border-radius: 10px;
     font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
     font-size: 0.76rem; line-height: 1.5;
@@ -395,7 +335,7 @@
      .story-dots > span'` is longer than the viewport, and wrapping a code contract mid-token is how
      people mistype it. */
   main .kui-contract code {
-    min-width: 8ch; overflow-x: auto; white-space: nowrap;
+    max-width: 100%; overflow-x: auto; white-space: nowrap;
     font: inherit; color: inherit; background: none; border: none; padding: 0;
     /* The scrollbar is the browser's own and appears under the code on a track that is only ever
        one line tall, which on macOS overlays the last few pixels of the glyphs. Padding under the
@@ -424,11 +364,6 @@
     padding-right: 1.75rem;
     mask-image: linear-gradient(to right, #000 calc(100% - 1.75rem), transparent 100%);
   }
-  /* Colour needs nothing here any more — the chip carries its own fill (see the note above). The
-     contract bar is always full strength — it is one deliberate control per demo, not one of
-     thirty card chips the density rule dims. */
-  main .kui-contract .kui-show-code-toggle { margin: 0; opacity: 1; }
-
   /* ================================================================================
      Scroll-page-specific: everything below needs real height/width to actually scroll,
      unlike the flat entrance cards above.

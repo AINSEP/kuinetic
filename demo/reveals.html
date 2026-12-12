@@ -64,7 +64,7 @@
      not shrinking it back afterwards. `clip` on the x axis only, at the grid that owns the cards:
      entrances still arrive from the grid's edge, nothing becomes a scroll container, and the
      vertical slides keep their room. */
-  .demo-grid { margin-top: 2.5rem; overflow-x: clip; display: grid; grid-template-columns: repeat(auto-fill, minmax(360px, 1fr)); gap: 1.5rem; }
+  .demo-grid { margin-top: 2.5rem; overflow-x: clip; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 360px), 1fr)); gap: 1.5rem; }
   .matrix-group .demo-grid { margin-top: 0; }
   /* flex column so figcaption can grow to fill whatever extra height CSS Grid's default
      align-items:stretch adds to this card to match the tallest card in its row (e.g. a
