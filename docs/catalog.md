@@ -2475,7 +2475,7 @@ Changing `data-kui` from one carousel to another on a live host glides each card
 `release:free` adds a finite drag coast; ordinary rows still snap on release.
 True `dir="rtl"` reverses inline layout, drag mapping and horizontal keys; positive `spin:` travels right in RTL.
 
-Spatial decks accept `timeline:scroll distance:200vh`; the span moves one logical cycle and disables spin/autoplay.
+Spatial decks accept `timeline:scroll distance:200vh`; the span moves one logical cycle and disables spin/autoplay. Add `start-offset:120` to begin 120 pixels later, or `start-offset:-120` to begin 120 pixels earlier. The offset shifts the whole span and follows the resolved scroll container.
 The timeline also scrubs composed effects on that host and `control()` refuses its scroll-owned playhead; put time effects on a wrapper.
 `speed:true` publishes signed physical pixels per second as `--kui-motion-speed` for drag, spin and scroll, with a finite decay to zero.
 

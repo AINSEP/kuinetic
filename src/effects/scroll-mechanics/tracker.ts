@@ -61,6 +61,8 @@ export interface TrackOptions {
    * height, which is what makes `pin-section` behave sensibly with no configuration.
    */
   distance?: string
+  /** Signed pixels added to the scroll position where progress starts. */
+  startOffset?: number
   measure?: Measurer
   positionOf?: PositionReader
   /**
@@ -259,7 +261,7 @@ export function trackProgress(
       spacerIsAuthoritative && options.contentAnchor
         ? box.anchorHeight
         : resolveDistance(options.distance, { top: 0, height: box.height }, frame)
-    onProgress(progressFrom(box.contentTop - scrollTop, span), frame)
+    onProgress(progressFrom(box.contentTop + (options.startOffset ?? 0) - scrollTop, span), frame)
   })
 }
 
