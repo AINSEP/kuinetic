@@ -16,6 +16,7 @@ import type { AnimationTracks } from './declarations.js'
 import { resolveTimelineHead } from './element-config.js'
 import {
   intersect,
+  isHostTarget,
   mergeHostFacts,
   resolveDefaultActivation,
   resolvedPolicy,
@@ -377,8 +378,9 @@ export function compileTargets(
     // document share one object: `animator.ts` walks the document's list and then each group's,
     // and printed every warning 1 + (group count) times off a single authored attribute.
     const groupWarnings: string[] = []
-    if (identity.split || identity.selector) applyTrackStagger(group, parsed.spread)
-    const groupHoists = mergeGroupHoists(group, groupWarnings)
+    const derived = !isHostTarget(identity)
+    if (derived) applyTrackStagger(group, parsed.spread)
+    const groupHoists = mergeGroupHoists(group, groupWarnings, derived || parsed.activation === undefined)
     const [rows, ...conflicts] = new Set(group.flatMap(({ spec }) =>
       spec.split === 'tiles' && spec.rows !== undefined ? [spec.rows] : [],
     ))
@@ -407,7 +409,7 @@ export function compileTargets(
   // Only `reducedMotion` remains a true single-element fact after D-B.4 — one author decision
   // (`rm:`) folded against the strictest declared policy across every group, however many there
   // are. See `host-facts.ts`'s module comment for why the rest of what this used to merge is gone.
-  mergeHostFacts(targets)
+  mergeHostFacts(targets, parsed.activation, warnings)
   // `rm:` is hoisted off the whole attribute and `mergeHostFacts` has already folded one policy
   // across every group, so this resolves once, against the document, and is written back to all of
   // them. Resolving it per group instead re-raised the identical "may only strengthen" warning once
@@ -525,11 +527,11 @@ function applyTrackStagger(entries: Entry[], fallbackSpread?: string): void {
   }
 }
 
-function mergeGroupHoists(entries: Entry[], warnings: string[]): SegmentHoists | undefined {
+function mergeGroupHoists(entries: Entry[], warnings: string[], warnOnActivation: boolean): SegmentHoists | undefined {
   let merged: Partial<Record<SegmentHoistKey, string>> | undefined
   for (const entry of entries) {
     if (!entry.spec.hoists) continue
-    merged = absorbGroupHoists(merged ?? {}, entry.spec.hoists, warnings, entry.trackCascadeStep !== undefined)
+    merged = absorbGroupHoists(merged ?? {}, entry.spec.hoists, warnings, entry.trackCascadeStep !== undefined, warnOnActivation)
   }
   return merged as SegmentHoists | undefined
 }
@@ -547,13 +549,14 @@ function absorbGroupHoists(
   hoists: SegmentHoists,
   warnings: string[],
   rendersCascade: boolean,
+  warnOnActivation: boolean,
 ): Partial<Record<SegmentHoistKey, string>> {
   for (const key of SEGMENT_HOIST_KEYS) {
     const value = hoists[key]
     if (value === undefined) continue
     const current = merged[key]
     if (current === undefined) merged[key] = value
-    else if (current !== value && (key !== 'cascade' || !rendersCascade)) {
+    else if (current !== value && (key !== 'cascade' || !rendersCascade) && (key !== 'activation' || warnOnActivation)) {
       warnings.push(
         `conflicting ${HOIST_LABELS[key]} "${current}" and "${value}" in one target: group — the ` +
           `first wins`,
@@ -657,7 +660,7 @@ function partitionByTarget(entries: (Entry & { step: SequenceStep })[]) {
     group.entries.push(entry)
   }
 
-  const hostIndex = order.findIndex((group) => group.selector === '' && group.split === undefined)
+  const hostIndex = order.findIndex(isHostTarget)
   if (hostIndex > 0) {
     const [host] = order.splice(hostIndex, 1)
     order.unshift(host!)

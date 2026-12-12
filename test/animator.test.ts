@@ -165,6 +165,34 @@ describe('Animator — activation', () => {
     expect(binder.bindings[0]).toMatchObject({ activation: 'hover', threshold: '30%' })
   })
 
+  it.each([
+    'blur-in on:enter',
+    'card-flip-x target:.face on:enter',
+    'blur-in on:enter, zoom-in on:hover',
+    'card-flip-x target:.face on:hover, label-float target:.face on:enter',
+  ])(
+    'reports an explicit trigger conflict with %s on the host',
+    (effect) => {
+      build(`<div data-kui="fade-up on:hover, ${effect}"><div class="face"></div></div>`)
+      expect(reporter.messages.filter((message) => message.startsWith('conflicting activations')))
+        .toEqual(['conflicting activations "hover" and "enter"'])
+      expect(binder.bindings[0]?.activation).toBe('hover')
+    },
+  )
+
+  it.each([
+    'fade-up, card-flip-x target:.face on:hover',
+    'fade-up on:hover, card-flip-x target:.face',
+    'fade-up on:hover, card-flip-x target:.face on:hover',
+    'fade-up on:hover, blur-in target:.face on:enter',
+    'fade-up on:hover, blur-in split:words on:enter',
+    'blur-in target:.face on:enter, zoom-in target:.other on:hover',
+  ])('does not report a trigger conflict for %s', (source) => {
+    build(`<div data-kui="${source}"><div class="face">Text</div><div class="other"></div></div>`)
+    expect(reporter.messages.filter((message) => message.startsWith('conflicting activations')))
+      .toEqual([])
+  })
+
   it('starts on:load immediately without binding', () => {
     build('<div data-kui="fade-up on:load"></div>')
     expect(el().style.getPropertyValue('animation-play-state')).toBe('running')
