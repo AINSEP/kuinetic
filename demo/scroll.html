@@ -1255,10 +1255,17 @@
   .note { margin-top: 1rem; color: var(--muted); font-size: 0.9rem; line-height: 1.6; max-width: 60ch; }
   .note code { font-size: 0.85em; padding: 0.15em 0.4em; border-radius: 4px; background: var(--surface); border: 1px solid var(--border); color: var(--fg); }
 
-  /* ---------- scroll-progress-bar, scoped ----------
-     The bar's own trip through the viewport is its timeline, so it fills while this card is on
-     screen rather than across 32,000px of page. */
-  .scoped-bar { height: 6px; background: var(--accent); flex: none; }
+  .matrix-progress-stage {
+    display: grid; place-items: center;
+    min-height: 14rem; padding: 1.25rem;
+  }
+  .matrix-progress-track { width: min(80%, 20rem); height: 0.5rem; border-radius: 99px; background: var(--border); }
+  .matrix-progress-track.is-vertical { width: 0.5rem; height: 9rem; }
+  .matrix-progress-fill { display: block; width: 100%; height: 100%; border-radius: inherit; background: var(--fg); }
+  .is-vertical .matrix-progress-fill { transform-origin: center top; }
+  .matrix-progress-ring { fill: none; stroke-width: 4; }
+  .matrix-progress-ring circle:first-child { stroke: var(--border); }
+  .matrix-progress-ring circle:last-child { stroke: var(--fg); stroke-linecap: round; }
 
   /* ---------- scroll-progress ----------
      This effect paints nothing: it publishes --kui-progress and the page decides what that means.
@@ -1549,6 +1556,37 @@
             </figure>
             <figure class="demo-card" style="--ar: 650 / 412" data-kui="scroll-skew from:20deg to:0deg timeline:view" data-show-code="auto">
               <img src="./assets/webdesign/costar-dune-house-dashboard.jpg" alt="The CoStar Group loan dashboard — frosted glass risk and LTV panels floating over a photo of the Dune Dweller House at desert dusk" loading="lazy" />
+            </figure>
+          </div>
+        </div>
+
+        <div class="matrix-group" id="scroll-tracks">
+          <p class="matrix-group-label">Scroll progress &amp; colour</p>
+          <div class="demo-grid">
+            <figure class="demo-card" data-show-code="auto">
+              <div class="matrix-progress-stage" aria-hidden="true">
+                <div class="matrix-progress-track">
+                  <span class="matrix-progress-fill" data-kui="scroll-progress-bar timeline:view range:entry"></span>
+                </div>
+              </div>
+            </figure>
+            <figure class="demo-card" data-show-code="auto">
+              <div class="matrix-progress-stage" aria-hidden="true">
+                <div class="matrix-progress-track is-vertical">
+                  <span class="matrix-progress-fill" data-kui="scroll-progress-bar-y timeline:view range:entry"></span>
+                </div>
+              </div>
+            </figure>
+            <figure class="demo-card" data-show-code="auto">
+              <div class="matrix-progress-stage" aria-hidden="true">
+                <svg class="matrix-progress-ring" viewBox="0 0 48 48" width="112" height="112">
+                  <circle cx="24" cy="24" r="20" />
+                  <circle cx="24" cy="24" r="20" pathLength="100" transform="rotate(-90 24 24)" data-kui="scroll-progress-ring timeline:view range:entry" />
+                </svg>
+              </div>
+            </figure>
+            <figure class="demo-card" data-show-code="auto">
+              <img src="./assets/webdesign/black-panther-landing.jpg" alt="Black Panther movie landing page with gold and violet light" loading="lazy" data-kui="scroll-desaturate timeline:view range:entry" />
             </figure>
           </div>
         </div>
