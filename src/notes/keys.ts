@@ -46,6 +46,10 @@ export const KEY_NOTES: ParamNotes = {
     why: 'Total time for all children to start, however many there are.',
     whenOmitted: 'The children all start together, unless cascade sets a step.',
   },
+  'data-kui.stagger-ease': {
+    why: 'With spread, changes the gaps between starts while keeping the first and last starts in place.',
+    whenOmitted: 'Starts are spaced linearly across the ranks.',
+  },
   'data-kui.order': {
     why: 'Which child goes first: start, end, center, edges, random or a position.',
     whenOmitted: 'The first child goes first.',

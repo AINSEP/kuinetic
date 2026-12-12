@@ -92,6 +92,31 @@ it('uses the spread budget only for arrivals from the same group', () => {
   expect(stagger('b')).toBe('calc(0ms + 0 * (0ms))')
 })
 
+it('eases compacted viewport starts and clears the temporary offsets on teardown', () => {
+  const { item, notify, stagger } = setup(`
+    <section data-kui="spread:600ms stagger-ease:ease-in order:end">
+      <div id="a" data-kui="fade-up"></div>
+      <div id="b" data-kui="fade-up"></div>
+      <div id="c" data-kui="fade-up" style="--kui-stagger-offset: 15ms !important"></div>
+      <div id="d" data-kui="fade-up"></div>
+    </section>`)
+  notify(['a', true], ['b', false], ['c', true], ['d', true])
+  expect(parentStaggerDelayMs(item('d'), window)).toBe(0)
+  expect(parentStaggerDelayMs(item('c'), window)).toBeCloseTo(189.214, 2)
+  expect(parentStaggerDelayMs(item('a'), window)).toBe(600)
+  expect(stagger('b')).toBe('')
+  expect(item('c').style.getPropertyValue('--kui-i')).toBe('1')
+
+  notify(['b', true])
+  expect(parentStaggerDelayMs(item('b'), window)).toBe(0)
+
+  animator!.destroy()
+  expect(stagger('c')).toBe('')
+  expect(item('c').style.getPropertyValue('--kui-stagger-offset')).toBe('15ms')
+  expect(item('c').style.getPropertyPriority('--kui-stagger-offset')).toBe('important')
+  expect(item('a').style.getPropertyValue('--kui-stagger-offset')).toBe('')
+})
+
 it('gives a grouped target its scoped observation margin', () => {
   const { item, notify, inits } = setup(`
     <section id="host" data-kui="fade-up target:.card cascade:80ms root-margin:-40px">

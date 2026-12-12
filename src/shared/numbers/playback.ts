@@ -116,7 +116,7 @@ const CUBIC_BEZIER_FN =
  */
 export function resolveEasing(
   easing: string | undefined,
-  warn: (message: string) => void,
+  warn?: (message: string) => void,
 ): (t: number) => number {
   if (easing === undefined) return easeOutCubic
   if (easing === 'linear') return (t) => Math.min(Math.max(t, 0), 1)
@@ -124,7 +124,7 @@ export function resolveEasing(
   if (keyword) return cubicBezier(...keyword)
   const fn = CUBIC_BEZIER_FN.exec(easing)
   if (fn) return cubicBezier(Number(fn[1]), Number(fn[2]), Number(fn[3]), Number(fn[4]))
-  warn(`easing "${easing}" has no JS equivalent for a JS-driven tween — using the default ease-out`)
+  warn?.(`easing "${easing}" has no JS equivalent for a JS-driven tween — using the default ease-out`)
   return easeOutCubic
 }
 

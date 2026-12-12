@@ -11,11 +11,11 @@ import type { StaggerGroupKeys } from './stagger-config.js'
  */
 
 /**
- * The five stagger-group keys, in the order both {@link SegmentHoists} and `ParsedValue` carry
+ * The stagger-group keys, in the order both {@link SegmentHoists} and `ParsedValue` carry
  * them — the one place this module enumerates them, so {@link elementStaggerKeys} and
  * {@link staggerKeysFor} cannot drift into two different lists.
  */
-const GROUP_KEY_NAMES = ['cascade', 'spread', 'order', 'cols', 'along'] as const
+const GROUP_KEY_NAMES = ['cascade', 'spread', 'staggerEase', 'order', 'cols', 'along'] as const
 
 /**
  * Build a `StaggerGroupKeys` from a per-key lookup, keeping only the keys that resolved to a
@@ -25,13 +25,13 @@ const GROUP_KEY_NAMES = ['cascade', 'spread', 'order', 'cols', 'along'] as const
  * interface's fields are optional so a caller can tell "not authored" apart from "authored empty",
  * and `Object.keys`/a test's `toEqual` would see a present-but-`undefined` key as authored.
  *
- * @complexity O(1) time and space — five keys, fixed.
+ * @complexity O(1) time and space.
  */
-function collectKeys(lookup: (name: (typeof GROUP_KEY_NAMES)[number]) => string | undefined): StaggerGroupKeys | undefined {
+function collectKeys(lookup: <K extends keyof StaggerGroupKeys>(name: K) => StaggerGroupKeys[K]): StaggerGroupKeys | undefined {
   const keys: StaggerGroupKeys = {}
   for (const name of GROUP_KEY_NAMES) {
     const value = lookup(name)
-    if (value !== undefined) keys[name] = value
+    if (value !== undefined) Object.assign(keys, { [name]: value })
   }
   return Object.keys(keys).length > 0 ? keys : undefined
 }

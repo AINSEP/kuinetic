@@ -936,7 +936,7 @@ export class Animator {
       property.startsWith('animation-'),
     )
     const delay = stylePlan.properties['animation-delay']
-    if (delay && !context.state.host) stylePlan.properties['animation-delay'] = withNestedStagger(delay)
+    if (delay) stylePlan.properties['animation-delay'] = withNestedStagger(delay)
 
     const writes: GroupWrites = { target, stylePlan, hasCssAnimation }
     for (const match of matches) this.installMatch(match, writes, context)

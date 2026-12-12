@@ -277,9 +277,9 @@ function readBundle(name: string, source: string, el: Element, reporter: Reporte
   // attribute text, in a pass that never sees an expansion. Carried here they would work when the
   // animator asked and not when the stagger pass did — the failure that ships working on one page
   // and silently wrong on the next.
-  const group = (['cascade', 'spread', 'order', 'cols', 'along'] as const)
+  const group = (['cascade', 'spread', 'staggerEase', 'order', 'cols', 'along'] as const)
     .filter((key) => parsed[key] !== undefined)
-    .map((key) => `"${key}:"`)
+    .map((key) => `"${key === 'staggerEase' ? 'stagger-ease' : key}:"`)
     .join(' and ')
   if (group) {
     reporter.warn(
@@ -421,7 +421,7 @@ function overlayHoists(
   const merged: NonNullable<EffectSpec['hoists']> = { ...member }
   for (const key of SEGMENT_HOIST_KEYS) {
     const value = ref?.[key]
-    if (value !== undefined) merged[key] = value
+    if (value !== undefined) Object.assign(merged, { [key]: value })
   }
   return merged
 }

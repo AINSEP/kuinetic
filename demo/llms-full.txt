@@ -55,6 +55,18 @@ Use `on:enter-hover` to play once on viewport entry and replay from the beginnin
 
 For ordinary child groups with `cascade:` or `spread:`, one-shot viewport entrances stagger only siblings reported together. Each partial group starts from its first arriving member, follows the authored order, and divides a `spread:` budget among the members in that arrival. A lone arrival uses its own delay.
 
+### Eased stagger starts
+
+Pair `spread:` with `stagger-ease:` to shape the gaps between starts. The accepted values are `linear` (the default), `ease`, `ease-in`, `ease-out`, and `ease-in-out`. The first and last start offsets stay fixed, and equal ranks still start together. This works for child groups, `target:` groups, and compacted viewport arrivals. Each effect keeps its own playback easing. Without `spread:`, the library ignores `stagger-ease:` and reports a warning.
+
+```html
+<ul data-kui="spread:600ms stagger-ease:ease-out">
+  <li data-kui="fade-in 400ms ease-in">Mercury</li>
+  <li data-kui="fade-in 400ms ease-in">Venus</li>
+  <li data-kui="fade-in 400ms ease-in">Earth</li>
+</ul>
+```
+
 For viewport triggers such as `on:enter` and `on:enter/leave`, `root-margin:` adjusts the observer's viewport. Use one to four `px` or `%` values in top/right/bottom/left order. Quote a multi-value margin. For example, `fade-up root-margin:'0px 0px -15% 0px'` waits until the element crosses the inset bottom edge.
 
 ## Legend
