@@ -57,6 +57,7 @@ export const SCROLL_NAV_FORMS_NOTES: ParamNotes = {
     whenOmitted: 'Looks anywhere on the page.',
   },
 
+  'pin.gate': 'Use hold to gate the sticky position while scroll progress keeps updating.',
   'pin.distance': 'How much scrolling the element stays held in place for.',
   'pin.offset-top': {
     why: 'Gap left above the held element, such as for a fixed header.',

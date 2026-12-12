@@ -729,8 +729,8 @@ moving items. Removed nodes are not kept: selection, removal and notifications s
 
 To let FLIP make the change itself, connect native buttons with `controls:`:
 
-- `flip-filter controls:'#filters button[value]' by:data-tone` shows children whose
-  `data-tone` matches the clicked button's `value`. Use `value=""` to show all available items.
+- `flip-filter controls:'#filters button[value]' by:data-tone` shows children with the clicked
+  button's value. Use `value=""` to show all available items.
 - `flip-sort controls:'#sort button[value]' by:data-size` sorts numeric child values using
   buttons with `value="asc"` or `value="desc"`. Missing and non-numeric values stay at the end.
 - `flip-shuffle controls:'#shuffle button'` shuffles when a button without a `value` is clicked.
