@@ -106,6 +106,34 @@ describe('withIconParts', () => {
     expect(indicator.hasAttribute('data-kui-icon-expanded')).toBe(false)
   })
 
+  it('drops the mirrored pose when the controlling ancestor loses aria-expanded', async () => {
+    const button = document.body.appendChild(document.createElement('button'))
+    button.setAttribute('aria-expanded', 'true')
+    const indicator = button.appendChild(document.createElement('span'))
+    indicator.setAttribute('data-kui-fx', 'plus-to-minus')
+    const { ctx, abort } = fakeCtx(indicator)
+
+    withIconParts(spyInner().inner)(indicator, createParams({}), ctx)
+    expect(indicator.getAttribute('data-kui-icon-expanded')).toBe('true')
+
+    button.removeAttribute('aria-expanded')
+    await Promise.resolve()
+    expect(indicator.hasAttribute('data-kui-icon-expanded')).toBe(false)
+    abort()
+  })
+
+  it('wires no click toggle when the signal is already aborted', () => {
+    const button = document.body.appendChild(document.createElement('button'))
+    button.setAttribute('data-kui-fx', 'hamburger-to-x')
+    button.setAttribute('aria-expanded', 'false')
+    const { ctx, abort } = fakeCtx(button)
+    abort()
+    withIconParts(spyInner().inner)(button, createParams({ toggle: 'click' }), ctx)
+
+    button.click()
+    expect(button.getAttribute('aria-expanded')).toBe('false')
+  })
+
   it.each([false, true])('installs 3/2/2 decorative bars, including under reduced motion (%s)', reducedMotion => {
     document.body.innerHTML = `
       <button data-kui="hamburger-to-x" aria-expanded="false" aria-label="Menu"> </button>

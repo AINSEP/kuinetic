@@ -1214,7 +1214,7 @@ function writeEntryVars(
 ): void {
   for (const [name, value] of Object.entries(resolved)) {
     const gate = entry.spec.gate
-    if (!gate || (gatedCounts.get(name) ?? 0) < 2) {
+    if (!gate || gatedCounts.get(name)! < 2) {
       vars[name] = value
       continue
     }

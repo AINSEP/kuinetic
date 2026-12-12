@@ -288,8 +288,7 @@ function stageEntranceGroup(
  * A registered property reports its `0s` initial value even when nothing ever set it, so a zero
  * is only trusted when the runtime actually wrote the property on this element.
  */
-function resolvedStaggerMs(el: Element, view: Window | null = el.ownerDocument.defaultView): number | undefined {
-  if (!view) return undefined
+function resolvedStaggerMs(el: Element, view: Window): number | undefined {
   const raw = view.getComputedStyle(el).getPropertyValue(STAGGER_TIME).trim()
   if (!raw) return undefined
   const ms = toMilliseconds(raw, Number.NaN)
