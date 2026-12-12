@@ -40,8 +40,13 @@ async function loadSuites() {
  */
 async function runSuite(suite, browser) {
   console.log(`\n=== ${suite.name} ===`)
-  const results = await suite.run({ browser, ARTIFACT_DIR })
-  return results.map((result) => ({ suite: suite.name, ...result }))
+  try {
+    const results = await suite.run({ browser, ARTIFACT_DIR })
+    return results.map((result) => ({ suite: suite.name, ...result }))
+  } catch (error) {
+    const detail = error instanceof Error ? (error.stack ?? error.message) : String(error)
+    return [{ suite: suite.name, name: 'suite threw', passed: false, detail }]
+  }
 }
 
 async function run() {

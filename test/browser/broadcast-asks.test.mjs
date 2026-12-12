@@ -8,9 +8,10 @@ const asset = (name) => fileURLToPath(new URL(`../../demo/${name}`, import.meta.
 async function mount(page, markup, beforeStart) {
   await page.setContent(`<style>body { margin: 0 }</style>${markup}`)
   await page.addStyleTag({ path: asset('kuinetic.css') })
+  // The browser bundle auto-starts on injection after setContent, so attach listeners first.
+  await beforeStart?.(page)
   await page.addScriptTag({ path: asset('kuinetic.js') })
   await scrollTo(page, 0)
-  await beforeStart?.(page)
   await page.evaluate(() => window.kuinetic.kuinetic().start())
 }
 
