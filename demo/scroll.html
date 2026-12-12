@@ -739,7 +739,7 @@
     margin-inline: auto; border-radius: 14px; box-shadow: var(--shadow-float);
   }
   .pin-section-card .pin-copy { display: flex; flex-direction: column; justify-content: center; min-width: 0; }
-  /* The staggered reveal is `fade-up timeline:pin` per item plus `cascade:` on the list —
+  /* The staggered reveal is `fade-up timeline:pin target:li cascade:90ms` on the list —
      see the markup. It used to live here as a per-child `--step` ladder driving opacity and
      translate off `calc(var(--kui-progress) - var(--step))`, six hand-tuned magic numbers deep,
      none of which an author could get by copying the data-kui attribute. */
@@ -1723,13 +1723,13 @@
                   </div>
                 </div>
                 <div class="pin-copy">
-                  <ul class="mechanics-list" data-kui="cascade:90ms">
-                    <li data-kui="fade-up distance:14px timeline:pin"><strong>Pinning</strong></li>
-                    <li data-kui="fade-up distance:14px timeline:pin"><strong>Scrollytelling</strong></li>
-                    <li data-kui="fade-up distance:14px timeline:pin"><strong>Horizontal travel</strong></li>
-                    <li data-kui="fade-up distance:14px timeline:pin"><strong>Media scrub</strong></li>
-                    <li data-kui="fade-up distance:14px timeline:pin"><strong>Navigation</strong></li>
-                    <li data-kui="fade-up distance:14px timeline:pin"><strong>Native CSS passthroughs</strong></li>
+                  <ul class="mechanics-list" data-kui="fade-up distance:14px timeline:pin target:li cascade:90ms">
+                    <li><strong>Pinning</strong></li>
+                    <li><strong>Scrollytelling</strong></li>
+                    <li><strong>Horizontal travel</strong></li>
+                    <li><strong>Media scrub</strong></li>
+                    <li><strong>Navigation</strong></li>
+                    <li><strong>Native CSS passthroughs</strong></li>
                   </ul>
                 </div>
               </div>
