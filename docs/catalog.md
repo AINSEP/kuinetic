@@ -870,7 +870,8 @@ The `stagger` option suits the vertical and diagonal presets; on `-x` each lette
 > top/bottom, up and down for left/right — to stay at least 8px inside the viewport, so an image on
 > a word near the edge of a phone is never cut off. `anchored-preview` (no
 > suffix) springs from the top, matching where a tooltip normally reads; `-bottom`, `-left` and
-> `-right` are the other three sides.
+> `-right` are the other three sides. On touch screens, tap a focusable trigger to keep the preview open until
+> focus moves away.
 >
 > ```html
 > <span data-kui="anchored-preview" class="avatar-wrap" tabindex="0">
@@ -977,6 +978,7 @@ The `stagger` option suits the vertical and diagonal presets; on `-x` each lette
 > duration/delay/ease — the delay is hover intent, applied on the way in and never on the way out.
 > It claims a channel of its own (`group`) because it paints its children's opacity rather than
 > its own, so `fade-in, group-dim` on one container composes; a second `group-*` effect would not.
+> On touch screens, tapping a focusable child dims its siblings until focus moves away.
 > Because its rules reach past the element carrying them, `target:` refuses to relocate it.
 
 `group-expand grow:4 400ms` goes on a row of cards or links. At viewport widths of 48rem or more

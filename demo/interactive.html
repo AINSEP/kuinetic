@@ -500,11 +500,8 @@
   .morph-detail img { height: clamp(300px, 40vw, 460px); width: auto; }
   .morph-detail h3 { margin: 0; font-size: clamp(1.15rem, 1rem + 1.5vw, 2.1rem); line-height: 1.05; letter-spacing: -0.03em; }
 
-  /* ---------- no hover: what each pointer effect does on a touchscreen ---------- */
+  /* ---------- show trail sources in a row on touch screens ---------- */
   @media (hover: none), (pointer: coarse) {
-    /* A tap gives focus but not :focus-visible, so the tap has to be named here. */
-    .preview-word:focus { --kui-anchored-preview-shown: 1; }
-    #dim-grid:has(.demo-card:focus) > .demo-card:not(:focus) { opacity: var(--kui-group-dim-opacity, 0.4); }
     /* No pointer to follow: the trail's pictures sit in a row instead. */
     .trail-sources { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.75rem; margin-top: 1.5rem; }
     .trail-sources img { display: block; width: 100%; aspect-ratio: 3 / 4; object-fit: cover; object-position: top; border-radius: 8px; }

@@ -607,6 +607,12 @@
     opacity: var(--kui-group-dim-opacity, 0.4);
     transition-delay: var(--kui-group-dim-delay, 0ms);
   }
+  @media (hover: none), (pointer: coarse) {
+    [data-kui-fx~='group-dim']:has(> :is(:active, :focus-within)) > :not(:active, :focus-within) {
+      opacity: var(--kui-group-dim-opacity, 0.4);
+      transition-delay: var(--kui-group-dim-delay, 0ms);
+    }
+  }
   @media (hover: hover) and (pointer: fine) {
     [data-kui-fx~='group-dim']:has(> :hover, :focus-visible)
       > :not(:hover, :focus-visible, :has(:focus-visible)) {
@@ -1221,14 +1227,12 @@
         var(--kui-anchored-preview-lag, 0ms);
   }
 
-  /* Coarse-pointer fallback: `:active` plus a rest delay is the same long-press-to-reveal gesture
-     `hover-intent` documents at length — the state is bound to the press and the browser releases
-     it, so it cannot strand the preview open. */
-  @media (pointer: coarse) {
-    [data-kui-fx~='anchored-preview']:active,
-    [data-kui-fx~='anchored-preview-bottom']:active,
-    [data-kui-fx~='anchored-preview-left']:active,
-    [data-kui-fx~='anchored-preview-right']:active {
+  /* On touch, a focused trigger keeps the preview open until focus moves. */
+  @media (hover: none), (pointer: coarse) {
+    [data-kui-fx~='anchored-preview']:is(:active, :focus-within),
+    [data-kui-fx~='anchored-preview-bottom']:is(:active, :focus-within),
+    [data-kui-fx~='anchored-preview-left']:is(:active, :focus-within),
+    [data-kui-fx~='anchored-preview-right']:is(:active, :focus-within) {
       --kui-anchored-preview-shown: 1;
       --kui-anchored-preview-lag: var(--kui-anchored-preview-delay, 0ms);
     }
