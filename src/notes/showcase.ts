@@ -12,7 +12,7 @@ export const SHOWCASE_NOTES: ParamNotes = {
   'spatial-ring.copies': 'How many sets of the direct images to lay out around a full ring in the screen plane.',
   'spatial-ring.shape': 'Arranges cards as a ring, helix, sphere, coverflow or curved image deck.',
   'spatial-ring.drag-axis': 'Lets a drag also tumble a sphere vertically when set to both.',
-  'spatial-ring.rise': 'The vertical distance between neighboring cards when shape is helix.',
+  'spatial-ring.rise': 'The stride between neighboring helix cards. It runs vertically with axis:y and horizontally with axis:x.',
   'spatial-ring.distance': 'How much scrolling moves the deck through one full cycle on a scroll timeline.',
   'spatial-ring.speed': 'Publishes signed movement speed in pixels per second when true.',
   'spatial-stack.distance': 'How much scrolling moves the deck through one full cycle on a scroll timeline.',
@@ -203,7 +203,7 @@ export const SHOWCASE_NOTES: ParamNotes = {
   'spatial-ring.perspective': 'How close the camera is; smaller values make the 3D look more dramatic.',
   'spatial-ring.facing': 'Whether cards turn outward with the ring or always face you so text stays readable.',
   'spatial-ring.plane': 'Whether the ring turns toward you in depth, or lies flat like a clock face.',
-  'spatial-ring.axis': 'Whether the ring turns like a carousel (y), or like a drum with the next card waiting at the top (x).',
+  'spatial-ring.axis': 'Sets the pole for outward rings and helices. With x, cards travel vertically.',
 
   'spatial-stack.shape': 'Use fan to splay the cards sideways instead of stacking them in depth.',
   'spatial-stack.copies': 'How many visual sets of direct images to show in a fan, counting the originals.',
