@@ -5,7 +5,7 @@
 // `test/support/css-sources.ts`, which must stay in the node env (the default), so it cannot
 // share this file.
 import { afterEach, describe, expect, it } from 'vitest'
-import { withIconParts } from '../src/effects/svg/icon-parts.js'
+import { bindClickToggle, withIconParts } from '../src/effects/svg/icon-parts.js'
 import { createParams } from '../src/core/js-params.js'
 import { createStyleLedger } from '../src/core/owned-styles.js'
 import { inertInstance } from '../src/core/types.js'
@@ -132,6 +132,26 @@ describe('withIconParts', () => {
 
     button.click()
     expect(button.getAttribute('aria-expanded')).toBe('false')
+  })
+
+  it("starts a late subscriber from the attribute, not the first subscriber's cached state", () => {
+    const button = document.body.appendChild(document.createElement('button'))
+    button.setAttribute('aria-pressed', 'false')
+    const first = fakeCtx(button)
+    const second = fakeCtx(button)
+    const seen: [boolean, boolean][] = []
+    bindClickToggle(button, 'aria-pressed', first.ctx.signal, (on, initial) => seen.push([on, initial]))
+    // Another control (or the author) flips the attribute between the two bindings; the click
+    // handler already treats the attribute as truth, so a second subscriber must agree with it.
+    button.setAttribute('aria-pressed', 'true')
+    bindClickToggle(button, 'aria-pressed', second.ctx.signal, (on, initial) => seen.push([on, initial]))
+
+    expect(seen).toEqual([
+      [false, true],
+      [true, true],
+    ])
+    first.abort()
+    second.abort()
   })
 
   it.each([false, true])('installs 3/2/2 decorative bars, including under reduced motion (%s)', reducedMotion => {

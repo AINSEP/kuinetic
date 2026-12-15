@@ -39,7 +39,6 @@ function iconKind(el: Element): IconKind {
  * it instead of racing it.
  */
 interface ClickToggleEntry {
-  on: boolean
   attrs: ReturnType<typeof createAttributeLedger>
   subscribers: Set<{ onChange: (on: boolean, initial: boolean) => void }>
   click: () => void
@@ -62,20 +61,19 @@ export function bindClickToggle(
   if (!entry) {
     const attrs = createAttributeLedger(button)
     const created: ClickToggleEntry = {
-      on: button.getAttribute(state) === 'true',
       attrs,
       subscribers: new Set(),
-      // The attribute, not `created.on`, is the state: an author or another control may have
-      // changed it between clicks, and that is what the next click should invert.
+      // The attribute is the state: an author or another control may have changed it between
+      // clicks, and that is what the next click should invert.
       click: () => {
-        created.on = button.getAttribute(state) !== 'true'
-        attrs.set(state, String(created.on))
-        for (const subscriber of [...created.subscribers]) subscriber.onChange(created.on, false)
+        const on = button.getAttribute(state) !== 'true'
+        attrs.set(state, String(on))
+        for (const subscriber of [...created.subscribers]) subscriber.onChange(on, false)
       },
     }
     // The initial state is written once, exactly as a single instance always did, so subscribers
     // and the attribute agree before the first click.
-    attrs.set(state, String(created.on))
+    attrs.set(state, String(button.getAttribute(state) === 'true'))
     toggles.set(state, created)
     button.addEventListener('click', created.click)
     entry = created
@@ -92,7 +90,10 @@ export function bindClickToggle(
     toggles.delete(state)
     if (toggles.size === 0) CLICK_TOGGLES.delete(button)
   }, { once: true })
-  onChange(owner.on, true)
+  // A subscriber bound after the first may be joining a button whose attribute changed outside
+  // the library (`aria-pressed`/`aria-expanded` set by an author or another control), so it starts
+  // from the attribute as it is now, not from whatever the first subscriber last saw.
+  onChange(button.getAttribute(state) === 'true', true)
 }
 
 function bindIconClick(el: Element, signal: AbortSignal): void {
