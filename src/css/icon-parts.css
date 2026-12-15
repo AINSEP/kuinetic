@@ -101,11 +101,11 @@
     rotate: 90deg;
   }
 
-  [data-kui-fx~='plus-to-minus'][aria-expanded='true'] [data-kui-part='bar'] {
+  [data-kui-fx~='plus-to-minus']:is([aria-expanded='true'], [data-kui-icon-expanded='true']:not([aria-expanded])) [data-kui-part='bar'] {
     transition-delay: var(--kui-icon-toggle-delay, 0ms);
   }
 
-  [data-kui-fx~='plus-to-minus'][aria-expanded='true'] [data-kui-part='bar']:nth-child(1 of [data-kui-part='bar']) {
+  [data-kui-fx~='plus-to-minus']:is([aria-expanded='true'], [data-kui-icon-expanded='true']:not([aria-expanded])) [data-kui-part='bar']:nth-child(1 of [data-kui-part='bar']) {
     scale: 0;
   }
 }

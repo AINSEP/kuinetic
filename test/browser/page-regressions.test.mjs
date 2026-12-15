@@ -52,9 +52,10 @@ export async function run({ browser }) {
           if (file === 'interactive.html') {
             await checkPausedPathSwap(page, `${file} @ ${viewportName}`, check)
             await checkFormAnimations(page, `${file} @ ${viewportName}`, check)
+            await checkAccordionIndicators(page, viewportName, check)
           }
-          if (file === 'icons-transitions.html' && viewportName === 'phone') {
-            await checkMobileMenu(page, check)
+          if (['docs.html', 'icons-transitions.html', 'scroll.html'].includes(file) && viewportName === 'phone') {
+            await checkMobileMenu(page, file, check)
           }
           if (file === 'icons-transitions.html' && viewportName === 'desktop') {
             await checkIconInput(page, 'keyboard', check)
@@ -62,6 +63,7 @@ export async function run({ browser }) {
           }
           if (file === 'ambient-feedback.html' && viewportName === 'phone') {
             await checkIconInput(page, 'touch', check)
+            await checkFillToggles(page, check)
           }
           const doubled = collected.kuiWarnings.filter((message) => /animator was created by hand/.test(message))
           check(
@@ -80,11 +82,91 @@ export async function run({ browser }) {
   return results
 }
 
+async function checkAccordionIndicators(page, viewport, check) {
+  const headers = page.locator('#faq-accordion .accordion-header')
+  const read = () => headers.evaluateAll(async (buttons) => Promise.all(buttons.slice(0, 2).map(async (button) => {
+    const icon = button.querySelector('[data-kui-fx~="plus-to-minus"]')
+    if (!icon) return null
+    await Promise.all(icon.getAnimations({ subtree: true }).map((animation) => animation.finished))
+    return [
+      button.getAttribute('aria-expanded'), getComputedStyle(button).rotate,
+      getComputedStyle(icon).rotate, getComputedStyle(icon.firstElementChild).scale,
+    ]
+  })))
+  const initial = await read()
+  await headers.nth(1).click()
+  await nextFrames(page)
+  const switched = await read()
+  const open = ['true', 'none', '90deg', '0']
+  const closed = ['false', 'none', 'none', 'none']
+  check(`accordion icons follow their headers at ${viewport}`,
+    JSON.stringify([initial, switched]) === JSON.stringify([[open, closed], [closed, open]]),
+    JSON.stringify({ initial, switched }))
+}
+
+async function checkFillToggles(page, check) {
+  for (const name of ['heart-fill', 'bookmark-fill']) {
+    const result = await page.locator(`.fill-toggle:has([data-kui-fx~="${name}"])`).evaluate(async (button, effect) => {
+      const solid = button.querySelector(`[data-kui-fx~="${effect}"]`)
+      const initial = [button.getAttribute('aria-pressed'), getComputedStyle(solid).opacity]
+      button.click()
+      const animation = solid.getAnimations().find((track) => track.animationName === `kui-${effect}`)
+      if (!animation) return { initial }
+      await animation.ready
+      const midpoint = animation.effect.getComputedTiming().duration / 2
+      animation.currentTime = midpoint
+      button.click()
+      const reversed = [button.getAttribute('aria-pressed'), animation.playbackRate, animation.currentTime]
+      button.click()
+      const resumed = [button.getAttribute('aria-pressed'), animation.playbackRate, animation.currentTime]
+      const sameTrack = solid.getAnimations().includes(animation)
+      animation.finish()
+      await animation.finished
+      const filled = getComputedStyle(solid).clipPath
+      // The endpoint is `inset(0 0 0 0)`, but the start is `inset(100% 0 0 0)`, and Chromium
+      // interpolates the top offset across units: at the end it reports `inset(0% 0px 0px)`,
+      // keeping the percentage unit it started from rather than the literal `inset(0px)`. The
+      // contract is "fully revealed", so read the offsets as numbers instead of pinning one
+      // serialisation of an interpolated value.
+      const offsets = [...filled.matchAll(/(-?[\d.]+)(%|px)/g)]
+      const revealed = filled.startsWith('inset(') && offsets.length > 0 &&
+        offsets.every((match) => Number.parseFloat(match[1]) === 0)
+      button.click()
+      animation.finish()
+      await new Promise(requestAnimationFrame)
+      const empty = [button.getAttribute('aria-pressed'), getComputedStyle(solid).opacity]
+      return { initial, midpoint, reversed, resumed, sameTrack, filled, revealed, empty }
+    }, name)
+    const { initial, midpoint, reversed, resumed, sameTrack, revealed, empty } = result
+    check(`${name} changes direction in place and settles at both endpoints`,
+      initial[0] === 'false' && initial[1] === '0' &&
+      reversed?.[0] === 'false' && reversed[1] === -1 && Math.abs(reversed[2] - midpoint) < 1 &&
+      resumed?.[0] === 'true' && resumed[1] === 1 && Math.abs(resumed[2] - midpoint) < 1 &&
+      sameTrack && revealed && empty?.[0] === 'false' && empty[1] === '0',
+      JSON.stringify(result))
+  }
+}
+
 async function checkIconInput(page, input, check) {
   const play = page.locator('button[data-kui="play-to-pause toggle:click"]')
   if (input === 'touch') await play.tap()
   else await play.press('Enter')
   const playing = [await play.getAttribute('aria-pressed'), await play.getAttribute('aria-label')]
+  await nextFrames(page)
+  const bars = await play.locator('[data-kui-part="bar"]').evaluateAll(async (parts) => {
+    await Promise.all(parts.flatMap((part) => part.getAnimations().map((animation) => animation.finished)))
+    return parts.map((part) => {
+      const { width, height, left, right, top } = part.getBoundingClientRect()
+      const style = getComputedStyle(part)
+      return { width, height, left, right, top, clip: style.clipPath, visible: part.checkVisibility({ opacityProperty: true }) }
+    })
+  })
+  check(
+    `Pause renders two visible vertical bars after ${input} activation`,
+    bars.length === 2 && bars.every(({ width, height, clip, visible }) => height > width * 2 && width > 0 && clip === 'none' && visible) &&
+      bars[0].right < bars[1].left && Math.abs(bars[0].top - bars[1].top) < 1,
+    JSON.stringify(bars),
+  )
   if (input === 'touch') await play.tap()
   else await play.press('Space')
   const paused = [await play.getAttribute('aria-pressed'), await play.getAttribute('aria-label')]
@@ -120,7 +202,7 @@ async function checkIconDisclosures(page, check) {
   }
 }
 
-async function checkMobileMenu(page, check) {
+async function checkMobileMenu(page, file, check) {
   const hamburger = page.locator('[data-nav-hamburger]')
   const read = () => hamburger.evaluate((button) => [
     button.getAttribute('aria-expanded'),
@@ -129,6 +211,21 @@ async function checkMobileMenu(page, check) {
   ])
   await hamburger.tap()
   const opened = await read()
+  const scrim = await page.locator('[data-nav-backdrop]').evaluate((el) => {
+    const { top, left, right, bottom } = el.getBoundingClientRect()
+    return {
+      coversViewport: top === 0 && left === 0 && right === innerWidth && bottom === innerHeight,
+      catchesOutsideTap: [
+        [1, 1], [innerWidth - 2, 1], [1, innerHeight - 2], [innerWidth - 2, innerHeight - 2],
+      ].every(([x, y]) => document.elementFromPoint(x, y) === el),
+    }
+  })
+  await page.touchscreen.tap(4, VIEWPORTS.phone.viewport.height - 4)
+  const tapped = await read()
+  check(`${file}: mobile scrim covers the viewport and closes on an outside tap`,
+    scrim.coversViewport && scrim.catchesOutsideTap && JSON.stringify(tapped) === '["false",true,true]',
+    JSON.stringify({ scrim, tapped }))
+  await hamburger.tap()
   await page.keyboard.press('Escape')
   const escaped = await read()
   await hamburger.tap()
@@ -141,7 +238,7 @@ async function checkMobileMenu(page, check) {
   const phone = await read()
   const states = { opened, escaped, reopened, desktop, phone }
   check(
-    'mobile menu closes on Escape and breakpoint change',
+    `${file}: mobile menu closes on Escape and breakpoint change`,
     JSON.stringify(Object.values(states)) === JSON.stringify([
       ['true', false, false], ['false', true, true], ['true', false, false], ['false', false, true], ['false', true, true],
     ]),
@@ -271,7 +368,16 @@ async function checkHeroTaps(page, label, check) {
   )
   // The chip opens the code modal, which covers the dots; close it the way a user would.
   await page.keyboard.press('Escape')
-  await page.locator('.video-hero-dot[data-slide-target="1"]').click()
+  const dots = page.locator('.video-hero-dot')
+  const targets = await dots.evaluateAll((buttons) => buttons.map((button) => {
+    const { width, height, left, right } = button.getBoundingClientRect()
+    return { width, height, left, right }
+  }))
+  check(`${label}: hero dots have separate 24px hit areas`,
+    targets.length === 3 && targets.every(({ width, height, left }, i) =>
+      width >= 24 && height >= 24 && (i === 0 || targets[i - 1].right <= left)),
+    JSON.stringify(targets))
+  await dots.nth(1).click({ position: { x: 2, y: 2 } })
   const active = await page.evaluate(() => document.querySelector('.video-hero-slide.is-active')?.id)
   check(
     `${label}: clicking a hero dot switches the slide`,

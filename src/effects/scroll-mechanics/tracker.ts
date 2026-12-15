@@ -61,6 +61,8 @@ export interface TrackOptions {
    * height, which is what makes `pin-section` behave sensibly with no configuration.
    */
   distance?: string
+  /** Signed pixels added to the scroll position where progress starts. */
+  startOffset?: number
   measure?: Measurer
   positionOf?: PositionReader
   /**
@@ -98,7 +100,7 @@ export interface TrackOptions {
    * `pin-spacer` card: 71 of those 88px, the rest eaten by an unrelated layout shift in the probe
    * — see `docs/live-testing-backlog.md` D8.
    *
-   * Left undefined for primitives that never call `installSticky` themselves (`scroll-progress`,
+   * Left undefined for primitives that never set sticky themselves (`scroll-progress`,
    * `scroll-spy`, the bare `horizontal-scroll` form, `video-scrub`) — a page-authored sticky
    * ancestor is still escaped by `geometrySource`, but its offset is unknowable from here, so
    * progress there is unchanged: 0 at the sticky ancestor's untouched flow top, same as before.
@@ -150,7 +152,17 @@ function sourceTop(
   return source === el ? box.top : measure(source).top
 }
 
-export type ProgressHandler = (progress: number, frame: ScrollFrame) => void
+export type ProgressHandler = (progress: number, frame: ScrollFrame, raw: number) => void
+
+/** Hold the endpoint while still publishing on resize so geometry-driven outputs can update. */
+export function latchProgress(handler: ProgressHandler, latch?: boolean): ProgressHandler {
+  if (!latch) return handler
+  let complete = false
+  return (progress, frame) => {
+    if (progress === 1) complete = true
+    handler(complete ? 1 : progress, frame, progress)
+  }
+}
 
 /**
  * Drive `onProgress` with the element's scroll progress in [0, 1].
@@ -177,6 +189,7 @@ export function trackProgress(
   const measure = options.measure ?? domGeometry
   const positionOf = options.positionOf ?? domPosition
   const offsetOf = options.offsetOf ?? domOffsetTop
+  const publish = latchProgress(onProgress, ctx.scrollLatch)
   let scrollTop = 0
 
   let scrollportTop = 0
@@ -259,7 +272,8 @@ export function trackProgress(
       spacerIsAuthoritative && options.contentAnchor
         ? box.anchorHeight
         : resolveDistance(options.distance, { top: 0, height: box.height }, frame)
-    onProgress(progressFrom(box.contentTop - scrollTop, span), frame)
+    const progress = progressFrom(box.contentTop + (options.startOffset ?? 0) - scrollTop, span)
+    publish(progress, frame, progress)
   })
 }
 

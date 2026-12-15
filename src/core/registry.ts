@@ -24,7 +24,7 @@ type SplitProvider = (host: Element, group: CompiledTarget, reporter: Reporter) 
 /**
  * Name → primitive alias table.
  *
- * The catalog's 318 names come from 172 primitives; 146 of the names are aliases — the
+ * The catalog's 320 names come from 174 primitives; 146 of the names are aliases — the
  * same primitive with different parameter defaults. Presets are therefore data rows, not
  * code, and adding a name in a later release costs a table entry. See docs/catalog.md.
  *
@@ -100,8 +100,8 @@ export class Registry {
 
   /**
    * Declare that a set of effect names has a purpose-built single-keyframe implementation.
-   * Checked before channel conflict analysis, so `fade-up` + `blur-in` can resolve to the
-   * tested `fade-blur-up` rather than being rejected for both writing `opacity`.
+   * Used in refusal diagnostics, for example to suggest `fade-up-right` when `fade-up` and
+   * `slide-right` both claim translation.
    */
   registerCombo(names: string[], presetName: string): this {
     this.combos.set(comboKey(names), presetName)

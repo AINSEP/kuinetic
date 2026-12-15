@@ -2,6 +2,14 @@ import { describe, expect, it } from 'vitest'
 import { seededRandom, staggerOffsetsMs, staggerRanks, staggerStepMs } from '../src/shared/stagger.js'
 import { staggerRanks as webStaggerRanks } from '../src/core/stagger.js'
 
+it('eases budgeted gaps while preserving the first and last ranked starts', () => {
+  const ranks = [3, 1, 2, 2]
+  expect(staggerOffsetsMs(ranks, { spread: 600, staggerEase: 'linear' })).toEqual([600, 200, 400, 400])
+  expect(staggerOffsetsMs(ranks, { spread: 600, staggerEase: 'ease-in' })).toEqual([600, 200, 326.143, 326.143])
+  expect(staggerOffsetsMs([0], { spread: 600, staggerEase: 'ease-out' })).toEqual([0])
+  expect(staggerOffsetsMs([0, 1, 2], { cascade: 90, staggerEase: 'ease-out' })).toEqual([0, 90, 180])
+})
+
 describe('shared staggerRanks', () => {
   it('is the same function the web shim exports', () => {
     expect(webStaggerRanks).toBe(staggerRanks)

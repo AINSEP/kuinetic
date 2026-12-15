@@ -377,9 +377,7 @@ function withDerived(animator: Animator, elements: Element[]): Element[] {
  * Warnings are emitted once here, at construction, rather than on each call: an author who asks
  * for control over an effect that has none should be told immediately, including when they only
  * meant to *read* `progress` — and repeating the same sentence on every frame of a `seek` loop
- * would bury it. The default reporter is silent, exactly as it is for an unknown effect name or an
- * unsupported activation; `consoleReporter()` makes all of them loud together, which is the
- * existing contract rather than a new one invented here.
+ * would bury it. Control diagnostics use the animator's reporter.
  *
  * @param request - Animator, root, and target selection. Mirrors `play`'s request shape.
  * @returns A handle whose mutators chain.

@@ -46,7 +46,8 @@ export interface ThresholdReachabilityState {
  * carrying usable geometry, not only one caught at the peak of a transit.
  *
  * @returns The ceiling, or `undefined` when the entry carries nothing to measure — a null
- *   `rootBounds` (a cross-origin iframe root) or a zero-area box.
+ *   `rootBounds` (a cross-origin iframe root) or a zero-area target box. A zero-area
+ *   `intersectionRect` can still come from a full-size target and does not change this ceiling.
  * @complexity O(1) time, O(1) space.
  * @overallScore 100
  */

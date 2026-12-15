@@ -29,6 +29,7 @@ export const SHAPE_FILL_DESCRIPTOR: PrimitiveDescriptor = {
   channels: [CHANNEL.clip],
   parameters: {
     outline: { type: 'keyword', default: 'false', keywords: ['true', 'false'], cssProperty: '' },
+    toggle: { type: 'keyword', default: 'none', keywords: ['none', 'click'], cssProperty: '' },
   } as const satisfies ParameterSchema,
 }
 
@@ -59,7 +60,7 @@ export const GRADIENT_STROKE_TRACK: TrackDescriptor = {
   id: 'kui-gradient-stroke',
   stops: [
     { at: 'from', declarations: [{ property: 'stroke', values: [literal('var(--kui-stroke-from, currentColor)')] }] },
-    { at: 50, declarations: [{ property: 'stroke', values: [literal('var(--kui-stroke-via, currentColor)')] }] },
+    { at: 50, declarations: [{ property: 'stroke', values: [literal('var(--kui-stroke-via, var(--accent, #d2691e))')] }] },
     { at: 'to', declarations: [{ property: 'stroke', values: [literal('var(--kui-stroke-to, currentColor)')] }] },
   ],
 }

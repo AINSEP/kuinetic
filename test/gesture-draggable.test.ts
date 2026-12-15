@@ -28,13 +28,14 @@ import { catalogRegistry } from './support/registry.js'
 const draggable = GESTURE_PRIMITIVES.find((primitive) => primitive.id === 'draggable')!
 
 /** Records every `translate` the primitive writes, in order. */
-function recordingCtx(el: Element): { ctx: PrepareContext; writes: string[]; properties: Map<string, string> } {
+function recordingCtx(el: Element, reducedMotion = false): { ctx: PrepareContext; writes: string[]; properties: Map<string, string> } {
   const writes: string[] = []
   const properties = new Map<string, string>()
   const ledger = createStyleLedger(el)
   const ctx = {
     doc: document,
     win: window,
+    reducedMotion,
     warn: vi.fn(),
     style: {
       set: (property: string, value: string) => {
@@ -119,7 +120,14 @@ function boxFixture(el: HTMLElement, large = false) {
   return size
 }
 
-function mount(params: Record<string, string> = {}, configure?: (el: HTMLElement) => void): {
+function viewportFixture(el: HTMLElement) {
+  const size = boxFixture(el)
+  vi.spyOn(document.documentElement, 'clientWidth', 'get').mockImplementation(() => size.width)
+  vi.spyOn(document.documentElement, 'clientHeight', 'get').mockImplementation(() => size.height)
+  return size
+}
+
+function mount(params: Record<string, string> = {}, configure?: (el: HTMLElement) => void, reducedMotion = false): {
   el: HTMLElement
   writes: string[]
   properties: Map<string, string>
@@ -129,7 +137,7 @@ function mount(params: Record<string, string> = {}, configure?: (el: HTMLElement
   const el = document.createElement('div')
   document.body.append(el)
   configure?.(el)
-  const { ctx, writes, properties } = recordingCtx(el)
+  const { ctx, writes, properties } = recordingCtx(el, reducedMotion)
   const instance = draggable.prepare!(el, createParams(params), ctx)
   instance.activate()
   return {
@@ -408,6 +416,117 @@ describe('drag review regressions', () => {
   beforeEach(() => vi.useFakeTimers(FAKE_CLOCK))
   afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); vi.useRealTimers(); document.body.innerHTML = '' })
 
+  it.each(['[', '.missing'])('warns and leaves the drag inert for handle %s', (handle) => {
+    const a = mount({ handle })
+    drag(a.el, { x: 0, y: 0 }, { x: 60, y: 50 })
+    expect(a.warn).toHaveBeenCalledWith(expect.stringContaining('handle must name an existing descendant'))
+    expect(a.writes).toEqual([])
+    expect(a.el.hasAttribute('data-kui-dragging')).toBe(false)
+    a.destroy()
+  })
+
+  it('uses window bounds when the root has no size and preserves the offset while hidden', () => {
+    vi.stubGlobal('innerWidth', 200)
+    vi.stubGlobal('innerHeight', 150)
+    const a = mount({ limits: 'viewport' }, (el) => {
+      const size = viewportFixture(el)
+      size.width = 0
+      size.height = 0
+    })
+    pressAndMove(a.el, { x: 250, y: 250 })
+    expect(latest(a.writes)).toEqual({ x: 130, y: 80 })
+    const writes = a.writes.length
+    vi.mocked(a.el.getBoundingClientRect).mockReturnValueOnce(new DOMRect())
+    window.dispatchEvent(new Event('resize'))
+    expect(a.writes).toHaveLength(writes)
+    vi.stubGlobal('innerWidth', 150)
+    vi.stubGlobal('innerHeight', 120)
+    window.dispatchEvent(new Event('resize'))
+    expect(latest(a.writes)).toEqual({ x: 80, y: 50 })
+    a.destroy()
+  })
+
+  it.each([['true', 0], ['edge', 75]] as const)('settles reduced-motion viewport drag immediately with return:%s', (mode, end) => {
+    const a = mount({ limits: 'viewport', return: mode, detents: '0 75' }, viewportFixture, true)
+    pressAndMove(a.el, { x: 100, y: 60 })
+    expect(latest(a.writes)).toEqual({ x: 100, y: 60 })
+    pointer(a.el, 'pointerup', 100, 60)
+    expect(latest(a.writes)).toEqual({ x: end, y: end })
+    expect(a.el.getAttribute('data-kui-dragging')).toBe('false')
+    const writes = a.writes.length
+    vi.advanceTimersByTime(SETTLE_MS)
+    expect(a.writes).toHaveLength(writes)
+    a.destroy()
+  })
+
+  it('clamps both viewport edges during a drag and measures the next pickup from its rendered offset', () => {
+    const a = mount({ limits: 'viewport', bounds: '400', return: 'edge' }, viewportFixture)
+    pressAndMove(a.el, { x: 250, y: -150 })
+    expect(latest(a.writes)).toEqual({ x: 130, y: -30 })
+    pointer(a.el, 'pointerup', 250, -150)
+    drag(a.el, { x: 0, y: 0 }, { x: -20, y: 20 })
+    expect(latest(a.writes)).toEqual({ x: 110, y: -10 })
+    expect(a.warn).not.toHaveBeenCalled()
+    a.destroy()
+  })
+
+  it('divides viewport limits by a scaled ancestor', () => {
+    const a = mount({ limits: 'viewport' }, el => {
+      viewportFixture(el)
+      // A 2x CSS scale on an ancestor: the rect is twice the element's layout size.
+      Object.defineProperties(el, {
+        offsetWidth: { get: () => 50 },
+        offsetHeight: { get: () => 40 },
+      })
+      vi.mocked(el.getBoundingClientRect).mockImplementation(() => {
+        const pos = latest([el.style.translate || '0px 0px'])
+        return { left: 20 + pos.x, top: 30 + pos.y, right: 120 + pos.x, bottom: 110 + pos.y, width: 100, height: 80 } as DOMRect
+      })
+    })
+    pressAndMove(a.el, { x: 250, y: 250 })
+    // Without dividing the scale out, the raw viewport gap would clamp this to (80, 40).
+    expect(latest(a.writes)).toEqual({ x: 40, y: 20 })
+    a.destroy()
+  })
+
+  it('keeps inertia inside the viewport on every release frame', () => {
+    const a = mount({ limits: 'viewport', inertia: 'true' }, viewportFixture)
+    throwBy(a.el, a.writes, { x: 100, y: -20 })
+    vi.advanceTimersByTime(SETTLE_MS)
+    expect(latest(a.writes)).toEqual({ x: 130, y: -30 })
+    for (const write of a.writes) {
+      const { x, y } = latest([write])
+      expect(x).toBeLessThanOrEqual(130)
+      expect(y).toBeGreaterThanOrEqual(-30)
+    }
+    a.destroy()
+  })
+
+  it('clamps immediately when the viewport shrinks during a drag', () => {
+    let size: ReturnType<typeof viewportFixture>
+    const a = mount({ limits: 'viewport', axis: 'x' }, el => { size = viewportFixture(el) })
+    pressAndMove(a.el, { x: 100, y: 80 })
+    size!.width = 100
+    window.dispatchEvent(new Event('resize'))
+    expect(latest(a.writes)).toEqual({ x: 30, y: 0 })
+    a.destroy()
+  })
+
+  it('starts dragging from the requested handle and restores its touch-action on teardown', () => {
+    const grip = document.createElement('span')
+    grip.className = 'grip'
+    const setProperty = vi.spyOn(grip.style, 'setProperty')
+    const removeProperty = vi.spyOn(grip.style, 'removeProperty')
+    const a = mount({ handle: '.grip' }, el => { el.append(grip, document.createElement('button')) })
+    drag(a.el.querySelector('button')!, { x: 0, y: 0 }, { x: 40, y: 20 })
+    expect(a.writes).toEqual([])
+    drag(grip, { x: 0, y: 0 }, { x: 40, y: 20 })
+    expect(latest(a.writes)).toEqual({ x: 40, y: 20 })
+    expect(setProperty).toHaveBeenCalledWith('touch-action', 'pinch-zoom')
+    a.destroy()
+    expect(removeProperty).toHaveBeenCalledWith('touch-action')
+  })
+
   it.each(['x', 'y'])('keeps the disabled axis still when limits exclude the rest position: axis:%s', axis => {
     const a = mount({ axis, limits: 'parent' }, el => {
       boxFixture(el)
@@ -558,6 +677,7 @@ describe('round 2 drag options', () => {
 
   it.each([
     'drag limits:parent return:edge',
+    'drag handle:.titlebar limits:viewport',
     'drag lock:dominant',
     'drag-x limits:parent inertia:true',
     'drag-x inertia:true wrap:320',

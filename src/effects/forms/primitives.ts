@@ -128,7 +128,7 @@ export const RADIO_FILL_PRIMITIVE: Primitive = siblingScalePrimitive(RADIO_FILL_
 
 // --- focus-ring-grow, validate-shake, validate-check: css-keyframes, activation-triggered ---
 
-export const FOCUS_RING_PRIMITIVE: Primitive = { ...primitiveFromDescriptor(FOCUS_RING_DESCRIPTOR), defaultActivation: 'focus' }
+export const FOCUS_RING_PRIMITIVE: Primitive = { ...primitiveFromDescriptor(FOCUS_RING_DESCRIPTOR), defaultActivation: 'focus/blur' }
 
 export const VALIDATE_SHAKE_PRIMITIVE: Primitive = { ...primitiveFromDescriptor(VALIDATE_SHAKE_DESCRIPTOR), defaultActivation: 'click' }
 

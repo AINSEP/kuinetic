@@ -252,8 +252,8 @@ describe('reserved keys', () => {
   it('scopes each key the way the parser does: element-wide or per step', () => {
     const scopes = Object.fromEntries(keys.map((key) => [key.name, key.scope]))
     expect(scopes).toEqual({
-      on: 'element', via: 'element', actions: 'element', timeline: 'element', range: 'element', threshold: 'element', cascade: 'element',
-      spread: 'element', order: 'element', cols: 'element', along: 'element', rm: 'element', func: 'element',
+      on: 'element', via: 'element', actions: 'element', timeline: 'element', range: 'element', threshold: 'element', 'root-margin': 'element', latch: 'element', cascade: 'element',
+      spread: 'element', 'stagger-ease': 'element', order: 'element', cols: 'element', along: 'element', rm: 'element', func: 'element',
       every: 'element',
       at: 'step', split: 'step', rows: 'step', above: 'step', below: 'step', wide: 'step', narrow: 'step', repeat: 'step', 'repeat-delay': 'step', yoyo: 'step',
     })

@@ -24,7 +24,7 @@ import type { Registry } from '../src/core/registry.js'
 import { FORMS_PRESETS } from '../src/effects/forms/index.js'
 import { LAYOUT_PRESETS } from '../src/effects/layout/presets.js'
 import { COUNT_PRESETS, METER_PRESETS } from '../src/effects/catalog/numbers.js'
-import { catalogRegistry } from './support/registry.js'
+import { catalogRegistry, extendableRegistry } from './support/registry.js'
 
 const registry = catalogRegistry()
 
@@ -35,8 +35,8 @@ function resolvedPreset(name: string, from: Registry = registry) {
 }
 
 /** What an author ends up with for one attribute: the effects that survived, and any refusal. */
-function plan(attribute: string) {
-  const compiled = compile(parse(attribute), registry, 'time')
+function plan(attribute: string, from: Registry = registry) {
+  const compiled = compile(parse(attribute), from, 'time')
   return {
     fx: compiled.fxNames,
     refused: compiled.warnings.filter((message) => message.includes('cannot compose')),
@@ -139,7 +139,7 @@ describe('numbers: all fourteen presets stay unphased', () => {
   })
 })
 
-describe('the newly declared states now take turns with an entrance on a shared channel', () => {
+describe('composition of declared form and layout states', () => {
   // Both authoring orders, for the reason `composition-phase.test.ts`'s own `COMPOSES` table checks
   // both: authoring order decided which effect the old undeclared-phase code kept.
   it.each([
@@ -153,12 +153,24 @@ describe('the newly declared states now take turns with an entrance on a shared 
     expect(result.fx, attribute).toEqual(expectedFx)
   })
 
-  it('two declared states on one channel still refuse — state|state is not an exempted pair', () => {
-    // `label-float` and `input-underline-grow` are both `native-state`, both `phase: 'state'`, and
-    // both claim `translate`/`scale`/`opacity`/`stroke`/`color` — a genuine clash `channels.ts`'s
-    // `INDEPENDENT_PHASES` does not exempt (only `entrance|state` and `exit|state` are).
-    const result = plan('label-float, input-underline-grow')
-    expect(result.refused.length).toBeGreaterThan(0)
+  it('composes label and underline motion on separate siblings of one field', () => {
+    const compiled = compile(parse('label-float, input-underline-grow'), registry, 'time')
+    expect(compiled.fxNames).toEqual(['label-float', 'input-underline-grow'])
+    expect(compiled.channels).toEqual(['label:translate', 'label:scale', '.kui-underline:scale'])
+    expect(compiled.warnings).toEqual([])
+  })
+
+  it('refuses two differently named states that both scale the label', () => {
+    const withOverlap = extendableRegistry().registerPreset({
+      name: 'label-shrink',
+      primitive: 'native-state',
+      phase: 'state',
+      channels: ['label:scale'],
+    })
+    const result = plan('label-float, label-shrink', withOverlap)
+    expect(result.refused).toEqual([
+      expect.stringContaining('"label-float" and "label-shrink" both animate label:scale'),
+    ])
     expect(result.fx).toEqual(['label-float'])
   })
 })

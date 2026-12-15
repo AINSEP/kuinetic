@@ -334,9 +334,9 @@ describe('repeat: — the pin scrub head', () => {
   // it, which is what stopped `delay:300ms timeline:pin` half way through.
   const oneIteration =
     'calc(var(--kui-reveal-delay, 0ms) + var(--kui-i, 0) * var(--kui-stagger, 0ms) - ' +
-    'var(--kui-progress, 0) * (var(--kui-reveal-delay, 0ms) + ' +
+    'var(--kui-progress, 0) * (var(--kui-pin-duration, var(--kui-reveal-delay, 0ms) + ' +
     'var(--kui-reveal-duration, 600ms) + ' +
-    '(var(--kui-stagger-count, 1) - 1) * var(--kui-stagger, 0ms)))'
+    '(var(--kui-stagger-count, 1) - 1) * var(--kui-stagger, 0ms))))'
 
   it('is unchanged when nothing repeats', () => {
     expect(run('fade-up', 'pin').declarations['animation-delay']).toBe(oneIteration)

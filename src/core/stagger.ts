@@ -1,17 +1,22 @@
 import { ATTR } from './attrs.js'
+import { staggerTimeValue } from './declarations.js'
 import { toMilliseconds } from './js-params.js'
-import { createLedgerSet } from './owned-styles.js'
+import { createLedgerSet, createStyleLedger } from './owned-styles.js'
 import type { LedgerSet, StyleLedger } from './owned-styles.js'
 import type { Reporter } from './reporter.js'
+import type { Cleanup } from './types.js'
 import { isTargetGroupHost } from './stagger-keys.js'
 import { isGroupOnly, parse } from './parse.js'
-import { staggerRanks, roundRank } from '../shared/stagger.js'
+import { roundRank, staggerOffsetRanks, staggerRanks, staggerStepMs } from '../shared/stagger.js'
 import { hasGroupKey, resolveStaggerConfig, resolveStaggerConfigFrom } from './stagger-config.js'
 import type { StaggerConfig, StaggerGroupKeys, StaggerLayout } from './stagger-config.js'
 
 export { resolveStaggerConfig } from './stagger-config.js'
 export { staggerRanks } from '../shared/stagger.js'
 export type { StaggerGroupKeys } from './stagger-config.js'
+
+/** The registered `<time>` both the compiled CSS delay chain and the JS timing read resolve through. */
+const STAGGER_TIME = '--kui-stagger-time'
 
 /**
  * Ranking a stagger group, and writing the result onto its children.
@@ -84,8 +89,12 @@ export function indexStaggerGroup(group: Element, reporter?: Reporter): void {
   const config = resolveStaggerConfig(group.getAttribute(ATTR.source) ?? '', warnings) ?? { from: 'start' }
 
   const children = animatedChildren(group)
+  GROUP_SIZE.set(group, children.length)
   const ranks = staggerRanks(children.length, config.from, warnings, resolveLayout(config, children, warnings))
-  let maxRank = 0
+  const maxRank = ranks.reduce((max, rank) => Math.max(max, rank), 0)
+  const offsets = staggerOffsetRanks(ranks, config.staggerEase)
+  const eased = offsets !== ranks
+  const stepMs = eased ? staggerStepMs({ spread: toMilliseconds(config.spread!) }, maxRank) : undefined
   for (const [index, child] of children.entries()) {
     // Asserted, not defaulted: `ranks` was built from `children.length` and every return path of
     // {@link staggerRanks} yields exactly that many defined numbers, so an index drawn from the
@@ -93,10 +102,12 @@ export function indexStaggerGroup(group: Element, reporter?: Reporter): void {
     // wearing the costume of a fallback — and a silent 0 is a *wrong* rank, not a safe one.
     const rank = ranks[index]!
     ledgers.style(child).set('--kui-i', String(rank))
+    // The same chain the compiled `animation-delay` spends, registered as a `<time>` in
+    // `base.css` so the browser can resolve a `calc()` spread the literal reads below cannot.
+    ledgers.style(child).set(STAGGER_TIME, staggerTimeValue())
     // Recorded on every child, not only ones a removal will ever touch: cheaper to write here,
     // once, than to ask "could this ever need re-ranking" up front. See `GROUP_OF_CHILD`.
-    GROUP_OF_CHILD.set(child, group)
-    if (rank > maxRank) maxRank = rank
+    GROUP_OF_CHILD.set(child, { group, offsetMs: stepMs === undefined ? undefined : offsets[index]! * stepMs })
   }
 
   // The group's stagger span, published for `timeline: pin`. A time-driven stagger does not need
@@ -130,7 +141,7 @@ export function indexStaggerGroup(group: Element, reporter?: Reporter): void {
   // point is `2.1180000000000003`. Both are valid CSS, but only one of them is stable across a
   // re-index and readable in devtools.
   publishStaggerTiming(ledgers.style(group), config, maxRank)
-  indexNestedStagger(group, { children, ranks, maxRank, ledgers }, reporter)
+  indexStaggerOffsets(group, { children, offsets, maxRank, ledgers, eased }, reporter)
 
   for (const warning of warnings) reporter?.warn(warning, group)
 }
@@ -168,30 +179,37 @@ const NESTED_STAGGER = new WeakMap<Element, {
   owner: LedgerSet; depth: number; offset: string; span: string
 }>()
 
-function indexNestedStagger(
+function outerStagger(group: Element) {
+  const inherited = NESTED_STAGGER.get(group)
+  return GROUP_LEDGERS.get(group.parentElement!) === inherited?.owner ? inherited : undefined
+}
+
+function indexStaggerOffsets(
   group: Element,
-  { children, ranks, maxRank, ledgers }: { children: Element[]; ranks: number[]; maxRank: number; ledgers: LedgerSet },
+  { children, offsets, maxRank, ledgers, eased }: {
+    children: Element[]; offsets: readonly number[]; maxRank: number; ledgers: LedgerSet; eased: boolean
+  },
   reporter?: Reporter,
 ): void {
-  const inherited = NESTED_STAGGER.get(group)
-  const outer = GROUP_LEDGERS.get(group.parentElement!) === inherited?.owner ? inherited : undefined
+  const outer = outerStagger(group)
   const [base, outerSpan, depth] = outer ? [outer.offset, outer.span, outer.depth + 1] as const : ['0ms', '0ms', 0] as const
   // Capture the step on its declaring group, before a nested group can shadow either the
   // step or a custom property it references. The private slot differs at each active depth.
   const step = `--kui-stagger-step-${depth}`
   const span = `calc(${outerSpan} + ${maxRank} * var(${step}))`
   const nestedGroups = new Set([...group.children].filter(declaresGroup))
-  if (!outer && !nestedGroups.size) return
+  if (!outer && !nestedGroups.size && !eased) return
   ledgers.style(group).set(step, 'var(--kui-stagger, 0ms)')
   for (const [index, child] of children.entries()) {
-    const nested = nestedGroups.has(child)
-    if (!outer && !nested) continue
-    const offset = `calc(${base} + ${ranks[index]!} * var(${step}))`
+    const nested = outer !== undefined || nestedGroups.has(child)
+    if (!nested && !eased) continue
+    const offset = `calc(${base} + ${offsets[index]!} * var(${step}))`
     ledgers.style(child).set('--kui-stagger-offset', offset)
+    if (!nested) continue
     ledgers.style(child).set('--kui-stagger-span', span)
     NESTED_STAGGER.set(child, { owner: ledgers, depth, offset, span })
   }
-  for (const nested of nestedGroups) indexStaggerGroup(nested, reporter)
+  nestedGroups.forEach((nested) => indexStaggerGroup(nested, reporter))
 }
 
 /**
@@ -208,13 +226,91 @@ function indexNestedStagger(
  * Written by {@link indexStaggerGroup} for removal restaging and JS timing. A `WeakMap`
  * so a child that leaves for good takes its entry with it, same as `GROUP_LEDGERS`.
  */
-const GROUP_OF_CHILD = new WeakMap<Element, Element>()
+const GROUP_OF_CHILD = new WeakMap<Element, { group: Element; offsetMs?: number }>()
+
+const GROUP_SIZE = new WeakMap<Element, number>()
+
+/** Compact a partial viewport batch without changing the group's published ranks or other runs. */
+export function stageStaggerEntrances(
+  members: readonly Element[],
+  releaseWith: (el: Element, cleanup: Cleanup) => void,
+): void {
+  const groups = new Map<Element, HTMLElement[]>()
+  for (const member of members) {
+    const group = GROUP_OF_CHILD.get(member)?.group
+    if (!group?.isSameNode(member.parentElement) || !GROUP_LEDGERS.has(group)) continue
+    const arriving = groups.get(group) ?? []
+    arriving.push(member as HTMLElement)
+    groups.set(group, arriving)
+  }
+  for (const [group, arriving] of groups) stageEntranceGroup(group, arriving, releaseWith)
+}
+
+function stageEntranceGroup(
+  group: Element,
+  members: readonly HTMLElement[],
+  releaseWith: (el: Element, cleanup: Cleanup) => void,
+): void {
+  if (members.length === GROUP_SIZE.get(group)) return
+  const config = resolveStaggerConfig(group.getAttribute(ATTR.source) ?? '')
+  if (!config) return
+
+  const rankOf = (member: HTMLElement): number => Number(member.style.getPropertyValue('--kui-i'))
+  const ordered = [...new Set(members.map(rankOf))].sort((a, b) => a - b)
+  const offsets = staggerOffsetRanks(ordered.map((_, index) => index), config.staggerEase)
+  const ranks = new Map(ordered.map((rank, index) => [rank, offsets[index]!]))
+  const span = ordered.length - 1
+  const step = resolveStep(config, span)
+  if (!step) return
+  const stepMs = config.spread
+    ? toMilliseconds(config.spread) / Math.max(1, span)
+    : toMilliseconds(group.ownerDocument.defaultView!.getComputedStyle(group).getPropertyValue('--kui-stagger'))
+  const base = outerStagger(group)?.offset ?? '0ms'
+
+  for (const member of members) {
+    const rank = ranks.get(rankOf(member))!
+    const style = createStyleLedger(member)
+    style.set('--kui-enter-offset', `calc(${base} + ${rank} * (${step}))`)
+    style.set('--kui-enter-offset-ms', String(rank * stepMs))
+    releaseWith(member, style.restore)
+  }
+}
+
+/**
+ * How late CSS staggers this element, as the browser resolved it, or `undefined` when it could not.
+ *
+ * `--kui-stagger` is unregistered, so a `calc()` step stays an unevaluated string and
+ * `toMilliseconds` reads it as 0. `--kui-stagger-time` carries the same `var()` chain the compiled
+ * delay spends and is registered as a `<time>` in `base.css`, so `getComputedStyle` resolves it to
+ * a concrete time. Missing or still-an-expression values (no `@property` support, jsdom) return
+ * `undefined` so every caller keeps its literal fallback.
+ *
+ * A registered property reports its `0s` initial value even when nothing ever set it, so a zero
+ * is only trusted when the runtime actually wrote the property on this element.
+ */
+function resolvedStaggerMs(el: Element, view: Window): number | undefined {
+  const raw = view.getComputedStyle(el).getPropertyValue(STAGGER_TIME).trim()
+  if (!raw) return undefined
+  const ms = toMilliseconds(raw, Number.NaN)
+  if (!Number.isFinite(ms)) return undefined
+  if (ms === 0 && (el as HTMLElement).style.getPropertyValue(STAGGER_TIME) === '') return undefined
+  return ms
+}
 
 /** Read the rank and step staged by this member's current parent cascade. */
 export function parentStaggerDelayMs(member: Element, win: Window): number {
   const group = member.parentElement
-  if (!group || GROUP_OF_CHILD.get(member) !== group || !GROUP_LEDGERS.has(group)) return 0
-  const rank = Number((member as HTMLElement).style.getPropertyValue('--kui-i'))
+  const membership = GROUP_OF_CHILD.get(member)
+  if (!group || membership?.group !== group || !GROUP_LEDGERS.has(group)) return 0
+  // The CSS delay is the source of truth: it resolves a `calc()` spread the literal reads below
+  // cannot, and it already includes any nested or eased offset.
+  const resolved = resolvedStaggerMs(member, win)
+  if (resolved !== undefined) return resolved
+  const style = (member as HTMLElement).style
+  const entranceOffset = style.getPropertyValue('--kui-enter-offset-ms')
+  if (entranceOffset !== '') return Number(entranceOffset)
+  if (membership.offsetMs !== undefined) return membership.offsetMs
+  const rank = Number(style.getPropertyValue('--kui-i'))
   if (!rank || !group.style.getPropertyValue('--kui-stagger')) return 0
   return rank * toMilliseconds(win.getComputedStyle(group).getPropertyValue('--kui-stagger'))
 }
@@ -249,7 +345,7 @@ export function parentStaggerDelayMs(member: Element, win: Window): number {
 export function restageAfterRemoval(removed: Iterable<Element>, reporter?: Reporter): void {
   const groups = new Set<Element>()
   for (const el of removed) {
-    const group = GROUP_OF_CHILD.get(el)
+    const group = GROUP_OF_CHILD.get(el)?.group
     if (group) groups.add(group)
   }
   for (const group of groups) restageOne(group, reporter)
@@ -285,6 +381,7 @@ function reopenLedger(group: Element): LedgerSet {
 export function releaseStaggerGroup(group: Element): void {
   GROUP_LEDGERS.get(group)?.restore()
   GROUP_LEDGERS.delete(group)
+  GROUP_SIZE.delete(group)
 }
 
 /**
@@ -386,7 +483,9 @@ export function indexTargetGroup(request: TargetGroupIndexRequest): void {
     : resolveStaggerConfig(host.getAttribute(ATTR.source) ?? '', warnings)) ?? { from: 'start' }
 
   const buckets = splitLayer || config.cols === undefined ? [matches] : bucketByParent(matches).values()
-  const maxRank = rankBuckets(buckets, config, styleOf, warnings)
+  const ranked = rankBuckets(buckets, config, warnings)
+  const maxRank = ranked.reduce((max, [, rank]) => Math.max(max, rank), 0)
+  writeTargetRanks(ranked, config, maxRank, styleOf)
   publishStaggerTiming(styleOf(splitLayer ?? host), config, maxRank, splitLayer !== undefined)
 
   for (const warning of warnings) reporter?.warn(warning, host)
@@ -410,20 +509,16 @@ function bucketByParent(matches: Element[]): Map<Element | null, Element[]> {
 }
 
 /**
- * Write `--kui-i` for every match, ranked within the list or its own grid bucket.
- *
- * @returns The largest rank written across every bucket — what `--kui-stagger-count` is derived
- *   from, and deliberately not the match count: `center`/`edges` reuse offsets, so the two differ.
- * @complexity O(n) time in the match count; O(b) space in the largest bucket.
+ * Rank every match within the list or its own grid bucket.
+ * @complexity O(n) time and space in the match count.
  * @overallScore 100
  */
 function rankBuckets(
   buckets: Iterable<Element[]>,
   config: StaggerConfig,
-  styleOf: (el: Element) => StyleLedger,
   warnings: string[],
-): number {
-  let maxRank = 0
+): Array<[Element, number]> {
+  const ranked: Array<[Element, number]> = []
   for (const siblings of buckets) {
     // Under `cols:auto` separate grids can have different column counts, so measure each alone.
     const layout = resolveLayout(config, siblings, warnings)
@@ -431,12 +526,28 @@ function rankBuckets(
     for (const [index, match] of siblings.entries()) {
       // Same invariant as `indexStaggerGroup`'s write above: `ranks` is `siblings.length` long by
       // construction, so an index from `siblings.entries()` cannot miss.
-      const rank = ranks[index]!
-      styleOf(match).set('--kui-i', String(rank))
-      if (rank > maxRank) maxRank = rank
+      ranked.push([match, ranks[index]!])
     }
   }
-  return maxRank
+  return ranked
+}
+
+function writeTargetRanks(
+  ranked: Array<[Element, number]>, config: StaggerConfig, maxRank: number, styleOf: (el: Element) => StyleLedger,
+): void {
+  const step = resolveStep(config, maxRank)
+  const offsets = config.staggerEase && staggerOffsetRanks(ranked.map(([, rank]) => rank), config.staggerEase)
+  for (const [index, [match, rank]] of ranked.entries()) {
+    const style = styleOf(match)
+    style.set('--kui-i', String(rank))
+    if (offsets) {
+      style.set('--kui-stagger-offset', `calc(${offsets[index]!} * (${step}))`)
+    } else {
+      // As with the rank, a later group claiming this match supplies its timing.
+      const previous = style.peek('--kui-stagger-offset')
+      if (previous !== undefined) style.set('--kui-stagger-offset', previous)
+    }
+  }
 }
 
 /**

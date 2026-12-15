@@ -4,7 +4,7 @@ import { SHADERS_DESCRIPTOR, SHADERS_PRESETS } from '../shader/options.js'
 import { AUDIO_PRESET_DESCRIPTORS, AUDIO_SOURCE_DESCRIPTOR } from '../simulation/audio.js'
 import { FLUID_DESCRIPTOR, FLUID_PRESET_DESCRIPTORS } from '../simulation/fluid.js'
 import { PARTICLE_DESCRIPTOR, PARTICLE_PRESET_DESCRIPTORS } from '../simulation/particles.js'
-import type { TierCatalog } from './tier.js'
+import type { TierCatalog } from '../motion/descriptors.js'
 
 export const ADVANCED_TIER_CATALOG: TierCatalog = {
   primitives: [

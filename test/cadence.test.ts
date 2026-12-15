@@ -257,6 +257,25 @@ describe('every: tick ordering', () => {
     }
   })
 
+  it('replays a finished timed effect without waiting for a setup-only sibling', async () => {
+    const timed = newProbe()
+    const setup = newProbe()
+    const registry = probeRegistry(timed)
+    const primitive = probeRegistry(setup, { setupOnly: true }).resolve('probe-effect')!.primitive
+    registry.registerPrimitive({ ...primitive, id: 'setup-probe', channels: ['setup'] })
+    registry.registerPreset({ name: 'setup-effect', primitive: 'setup-probe' })
+    const { animator } = mount('probe-effect on:manual every:3s, setup-effect', registry)
+    try {
+      await elapse(6000)
+      expect([timed.activates, setup.activates]).toEqual([1, 1])
+      timed.finish()
+      await elapse(3000)
+      expect([timed.activates, setup.activates]).toEqual([2, 2])
+    } finally {
+      animator.destroy()
+    }
+  })
+
   it('replays after finite work completes even while a setup-only instance is pending', async () => {
     const finite = newProbe()
     const setup = newProbe()
@@ -461,6 +480,23 @@ describe('every: period and grammar', () => {
 })
 
 describe('every: lifecycle', () => {
+  it('skips a reset host until it has been processed again', async () => {
+    const probe = newProbe()
+    const { animator, host } = mount('probe-effect on:manual every:3s', probeRegistry(probe))
+    try {
+      animator.reset(host)
+      expect(animator.stateOf(host)).toBeUndefined()
+      await elapse(3000)
+      expect([probe.prepares, probe.activates]).toEqual([1, 0])
+
+      animator.process(host)
+      await elapse(3000)
+      expect([probe.prepares, probe.activates]).toEqual([2, 1])
+    } finally {
+      animator.destroy()
+    }
+  })
+
   it('skips a retained cadence tick between reset and reinstall', async () => {
     const probe = newProbe()
     const { animator, host } = mount('probe-effect on:manual every:3s', probeRegistry(probe))

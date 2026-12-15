@@ -63,9 +63,9 @@ import type { EffectSpec, ParsedValue } from './types.js'
  * Element-scoped keys a bundle carries to its usage site. The stagger-group keys are excluded — see
  * `readBundle`.
  */
-type BundleHoists = Pick<ParsedValue, 'activation' | 'via' | 'timeline' | 'range' | 'threshold' | 'rm' | 'func' | 'every'>
+type BundleHoists = Pick<ParsedValue, 'activation' | 'via' | 'timeline' | 'range' | 'threshold' | 'rootMargin' | 'latch' | 'rm' | 'func' | 'every'>
 
-const HOIST_KEYS = ['activation', 'via', 'timeline', 'range', 'threshold', 'rm', 'func', 'every'] as const
+const HOIST_KEYS = ['activation', 'via', 'timeline', 'range', 'threshold', 'rootMargin', 'latch', 'rm', 'func', 'every'] as const
 
 type HoistKey = (typeof HOIST_KEYS)[number]
 
@@ -76,6 +76,8 @@ const HOIST_LABELS: Record<HoistKey, string> = {
   timeline: 'timeline',
   range: 'range',
   threshold: 'threshold',
+  rootMargin: 'root-margin',
+  latch: 'latch',
   rm: 'rm',
   func: 'func',
   every: 'every',
@@ -275,9 +277,9 @@ function readBundle(name: string, source: string, el: Element, reporter: Reporte
   // attribute text, in a pass that never sees an expansion. Carried here they would work when the
   // animator asked and not when the stagger pass did — the failure that ships working on one page
   // and silently wrong on the next.
-  const group = (['cascade', 'spread', 'order', 'cols', 'along'] as const)
+  const group = (['cascade', 'spread', 'staggerEase', 'order', 'cols', 'along'] as const)
     .filter((key) => parsed[key] !== undefined)
-    .map((key) => `"${key}:"`)
+    .map((key) => `"${key === 'staggerEase' ? 'stagger-ease' : key}:"`)
     .join(' and ')
   if (group) {
     reporter.warn(
@@ -425,7 +427,7 @@ function overlayHoists(
   const merged: NonNullable<EffectSpec['hoists']> = { ...member }
   for (const key of SEGMENT_HOIST_KEYS) {
     const value = ref?.[key]
-    if (value !== undefined) merged[key] = value
+    if (value !== undefined) Object.assign(merged, { [key]: value })
   }
   return merged
 }

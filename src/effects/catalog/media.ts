@@ -79,12 +79,12 @@ export const MEDIA_CSS_PRIMITIVES: Primitive[] = [
   {
     ...primitiveFromDescriptor(WIPE_DESCRIPTOR),
     variantFor(spec, warn): EffectVariant {
-      if (spec.params['start-size'] === undefined) return {}
-      if (spec.name !== 'curtain-reveal') {
+      if (spec.params['start-size'] !== undefined) {
+        if (spec.name === 'curtain-reveal') return { keyframes: ['kui-curtain-square'], channels: ['mask'] }
         warn('start-size: only applies to curtain-reveal')
-        return {}
       }
-      return { keyframes: ['kui-curtain-square'] }
+      // Keep the shared clip claim alongside the mask, so two reveals still conflict.
+      return { channels: ['mask'] }
     },
   },
   {
@@ -210,7 +210,7 @@ export const MEDIA_CSS_PRESETS: Preset[] = [
   // `cloak: true` presets this file already excludes from `entrance`, but — unlike those ten — they
   // are not yet in `test/composition-phase.test.ts`'s `excluded` list. That is a fact about a file
   // this task does not own; left for whoever does. `before-after-wipe` has since become `cloak: true`
-  // itself (it starts from a collapsed clip, like the `wipe-*` above).
+  // itself (it starts with a closed mask, like the `wipe-*` above).
   presetFromDescriptor(MEDIA_TRACK_PRESETS['before-after-wipe']),
   presetFromDescriptor(MEDIA_TRACK_PRESETS['lightbox-open']),
 ]

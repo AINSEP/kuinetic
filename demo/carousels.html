@@ -66,38 +66,44 @@
     .hero-copy { display: contents; }
     /* 388 fits every arrangement with the 150px card. Below that the height follows the card down. */
     .switch-stage { order: 1; margin-top: 0.5rem; height: clamp(256px, 48px + 57vw, 388px); }
-    .demo-hero .pill-row, .demo-hero .kui-contract, .demo-hero .hero-index { order: 2; }
+    .demo-hero .pill-row, .demo-hero .kui-contract, .demo-hero .style-note, .demo-hero .hero-index { order: 2; }
     .demo-hero .pill-row { margin-top: 0.5rem; }
     .demo-hero .kui-contract { justify-self: start; }
     /* The orbit's host is a square, 2 x radius + one card: too tall for this stage, so it shrinks whole, around its centre. */
-    .switch-deck[data-kui~='carousel-orbit'] { scale: 0.67; }
+    .switch-deck[data-kui-fx~='carousel-orbit'] { scale: 0.67; }
   }
   .switch-deck {
-    --card-w: clamp(84px, 24vw, 150px); width: 100%; gap: 20px; cursor: grab;
-    transition: translate 620ms cubic-bezier(0.22, 1, 0.36, 1), scale 620ms cubic-bezier(0.22, 1, 0.36, 1);
+    --card-w: clamp(84px, 24vw, 150px); position: relative; width: 100%; gap: 20px; cursor: grab;
   }
-  /* A ring seen from above hangs low on its host (carousel-3d: 88px above the centre, 153px below), so it is lifted to sit evenly. Same timing as the cards. */
-  .switch-deck:is([data-kui~='carousel-3d'], [data-kui~='carousel-3d-high']) { translate: 0 calc(var(--card-w) * -0.32); }
+  /* A ring seen from above hangs low on its host, so lift it to sit evenly. */
+  .switch-deck:is([data-kui-fx~='carousel-3d'], [data-kui-fx~='carousel-3d-high']) { top: calc(var(--card-w) * -0.32); }
   /* A ring seen from inside is wider than the stage at any card size, so it shrinks whole and no card is sliced at the stage's edge. Its sweep sits 0.385 of a card left of centre, so it is nudged back. */
-  .switch-deck[data-kui~='carousel-3d-inside'] { --fit: 0.65; scale: var(--fit); translate: calc(var(--card-w) * 0.385 * var(--fit)) 0; }
-  @media (max-width: 1199px) { .switch-deck[data-kui~='carousel-3d-inside'] { --fit: 0.52; } }
-  @media (max-width: 999px) { .switch-deck[data-kui~='carousel-3d-inside'] { --fit: 0.7; } }
-  @media (max-width: 767px) { .switch-deck[data-kui~='carousel-3d-inside'] { --fit: 0.48; } }
-  @media (prefers-reduced-motion: reduce) { .switch-deck { transition: none; } }
+  .switch-deck[data-kui-fx~='carousel-3d-inside'] { --fit: 0.65; scale: var(--fit); left: calc(var(--card-w) * 0.385 * var(--fit)); }
+  @media (max-width: 1199px) { .switch-deck[data-kui-fx~='carousel-3d-inside'] { --fit: 0.52; } }
+  @media (max-width: 999px) { .switch-deck[data-kui-fx~='carousel-3d-inside'] { --fit: 0.7; } }
+  @media (max-width: 767px) { .switch-deck[data-kui-fx~='carousel-3d-inside'] { --fit: 0.48; } }
 
   /* ---------- groups and demos, as showcase.html ---------- */
   .group-head h2 { font-size: clamp(1.75rem, 1vw + 1.4rem, 2.35rem); letter-spacing: -0.03em; line-height: 1.08; max-width: 22ch; }
   .demo { margin-top: clamp(3.5rem, 7vw, 6rem); }
   .demo-head h3 { font-size: clamp(1.3rem, 0.6vw + 1.1rem, 1.6rem); letter-spacing: -0.02em; line-height: 1.15; font-weight: 600; max-width: 30ch; }
   .demo-head code { font-size: 0.92em; color: var(--fg); }
+  /* "Style?" reveal: where the pictures came from. Collapsed it is one muted mono word; open it adds a line or two. */
+  .style-note { margin-top: 0.7rem; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.68rem; line-height: 1.55; color: var(--muted); }
+  .style-note summary { display: inline-block; cursor: pointer; list-style: none; letter-spacing: 0.04em; opacity: 0.8; }
+  .style-note summary::-webkit-details-marker { display: none; }
+  .style-note summary::before { content: '+ '; }
+  .style-note[open] summary::before { content: '\2212 '; }
+  .style-note summary:hover, .style-note summary:focus-visible { color: var(--fg); opacity: 1; }
+  .style-note p { margin: 0.3rem 0 0; max-width: 62ch; }
+  .style-note strong { font-weight: 600; color: var(--fg); }
   .stage { margin-top: 1.75rem; overflow-x: clip; }
   .stage-foot { margin-top: 1.25rem; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0.6rem; }
 
   main .kui-contract {
-    display: inline-flex; flex-direction: row; align-items: center; justify-content: flex-start;
-    flex-wrap: nowrap; gap: 0.85rem;
+    display: inline-flex;
     max-width: 100%; margin: 1.35rem 0 0;
-    padding: 0.45rem 0.5rem 0.45rem 0.95rem;
+    padding: 0.45rem 0.95rem;
     border-radius: 10px;
     font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
     font-size: 0.76rem; line-height: 1.5;
@@ -105,14 +111,13 @@
   }
   :root[data-theme='dark'] main .kui-contract { color: var(--accent-ink); background: var(--accent); }
   main .kui-contract code {
-    min-width: 8ch; overflow-x: auto; white-space: nowrap;
+    max-width: 100%; overflow-x: auto; white-space: nowrap;
     font: inherit; color: inherit; background: none; border: none; padding: 0;
     padding-bottom: 0.3rem;
     scrollbar-width: thin;
     padding-right: 1.75rem;
     mask-image: linear-gradient(to right, #000 calc(100% - 1.75rem), transparent 100%);
   }
-  main .kui-contract .kui-show-code-toggle { margin: 0; opacity: 1; }
 
   .motion-pause {
     display: inline-flex; align-items: center; gap: 0.45rem;
@@ -150,12 +155,16 @@
   .orbit { width: min(100%, 760px); --card-w: clamp(64px, 11vw, 104px); --card-ratio: 1; }
   .orbit-word { margin: 0; font-size: clamp(1.35rem, 0.4rem + 4.6vw, 4.25rem); font-weight: 800; letter-spacing: -0.04em; line-height: 1; color: var(--fg); }
 
-  .helix { inline-size: min(100%, 560px); margin-inline: auto; --card-w: 100px; --card-ratio: 10 / 13; }
+  .stage.fit-stage { overflow: visible; }
+  .helix { inline-size: min(100%, 560px); margin-inline: auto; --card-w: clamp(76px, 22vw, 100px); --card-ratio: 10 / 13; }
   .drum { inline-size: min(100%, 460px); margin-inline: auto; --card-w: min(420px, 84vw); --card-ratio: 16 / 10; }
   .spheres { display: grid; gap: 2rem; }
   @media (min-width: 900px) { .spheres { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-  .sphere-cell { display: grid; justify-items: center; gap: 1rem; overflow-x: clip; padding-block: 2rem; }
+  .sphere-cell { display: grid; justify-items: center; gap: 1rem; padding-block: 2rem; }
   .sphere { --card-w: clamp(44px, 13vw, 56px); --card-ratio: 8 / 11; }
+  /* Coverflow, fan and panels size their own cards; the page only evens out the picture shape. */
+  .coverflow, .fan { inline-size: min(100%, 560px); margin-inline: auto; }
+  .coverflow img, .fan img { aspect-ratio: 3 / 4; object-fit: cover; object-position: center 15%; border-radius: 10px; }
 
   /* The ring is far wider than the window and sits mostly above it: only its bottom arc shows. Pinned to the window's bottom, so a shorter window keeps the arc. */
   .backstage { position: relative; overflow: clip; block-size: clamp(320px, 40vw, 480px); }
@@ -182,6 +191,8 @@
   #loop-demo > figure, #loop-demo > figure:nth-child(n) { width: 200px; }
   #loop-demo figure img { height: 280px; }
   .row > img { inline-size: 200px; block-size: 190px; flex: 0 0 auto; border-radius: 10px; }
+  .panels { padding-block: 1rem; }
+  .panels > img { border-radius: 10px; }
 
   /* Catalog recipe: `--kui-offset` minus `--kui-ring-drift` is the signed number of places from the
      live slide, and the transition is the row's own timing, so keys and release move together. */
@@ -230,6 +241,7 @@
   /* The section is tall and the demo sticks, so the row stays on screen for its whole distance. */
   .scroll-area { min-block-size: 300vh; }
   .scroll-pin { position: sticky; top: 12vh; }
+  #curve-scroll-demo { max-inline-size: 75svh; margin-inline: auto; }
   .ripple > img { --phase: calc((var(--kui-row-centre) + var(--kui-row-cycle) + var(--kui-row-x)) / var(--kui-row-width) * 360deg); translate: 0 calc(clamp(-24, var(--kui-motion-speed, 0) / 12, 24) * 1px * sin(var(--phase))); }
   /* Portrait art: a taller slot and a centred crop keep the subject in frame. */
   #ripple-demo > img, #tilt-demo > img { inline-size: 170px; block-size: 240px; object-position: center; }
@@ -371,7 +383,6 @@
 <body>
 
   <header class="site-header" data-od-id="header" data-kui="header-hide-on-scroll" data-nav-root>
-    <div class="kui-nav-backdrop" data-nav-backdrop hidden></div>
     <a href="./index.html" class="logo" aria-label="kUInetic home">
       <span class="logo-mark" aria-hidden="true"><span class="logo-dot" data-kui="orbit 3.5s"></span></span>
       <strong class="wordmark">k<b>UI</b>netic</strong>
@@ -411,7 +422,8 @@
             <button type="button" value="carousel-loop target:img spin:40s hover:none pause:#switch-pause lightbox:true">carousel-loop</button>
             <button type="button" class="motion-pause" id="switch-pause" aria-label="Pause"></button>
           </div>
-          <p class="kui-contract"><code id="switcher-attr">data-kui="carousel-3d target:img spin:40s hover:none pause:#switch-pause lightbox:true"</code><button type="button" class="kui-show-code-toggle" data-show-code-target="switcher-deck">Show code</button></p>
+          <p class="kui-contract"><code id="switcher-attr"></code><button type="button" class="kui-show-code-toggle" data-show-code-target="switcher-deck">Show code</button></p>
+          <details class="style-note"><summary>Style?</summary><p><strong>Surreal pastel set design</strong><br>Pinterest: "surreal pastel set design photography"</p></details>
           <nav class="hero-index" aria-label="On this page">
             <a href="#rings">Rings</a>
             <a href="#stacks">Stacks</a>
@@ -445,7 +457,8 @@
         <article class="demo" id="carousel-3d">
           <div class="demo-head">
             <h3>Four ring views</h3>
-            <p class="kui-contract"><code>data-kui="carousel-3d tilt:12deg target:img spin:32s hover:none pause:#rings-pause lightbox:true"</code><button type="button" class="kui-show-code-toggle" data-show-code-target="rings-demo">Show code</button></p>
+            <p class="kui-contract"><code data-show-code-caption></code><button type="button" class="kui-show-code-toggle" data-show-code-target="rings-demo">Show code</button></p>
+            <details class="style-note"><summary>Style?</summary><p><strong>Retro-futurist space-age fashion</strong><br>Pinterest: "retro futurism space age fashion photography"</p></details>
           </div>
           <div class="stage">
             <div class="rings-row" id="rings-demo">
@@ -504,6 +517,7 @@
           <div class="demo-head">
             <h3>Top-edge ring</h3>
             <p class="kui-contract"><code data-show-code-caption></code><button type="button" class="kui-show-code-toggle" data-show-code-target="backstage-top-demo">Show code</button></p>
+            <details class="style-note"><summary>Style?</summary><p><strong>Watercolor storybook</strong><br>Pinterest: "watercolor storybook illustration"</p></details>
           </div>
           <div class="stage backstage" id="backstage-top-demo">
             <div class="backstage-ring backstage-top" aria-label="Twenty-one watercolor storybook scenes repeated around a large clipped ring" data-kui="carousel-3d plane:screen radius:900px spin:40s hover:none target:img copies:2 pause:#backstage-top-pause lightbox:true">
@@ -539,6 +553,7 @@
           <div class="demo-head">
             <h3>Inside the ring</h3>
             <p class="kui-contract"><code data-show-code-caption></code><button type="button" class="kui-show-code-toggle" data-show-code-target="band-demo">Show code</button></p>
+            <details class="style-note"><summary>Style?</summary><p><strong>Low-poly 3D</strong><br>Pinterest: "low poly 3d landscape colorful"</p></details>
           </div>
         </article>
       </section>
@@ -572,6 +587,7 @@
         <div class="demo-head">
           <h3>Windowed ring</h3>
           <p class="kui-contract"><code data-show-code-caption></code><button type="button" class="kui-show-code-toggle" data-show-code-target="backstage-demo">Show code</button></p>
+          <details class="style-note"><summary>Style?</summary><p><strong>Surreal pastel set design</strong><br>Pinterest: "surreal pastel set design photography"</p></details>
         </div>
         <div class="stage backstage" id="backstage-demo">
           <div class="backstage-ring" aria-label="Forty-eight pastel dreamscapes on a large clipped ring" data-kui="carousel-3d plane:screen facing:inward radius:900px spin:40s hover:none target:img pause:#backstage-pause lightbox:true">
@@ -659,9 +675,10 @@
         <div class="demo-head">
           <h3>Helix</h3>
           <p class="kui-contract"><code data-show-code-caption></code><button type="button" class="kui-show-code-toggle" data-show-code-target="helix-demo">Show code</button></p>
+          <details class="style-note"><summary>Style?</summary><p><strong>Comic halftone pop art (Spider-Verse feel)</strong><br>Pinterest: "comic book halftone 3d art"</p></details>
         </div>
-        <div class="stage">
-          <div class="helix" id="helix-demo" aria-label="Pop-art comic halftone portraits, on a helix" data-kui="carousel-3d shape:helix rise:32px arc:540deg radius:240px spin:30s hover:none target:img pause:#helix-pause lightbox:true">
+        <div class="stage fit-stage">
+          <div class="helix" id="helix-demo" aria-label="Pop-art comic halftone portraits, on a helix" data-kui="carousel-3d shape:helix axis:x rise:32px arc:540deg radius:170px spin:30s hover:none target:img pause:#helix-pause lightbox:true">
             <img class="card" src="./assets/anim-comic/comic-01.jpg" alt="Pop-art faces cut into four colour strips, halftone dots over each" loading="lazy" />
             <img class="card" src="./assets/anim-comic/comic-02.jpg" alt="A man looking up against a yellow starburst on hot pink" loading="lazy" />
             <img class="card" src="./assets/anim-comic/comic-03.jpg" alt="A blue-toned pop-art face in profile with wide eyes" loading="lazy" />
@@ -685,6 +702,7 @@
         <div class="demo-head">
           <h3>Drum</h3>
           <p class="kui-contract"><code data-show-code-caption></code><button type="button" class="kui-show-code-toggle" data-show-code-target="drum-demo">Show code</button></p>
+          <details class="style-note"><summary>Style?</summary><p><strong>Candy-coloured architecture</strong><br>Pinterest: "candy colored architecture photography"</p></details>
         </div>
         <div class="stage">
           <div class="drum" id="drum-demo" aria-label="Candy-coloured buildings, on a drum" data-kui="carousel-3d axis:x tilt:0deg spin:30s hover:none pause:#drum-pause target:img lightbox:true">
@@ -707,12 +725,53 @@
         </div>
       </article>
 
+      <article class="demo" id="gallery-curve">
+        <div class="demo-head">
+          <h3>Curved images</h3>
+          <p class="kui-contract"><code data-show-code-caption></code><button type="button" class="kui-show-code-toggle" data-show-code-target="curve-timed-demo">Show code</button></p>
+          <details class="style-note"><summary>Style?</summary><p><strong>Surreal pastel set design</strong><br>Pinterest: "surreal pastel set design photography"</p></details>
+        </div>
+        <div class="stage" id="curve-timed-demo" aria-label="Curving pastel landscapes" data-kui="carousel-3d shape:curve spin:16s hover:none controls:arrows pause:#curve-timed-pause">
+          <figure><img src="./assets/pastel-surreal/pastel-03.jpg" alt="A woman resting on a peach cloud beside pink stairs" width="800" height="1000" loading="lazy" /></figure>
+          <figure><img src="./assets/pastel-surreal/pastel-24.jpg" alt="A glass arch in a lavender field" width="800" height="1000" loading="lazy" /></figure>
+          <figure><img src="./assets/pastel-surreal/pastel-34.jpg" alt="A glowing door standing in lavender water" width="800" height="1000" loading="lazy" /></figure>
+          <figure><img src="./assets/pastel-surreal/pastel-42.jpg" alt="Pink arches over a flower garden" width="800" height="1000" loading="lazy" /></figure>
+          <figure><img src="./assets/pastel-surreal/pastel-52.jpg" alt="An arched niche holding a small cloud" width="800" height="1000" loading="lazy" /></figure>
+        </div>
+        <div class="stage-foot">
+          <button type="button" class="motion-pause" id="curve-timed-pause" aria-label="Pause the curve"></button>
+        </div>
+      </article>
+
+      <article class="demo" id="gallery-coverflow">
+        <div class="demo-head">
+          <h3>Coverflow</h3>
+          <p class="kui-contract"><code data-show-code-caption></code><button type="button" class="kui-show-code-toggle" data-show-code-target="coverflow-demo">Show code</button></p>
+          <details class="style-note"><summary>Style?</summary><p><strong>Painterly neon 3D (Arcane feel)</strong><br>Pinterest: "painterly 3d illustration neon"</p></details>
+        </div>
+        <div class="stage">
+          <div class="coverflow" id="coverflow-demo" aria-label="Neon painted portraits, in a coverflow" data-kui="carousel-3d shape:coverflow target:img controls:auto autoplay:3s hover:none pause:#coverflow-pause lightbox:true">
+            <img src="./assets/anim-painterly/painterly-01.jpg" alt="A neon orange and blue statue bust in profile" loading="lazy" />
+            <img src="./assets/anim-painterly/painterly-04.jpg" alt="A woman in a rainbow kimono holding a glowing pink sword" loading="lazy" />
+            <img src="./assets/anim-painterly/painterly-06.jpg" alt="A blue-skinned woman with yellow earrings on lime green" loading="lazy" />
+            <img src="./assets/anim-painterly/painterly-07.jpg" alt="A crowned classical statue bust in pink and blue neon" loading="lazy" />
+            <img src="./assets/anim-painterly/painterly-08.jpg" alt="A man in a magenta suit and lime shirt on a magenta ground" loading="lazy" />
+            <img src="./assets/anim-painterly/painterly-09.jpg" alt="A chrome liquid-metal face in profile" loading="lazy" />
+            <img src="./assets/anim-painterly/painterly-12.jpg" alt="A girl with curly blue and pink hair and glowing eyes" loading="lazy" />
+          </div>
+          <div class="stage-foot">
+            <button type="button" class="motion-pause" id="coverflow-pause" aria-label="Pause the coverflow"></button>
+          </div>
+        </div>
+      </article>
+
       <article class="demo" id="gallery-sphere">
         <div class="demo-head">
           <h3>Sphere</h3>
           <p class="kui-contract"><code data-show-code-caption></code><button type="button" class="kui-show-code-toggle" data-show-code-target="sphere-demo">Show code</button></p>
+          <details class="style-note"><summary>Style?</summary><p><strong>Monochromatic fashion photoshoot</strong><br>Pinterest: "monochromatic fashion photoshoot"</p><p><strong>Pixar-style 3D characters</strong><br>Pinterest: "pixar style 3d character render"</p></details>
         </div>
-        <div class="stage spheres" id="sphere-demo">
+        <div class="stage fit-stage spheres" id="sphere-demo">
           <div class="sphere-cell">
             <div class="sphere" aria-label="Portraits, on a spinning sphere" data-kui="carousel-3d shape:sphere gap:48px spin:30s hover:none target:img pause:#sphere-pause lightbox:true">
               <img class="card" src="./assets/modeling/modeling_01.jpg" alt="Silver-haired woman, eyes covered by a red satin blindfold" loading="lazy" />
@@ -758,9 +817,10 @@
           <div class="demo-head">
             <h3>Depth stack</h3>
             <p class="kui-contract"><code data-show-code-caption></code><button type="button" class="kui-show-code-toggle" data-show-code-target="stack-demo">Show code</button></p>
+            <details class="style-note"><summary>Style?</summary><p><strong>Ghibli-style painted landscape</strong><br>Pinterest: "ghibli style landscape painting"</p></details>
           </div>
           <div class="stage stack-stage">
-            <div class="plain-stack" id="stack-demo" aria-label="Painted landscapes, stacked" data-kui="carousel-stack target:img autoplay:2s hover:none pause:#stack-pause lightbox:true">
+            <div class="plain-stack" id="stack-demo" aria-label="Painted landscapes, stacked" data-kui="carousel-stack target:img autoplay:500ms duration:320ms hover:none pause:#stack-pause lightbox:true">
               <img class="card" src="./assets/anim-ghibli/ghibli-01.jpg" alt="A lone tree on a green hilltop under a blue sky" loading="lazy" />
               <img class="card" src="./assets/anim-ghibli/ghibli-02.jpg" alt="A black cat on a stone bridge over a turquoise stream" loading="lazy" />
               <img class="card" src="./assets/anim-ghibli/ghibli-03.jpg" alt="A black cat on a wall above a harbour town and a floating castle" loading="lazy" />
@@ -784,6 +844,7 @@
           <div class="demo-head">
             <h3>Swipe stack</h3>
             <p class="kui-contract"><code data-show-code-caption></code><button type="button" class="kui-show-code-toggle" data-show-code-target="piles-demo">Show code</button></p>
+            <details class="style-note"><summary>Style?</summary><p><strong>Claymorphism 3D</strong><br>Pinterest: "claymorphism 3d character"</p></details>
           </div>
           <div class="stage piles" id="piles-demo">
             <div class="pile-cell">
@@ -813,6 +874,28 @@
             </div>
           </div>
         </article>
+
+        <article class="demo" id="fan-stack">
+          <div class="demo-head">
+            <h3>Fan</h3>
+            <p class="kui-contract"><code data-show-code-caption></code><button type="button" class="kui-show-code-toggle" data-show-code-target="fan-demo">Show code</button></p>
+            <details class="style-note"><summary>Style?</summary><p><strong>Pixar-style 3D characters</strong><br>Pinterest: "pixar style 3d character render"</p></details>
+          </div>
+          <div class="stage stack-stage">
+            <div class="fan" id="fan-demo" aria-label="Animated characters, fanned out" data-kui="carousel-stack shape:fan target:img controls:auto autoplay:2.5s hover:none pause:#fan-pause lightbox:true">
+              <img src="./assets/anim-pixar/pixar-01.jpg" alt="A girl with brown curls in a cream sweater, on gold" loading="lazy" />
+              <img src="./assets/anim-pixar/pixar-03.jpg" alt="A boy winking in a navy hoodie, on orange" loading="lazy" />
+              <img src="./assets/anim-pixar/pixar-05.jpg" alt="A blue-haired boy in stripes with a raccoon on his shoulder" loading="lazy" />
+              <img src="./assets/anim-pixar/pixar-07.jpg" alt="A boy with a scooter, on teal" loading="lazy" />
+              <img src="./assets/anim-pixar/pixar-08.jpg" alt="A girl with braids and teal trousers, on black" loading="lazy" />
+              <img src="./assets/anim-pixar/pixar-09.jpg" alt="A golden puppy sitting on blue" loading="lazy" />
+              <img src="./assets/anim-pixar/pixar-11.jpg" alt="A boy in a lilac cardigan leaning on a purple wall" loading="lazy" />
+            </div>
+            <div class="stage-foot">
+              <button type="button" class="motion-pause" id="fan-pause" aria-label="Pause the fan"></button>
+            </div>
+          </div>
+        </article>
       </section>
 
       <!-- ===================================================== ROWS -->
@@ -825,6 +908,7 @@
           <div class="demo-head">
             <h3>Basic loop</h3>
             <p class="kui-contract"><code data-show-code-caption></code><button type="button" class="kui-show-code-toggle" data-show-code-target="loop-demo">Show code</button></p>
+            <details class="style-note"><summary>Style?</summary><p><strong>Octane / C4D pastel 3D render</strong><br>Pinterest: "c4d octane render surreal pastel"</p></details>
           </div>
           <div class="stage">
             <div class="row" id="loop-demo" aria-label="Iridescent 3D renders, in a looping row" data-kui="carousel-loop target:figure spin:30s hover:none pause:#plain-pause lightbox:true">
@@ -849,6 +933,27 @@
             </div>
             <div class="stage-foot">
               <button type="button" class="motion-pause" id="plain-pause" aria-label="Pause"></button>
+            </div>
+          </div>
+        </article>
+
+        <article class="demo" id="loop-panels">
+          <div class="demo-head">
+            <h3>Panels</h3>
+            <p class="kui-contract"><code data-show-code-caption></code><button type="button" class="kui-show-code-toggle" data-show-code-target="panels-demo">Show code</button></p>
+            <details class="style-note"><summary>Style?</summary><p><strong>Floating-island fantasy concept art</strong><br>Pinterest: "floating islands fantasy concept art"</p></details>
+          </div>
+          <div class="stage">
+            <div class="panels" id="panels-demo" aria-label="Floating islands, as expanding panels" data-kui="carousel-loop shape:panels target:img controls:auto copies:auto autoplay:3s hover:none pause:#panels-pause lightbox:true">
+              <img src="./assets/fantasy-islands/island-01.jpg" alt="A ruined clock-tower castle on a floating rock with three waterfalls" loading="lazy" />
+              <img src="./assets/fantasy-islands/island-03.jpg" alt="A lantern-lit floating island at purple and orange dusk" loading="lazy" />
+              <img src="./assets/fantasy-islands/island-05.jpg" alt="A farmhouse island with waterfalls and airships in a bright sky" loading="lazy" />
+              <img src="./assets/fantasy-islands/island-07.jpg" alt="A floating island with a pink blossom tree and a purple waterfall" loading="lazy" />
+              <img src="./assets/fantasy-islands/island-09.jpg" alt="A blossom tree and waterfall on a floating rock under a huge moon" loading="lazy" />
+              <img src="./assets/fantasy-islands/island-11.jpg" alt="A lone floating island with a tower above an ocean of clouds" loading="lazy" />
+            </div>
+            <div class="stage-foot">
+              <button type="button" class="motion-pause" id="panels-pause" aria-label="Pause the panels"></button>
             </div>
           </div>
         </article>
@@ -880,6 +985,7 @@
           <div class="demo-head">
             <h3>Card parallax</h3>
             <p class="kui-contract"><code data-show-code-caption></code><button type="button" class="kui-show-code-toggle" data-show-code-target="parallax-demo">Show code</button></p>
+            <details class="style-note"><summary>Style?</summary><p><strong>Painterly neon 3D (Arcane feel)</strong><br>Pinterest: "painterly 3d illustration neon"</p></details>
           </div>
           <div class="stage">
             <div class="row parallax" id="parallax-demo" aria-label="Neon painted busts and portraits with a parallax inside each frame" data-kui="carousel-loop target:figure spin:30s hover:none pause:#parallax-pause lightbox:true">
@@ -921,6 +1027,7 @@
           <div class="demo-head">
             <h3>Right-to-left ticker</h3>
             <p class="kui-contract"><code data-show-code-caption></code><button type="button" class="kui-show-code-toggle" data-show-code-target="rtl-demo">Show code</button></p>
+            <details class="style-note"><summary>Style?</summary><p><strong>Retro-futurist space-age fashion</strong><br>Pinterest: "retro futurism space age fashion photography"</p></details>
           </div>
           <div class="stage">
             <div class="row ticker-rtl" id="rtl-demo" dir="rtl" aria-label="Space-age portraits, on a right-to-left ticker" data-kui="carousel-loop spin:20s hover:none copies:auto pause:#rtl-pause lightbox:true">
@@ -945,6 +1052,7 @@
           <div class="demo-head">
             <h3>Autoplay timer</h3>
             <p class="kui-contract"><code data-show-code-caption></code><button type="button" class="kui-show-code-toggle" data-show-code-target="autoplay-demo">Show code</button></p>
+            <details class="style-note"><summary>Style?</summary><p><strong>Storybook 3D concept art</strong><br>Pinterest: "storybook 3d animation concept art"</p></details>
           </div>
           <div class="stage">
             <div class="row timer-row" id="autoplay-demo" aria-label="Storybook scenes, stepping on a timer" data-kui="carousel-loop target:img copies:auto autoplay:3s hover:none timer:true pause:#autoplay-pause lightbox:true">
@@ -968,6 +1076,7 @@
           <div class="demo-head">
             <h3>Scaling dots</h3>
             <p class="kui-contract"><code data-show-code-caption></code><button type="button" class="kui-show-code-toggle" data-show-code-target="scaling-demo">Show code</button></p>
+            <details class="style-note"><summary>Style?</summary><p><strong>Modern ukiyo-e</strong><br>Pinterest: "modern ukiyo-e illustration"</p></details>
           </div>
           <div class="stage" id="scaling-demo">
             <div class="row" aria-label="Ukiyo-e portraits and scenes, with scaling dots" data-kui="carousel-loop target:img copies:auto controls:dots autoplay:3s hover:none pause:#scale-pause lightbox:true">
@@ -990,6 +1099,7 @@
           <div class="demo-head">
             <h3>Arrows and numbers</h3>
             <p class="kui-contract"><code data-show-code-caption></code><button type="button" class="kui-show-code-toggle" data-show-code-target="arrows-demo">Show code</button></p>
+            <details class="style-note"><summary>Style?</summary><p><strong>Modern ukiyo-e</strong><br>Pinterest: "modern ukiyo-e illustration"</p></details>
           </div>
           <div class="stage" id="arrows-demo">
             <div class="row" aria-label="More ukiyo-e images, with arrows and numbers" data-kui="carousel-loop target:img copies:auto controls:auto autoplay:3s hover:none pause:#arrow-pause lightbox:true">
@@ -1012,6 +1122,7 @@
           <div class="demo-head">
             <h3>Thumbnail controls</h3>
             <p class="kui-contract"><code data-show-code-caption></code><button type="button" class="kui-show-code-toggle" data-show-code-target="thumbs-demo">Show code</button></p>
+            <details class="style-note"><summary>Style?</summary><p><strong>Storybook 3D concept art</strong><br>Pinterest: "storybook 3d animation concept art"</p></details>
           </div>
           <div class="stage" id="thumbs-demo">
             <div class="row" aria-label="Storybook scenes, with thumbnails" data-kui="carousel-loop target:img copies:auto controls:thumbs autoplay:3s hover:none pause:#thumb-pause lightbox:true">
@@ -1042,6 +1153,7 @@
             <div class="demo-head">
               <h3>Scroll-speed wave</h3>
               <p class="kui-contract"><code data-show-code-caption></code><button type="button" class="kui-show-code-toggle" data-show-code-target="ripple-demo">Show code</button></p>
+              <details class="style-note"><summary>Style?</summary><p><strong>Layered paper-cut art</strong><br>Pinterest: "layered paper cut art 3d colorful"</p></details>
             </div>
             <div class="stage">
               <div class="row ripple" id="ripple-demo" aria-label="Paper-cut art, in a wave driven by scroll" data-kui="carousel-loop copies:auto timeline:scroll distance:200vh speed:true lightbox:true">
@@ -1067,6 +1179,7 @@
             <div class="demo-head">
               <h3>Scroll-speed tilt</h3>
               <p class="kui-contract"><code data-show-code-caption></code><button type="button" class="kui-show-code-toggle" data-show-code-target="tilt-demo">Show code</button></p>
+              <details class="style-note"><summary>Style?</summary><p><strong>Floating-island fantasy concept art</strong><br>Pinterest: "floating islands fantasy concept art"</p></details>
             </div>
             <div class="stage">
               <div class="row tilted" id="tilt-demo" aria-label="Twelve floating fantasy islands, leaning with scroll speed" data-kui="carousel-loop copies:auto timeline:scroll distance:200vh speed:true lightbox:true">
@@ -1098,6 +1211,7 @@
           <div class="demo-head">
             <h3>Rotating depth line</h3>
             <p class="kui-contract"><code data-show-code-caption></code><button type="button" class="kui-show-code-toggle" data-show-code-target="line-demo">Show code</button></p>
+            <details class="style-note"><summary>Style?</summary><p><strong>1930s rubber-hose cartoon</strong><br>Pinterest: "rubber hose cartoon 1930s"</p></details>
           </div>
           <div class="stage line-clip">
             <div class="line line-show" id="line-demo" aria-label="Nine rubber-hose cartoons on a depth line" data-kui="carousel-loop shape:line rise:-60px depth:120px perspective:1000px yaw:-25deg spin:30s hover:none pause:#line-pause target:figure lightbox:true">
@@ -1121,6 +1235,7 @@
             <div class="demo-head">
               <h3>Scroll-speed depth line</h3>
               <p class="kui-contract"><code data-show-code-caption></code><button type="button" class="kui-show-code-toggle" data-show-code-target="velocity-demo">Show code</button></p>
+              <details class="style-note"><summary>Style?</summary><p><strong>Bioluminescent fantasy forest</strong><br>Pinterest: "bioluminescent forest fantasy"</p></details>
             </div>
           <div class="scroll-pin">
             <div class="stage line-clip">
@@ -1142,10 +1257,28 @@
           </div>
         </article>
 
+        <article class="demo scroll-area" id="gallery-curve-scroll">
+          <div class="demo-head">
+            <h3>Scroll-driven curve</h3>
+            <p class="kui-contract"><code data-show-code-caption></code><button type="button" class="kui-show-code-toggle" data-show-code-target="curve-scroll-demo">Show code</button></p>
+            <details class="style-note"><summary>Style?</summary><p><strong>Bioluminescent fantasy forest</strong><br>Pinterest: "bioluminescent forest fantasy"</p></details>
+          </div>
+          <div class="scroll-pin">
+            <div class="stage" id="curve-scroll-demo" aria-label="Curving forest scenes, driven by scroll" data-kui="carousel-3d shape:curve timeline:scroll distance:200vh">
+              <figure><img src="./assets/fantasy-glowforest/glowforest-02.jpg" alt="Violet trees beside a starlit stream" width="900" height="1600" loading="lazy" /></figure>
+              <figure><img src="./assets/fantasy-glowforest/glowforest-08.jpg" alt="Glowing stags in a neon forest" width="900" height="1600" loading="lazy" /></figure>
+              <figure><img src="./assets/fantasy-glowforest/glowforest-09.jpg" alt="Lime-green mushrooms in a mossy woodland" width="900" height="1600" loading="lazy" /></figure>
+              <figure><img src="./assets/fantasy-glowforest/glowforest-10.jpg" alt="Teal mushrooms on a dark log" width="900" height="1600" loading="lazy" /></figure>
+              <figure><img src="./assets/fantasy-glowforest/glowforest-12.jpg" alt="A willow tree with pink lights beside a lake" width="900" height="1600" loading="lazy" /></figure>
+            </div>
+          </div>
+        </article>
+
         <article class="demo" id="gallery-archive">
           <div class="demo-head">
             <h3>Column or line</h3>
             <p class="kui-contract"><code data-show-code-caption></code><button type="button" class="kui-show-code-toggle" data-show-code-target="archive-demo">Show code</button></p>
+            <details class="style-note"><summary>Style?</summary><p><strong>Claymorphism 3D</strong><br>Pinterest: "claymorphism 3d character"</p></details>
           </div>
           <div class="pill-row" role="group" aria-label="Choose the archive arrangement" data-kui="switcher stage:#archive-demo attribute:data-layout">
             <button type="button" value="column">Column</button>
@@ -1181,6 +1314,7 @@
           <article class="show-card" id="carousel-slide">
             <h3><code>carousel-slide</code></h3>
             <p class="kui-contract"><code data-show-code-caption></code><button type="button" class="kui-show-code-toggle" data-show-code-target="slide-demo">Show code</button></p>
+            <details class="style-note"><summary>Style?</summary><p><strong>Paper &amp; puppet stop-motion</strong><br>Pinterest: "stop motion animation puppet"</p></details>
             <div class="show" id="slide-demo" aria-label="Paper and puppet stop-motion clips, sliding" data-kui="carousel-slide autoplay:4s hover:none target:'.show-list > li' media:active, lightbox">
               <ul class="show-list">
                 <li><video src="./assets/anim-video/stopmo-02.mp4" poster="./assets/anim-video/stopmo-02-poster.jpg" muted loop playsinline preload="none" aria-label="A paper cloud castle on a teal ground"></video></li>
@@ -1194,6 +1328,7 @@
           <article class="show-card" id="carousel-fade">
             <h3><code>carousel-fade</code></h3>
             <p class="kui-contract"><code data-show-code-caption></code><button type="button" class="kui-show-code-toggle" data-show-code-target="fade-demo">Show code</button></p>
+            <details class="style-note"><summary>Style?</summary><p><strong>1930s rubber-hose cartoon</strong><br>Pinterest: "rubber hose cartoon 1930s"</p></details>
             <div class="show" id="fade-demo" aria-label="Rubber-hose cartoons, fading" data-kui="carousel-fade autoplay:4s hover:none target:'.show-list > li', lightbox">
               <ul class="show-list">
                 <li><img src="./assets/anim-rubberhose/rubberhose-10.jpg" alt="A 1930s cartoon dog trotting down a street" loading="lazy" /></li>
@@ -1205,10 +1340,40 @@
           </article>
         </div>
 
+        <article class="demo" id="carousel-warp">
+          <div class="demo-head">
+            <h3>Warp slideshow</h3>
+            <p class="kui-contract"><code data-show-code-caption></code><button type="button" class="kui-show-code-toggle" data-show-code-target="warp-advanced">Show code</button></p>
+            <details class="style-note"><summary>Style?</summary><p><strong>Candy-coloured architecture</strong><br>Pinterest: "candy colored architecture photography"</p><p><strong>Ghibli-style painted landscape</strong><br>Pinterest: "ghibli style landscape painting"</p></details>
+          </div>
+          <div id="warp-advanced" data-kui="pause-scope pause:#warp-advanced-pause">
+            <div class="shows">
+              <div class="show" aria-label="Colourful cityscapes" data-kui="carousel-warp autoplay:5s target:'.show-list > li'">
+                <ul class="show-list">
+                  <li><img src="./assets/candy-architecture/candy-16.jpg" alt="A pink terrace and an orange door" loading="lazy" /></li>
+                  <li><img src="./assets/candy-architecture/candy-19.jpg" alt="White curved buildings under blue sky" loading="lazy" /></li>
+                  <li><img src="./assets/candy-architecture/candy-22.jpg" alt="A pink cloud shaped like a skyscraper" loading="lazy" /></li>
+                </ul>
+              </div>
+              <div class="show" aria-label="Painted countryside" data-kui="carousel-warp autoplay:6s target:'.show-list > li'">
+                <ul class="show-list">
+                  <li><img src="./assets/anim-ghibli/ghibli-01.jpg" alt="A lone tree on a green hilltop" loading="lazy" /></li>
+                  <li><img src="./assets/anim-ghibli/ghibli-04.jpg" alt="A pink blossom tree reflected in a lake" loading="lazy" /></li>
+                  <li><img src="./assets/anim-ghibli/ghibli-10.jpg" alt="A cottage and a swing beneath a huge cloud" loading="lazy" /></li>
+                </ul>
+              </div>
+            </div>
+            <div class="stage-foot">
+              <button type="button" class="btn" id="warp-advanced-pause" aria-label="Pause both slideshows"></button>
+            </div>
+          </div>
+        </article>
+
         <article class="demo" id="carousel">
           <div class="demo-head">
             <h3>Step deck</h3>
             <p class="kui-contract"><code data-show-code-caption></code><button type="button" class="kui-show-code-toggle" data-show-code-target="deck-demo">Show code</button></p>
+            <details class="style-note"><summary>Style?</summary><p><strong>Retro-futurist space-age fashion</strong><br>Pinterest: "retro futurism space age fashion photography"</p></details>
           </div>
           <div class="stage">
             <div class="deck-shell" id="deck-demo" data-kui="carousel target:.deck-slide controls:auto peek:56% rest:0.6 main:0.85 autoplay:4s hover:none pause:#deck-pause lightbox:true">
@@ -1231,11 +1396,12 @@
         <article class="demo" data-od-id="vertical-decks">
           <div class="demo-head">
             <h3>Vertical decks</h3>
+            <details class="style-note"><summary>Style?</summary><p><strong>Retro-futurist space-age fashion</strong><br>Pinterest: "retro futurism space age fashion photography"</p></details>
           </div>
           <div class="stage vdecks">
             <div class="vdeck-card">
               <h4>With <code>swipe-y</code></h4>
-              <p class="kui-contract"><code>&lt;div data-kui="swipe-y"&gt;&lt;div data-kui="carousel target:.vdeck-slide controls:auto …"&gt;</code><button type="button" class="kui-show-code-toggle" data-show-code-target="vdeck-swipe-demo">Show code</button></p>
+              <p class="kui-contract"><code data-show-code-caption></code><button type="button" class="kui-show-code-toggle" data-show-code-target="vdeck-swipe-demo">Show code</button></p>
               <div class="vdeck-swipe" id="vdeck-swipe-demo" data-kui="swipe-y">
                 <div class="vdeck" data-kui="carousel target:.vdeck-slide controls:auto peek:56% rest:0.6 main:0.85">
                   <div class="vdeck-viewport">
@@ -1280,6 +1446,7 @@
           <div class="demo-head">
             <h3><code>marquee</code></h3>
             <p class="kui-contract"><code data-show-code-caption></code><button type="button" class="kui-show-code-toggle" data-show-code-target="marquee-demo">Show code</button></p>
+            <details class="style-note"><summary>Style?</summary><p><strong>Retro-futurist space-age fashion</strong><br>Pinterest: "retro futurism space age fashion photography"</p><p><strong>Candy-coloured architecture</strong><br>Pinterest: "candy colored architecture photography"</p></details>
           </div>
           <div class="marquee-view">
             <div id="marquee-demo" data-kui="marquee 50s">

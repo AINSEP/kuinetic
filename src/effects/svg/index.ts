@@ -31,7 +31,7 @@ import {
   stylesheetTimingPrepare,
   strokeGeometry,
 } from '../shared.js'
-import { withIconParts } from './icon-parts.js'
+import { bindClickToggle, withIconParts } from './icon-parts.js'
 import { prepareMorphLoop, resolveMorphDestination } from './morph-loop.js'
 import { TEXT_PATH_PRIMITIVE } from './text-path.js'
 import { cloneParameters } from '../../core/descriptor-bindings.js'
@@ -139,29 +139,65 @@ const PATH_DRAW_PRIMITIVE: Primitive = {
   variantFor: (spec) => spec.name === 'gradient-stroke' ? {} : strokeGeometry,
 }
 
-/**
- * A clip-path wipe over a shape that is already painted. An optional stationary outline sits
- * behind it without taking part in the animation.
- */
+function mountFillOutline(el: Element, doc: Document): SVGPathElement | undefined {
+  const namespace = 'http://www.w3.org/2000/svg'
+  if (el.namespaceURI !== namespace || el.localName !== 'path') return
+  const outline = doc.createElementNS(namespace, 'path')
+  for (const name of ['d', 'transform']) {
+    const value = el.getAttribute(name)
+    if (value !== null) outline.setAttribute(name, value)
+  }
+  outline.setAttribute('aria-hidden', 'true')
+  outline.setAttribute('data-kui-part', 'outline')
+  el.before(outline)
+  return outline
+}
+
+function bindFillToggle(el: Element, ctx: PrepareContext): void {
+  const button = el.closest('button')
+  if (!button || button.namespaceURI !== 'http://www.w3.org/1999/xhtml') {
+    ctx.warn('fill toggle:click requires a native button')
+    return
+  }
+  if (!ctx.reducedMotion && !ctx.drivePlayback) {
+    ctx.warn('fill toggle:click requires a separate animation target. Move the fill to a child of the button.')
+    return
+  }
+  const attrs = createAttributeLedger(el)
+  ctx.signal.addEventListener('abort', () => attrs.restore(), { once: true })
+  let clicked = false
+  bindClickToggle(button, 'aria-pressed', ctx.signal, (on, initial) => {
+    if (ctx.reducedMotion) {
+      attrs.set('data-kui-fill-pressed', String(on))
+      return
+    }
+    if (!initial) {
+      clicked = true
+      ctx.drivePlayback?.(on)
+    } else if (on) {
+      // The animator is still installing the instances and gate during prepare.
+      queueMicrotask(() => {
+        if (!ctx.signal.aborted && !clicked) ctx.drivePlayback?.(true, true)
+      })
+    }
+  })
+}
+
+/** A clip-path wipe with an optional stationary outline and button-driven playback. */
 const SHAPE_FILL_PRIMITIVE: Primitive = {
   ...primitiveFromDescriptor(SHAPE_FILL_DESCRIPTOR),
-  variantFor: spec => spec.params.outline === 'true' ? {
-    prepare(el, _params, ctx) {
-      const namespace = 'http://www.w3.org/2000/svg'
-      if (el.namespaceURI !== namespace || el.localName !== 'path') {
-        return { ...inertInstance(), setupOnly: true }
-      }
-      const outline = ctx.doc.createElementNS(namespace, 'path')
-      for (const name of ['d', 'transform']) {
-        const value = el.getAttribute(name)
-        if (value !== null) outline.setAttribute(name, value)
-      }
-      outline.setAttribute('aria-hidden', 'true')
-      outline.setAttribute('data-kui-part', 'outline')
-      el.before(outline)
-      return { ...inertInstance(() => outline.remove()), setupOnly: true }
-    },
-  } : {},
+  variantFor(spec) {
+    const toggle = spec.params.toggle === 'click'
+    if (!toggle && spec.params.outline !== 'true') return {}
+    return {
+      ...(toggle && { defaultActivation: 'manual' }),
+      prepare(el, params, ctx) {
+        if (params.is('toggle', 'click')) bindFillToggle(el, ctx)
+        const outline = params.is('outline') ? mountFillOutline(el, ctx.doc) : undefined
+        return { ...inertInstance(() => outline?.remove()), setupOnly: true }
+      },
+    }
+  },
 }
 
 /**
@@ -220,6 +256,16 @@ const ICON_TOGGLE_PRIMITIVE: Primitive = {
   ),
 }
 
+function nameMorphPath(el: Element, label: string): Cleanup | undefined {
+  if (!label || el.localName !== 'path') return
+  const attrs = createAttributeLedger(el)
+  if (!el.hasAttribute('role')) attrs.set('role', 'img')
+  if (!el.hasAttribute('aria-label') && !el.hasAttribute('aria-labelledby')) {
+    attrs.set('aria-label', label)
+  }
+  return attrs.restore
+}
+
 export const SVG_PRIMITIVES: Primitive[] = [
   TEXT_PATH_PRIMITIVE,
   {
@@ -238,7 +284,16 @@ export const SVG_PRIMITIVES: Primitive[] = [
     // No `withTimingContract` wrapper: this primitive honours all three tokens, so there is
     // nothing for one to warn about.
     prepare(el, params, ctx) {
-      if (params.is('loop')) return deferredInstance(() => prepareMorphLoop(el, params, ctx))
+      const restoreName = nameMorphPath(el, params.text('label').trim())
+      if (params.is('loop')) {
+        const loop = deferredInstance(() => prepareMorphLoop(el, params, ctx))
+        const destroy = loop.destroy
+        loop.destroy = () => {
+          destroy()
+          restoreName?.()
+        }
+        return loop
+      }
       const attrs = createAttributeLedger(el)
       const { start, end } = resolveActivationSpec(ctx.activation ?? 'load')
       const focusable = [start, end].some((trigger) => trigger?.kind === 'events' &&
@@ -266,6 +321,7 @@ export const SVG_PRIMITIVES: Primitive[] = [
         destroy() {
           disarm()
           attrs.restore()
+          restoreName?.()
         },
       })
     },

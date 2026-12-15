@@ -108,25 +108,11 @@ describe('pseudo-element ownership', () => {
    * `beam-border + cursor-spotlight` and `beam-border-auto + cursor-spotlight`. That is the list
    * shrinking for the right reason, and it is the only reason it may ever shrink.
    *
-   * One pair joined it: `border-draw + redaction-reveal`. `redaction-reveal` lives in
-   * `catalog/text.ts`, which belonged to a different cluster when this landed, so it is the one
-   * `::before` painter still outside the token — and every pair *it* forms stays reported here for
-   * that single reason. Adding `pseudo-before` to `redaction-reveal`'s primitive empties the
-   * `::before` half of this list completely; nothing else is needed, and no other name is involved.
-   *
-   * A fifth `::before` pair joined for the identical reason: `proximity-glow`
-   * (`catalog/interaction-proximity.ts`, the bento-grid cross-element pointer glow) also joined
-   * `pseudo-before` on arrival, which is why it refuses outright against the four existing members
-   * rather than appearing here against any of them — `redaction-reveal` is still the one painter
-   * standing outside the token, so it is still the only name every reported pair shares.
+   * Redaction and gradient rings also declare `pseudo-before`, so every pairing with those
+   * effects is refused when the two would paint the same pseudo-element.
    */
   it('names every disjoint-channel pair that paints a colliding property on the same pseudo-element', () => {
     expect(pseudoElementCollisions(scannedCss, channelsOf)).toEqual([
-      "beam-border + redaction-reveal (::before): background, content, inset, position",
-      "beam-border-auto + redaction-reveal (::before): background, content, inset, position",
-      "border-draw + redaction-reveal (::before): background, content, inset, position",
-      "cursor-spotlight + redaction-reveal (::before): background, content, inset, position",
-      "proximity-glow + redaction-reveal (::before): background, content, inset, position",
       "shine-sweep + underline-center (::after): background, content, position",
       "shine-sweep + underline-slide (::after): background, content, position",
     ])

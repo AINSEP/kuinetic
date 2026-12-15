@@ -20,8 +20,30 @@
  * INVARIANT: a keyframe may only write properties belonging to its primitive's declared channels.
  * `test/css-invariants.test.ts` enforces this against these files. This one compiles no keyframes
  * at all — a ring has no from-state and no end, it has a position — so the transitions below are
- * ordinary CSS on properties the `skew` channel covers (`transform`).
+ * ordinary CSS on properties the `skew` channel covers (`transform`, and the registered
+ * `--kui-sphere-angle` the sphere interpolates in its place).
  */
+@property --kui-curve-distance {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 0;
+}
+
+/*
+ * The sphere's copy of the ring angle, registered so it can interpolate.
+ *
+ * `--kui-ring-angle` is an ordinary custom property: it recomputes instantly from the slot's offset,
+ * so a step change moves it in one frame. The sphere's placement, billboard and depth blur all read
+ * it, and only `transform` was transitioned, so the billboard and the blur snapped to the
+ * destination while the card was still travelling. A registered `<angle>` transitions like any
+ * animatable property, so one transition on this property moves all three together.
+ */
+@property --kui-sphere-angle {
+  syntax: "<angle>";
+  inherits: true;
+  initial-value: 0deg;
+}
+
 @layer kui.effects {
   /* `:not([data-kui-fx])`: only until the runtime arrives. See "before the runtime" below. */
   [data-kui~='carousel-loop']:not([data-kui-fx]), [data-kui-fx~='carousel-loop'] {
@@ -123,6 +145,7 @@
      * falls back to the radius they wanted.
      */
     --kui-ring-fit: initial;
+    --kui-sphere-depth-blur: initial;
   }
 
   /*
@@ -615,7 +638,7 @@
    * The grid centres the cards without measuring them. Each card projects its own depth, so
    * the stage can clip at the viewport without depending on a shared preserve-3d context.
    */
-  [data-kui-ring-shape='coverflow'] {
+  :is([data-kui-ring-shape='coverflow'], [data-kui-ring-shape='curve']) {
     grid-template-columns: minmax(0, 1fr);
     min-inline-size: 0;
     max-inline-size: 100%;
@@ -625,7 +648,7 @@
     isolation: isolate;
   }
 
-  [data-kui-ring-shape='coverflow'] [data-kui-step-offset] {
+  :is([data-kui-ring-shape='coverflow'], [data-kui-ring-shape='curve']) [data-kui-step-offset] {
     --kui-coverflow-place: calc(var(--kui-offset, 0) - var(--kui-ring-drift));
     --kui-coverflow-distance: max(var(--kui-coverflow-place), -1 * var(--kui-coverflow-place));
     --kui-coverflow-angle: calc(clamp(-1, var(--kui-coverflow-place), 1) * -52deg);
@@ -643,13 +666,71 @@
     transition-property: transform, opacity, visibility, z-index;
   }
 
-  [data-kui-ring-shape='coverflow'] img[data-kui-step-offset] {
+  :is([data-kui-ring-shape='coverflow'], [data-kui-ring-shape='curve']) img[data-kui-step-offset] {
     inline-size: 100%;
     block-size: auto;
   }
 
-  [data-kui-ring-shape='coverflow'] [data-kui-ring-face='back'] {
+  :is([data-kui-ring-shape='coverflow'], [data-kui-ring-shape='curve']) [data-kui-ring-face='back'] {
     visibility: hidden;
+  }
+
+  /* Curve cards bend on the same playhead as the coverflow placement. */
+  [data-kui-ring-shape='curve'] [data-kui-step-offset] {
+    position: relative;
+    container-type: inline-size;
+    inline-size: min(58%, 28rem);
+    max-inline-size: none;
+    margin: 0;
+    --kui-coverflow-angle: calc(clamp(-1, var(--kui-coverflow-place), 1) * -36deg);
+    --kui-curve-distance: var(--kui-coverflow-distance);
+    transition-property: transform, opacity, visibility, z-index, --kui-curve-distance;
+  }
+  /* Keep the mesh in the image's row so captions get their own space. */
+  [data-kui-ring-shape='curve'] [data-kui-step-offset]:has(> [data-kui-curve-mesh]) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-content: start;
+  }
+  [data-kui-ring-shape='curve'] [data-kui-step-offset] > img:has(+ [data-kui-curve-mesh]) {
+    grid-area: 1 / 1;
+  }
+  [data-kui-ring-shape='curve'] [data-kui-step-offset] > img {
+    display: block;
+    inline-size: 100%;
+    block-size: auto;
+  }
+  [data-kui-ring-shape='curve'] [data-kui-step-offset]:has(> [data-kui-curve-mesh][style]) {
+    transform-style: preserve-3d;
+    /* Fade the strips individually, keeping the slot's 3D context intact. */
+    opacity: 1;
+  }
+  [data-kui-ring-shape='curve'] [data-kui-step-offset] > img:has(+ [data-kui-curve-mesh][style]) {
+    opacity: 0;
+  }
+  [data-kui-curve-mesh] {
+    grid-area: 1 / 1;
+    place-self: stretch;
+    position: relative;
+    pointer-events: none;
+    transform-style: preserve-3d;
+  }
+  [data-kui-curve-mesh][style] > span {
+    --kui-strip-width: calc(100cqw / 12);
+    --kui-strip-step: calc((38deg + min(1, var(--kui-curve-distance)) * 48deg) / 12);
+    --kui-strip-angle: calc((var(--kui-curve-strip) - 5.5) * var(--kui-strip-step));
+    --kui-strip-radius: calc(var(--kui-strip-width) / (2 * tan(var(--kui-strip-step) / 2)));
+    position: absolute;
+    inset-block: 0;
+    left: 50%;
+    /* A two-pixel overlap covers antialiasing at each projected join. */
+    inline-size: calc(var(--kui-strip-width) + 2px);
+    background: var(--kui-curve-image) no-repeat;
+    background-size: 100cqw 100%;
+    background-position: calc(-1 * var(--kui-curve-strip) * var(--kui-strip-width) + 1px) 0;
+    transform: translateX(-50%) translateZ(calc(-1 * var(--kui-strip-radius)))
+      rotateY(var(--kui-strip-angle)) translateZ(var(--kui-strip-radius));
+    opacity: clamp(0, 3 - var(--kui-curve-distance) * 2, 1);
   }
 
   /*
@@ -731,6 +812,20 @@
       rotateY(var(--kui-ring-angle)) translateZ(var(--kui-ring-radius)) var(--kui-ring-billboard,);
     transition-property: transform, opacity;
   }
+  /* Around a horizontal pole, take pitch out of each card and yaw its face instead. */
+  [data-kui-ring-shape='helix'][data-kui-ring-axis='x'] [data-kui-step-offset] {
+    transform: rotateY(var(--kui-ring-tilt))
+      translateX(calc(var(--kui-helix-place) * var(--kui-helix-rise, 32px)))
+      rotateX(var(--kui-ring-angle)) translateZ(var(--kui-ring-radius))
+      rotateX(calc(-1 * var(--kui-ring-angle)))
+      rotateY(calc(var(--kui-helix-yaw, var(--kui-ring-angle)) - var(--kui-ring-tilt)));
+  }
+  [data-kui-ring-shape='helix'][data-kui-ring-axis='x'][data-kui-ring-facing='camera'] [data-kui-step-offset] {
+    --kui-helix-yaw: 0deg;
+  }
+  [data-kui-ring-shape='helix'][data-kui-ring-axis='x'][data-kui-ring-facing='camera'] [data-kui-step-offset] > * {
+    transform: none;
+  }
   [data-kui-ring-shape='helix'][data-kui-ring-facing='camera'] [data-kui-step-offset]:has(> *) {
     opacity: 1;
   }
@@ -743,22 +838,64 @@
     transition: none;
   }
   [data-kui-ring-shape='sphere'] {
+    --kui-sphere-tilt: calc(var(--kui-ring-tilt) + var(--kui-sphere-pitch, 0deg));
     scale: var(--kui-shape-fit, 1);
     min-block-size: var(--kui-shape-height, calc(2 * var(--kui-sphere-radius, 200px) + var(--kui-item-height, 180px)));
   }
   [data-kui-ring-shape='sphere'] [data-kui-step-offset] {
     --kui-ring-radius: var(--kui-sphere-radius, 200px);
+    --kui-sphere-angle: var(--kui-ring-angle);
     backface-visibility: visible;
-    transform: rotateX(calc(var(--kui-ring-tilt) + var(--kui-sphere-pitch, 0deg))) rotateY(var(--kui-ring-angle))
+    transform: rotateX(var(--kui-sphere-tilt)) rotateY(var(--kui-sphere-angle))
       rotateX(var(--kui-sphere-lat, 0deg)) translateZ(var(--kui-ring-radius)) var(--kui-ring-billboard,);
+    /*
+     * Only the angle is transitioned; `transform` then follows it frame by frame instead of
+     * interpolating its own matrix, which is what keeps placement, billboard and blur in step.
+     * Duration, ease and delay stay the ring's from the slot rule above, and the drag/spin/wrap
+     * rules still zero the duration.
+     */
+    transition-property: --kui-sphere-angle;
   }
+  /*
+   * The sphere's billboard belongs to the slot, not to the artwork.
+   *
+   * The counter-rotation composes with the placement as a pure translation - the rotations
+   * cancel exactly - so the slot's plane ends up square to the camera at the card's own z.
+   * That is the plane the browser sorts by, and it is the only plane the depth blur may
+   * touch: `filter` is a grouping property, so filtering the billboarded artwork used to
+   * defeat the `preserve-3d` on the element carrying the 3D transform, collapse the
+   * artwork's sorting plane, and let the far slide paint (and hit) above the near one.
+   * Keeping the billboard here leaves the filtered artwork flat content inside a correctly
+   * sorted plane. The composite matrix is unchanged, so nothing moves on screen.
+   */
+  [data-kui-ring-shape='sphere'][data-kui-ring-facing='camera']:not([data-kui-ring-plane='screen']) [data-kui-step-offset] {
+    --kui-ring-billboard: rotateX(calc(-1 * var(--kui-sphere-lat, 0deg))) rotateY(calc(-1 * var(--kui-sphere-angle)))
+      rotateX(calc(-1 * var(--kui-sphere-tilt)));
+    /*
+     * Flat, like every other ring slot. The billboard is on this element now and its children are
+     * flat below, so the slot has no 3D content of its own to preserve; a nested 3D context here
+     * only stops Chromium depth-sorting the slot against its siblings, and the far card then wins
+     * the hit test by DOM order.
+     */
+    transform-style: flat;
+  }
+  /* The slot carries the billboard now; its children stay flat so a filter on one cannot flatten the 3D. */
   [data-kui-ring-shape='sphere'][data-kui-ring-facing='camera']:not([data-kui-ring-plane='screen']) [data-kui-step-offset] > * {
-    transform: rotateX(calc(-1 * var(--kui-sphere-lat, 0deg))) rotateY(calc(-1 * var(--kui-ring-angle)))
-      rotateX(calc(-1 * (var(--kui-ring-tilt) + var(--kui-sphere-pitch, 0deg))));
+    transform: none;
+    transform-style: flat;
   }
   [data-kui-ring-shape='sphere'][data-kui-ring-facing='camera']:not([data-kui-ring-plane='screen']) img[data-kui-step-offset] {
-    --kui-ring-billboard: rotateX(calc(-1 * var(--kui-sphere-lat, 0deg))) rotateY(calc(-1 * var(--kui-ring-angle)))
-      rotateX(calc(-1 * (var(--kui-ring-tilt) + var(--kui-sphere-pitch, 0deg))));
+    --kui-ring-billboard: rotateX(calc(-1 * var(--kui-sphere-lat, 0deg))) rotateY(calc(-1 * var(--kui-sphere-angle)))
+      rotateX(calc(-1 * var(--kui-sphere-tilt)));
+  }
+  [data-kui-ring-shape='sphere'][data-kui-ring-depth-blur='true'] [data-kui-step-offset] > [data-kui-sphere-artwork] {
+    /* The slot centre's Z divided by the radius, from the same rotations as its placement. */
+    --kui-sphere-z: calc(
+      cos(var(--kui-sphere-tilt)) * cos(var(--kui-sphere-angle)) * cos(var(--kui-sphere-lat, 0deg))
+        - sin(var(--kui-sphere-tilt)) * sin(var(--kui-sphere-lat, 0deg))
+    );
+    /* Filter the flat artwork so the slot can still carry its billboard into the 3D context. */
+    filter: blur(calc(clamp(0, (1 - var(--kui-sphere-z)) / 2, 1) * max(0px, var(--kui-sphere-depth-blur))));
   }
   /* Panels grow in place; changing the three-card window never translates the strip. */
   [data-kui-row-shape='panels'] {

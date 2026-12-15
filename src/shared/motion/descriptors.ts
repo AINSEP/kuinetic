@@ -1,5 +1,6 @@
 import type {
   Activation,
+  Channel,
   EffectPhase,
   NamedActivation,
   ParameterSchema,
@@ -8,6 +9,13 @@ import type {
   Timeline,
 } from '../types.js'
 import type { TweenDirection } from '../tween/model.js'
+
+/** Host-free primitives, presets and fixed keyframe tracks for one tier. */
+export interface TierCatalog {
+  readonly primitives: readonly PrimitiveDescriptor[]
+  readonly presets: readonly PresetDescriptor[]
+  readonly tracks: readonly TrackDescriptor[]
+}
 
 /**
  * Host-free descriptions of the effect catalog.
@@ -121,6 +129,8 @@ export interface JavascriptPrimitiveDescriptor extends PrimitiveDescriptor {
 export interface PresetDescriptor {
   readonly name: string
   readonly primitive: string
+  /** Channels this preset writes when they differ from the primitive's defaults. */
+  readonly channels?: readonly Channel[]
   /** The `TrackDescriptor.id` this preset plays. Absent for a preset driven by input, not a track. */
   readonly track?: string
   /** Selects tracks from the shared tween vocabulary using the authored parameters. */

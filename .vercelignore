@@ -6,6 +6,7 @@ demo/stress-lab.html
 AI-Dev-Shop/
 ADS-memory/
 test/
+qa/
 .artifacts/
 .playwright-mcp/
 dist/

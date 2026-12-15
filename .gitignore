@@ -1,4 +1,4 @@
-node_modules/
+node_modules
 dist/
 coverage/
 *.tsbuildinfo
@@ -38,3 +38,4 @@ examples/native/node_modules/
 examples/native/.expo/
 examples/native/package-lock.json
 examples/native/dist/
+/qa/generated/

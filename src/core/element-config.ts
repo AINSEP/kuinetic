@@ -33,6 +33,8 @@ export interface ElementConfig {
   /** Explicit `range:` or trailing tokens of a quoted `timeline:`. */
   range: string
   threshold: string
+  rootMargin?: string
+  scrollLatch?: boolean
 }
 
 const TIMELINES = new Set<Timeline>(['time', 'view', 'scroll', 'pointer', 'pin'])
@@ -76,7 +78,7 @@ export function resolveConfig(attributes: ElementAttributes, parsed: ParsedValue
 
   const longhand = parseActivationAttribute(attributes.on)
   const authored = parsed.activation ?? longhand.activation
-  return {
+  const config: ElementConfig = {
     activation: authored ?? 'enter',
     activationAuthored: authored !== undefined,
     ...sourceFromLonghand({ parsed, longhand }),
@@ -87,8 +89,10 @@ export function resolveConfig(attributes: ElementAttributes, parsed: ParsedValue
     ...(parsed.actions === undefined ? {} : { actions: parseToggleActions(parsed.actions) }),
     timeline: TIMELINES.has(head as Timeline) ? (head as Timeline) : 'time',
     ...timelineOptions(head, rest, parsed.range),
-    threshold: parsed.threshold ?? attributes.threshold ?? '0%',
+    threshold: attributes.threshold ?? '0%',
   }
+  applyViewportSettings(config, parsed)
+  return config
 }
 
 function timelineOptions(
@@ -181,8 +185,14 @@ export function resolveGroupConfig(
     Object.assign(config, timelineOptions(head, rest))
   }
   config.range = hoists.range ?? config.range
-  if (hoists.threshold !== undefined) config.threshold = hoists.threshold
+  applyViewportSettings(config, hoists)
   return config
+}
+
+function applyViewportSettings(config: ElementConfig, hoists: SegmentHoists): void {
+  if (hoists.threshold !== undefined) config.threshold = hoists.threshold
+  if (hoists.rootMargin !== undefined) config.rootMargin = hoists.rootMargin
+  if (hoists.latch !== undefined) config.scrollLatch = hoists.latch === 'true'
 }
 
 function sourceFromLonghand({

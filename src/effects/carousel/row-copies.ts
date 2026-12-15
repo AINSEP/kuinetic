@@ -38,20 +38,27 @@ export function repeatDirectImages(host: Element, originals: readonly Element[],
   return copies
 }
 
-/** Image sources can change without changing a fixed-size image's observed box. */
-export function watchCopySources(host: Element, ctx: PrepareContext, refresh: () => void) {
+/** Slide membership and fixed-size image sources can change without a resize. */
+export function watchRowChanges(host: Element, ctx: PrepareContext, refresh: () => void, watchSources: boolean) {
   const frame = frameScheduler(ctx.win, refresh)
-  const original = (node: Element): boolean => !node.hasAttribute(ROW_COPY_ATTR)
+  const original = (node: Node): boolean => node.nodeType === 1
+    && !(node as Element).hasAttribute(ROW_COPY_ATTR) && !(node as Element).hasAttribute(RING_COPY_ATTR)
   const Observer = (ctx.win as Window & { MutationObserver?: typeof MutationObserver }).MutationObserver
   const observer = Observer ? new Observer(records => {
-    if (records.some(record => original(record.target as Element))) frame.request()
+    const changed = records.some(record => {
+      if (record.type === 'attributes') return original(record.target)
+      return record.target === host && [...record.addedNodes, ...record.removedNodes].some(original)
+    })
+    if (changed) frame.request()
   }) : undefined
-  observer?.observe(host, { subtree: true, attributes: true, attributeFilter: ['src', 'srcset', 'sizes', 'dir'] })
+  observer?.observe(host, watchSources
+    ? { childList: true, subtree: true, attributes: true, attributeFilter: ['src', 'srcset', 'sizes', 'dir'] }
+    : { childList: true })
   const load = (event: Event): void => { if (original(event.target as Element)) frame.request() }
-  host.addEventListener('load', load, true)
+  if (watchSources) host.addEventListener('load', load, true)
   return () => {
     observer?.disconnect()
-    host.removeEventListener('load', load, true)
+    if (watchSources) host.removeEventListener('load', load, true)
     frame.cancel()
   }
 }

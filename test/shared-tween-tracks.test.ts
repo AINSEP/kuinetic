@@ -10,6 +10,7 @@ import { generatedKeyframeTargets } from '../src/effects/catalog/track-css.js'
 import { TWEEN_GROUP_ORDER, TWEEN_VOCABULARY } from '../src/shared/tween/properties.js'
 import {
   TWEEN_GROUP_WRITES,
+  geometryTweenBlocks,
   tweenBlock,
   tweenBlockId,
   tweenBlocks,
@@ -37,12 +38,12 @@ describe('shared tween tracks — generated CSS matches tween.css', () => {
   it('generates exactly the blocks the stylesheet declares, and no other', () => {
     const declared = [...css.matchAll(/@keyframes\s+([\w-]+)\s*\{/g)].map((match) => match[1])
     expect(new Set(Object.keys(generatedTweenBlocks()))).toEqual(new Set(declared))
-    expect(declared).toHaveLength(72)
+    expect(declared).toHaveLength(tweenBlocks().length + geometryTweenBlocks().length)
   })
 
   it('is spliced into tween.css by the generator', () => {
     const target = generatedKeyframeTargets().find((entry) => entry.file === 'src/css/tween.css')
-    expect(target && Object.keys(target.blocks)).toHaveLength(72)
+    expect(target && Object.keys(target.blocks)).toHaveLength(tweenBlocks().length + geometryTweenBlocks().length)
   })
 
   it('wraps only the two-point scale and filter blocks', () => {

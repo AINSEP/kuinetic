@@ -117,6 +117,23 @@ describe('indexTargetGroup', () => {
     expect(published(el)).toEqual({ step: 'calc((600ms) / 4)', count: '5' })
   })
 
+  it('eases the combined list across parents and drops stale offsets when the timing becomes linear', () => {
+    const el = host()
+    const found = [...matches(2), ...matches(1)]
+    const ledgers = createLedgerSet(el)
+    const styleOf = (match: Element) => ledgers.style(match)
+    const offset = (index: number) => found[index]!.style.getPropertyValue('--kui-stagger-offset')
+    indexTargetGroup({ host: el, matches: found, styleOf, keys: { spread: '600ms', staggerEase: 'ease-out' } })
+    expect(ranksOf(found)).toEqual(['0', '1', '2'])
+    expect(offset(0)).toBe('calc(0 * (calc((600ms) / 2)))')
+    expect(Number.parseFloat(offset(1).slice('calc('.length)) * 300).toBeCloseTo(410.786, 2)
+    expect(offset(2)).toBe('calc(2 * (calc((600ms) / 2)))')
+
+    indexTargetGroup({ host: el, matches: found, styleOf, keys: { spread: '600ms', staggerEase: 'linear' } })
+    expect(found.map((_, index) => offset(index))).toEqual(['', '', ''])
+    expect(published(el).step).toBe('calc((600ms) / 2)')
+  })
+
   it.each([
     ['2', ['1', '0', '1', '1', '0']],
     ['auto', ['2', '1', '0', '1', '0']],

@@ -51,6 +51,7 @@ function makePort(): {
   const port: AnimatorPort = {
     registry: catalogRegistry(),
     reporter,
+    reportPlanWarning: (el, warning) => reporter.warn(warning, el),
     binder: fakeBinder(),
     capabilities: CAPS,
     respectReducedMotion: true,

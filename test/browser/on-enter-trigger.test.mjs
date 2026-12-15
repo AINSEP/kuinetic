@@ -79,6 +79,14 @@ const FIXTURE_URL = `file://${fileURLToPath(new URL('./fixtures/on-enter-below-f
 
 /** The six presets `#21` found. */
 const PROBES = ['fold-panel', 'flip-in-x', 'flip-in-y', 'loading-bar', 'progress-bar', 'chart-bar-grow']
+const WIPES = [
+  ['wipe-up', 0.25],
+  ['wipe-down', 0.5],
+  ['wipe-left', 0.75],
+  ['wipe-right', 1],
+  ['wipe-circle', 0.5],
+  ['wipe-diagonal', 1],
+]
 
 /** The two whose fixture markup nests a real `loading="lazy"` img — `demo/reveals.html`'s shape. */
 const LAZY_IMAGE_PROBES = ['flip-in-x', 'flip-in-y']
@@ -88,6 +96,25 @@ const TRIGGER_DEADLINE_MS = 1500
 
 /** How long a triggered probe's nested lazy image gets to finish loading before this fails it. */
 const IMAGE_LOAD_DEADLINE_MS = 2000
+
+async function showWipe(page, id, fraction) {
+  await page.$eval(`#${id}`, (el, visible) => {
+    const box = el.getBoundingClientRect()
+    const top = visible === 1 ? innerHeight / 2 : innerHeight - box.height * visible
+    window.scrollBy(0, box.top - top)
+  }, fraction)
+  await page.waitForTimeout(150)
+}
+
+async function waitForState(page, id, expected) {
+  const selector = `#${id}`
+  const state = await page.waitForFunction(
+    ([target, value]) => document.querySelector(target)?.getAttribute('data-kui-state') === value,
+    [selector, expected],
+    { timeout: TRIGGER_DEADLINE_MS },
+  ).catch(() => null)
+  return state !== null
+}
 
 export async function run({ browser, ARTIFACT_DIR }) {
   const { check, results } = createChecker()
@@ -196,6 +223,32 @@ export async function run({ browser, ARTIFACT_DIR }) {
       `loaded=${loaded} within ${IMAGE_LOAD_DEADLINE_MS}ms of scrolling into view`,
     )
   }
+
+  for (const [id, threshold] of WIPES) {
+    await showWipe(page, id, threshold / 2)
+    const waiting = await page.$eval(`#${id}`, (el) => ({
+      state: el.getAttribute('data-kui-state'),
+      progress: getComputedStyle(el).getPropertyValue('--kui-wipe-progress'),
+      mask: getComputedStyle(el).maskImage,
+    }))
+    check(
+      `${id} stays hidden below its threshold`,
+      waiting.state === 'ready' && waiting.progress === '0%' && waiting.mask !== 'none',
+      JSON.stringify(waiting),
+    )
+
+    await showWipe(page, id, Math.min(1, threshold + 0.1))
+    const finished = await waitForState(page, id, 'finished')
+    const progress = await page.$eval(`#${id}`, (el) => getComputedStyle(el).getPropertyValue('--kui-wipe-progress'))
+    check(`${id} reveals once its threshold is met`, finished && progress === '100%', `finished=${finished}, progress=${progress}`)
+  }
+
+  await showWipe(page, 'wipe-diagonal', 0.1)
+  const reversed = await waitForState(page, 'wipe-diagonal', 'ready')
+  check('wipe-diagonal reverses below 100% while still intersecting', reversed, `ready=${reversed}`)
+  await showWipe(page, 'wipe-diagonal', 1)
+  const reentered = await waitForState(page, 'wipe-diagonal', 'finished')
+  check('wipe-diagonal reveals again on re-entry at 100%', reentered, `finished=${reentered}`)
 
   await context.close()
   return results

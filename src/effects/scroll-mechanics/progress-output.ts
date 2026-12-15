@@ -1,14 +1,17 @@
 import type { PrepareContext } from '../../core/effect-context.js'
 import { clamp01, createMeasureCache, windowScrollRoot } from '../../core/scroll-scheduler.js'
 import { createSpringRunner, DEFAULT_SPRING, defaultSpringDeps } from '../../core/spring.js'
+import { latchProgress } from './tracker.js'
 import type { ProgressHandler } from './tracker.js'
 
 /** A document-length source, independent of the progress bar's fixed box. */
 export function trackPageProgress(ctx: PrepareContext, onProgress: ProgressHandler) {
+  const publish = latchProgress(onProgress, ctx.scrollLatch)
   const height = createMeasureCache(() => (ctx.doc.scrollingElement ?? ctx.doc.documentElement).scrollHeight)
   return ctx.scheduler.subscribe(windowScrollRoot(ctx.win), frame => {
     const span = height.read(frame.epoch) - frame.metrics.viewportHeight
-    onProgress(span > 0 ? clamp01(frame.metrics.scrollTop / span) : 0, frame)
+    const progress = span > 0 ? clamp01(frame.metrics.scrollTop / span) : 0
+    publish(progress, frame, progress)
   })
 }
 

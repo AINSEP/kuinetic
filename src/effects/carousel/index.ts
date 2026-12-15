@@ -12,6 +12,7 @@ import { deferPrepare } from '../../core/instances.js'
 import { frameScheduler } from '../../core/element-size.js'
 import type { Registry } from '../../core/registry.js'
 import type { StyleLedger } from '../../core/owned-styles.js'
+import { createCurveAttachment } from './curve.js'
 import { prepareSpatialDeck } from './deck.js'
 import { deckSourceVariant } from './sources.js'
 import { createHelixFit } from './shape-fit.js'
@@ -239,11 +240,23 @@ function ringShape(el: Element, params: EffectParams, ctx: PrepareContext): 'hel
   return shape
 }
 
-/** The drum needs an outward depth ring: its pull-back and fit are written for that one shape. */
+function ringShapeAttributes(shape: ReturnType<typeof ringShape>, params: EffectParams, ctx: PrepareContext): Record<string, string> {
+  if (!shape) return {}
+  const attributes: Record<string, string> = { 'data-kui-ring-shape': shape }
+  const depthBlur = Number.parseFloat(params.text('depth-blur', '0px'))
+  // CSS resolves relative lengths and expressions. Literal nonpositive values need no filter.
+  const blurEnabled = depthBlur > 0 || Number.isNaN(depthBlur)
+  if (shape === 'sphere' && !ctx.reducedMotion && blurEnabled) {
+    attributes['data-kui-ring-depth-blur'] = 'true'
+  }
+  return attributes
+}
+
+/** A horizontal pole is supported by the outward ring and helix. */
 function ringAxis(el: Element, params: EffectParams, ctx: PrepareContext, outwardDepth: boolean): 'x' | 'y' {
   if (!params.is('axis', 'x')) return 'y'
   if (outwardDepth && !el.matches("[data-kui-fx~='carousel-3d-inside']")) return 'x'
-  ctx.warn('carousel axis:x needs an outward depth ring (carousel-3d, -high, -low) with no shape:, plane:screen or -inside; ignored.')
+  ctx.warn('carousel axis:x needs an outward depth ring (carousel-3d, -high, -low) with shape:ring or shape:helix; ignored.')
   return 'y'
 }
 
@@ -262,8 +275,8 @@ function depthView(el: Element, ctx: PrepareContext, pose: { plane: string; axis
 function ringFitAttachment(el: Element, params: EffectParams, ctx: PrepareContext,
   geometry: { shape: 'helix' | 'sphere' | undefined; plane: string; arc: number; tilt: number; axis: 'x' | 'y' }) {
   if (geometry.plane !== 'depth') return undefined
+  if (geometry.shape === 'helix') return (styles: StyleLedger) => createHelixFit({ el, ctx, styles, params, arc: geometry.arc, tilt: geometry.tilt, axis: geometry.axis })
   if (geometry.axis === 'x') return (styles: StyleLedger) => createHelixFit({ el, ctx, styles, params, arc: geometry.arc, tilt: geometry.tilt, drum: true })
-  if (geometry.shape === 'helix') return (styles: StyleLedger) => createHelixFit({ el, ctx, styles, params, arc: geometry.arc, tilt: geometry.tilt })
   if (geometry.shape === 'sphere') return (styles: StyleLedger) => createSphereAttachment({ el, ctx, styles, params, arc: geometry.arc, tilt: geometry.tilt })
   return (styles: StyleLedger) => createRingFit({ el, ctx, styles, arcDeg: geometry.arc,
     tiltParamDeg: geometry.tilt, facing: params.is('facing', 'camera') ? 'camera' : 'radial' })
@@ -279,10 +292,13 @@ function ringFitAttachment(el: Element, params: EffectParams, ctx: PrepareContex
  * @complexity O(n) per flip and per drag frame in the slot count; O(n) space in slots ever touched.
  */
 function prepareSpatialRing(el: Element, params: EffectParams, ctx: PrepareContext): Cleanup {
-  if (params.is('shape', 'coverflow')) return prepareSpatialDeck(el, params, ctx, {
-    id: 'spatial-ring', label: 'carousel', measure: false, hostAttributes: { 'data-kui-ring-shape': 'coverflow' },
+  const curved = params.is('shape', 'curve')
+  if (curved || params.is('shape', 'coverflow')) return prepareSpatialDeck(el, params, ctx, {
+    id: 'spatial-ring', label: 'carousel', measure: false,
+    hostAttributes: { 'data-kui-ring-shape': curved ? 'curve' : 'coverflow' },
     faceOf: coverflowFace,
-    repeat: originals => repeatDirectImages(el, originals, params.num('copies', 1), ctx.warn),
+    attach: curved ? () => createCurveAttachment(ctx.warn) : undefined,
+    repeat: curved ? undefined : originals => repeatDirectImages(el, originals, params.num('copies', 1), ctx.warn),
   })
   return prepareRingLayout(el, params, ctx)
 }
@@ -293,7 +309,7 @@ function prepareRingLayout(el: Element, params: EffectParams, ctx: PrepareContex
   if (plane === 'depth') warnFlattenedHost(el, ctx)
   const arcDeg = degreesOf(params.text('arc', '360deg'), 360)
   const shape = ringShape(el, params, ctx)
-  const axis = ringAxis(el, params, ctx, plane === 'depth' && !shape)
+  const axis = ringAxis(el, params, ctx, plane === 'depth' && shape !== 'sphere')
   const tiltDeg = degreesOf(params.text('tilt', '0deg'), 0)
   const pitch = shape === 'sphere' && params.is('drag-axis', 'both') ? createSpherePitch(ctx, tiltDeg, arcDeg) : undefined
   const spherePitch = shape === 'sphere' ? () => pitch?.value() ?? 0 : undefined
@@ -322,7 +338,7 @@ function prepareRingLayout(el: Element, params: EffectParams, ctx: PrepareContex
      */
     measure: !shape && (params.text('radius') === '' || plane === 'screen'),
     hostAttributes: {
-      ...(shape ? { 'data-kui-ring-shape': shape } : {}),
+      ...ringShapeAttributes(shape, params, ctx),
       /*
        * `facing:` and `plane:` reach CSS as attributes, not only as the custom properties their
        * specs declare. A stylesheet cannot select on the *value* of a custom property — `@container
@@ -379,6 +395,14 @@ export function degreesOf(value: string, fallbackDeg: number): number {
   }
 }
 
+const SHAPE_CHANNEL = attributeChannel('data-kui-ring-shape')
+const RING_SHAPE_CHANNELS = new Map<string | undefined, string[]>([
+  ['helix', [CHANNEL.opacity, CHANNEL.scale, SHAPE_CHANNEL]],
+  ['sphere', [CHANNEL.scale, SHAPE_CHANNEL]],
+  ['coverflow', [CHANNEL.opacity, SHAPE_CHANNEL]],
+  ['curve', [CHANNEL.opacity, SHAPE_CHANNEL]],
+])
+
 /**
  * The ring primitive.
  *
@@ -414,10 +438,9 @@ export const SPATIAL_RING_PRIMITIVE: Primitive = {
   variantFor: (spec, warn) => {
     if (spec.params.rise && spec.params.shape !== 'helix') warn('carousel rise: requires shape:helix; ignored.')
     if (spec.params['drag-axis'] === 'both' && spec.params.shape !== 'sphere') warn('carousel drag-axis:both requires shape:sphere; ignored.')
+    if (spec.params['depth-blur'] && spec.params.shape !== 'sphere') warn('carousel depth-blur: requires shape:sphere; ignored.')
     return { channels: [...(deckSourceVariant(spec).channels ?? []),
-      ...(spec.params.shape === 'helix' ? [CHANNEL.opacity, CHANNEL.scale, attributeChannel('data-kui-ring-shape')] : []),
-      ...(spec.params.shape === 'sphere' ? [CHANNEL.scale, attributeChannel('data-kui-ring-shape')] : []),
-      ...(spec.params.shape === 'coverflow' ? [CHANNEL.opacity, attributeChannel('data-kui-ring-shape')] : []),
+      ...(RING_SHAPE_CHANNELS.get(spec.params.shape) ?? []),
       // The drum's host `scale:` is written by CSS (`--kui-shape-fit`), as the helix's is.
       ...(spec.params.axis === 'x' ? [CHANNEL.scale] : [])] }
   },

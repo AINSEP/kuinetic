@@ -1,5 +1,6 @@
 import { isSafeCssValue } from './params.js'
 import { parse } from './parse.js'
+import type { StaggerEase } from './easing.js'
 
 /**
  * Where a group's stagger starts from, as a rank over DOM order.
@@ -80,6 +81,7 @@ export interface StaggerConfig {
    * `calc()`, and `var(--speed)` divides as well as `600ms` does.
    */
   spread?: string
+  staggerEase?: StaggerEase
   from: StaggerFrom
   /**
    * The group's column count, turning the ordering from a rank over DOM index into a rank over
@@ -167,12 +169,19 @@ export function resolveStaggerConfigFrom(
 
   const config: StaggerConfig = { from: keys.order === undefined ? 'start' : parseFrom(keys.order, warnings) }
   if (keepValue('step', keys.cascade, warnings)) config.step = keys.cascade
-  if (keepValue('spread', keys.spread, warnings)) config.spread = keys.spread
+  applySpread(config, keys, warnings)
   const cols = keys.cols === undefined ? undefined : parseCols(keys.cols, warnings)
   if (cols !== undefined) config.cols = cols
   const along = keys.along === undefined ? undefined : parseAxis(keys.along, warnings)
   if (along !== undefined) config.along = along
   return oneStepMode(config, warnings)
+}
+
+function applySpread(config: StaggerConfig, keys: StaggerGroupKeys, warnings: string[]): void {
+  if (keepValue('spread', keys.spread, warnings)) config.spread = keys.spread
+  if (keys.staggerEase === undefined) return
+  if (config.spread === undefined) warnings.push('stagger-ease requires a spread budget — ignored')
+  else if (keys.staggerEase !== 'linear') config.staggerEase = keys.staggerEase
 }
 
 /**
@@ -211,8 +220,8 @@ function inlineGroupKeys(source: string): StaggerGroupKeys | undefined {
   // `parse()`'s warnings are deliberately dropped: `animator.process()` has already reported every
   // one of them against this same element, so forwarding them would double every grammar
   // diagnostic on the page. Only the hoisted values are taken.
-  const { cascade, spread, order, cols, along } = parse(source)
-  const keys: StaggerGroupKeys = { cascade, spread, order, cols, along }
+  const { cascade, spread, staggerEase, order, cols, along } = parse(source)
+  const keys: StaggerGroupKeys = { cascade, spread, staggerEase, order, cols, along }
   return Object.values(keys).some((value) => value !== undefined) ? keys : undefined
 }
 
@@ -226,6 +235,7 @@ function inlineGroupKeys(source: string): StaggerGroupKeys | undefined {
 export interface StaggerGroupKeys {
   cascade?: string
   spread?: string
+  staggerEase?: StaggerEase
   order?: string
   cols?: string
   along?: string
@@ -267,6 +277,7 @@ export function hasGroupKey(source: string): boolean {
 const GROUP_KEY_PREFIXES: readonly string[] = [
   'cascade:',
   'spread:',
+  'stagger-ease:',
   'order:',
   'cols:',
   'along:',

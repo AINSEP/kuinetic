@@ -810,9 +810,9 @@
   <div class="sheet runninghead-row">
     <a class="runninghead-mark" href="#top">kUInetic</a>
     <nav aria-label="Sections">
-      <a class="cap nh-wide" href="#feature" data-kui="underline-slide 520ms expo-out on:hover">The Feature</a>
-      <a class="cap nh-wide" href="#specimen" data-kui="underline-slide 520ms expo-out on:hover">Specimens</a>
-      <a class="cap" href="#issue" data-kui="underline-slide 520ms expo-out on:hover">In This Issue</a>
+      <a class="cap nh-wide" href="#feature" data-kui="underline-slide 520ms ease:expo-out on:hover">The Feature</a>
+      <a class="cap nh-wide" href="#specimen" data-kui="underline-slide 520ms ease:expo-out on:hover">Specimens</a>
+      <a class="cap" href="#issue" data-kui="underline-slide 520ms ease:expo-out on:hover">In This Issue</a>
     </nav>
   </div>
 </header>
@@ -832,15 +832,15 @@
         <span>MIT Licensed</span>
       </p>
       <hr class="rule rule-ink" />
-      <h1 class="masthead-word display" data-kui="text-reveal-mask 1500ms expo-out on:enter">kUI<em>netic</em></h1>
+      <h1 class="masthead-word display" data-kui="text-reveal-mask 1500ms ease:expo-out on:enter">kUI<em>netic</em></h1>
       <hr class="rule rule-thick" style="margin-top: 1.1rem" />
 
       <div class="masthead-body" style="margin-top: clamp(1.75rem, 3.5vw, 2.75rem)">
         <div data-kui="cascade:140ms">
-          <p class="deck" data-kui="fade-up 1100ms expo-out on:enter">
+          <p class="deck" data-kui="fade-up 1100ms ease:expo-out on:enter">
             A CSS animation library you author in <strong>HTML attributes.</strong>
           </p>
-          <p class="deck-sub" data-kui="fade-up 1100ms expo-out on:enter">
+          <p class="deck-sub" data-kui="fade-up 1100ms ease:expo-out on:enter">
             Write <code>data-kui="fade-up 900ms"</code> on an element. The library compiles that
             string into real CSS keyframes and native scroll-driven timelines. There is no
             animation loop to hand a scene graph to: CSS where CSS can do it, JavaScript where
@@ -849,20 +849,20 @@
         </div>
 
         <div class="figures" data-kui="cascade:120ms">
-          <div data-kui="fade-up 900ms expo-out on:enter">
-            <b data-kui="count-up 2400ms 300ms quart-out on:enter to:255">0</b>
+          <div data-kui="fade-up 900ms ease:expo-out on:enter">
+            <b data-kui="count-up 2400ms delay:300ms ease:quart-out on:enter to:255">0</b>
             <span class="cap">Named effects</span>
           </div>
-          <div data-kui="fade-up 900ms expo-out on:enter">
-            <b data-kui="count-up 2400ms 300ms quart-out on:enter to:31">0</b>
+          <div data-kui="fade-up 900ms ease:expo-out on:enter">
+            <b data-kui="count-up 2400ms delay:300ms ease:quart-out on:enter to:31">0</b>
             <span class="cap">Primitive families</span>
           </div>
-          <div data-kui="fade-up 900ms expo-out on:enter">
-            <b data-kui="count-up 2400ms 300ms quart-out on:enter to:15">0</b>
+          <div data-kui="fade-up 900ms ease:expo-out on:enter">
+            <b data-kui="count-up 2400ms delay:300ms ease:quart-out on:enter to:15">0</b>
             <span class="cap">Sections, A to O</span>
           </div>
-          <div data-kui="fade-up 900ms expo-out on:enter">
-            <b data-kui="count-up 2400ms 300ms quart-out on:enter to:2">0</b>
+          <div data-kui="fade-up 900ms ease:expo-out on:enter">
+            <b data-kui="count-up 2400ms delay:300ms ease:quart-out on:enter to:2">0</b>
             <span class="cap">Files to install</span>
           </div>
         </div>
@@ -889,8 +889,7 @@
       </div>
     </div>
     <figcaption class="credit"><span class="credit-measure">
-      A twenty-second drift, written as eighteen characters in the markup. The photograph is
-      where this issue's single accent comes from.
+      <code>data-kui="ken-burns 20000ms"</code>
     </span></figcaption>
   </figure>
 
@@ -903,26 +902,26 @@
       <div class="section-head">
         <p class="cap cap-ox">The Feature &nbsp;·&nbsp; No. 01</p>
         <hr class="rule rule-ink" />
-        <h2 class="head-display" data-kui="text-reveal-mask 1200ms expo-out on:enter">
+        <h2 class="head-display" data-kui="text-reveal-mask 1200ms ease:expo-out on:enter">
           A string, sitting in the <em>markup</em>, next to the thing it moves
         </h2>
       </div>
 
       <div class="columns">
         <div class="col-a" data-kui="cascade:120ms">
-          <p data-kui="fade-up 1000ms expo-out on:enter">
+          <p data-kui="fade-up 1000ms ease:expo-out on:enter">
             Every animation on this page began as a value in an HTML attribute. Not a
             configuration object, not a hook, not a timeline assembled in JavaScript and handed to
             a renderer — a string, sitting in the markup, next to the element it moves. That is
             the whole authoring surface, and it is the reason the source of this page reads as a
             document rather than as a program.
           </p>
-          <p data-kui="fade-up 1000ms expo-out on:enter">
-            The grammar is three positional arguments in a fixed order — duration, delay, easing —
-            followed by named parameters. <code>data-kui="fade-up 900ms 150ms ease-out"</code> is
-            the entirety of it. Effects separated by commas compose into one compiled animation.
+          <p data-kui="fade-up 1000ms ease:expo-out on:enter">
+            Write the effect name and duration, with <code>delay:</code> and <code>ease:</code> for
+            timing refinements. <code>data-kui="fade-up 900ms delay:150ms ease:ease-out"</code>
+            is a complete example. Effects separated by commas compose into one compiled animation.
           </p>
-          <p data-kui="fade-up 1000ms expo-out on:enter">
+          <p data-kui="fade-up 1000ms ease:expo-out on:enter">
             Composition is checked rather than hoped for. Every effect declares the CSS properties
             it owns — its <em>channels</em>. Two effects whose channels are disjoint compile
             together into a single animation. Two that both want <code>opacity</code> collide, and
@@ -931,34 +930,34 @@
         </div>
 
         <div class="col-b" data-kui="cascade:120ms">
-          <p data-kui="fade-up 1000ms expo-out on:enter">
+          <p data-kui="fade-up 1000ms ease:expo-out on:enter">
             Of the two hundred and fifty-two names, roughly one hundred and sixty-eight are
             keyframes and a metadata row and nothing else. About fifty-eight need genuine
             per-frame JavaScript. Twelve do a single piece of DOM preparation and then hand the
             work back to CSS.
           </p>
-          <p data-kui="fade-up 1000ms expo-out on:enter">
+          <p data-kui="fade-up 1000ms ease:expo-out on:enter">
             Scroll-linked effects run on native CSS scroll-driven timelines where the browser has
             them, and fall back to one shared JavaScript orchestrator where it does not. Text
             splitting uses <code>Intl.Segmenter</code>, so it counts grapheme clusters rather than
             code units, preserves one accessible reading of the text throughout, and restores
             selectable text when it cleans up.
           </p>
-          <p data-kui="fade-up 1000ms expo-out on:enter">
+          <p data-kui="fade-up 1000ms ease:expo-out on:enter">
             Forty-eight of the names come from a single family — the entrance and exit matrix — so
             the count is a vocabulary, not a measure of how much code there is.
           </p>
         </div>
       </div>
 
-      <blockquote class="pull" data-kui="fade-blur-up 1400ms expo-out on:enter">
+      <blockquote class="pull" data-kui="fade-blur-up 1400ms ease:expo-out on:enter">
         <p>
           More than half the catalogue is keyframes plus a metadata row.
         </p>
         <footer class="cap">Effect Catalog &nbsp;·&nbsp; Renderer split &nbsp;·&nbsp; 168 css / 12 prep / 58 js</footer>
       </blockquote>
 
-      <div class="exhibit" data-kui="fade-up 1000ms expo-out on:enter">
+      <div class="exhibit" data-kui="fade-up 1000ms ease:expo-out on:enter">
         <p class="cap">Exhibit A &nbsp;·&nbsp; The complete installation</p>
 <pre>&lt;<span class="t-dim">link</span> rel="stylesheet" href="./kuinetic.css"&gt;
 &lt;<span class="t-dim">script</span> src="./kuinetic.js"&gt;&lt;/script&gt;
@@ -1010,64 +1009,62 @@
       <div class="section-head">
         <p class="cap cap-ox">The Specimen Book &nbsp;·&nbsp; No. 02</p>
         <hr class="rule rule-ink" />
-        <h2 class="head-display" data-kui="text-reveal-mask 1200ms expo-out on:enter">
+        <h2 class="head-display" data-kui="text-reveal-mask 1200ms ease:expo-out on:enter">
           Set a name. <em>Watch it print.</em>
         </h2>
-        <p class="deck-sub" style="margin-top: 1.25rem" data-kui="fade-up 1000ms expo-out on:enter">
-          Sixteen specimens from the catalogue, each one a real effect name. Choosing a name
-          rewrites a single <code>data-kui</code> attribute on the plate opposite and the library
-          recompiles it where it stands. Nothing else on this page is touched.
+        <p class="deck-sub" style="margin-top: 1.25rem" data-kui="fade-up 1000ms ease:expo-out on:enter">
+          Select an effect to update the preview.
         </p>
       </div>
 
       <div class="specimen" data-playground>
         <div class="spec-index" role="group" aria-label="Choose a specimen" data-kui="cascade:45ms">
-          <button type="button" class="spec-row" aria-pressed="true" data-kui="fade-up 700ms expo-out on:enter" data-fx="mask-reveal 1600ms">
+          <button type="button" class="spec-row" aria-pressed="true" data-kui="fade-up 700ms ease:expo-out on:enter" data-fx="mask-reveal 1600ms">
             <span class="spec-num">01</span><span class="spec-name">mask-reveal</span>
           </button>
-          <button type="button" class="spec-row" aria-pressed="false" data-kui="fade-up 700ms expo-out on:enter" data-fx="curtain-reveal 1700ms">
+          <button type="button" class="spec-row" aria-pressed="false" data-kui="fade-up 700ms ease:expo-out on:enter" data-fx="curtain-reveal 1700ms">
             <span class="spec-num">02</span><span class="spec-name">curtain-reveal</span>
           </button>
-          <button type="button" class="spec-row" aria-pressed="false" data-kui="fade-up 700ms expo-out on:enter" data-fx="wipe-up 1600ms">
+          <button type="button" class="spec-row" aria-pressed="false" data-kui="fade-up 700ms ease:expo-out on:enter" data-fx="wipe-up 1600ms">
             <span class="spec-num">03</span><span class="spec-name">wipe-up</span>
           </button>
-          <button type="button" class="spec-row" aria-pressed="false" data-kui="fade-up 700ms expo-out on:enter" data-fx="wipe-right 1600ms">
+          <button type="button" class="spec-row" aria-pressed="false" data-kui="fade-up 700ms ease:expo-out on:enter" data-fx="wipe-right 1600ms">
             <span class="spec-num">04</span><span class="spec-name">wipe-right</span>
           </button>
-          <button type="button" class="spec-row" aria-pressed="false" data-kui="fade-up 700ms expo-out on:enter" data-fx="wipe-diagonal 1600ms">
+          <button type="button" class="spec-row" aria-pressed="false" data-kui="fade-up 700ms ease:expo-out on:enter" data-fx="wipe-diagonal 1600ms">
             <span class="spec-num">05</span><span class="spec-name">wipe-diagonal</span>
           </button>
-          <button type="button" class="spec-row" aria-pressed="false" data-kui="fade-up 700ms expo-out on:enter" data-fx="wipe-circle 1700ms">
+          <button type="button" class="spec-row" aria-pressed="false" data-kui="fade-up 700ms ease:expo-out on:enter" data-fx="wipe-circle 1700ms">
             <span class="spec-num">06</span><span class="spec-name">wipe-circle</span>
           </button>
-          <button type="button" class="spec-row" aria-pressed="false" data-kui="fade-up 700ms expo-out on:enter" data-fx="slat-assemble 1800ms">
+          <button type="button" class="spec-row" aria-pressed="false" data-kui="fade-up 700ms ease:expo-out on:enter" data-fx="slat-assemble 1800ms">
             <span class="spec-num">07</span><span class="spec-name">slat-assemble</span>
           </button>
-          <button type="button" class="spec-row" aria-pressed="false" data-kui="fade-up 700ms expo-out on:enter" data-fx="blur-up 1700ms">
+          <button type="button" class="spec-row" aria-pressed="false" data-kui="fade-up 700ms ease:expo-out on:enter" data-fx="blur-up 1700ms">
             <span class="spec-num">08</span><span class="spec-name">blur-up</span>
           </button>
-          <button type="button" class="spec-row" aria-pressed="false" data-kui="fade-up 700ms expo-out on:enter" data-fx="fade-blur-up 1700ms">
+          <button type="button" class="spec-row" aria-pressed="false" data-kui="fade-up 700ms ease:expo-out on:enter" data-fx="fade-blur-up 1700ms">
             <span class="spec-num">09</span><span class="spec-name">fade-blur-up</span>
           </button>
-          <button type="button" class="spec-row" aria-pressed="false" data-kui="fade-up 700ms expo-out on:enter" data-fx="blur-in 1700ms">
+          <button type="button" class="spec-row" aria-pressed="false" data-kui="fade-up 700ms ease:expo-out on:enter" data-fx="blur-in 1700ms">
             <span class="spec-num">10</span><span class="spec-name">blur-in</span>
           </button>
-          <button type="button" class="spec-row" aria-pressed="false" data-kui="fade-up 700ms expo-out on:enter" data-fx="ken-burns 9000ms">
+          <button type="button" class="spec-row" aria-pressed="false" data-kui="fade-up 700ms ease:expo-out on:enter" data-fx="ken-burns 9000ms">
             <span class="spec-num">11</span><span class="spec-name">ken-burns</span>
           </button>
-          <button type="button" class="spec-row" aria-pressed="false" data-kui="fade-up 700ms expo-out on:enter" data-fx="zoom-in 1500ms">
+          <button type="button" class="spec-row" aria-pressed="false" data-kui="fade-up 700ms ease:expo-out on:enter" data-fx="zoom-in 1500ms">
             <span class="spec-num">12</span><span class="spec-name">zoom-in</span>
           </button>
-          <button type="button" class="spec-row" aria-pressed="false" data-kui="fade-up 700ms expo-out on:enter" data-fx="slide-up 1500ms">
+          <button type="button" class="spec-row" aria-pressed="false" data-kui="fade-up 700ms ease:expo-out on:enter" data-fx="slide-up 1500ms">
             <span class="spec-num">13</span><span class="spec-name">slide-up</span>
           </button>
-          <button type="button" class="spec-row" aria-pressed="false" data-kui="fade-up 700ms expo-out on:enter" data-fx="rotate-in 1600ms">
+          <button type="button" class="spec-row" aria-pressed="false" data-kui="fade-up 700ms ease:expo-out on:enter" data-fx="rotate-in 1600ms">
             <span class="spec-num">14</span><span class="spec-name">rotate-in</span>
           </button>
-          <button type="button" class="spec-row" aria-pressed="false" data-kui="fade-up 700ms expo-out on:enter" data-fx="page-slide 1500ms">
+          <button type="button" class="spec-row" aria-pressed="false" data-kui="fade-up 700ms ease:expo-out on:enter" data-fx="page-slide 1500ms">
             <span class="spec-num">15</span><span class="spec-name">page-slide</span>
           </button>
-          <button type="button" class="spec-row" aria-pressed="false" data-kui="fade-up 700ms expo-out on:enter" data-fx="card-flip-y 1700ms">
+          <button type="button" class="spec-row" aria-pressed="false" data-kui="fade-up 700ms ease:expo-out on:enter" data-fx="card-flip-y 1700ms">
             <span class="spec-num">16</span><span class="spec-name">card-flip-y</span>
           </button>
         </div>
@@ -1099,43 +1096,43 @@
       <div class="section-head">
         <p class="cap cap-ox">Portfolio &nbsp;·&nbsp; No. 03</p>
         <hr class="rule rule-ink" />
-        <h2 class="head-display" data-kui="text-reveal-mask 1200ms expo-out on:enter">
+        <h2 class="head-display" data-kui="text-reveal-mask 1200ms ease:expo-out on:enter">
           Six plates, <em>one attribute</em> on the container
         </h2>
       </div>
 
       <div class="picture-page" data-kui="cascade:180ms">
-        <figure class="p1" data-kui="fade-up 1400ms expo-out on:enter">
+        <figure class="p1" data-kui="fade-up 1400ms ease:expo-out on:enter">
           <div class="frame r34">
             <img src="./assets/modeling/gold-cube-earrings.jpg" alt="Profile portrait wearing stacked gold cube earrings against a warm neutral backdrop" loading="lazy" />
           </div>
           <figcaption class="cap">i &nbsp;·&nbsp; fade-up</figcaption>
         </figure>
-        <figure class="p2" data-kui="fade-up 1400ms expo-out on:enter">
+        <figure class="p2" data-kui="fade-up 1400ms ease:expo-out on:enter">
           <div class="frame r45">
             <img src="./assets/modeling/lilac-turban.jpg" alt="Profile portrait in a sculpted lilac wrapped turban and matching fringed knit" loading="lazy" />
           </div>
           <figcaption class="cap">ii &nbsp;·&nbsp; fade-up</figcaption>
         </figure>
-        <figure class="p3" data-kui="fade-up 1400ms expo-out on:enter">
+        <figure class="p3" data-kui="fade-up 1400ms ease:expo-out on:enter">
           <div class="frame r11">
             <img src="./assets/silver-glitter.jpg" alt="Beauty portrait in a rhinestone-mesh hood and matching bodysuit, bold red lips" loading="lazy" />
           </div>
           <figcaption class="cap">iii &nbsp;·&nbsp; fade-up</figcaption>
         </figure>
-        <figure class="p4" data-kui="fade-up 1400ms expo-out on:enter">
+        <figure class="p4" data-kui="fade-up 1400ms ease:expo-out on:enter">
           <div class="frame r45">
             <img src="./assets/modeling/cobalt-profile.jpg" alt="Sculptural profile lit in cobalt blue, wearing clear-framed glasses, on a lilac backdrop" loading="lazy" />
           </div>
           <figcaption class="cap">iv &nbsp;·&nbsp; fade-up</figcaption>
         </figure>
-        <figure class="p5" data-kui="fade-up 1400ms expo-out on:enter">
+        <figure class="p5" data-kui="fade-up 1400ms ease:expo-out on:enter">
           <div class="frame r34">
             <img src="./assets/modeling/white-shades.jpg" alt="Beauty portrait in a white knit wrap and mirrored white sunglasses, bold red lips" loading="lazy" />
           </div>
           <figcaption class="cap">v &nbsp;·&nbsp; fade-up</figcaption>
         </figure>
-        <figure class="p6" data-kui="fade-up 1400ms expo-out on:enter">
+        <figure class="p6" data-kui="fade-up 1400ms ease:expo-out on:enter">
           <div class="frame r45">
             <img src="./assets/modeling/modeling_17.jpg" alt="Portrait in black wind-swept fabric wrapped over the eyes, bold red lips against a red backdrop" loading="lazy" />
           </div>
@@ -1144,8 +1141,7 @@
       </div>
 
       <p class="credit" style="padding-inline: 0; margin-top: 2.5rem; max-width: 58ch">
-        One <span style="font-family: var(--mono); font-style: normal; font-size: 0.92em">data-kui="cascade:180ms"</span>
-        on the container. The plates carry the effect; the wrapper carries the delay between them.
+        <span style="font-family: var(--mono); font-style: normal; font-size: 0.92em">data-kui="cascade:180ms"</span>
       </p>
     </div>
   </section>
@@ -1160,14 +1156,14 @@
       <div class="section-head">
         <p class="cap cap-ox">In This Issue &nbsp;·&nbsp; No. 04</p>
         <hr class="rule rule-ink" />
-        <h2 class="head-display" data-kui="text-reveal-mask 1200ms expo-out on:enter">
+        <h2 class="head-display" data-kui="text-reveal-mask 1200ms ease:expo-out on:enter">
           Nine pages, each one a <em>working</em> demonstration
         </h2>
       </div>
 
       <div class="issue">
         <div class="contents" data-kui="cascade:70ms">
-          <a class="entry" href="./reveals.html" data-kui="fade-up 900ms expo-out on:enter">
+          <a class="entry" href="./reveals.html" data-kui="fade-up 900ms ease:expo-out on:enter">
             <span class="entry-folio">I</span>
             <span class="entry-thumb"><img src="./assets/modeling/modeling_09.jpg" alt="Side-profile portrait in red-toned light, red headphones and a swept-up updo" loading="lazy" /></span>
             <span>
@@ -1176,7 +1172,7 @@
             </span>
           </a>
 
-          <a class="entry" href="./scroll.html" data-kui="fade-up 900ms expo-out on:enter">
+          <a class="entry" href="./scroll.html" data-kui="fade-up 900ms ease:expo-out on:enter">
             <span class="entry-folio">II</span>
             <span class="entry-thumb"><img src="./assets/modeling/modeling_16.jpg" alt="Portrait in an emerald blazer and afro, dramatic window-shadow lighting against green" loading="lazy" /></span>
             <span>
@@ -1185,7 +1181,7 @@
             </span>
           </a>
 
-          <a class="entry" href="./interactive.html" data-kui="fade-up 900ms expo-out on:enter">
+          <a class="entry" href="./interactive.html" data-kui="fade-up 900ms ease:expo-out on:enter">
             <span class="entry-folio">III</span>
             <span class="entry-thumb"><img src="./assets/modeling/modeling_21.jpg" alt="Side profile beauty portrait lit in magenta, glossy pink jacket and diamond earring" loading="lazy" /></span>
             <span>
@@ -1194,7 +1190,7 @@
             </span>
           </a>
 
-          <a class="entry" href="./text.html" data-kui="fade-up 900ms expo-out on:enter">
+          <a class="entry" href="./text.html" data-kui="fade-up 900ms ease:expo-out on:enter">
             <span class="entry-folio">IV</span>
             <span class="entry-thumb"><img src="./assets/modeling/modeling_13.jpg" alt="Side profile portrait in yellow duotone, checkered turtleneck sweater" loading="lazy" /></span>
             <span>
@@ -1203,7 +1199,7 @@
             </span>
           </a>
 
-          <a class="entry" href="./data-hover.html" data-kui="fade-up 900ms expo-out on:enter">
+          <a class="entry" href="./data-hover.html" data-kui="fade-up 900ms ease:expo-out on:enter">
             <span class="entry-folio">V</span>
             <span class="entry-thumb"><img src="./assets/modeling/blue-lip-gloves.jpg" alt="Beauty portrait with white curls, cobalt lips and blue fur gloves framing the face" loading="lazy" /></span>
             <span>
@@ -1212,7 +1208,7 @@
             </span>
           </a>
 
-          <a class="entry" href="./ambient-feedback.html" data-kui="fade-up 900ms expo-out on:enter">
+          <a class="entry" href="./ambient-feedback.html" data-kui="fade-up 900ms ease:expo-out on:enter">
             <span class="entry-folio">VI</span>
             <span class="entry-thumb"><img src="./assets/modeling/modeling_07.jpg" alt="Portrait lit entirely in purple, beret and round sunglasses against a striped backdrop" loading="lazy" /></span>
             <span>
@@ -1221,7 +1217,7 @@
             </span>
           </a>
 
-          <a class="entry" href="./icons-transitions.html" data-kui="fade-up 900ms expo-out on:enter">
+          <a class="entry" href="./icons-transitions.html" data-kui="fade-up 900ms ease:expo-out on:enter">
             <span class="entry-folio">VII</span>
             <span class="entry-thumb"><img src="./assets/modeling/modeling_20.jpg" alt="Close-up portrait rendered in glossy magenta, dramatic reflective lighting" loading="lazy" /></span>
             <span>
@@ -1231,7 +1227,7 @@
             </span>
           </a>
 
-          <a class="entry" href="./three-d.html" data-kui="fade-up 900ms expo-out on:enter">
+          <a class="entry" href="./three-d.html" data-kui="fade-up 900ms ease:expo-out on:enter">
             <span class="entry-folio">VIII</span>
             <span class="entry-thumb"><img src="./assets/modeling/modeling_11.jpg" alt="Portrait in a blue uniform and cap, a giant blue butterfly covering the eyes" loading="lazy" /></span>
             <span>
@@ -1243,7 +1239,7 @@
         </div>
 
         <div class="issue-plate">
-          <figure data-kui="mask-reveal 1800ms expo-out on:enter">
+          <figure data-kui="mask-reveal 1800ms ease:expo-out on:enter">
             <div class="frame">
               <img src="./assets/modeling/teal-sculpted-hat.jpg" alt="Monochrome teal portrait in a curved sculptural hat" loading="lazy" />
             </div>
@@ -1286,46 +1282,46 @@
         <p class="cap cap-ox">Colophon</p>
         <hr class="rule rule-ink" />
         <h2 class="head-display" style="font-size: clamp(1.9rem, 1.2rem + 3vw, 3.5rem)"
-            data-kui="text-reveal-mask 1200ms expo-out on:enter">
+            data-kui="text-reveal-mask 1200ms ease:expo-out on:enter">
           Two files, and one attribute
         </h2>
       </div>
 
       <div class="colophon-body">
         <dl data-kui="cascade:90ms">
-          <dt data-kui="fade-up 900ms expo-out on:enter">Installation</dt>
+          <dt data-kui="fade-up 900ms ease:expo-out on:enter">Installation</dt>
           <dd>Two files. No build step, no bundler configuration. A CDN pair or an
               <code>import</code> from a bundler both work unchanged.</dd>
-          <dt data-kui="fade-up 900ms expo-out on:enter">Catalogue</dt>
+          <dt data-kui="fade-up 900ms ease:expo-out on:enter">Catalogue</dt>
           <dd>255 named effects over more than 31 primitive families, in fifteen sections
               lettered A to O, plus thirteen gesture and physics names outside them.</dd>
-          <dt data-kui="fade-up 900ms expo-out on:enter">Renderers</dt>
+          <dt data-kui="fade-up 900ms ease:expo-out on:enter">Renderers</dt>
           <dd>Approximately 168 CSS, 12 preparation, 58 JavaScript.</dd>
-          <dt data-kui="fade-up 900ms expo-out on:enter">Out of scope</dt>
+          <dt data-kui="fade-up 900ms ease:expo-out on:enter">Out of scope</dt>
           <dd>WebGL and particle rendering, and accessible component state machines. The library
               animates elements you control; it never owns their open state, their focus, or
               their keyboard handling.</dd>
-          <dt data-kui="fade-up 900ms expo-out on:enter">Type</dt>
+          <dt data-kui="fade-up 900ms ease:expo-out on:enter">Type</dt>
           <dd>Set in the reader's own Didot or Bodoni for display, an old-style book serif for
               reading, and a single letterspaced grotesque for every caption. No web fonts are
               requested by this page.</dd>
-          <dt data-kui="fade-up 900ms expo-out on:enter">Plates</dt>
+          <dt data-kui="fade-up 900ms ease:expo-out on:enter">Plates</dt>
           <dd>Photography from this repository's own asset library.</dd>
-          <dt data-kui="fade-up 900ms expo-out on:enter">Licence</dt>
+          <dt data-kui="fade-up 900ms ease:expo-out on:enter">Licence</dt>
           <dd>kUInetic is MIT licensed.</dd>
         </dl>
 
         <div>
-          <div class="exhibit" style="margin-top: 0" data-kui="fade-up 1000ms expo-out on:enter">
+          <div class="exhibit" style="margin-top: 0" data-kui="fade-up 1000ms ease:expo-out on:enter">
             <p class="cap">Exhibit B &nbsp;·&nbsp; From a CDN</p>
 <pre>&lt;<span class="t-dim">link</span> rel="stylesheet"
       href="https://unpkg.com/kuinetic/dist/kuinetic.css"&gt;
 &lt;<span class="t-dim">script</span> src="https://unpkg.com/kuinetic/dist/kuinetic.js"&gt;&lt;/script&gt;</pre>
           </div>
 
-          <div class="exhibit" data-kui="fade-up 1000ms expo-out on:enter">
+          <div class="exhibit" data-kui="fade-up 1000ms ease:expo-out on:enter">
             <p class="cap">Exhibit C &nbsp;·&nbsp; Timing, then composition</p>
-<pre>&lt;<span class="t-dim">div</span> <span class="t-attr">data-kui="fade-up 900ms 150ms ease-out"</span>&gt;
+<pre>&lt;<span class="t-dim">div</span> <span class="t-attr">data-kui="fade-up 900ms delay:150ms ease:ease-out"</span>&gt;
 &lt;<span class="t-dim">div</span> <span class="t-attr">data-kui="fade-up, blur-in"</span>&gt;      <span class="t-dim">&lt;!-- disjoint: compiles --&gt;</span>
 &lt;<span class="t-dim">div</span> <span class="t-attr">data-kui="fade-up, fade-in"</span>&gt;      <span class="t-dim">&lt;!-- collides: warns  --&gt;</span></pre>
           </div>

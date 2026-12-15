@@ -3,8 +3,10 @@ import { selectorBreadth } from './target.js'
 import type { Cleanup } from './types.js'
 
 /** One shared DOM listener and the animation callbacks currently retained through it. */
+type EventRun = (event?: Event) => void
+
 interface EventBinding {
-  runs: Map<() => void, Cleanup | undefined>
+  runs: Map<EventRun, Cleanup | undefined>
   release: Cleanup
 }
 
@@ -76,11 +78,13 @@ function bindValidity(source: Element, show: () => void, clear: () => void): Cle
   }
 }
 
-function bindDomEvent(source: Element, type: string, listener: EventListener): Cleanup {
-  const releaseKeys = type === 'click' ? bindButtonKeys(source) : undefined
-  source.addEventListener(type, listener, { passive: true })
+function bindDomEvent(source: Element, type: string, listener: EventListener, options: EventSourceBindingRequest): Cleanup {
+  const { keyboardClick = true, capture = false } = options
+  const releaseKeys = type === 'click' && keyboardClick ? bindButtonKeys(source) : undefined
+  source.addEventListener(type, listener, capture ? { passive: true, capture } : { passive: true })
   return () => {
-    source.removeEventListener(type, listener)
+    if (capture) source.removeEventListener(type, listener, true)
+    else source.removeEventListener(type, listener)
     releaseKeys?.()
   }
 }
@@ -89,8 +93,12 @@ function bindDomEvent(source: Element, type: string, listener: EventListener): C
 export interface EventSourceBindingRequest {
   sources: readonly Element[]
   types: readonly string[]
-  run(): void
+  run: EventRun
   invalidate?(): void
+  /** Use only the delivered click, without the role=button keyboard adapter. */
+  keyboardClick?: boolean
+  /** Observe the event before listeners on the target or in the bubble phase. */
+  capture?: boolean
 }
 
 /** Owns shared foreign-event listeners and releases all of them on destruction. */
@@ -115,25 +123,27 @@ export function createEventSourceBindings(): EventSourceBindings {
    *
    * @complexity O(1) to retain or release; O(r) to deliver to r current callbacks.
    */
-  function retain(source: Element, type: string, run: () => void, invalidate?: Cleanup): Cleanup {
+  function retain(source: Element, type: string, request: EventSourceBindingRequest): Cleanup {
+    const { run, invalidate, keyboardClick = true, capture = false } = request
+    const key = `${type}\0${keyboardClick}\0${capture}`
     let types = bindings.get(source)
     if (!types) {
       types = new Map()
       bindings.set(source, types)
     }
-    let binding = types.get(type)
+    let binding = types.get(key)
     if (!binding) {
-      const runs = new Map<() => void, Cleanup | undefined>()
-      const listener = (): void => {
+      const runs = new Map<EventRun, Cleanup | undefined>()
+      const listener = (event?: Event): void => {
         // Snapshotting preserves the browser's event-dispatch shape if a callback tears itself
         // down while this shared listener is delivering the event.
-        for (const callback of [...runs.keys()]) callback()
+        for (const callback of [...runs.keys()]) callback(event)
       }
       const clear = (): void => { for (const callback of [...runs.values()]) callback?.() }
       const release = (type === 'valid' ? bindValidity(source, listener, clear) : undefined)
-        ?? bindDomEvent(source, type, listener)
+        ?? bindDomEvent(source, type, listener, request)
       binding = { runs, release }
-      types.set(type, binding)
+      types.set(key, binding)
     }
     binding.runs.set(run, invalidate)
 
@@ -144,16 +154,17 @@ export function createEventSourceBindings(): EventSourceBindings {
       binding.runs.delete(run)
       if (binding.runs.size > 0) return
       binding.release()
-      types?.delete(type)
+      types?.delete(key)
       if (types?.size === 0) bindings.delete(source)
     }
   }
 
   return {
-    bind({ sources, types, run, invalidate }) {
+    bind(request) {
+      const { sources, types } = request
       const cleanups: Cleanup[] = []
       for (const source of sources) {
-        for (const type of types) cleanups.push(retain(source, type, run, invalidate))
+        for (const type of types) cleanups.push(retain(source, type, request))
       }
       return () => {
         for (const cleanup of cleanups) cleanup()

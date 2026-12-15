@@ -245,11 +245,12 @@ describe('ring registry parity', () => {
   it('layers the ring parameters over the deck ones without namespacing them', () => {
     const parameters = registry.getPrimitive('spatial-ring')!.parameters
     const own = Object.keys(RING_OWN_PARAMETERS)
-    expect(Object.keys(parameters).slice(-own.length)).toEqual(own)
-    expect(Object.fromEntries(own.map(name => [name, parameters[name]!.cssProperty]))).toEqual({
+    const ringKeys = [...own, 'depth-blur']
+    expect(Object.keys(parameters).slice(-ringKeys.length)).toEqual(ringKeys)
+    expect(Object.fromEntries(ringKeys.map(name => [name, parameters[name]!.cssProperty]))).toEqual({
       copies: '--kui-copies', shape: '--kui-ring-shape', 'drag-axis': '--kui-drag-axis', axis: '--kui-ring-axis', rise: '--kui-helix-rise',
       tilt: '--kui-tilt', arc: '--kui-arc', radius: '--kui-radius', gap: '--kui-gap', perspective: '--kui-perspective',
-      facing: '--kui-facing', plane: '--kui-ring-plane',
+      facing: '--kui-facing', plane: '--kui-ring-plane', 'depth-blur': '--kui-sphere-depth-blur',
     })
     for (const name of own) expect(parameters[name], name).toEqual(RING_OWN_PARAMETERS[name as keyof typeof RING_OWN_PARAMETERS])
   })

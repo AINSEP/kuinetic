@@ -51,12 +51,13 @@ async function flushDeckChange(): Promise<void> {
 }
 
 beforeEach(() => {
-  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'requestAnimationFrame', 'cancelAnimationFrame'] })
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'requestAnimationFrame', 'cancelAnimationFrame', 'performance'] })
 })
 
 afterEach(() => {
   animator?.destroy()
   animator = undefined
+  vi.unstubAllGlobals()
   vi.useRealTimers()
   document.body.replaceChildren()
 })
@@ -94,6 +95,44 @@ describe('carousel autoplay:', () => {
     expect(step()).toBe('2')
     vi.advanceTimersByTime(3000)
     expect(step()).toBe('0')
+  })
+
+  it.each([
+    ['carousel-stack', '500ms', '1', []],
+    ['carousel-stack shape:fan', '-250ms', '2', ['carousel-stack autoplay: minimum is 0.5s; clamped to 0.5s']],
+  ])('starts %s on its first 500ms interval (%s)', (effect, period, expected, messages) => {
+    start(`<div id="deck" data-kui="${effect} autoplay:${period}">${SLIDES}</div>`)
+    expect(reporter.messages).toEqual(messages)
+    vi.advanceTimersByTime(499)
+    expect(step()).toBe('0')
+    vi.advanceTimersByTime(1)
+    expect(step()).toBe(expected)
+  })
+
+  it('starts the depth stack one interval after intersection even when its report arrives late', () => {
+    let report!: (entry: Pick<IntersectionObserverEntry, 'isIntersecting' | 'time'>) => void
+    vi.stubGlobal('IntersectionObserver', class {
+      constructor(callback: IntersectionObserverCallback) {
+        report = entry => callback([entry as IntersectionObserverEntry], this as unknown as IntersectionObserver)
+      }
+      observe() {}
+      disconnect() {}
+    })
+    start(`<div id="deck" data-kui="carousel-stack target:.slide autoplay:500ms duration:320ms hover:none pause:#pause">${SLIDES}</div>
+      <button id="pause" type="button">Pause</button>`)
+
+    vi.advanceTimersByTime(600)
+    expect(step()).toBe('0')
+    report({ isIntersecting: false, time: 0 })
+    const enteredAt = performance.now()
+    vi.advanceTimersByTime(150)
+    report({ isIntersecting: true, time: enteredAt })
+    vi.advanceTimersByTime(349)
+    expect(step()).toBe('0')
+    vi.advanceTimersByTime(1)
+    expect(step()).toBe('1')
+    vi.advanceTimersByTime(500)
+    expect(step()).toBe('2')
   })
 
   it('does not move without the parameter', () => {

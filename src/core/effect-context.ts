@@ -18,8 +18,12 @@ import type { Activation, Timeline } from './types.js'
 export interface PrepareContext {
   /** Resolved element-wide timeline; omitted by older embedding contexts means time. */
   timeline?: Timeline
+  /** Hold the scroll range endpoint once reached. */
+  scrollLatch?: boolean
   /** Resolved activation gate for this effect. */
   activation?: Activation
+  /** Whether the activation binding is released on its first entry. */
+  oneShotActivation?: boolean
   /** The authored host when this effect was installed through `target:`. */
   targetHost?: Element
   doc: Document
@@ -48,6 +52,8 @@ export interface PrepareContext {
   signal: AbortSignal
   /** Cancel this host through its animator, suppressing completion when geometry invalidates it. */
   cancel?(): void
+  /** Drive the installed effect through its animator. Settle immediately for an initial pose. */
+  drivePlayback?(forward: boolean, settle?: boolean): void
   /** Replace one stage declaration and replay it through the owning animator. */
   replay?(stage: Element, declaration: string): void
   /**

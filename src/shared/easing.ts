@@ -1,5 +1,16 @@
 import { isSettled, stepSpring } from './spring.js'
 import type { SpringConfig } from './spring.js'
+import type { ParamSpec } from './types.js'
+
+export const STAGGER_EASE_PARAM = {
+  type: 'keyword',
+  default: 'linear',
+  cssProperty: '--kui-stagger-offset',
+  keywords: ['linear', 'ease', 'ease-in', 'ease-out', 'ease-in-out'],
+} as const satisfies ParamSpec
+
+export type StaggerEase = (typeof STAGGER_EASE_PARAM.keywords)[number]
+
 /**
  * Easing tokens, and the CSS value each one compiles to.
  *

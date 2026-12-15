@@ -700,40 +700,40 @@
       <div class="g">
         <div class="eyebrow-row label">
           <span>CSS animation library <span aria-hidden="true">—</span> authored in HTML</span>
-          <span class="muted" data-kui="redaction-reveal 560ms 240ms cubic-bezier(.85,0,.15,1)">Fig. 01 <span aria-hidden="true">/</span> Release 0.1.3 <span aria-hidden="true">/</span> MIT</span>
+          <span class="muted" data-kui="redaction-reveal 560ms delay:240ms ease:cubic-bezier(.85,0,.15,1)">Fig. 01 <span aria-hidden="true">/</span> Release 0.1.3 <span aria-hidden="true">/</span> MIT</span>
         </div>
 
         <!-- Three lines, hard left, ragged right. The whole claim, at poster size. -->
         <h1 class="display" data-kui="cascade:70ms">
-          <span style="display:block" data-kui="slide-up 320ms 0ms steps(4,end)">One attribute.</span>
-          <span style="display:block" data-kui="slide-up 320ms 0ms steps(4,end)"><em>255</em> effects.</span>
-          <span style="display:block" data-kui="slide-up 320ms 0ms steps(4,end)">No build step.</span>
+          <span style="display:block" data-kui="slide-up 320ms delay:0ms ease:steps(4,end)">One attribute.</span>
+          <span style="display:block" data-kui="slide-up 320ms delay:0ms ease:steps(4,end)"><em>255</em> effects.</span>
+          <span style="display:block" data-kui="slide-up 320ms delay:0ms ease:steps(4,end)">No build step.</span>
         </h1>
 
         <div class="c-1-4 stack-2">
-          <p class="body" data-kui="fade-up 380ms 0ms cubic-bezier(.85,0,.15,1)">
+          <p class="body" data-kui="fade-up 380ms delay:0ms ease:cubic-bezier(.85,0,.15,1)">
             <b>kUInetic is a CSS animation library you author in HTML.</b> You write one attribute on
             an element — <code class="mono">data-kui="fade-up 600ms on:enter"</code> — and the library
             compiles it into real CSS keyframes and native scroll-driven timelines. No animation code
             to write, no timeline objects to keep in sync with your markup.
           </p>
-          <p class="body muted" data-kui="fade-up 380ms 60ms cubic-bezier(.85,0,.15,1)">
+          <p class="body muted" data-kui="fade-up 380ms delay:60ms ease:cubic-bezier(.85,0,.15,1)">
             More than half the catalogue is keyframes plus a metadata row, stamped on by
             the one small runtime that reads your attributes. That same runtime drives the rest
             directly — morphs, scrubs, counters, pointer physics — CSS where CSS can do it,
             JavaScript where it can't.
           </p>
-          <div class="cta-row" data-kui="fade-up 380ms 120ms cubic-bezier(.85,0,.15,1)">
+          <div class="cta-row" data-kui="fade-up 380ms delay:120ms ease:cubic-bezier(.85,0,.15,1)">
             <a class="cta" href="#try">Run an effect <span aria-hidden="true">→</span></a>
             <a class="cta cta-ghost" href="#index">See all 255 <span aria-hidden="true">→</span></a>
           </div>
         </div>
 
         <!-- Deliberate void at column 5. Dense block, empty column, dense block. -->
-        <dl class="spec c-6-8 m-1-3" style="margin-top: 2rem;" data-kui="fade-in 320ms 80ms linear">
+        <dl class="spec c-6-8 m-1-3" style="margin-top: 2rem;" data-kui="fade-in 320ms delay:80ms ease:linear">
           <div><dt>Version</dt><dd>0.1.3</dd></div>
-          <div><dt>Named effects</dt><dd><b data-kui="count-up 900ms 0ms linear to:255">255</b></dd></div>
-          <div><dt>Primitive families</dt><dd><b data-kui="count-up 900ms 120ms linear to:31">31</b></dd></div>
+          <div><dt>Named effects</dt><dd><b data-kui="count-up 900ms delay:0ms ease:linear to:255">255</b></dd></div>
+          <div><dt>Primitive families</dt><dd><b data-kui="count-up 900ms delay:120ms ease:linear to:31">31</b></dd></div>
           <div><dt>Dependencies</dt><dd>0</dd></div>
           <div><dt>Renderer split</dt><dd>168 css · 12 prep · 58 js</dd></div>
           <div><dt>Licence</dt><dd>MIT</dd></div>
@@ -743,7 +743,7 @@
         <figure class="hero-fig c-9-12 m-4-6">
           <!-- slat-assemble slices the picture into strips and lands them assembled: a press
                laying down a plate, which is exactly the motion personality this motif wants. -->
-          <div data-kui="slat-assemble 900ms 0ms cubic-bezier(.85,0,.15,1) slats:14 axis:vertical">
+          <div data-kui="slat-assemble 900ms delay:0ms ease:cubic-bezier(.85,0,.15,1) slats:14 axis:vertical">
             <img src="./assets/modeling/modeling_06.jpg" alt="Black-and-white beauty close-up, hand at chin, statement drop earrings" loading="eager" decoding="async" />
           </div>
           <figcaption class="label">slat-assemble <span aria-hidden="true">·</span> 14 slats <span aria-hidden="true">·</span> vertical</figcaption>
@@ -758,7 +758,7 @@
       <div class="g">
         <div class="c-1-8 stack-2">
           <p class="label muted">The whole API, printed once</p>
-          <div data-kui="fade-up 340ms 0ms cubic-bezier(.85,0,.15,1)">
+          <div data-kui="fade-up 340ms delay:0ms ease:cubic-bezier(.85,0,.15,1)">
             <div class="specimen">
               <code><span class="k">&lt;div</span> data-kui=<span class="v">"fade-up 600ms 100ms steps(6,end) on:enter"</span><span class="k">&gt;</span></code>
             </div>
@@ -799,7 +799,7 @@
       <div class="g">
         <div class="c-1-9">
           <p class="sec-head"><span class="n">01</span><span class="t label">The grammar</span></p>
-          <h2 class="h2 sweep" data-kui="underline-draw 420ms 0ms cubic-bezier(.85,0,.15,1)">Three parts. That is the whole language.</h2>
+          <h2 class="h2 sweep" data-kui="underline-draw 420ms delay:0ms ease:cubic-bezier(.85,0,.15,1)">Three parts. That is the whole language.</h2>
         </div>
 
         <div class="c-1-4 m-1-2" style="margin-top: 2.25rem;">
@@ -841,34 +841,32 @@
       <div class="g">
         <div class="c-1-9">
           <p class="sec-head"><span class="n">02</span><span class="t label">Live</span></p>
-          <h2 class="h2 sweep" data-kui="underline-draw 420ms 0ms cubic-bezier(.85,0,.15,1)">Rewrite the attribute. Watch it recompile.</h2>
+          <h2 class="h2 sweep" data-kui="underline-draw 420ms delay:0ms ease:cubic-bezier(.85,0,.15,1)">Rewrite the attribute. Watch it recompile.</h2>
         </div>
 
         <div class="c-1-5" style="margin-top: 2rem;">
           <p class="body muted" style="margin-bottom: 1.25rem;">
-            One element. One attribute. Each cell below writes a different value onto the same frame
-            and the runtime recompiles it in place — no rebuild, no re-render, nothing else on the
-            page touched.
+            Select an effect to update the preview.
           </p>
           <div class="chips" role="group" aria-label="Choose an effect">
-            <button type="button" class="chip" aria-pressed="true"  data-fx="wipe-circle 700ms 0ms cubic-bezier(.85,0,.15,1)">wipe-circle</button>
-            <button type="button" class="chip" aria-pressed="false" data-fx="slat-assemble 1000ms 0ms cubic-bezier(.85,0,.15,1) slats:16">slat-assemble</button>
-            <button type="button" class="chip" aria-pressed="false" data-fx="wipe-right 520ms 0ms steps(8,end)">wipe-right</button>
-            <button type="button" class="chip" aria-pressed="false" data-fx="wipe-diagonal 620ms 0ms cubic-bezier(.85,0,.15,1)">wipe-diagonal</button>
-            <button type="button" class="chip" aria-pressed="false" data-fx="wipe-up 560ms 0ms cubic-bezier(.85,0,.15,1)">wipe-up</button>
-            <button type="button" class="chip" aria-pressed="false" data-fx="curtain-reveal 780ms 0ms cubic-bezier(.85,0,.15,1)">curtain-reveal</button>
-            <button type="button" class="chip" aria-pressed="false" data-fx="mask-reveal 780ms 0ms cubic-bezier(.85,0,.15,1)">mask-reveal</button>
-            <button type="button" class="chip" aria-pressed="false" data-fx="card-flip-y 800ms 0ms cubic-bezier(.85,0,.15,1)">card-flip-y</button>
-            <button type="button" class="chip" aria-pressed="false" data-fx="fold-panel 800ms 0ms cubic-bezier(.85,0,.15,1)">fold-panel</button>
-            <button type="button" class="chip" aria-pressed="false" data-fx="flip-in-y 700ms 0ms cubic-bezier(.85,0,.15,1)">flip-in-y</button>
-            <button type="button" class="chip" aria-pressed="false" data-fx="roll-in 700ms 0ms cubic-bezier(.85,0,.15,1)">roll-in</button>
-            <button type="button" class="chip" aria-pressed="false" data-fx="page-slide 620ms 0ms cubic-bezier(.85,0,.15,1)">page-slide</button>
-            <button type="button" class="chip" aria-pressed="false" data-fx="slide-up 520ms 0ms cubic-bezier(.85,0,.15,1)">slide-up</button>
-            <button type="button" class="chip" aria-pressed="false" data-fx="zoom-in 560ms 0ms cubic-bezier(.85,0,.15,1)">zoom-in</button>
-            <button type="button" class="chip" aria-pressed="false" data-fx="pop-in 520ms 0ms cubic-bezier(.85,0,.15,1)">pop-in</button>
-            <button type="button" class="chip" aria-pressed="false" data-fx="back-in-up 700ms 0ms cubic-bezier(.85,0,.15,1)">back-in-up</button>
-            <button type="button" class="chip" aria-pressed="false" data-fx="blur-in 620ms 0ms cubic-bezier(.85,0,.15,1)">blur-in</button>
-            <button type="button" class="chip" aria-pressed="false" data-fx="ken-burns 6000ms 0ms linear">ken-burns</button>
+            <button type="button" class="chip" aria-pressed="true"  data-fx="wipe-circle 700ms delay:0ms ease:cubic-bezier(.85,0,.15,1)">wipe-circle</button>
+            <button type="button" class="chip" aria-pressed="false" data-fx="slat-assemble 1000ms delay:0ms ease:cubic-bezier(.85,0,.15,1) slats:16">slat-assemble</button>
+            <button type="button" class="chip" aria-pressed="false" data-fx="wipe-right 520ms delay:0ms ease:steps(8,end)">wipe-right</button>
+            <button type="button" class="chip" aria-pressed="false" data-fx="wipe-diagonal 620ms delay:0ms ease:cubic-bezier(.85,0,.15,1)">wipe-diagonal</button>
+            <button type="button" class="chip" aria-pressed="false" data-fx="wipe-up 560ms delay:0ms ease:cubic-bezier(.85,0,.15,1)">wipe-up</button>
+            <button type="button" class="chip" aria-pressed="false" data-fx="curtain-reveal 780ms delay:0ms ease:cubic-bezier(.85,0,.15,1)">curtain-reveal</button>
+            <button type="button" class="chip" aria-pressed="false" data-fx="mask-reveal 780ms delay:0ms ease:cubic-bezier(.85,0,.15,1)">mask-reveal</button>
+            <button type="button" class="chip" aria-pressed="false" data-fx="card-flip-y 800ms delay:0ms ease:cubic-bezier(.85,0,.15,1)">card-flip-y</button>
+            <button type="button" class="chip" aria-pressed="false" data-fx="fold-panel 800ms delay:0ms ease:cubic-bezier(.85,0,.15,1)">fold-panel</button>
+            <button type="button" class="chip" aria-pressed="false" data-fx="flip-in-y 700ms delay:0ms ease:cubic-bezier(.85,0,.15,1)">flip-in-y</button>
+            <button type="button" class="chip" aria-pressed="false" data-fx="roll-in 700ms delay:0ms ease:cubic-bezier(.85,0,.15,1)">roll-in</button>
+            <button type="button" class="chip" aria-pressed="false" data-fx="page-slide 620ms delay:0ms ease:cubic-bezier(.85,0,.15,1)">page-slide</button>
+            <button type="button" class="chip" aria-pressed="false" data-fx="slide-up 520ms delay:0ms ease:cubic-bezier(.85,0,.15,1)">slide-up</button>
+            <button type="button" class="chip" aria-pressed="false" data-fx="zoom-in 560ms delay:0ms ease:cubic-bezier(.85,0,.15,1)">zoom-in</button>
+            <button type="button" class="chip" aria-pressed="false" data-fx="pop-in 520ms delay:0ms ease:cubic-bezier(.85,0,.15,1)">pop-in</button>
+            <button type="button" class="chip" aria-pressed="false" data-fx="back-in-up 700ms delay:0ms ease:cubic-bezier(.85,0,.15,1)">back-in-up</button>
+            <button type="button" class="chip" aria-pressed="false" data-fx="blur-in 620ms delay:0ms ease:cubic-bezier(.85,0,.15,1)">blur-in</button>
+            <button type="button" class="chip" aria-pressed="false" data-fx="ken-burns 6000ms delay:0ms ease:linear">ken-burns</button>
           </div>
         </div>
 
@@ -876,11 +874,11 @@
           <!-- The attribute sits on the frame, not the <img>: slat-assemble builds a stage of
                slats around the picture it is given, so it needs the wrapper — and every other
                entrance works on a wrapper too, which keeps all eighteen cells on one footing. -->
-          <div class="lab-frame" data-playground-target data-kui="wipe-circle 700ms 0ms cubic-bezier(.85,0,.15,1)">
+          <div class="lab-frame" data-playground-target data-kui="wipe-circle 700ms delay:0ms ease:cubic-bezier(.85,0,.15,1)">
             <img src="./assets/modeling/modeling_08.jpg" alt="Close profile portrait lit entirely in orange, round tinted glasses and a glossy jacket" loading="lazy" decoding="async" />
           </div>
           <div class="readout">
-            <code>data-kui="<b data-playground-attr>wipe-circle 700ms 0ms cubic-bezier(.85,0,.15,1)</b>"</code>
+            <code>data-kui="<b data-playground-attr>wipe-circle 700ms delay:0ms ease:cubic-bezier(.85,0,.15,1)</b>"</code>
             <button type="button" class="replay" data-playground-replay>Replay</button>
           </div>
         </div>
@@ -894,10 +892,9 @@
       <div class="g">
         <div class="c-1-9">
           <p class="sec-head"><span class="n">03</span><span class="t label">The index</span></p>
-          <h2 class="h2 sweep" data-kui="underline-draw 420ms 0ms cubic-bezier(.85,0,.15,1)">Nine pages. Fifteen catalogue sections.</h2>
+          <h2 class="h2 sweep" data-kui="underline-draw 420ms delay:0ms ease:cubic-bezier(.85,0,.15,1)">Nine pages. Fifteen catalogue sections.</h2>
           <p class="body muted" style="margin-top: 1rem;">
-            The catalogue is not a wall. Each demo page runs one part of it live, in a real layout,
-            with the authored markup on show.
+            Open a demo page to see the effects and their markup.
           </p>
         </div>
 
@@ -970,7 +967,7 @@
         </div>
 
         <figure class="tt-fig c-10-12 m-5-6" style="margin-top: 2.25rem;">
-          <div data-kui="wipe-up 560ms 0ms cubic-bezier(.85,0,.15,1)">
+          <div data-kui="wipe-up 560ms delay:0ms ease:cubic-bezier(.85,0,.15,1)">
             <img src="./assets/modeling/modeling_18.jpg" alt="Portrait in an orange coat and beanie, tinted square sunglasses against an orange backdrop" loading="lazy" decoding="async" />
           </div>
           <figcaption class="label">wipe-up <span aria-hidden="true">·</span> 560ms <span aria-hidden="true">·</span> on enter</figcaption>
@@ -986,7 +983,7 @@
       <div class="g">
         <div class="c-1-9">
           <p class="sec-head"><span class="n">04</span><span class="t label">Install</span></p>
-          <h2 class="h2 sweep" data-kui="underline-draw 420ms 0ms cubic-bezier(.85,0,.15,1)">Two files. No build step. No bundler config.</h2>
+          <h2 class="h2 sweep" data-kui="underline-draw 420ms delay:0ms ease:cubic-bezier(.85,0,.15,1)">Two files. No build step. No bundler config.</h2>
         </div>
 
         <div class="c-1-6" style="margin-top: 2rem;">

@@ -48,9 +48,9 @@
 // clip-path check would be wrong in both directions of usefulness:
 //
 //   - On an **HTML** element the same collapsed clip still reports `isIntersecting: true` (at
-//     `intersectionRatio: 0`) and activates normally. `star-rating-fill` is literally
-//     `chart-area-fill`'s start state on a `<span>` and has always worked. So has every
-//     `media.css` wipe. Flagging them would demand gates that fix nothing.
+//     `intersectionRatio: 0`) and activates at the default threshold. `star-rating-fill` shares
+//     `chart-area-fill`'s start state on a `<span>`. Positive thresholds need an intersection
+//     ratio above zero, so the `wipe-*` presets use masks to preserve the measured geometry.
 //   - A clip that still paints *something* fires normally everywhere, so the trigger is zero
 //     painted area — `circle(0)` and `inset(100% 0 0 0)` alike — not `clip-path` as such.
 //
@@ -242,8 +242,7 @@ function topLevelIndexOf(text: string, needle: string): number {
  * one this comment used to give. A clipped element does keep its layout rect — the browser suite
  * asserts that explicitly in every cell — but that does not make it a valid observation target, and
  * the old text drew exactly that inference. It is handled separately by `clipsAwayEverything`,
- * scoped to the SVG family, because the deadlock it causes is scoped to the SVG family; see this
- * file's header.
+ * scoped to the SVG family because this scan covers the default threshold. See this file's header.
  */
 function collapsesToZeroArea(declarations: string): string | null {
   // Split on `;` first so each property can be matched with an anchored pattern. The alternative —
@@ -349,8 +348,8 @@ function clipShapeReason(value: string): string | null {
  * `inset(0 30% 0 0)` (`star-rating-fill` at a 70% rating) is not flagged and must never be, while
  * `inset(100% 0 0 0)`, `inset(50%)`, `circle(0)` and a degenerate `polygon()` all are.
  *
- * Callers must scope this to the SVG family themselves — the same value on an HTML element is
- * harmless, so this function answers "does it paint nothing", not "is it a bug".
+ * Callers scope this check to SVG for the default threshold. The positive-threshold wipes are
+ * covered in `test/browser/on-enter-trigger.test.mjs`.
  */
 function clipsAwayEverything(declarations: string): string | null {
   const clip = resolveVarFallbacks(declarations)
@@ -367,7 +366,7 @@ function clipsAwayEverything(declarations: string): string | null {
 }
 
 /**
- * The presets whose targets are SVG shapes — the only family the clip deadlock reaches.
+ * The presets whose targets are SVG shapes, where a collapsed clip can block the default threshold.
  *
  * This is a proxy, and worth naming as one: nothing in the catalog declares "my target is an SVG
  * child", and this file cannot add such a field without reaching into `src/effects`. Module
@@ -428,10 +427,9 @@ const enterCapablePresets = ALL_PRESETS.filter((preset) => {
  * Why `preset` paints nothing at all while it sits waiting for its trigger, or null if it paints
  * something.
  *
- * The two channels are asymmetric on purpose, and the asymmetry is the whole finding: a collapsed
- * *box* is unobservable and invisible wherever it is mounted, so `collapsesToZeroArea` runs against
- * the entire catalog, while a collapsed *clip* only deadlocks the observer on an SVG target, so
- * `clipsAwayEverything` runs only against `SVG_TARGETED`.
+ * A collapsed box can hide the element's geometry, so `collapsesToZeroArea` scans the catalog.
+ * A collapsed clip can block the default threshold on SVG, so `clipsAwayEverything` runs against
+ * `SVG_TARGETED`.
  */
 function paintsNothingWhileWaiting(preset: Preset): string | null {
   // Not one of the files this suite scans (a namesake keyframe, or none at all) — nothing to check.
@@ -509,8 +507,7 @@ describe('no on:enter preset waits out its trigger with a collapsed, ungated box
     expect(paintsNothingWhileWaiting(byName('star-rating-fill'))).toBeNull()
     expect(hasReadyGate(CSS, 'star-rating-fill')).toBe(false)
 
-    // media.css's wipes are the same shape in bulk: collapsed clips — inset, circle, polygon and
-    // opposing-edge alike — on HTML targets, all working.
+    // This scanner covers collapsed geometry and SVG clips. The wipe presets use masks.
     for (const name of ['wipe-up', 'wipe-left', 'wipe-circle', 'wipe-diagonal', 'curtain-reveal']) {
       expect(paintsNothingWhileWaiting(byName(name)), `${name} should not be flagged`).toBeNull()
     }

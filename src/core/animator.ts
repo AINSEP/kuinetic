@@ -23,6 +23,7 @@
    worth lifting out and the split would describe something. Length on its own is not that signal.
    If length alone ever became the complaint, the budget is the thing to argue with, not this
    file. */
+import { REFUSAL_PREFIX } from '../shared/composition/decisions.js'
 import {
   createActivationBinder,
   isOneShot,
@@ -64,12 +65,12 @@ import type { ScrollRoot, ScrollScheduler } from './scroll-scheduler.js'
 import { play } from './play.js'
 import type { PlaybackHandle, PlayOptions, Target } from './play.js'
 import { Registry } from './registry.js'
-import { silentReporter } from './reporter.js'
+import { consoleReporter } from './reporter.js'
 import type { Reporter } from './reporter.js'
 import { createCssInstance } from './instances.js'
 import { createLedgerSet } from './owned-styles.js'
 import type { LedgerSet } from './owned-styles.js'
-import { applyStagger, releaseStagger, releaseStaggerGroup, restageAfterRemoval, restageAround } from './stagger.js'
+import { applyStagger, releaseStagger, releaseStaggerGroup, restageAfterRemoval, restageAround, stageStaggerEntrances } from './stagger.js'
 import { planStyles } from './style-plan.js'
 import type { StylePlan } from './style-plan.js'
 import { queryScoped, selectorBreadth } from './target.js'
@@ -147,7 +148,12 @@ interface GroupWrites {
   hasCssAnimation: boolean
 }
 
+function isOneShotBinding(activation: Activation, config: ElementConfig): boolean {
+  return !config.actions && isOneShot(resolveActivationSpec(activation))
+}
+
 function cssRestartMode(activation: Activation | null, config: ElementConfig, target: CompiledTarget) {
+  if (activation === 'enter-hover') return 'restart'
   const trigger = activation && resolveActivationSpec(activation)
   if (!trigger || trigger.end || trigger.start.kind !== 'events') return
   if (config.activationSource !== undefined) return trigger.source === 'click' ? 'remote-click' : 'restart'
@@ -160,7 +166,7 @@ export interface AnimatorOptions {
   registry?: Registry
   /** Environment capabilities. Injected so timeline and fallback paths are testable. */
   capabilities?: Capabilities
-  /** Diagnostic sink. Defaults to silent; pass `consoleReporter()` in development. */
+  /** Diagnostic sink. Defaults to `consoleReporter()`. Pass `silentReporter()` to opt out. */
   reporter?: Reporter
   /** Activation strategy. Injected so tests can drive visibility without layout. */
   binder?: ActivationBinder
@@ -229,6 +235,8 @@ export class Animator {
   private readonly shouldObserve: boolean
   /** Runtime truth. Attributes are for CSS and debugging; they make a poor state machine. */
   private readonly states = new WeakMap<Element, InstanceState>()
+  /** Kept across recompiles so replay does not repeat the same refusal. */
+  private readonly reportedRefusals = new WeakMap<Element, Set<string>>()
   /** Iterable lifecycle index; the WeakMap remains the fast state lookup. */
   private readonly liveElements = new Set<Element>()
   /**
@@ -327,6 +335,7 @@ export class Animator {
       stateOf: (el) => this.states.get(el),
       install: (request) => this.install(request),
       installAggregate: (request) => this.installAggregate(request),
+      reportPlanWarning: (el, warning) => this.reportPlanWarning(el, warning),
       resolveGroupMatches: (host, target) => this.resolveGroupMatches(host, target),
       resolveActivation: (el, config, plan) => this.resolveActivation(el, config, plan),
       release: (el) => this.release(el),
@@ -600,8 +609,10 @@ export class Animator {
    * @overallScore 100
    */
   replay(el: Element, declaration?: string): void {
-    this.reset(el)
+    // Teardown needs to see a changed declaration while the departing effect still owns its
+    // rendered state. Decks use that moment to record the poses for the next arrangement.
     if (declaration !== undefined && declaration !== el.getAttribute(ATTR.source)) el.setAttribute(ATTR.source, declaration)
+    this.reset(el)
     this.process(el)
     this.activate(el)
   }
@@ -615,13 +626,13 @@ export class Animator {
    * where the detected capabilities live, and `targets[0]`'s channel union is the merged one, so it
    * runs once per element rather than once per `target:` group.
    *
-   * @complexity O(w) time in the total warning count; O(1) space.
+   * @complexity O(w) time in the total warning count; O(w) space for new refusals.
    * @overallScore 100
    */
   private reportCompiled(el: Element, document: CompiledDocument): void {
     for (const warning of document.warnings) this.reporter.warn(warning, el)
     for (const target of document.targets) {
-      for (const warning of target.plan.warnings) this.reporter.warn(warning, el)
+      for (const warning of target.plan.warnings) this.reportPlanWarning(el, warning)
     }
     // Union of every group's channels (each `target:` group now compiles its own — P1), not only
     // the host group's: an unsupported channel in a group nobody happens to look at first must
@@ -630,6 +641,28 @@ export class Animator {
     for (const warning of unsupportedChannelWarnings(channels, this.capabilities)) {
       this.reporter.warn(warning, el)
     }
+  }
+
+  /**
+   * Add the authoring element to a composition refusal and report it once per element.
+   *
+   * @complexity O(1) amortised time and space per warning, excluding message length.
+   * @overallScore 100
+   */
+  private reportPlanWarning(el: Element, warning: string): void {
+    if (!warning.startsWith(REFUSAL_PREFIX)) {
+      this.reporter.warn(warning, el)
+      return
+    }
+    let seen = this.reportedRefusals.get(el)
+    if (!seen) {
+      seen = new Set<string>()
+      this.reportedRefusals.set(el, seen)
+    }
+    if (seen.has(warning)) return
+    seen.add(warning)
+    const name = el.id ? `${el.localName}#${el.id}` : el.localName
+    this.reporter.warn(`${name}: ${warning}`, el)
   }
 
   /**
@@ -914,7 +947,7 @@ export class Animator {
       property.startsWith('animation-'),
     )
     const delay = stylePlan.properties['animation-delay']
-    if (delay && !context.state.host) stylePlan.properties['animation-delay'] = withNestedStagger(delay)
+    if (delay) stylePlan.properties['animation-delay'] = withNestedStagger(delay)
 
     const writes: GroupWrites = { target, stylePlan, hasCssAnimation }
     for (const match of matches) this.installMatch(match, writes, context)
@@ -953,18 +986,32 @@ export class Animator {
       // viewport-gated track compiles to `var(--kui-above-md, kui-in-up)` and splitting that on
       // commas yields two fragments, neither of which is a keyframe name. See
       // `CompiledPlan.keyframeNames`.
-      const mode = cssRestartMode(stylePlan.activation, context.config, target) ?? (stylePlan.gate === 'scrubbed')
-      state.instances.push(createCssInstance(match, matchLedger, target.plan.keyframeNames, mode, target.plan.repeatDelays))
+      const mode = context.config.scrollLatch && stylePlan.gate === 'native-timeline'
+        ? 'latch'
+        : cssRestartMode(stylePlan.activation, context.config, target) ?? (stylePlan.gate === 'scrubbed')
+      const fallbacks = target.plan.jsEffects.flatMap(({ variant }) => variant?.keyframeFallbacks ?? [])
+      const names = target.plan.keyframeNames.concat(fallbacks)
+      state.instances.push(createCssInstance(match, matchLedger, names, mode, target.plan.repeatDelays))
     }
     const jsInstances = this.jsEffectPreparer.prepare({
       timeline: context.config.timeline,
+      scrollLatch: context.config.scrollLatch,
       activation: context.config.activation,
+      oneShotActivation: isOneShotBinding(context.config.activation, context.config),
       targetHost: state.host,
       el: match,
       plan: target.plan,
       signal: context.signal,
       ledger: matchLedger,
       cancel: () => this.cancel(match),
+      // One CSS instance owns all tracks. A fill toggle cannot reverse or finish just its own.
+      drivePlayback: target.plan.keyframeNames.length > 1 ? undefined : (forward, settle) => {
+        if (forward) this.activateOne(match)
+        else this.reverseOne(match)
+        if (settle && !context.signal.aborted) {
+          for (const instance of state.instances) runQuietly(() => instance.finish())
+        }
+      },
       replay: (stage, declaration) => this.replay(stage, declaration),
     })
     state.instances.splice(firstInstance, 0, ...jsInstances.filter((instance) => instance.activateBeforeCss))
@@ -1065,18 +1112,31 @@ export class Animator {
       this.warnAboutCrossings(el, state, stylePlan.activation ?? config.activation, actions)
     }
 
+    // A pin can publish progress on the same element as the CSS animation it drives.
+    if (stylePlan.gate === 'scrubbed' && config.scrollLatch && !plan.channels.includes('progress')) {
+      this.reporter.warn(
+        'timeline:pin follows --kui-progress. Set latch:true on the progress source (such as pin-section) instead of the CSS target.',
+        el,
+      )
+    }
+
     if (stylePlan.gate !== 'deferred') {
       this.activateOne(el)
       return
     }
-    // A grouped derived match is activated by its host's one group binding (B-a), never its own.
-    if (skipsOwnBinding(state)) return
-    // `planStyles` only sets `activation: null` when `gate !== 'deferred'` (see style-plan.ts);
-    // the early return just above guarantees `gate === 'deferred'` here, so this is always real.
+    // A grouped match enters with its group but replays when the visitor hovers that match.
     const activation = stylePlan.activation!
+    if (activation === 'enter-hover') this.bindFinishedHover(el, state)
+    if (!skipsOwnBinding(state)) this.bindDeferredGate(el, state, config, activation)
+  }
+
+  private bindDeferredGate(el: Element, state: InstanceState, config: ElementConfig, activation: Activation): void {
+    const actions = config.actions
     const releaseBinding = this.binder.bind(el, activation, {
       threshold: config.threshold,
+      ...(config.rootMargin === undefined ? {} : { rootMargin: config.rootMargin }),
       from: config.activationSource,
+      stageEnter: this.staggersOnEnter(activation, config) ? this.stageEntrances : undefined,
       activate: () => this.activateOne(el),
       deactivate: () => this.deactivate(el),
       // Only when the author asked for the four-way reading. Absent, the binder keeps its two-way
@@ -1103,9 +1163,37 @@ export class Animator {
     // ever deliver its exit. `isOneShot` is that distinction; see `activation.ts`.
     // Never for a four-way binding: `activation.ts` does not release one either, because an element
     // that named the other three crossings is asking to be told about them.
-    if (!actions && isOneShot(resolveActivationSpec(activation))) {
+    if (isOneShotBinding(activation, config)) {
       state.releaseActivation = releaseOnce
     }
+  }
+
+  private staggersOnEnter(activation: Activation, config: ElementConfig): boolean {
+    return (activation === 'enter' || activation === 'enter-hover') &&
+      config.timeline === 'time' && config.actions === undefined && config.activationSource === undefined
+  }
+
+  private readonly stageEntrances = (members: readonly Element[]): void => {
+    stageStaggerEntrances(members, (member, cleanup) => {
+      this.states.get(member)!.controller.signal.addEventListener('abort', cleanup, { once: true })
+    })
+  }
+
+  private bindFinishedHover(el: Element, state: InstanceState): void {
+    // Capture authored values before a partial entrance batch stages temporary offsets.
+    state.ledger.claim('--kui-enter-offset')
+    state.ledger.claim('--kui-enter-offset-ms')
+    const release = this.binder.bind(el, 'hover', {
+      threshold: '0%',
+      activate: () => {
+        if (state.status === 'finished' && !state.cancelled) {
+          state.ledger.set('--kui-enter-offset', '0ms')
+          state.ledger.set('--kui-enter-offset-ms', '0')
+          this.activateOne(el)
+        }
+      },
+    })
+    state.controller.signal.addEventListener('abort', release)
   }
 
   /**
@@ -1828,7 +1916,7 @@ export function createAnimator(options: AnimatorOptions = {}): Animator {
 function resolveCollaborators(options: AnimatorOptions) {
   const root = options.root ?? (globalThis.document as ParentNode)
   const capabilities = options.capabilities ?? detect()
-  const reporter = options.reporter ?? silentReporter()
+  const reporter = options.reporter ?? consoleReporter()
   const scheduler = options.scheduler ?? createScrollScheduler()
   const rootResolver = options.rootResolver ?? defaultRootResolver(root)
   const respectReducedMotion = (options.reducedMotion ?? 'respect') === 'respect'

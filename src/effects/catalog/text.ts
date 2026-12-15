@@ -60,6 +60,8 @@ import {
 import type { ScrambleCycleState, ScrambleState, TypewriterState } from '../../shared/text/playback.js'
 import { prepareScatterTypewriter } from './typewriter-scatter.js'
 import { cloneParameters } from '../../core/descriptor-bindings.js'
+import { createStyleLedger } from '../../core/owned-styles.js'
+import { timingProperty } from '../../core/registry.js'
 
 /**
  * Text and typography effects (catalog section D).
@@ -76,6 +78,27 @@ import { cloneParameters } from '../../core/descriptor-bindings.js'
 //
 // What each of these is (channels, parameters, tracks, aliases) is `shared/text/tracks.ts`. The
 // notes below are about the web: what the stylesheet paints beside the keyframe, and `variantFor`.
+
+const prepareMarqueeSpeed = (useLinear: boolean) => deferPrepare((el: Element, params: EffectParams, ctx: PrepareContext) => {
+  const speed = params.num('speed')
+  if (speed <= 0 || ctx.timeline !== 'time') return () => {}
+
+  const track = el as HTMLElement
+  const style = createStyleLedger(el)
+  const duration = timingProperty(TEXT_MARQUEE_DESCRIPTOR.id, 'duration')
+  if (useLinear) style.set(timingProperty(TEXT_MARQUEE_DESCRIPTOR.id, 'ease'), 'linear')
+  const update = (): void => {
+    const width = track.offsetWidth
+    if (width > 0) style.set(duration, `${width / (2 * speed)}s`)
+  }
+  update()
+  const size = watchElementSize(ctx.win, update)
+  size.observe(track)
+  return () => {
+    size.disconnect()
+    style.restore()
+  }
+})
 
 export const TEXT_CSS_PRIMITIVES: Primitive[] = [
   fromDescriptor(TEXT_SHIMMER_DESCRIPTOR),
@@ -141,7 +164,14 @@ export const TEXT_CSS_PRIMITIVES: Primitive[] = [
   // `marquee-scroll-linked` also pins `display: flex` so the two duplicated text spans it draws sit
   // side by side. Unrelated to `catalog/discrete.ts`'s show/hide use of the same channel — see that
   // channel's own doc comment in `test/support/channel-properties.ts`.
-  { ...fromDescriptor(TEXT_MARQUEE_DESCRIPTOR), defaultActivation: 'load' },
+  {
+    ...fromDescriptor(TEXT_MARQUEE_DESCRIPTOR),
+    defaultActivation: 'load',
+    variantFor: (spec) => {
+      if (spec.params.speed === undefined || spec.duration !== undefined || spec.params.duration !== undefined) return {}
+      return { prepare: prepareMarqueeSpeed(spec.easing === undefined && spec.params.ease === undefined) }
+    },
+  },
   fromDescriptor(REDACTION_REVEAL_DESCRIPTOR),
   fromDescriptor(TEXT_3D_EXTRUDE_DESCRIPTOR),
 ]

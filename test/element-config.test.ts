@@ -107,6 +107,18 @@ describe('resolveGroupConfig', () => {
   })
 })
 
+it('inherits the host root margin unless a target group overrides it', () => {
+  const base = resolveConfig({ source: '', on: null, threshold: null }, parse('fade-up root-margin:20px'))
+  expect(resolveGroupConfig(base, {}).rootMargin).toBe('20px')
+  expect(resolveGroupConfig(base, { rootMargin: '-8px' }).rootMargin).toBe('-8px')
+})
+
+it('keeps a scroll latch on the host and lets a target group turn it off', () => {
+  const base = resolveConfig({ source: '', on: null, threshold: null }, parse('parallax-y latch:true'))
+  expect(resolveGroupConfig(base, {}).scrollLatch).toBe(true)
+  expect(resolveGroupConfig(base, { latch: 'false' }).scrollLatch).toBe(false)
+})
+
 describe('resolveTimelineHead', () => {
   it('recognises a valid head', () => {
     expect(resolveTimelineHead('view', 'time')).toBe('view')

@@ -322,6 +322,9 @@ describe('the layout bucket, split into the properties each effect writes', () =
       'pin-section, scroll-snap-y',
       'accordion-height, pin-until',
       'bg src:/a.mp4, header-shrink',
+      'header-shrink, gradient-border',
+      'gradient-border, mask-reveal',
+      'gradient-mesh, gradient-border',
     ]) {
       const plan = compiled(value)
       expect(dropWarning(plan.warnings), value).toBeUndefined()
@@ -333,7 +336,8 @@ describe('the layout bucket, split into the properties each effect writes', () =
     for (const [value, property] of [
       ['gradient-border, pin-section', 'position'],
       ['bg src:/a.mp4, pin-section', 'position'],
-      ['header-shrink, gradient-border', 'padding'],
+      ['gradient-border, beam-border-auto', 'pseudo-before'],
+      ['gradient-border, redaction-reveal', 'pseudo-before'],
       ['accordion-height, scroll-snap-y', 'overflow'],
     ] as const) {
       const plan = compiled(value)

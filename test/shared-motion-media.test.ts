@@ -46,7 +46,11 @@ describe('media tracks — registry parity', () => {
 
   it.each(rows)('%s plays %s/%s and registers unchanged', (name, primitive, track, cloak) => {
     const descriptor = MEDIA_TRACK_PRESETS[name as keyof typeof MEDIA_TRACK_PRESETS]
-    const expected = { name, primitive, keyframes: track, ...(cloak ? { cloak } : {}) }
+    const expected = {
+      name, primitive, keyframes: track,
+      ...(cloak ? { cloak } : {}),
+      ...(name === 'image-parallax-frame' ? { params: { ease: 'linear' } } : {}),
+    }
     expect(presetFromDescriptor(descriptor)).toEqual(expected)
     expect(registry.resolve(name)!.preset).toEqual(expected)
   })
@@ -119,14 +123,14 @@ describe('media tracks — wipe and mask variants', () => {
 describe('media tracks — exact CSS bytes', () => {
   const expected: Record<string, string> = {
     'kui-wipe-circle':
-      '  @keyframes kui-wipe-circle { from { clip-path: circle(0 at 50% 50%); } to { clip-path: circle(75% at 50% 50%); } }',
+      '  @keyframes kui-wipe-circle { from { --kui-wipe-progress: 0%; } to { --kui-wipe-progress: 100%; } }',
     'kui-wipe-diagonal':
-      '  @keyframes kui-wipe-diagonal {\n    from { clip-path: polygon(0 0, 0 0, 0 0); }\n' +
-      '    to { clip-path: polygon(0 0, 200% 0, 0 200%); }\n  }',
+      '  @keyframes kui-wipe-diagonal {\n    from { --kui-wipe-progress: 0%; }\n' +
+      '    to { --kui-wipe-progress: 100%; }\n  }',
     'kui-curtain-reveal':
-      '  @keyframes kui-curtain-reveal { from { clip-path: inset(0 var(--kui-wipe-start-inset, 50%)); } to { clip-path: inset(0 0); } }',
+      '  @keyframes kui-curtain-reveal { from { mask-size: calc(100% - 2 * var(--kui-wipe-start-inset, 50%)) 100%; } to { mask-size: 100% 100%; } }',
     'kui-before-after-wipe':
-      '  @keyframes kui-before-after-wipe { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }',
+      '  @keyframes kui-before-after-wipe { from { --kui-wipe-progress: 0%; } to { --kui-wipe-progress: 100%; } }',
     'kui-mask-reveal':
       '  @keyframes kui-mask-reveal {\n    from { mask-position: var(--kui-mask-from, 100%) 0; }\n' +
       '    to { mask-position: var(--kui-mask-to, 0%) 0; }\n  }',

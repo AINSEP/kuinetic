@@ -213,10 +213,8 @@
        through around the panel's edges, and there's no reliable "outside" target to click to
        close it. See nav.js's setMobileOpen/backdrop wiring. */
     .kui-nav-backdrop {
-      position: fixed; inset: 0; z-index: 1;
+      position: fixed; inset: 0; z-index: 99;
       background: color-mix(in srgb, var(--bg) 70%, transparent);
-      backdrop-filter: blur(2px);
-      -webkit-backdrop-filter: blur(2px);
     }
     .nav-links {
       position: absolute; top: calc(100% + 0.6rem); left: 0; right: 0; z-index: 2;
@@ -646,7 +644,6 @@ figure .kui-show-code-toggle {
 <body>
 
   <header class="site-header" data-od-id="header" data-kui="header-hide-on-scroll" data-nav-root>
-    <div class="kui-nav-backdrop" data-nav-backdrop hidden></div>
     <a href="#top" class="logo" aria-label="kUInetic home">
       <span class="logo-mark" aria-hidden="true"><span class="logo-dot" data-kui="orbit 3.5s"></span></span>
       <strong class="wordmark">k<b>UI</b>netic</strong>
@@ -678,21 +675,21 @@ figure .kui-show-code-toggle {
         <div class="hero-copy">
           <p class="kicker">Declarative web animation</p>
           <h1 data-kui="text-reveal-down 1200ms">CSS animations using HTML attributes.</h1>
-          <p class="lede" data-kui="fade-up 700ms 90ms">
+          <p class="lede" data-kui="fade-up 700ms delay:90ms">
             <code>data-kui</code> compiles into real <code>@keyframes</code> and native scroll-driven timelines.
           </p>
           <ul class="hero-facts">
-            <li data-kui="fade-up 700ms 160ms">Just an attribute — <code>data-kui="blur-in 1000ms"</code></li>
-            <li data-kui="fade-up 700ms 220ms">No animation loop.</li>
-            <li data-kui="fade-up 700ms 280ms">No runtime once it's compiled.</li>
+            <li data-kui="fade-up 700ms delay:160ms">Just an attribute — <code>data-kui="blur-in 1000ms"</code></li>
+            <li data-kui="fade-up 700ms delay:220ms">No animation loop.</li>
+            <li data-kui="fade-up 700ms delay:280ms">No runtime once it's compiled.</li>
           </ul>
-          <div class="hero-actions" data-kui="fade-up 700ms 340ms">
+          <div class="hero-actions" data-kui="fade-up 700ms delay:340ms">
             <a href="#gallery" class="btn btn-primary">See it on real content</a>
             <a href="#proof" class="btn btn-ghost" data-kui="shine-sweep">Read the proof →</a>
           </div>
-          <p class="hero-note" data-kui="fade-up 700ms 400ms"><span class="dot"></span> Standalone · MIT · zero JS runtime dependency for CSS-rendered effects</p>
+          <p class="hero-note" data-kui="fade-up 700ms delay:400ms"><span class="dot"></span> Standalone · MIT · zero JS runtime dependency for CSS-rendered effects</p>
         </div>
-        <div class="hero-media" data-kui="fade-right 700ms 120ms">
+        <div class="hero-media" data-kui="fade-right 700ms delay:120ms">
           <p class="hero-media-credit" data-kui="typewriter on:enter">Made by Leon A.</p>
           <div class="flip-card" data-kui="card-flip-y on:hover">
             <div class="flip-face flip-front">
@@ -709,7 +706,7 @@ figure .kui-show-code-toggle {
       <section class="proof" id="proof" data-od-id="proof">
         <div>
           <h2 data-kui="text-reveal-mask 700ms on:enter">One attribute. One compiled animation.</h2>
-          <p data-kui="fade-up 700ms 90ms on:enter">
+          <p data-kui="fade-up 700ms delay:90ms on:enter">
             Author the effect name, timing, and parameters directly on the element. The parser
             resolves it once against a channel model that keeps unrelated effects from fighting
             over the same CSS property, then hands the rest to the browser's own compositor.
@@ -737,12 +734,12 @@ figure .kui-show-code-toggle {
             <h3>CSS-native</h3>
             <p>Entrances, 3D tilt, and reveals run as real <code>@keyframes</code> on the compositor thread. They keep running if a script is slow, blocked, or never loads at all.</p>
           </div>
-          <div class="pillar" data-kui="fade-up 500ms 60ms on:enter" data-show-code>
+          <div class="pillar" data-kui="fade-up 500ms delay:60ms on:enter" data-show-code>
             <div class="pillar-swatch" data-kui="beam-border">beam-border</div>
             <h3>JavaScript only where necessary</h3>
             <p>Drag, gesture, text-splitting, and scroll-position effects are JS-prepared — every other primitive in the catalog needs none of it.</p>
           </div>
-          <div class="pillar" data-kui="fade-right 500ms 120ms on:enter" data-show-code>
+          <div class="pillar" data-kui="fade-right 500ms delay:120ms on:enter" data-show-code>
             <div class="pillar-swatch" data-kui="border-glow" style="--kui-border-glow-color: #ff3b30">border-glow</div>
             <h3>Scroll-driven, not scroll-listened</h3>
             <p>Pins, parallax, and scrollytelling prefer native <code>animation-timeline: view()</code>, falling back to one shared scheduler rather than a listener per effect.</p>
@@ -755,7 +752,7 @@ figure .kui-show-code-toggle {
         <div class="gallery-head">
           <div>
             <h2 data-kui="fade-up on:enter">Animated on real content, not just typography</h2>
-            <p data-kui="fade-up 700ms 90ms on:enter">Three photographs, three live effects — a scroll-linked parallax drift, a slow
+            <p data-kui="fade-up 700ms delay:90ms on:enter">Three photographs, three live effects — a scroll-linked parallax drift, a slow
               ken-burns zoom, and a diagonal wipe reveal. All compiled CSS, all playing on their
               own — nothing here waits for a hover.</p>
           </div>
@@ -765,11 +762,11 @@ figure .kui-show-code-toggle {
             <img src="./assets/product/red_headphones.jpg" alt="Red Sony over-ear headphones floating against a red-to-blue gradient backdrop" data-kui="parallax-y distance:120px timeline:view" />
             <span class="g-tag">parallax-y</span>
           </div>
-          <div class="g-card" data-kui="fade-up 500ms 60ms on:enter">
+          <div class="g-card" data-kui="fade-up 500ms delay:60ms on:enter">
             <img src="./assets/product/kuinetic_spray.jpg" alt="Frosted pump-bottle product shot resting on a driftwood branch" data-kui="ken-burns 9000ms" />
             <span class="g-tag">ken-burns</span>
           </div>
-          <div class="g-card" data-kui="fade-up 500ms 120ms on:enter">
+          <div class="g-card" data-kui="fade-up 500ms delay:120ms on:enter">
             <img src="./assets/product/nike_shoe.jpg" alt="Red running shoe suspended against a near-black backdrop" data-kui="wipe-diagonal 900ms" />
             <span class="g-tag">wipe-diagonal</span>
           </div>
@@ -781,7 +778,7 @@ figure .kui-show-code-toggle {
         <div class="catalog-stat">
           <div>
             <p class="num">252 named effects</p>
-            <p class="num-note" data-kui="blur-in 600ms, scramble 1500ms 600ms">from 30 primitives across 15 catalog categories — entrance, scroll mechanics, 3D, text, forms, navigation, gestures, and more.</p>
+            <p class="num-note" data-kui="blur-in 600ms, scramble 1500ms delay:600ms">from 30 primitives across 15 catalog categories — entrance, scroll mechanics, 3D, text, forms, navigation, gestures, and more.</p>
           </div>
         </div>
         <div class="catalog-demos" data-kui="cascade:100ms" aria-label="Three effects from the catalog, playing as each card scrolls into view">
@@ -795,7 +792,7 @@ figure .kui-show-code-toggle {
             </div>
             <p class="catalog-demo-label">typewriter</p>
           </div>
-          <div class="catalog-demo" data-kui="fade-up 500ms 60ms on:enter" data-show-code>
+          <div class="catalog-demo" data-kui="fade-up 500ms delay:60ms on:enter" data-show-code>
             <p class="catalog-demo-kicker">Number</p>
             <div class="catalog-demo-preview">
               <img src="./assets/orange_visor.jpg" alt="Woman in profile wearing a mirrored wraparound visor, lit in a bold orange-to-red gradient" />
@@ -806,14 +803,14 @@ figure .kui-show-code-toggle {
             </div>
             <p class="catalog-demo-label">count-up</p>
           </div>
-          <div class="catalog-demo" data-kui="fade-right 500ms 120ms on:enter" data-show-code>
+          <div class="catalog-demo" data-kui="fade-right 500ms delay:120ms on:enter" data-show-code>
             <p class="catalog-demo-kicker">Combo · launch countdown</p>
             <div class="catalog-demo-preview">
               <img src="./assets/futurism/vr_headset_dark_studio.jpg" alt="Woman kneeling on a checkered floor wearing a VR headset, arms raised, in a dark studio lit by two strip lights" />
               <div class="catalog-demo-overlay">
                 <div class="catalog-demo-combo-row">
                   <span class="catalog-demo-headline" data-kui="fade-blur-up 2200ms on:enter">Launching</span>
-                  <span class="catalog-demo-count" data-kui="count-down 1200ms 500ms from:252 to:0 on:enter">252</span>
+                  <span class="catalog-demo-count" data-kui="count-down 1200ms delay:500ms from:252 to:0 on:enter">252</span>
                 </div>
               </div>
             </div>
@@ -827,7 +824,7 @@ figure .kui-show-code-toggle {
         <div class="install-card">
           <div>
             <h2 data-kui="fade-up on:enter">Ship it in two lines.</h2>
-            <p data-kui="fade-up 700ms 90ms on:enter">Standalone, MIT-licensed, framework-agnostic. No product or CMS coupling — drop the
+            <p data-kui="fade-up 700ms delay:90ms on:enter">Standalone, MIT-licensed, framework-agnostic. No product or CMS coupling — drop the
               two files in and start authoring <code>data-kui</code> attributes.</p>
           </div>
           <div>
@@ -837,13 +834,13 @@ figure .kui-show-code-toggle {
                 <button type="button" class="copy-btn" data-copy-target="npm-cmd">Copy</button>
               </div>
             </div>
-            <div class="install-snip" data-kui="bounce-in 700ms 100ms on:enter">
+            <div class="install-snip" data-kui="bounce-in 700ms delay:100ms on:enter">
               <div class="install-snip-row">
                 <code id="all-js-cmd">&lt;script src="./kuinetic.all.js"&gt;&lt;/script&gt;</code>
                 <button type="button" class="copy-btn" data-copy-target="all-js-cmd">Copy</button>
               </div>
             </div>
-            <div class="install-snip install-code" data-kui="slide-up 700ms 200ms on:enter">
+            <div class="install-snip install-code" data-kui="slide-up 700ms delay:200ms on:enter">
               <pre><code>&lt;link rel="stylesheet" href="./kuinetic.css"&gt;
 &lt;script src="./kuinetic.js"&gt;&lt;/script&gt;
 &lt;script&gt;

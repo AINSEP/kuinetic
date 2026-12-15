@@ -261,7 +261,8 @@ describe('every state is reachable by pointer, keyboard and touch', () => {
     // Not a formality. Every `:hover` rule in this file is fine-pointer-gated so a tap cannot leave
     // an element stuck hovered, which without this leaves both families reachable on a touchscreen
     // by keyboard focus alone — on the device where a swapping label and a hint are worth the most.
-    expect(css, `${name}: missing :active`).toContain(`[data-kui-fx~='${name}']:active`)
+    const touchState = name.startsWith('anchored-preview') ? ':is(:active, :focus-within)' : ':active'
+    expect(css, `${name}: missing touch state`).toContain(`[data-kui-fx~='${name}']${touchState}`)
   })
 
   it('shortens, rather than removes, both part transitions under reduced motion', () => {

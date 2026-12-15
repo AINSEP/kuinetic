@@ -1,6 +1,7 @@
 import type { EffectSpec, EffectVariant, Preset, Primitive } from '../../core/types.js'
 import type { Registry } from '../../core/registry.js'
 import {
+  DIRECTION_REVEAL_PRESET,
   FADE_PRESETS,
   LOGICAL_PRESETS,
   REVEAL_ONCE,
@@ -9,7 +10,7 @@ import {
 } from '../../shared/motion/entrances.js'
 import { BLUR_DESCRIPTOR, BLUR_PRESETS, COMBO_DESCRIPTORS, REVEAL_BLUR_DESCRIPTOR } from '../../shared/motion/filters.js'
 import { FLIP_DESCRIPTOR, FLIP_PRESETS, ROLL_DESCRIPTOR, ROTATE_DESCRIPTOR, ROTATE_PRESETS } from '../../shared/motion/rotation.js'
-import { CHARACTER_PRESETS, SCALE_DESCRIPTOR, SCALE_MOVE_DESCRIPTOR, ZOOM_PRESETS } from '../../shared/motion/scale.js'
+import { CHARACTER_PRESETS, FADE_ZOOM_DESCRIPTOR, FADE_ZOOM_RISE, SCALE_DESCRIPTOR, SCALE_MOVE_DESCRIPTOR, ZOOM_PRESETS } from '../../shared/motion/scale.js'
 import {
   DESATURATE_DESCRIPTOR,
   PARALLAX_DESCRIPTOR,
@@ -23,6 +24,7 @@ import {
   parallaxEndpoint,
 } from '../../shared/scroll/tracks.js'
 import { presetFromDescriptor, primitiveFromDescriptor } from './descriptor-bindings.js'
+import { DIRECTION_REVEAL_PRIMITIVE } from './direction-reveal.js'
 import { installTileStage } from './media-shared.js'
 import { installTextStage } from './text-shared.js'
 
@@ -76,6 +78,8 @@ export const PRIMITIVES: Primitive[] = [
 
   // Purpose-built combination: one keyframe, so opacity is written once instead of twice.
   primitiveFromDescriptor(REVEAL_BLUR_DESCRIPTOR),
+  primitiveFromDescriptor(FADE_ZOOM_DESCRIPTOR),
+  DIRECTION_REVEAL_PRIMITIVE,
 
   // --- scroll-linked ---------------------------------------------------------------------
   // These are progress-linked, not time-triggered: they reverse as the user scrolls back.
@@ -94,7 +98,7 @@ export const PRIMITIVES: Primitive[] = [
 ]
 
 /**
- * Presets are data, not code. 48 entrance/exit names resolve to 8 primitives and ~24 keyframe
+ * Presets are data, not code. The entrance/exit names share primitives and keyframe
  * blocks — `slide-up` is `fade-up` with a longer distance and a starting opacity of 1.
  * Adding a name in a later release costs one row here plus (sometimes) one keyframe block.
  */
@@ -109,7 +113,7 @@ export const PRIMITIVES: Primitive[] = [
  * The eleven scroll and parallax names below stay unphased.
  */
 
-// --- A. Entrance & exit matrix — 48 names -------------------------------------------------
+// --- A. Entrance & exit matrix -------------------------------------------------
 
 // Fades, slides and logical slides are shared descriptors (`shared/motion/entrances.ts`). The
 // directional names there describe where the element enters FROM (its origin), not the direction
@@ -127,12 +131,12 @@ const BLUR: Preset[] = BLUR_PRESETS.map(presetFromDescriptor)
 // Character variants (`shared/motion/scale.ts`): identical keyframes, different easing.
 const CHARACTER: Preset[] = CHARACTER_PRESETS.map(presetFromDescriptor)
 
-// --- B. Scroll reveal & parallax — 10 names -----------------------------------------------
+// --- B. Scroll reveal & parallax -----------------------------------------------
 
 // The eleven scroll-linked names and `reveal-once` (`shared/scroll/tracks.ts`). `reveal-repeat` was
 // removed: it was byte-identical to `reveal-once`, and the activation binder unobserves after first
 // entry, so a repeating reveal is not implementable yet.
-const SCROLL: Preset[] = [...SCROLL_PRESET_DESCRIPTORS.map(presetFromDescriptor), presetFromDescriptor(REVEAL_ONCE)]
+const SCROLL: Preset[] = [...SCROLL_PRESET_DESCRIPTORS, REVEAL_ONCE, DIRECTION_REVEAL_PRESET].map(presetFromDescriptor)
 
 export const PRESETS: Preset[] = [
   ...FADE,
@@ -142,6 +146,7 @@ export const PRESETS: Preset[] = [
   ...FLIP,
   ...ROTATE,
   ...BLUR,
+  presetFromDescriptor(FADE_ZOOM_RISE),
   ...CHARACTER,
   ...SCROLL,
 ]

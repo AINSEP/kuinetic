@@ -11,6 +11,8 @@ import type { ActivationSpec, ActivationTrigger } from '../shared/activation.js'
 
 import type { Reporter } from './reporter.js'
 import { createEventSourceBindings, resolveEventSources } from './event-sources.js'
+import type { EventSourceBindings } from './event-sources.js'
+import { bindHover, isTouchEvent } from './hover-activation.js'
 import { checkThresholdReachability } from './threshold-reachability.js'
 import type { Crossing } from './toggle-actions.js'
 import { createTravelTracker } from './travel.js'
@@ -40,10 +42,14 @@ const NOOP: Cleanup = () => {}
 export interface ActivationRequest {
   /** `IntersectionObserver` threshold, used only by observed activations. */
   threshold: string
-  /** Selector for the foreign elements whose events drive this animation. */
+  /** Expands or contracts the viewport used by observed activations. */
+  rootMargin?: string
+  /** Selector for foreign event sources or a single viewport sentinel. */
   from?: string
   /** Start the effects. */
   activate(): void
+  /** Stage the one-shot entrances that arrived in the same observer delivery. */
+  stageEnter?: (members: readonly Element[]) => void
   /**
    * Play them back out.
    *
@@ -87,6 +93,7 @@ export interface ActivationBinderOptions {
 /** One element's stake in a shared observer. */
 interface ObservedBinding {
   onEnter?: () => void
+  stageEnter?: ActivationRequest['stageEnter']
   onLeave?: () => void
   /**
    * Four-way delivery, when the element asked for it. Present means it *replaces* `onEnter` and
@@ -147,8 +154,8 @@ const RATIO_EPSILON = 1e-6
  * effect there. The ratio is what the author authored.
  *
  * A zero threshold short-circuits on the boolean rather than on `0 >= 0`, so that "any intersection
- * at all" keeps meaning exactly what it meant — including for a zero-area box, whose ratio is 0
- * while it genuinely intersects.
+ * at all" keeps meaning exactly what it meant — including an edge-adjacent intersection with
+ * zero overlapping area.
  *
  * Caveat kept deliberately: a target taller than the root can never reach a high ratio (three
  * viewports of element tops out at 0.33), so `threshold:50%` on one never fires. That is the
@@ -297,6 +304,25 @@ function sideOf(entry: IntersectionObserverEntry): RootSide | undefined {
   return undefined
 }
 
+function stageObserverEntrances(
+  entries: readonly IntersectionObserverEntry[],
+  callbacks: WeakMap<Element, Set<ObservedBinding>>,
+  ratio: number,
+): void {
+  const batches = new Map<NonNullable<ActivationRequest['stageEnter']>, Set<Element>>()
+  for (const entry of entries) {
+    if (!meetsThreshold(entry, ratio)) continue
+    for (const binding of callbacks.get(entry.target) ?? []) {
+      const stage = binding.stageEnter
+      if (!stage || binding.entered) continue
+      const members = batches.get(stage) ?? new Set<Element>()
+      members.add(entry.target)
+      batches.set(stage, members)
+    }
+  }
+  for (const [stage, members] of batches) stage([...members])
+}
+
 /**
  * Bind activations to elements, sharing one IntersectionObserver per distinct threshold.
  *
@@ -321,22 +347,12 @@ export function createActivationBinder(options: ActivationBinderOptions = {}): A
       const spec = resolveActivationSpec(activation)
       const sides = sidesOf(spec, request)
       const cleanups: Cleanup[] = []
-      let eventSources: Element[] | undefined
+      const needsSources = observedSides(sides) !== undefined || sides.some(({ trigger }) => trigger.kind === 'events')
+      const sources = needsSources ? resolveEventSources({ el, from: request.from, reporter }) : []
 
-      const observed = bindObservedSides(el, { spec, sides, request }, bindObserved)
+      const observed = bindObservedSides(sources[0], { spec, sides, request }, bindObserved)
       if (observed) cleanups.push(observed)
-      for (const side of sides) {
-        const { trigger } = side
-        if (trigger.kind === 'events') {
-          eventSources ??= resolveEventSources({ el, from: request.from, reporter })
-          cleanups.push(eventBindings.bind({
-            sources: eventSources, types: trigger.types, run: side.run, invalidate: side.invalidate,
-          }))
-        }
-        // `load` starts now and returns nothing to release; `manual` and `observed` have no
-        // listener of their own to add here.
-        else if (trigger.kind === 'immediate') side.run()
-      }
+      cleanups.push(...bindEventSides(eventBindings, { target: el, sources }, sides, spec))
       return cleanups.length === 0
         ? NOOP
         : () => {
@@ -353,9 +369,9 @@ export function createActivationBinder(options: ActivationBinderOptions = {}): A
 }
 
 function bindObservedSides(
-  el: Element,
+  el: Element | undefined,
   { spec, sides, request }: { spec: ActivationSpec; sides: Side[]; request: ActivationRequest },
-  bindObserved: (el: Element, spec: ObservedRequest, request: ActivationRequest) => Cleanup,
+  bindObserved: (el: Element | undefined, spec: ObservedRequest, request: ActivationRequest) => Cleanup,
 ): Cleanup | undefined {
   const observed = observedSides(sides)
   if (observed) {
@@ -399,8 +415,9 @@ function createObservedBindings(deps: ObserverBindings) {
    * Both observed halves of one spec share one binding and its crossing state. Separate groups
    * can observe the same host without sharing their crossing state or replacing each other.
    */
-  function bindObserved(el: Element, spec: ObservedRequest, request: ActivationRequest): Cleanup {
-    const binding = observerFor(request.threshold, observers, deps)
+  function bindObserved(el: Element | undefined, spec: ObservedRequest, request: ActivationRequest): Cleanup {
+    if (!el) return NOOP
+    const binding = observerFor(request, observers, deps)
     // No IntersectionObserver means no way to know when the element is visible; showing the
     // content immediately is the only fail-open choice — but only when the observer was what the
     // effects were *waiting on*. For `pointerenter/leave` the exit half is observed while the
@@ -415,6 +432,7 @@ function createObservedBindings(deps: ObserverBindings) {
     return observeElement(el, spec, shared, {
       travel: deps.travel,
       reporter: deps.reporter,
+      stageEnter: request.stageEnter,
       releaseObserver() {
         shared.observer.disconnect()
         observers.delete(key)
@@ -432,20 +450,20 @@ function createObservedBindings(deps: ObserverBindings) {
 }
 
 function observerFor(
-  threshold: string,
+  { threshold, rootMargin }: Pick<ActivationRequest, 'threshold' | 'rootMargin'>,
   observers: Map<string, SharedObserver>,
   { createObserver, travel }: ObserverBindings,
 ) {
   if (!createObserver) return undefined
   const ratio = toThresholdRatio(threshold)
-  const key = String(ratio)
+  const key = `${ratio}:${rootMargin ?? ''}`
   const existing = observers.get(key)
   if (existing) return { key, shared: existing }
 
   const callbacks = new WeakMap<Element, Set<ObservedBinding>>()
   const observer = createObserver(
     (entries) => deliverObservedEntries(entries, callbacks, ratio, travel),
-    { threshold: ratio },
+    { threshold: ratio, ...(rootMargin === undefined ? {} : { rootMargin }) },
   )
   const shared = { observer, callbacks, count: 0 }
   observers.set(key, shared)
@@ -459,6 +477,7 @@ function deliverObservedEntries(
   ratio: number,
   travel: ObserverBindings['travel'],
 ): void {
+  stageObserverEntrances(entries, callbacks, ratio)
   for (const entry of entries) {
     const bindings = callbacks.get(entry.target)
     if (!bindings) continue
@@ -474,7 +493,10 @@ function observeElement(
   el: Element,
   spec: ObservedRequest,
   shared: SharedObserver,
-  { travel, reporter, releaseObserver }: Pick<ObserverBindings, 'travel' | 'reporter'> & { releaseObserver: Cleanup },
+  { travel, reporter, stageEnter, releaseObserver }: Pick<ObserverBindings, 'travel' | 'reporter'> & {
+    stageEnter: ActivationRequest['stageEnter']
+    releaseObserver: Cleanup
+  },
 ): Cleanup {
   // Only a four-way binding needs to know which way the reader is going; a plain `enter/leave`
   // page never installs the listener.
@@ -497,6 +519,7 @@ function observeElement(
   }
   const observed: ObservedBinding = {
     onEnter: spec.onEnter,
+    stageEnter,
     onLeave: spec.onLeave,
     ...(spec.onCross ? { onCross: spec.onCross } : {}),
     oneShot: spec.oneShot,
@@ -520,6 +543,29 @@ interface Side {
   trigger: ActivationTrigger
   run: () => void
   invalidate?: Cleanup
+}
+
+function bindEventSides(
+  bindings: EventSourceBindings,
+  { target, sources }: { target: Element; sources: readonly Element[] },
+  sides: readonly Side[],
+  spec: ActivationSpec,
+): Cleanup[] {
+  const leave = spec.source === 'hover/unhover' ? sides[1]?.run : undefined
+  return sides.flatMap((side, index) => {
+    if (side.trigger.kind === 'immediate') side.run()
+    if (side.trigger.kind !== 'events') return []
+    const name = spec.names[index]
+    if (name === 'hover' && index === 0) return [bindHover(bindings, sources, { target, enter: side.run, leave })]
+    if (name === 'unhover' && leave) return []
+    const namedHover = name === 'hover' || name === 'unhover'
+    return [bindings.bind({
+      sources,
+      types: side.trigger.types,
+      invalidate: side.invalidate,
+      run: (event) => { if (!namedHover || !isTouchEvent(event)) side.run() },
+    })]
+  })
 }
 
 type ObservedSides = Pick<ObservedBinding, 'onEnter' | 'onLeave'>

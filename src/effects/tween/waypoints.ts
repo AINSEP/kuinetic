@@ -8,9 +8,8 @@ import { TWEEN_PROPERTIES } from './properties.js'
  * validating the lists is host-free and lives in `src/shared/tween/waypoints.ts`; this file turns
  * the accepted values into numbered custom properties and picks the keyframe block.
  *
- * **The whole feature is still static CSS.** A list of N values selects an N-step `@keyframes`
- * block from `src/css/tween.css`, and each step reads its own custom property. Nothing is
- * generated at runtime and nothing is interpolated in JavaScript.
+ * Each of N steps reads its own custom property. Evenly spaced tracks use `src/css/tween.css`
+ * and uneven offsets use a constructed stylesheet. The browser interpolates both.
  */
 export { collectWaypoints, MAX_WAYPOINTS, readWaypoints } from '../../shared/tween/waypoints.js'
 export type { GroupWaypoints } from '../../shared/tween/waypoints.js'

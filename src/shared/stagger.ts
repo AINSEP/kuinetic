@@ -1,4 +1,6 @@
 import type { GridOrigin, StaggerFrom, StaggerLayout } from './stagger-config.js'
+import type { StaggerEase } from './easing.js'
+import { resolveEasing } from './numbers/playback.js'
 
 /**
  * Ranking a stagger group, as numbers.
@@ -353,6 +355,7 @@ export interface StaggerOffsets {
   readonly cascade?: number
   /** Total budget for the group (`spread:`), divided by the largest rank. */
   readonly spread?: number
+  readonly staggerEase?: StaggerEase
 }
 
 /**
@@ -383,5 +386,22 @@ export function staggerOffsetsMs(ranks: readonly number[], timing: StaggerOffset
   let maxRank = 0
   for (const rank of ranks) maxRank = Math.max(maxRank, rank)
   const step = staggerStepMs(timing, maxRank)
-  return ranks.map((rank) => roundRank(rank * step))
+  const offsets = staggerOffsetRanks(ranks, timing.spread === undefined ? undefined : timing.staggerEase)
+  return offsets.map((rank) => roundRank(rank * step))
+}
+
+/** Warp only the timing between the earliest and latest rank, including grids with a nonzero minimum. */
+export function staggerOffsetRanks(ranks: readonly number[], easing?: StaggerEase): readonly number[] {
+  if (easing === undefined || easing === 'linear') return ranks
+  let first = Infinity
+  let last = 0
+  for (const rank of ranks) {
+    first = Math.min(first, rank)
+    last = Math.max(last, rank)
+  }
+  if (first >= last) return ranks
+
+  const span = last - first
+  const ease = resolveEasing(easing)
+  return ranks.map((rank) => rank === first || rank === last ? rank : first + span * ease((rank - first) / span))
 }

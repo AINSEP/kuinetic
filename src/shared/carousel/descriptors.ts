@@ -24,6 +24,7 @@ export const SPATIAL_DECK_CHANNELS: readonly string[] = [
 
 export const DECK_PARAMETERS: ParameterSchema = {
   ...distanceParam,
+  'start-offset': { type: 'number', default: '0', finite: true, cssProperty: '--kui-start-offset' },
   speed: { type: 'keyword', default: 'false', keywords: ['true', 'false'], cssProperty: '--kui-speed' },
   duration: { type: 'time', default: '620ms', cssProperty: '--kui-duration' },
   ...TRIGGER_DELAY_PARAM,
@@ -76,12 +77,15 @@ export const DECK_PARAMETERS: ParameterSchema = {
   scope: SCOPE_PARAM,
 }
 
-const RING_PARAMETERS: ParameterSchema = { ...DECK_PARAMETERS, ...RING_OWN_PARAMETERS }
+const RING_PARAMETERS: ParameterSchema = {
+  ...DECK_PARAMETERS,
+  ...RING_OWN_PARAMETERS,
+  'depth-blur': { type: 'length', default: '0px', cssProperty: '--kui-sphere-depth-blur' },
+}
 
 export const SPATIAL_RING_DESCRIPTOR: JavascriptPrimitiveDescriptor = {
   id: 'spatial-ring',
-  // What `deck.ts` writes on the host (the cards, the step index, the drag), then the two
-  // attributes only the ring's own layout publishes.
+  // The shared deck channels followed by attributes published by the ring layout.
   channels: [
     CHANNEL.skew,
     'discrete',
@@ -89,6 +93,7 @@ export const SPATIAL_RING_DESCRIPTOR: JavascriptPrimitiveDescriptor = {
     attributeChannel('data-kui-ring-facing'),
     attributeChannel('data-kui-ring-plane'),
     attributeChannel('data-kui-ring-axis'),
+    attributeChannel('data-kui-ring-depth-blur'),
   ],
   parameters: RING_PARAMETERS,
   timelines: ['time', 'scroll'],
@@ -127,7 +132,7 @@ export const SPATIAL_ROW_DESCRIPTOR: JavascriptPrimitiveDescriptor = {
   reducedMotion: 'shorten',
 }
 
-export const ROW_PRESET_DESCRIPTORS: readonly PresetDescriptor[] = [
+export const ROW_PRESET_DESCRIPTORS = [
   {
     name: 'carousel-loop',
     primitive: 'spatial-row',
@@ -135,7 +140,7 @@ export const ROW_PRESET_DESCRIPTORS: readonly PresetDescriptor[] = [
     phase: 'idle',
     cloak: true,
   },
-]
+] as const satisfies readonly PresetDescriptor[]
 
 const STACK_PARAMETERS: ParameterSchema = {
   ...DECK_PARAMETERS,
@@ -187,7 +192,7 @@ export const SPATIAL_STACK_DESCRIPTOR: JavascriptPrimitiveDescriptor = {
   reducedMotion: 'shorten',
 }
 
-export const STACK_PRESET_DESCRIPTORS: readonly PresetDescriptor[] = [
+export const STACK_PRESET_DESCRIPTORS = [
   {
     name: 'carousel-stack',
     primitive: 'spatial-stack',
@@ -195,4 +200,4 @@ export const STACK_PRESET_DESCRIPTORS: readonly PresetDescriptor[] = [
     phase: 'idle',
     cloak: true,
   },
-]
+] as const satisfies readonly PresetDescriptor[]

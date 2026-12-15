@@ -93,7 +93,6 @@ export const CURSOR_LAG_DESCRIPTOR = cursorDotDescriptor('cursor-lag')
 export const CURSOR_LABEL_DESCRIPTOR = cursorDotDescriptor('cursor-label')
 export const CURSOR_INVERT_DESCRIPTOR = cursorDotDescriptor('cursor-invert')
 
-/** The eight pointer names, in catalog order. */
 export const CURSOR_SPOTLIGHT_DESCRIPTOR: PrimitiveDescriptor = {
   id: 'cursor-spotlight',
   channels: ['spotlight', 'pseudo-before', 'position'],

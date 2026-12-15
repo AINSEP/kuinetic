@@ -12,13 +12,16 @@ import type { EffectInstance, EffectTiming, Timeline } from './types.js'
 /** Everything `JsEffectPreparer.prepare` needs, grouped so the call site reads as one request. */
 export interface PrepareJsEffectsRequest {
   timeline?: Timeline
+  scrollLatch?: boolean
   activation?: PrepareContext['activation']
+  oneShotActivation?: boolean
   targetHost?: Element
   el: Element
   plan: CompiledPlan
   signal: AbortSignal
   ledger: StyleLedger
   cancel?: () => void
+  drivePlayback?: PrepareContext['drivePlayback']
   replay?: PrepareContext['replay']
 }
 
@@ -100,12 +103,15 @@ export function createJsEffectPreparer(options: JsEffectPreparerOptions): JsEffe
    * @complexity O(1) time, O(1) space.
    * @overallScore 100
    */
-  function contextFor(el: Element, { signal, ledger, timeline, activation, cancel, replay, targetHost }: Omit<PrepareJsEffectsRequest, 'el' | 'plan'> & { timeline: Timeline }): PrepareContext {
+  function contextFor(request: PrepareJsEffectsRequest): PrepareContext {
+    const { el, signal, ledger, timeline = 'time', activation, cancel, drivePlayback, replay, targetHost, scrollLatch } = request
     const doc = el.ownerDocument
     return {
       doc,
       timeline,
+      scrollLatch,
       activation,
+      oneShotActivation: request.oneShotActivation,
       targetHost,
       win: doc.defaultView ?? (globalThis as unknown as Window),
       scheduler,
@@ -116,17 +122,19 @@ export function createJsEffectPreparer(options: JsEffectPreparerOptions): JsEffe
       reducedMotion: respectReducedMotion && capabilities.reducedMotion,
       signal,
       cancel,
+      drivePlayback,
       replay,
       style: ledger,
     }
   }
 
   return {
-    prepare({ el, plan, signal, ledger, timeline = 'time', activation, cancel, replay, targetHost }: PrepareJsEffectsRequest): EffectInstance[] {
+    prepare(request): EffectInstance[] {
+      const { el, plan } = request
       const instances: EffectInstance[] = []
       if (plan.jsEffects.length === 0) return instances
 
-      const ctx = contextFor(el, { signal, ledger, timeline, activation, cancel, replay, targetHost })
+      const ctx = contextFor(request)
 
       for (const entry of plan.jsEffects) {
         const { spec, resolved } = entry

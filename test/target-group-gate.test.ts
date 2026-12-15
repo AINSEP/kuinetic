@@ -84,6 +84,7 @@ function makeHarness(): Harness {
   const port: AnimatorPort = {
     registry,
     reporter: silentReporter(),
+    reportPlanWarning: vi.fn(),
     binder,
     capabilities: CAPS,
     respectReducedMotion: true,

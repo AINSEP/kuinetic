@@ -20,6 +20,18 @@ it('fits both axes against independent near-orthographic bounds', () => {
   expect(fitProjectedBounds(bounds, { left: 1000, right: 1000, height: 300 })).toBeCloseTo(300 / 444)
 })
 
+it('fits a horizontal pole by its axial stride and clears the camera plane for upright corners', () => {
+  const vertical = projectHelix(base, 'x')
+  expect(vertical.minX).toBeCloseTo(-242)
+  expect(vertical.maxX).toBeCloseTo(242)
+  expect(vertical.minY).toBeCloseTo(-230)
+  expect(vertical.maxY).toBeCloseTo(230)
+  const radial = projectHelix({ ...base, camera: false, tilt: 16, perspective: 1600 }, 'x')
+  expect(radial.maxX).toBeGreaterThan(200)
+  expect(radial.minY).toBeLessThan(-230)
+  expect(projectHelix({ ...base, camera: false, perspective: 100 }, 'x').minX).toBe(-Infinity)
+})
+
 it('keeps far-side radial corners and detects camera-plane crossings', () => {
   const radial = projectHelix({ ...base, camera: false, tilt: -18, perspective: 1600 })
   expect(radial.maxX).toBeGreaterThan(200)

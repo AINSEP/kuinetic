@@ -131,6 +131,7 @@ function triggersFor(found: Element[], media: Media): Element[] {
   const seen = new Set<Element>()
   const triggers: Element[] = []
   for (const target of found) {
+    if (target.closest('[data-kui-lightbox-skip]')) continue
     const trigger = media === 'video' ? target : imageTrigger(target)
     if (seen.has(trigger)) continue
     if (!usable(trigger, media)) continue

@@ -10,6 +10,7 @@ import {
 import { resolveStaggerConfigFrom } from '../src/core/stagger-config.js'
 import { collectingReporter } from '../src/core/reporter.js'
 import { ATTR } from '../src/core/attrs.js'
+import { parse } from '../src/core/parse.js'
 
 function group(childCount: number, animatedCount = childCount, stagger = 'cascade:90ms'): HTMLElement {
   const ul = document.createElement('ul')
@@ -39,6 +40,44 @@ it('drops the JS cascade delay when a group restages with only an order', () => 
   indexStaggerGroup(ul)
   expect(ranksOf(ul)).toEqual(['2', '1', '0'])
   expect(parentStaggerDelayMs(member, window)).toBe(0)
+})
+
+it('keeps grid ranks and ties while easing the gaps between the earliest and latest starts', () => {
+  const source = 'spread:600ms cols:6 order:center'
+  const ul = group(12, 12, source)
+  indexStaggerGroup(ul)
+  const ranks = ranksOf(ul)
+  expect(ranks.slice(0, 6)).toEqual(['2.55', '1.581', '0.707', '0.707', '1.581', '2.55'])
+  expect(ul.style.getPropertyValue('--kui-stagger')).toBe('calc((600ms) / 2.55)')
+
+  ul.setAttribute(ATTR.source, `${source} stagger-ease:ease-in`)
+  indexStaggerGroup(ul)
+  expect(ranksOf(ul)).toEqual(ranks)
+  const delays = [...ul.children].map((child) => parentStaggerDelayMs(child, window))
+  expect(delays[0]).toBeCloseTo(600)
+  expect(delays[2]).toBeCloseTo(600 * 0.707 / 2.55)
+  expect(delays[1]).toBeGreaterThan(delays[2]!)
+  expect(delays[1]).toBeLessThan(600 * 1.581 / 2.55)
+  expect(delays.slice(0, 6)).toEqual([delays[5], delays[4], delays[3], delays[2], delays[1], delays[0]])
+})
+
+it('gives a single item no start gap even with an eased spread budget', () => {
+  const ul = group(1, 1, 'spread:600ms stagger-ease:ease-out')
+  indexStaggerGroup(ul)
+  expect(ranksOf(ul)).toEqual(['0'])
+  expect(ul.style.getPropertyValue('--kui-stagger')).toBe('0ms')
+  expect(parentStaggerDelayMs(ul.children[0]!, window)).toBe(0)
+})
+
+it('accepts monotone easing keywords and requires a spread budget', () => {
+  expect(parse('fade-in target:li spread:600ms stagger-ease:ease-in-out').specs[0]?.hoists).toEqual({
+    spread: '600ms', staggerEase: 'ease-in-out',
+  })
+  expect(parse('spread:600ms stagger-ease:back-out').warnings).toEqual([expect.stringContaining('stagger-ease:back-out')])
+  const warnings: string[] = []
+  expect(resolveStaggerConfig('cascade:90ms stagger-ease:ease', warnings)).toEqual({ from: 'start', step: '90ms' })
+  expect(resolveStaggerConfig('spread:600ms stagger-ease:linear', warnings)).toEqual({ from: 'start', spread: '600ms' })
+  expect(warnings).toEqual([expect.stringContaining('requires a spread budget')])
 })
 
 describe('indexStaggerGroup — --kui-stagger-count', () => {

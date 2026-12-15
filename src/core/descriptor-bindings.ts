@@ -54,10 +54,11 @@ export function javascriptFromDescriptor(
 
 /** Bind a preset to the web registry. Fixed track IDs are stylesheet keyframe names. */
 export function presetFromDescriptor(descriptor: PresetDescriptor): Preset {
-  const { name, primitive, track, params, cloak, phase, requiresOwnSubtree } = descriptor
+  const { name, primitive, channels, track, params, cloak, phase, requiresOwnSubtree } = descriptor
   return {
     name,
     primitive,
+    ...(channels ? { channels: [...channels] } : {}),
     ...(track ? { keyframes: track } : {}),
     ...(params ? { params: { ...params } } : {}),
     ...(requiresOwnSubtree ? { requiresOwnSubtree } : {}),

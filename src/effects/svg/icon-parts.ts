@@ -29,6 +29,72 @@ function iconKind(el: Element): IconKind {
   return el.matches(PLUS) ? 'plus' : 'hamburger'
 }
 
+/**
+ * One element attribute's toggle, shared by every effect instance that owns it.
+ *
+ * Two SVG fills with `toggle:click` inside one `<button>` used to install two independent click
+ * listeners. Each read the attribute the other had just flipped, so one click toggled
+ * `aria-pressed` twice and it never changed. One listener and one state ledger per
+ * `(element, attribute)` makes the button's state a single fact, with each effect subscribing to
+ * it instead of racing it.
+ */
+interface ClickToggleEntry {
+  on: boolean
+  attrs: ReturnType<typeof createAttributeLedger>
+  subscribers: Set<{ onChange: (on: boolean, initial: boolean) => void }>
+  click: () => void
+}
+
+const CLICK_TOGGLES = new WeakMap<Element, Map<string, ClickToggleEntry>>()
+
+/** Own the button's ARIA toggle for the lifetime of an effect. */
+export function bindClickToggle(
+  button: Element,
+  state: 'aria-pressed' | 'aria-expanded',
+  signal: AbortSignal,
+  onChange: (on: boolean, initial: boolean) => void,
+): void {
+  // Nothing to wire, and a subscriber that can never leave would pin the shared entry forever.
+  if (signal.aborted) return
+  const toggles = CLICK_TOGGLES.get(button) ?? new Map<string, ClickToggleEntry>()
+  CLICK_TOGGLES.set(button, toggles)
+  let entry = toggles.get(state)
+  if (!entry) {
+    const attrs = createAttributeLedger(button)
+    const created: ClickToggleEntry = {
+      on: button.getAttribute(state) === 'true',
+      attrs,
+      subscribers: new Set(),
+      // The attribute, not `created.on`, is the state: an author or another control may have
+      // changed it between clicks, and that is what the next click should invert.
+      click: () => {
+        created.on = button.getAttribute(state) !== 'true'
+        attrs.set(state, String(created.on))
+        for (const subscriber of [...created.subscribers]) subscriber.onChange(created.on, false)
+      },
+    }
+    // The initial state is written once, exactly as a single instance always did, so subscribers
+    // and the attribute agree before the first click.
+    attrs.set(state, String(created.on))
+    toggles.set(state, created)
+    button.addEventListener('click', created.click)
+    entry = created
+  }
+  const owner = entry
+  const subscriber = { onChange }
+  owner.subscribers.add(subscriber)
+  signal.addEventListener('abort', () => {
+    owner.subscribers.delete(subscriber)
+    if (owner.subscribers.size > 0) return
+    // Last subscriber out: the listener and the author's original attribute go with it.
+    button.removeEventListener('click', owner.click)
+    owner.attrs.restore()
+    toggles.delete(state)
+    if (toggles.size === 0) CLICK_TOGGLES.delete(button)
+  }, { once: true })
+  onChange(owner.on, true)
+}
+
 function bindIconClick(el: Element, signal: AbortSignal): void {
   if (!isIconButton(el)) return
   const play = el.matches(PLAY)
@@ -40,20 +106,45 @@ function bindIconClick(el: Element, signal: AbortSignal): void {
   const buttonAttrs = createAttributeLedger(el)
   const panelAttrs = panel ? createAttributeLedger(panel) : undefined
 
-  function update(on: boolean): void {
+  bindClickToggle(el, state, signal, (on) => {
     const pose = iconPose(kind, on)
-    buttonAttrs.set(state, pose.value)
     if (pose.label !== undefined) buttonAttrs.set('aria-label', pose.label)
     if (pose.panelHidden) panelAttrs?.set('hidden', '')
     else panelAttrs?.remove('hidden')
-  }
-
-  update(el.getAttribute(state) === 'true')
-  el.addEventListener('click', () => update(el.getAttribute(state) !== 'true'), { signal })
+  })
   signal.addEventListener('abort', () => {
     buttonAttrs.restore()
     panelAttrs?.restore()
   }, { once: true })
+}
+
+function followExpansion(el: Element, signal: AbortSignal): void {
+  if (!el.matches(PLUS) || isIconButton(el) || typeof MutationObserver === 'undefined') return
+  const attrs = createAttributeLedger(el)
+  let mirrored = false
+  const update = (): void => {
+    // Re-resolved on every mutation, not captured once: `aria-expanded` can be added to the
+    // button after setup, and a nearer controller can appear or go away later too.
+    const controller = el.parentElement?.closest('[aria-expanded]')
+    if (!controller) {
+      if (mirrored) attrs.remove('data-kui-icon-expanded')
+      mirrored = false
+      return
+    }
+    mirrored = true
+    attrs.set('data-kui-icon-expanded', String(controller.getAttribute('aria-expanded') === 'true'))
+  }
+  const observer = new MutationObserver(update)
+  // Every existing ancestor, without `subtree`: the attribute only ever lands on an ancestor
+  // itself, so each one is observed directly and a mutation anywhere re-runs the same resolve.
+  for (let ancestor = el.parentElement; ancestor; ancestor = ancestor.parentElement) {
+    observer.observe(ancestor, { attributes: true, attributeFilter: ['aria-expanded'] })
+  }
+  signal.addEventListener('abort', () => {
+    observer.disconnect()
+    attrs.restore()
+  }, { once: true })
+  update()
 }
 
 /**
@@ -111,6 +202,7 @@ export function withIconParts(inner: NonNullable<Primitive['prepare']>): NonNull
       ctx.signal.addEventListener('abort', () => marker.restore(), { once: true })
     }
     if (params.is('toggle', 'click')) bindIconClick(el, ctx.signal)
+    followExpansion(el, ctx.signal)
     if (!dots && !el.childElementCount && !el.textContent!.trim() && isIconButton(el)) {
       const bars = Array.from({ length: el.matches(HAMBURGER) ? 3 : 2 }, () => {
         const bar = ctx.doc.createElement('span')

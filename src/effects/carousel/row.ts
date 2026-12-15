@@ -11,16 +11,11 @@ import { STEP_OFFSET_ATTR } from '../step-marking.js'
 import { commitWithoutTransition, DRAGGING_ATTR, prepareSpatialDeck, SPINNING_ATTR } from './deck.js'
 import type { DeckLayout } from './deck.js'
 import { coverageRequired, loopCovers, recycleShift, rowGeometry, rowPositionAt, rowTarget, travelLimit, travelStart } from '../../shared/carousel/loop.js'
-import { createRowCopies, repeatDirectImages, ROW_COPY_ATTR, watchCopySources } from './row-copies.js'
+import { createRowCopies, repeatDirectImages, ROW_COPY_ATTR, watchRowChanges } from './row-copies.js'
 import { deckSourceVariant } from './sources.js'
 import { clampPeriod } from '../../core/auto-motion.js'
 import { createLine } from './line.js'
 import { createArchive } from './archive.js'
-
-/** Whether any place in the new list holds a different node. A shorter list shows in the geometry. */
-function replacesSlides(next: readonly Element[], current: readonly Element[]): boolean {
-  return next.some((slide, index) => slide !== current[index])
-}
 
 function preparePanels(host: HTMLElement, params: EffectParams, ctx: PrepareContext) {
   const readDirection = (): 1 | -1 => ctx.win.getComputedStyle(host).direction === 'rtl' ? -1 : 1
@@ -186,16 +181,18 @@ function applyGeometry(row: RowResources, geo: RowGeometry, stride: number): voi
 }
 
 function measureRow(row: RowResources, geo: RowGeometry, elements: readonly Element[]): void {
-  const { line, archive, slideStyles } = row
+  const { line, archive, copies, slideStyles } = row
   observeSlides(row, geo, elements)
-  const replaced = replacesSlides(elements, geo.slides)
+  const changed = elements.length !== geo.slides.length || geo.slides.some((slide, index) => slide !== elements[index])
   geo.slides = elements as readonly HTMLElement[]
+  // An appended original can sit after the old copies and include them in the measured cycle.
+  if (changed) copies?.clear()
   archive?.measure(geo.slides, slideStyles)
   const { stride, geometry } = readGeometry(row, geo)
   // A window resize can leave this row as it was (a phone's address bar only changes the height).
   // Then a card in flight flies on, instead of snapping home with every copy rebuilt under it.
   // A line also spends the window's size on its depth, so it measures every time.
-  if (!line && !replaced && geometry === geo.measuredGeometry) return
+  if (!line && !changed && geometry === geo.measuredGeometry) return
   geo.measuredGeometry = geometry
   applyGeometry(row, geo, stride)
 }
@@ -289,7 +286,7 @@ function watchRow(row: RowResources, geo: RowGeometry, pose: RowPlace, { refresh
   refresh(): void; goTo(position: number): void; hold(holding: boolean): void
 }): () => void {
   const { host, ctx, copies, archive, slideStyles } = row
-  const releaseSources = copies ? watchCopySources(host, ctx, refresh) : () => {}
+  const releaseChanges = watchRowChanges(host, ctx, refresh, !!copies)
   // One task from the attribute to the new transforms, so the flight starts at the current picture.
   const releaseArchive = archive ? archive.watch(() => {
     const live = Number(host.getAttribute('data-kui-step'))
@@ -308,7 +305,7 @@ function watchRow(row: RowResources, geo: RowGeometry, pose: RowPlace, { refresh
   host.addEventListener('focusin', onFocus)
   refresh()
   return () => {
-    releaseSources()
+    releaseChanges()
     releaseArchive?.()
     geo.sizeWatch!.disconnect()
     host.removeEventListener('focusin', onFocus)

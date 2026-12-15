@@ -98,6 +98,7 @@ describe('easing and interpolation', () => {
     expect(resolveEasing(undefined, (message) => warnings.push(message))).toBe(easeOutCubic)
     expect(warnings).toEqual([])
     expect(resolveEasing('steps(4)', (message) => warnings.push(message))).toBe(easeOutCubic)
+    expect(resolveEasing('steps(4)')).toBe(easeOutCubic)
     expect(warnings).toEqual(['easing "steps(4)" has no JS equivalent for a JS-driven tween — using the default ease-out'])
   })
 })

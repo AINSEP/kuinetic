@@ -692,10 +692,18 @@ describe('view-transitions.css', () => {
   })
 
   it('names a type for each shipped page-transition look, in both snapshot halves', () => {
-    for (const type of ['kui-page-fade', 'kui-page-slide', 'kui-curtain-wipe']) {
+    for (const type of ['kui-page-fade', 'kui-page-slide', 'kui-curtain-wipe', 'kui-tv-static']) {
       expect(liveCss).toContain(`:active-view-transition-type(${type})::view-transition-old(root)`)
       expect(liveCss).toContain(`:active-view-transition-type(${type})::view-transition-new(root)`)
     }
+  })
+
+  it('paints animated TV noise behind the snapshots and suppresses it under reduced motion', () => {
+    const selector = ':active-view-transition-type(kui-tv-static)::view-transition-image-pair(root)'
+    const [motion, reduced] = liveCss.split('@media (prefers-reduced-motion: reduce)')
+    expect(motion!.slice(motion!.indexOf(selector)).split('}')[0]).toContain('animation-name: kui-vt-static-noise')
+    expect(extractKeyframes(liveCss).get('kui-vt-static-noise')).toEqual(new Set(['background-position']))
+    expect(reduced!.slice(reduced!.indexOf(selector)).split('}')[0]).toContain('background: none')
   })
 
   it('defines every keyframe block it references, and references every one it defines', () => {

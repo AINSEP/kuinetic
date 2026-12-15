@@ -143,12 +143,11 @@
    * "an <img> spinning on on:enter". Written as a custom-property default rather than a second
    * keyframe so an author who sets `--kui-from-angle` deliberately still wins.
    *
-   * Scoped by `:not(:has(> :nth-child(2)))`, the exact complement of the two-sided gate below, so
-   * the two readings can never both apply. `cube-rotate` is deliberately left alone: its 90deg
-   * default ends edge-on, which is a different question about a different effect.
+   * Scoped to one-sided cards and cubes without six authored faces.
    */
   [data-kui-fx~='card-flip-x']:not(:has(> :nth-child(2))),
-  [data-kui-fx~='card-flip-y']:not(:has(> :nth-child(2))) {
+  [data-kui-fx~='card-flip-y']:not(:has(> :nth-child(2))),
+  [data-kui-fx~='cube-rotate']:not([data-kui-cube]) {
     --kui-from-angle: 360deg;
   }
 
@@ -201,6 +200,14 @@
 
   [data-kui-fx~='book-page-turn'] {
     transform-origin: left center;
+  }
+
+  .kui-book-spread { display: grid; }
+
+  .kui-book-spread > [data-kui-fx~='book-page-turn'] {
+    justify-self: left;
+    margin-left: 50%;
+    max-width: 50%;
   }
 
   [data-kui-fx~='fold-panel'] {

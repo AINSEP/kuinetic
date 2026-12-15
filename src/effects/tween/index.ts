@@ -1,6 +1,7 @@
 import type { Registry } from '../../core/registry.js'
 import type {
   EffectSpec,
+  EffectInstance,
   EffectVariant,
   ParameterSchema,
   Preset,
@@ -13,13 +14,20 @@ import type { PrimitiveDescriptor } from '../../shared/motion/descriptors.js'
 import { createJsInstance } from '../../core/instances.js'
 import { claimStyleValue } from '../../core/owned-styles.js'
 import { prepareToggle, toggleProperty } from './toggle.js'
+import { readPropertyTracks } from './css-properties.js'
+import type { PropertyTrack } from './css-properties.js'
+import { adoptTweenRule, registerCustomTweenProperty } from './custom-properties.js'
+import { gateRelativeTracks, relativeTracks, resolveRelative } from './relative.js'
+import { gateMatches } from '../../core/breakpoints.js'
+import type { PrepareContext } from '../../core/effect-context.js'
 import { TWEEN_GROUP_CHANNELS, TWEEN_PROPERTIES, TWEEN_SCHEMA } from './properties.js'
 import type { TweenGroup } from './properties.js'
 import { planTween, readTween } from '../../shared/tween/model.js'
 import type { TweenDirection, TweenEasing } from '../../shared/tween/model.js'
-import { tweenKeyframesFor } from '../../shared/tween/tracks.js'
+import { readTweenOffsets } from '../../shared/tween/waypoints.js'
+import { renderTweenTracks } from './css.js'
+import type { TweenKeyframeRule } from './css.js'
 import { writeWaypoints } from './waypoints.js'
-import type { GroupWaypoints } from './waypoints.js'
 
 /**
  * The generic tween — the one effect that is not in the catalog.
@@ -33,10 +41,9 @@ import type { GroupWaypoints } from './waypoints.js'
  *
  * **It renders as CSS keyframes, like the rest of the catalog.** That is worth stating because
  * "arbitrary values" reads like a reason to reach for JavaScript, and it is not one: the compiler
- * already writes author values into custom properties, and a static `@keyframes` block that
- * interpolates `var(--kui-tween-x)` is an ordinary CSS animation running off the main thread. The
- * arbitrary part is the *value*, which CSS was always going to resolve at computed-value time
- * anyway; the *properties* are a fixed vocabulary (see `properties.ts`) with a keyframe block each.
+ * already writes author values into custom properties. The grouped vocabulary selects shipped
+ * keyframes for even spacing. Uneven spacing and site-defined custom properties use a constructed
+ * stylesheet with the same timing.
  *
  * **The other half of "from the element's current state" is free.** A keyframe block that declares
  * only a `to` step has its `from` step constructed by the browser from the element's own computed
@@ -91,6 +98,16 @@ function warnZeroScale(name: string, starts: Record<string, string>, warn: (m: s
  * @complexity O(p) time and space in the number of authored parameters.
  * @overallScore 100
  */
+/**
+ * What activation writes rather than what compile writes: two sequenced tweens sharing one of
+ * these slots collide even when their deltas are identical, because both endpoints land in the
+ * same custom property before either plays.
+ */
+function markRuntimeSlots(variant: EffectVariant, relative: ReturnType<typeof relativeTracks>): void {
+  if (relative.length === 0) return
+  variant.runtimeSlots = [...new Set(relative.flatMap(({ slots }) => slots.map(({ slot }) => slot)))]
+}
+
 function buildVariant(
   direction: TweenDirection,
   spec: EffectSpec,
@@ -99,7 +116,11 @@ function buildVariant(
   const read = readTween(direction, spec.params, warn)
   const { params } = read
   const touched = read.groups
-  if (touched.length === 0) {
+  const { tracks: properties, counts, schema, gatedVars } = readPropertyTracks(direction, spec.gate, params, warn)
+  const groupedCounts = read.values.map(([, values]) => values.length)
+  const offsets = readTweenOffsets(params.offsets, [...groupedCounts, ...counts], warn)
+  delete params.offsets
+  if (touched.length === 0 && properties.length === 0) {
     warn(
       `"${spec.name}" names no properties to animate — add at least one, e.g. ` +
         `"${spec.name} x:100" (known: ${Object.keys(TWEEN_PROPERTIES).join(', ')})`,
@@ -109,52 +130,182 @@ function buildVariant(
   warnZeroScale(spec.name, read.starts, warn)
 
   const plan = planTween(direction, read, spec.easing, warn)
-  const waypoints = new Map(plan.tracks.flatMap((track) => (track.waypoints ? [[track.group, track.waypoints] as const] : [])))
-  const schema: ParameterSchema = {}
+  const { keyframes, rules } = renderTweenTracks(direction, plan.tracks, properties, offsets)
   for (const accepted of plan.accepted.values()) writeWaypoints(accepted, params, schema)
+  writeGroupSchema(direction, plan, schema, params)
+
+  const variant: EffectVariant = {
+    channels: [...touched.map((group) => TWEEN_GROUP_CHANNELS[group]), ...properties.map(({ property }) => property),
+      ...(TWEEN_ORIGINS.some((origin) => origin === params.origin?.trim()) ? ['transform-origin'] : [])],
+    keyframes,
+    keyframePerfClasses: [
+      ...plan.tracks.map(() => 'paint' as const),
+      ...properties.map(({ perfClass }) => perfClass),
+    ],
+    params,
+    schema,
+    gatedVars,
+  }
+  const relative = relativeTracks(variant, read, plan, { properties, gate: spec.gate })
+  markRuntimeSlots(variant, relative)
+  const toggle = plan.toggle.eligible && properties.every(({ kind }) => typeof kind !== 'number')
+  if (plan.toggle.requested && !toggle) warn('toggle:true needs a scalar tween')
+  if (toggle) {
+    variant.keyframes = []
+    delete variant.keyframePerfClasses
+    variant.transitions = [
+      ...touched.map((group) => ({ property: toggleProperty(group), easing: `var(--kui-tween-${group}-ease, var(--kui-tween-${group}-default-ease, ease-out))` })),
+      ...properties.map(({ property, perfClass }) => ({ property, perfClass })),
+    ]
+  }
+  if (!toggle) gateRelativeTracks(variant, relative, spec.gate)
+  const ready = variant.keyframeGates
+  gateUnevenTracks(variant, rules)
+  variant.prepare = prepareTween(touched, toggle, properties, {
+    perspective: params.perspective, gate: spec.gate, relative, ready, rules,
+  })
+  return variant
+}
+
+function gateUnevenTracks(variant: EffectVariant, rules: TweenKeyframeRule[]): void {
+  const gates: Record<string, string> = {}
+  for (const { name, evenName } of rules) {
+    if (!evenName) continue
+    gates[name] = `--${name}-name`
+    variant.keyframeFallbacks ??= []
+    variant.keyframeFallbacks.push(evenName)
+  }
+  // A relative group already has a gate that must stay closed until activation.
+  if (variant.keyframeFallbacks) variant.keyframeGates = { ...gates, ...variant.keyframeGates }
+}
+
+function writeGroupSchema(
+  direction: TweenDirection,
+  plan: ReturnType<typeof planTween>,
+  schema: ParameterSchema,
+  params: Record<string, string>,
+): void {
   plan.tracks.forEach((track) => {
     const { group } = track
     const key = `${group}[ease]`
     const easing = groupEasing(direction, track.easing)
     params[key] = easing.value
     // Scalar from/to blocks can hand off a property without overwriting each other's inputs.
-    const prefix = direction === 'from' && !waypoints.has(group) ? '--kui-tween-from-' : '--kui-tween-'
+    const prefix = direction === 'from' && !track.waypoints ? '--kui-tween-from-' : '--kui-tween-'
     for (const [name, property] of Object.entries(TWEEN_PROPERTIES)) {
       if (property.group === group) schema[name] = { ...property.spec, cssProperty: `${prefix}${name}` }
     }
     schema[`${group}-ease`] = { ...TWEEN_SCHEMA[`${group}-ease`]!, cssProperty: `${prefix}${group}-ease` }
     schema[key] = { ...easing.schema, cssProperty: `${prefix}${group}-default-ease` }
   })
-
-  const variant: EffectVariant = {
-    channels: [...touched.map((group) => TWEEN_GROUP_CHANNELS[group]),
-      ...(TWEEN_ORIGINS.some((origin) => origin === params.origin?.trim()) ? ['transform-origin'] : [])],
-    keyframes: touched.map((group) => keyframesFor(group, direction, waypoints.get(group))),
-    params,
-    schema,
-  }
-  const toggle = plan.toggle.eligible
-  if (plan.toggle.requested && !toggle) warn('toggle:true needs a scalar tween')
-  if (toggle) {
-    variant.keyframes = []
-    variant.transitions = touched.map((group) => ({ property: toggleProperty(group), easing: `var(--kui-tween-${group}-ease, var(--kui-tween-${group}-default-ease, ease-out))` }))
-  }
-  variant.prepare = prepareTween(touched, toggle, params.perspective)
-  return variant
 }
 
-function prepareTween(touched: TweenGroup[], toggle: boolean, perspective: string | undefined): EffectVariant['prepare'] {
-  if (!toggle && perspective === undefined) return
+interface TweenSetup {
+  perspective: string | undefined
+  gate: EffectSpec['gate']
+  relative: ReturnType<typeof relativeTracks>
+  ready: EffectVariant['keyframeGates']
+  rules: TweenKeyframeRule[]
+}
+
+function prepareTween(
+  touched: TweenGroup[],
+  toggle: boolean,
+  properties: PropertyTrack[],
+  { perspective, gate, relative, ready, rules }: TweenSetup,
+): EffectVariant['prepare'] {
+  const custom = properties.filter(({ property }) => property.startsWith('--'))
+  if (!toggle && perspective === undefined && rules.length === 0 && relative.length === 0) return
   return (el, params, ctx) => {
     const parent = el.parentElement
     const distance = params.text('perspective')
     const release = parent && distance ? claimStyleValue(parent, 'perspective', distance) : undefined
-    if (!toggle) return { ...inertInstance(release), setupOnly: true }
-    const stopToggle = prepareToggle(el, touched, ctx)
+    for (const track of custom) {
+      if (track.relative) continue
+      registerCustomTweenProperty(el, track)
+      const { slots } = track
+      for (const [slot, value] of Object.entries(slots)) ctx.style.set(slot, value)
+    }
+    const resolve = () => {
+      const resolved = resolveRelative(el, relative, ctx)
+      for (const track of custom) {
+        if (track.relative && resolved.has(track.property)) {
+          registerCustomTweenProperty(el, { ...track, values: [track.relative.delta.amount] })
+        }
+      }
+      return resolved
+    }
+    if (!toggle) return prepareKeyframes(el, ctx, { gate, release, resolve, ready, relative, rules })
+    const stopToggle = prepareToggle(el, touched, ctx, {
+      properties: properties.map(toggleDestination),
+      blocked: () => {
+        const resolved = resolve()
+        return new Set(relative.filter(({ property }) => !resolved.has(property)).map(({ property }) => property))
+      },
+    })
     return createJsInstance({ activate() {}, destroy() {
       stopToggle()
       release?.()
     } })
+  }
+}
+
+function toggleDestination({ property, slots, values, relative }: PropertyTrack): { property: string; to: string } {
+  const slot = relative?.slot ?? (property.startsWith('--') ? Object.keys(slots)[0] : undefined)
+  return { property, to: slot ? `var(${slot})` : values[0]! }
+}
+
+function prepareKeyframes(
+  el: Element,
+  ctx: PrepareContext,
+  { gate, release, resolve, ready, relative, rules }: Omit<TweenSetup, 'perspective'> & {
+    release?: () => void
+    resolve: () => Map<string, string>
+  },
+): EffectInstance {
+  const fallback: PropertyTrack[] = []
+  const evenNames = new Map<string, string>()
+  const cleanups = rules.flatMap((rule) => {
+    const cleanup = adoptTweenRule(el, rule)
+    if (rule.evenName) {
+      if (!cleanup) {
+        ctx.warn(`Cannot install "${rule.name}" for tween offsets, using evenly spaced keyframes`)
+        evenNames.set(rule.name, rule.evenName)
+      }
+      if (!ready?.[rule.name]) ctx.style.set(`--${rule.name}-name`, evenNames.get(rule.name) ?? rule.name)
+    }
+    if (cleanup) return [cleanup]
+    if (rule.fallback) fallback.push(rule.fallback)
+    return []
+  })
+  const destroy = (): void => {
+    cleanups.forEach((cleanup) => cleanup())
+    release?.()
+  }
+  const settleFallback = (resolved?: Map<string, string>): void => {
+    if (fallback.length === 0 || !gateMatches(gate, ctx.win)) return
+    for (const { property, values } of fallback) {
+      const value = resolved?.get(property) ?? values.at(-1)
+      if (value !== undefined) ctx.style.set(property, value)
+    }
+  }
+  if (!ready && fallback.length > 0) return createJsInstance({ activate: () => settleFallback(), destroy })
+  const instance = { ...inertInstance(destroy), setupOnly: true as const }
+  if (!ready) return instance
+  // Replay remounts this instance. In-place repeats and reversals keep the same endpoints.
+  let activated = false
+  return {
+    ...instance,
+    activateBeforeCss: true,
+    activate() {
+      if (activated) return
+      const resolved = resolve()
+      for (const { name, property } of relative) {
+        if (resolved.has(property)) ctx.style.set(ready[name]!, evenNames.get(name) ?? name)
+      }
+      settleFallback(resolved)
+      activated = true
+    },
   }
 }
 
@@ -185,28 +336,11 @@ function groupEasing(direction: TweenDirection, authored: TweenEasing) {
 }
 
 /**
- * Which block renders one group: the half-keyframe pair the two-point tween has always used, or the
- * fully explicit N-step block a waypoint list selects.
- *
- * @complexity O(1) time and space.
- * @overallScore 100
- */
-function keyframesFor(
-  group: TweenGroup,
-  direction: TweenDirection,
-  waypoints: GroupWaypoints | undefined,
-): string {
-  return tweenKeyframesFor(group, direction, waypoints?.count)
-}
-
-/**
  * One direction of the tween.
  *
  * `channels: []` is the honest static answer and not an oversight: on its own the primitive writes
  * nothing, and every channel it ends up claiming comes from `variantFor` reading the attribute.
- * `perfClass: 'paint'` is the upper bound across the vocabulary — the transform and opacity groups
- * are compositor work, but `color` and `background-color` repaint, and a primitive gets one class
- * for all the attributes that can be written with it.
+ * Geometry tracks override the primitive's paint classification with layout.
  *
  * @complexity O(p) time and space in the shared schema's size.
  * @overallScore 100

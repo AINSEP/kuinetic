@@ -152,6 +152,8 @@ export type CycleContext = Pick<PrepareContext, 'win' | 'doc' | 'warn'>
  * primitive with no `variantFor` at all is unaffected.
  */
 export interface EffectVariant {
+  /** Default gate when this variant drives playback from its own input. */
+  defaultActivation?: Activation
   /** Reduced-motion behavior for this explicitly selected variant. */
   reducedMotion?: ReducedMotionPolicy
   /** Setup needed only by this opt-in variant. */
@@ -171,6 +173,24 @@ export interface EffectVariant {
    * `keyframes` name. Empty means this spec animates nothing and emits no `animation` declaration.
    */
   keyframes?: string[]
+  /** Keyframe ident → custom property holding its name once a runtime value is ready. */
+  keyframeGates?: Readonly<Record<string, string>>
+  /** Additional keyframe names a runtime gate can select during preparation. */
+  keyframeFallbacks?: string[]
+  /** Performance classifications in keyframe order, overriding the primitive's default. */
+  keyframePerfClasses?: PerfClass[]
+  /** Maps gate-specific parameter slots to the static slots read by the keyframes. */
+  gatedVars?: Record<string, string>
+  /**
+   * Custom properties this variant writes at runtime rather than at compile time.
+   *
+   * A relative tween's endpoint depends on the element's computed style, so activation writes it
+   * into the same slot the keyframes read. Two sequenced steps that share a slot overwrite each
+   * other's endpoint before either plays, and the collision is invisible to `keyframeInputs` when
+   * the authored values are identical (both relative deltas live outside `params`). Listing the
+   * slots here lets the sequenced-step check refuse that overlap on identity alone.
+   */
+  runtimeSlots?: string[]
   /**
    * Authored parameter values to resolve in place of `spec.params`.
    *
@@ -323,6 +343,8 @@ export interface TransitionSegment {
    * the merged list, the same failure mode a shared `transition: all` shorthand has today.
    */
   property: string
+  /** Performance classification when this property differs from the primitive's default. */
+  perfClass?: PerfClass
   /** Literal, when the preset pins its own timing regardless of what the author writes. Omitted
    * means "the primitive's namespaced `--kui-<id>-duration`, or the author's positional value" —
    * the same precedence `pushTrack` already gives a compiled `animation-duration`. */
@@ -334,6 +356,8 @@ export interface TransitionSegment {
 export interface Preset {
   name: string
   primitive: string
+  /** Replaces the primitive's channel claims for this preset. */
+  channels?: Channel[]
   /** Internal: turn `values:` into a local group of generated targets. */
   generatedTargets?: {
     selector: string

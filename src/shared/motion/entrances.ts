@@ -51,6 +51,16 @@ export const REVEAL_DESCRIPTOR: PrimitiveDescriptor = {
   timelines: ENTRANCE_TIMELINES,
 }
 
+export const DIRECTION_REVEAL_DESCRIPTOR: PrimitiveDescriptor = {
+  id: 'direction-reveal',
+  channels: REVEAL_DESCRIPTOR.channels,
+  parameters: DISTANCE_PARAMETERS,
+  timelines: ['time'],
+  activations: ['enter', 'manual'],
+  defaultActivation: 'enter',
+  reducedMotion: 'disable',
+}
+
 const OPACITY_FROM: TrackDeclaration = { property: 'opacity', values: [{ param: 'opacity' }] }
 export const NONE = { literal: '0' } as const
 export const FAR = { param: 'distance' } as const
@@ -78,7 +88,7 @@ const trackIn = (id: string, move?: TrackDeclaration): TrackDescriptor =>
   trackFrom(id, move ? [OPACITY_FROM, move] : [OPACITY_FROM])
 
 /** An exit names only `to`, and always fades to 0. */
-const trackOut = (id: string, move?: TrackDeclaration): TrackDescriptor =>
+export const trackOut = (id: string, move?: TrackDeclaration): TrackDescriptor =>
   trackTo(id, [{ property: 'opacity', values: [{ literal: '0' }] }, ...(move ? [move] : [])])
 
 // Keyframes are named for the direction of travel (`kui-in-left` starts on the right); the
@@ -87,9 +97,14 @@ const trackOut = (id: string, move?: TrackDeclaration): TrackDescriptor =>
 export const IN_UP_TRACK = trackIn('kui-in-up', translate(NONE, FAR))
 
 const IN_TRACK = trackIn('kui-in')
+export const DIRECTION_REVEAL_TRACK = trackIn('kui-reveal-direction-aware', translate(NONE, {
+  fn: 'calc',
+  arg: { list: [{ literal: 'var(--kui-scroll-reveal-sign, 1) *' }, FAR] },
+}))
 export const IN_DOWN_TRACK = trackIn('kui-in-down', translate(NONE, NEAR))
 const IN_LEFT_TRACK = trackIn('kui-in-left', translate(FAR, NONE))
 const IN_RIGHT_TRACK = trackIn('kui-in-right', translate(NEAR, NONE))
+const IN_UP_RIGHT_TRACK = trackIn('kui-in-up-right', translate(FAR, FAR))
 const OUT_TRACK = trackOut('kui-out')
 const OUT_UP_TRACK = trackOut('kui-out-up', translate(NONE, NEAR))
 const OUT_DOWN_TRACK = trackOut('kui-out-down', translate(NONE, FAR))
@@ -112,6 +127,7 @@ export const REVEAL_TRACKS: readonly TrackDescriptor[] = [
   OUT_RIGHT_TRACK,
   IN_INLINE_START_TRACK,
   IN_INLINE_END_TRACK,
+  IN_UP_RIGHT_TRACK,
 ]
 
 export type Params = Readonly<Record<string, string>>
@@ -137,11 +153,13 @@ const reveal = presetsOf('reveal')
 const SLIDE_PARAMS: Params = { distance: '100px', opacity: '1' }
 
 export const FADE_UP = reveal('fade-up', IN_UP_TRACK, 'entrance')
+export const FADE_UP_RIGHT = reveal('fade-up-right', IN_UP_RIGHT_TRACK, 'entrance')
 
 export const FADE_PRESETS: readonly PresetDescriptor[] = [
   reveal('fade-in', IN_TRACK, 'entrance'),
   reveal('fade-out', OUT_TRACK, 'exit'),
   FADE_UP,
+  FADE_UP_RIGHT,
   reveal('fade-down', IN_DOWN_TRACK, 'entrance'),
   reveal('fade-left', IN_RIGHT_TRACK, 'entrance'),
   reveal('fade-right', IN_LEFT_TRACK, 'entrance'),
@@ -176,6 +194,10 @@ export const LOGICAL_PRESETS: readonly PresetDescriptor[] = [
 
 /** An alias of `fade-up`'s track with no parameter overrides. */
 export const REVEAL_ONCE = reveal('reveal-once', IN_UP_TRACK, 'entrance')
+
+export const DIRECTION_REVEAL_PRESET = presetsOf(DIRECTION_REVEAL_DESCRIPTOR.id)(
+  'reveal-direction-aware', DIRECTION_REVEAL_TRACK, 'entrance',
+)
 
 export const ENTRANCE_PRESET_DESCRIPTORS: readonly PresetDescriptor[] = [
   ...FADE_PRESETS,

@@ -47,6 +47,20 @@ it.each([11, 12])('publishes helix sizing and parity without changing face safet
   expect(host.style.getPropertyValue('--kui-shape-fit')).toBe('')
 })
 
+it.each(['radial', 'camera'])('turns a %s helix through a vertical step and keeps its backs inert', facing => {
+  const { host, reporter } = mount(`carousel-3d shape:helix axis:x arc:540deg facing:${facing}`)
+  expect(reporter.messages).toEqual([])
+  expect(host.getAttribute('data-kui-ring-axis')).toBe('x')
+  expect(Number(host.style.getPropertyValue('--kui-shape-fit'))).toBeGreaterThan(0)
+  const first = host.children[0]!
+  expect(first.getAttribute('data-kui-ring-face')).toBe('front')
+  expect(first.hasAttribute('inert')).toBe(false)
+  for (let i = 0; i < 3; i++) host.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }))
+  expect(host.getAttribute('data-kui-step')).toBe('3')
+  expect(first.getAttribute('data-kui-ring-face')).toBe('back')
+  expect(first.hasAttribute('inert')).toBe(true)
+})
+
 it('leaves ordinary rings and composition untouched', () => {
   const { host, reporter } = mount('carousel-3d, pop')
   expect(reporter.messages).toEqual([])
@@ -60,7 +74,7 @@ it.each(['carousel-orbit shape:helix rise:32px', 'carousel-3d-inside shape:helix
   expect(host.hasAttribute('data-kui-ring-shape')).toBe(false)
 })
 
-it.each(['carousel-orbit', 'carousel-3d-inside', 'carousel-3d shape:helix'])(
+it.each(['carousel-orbit', 'carousel-3d-inside', 'carousel-3d shape:sphere'])(
   'warns and keeps the vertical rotation axis when %s requests axis:x',
   effect => {
     const { host, reporter } = mount(`${effect} axis:x`)

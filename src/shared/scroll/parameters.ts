@@ -1,4 +1,4 @@
-import type { ParameterSchema } from '../types.js'
+import type { ParameterSchema, ParamSpec } from '../types.js'
 
 /**
  * The parameter schemas shared across the scroll-mechanics primitives.
@@ -8,6 +8,13 @@ import type { ParameterSchema } from '../types.js'
  * primitive declares, and the whole point of declaring them once is that `pin` and `media-scrub`
  * cannot drift apart on what a hold means.
  */
+
+export const SCROLL_LATCH_PARAM = {
+  type: 'keyword',
+  default: 'false',
+  cssProperty: '--kui-scroll-latch',
+  keywords: ['true', 'false'],
+} as const satisfies ParamSpec
 
 export const distanceParam: ParameterSchema = {
   distance: { type: 'length', default: '100vh', cssProperty: '--kui-distance' },

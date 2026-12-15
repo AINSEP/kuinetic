@@ -237,13 +237,10 @@ export const CHANNEL_PROPERTIES: Record<string, string[]> = {
    *
    * Members: `border-draw`, `beam-border`, `beam-border-auto`, `cursor-spotlight`. `border-draw`
    * joined the box when its ring moved off `border-image`, and the other three were given the token
-   * in the same change — a channel with one member refuses nothing, so declaring it only on the new
-   * arrival would have documented the ownership without enforcing it. `redaction-reveal`
-   * (`catalog/text.ts`) is the one `::before` painter still outside it, which is why
-   * `border-draw + redaction-reveal` appears in `css-composition-invariants.test.ts`'s enumerated
-   * collision list rather than being refused; adding the token there is the one-line follow-up.
+   * in the same change. Redaction and the gradient rings also paint on this box. The rings
+   * animate a custom property on the host and inherit its value into the pseudo-element.
    */
-  'pseudo-before': [],
+  'pseudo-before': ['--kui-gradient-border-position'],
   /**
    * `masked-label-swap`'s three names, one primitive (`label-swap`, `catalog/interaction-reveal.ts`).
    *

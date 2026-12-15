@@ -60,8 +60,8 @@ export const FORMS_PRIMITIVES: Primitive[] = [
 // one (a CSS-keyframes draw from a start to an end): both keyframe blocks close with an explicit
 // `to` (`box-shadow` at full ring width; `stroke-dashoffset: 0`, forms.css), so — per `EffectPhase`'s
 // own doc and `compile.ts`'s `phaseOf` — they pin the channel via `animation-fill-mode: both`
-// instead of releasing it, and neither is authored with an un-fire (no `focus/blur` pairing, no
-// second click). `test/composition-phase.test.ts` asserts, catalog-wide, that every `phase:
+// until the control blurs or another activation changes the playhead. `test/composition-phase.test.ts`
+// asserts, catalog-wide, that every `phase:
 // 'entrance'` preset's keyframe block has no closing step — declaring either of these `entrance`
 // would fail that invariant, correctly, since it would silently clobber a composed hover rather
 // than the loud drop an unphased claim still produces today. `validate-shake` is the same shape one

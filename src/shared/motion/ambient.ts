@@ -47,10 +47,10 @@ export const AMBIENT_GRADIENT_DESCRIPTOR: PrimitiveDescriptor = {
   parameters: AMBIENT_DRIFT_PARAMETERS,
 }
 
-/** Beyond the gradient, the ring rules write `mask`, `position` and the ring's `padding`. */
+/** The host positions the overlay and animates its inherited gradient position. */
 export const AMBIENT_GRADIENT_RING_DESCRIPTOR: PrimitiveDescriptor = {
   id: 'ambient-gradient-ring',
-  channels: ['background', 'mask', 'position', 'padding'],
+  channels: ['pseudo-before', 'position'],
   parameters: AMBIENT_DRIFT_PARAMETERS,
 }
 
@@ -93,8 +93,15 @@ export const SPOTLIGHT_FOLLOW_TRACK: TrackDescriptor = {
   ],
 }
 /** Both rings slide the strip by its own width, so the loop closes on the repeated first colour. */
-export const GRADIENT_ROTATE_BORDER_TRACK = pan('kui-gradient-rotate-border', '0% 50%', '300% 50%')
-export const GRADIENT_BORDER_TRACK = pan('kui-gradient-border', '0% 50%', '300% 50%')
+const ringPan = (id: string): TrackDescriptor => ({
+  id,
+  stops: [
+    { at: 'from', declarations: [declare('--kui-gradient-border-position', '0%')] },
+    { at: 'to', declarations: [declare('--kui-gradient-border-position', '300%')] },
+  ],
+})
+export const GRADIENT_ROTATE_BORDER_TRACK = ringPan('kui-gradient-rotate-border')
+export const GRADIENT_BORDER_TRACK = ringPan('kui-gradient-border')
 export const SCANLINE_TRACK = pan('kui-scanline', '0 -120%', '0 120%')
 /** Each pan travels whole tiles (22px, 26px, and per-layer multiples of the starfield tiles). */
 export const DOT_GRID_DRIFT_TRACK = pan('kui-dot-grid-drift', '0 0', '22px 22px')

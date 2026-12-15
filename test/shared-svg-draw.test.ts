@@ -176,7 +176,7 @@ describe('svg draw names — registry parity', () => {
   it('registers the four primitives with their channels and namespaced custom properties', () => {
     const expected: Record<string, [string[], Record<string, string>, boolean]> = {
       'path-draw': [['stroke'], { duration: '--kui-path-draw-duration', delay: '--kui-path-draw-delay', ease: '--kui-path-draw-ease', stagger: '--kui-stagger', length: '--kui-path-length' }, true],
-      'shape-fill': [['clip'], { duration: '--kui-shape-fill-duration', delay: '--kui-shape-fill-delay', ease: '--kui-shape-fill-ease', stagger: '--kui-stagger', outline: '' }, true],
+      'shape-fill': [['clip'], { duration: '--kui-shape-fill-duration', delay: '--kui-shape-fill-delay', ease: '--kui-shape-fill-ease', stagger: '--kui-stagger', outline: '', toggle: '' }, true],
       'bar-grow': [['scale', 'transform-origin'], { duration: '--kui-bar-grow-duration', delay: '--kui-bar-grow-delay', ease: '--kui-bar-grow-ease', stagger: '--kui-stagger', from: '--kui-bar-from' }, false],
       'logo-assemble': [['opacity', 'scale', 'rotate'], { duration: '--kui-logo-assemble-duration', delay: '--kui-logo-assemble-delay', ease: '--kui-logo-assemble-ease', stagger: '--kui-stagger' }, false],
     }
@@ -199,7 +199,7 @@ describe('svg draw names — generated keyframes in svg.css', () => {
     'kui-checkmark-draw': dash('kui-checkmark-draw'),
     'kui-cross-draw': dash('kui-cross-draw'),
     'kui-chart-line-draw': dash('kui-chart-line-draw'),
-    'kui-gradient-stroke': '  @keyframes kui-gradient-stroke {\n    from { stroke: var(--kui-stroke-from, currentColor); }\n    50% { stroke: var(--kui-stroke-via, currentColor); }\n    to { stroke: var(--kui-stroke-to, currentColor); }\n  }',
+    'kui-gradient-stroke': '  @keyframes kui-gradient-stroke {\n    from { stroke: var(--kui-stroke-from, currentColor); }\n    50% { stroke: var(--kui-stroke-via, var(--accent, #d2691e)); }\n    to { stroke: var(--kui-stroke-to, currentColor); }\n  }',
     'kui-heart-fill': '  @keyframes kui-heart-fill {\n    from { clip-path: inset(100% 0 0 0); }\n    to { clip-path: inset(0 0 0 0); }\n  }',
     'kui-bookmark-fill': '  @keyframes kui-bookmark-fill {\n    from { clip-path: inset(100% 0 0 0); }\n    to { clip-path: inset(0 0 0 0); }\n  }',
     'kui-chart-area-fill': '  @keyframes kui-chart-area-fill {\n    from { clip-path: inset(0 100% 0 0); }\n    to { clip-path: inset(0 0 0 0); }\n  }',

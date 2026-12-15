@@ -77,11 +77,13 @@ describe('tween vocabulary', () => {
     expect(tweenValue('z', '10%', warn)).toBeUndefined()
     expect(tweenValue('color', 'inherit', warn, 'color[2]')).toBeUndefined()
     expect(tweenValue('x', 'banana', warn)).toBeUndefined()
+    expect(tweenValue('x', '+=10px', warn, 'x[2]')).toBeUndefined()
     expect(warn.mock.calls.map(([message]) => message)).toEqual([
       'parameter "blur": blur must be non-negative — got "-2", using default "0px"',
       'parameter "z": expected a length without percentages — got "10%", using default "0"',
       'parameter "color[2]": CSS-wide keyword cannot be passed through a tween custom property — got "inherit", using default "currentcolor"',
       'parameter "x": not a valid length — got "banana", using default "0"',
+      'parameter "x[2]": relative offsets require a scalar tween value — got "+=10px", using default "0"',
     ])
   })
 })

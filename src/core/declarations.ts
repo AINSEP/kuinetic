@@ -5,7 +5,7 @@ import { timingProperty } from './registry.js'
 import { directionValue, playbackExpression } from './repeat.js'
 import { durationExpression } from './sequence.js'
 import type { SequenceStep } from './sequence.js'
-import type { Timeline } from './types.js'
+import type { PerfClass, Timeline } from './types.js'
 
 /**
  * The CSS-emission half of the compiler: how one resolved entry becomes longhand declarations.
@@ -29,6 +29,7 @@ export interface AnimationTracks {
   names: string[]
   /** The ident inside it, for `CompiledPlan.keyframeNames`. Same length, same order. */
   keyframes: string[]
+  perfClasses: PerfClass[]
   durations: string[]
   /**
    * Where each track *starts*, as an unwrapped `calc()` sum. Left unwrapped because
@@ -79,6 +80,7 @@ export function emptyTracks(): AnimationTracks {
   return {
     names: [],
     keyframes: [],
+    perfClasses: [],
     durations: [],
     delays: [],
     ends: [],
@@ -173,8 +175,9 @@ export function pushTrack(tracks: AnimationTracks, entry: Entry, step: SequenceS
       tracks.repeatDelays ??= new Map()
       tracks.repeatDelays.set(tracks.names.length, spec.repeatDelay)
     }
-    tracks.names.push(gatedAnimationName(name, spec.gate))
+    tracks.names.push(trackName(entry, name))
     tracks.keyframes.push(name)
+    tracks.perfClasses.push(entry.variant?.keyframePerfClasses?.[index] ?? resolved.primitive.perfClass)
     tracks.durations.push(duration)
     tracks.delays.push(delay)
     tracks.ends.push(end)
@@ -185,6 +188,11 @@ export function pushTrack(tracks: AnimationTracks, entry: Entry, step: SequenceS
     tracks.directions.push(direction)
     tracks.compositions.push(composition)
   }
+}
+
+function trackName(entry: Entry, name: string): string {
+  const ready = entry.variant?.keyframeGates?.[name]
+  return gatedAnimationName(ready ? `var(${ready}, none)` : name, entry.spec.gate)
 }
 
 function fillFor(entry: Entry, index: number): string {
@@ -309,8 +317,20 @@ function staggerDelay(base: string, step?: string): string {
 
 /** Ordinary DOM members can pick up a nested offset even if their group is staged later. */
 export function withNestedStagger(delay: string): string {
-  return delay.replaceAll(FLAT_STAGGER, `var(--kui-stagger-offset, ${FLAT_STAGGER})`)
+  return delay.replaceAll(FLAT_STAGGER, `var(--kui-enter-offset, var(--kui-stagger-offset, ${FLAT_STAGGER}))`)
     .replaceAll(FLAT_SPAN, `var(--kui-stagger-span, ${FLAT_SPAN})`)
+}
+
+/**
+ * The stagger term of a compiled delay as a standalone value, in the exact `var()` chain
+ * {@link withNestedStagger} writes into `animation-delay`.
+ *
+ * `--kui-stagger-time` is registered as a `<time>` in `base.css`, so a browser resolves this chain
+ * to a concrete time `getComputedStyle` can hand the JS path — where the unregistered
+ * `--kui-stagger` it derives from would still read back as an unevaluated `calc()`.
+ */
+export function staggerTimeValue(): string {
+  return withNestedStagger(FLAT_STAGGER)
 }
 
 /** Close an unwrapped sum into the `calc()` a declaration can actually carry. */
@@ -325,8 +345,9 @@ function wrapped(sum: string): string {
  * `progress x head` seeks it to the matching frame — progress 0 leaves it at its from-state,
  * progress 1 at its to-state, and every value between renders proportionally.
  *
- * The head is one number for the whole element: how long its compiled timeline runs, start to
- * finish. It used to be each track's *own* playback, which is right only for the single-track,
+ * A pin stage can set `--kui-pin-duration` so all its descendants seek the same elapsed time.
+ * The fallback head spans the element's whole compiled timeline, including its stagger group.
+ * It used to be each track's *own* playback, which is right only for the single-track,
  * zero-delay element and silently wrong for everything else, because a track's start is subtracted
  * from a head that never included it. `fade-up 1s timeline:pin, zoom-in 1s at:after` computed
  * `1s - 1 x 1s = 0s` for the second track at progress 1 and left it sitting on its first frame,
@@ -368,7 +389,7 @@ function pinnedDelays(tracks: AnimationTracks): string[] {
   const ends = [...new Set(sharedSpan ? tracks.ends : tracks.ends.map((end, i) => `${end} + ${tracks.staggerSpans[i]}`))]
   const span = ends.length === 1 ? ends[0]! : `max(${ends.join(', ')})`
   const head = sharedSpan ? `${span} + ${tracks.staggerSpans[0]}` : span
-  return tracks.delays.map((delay) => wrapped(`${delay} - var(--kui-progress, 0) * (${head})`))
+  return tracks.delays.map((delay) => wrapped(`${delay} - var(--kui-progress, 0) * (var(--kui-pin-duration, ${head}))`))
 }
 
 /**

@@ -150,6 +150,24 @@ export function gateProperty(direction: GateDirection, breakpoint: Breakpoint): 
 }
 
 /**
+ * A gate's band as one stable string, for naming a custom property per band: `above:md` is
+ * `md-any-any-any` and `below:md` is `any-md-any-any`, in the fixed order above, below, wide,
+ * narrow.
+ *
+ * Two gated variants of one effect author the same parameter into the same custom property, so
+ * the property has to be kept apart per band or the later variant's value applies outside its own
+ * band too. The suffix is that band's identity: it is derived only from the gate, so both the
+ * compile-time value slot and the runtime slot a relative endpoint lands in agree on it, and a
+ * gate written in a different order (`below:md above:lg`) still names the same band.
+ *
+ * @complexity O(1) time and space.
+ * @overallScore 100
+ */
+export function gateBand(gate: EffectGate | undefined): string {
+  return [gate?.above, gate?.below, gate?.wide, gate?.narrow].map((edge) => edge ?? 'any').join('-')
+}
+
+/**
  * The media query one breakpoint is switched at. Deliberately only ever `min-width`: the `below`
  * half is the *negation* of this same query rather than a `max-width` of its own, so the two halves
  * cannot drift apart at the boundary. See the header note on inclusivity.

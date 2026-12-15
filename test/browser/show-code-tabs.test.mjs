@@ -53,7 +53,7 @@ function readState(page) {
       argsScrollable: args.scrollHeight > args.clientHeight,
       notesLoaded: Boolean(window.kuineticNotes?.PARAM_NOTES),
       notesScripts: document.querySelectorAll('script[src$="kuinetic.notes.js"]').length,
-      transform: dialog.style.transform,
+      translate: dialog.style.translate,
       dialog: { left: rect.left, right: rect.right, top: rect.top, bottom: rect.bottom },
       viewport: { width: innerWidth, height: innerHeight },
       pageScrollWidth: document.documentElement.scrollWidth,
@@ -115,12 +115,20 @@ async function checkAt({ browser, origin, check, viewportName, contextOptions, t
     await page.mouse.move(startX - 20, startY + 40, { steps: 5 })
     await page.mouse.up()
     const afterDrag = await readState(page)
-    check(`${label}: the header still drags the panel`, afterDrag.transform.startsWith('translate('), `transform=${afterDrag.transform}`)
+    check(`${label}: the header still drags the panel`, afterDrag.dialog.left < state.dialog.left && afterDrag.dialog.top > state.dialog.top, `translate=${afterDrag.translate}`)
 
     // ...and a click on a tab is only a click: it selects, and the panel does not move.
     await page.locator('#kui-code-tab-code').click()
     const afterClick = await readState(page)
-    check(`${label}: clicking a tab selects it without dragging`, afterClick.selected === 'kui-code-tab-code' && afterClick.transform === afterDrag.transform, `selected=${afterClick.selected} transform=${afterClick.transform}`)
+    check(`${label}: clicking a tab selects it without dragging`, afterClick.selected === 'kui-code-tab-code' && afterClick.translate === afterDrag.translate, `selected=${afterClick.selected} translate=${afterClick.translate}`)
+
+    const movedGrip = await page.locator('.kui-code-modal-grip').boundingBox()
+    await page.mouse.move(movedGrip.x + movedGrip.width / 2, movedGrip.y + movedGrip.height / 2)
+    await page.mouse.down()
+    await page.mouse.move(1, 1, { steps: 5 })
+    const atEdge = await readState(page)
+    check(`${label}: a held drag stops at the viewport edges`, Math.abs(atEdge.dialog.left) <= 0.5 && Math.abs(atEdge.dialog.top) <= 0.5, JSON.stringify(atEdge.dialog))
+    await page.mouse.up()
 
     await page.keyboard.press('Escape')
     const closed = await page.evaluate(() => document.querySelector('.kui-code-modal-backdrop').style.display)

@@ -85,6 +85,10 @@ function cursorDot(name: CursorDotPreset): Bullets {
 }
 
 export const EFFECT_NOTES: Readonly<Record<string, readonly string[]>> = {
+  ...fromEntriesOf(['tween', 'tween-from'], () => [
+    'Width, height and SVG geometry use shipped keyframes and can trigger layout.',
+    'Custom properties such as --progress use the same timeline under strict style-src policies. If the browser cannot register a type, the values can change discretely.',
+  ]),
   'line-boil': ['Makes the lines of a still drawing wiggle a few times a second, like hand-drawn animation. It works best on bold line art and flat colour.',
     'It uses the filter property, so it replaces any filter on the same box. It pauses off screen and is skipped under reduced motion.'],
   'image-flight': ['Put this on the trigger button inside data-kui-flight-source; the app owns purchases and basket state.',

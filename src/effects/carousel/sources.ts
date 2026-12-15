@@ -77,7 +77,11 @@ export function trackDeckScroll(request: ScrollDeck) {
   let epoch: number | undefined
   let lastProgress = 0
   let written: number | undefined
-  const release = trackProgress(request.el, request.ctx, { distance: request.params.text('distance') }, (progress, frame) => {
+  const options = {
+    distance: request.params.text('distance'),
+    startOffset: request.params.num('start-offset'),
+  }
+  const release = trackProgress(request.el, request.ctx, options, (progress, frame) => {
     if (frame.epoch !== epoch) { request.resetSpeed(); epoch = frame.epoch }
     const next = progress * request.count()
     if (request.dragging()) {

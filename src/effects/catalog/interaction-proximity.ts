@@ -10,7 +10,7 @@ import type { PrepareContext } from '../../core/effect-context.js'
 import type { Registry } from '../../core/registry.js'
 import { deferPrepare } from '../../core/instances.js'
 import { stylesheetTimingPrepare, withTimingContract } from '../shared.js'
-import { supportsFineHover } from './interaction-shared.js'
+import { trackPointer } from './interaction-shared.js'
 
 /**
  * Cross-element pointer proximity — the Linear/Vercel/Raycast bento-grid glow: one light source,
@@ -111,8 +111,7 @@ import { supportsFineHover } from './interaction-shared.js'
  * Track the pointer across a container and publish its position for every descendant
  * `proximity-glow` card to read.
  *
- * No-ops on a coarse pointer, the same guard every continuous pointer-tracking primitive in
- * `catalog/interaction.ts` uses — there is no "hover near" on a touchscreen.
+ * Follows a hovering pointer or the primary finger while it is in contact.
  *
  * Deliberately no `focus`/`blur` handling, unlike `cursor-spotlight`'s per-element version. A
  * shared light source has no single natural "centre" to jump to for a keyboard user the way one
@@ -122,8 +121,7 @@ import { supportsFineHover } from './interaction-shared.js'
  * @complexity O(1) per pointer event; O(1) space.
  * @overallScore 100
  */
-function prepareProximityField(el: Element, params: EffectParams, ctx: PrepareContext): Cleanup {
-  if (!supportsFineHover(ctx.win)) return () => {}
+function prepareProximityField(el: Element, _params: EffectParams, ctx: PrepareContext): Cleanup {
   const node = el as HTMLElement
 
   function onMove(event: PointerEvent): void {
@@ -135,13 +133,7 @@ function prepareProximityField(el: Element, params: EffectParams, ctx: PrepareCo
     ctx.style.set('--kui-proximity-opacity', '0')
   }
 
-  node.addEventListener('pointermove', onMove, { passive: true })
-  node.addEventListener('pointerleave', hide, { passive: true })
-
-  return () => {
-    node.removeEventListener('pointermove', onMove)
-    node.removeEventListener('pointerleave', hide)
-  }
+  return trackPointer(node, onMove, hide)
 }
 
 export const PROXIMITY_FIELD_PRIMITIVES: Primitive[] = [

@@ -38,6 +38,7 @@ export const DRAGGABLE_PARAMETERS = {
   publish: { type: 'keyword', default: 'false', keywords: ['true', 'false'], cssProperty: '--kui-drag-publish' },
   detents: { type: 'text', default: '', cssProperty: '--kui-drag-detents' },
   axis: { type: 'keyword', default: 'both', cssProperty: '--kui-axis', keywords: ['x', 'y', 'both'] },
+  handle: { type: 'text', default: '', cssProperty: '--kui-drag-handle' },
   bounds: { type: 'number', default: '0', cssProperty: '--kui-bounds' },
   limits: { type: 'text', default: '', cssProperty: '--kui-drag-limits' },
   lock: { type: 'keyword', default: 'none', keywords: ['none', 'dominant'], cssProperty: '--kui-drag-lock' },

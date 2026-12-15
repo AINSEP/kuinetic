@@ -98,6 +98,8 @@ export interface AnimatorPort {
   install(request: InstallRequest): void
   /** `Animator.installAggregate` — a zero-instance host state (no own group). */
   installAggregate(request: InstallRequest): void
+  /** Report compile diagnostics for the element that authored the plan. */
+  reportPlanWarning(el: Element, warning: string): void
   /** `Animator.resolveGroupMatches` — validate + query + warn "matched nothing"/too broad. */
   resolveGroupMatches(host: Element, target: CompiledTarget): Element[]
   /** `Animator.resolveActivation`. */

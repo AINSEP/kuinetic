@@ -82,14 +82,41 @@ async function collectHosts(page, linePresets) {
   )
 }
 
-/** Bring host `index` into view (that is what fires `on:enter`) and wait until its lines exist. */
+/** Keep the heading in view until its activation has run, even if the reveal already ended. */
+export function lineHostActivated(index) {
+  const host = window.__lineHosts[index]
+  const { top, bottom } = host.getBoundingClientRect()
+  const middle = (top + bottom) / 2
+  if (middle <= 0 || middle >= window.innerHeight) {
+    host.scrollIntoView({ block: 'center', behavior: 'instant' })
+    return false
+  }
+  const state = host.getAttribute('data-kui-state')
+  return state === 'running' || state === 'finished'
+}
+
+export function lineHostReady(index) {
+  return window.__lineHosts[index].querySelector(':scope > .kui-split-decorative .kui-split-line') !== null
+}
+
 async function revealHost(page, index) {
-  await page.evaluate((i) => window.__lineHosts[i].scrollIntoView({ block: 'center', behavior: 'instant' }), index)
-  await page.waitForFunction(
-    (i) => window.__lineHosts[i].querySelector(':scope > .kui-split-decorative .kui-split-line') !== null,
-    index,
-    { timeout: 3000 },
-  )
+  // start() binds on:enter synchronously, but the first scroll on index.html still has to
+  // deliver the intersection. Give activation the page readiness budget before timing the split.
+  await page.waitForFunction(lineHostActivated, index, { timeout: 20000 })
+  await page.waitForFunction(lineHostReady, index, { timeout: 3000 })
+}
+
+/** Distinguish a detached or unactivated host from lines outside the expected wrapper. */
+export function lineHostSnapshot(index) {
+  const host = window.__lineHosts[index]
+  return {
+    connected: host.isConnected,
+    state: host.getAttribute('data-kui-state'),
+    rect: host.getBoundingClientRect().toJSON(),
+    viewport: [window.innerWidth, window.innerHeight],
+    lines: host.querySelectorAll('.kui-split-line').length,
+    html: host.outerHTML.slice(0, 400),
+  }
 }
 
 /** Line count, plus every fact the assertions need, for host `index`. */
@@ -171,8 +198,11 @@ export async function run({ browser }) {
     )
 
     for (const { file } of pages) {
-      const { context, page } = await openDemoPage(browser, origin, file, VIEWPORTS.desktop)
+      const { context, page, collected } = await openDemoPage(browser, origin, file, VIEWPORTS.desktop)
       try {
+        // Give the first wide host the same settled page as every subsequent host.
+        await page.evaluate(() => document.documentElement.style.setProperty('scroll-snap-type', 'none', 'important'))
+        await settle(page)
         const hosts = await collectHosts(page, linePresets)
         check(`${file}: source names a line preset and the page has hosts for it`, hosts.length > 0, `${hosts.length} hosts`)
         const testable = hosts.filter((host) => {
@@ -185,8 +215,14 @@ export async function run({ browser }) {
         for (const host of testable) {
           try {
             await revealHost(page, host.index)
-          } catch {
-            check(`${file} #${host.index} ${host.path}: lines exist after scrolling into view`, false, 'no .kui-split-line within 3s')
+          } catch (error) {
+            const snapshot = await page.evaluate(lineHostSnapshot, host.index).catch(String)
+            const errors = [...collected.errors, ...collected.kuiWarnings].slice(0, 3)
+            check(
+              `${file} #${host.index} ${host.path}: lines exist after scrolling into view`,
+              false,
+              `${error} ${JSON.stringify({ snapshot, errors })}`,
+            )
             continue
           }
           await settle(page)
@@ -214,8 +250,8 @@ export async function run({ browser }) {
           const label = `${file} #${host.index} ${host.path}`
           try {
             await revealHost(page, host.index)
-          } catch {
-            check(`${label}: still has lines at ${NARROW.width}px`, false, 'no .kui-split-line within 3s')
+          } catch (error) {
+            check(`${label}: still has lines at ${NARROW.width}px`, false, String(error))
             continue
           }
           await settle(page)

@@ -370,4 +370,63 @@ describe('autoplayInView', () => {
       })
     })
   })
+
+  describe('background video pause controls', () => {
+    afterEach(() => {
+      document.body.replaceChildren()
+      vi.restoreAllMocks()
+    })
+
+    it.each(['video-hero', 'video-backdrop'] as const)('gates %s playback through the scope and its button', (effect) => {
+      withFakeObserver(() => {
+        const playing = new WeakSet<HTMLMediaElement>()
+        vi.spyOn(HTMLMediaElement.prototype, 'paused', 'get').mockImplementation(function (this: HTMLMediaElement) {
+          return !playing.has(this)
+        })
+        const play = vi.spyOn(HTMLMediaElement.prototype, 'play').mockImplementation(function (this: HTMLMediaElement) {
+          playing.add(this)
+          return Promise.resolve()
+        })
+        vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(function (this: HTMLMediaElement) {
+          playing.delete(this)
+        })
+        const animator = build(`
+          <section data-kui="pause-scope pause:#pause paused:true, ${effect} src:/hero.mp4">
+            <button type="button" id="pause"></button>
+          </section>
+        `).start()
+        const video = document.querySelector('video')!
+        const button = document.querySelector('button')!
+        const observer = FakeIntersectionObserver.instances.find((item) => item.observed.includes(video))
+        const markVisible = (isIntersecting: boolean): void => observer?.callback([{ isIntersecting }])
+
+        expect(Boolean(observer)).toBe(effect === 'video-backdrop')
+        markVisible(true)
+        expect(play).not.toHaveBeenCalled()
+        expect(button.getAttribute('aria-pressed')).toBe('true')
+        expect(button.textContent).toBe('Play')
+
+        button.click()
+        expect(video.paused).toBe(false)
+        expect(button.textContent).toBe('Pause')
+        button.click()
+        expect(video.paused).toBe(true)
+        markVisible(false)
+        markVisible(true)
+        expect(play).toHaveBeenCalledTimes(1)
+
+        markVisible(false)
+        button.click()
+        expect(video.paused).toBe(effect === 'video-backdrop')
+        markVisible(true)
+        expect(video.paused).toBe(false)
+        animator.destroy()
+        expect(video.paused).toBe(true)
+        expect(video.isConnected).toBe(false)
+        announcePauseScope(document, document.querySelector('section')!)
+        markVisible(true)
+        expect(play).toHaveBeenCalledTimes(2)
+      })
+    })
+  })
 })

@@ -56,6 +56,9 @@ export function additivelyComposable(facts: AdditiveFacts): boolean {
   return additiveChannels(facts.channels)
 }
 
+/** Identifies a composition refusal among the compiled plan's warnings. */
+export const REFUSAL_PREFIX = 'cannot compose:'
+
 /**
  * The `cannot compose:` warning for a list that is cut down to its first effect.
  *
@@ -74,5 +77,5 @@ export function refusalWarning(
   const dropped = names.slice(1).map((name) => `"${name}"`)
   const loss = `Dropped ${dropped.join(', ')} — only "${names[0]!}" will run.`
   const diagnosis = [describeConflicts(conflicts), ...clobbers].filter(Boolean)
-  return `cannot compose: ${diagnosis.join('; ')}. ${loss} ${remedy}`
+  return `${REFUSAL_PREFIX} ${diagnosis.join('; ')}. ${loss} ${remedy}`
 }

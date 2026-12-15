@@ -166,7 +166,7 @@ export function createCssInstance(
   ledger: StyleLedger,
   animationNames: readonly string[],
   ...[mode = false, repeatDelays]: [
-    mode?: boolean | 'restart' | 'remote-click',
+    mode?: boolean | 'restart' | 'remote-click' | 'latch',
     repeatDelays?: ReadonlyMap<number, number>,
   ]
 ): EffectInstance {
@@ -177,6 +177,7 @@ export function createCssInstance(
   const ownedNames = new Set(animationNames)
   const completion = createCssCompletion()
   let activatedBefore = false
+  const latch = createLatch()
   const applyRepeatDelays = createRepeatDelayApplier(el, repeatDelays)
   if (repeatDelays) applyRepeatDelays(ownedAnimationsOf(el, ownedNames))
 
@@ -221,10 +222,35 @@ export function createCssInstance(
     const animations = startCssAnimations(el, ledger, ownedNames, !activatedBefore || typeof mode === 'string')
     applyRepeatDelays(animations)
     activatedBefore = true
+    if (mode === 'latch') latch.hold(animations)
     completion.watch(animations)
   }
 
-  return cssInstanceHandle(el, ledger, ownedNames, { activate, drive, completion })
+  return cssInstanceHandle(el, ledger, ownedNames, {
+    activate,
+    drive,
+    completion,
+    clearLatch: latch.clear,
+    wasActivated: () => activatedBefore,
+  })
+}
+
+/** A latched run keeps its last frame once finished, until the next run replaces it or it is cleared. */
+function createLatch(): { hold(animations: Animation[]): void; clear(): void } {
+  let run: Animation[] | undefined
+  return {
+    hold(animations) {
+      run = animations
+      for (const animation of animations) {
+        void animation.finished.then(() => {
+          if (run === animations) animation.pause()
+        }, () => {})
+      }
+    },
+    clear() {
+      run = undefined
+    },
+  }
 }
 
 /**
@@ -270,7 +296,13 @@ function cssInstanceHandle(
   el: Element,
   ledger: StyleLedger,
   ownedNames: ReadonlySet<string>,
-  playback: { activate(): void; drive(rate: number): void; completion: ReturnType<typeof createCssCompletion> },
+  playback: {
+    activate(): void
+    drive(rate: number): void
+    completion: ReturnType<typeof createCssCompletion>
+    clearLatch(): void
+    wasActivated(): boolean
+  },
 ): EffectInstance {
   return {
     // Attached unconditionally, including for a scrubbed instance. Whether control is *allowed*
@@ -287,6 +319,7 @@ function cssInstanceHandle(
       playback.drive(-1)
     },
     cancel() {
+      playback.clearLatch()
       for (const animation of ownedAnimationsOf(el, ownedNames)) animation.cancel()
       playback.completion.settle()
     },
@@ -301,6 +334,13 @@ function cssInstanceHandle(
       return playback.completion.cadenceFinished
     },
     destroy() {
+      playback.clearLatch()
+      // Let CSS discard the old playhead before a synchronous reset/process writes the same
+      // animation name back. The style ledger restores the author's declaration after teardown.
+      if (playback.wasActivated()) {
+        ledger.set('animation-name', 'none')
+        flushComputedAnimationName(el)
+      }
       playback.completion.settle()
     },
   }

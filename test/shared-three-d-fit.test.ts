@@ -191,6 +191,16 @@ describe('projectSphere', () => {
   it('is unbounded when the reach meets the camera plane', () => {
     expect(projectSphere({ ...helix, perspective: 200 })).toEqual(unbounded)
   })
+
+  it('reaches the radius plus the flat half-diagonal for a camera-facing card', () => {
+    const radial = projectSphere(helix)
+    const camera = projectSphere({ ...helix, camera: true })
+    const reach = 200 + Math.hypot(50, 30)
+    const edge = reach * 800 / Math.sqrt(800 ** 2 - reach ** 2)
+    expect(camera.maxX).toBeGreaterThan(radial.maxX)
+    expect(camera.maxX).toBeCloseTo(edge, 8)
+    expect(camera.minY).toBeCloseTo(-edge, 8)
+  })
 })
 
 describe('fitProjectedBounds', () => {

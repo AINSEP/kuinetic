@@ -534,6 +534,27 @@ describe('show-code captions', () => {
     expect(printedText()).toContain('id="stage" data-kui="fade-up"')
   })
 
+  it('fills an authored caption from live then pristine markup and keeps its code note and control', async () => {
+    const source = `
+      <figure data-show-code>
+        <div data-kui="fade-up"></div>
+        <figcaption data-show-code-caption>
+          <button type="button">Play</button>
+          <code>--distance: 12px</code>
+        </figcaption>
+      </figure>
+    `
+    const printedValues = () => [...document.querySelectorAll('figcaption > code')].map((code) => code.textContent)
+    let initially: Array<string | null> = []
+    await mountShowCode(source.replace('fade-up', 'lift'), source, () => {
+      initially = printedValues()
+    })
+    expect(initially).toEqual(['--distance: 12px', 'data-kui="lift"'])
+    expect(printedValues()).toEqual(['--distance: 12px', 'data-kui="fade-up"'])
+    expect([...document.querySelectorAll('figcaption > button')].map((button) => button.textContent))
+      .toEqual(['Play', 'Show code'])
+  })
+
   it('preserves explicit targets and live captions', async () => {
     await mountShowCode(`
       <div id="stage" data-kui="lift"></div>

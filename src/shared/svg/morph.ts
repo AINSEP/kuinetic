@@ -14,12 +14,13 @@ import type { Morph } from '../path/morph.js'
 /** Writes the `d` attribute; nothing else in the catalog does, so a morph composes with a fade. */
 export const PATH_MORPH_DESCRIPTOR: PrimitiveDescriptor = {
   id: 'path-morph',
-  channels: ['path', attributeChannel('tabindex')],
+  channels: ['path', attributeChannel('tabindex'), attributeChannel('role'), attributeChannel('aria-label')],
   parameters: {
     from: { type: 'text', default: '', cssProperty: '--kui-path-from' },
     to: { type: 'text', default: '', cssProperty: '--kui-path-to' },
     loop: { type: 'keyword', default: 'false', keywords: ['true', 'false'], cssProperty: '--kui-path-loop' },
     colors: { type: 'text', default: '', cssProperty: '--kui-path-colors' },
+    label: { type: 'text', default: '', cssProperty: '' },
     duration: { type: 'time', default: '300ms', cssProperty: '--kui-duration' },
     delay: { type: 'time', default: '0ms', cssProperty: '--kui-delay' },
     ease: { type: 'easing', default: 'linear', cssProperty: '--kui-ease' },

@@ -1,7 +1,7 @@
 /*
  * Motion paths (catalog section P).
  *
- * The whole family is three declarations and one keyframe block. That is not an accident of a
+ * The whole family uses the same path declarations and offset-distance keyframes. That is not an accident of a
  * small feature — it is the point. CSS Motion Path already does everything `MotionPathPlugin`
  * does: `offset-path` holds the curve, `offset-distance` is the position along it, `offset-rotate`
  * turns the element to face where it is going. All this file has to do is wire those to the custom
@@ -53,6 +53,133 @@
     }
     to {
       offset-distance: var(--kui-motion-to, 100%);
+    }
+  }
+
+  /* Evenly spaced distance waypoints, generated from the same stops as tween. */
+  @keyframes kui-motion-distance-2 {
+    0% {
+      offset-distance: var(--kui-motion-distance-1);
+    }
+    100% {
+      offset-distance: var(--kui-motion-distance-2);
+    }
+  }
+
+  @keyframes kui-motion-distance-3 {
+    0% {
+      offset-distance: var(--kui-motion-distance-1);
+    }
+    50% {
+      offset-distance: var(--kui-motion-distance-2);
+    }
+    100% {
+      offset-distance: var(--kui-motion-distance-3);
+    }
+  }
+
+  @keyframes kui-motion-distance-4 {
+    0% {
+      offset-distance: var(--kui-motion-distance-1);
+    }
+    33.333% {
+      offset-distance: var(--kui-motion-distance-2);
+    }
+    66.667% {
+      offset-distance: var(--kui-motion-distance-3);
+    }
+    100% {
+      offset-distance: var(--kui-motion-distance-4);
+    }
+  }
+
+  @keyframes kui-motion-distance-5 {
+    0% {
+      offset-distance: var(--kui-motion-distance-1);
+    }
+    25% {
+      offset-distance: var(--kui-motion-distance-2);
+    }
+    50% {
+      offset-distance: var(--kui-motion-distance-3);
+    }
+    75% {
+      offset-distance: var(--kui-motion-distance-4);
+    }
+    100% {
+      offset-distance: var(--kui-motion-distance-5);
+    }
+  }
+
+  @keyframes kui-motion-distance-6 {
+    0% {
+      offset-distance: var(--kui-motion-distance-1);
+    }
+    20% {
+      offset-distance: var(--kui-motion-distance-2);
+    }
+    40% {
+      offset-distance: var(--kui-motion-distance-3);
+    }
+    60% {
+      offset-distance: var(--kui-motion-distance-4);
+    }
+    80% {
+      offset-distance: var(--kui-motion-distance-5);
+    }
+    100% {
+      offset-distance: var(--kui-motion-distance-6);
+    }
+  }
+
+  @keyframes kui-motion-distance-7 {
+    0% {
+      offset-distance: var(--kui-motion-distance-1);
+    }
+    16.667% {
+      offset-distance: var(--kui-motion-distance-2);
+    }
+    33.333% {
+      offset-distance: var(--kui-motion-distance-3);
+    }
+    50% {
+      offset-distance: var(--kui-motion-distance-4);
+    }
+    66.667% {
+      offset-distance: var(--kui-motion-distance-5);
+    }
+    83.333% {
+      offset-distance: var(--kui-motion-distance-6);
+    }
+    100% {
+      offset-distance: var(--kui-motion-distance-7);
+    }
+  }
+
+  @keyframes kui-motion-distance-8 {
+    0% {
+      offset-distance: var(--kui-motion-distance-1);
+    }
+    14.286% {
+      offset-distance: var(--kui-motion-distance-2);
+    }
+    28.571% {
+      offset-distance: var(--kui-motion-distance-3);
+    }
+    42.857% {
+      offset-distance: var(--kui-motion-distance-4);
+    }
+    57.143% {
+      offset-distance: var(--kui-motion-distance-5);
+    }
+    71.429% {
+      offset-distance: var(--kui-motion-distance-6);
+    }
+    85.714% {
+      offset-distance: var(--kui-motion-distance-7);
+    }
+    100% {
+      offset-distance: var(--kui-motion-distance-8);
     }
   }
 

@@ -109,6 +109,7 @@ export interface DeckLayout {
   advanceBoth?: boolean
   /** Optional shape-specific pointer travel in pixels per card. */
   travelPx?: number
+  minAutoplayMs?: number
   /** The primitive's id: names the mirrored timing properties (`--kui-<id>-duration`). */
   id: string
   /** Prefix for warnings, the word an author would recognise. */
@@ -433,6 +434,7 @@ function startDeckMotion(deck: SpatialDeck, pose: DeckPose, total: DeckSlots['to
     label,
     generatedPause: options.generatedPause,
     settleMs: effectDurationMs(params, 620),
+    minAutoplayMs: layout.minAutoplayMs,
     onAutoplayProgress: params.is('timer')
       ? (progress) => hostStyles.set('--kui-autoplay-progress', progress.toFixed(4)) : undefined,
     step(direction) {

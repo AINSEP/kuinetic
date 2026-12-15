@@ -2,13 +2,8 @@ import type { ParameterSchema } from '../types.js'
 import type { PresetDescriptor, PrimitiveDescriptor, TrackDescriptor, TrackSet } from './descriptors.js'
 
 /**
- * Wipe descriptors: the four rectangular wipes, which reveal an element by shrinking an inset
- * `clip-path` to nothing. The clip is paint only, so the layout box never moves; the element keeps
- * its full size and neighbours do not reflow. `wipe-circle`, `wipe-diagonal` and the curtains stay
- * in `media.css` for now.
- *
- * `wipe-up` starts with a 100% top inset, so the reveal opens upward from the bottom edge;
- * `wipe-down` insets the bottom, `wipe-left` the right, `wipe-right` the left.
+ * The rectangular wipes animate the edge of a hard mask. The direction of each mask is defined
+ * in `media.css`, alongside the circular and diagonal masks.
  */
 
 export const WIPE_PARAMETERS = {
@@ -23,19 +18,18 @@ export const WIPE_DESCRIPTOR: PrimitiveDescriptor = {
   timelines: ['time', 'view', 'scroll', 'pin'],
 }
 
-const clip = (id: string, from: string, to: string): TrackDescriptor => ({
+export const wipeTrack = (id: string): TrackDescriptor => ({
   id,
   stops: [
-    { at: 'from', declarations: [{ property: 'clip-path', values: [{ literal: from }] }] },
-    { at: 'to', declarations: [{ property: 'clip-path', values: [{ literal: to }] }] },
+    { at: 'from', declarations: [{ property: '--kui-wipe-progress', values: [{ literal: '0%' }] }] },
+    { at: 'to', declarations: [{ property: '--kui-wipe-progress', values: [{ literal: '100%' }] }] },
   ],
 })
 
-// The shorthand spellings differ between the four on purpose: they are the shipped bytes.
-export const WIPE_UP_TRACK = clip('kui-wipe-up', 'inset(100% 0 0)', 'inset(0 0 0)')
-export const WIPE_DOWN_TRACK = clip('kui-wipe-down', 'inset(0 0 100%)', 'inset(0 0 0)')
-export const WIPE_LEFT_TRACK = clip('kui-wipe-left', 'inset(0 100% 0 0)', 'inset(0 0 0 0)')
-export const WIPE_RIGHT_TRACK = clip('kui-wipe-right', 'inset(0 0 0 100%)', 'inset(0 0 0 0)')
+export const WIPE_UP_TRACK = wipeTrack('kui-wipe-up')
+export const WIPE_DOWN_TRACK = wipeTrack('kui-wipe-down')
+export const WIPE_LEFT_TRACK = wipeTrack('kui-wipe-left')
+export const WIPE_RIGHT_TRACK = wipeTrack('kui-wipe-right')
 
 export const WIPE_TRACK_SETS: readonly TrackSet[] = [
   { primitive: WIPE_DESCRIPTOR, tracks: [WIPE_UP_TRACK, WIPE_DOWN_TRACK, WIPE_LEFT_TRACK, WIPE_RIGHT_TRACK] },

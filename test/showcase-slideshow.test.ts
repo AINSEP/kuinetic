@@ -314,6 +314,32 @@ describe('showcase slideshow', () => {
     animator.destroy()
   })
 
+  it('holds warp autoplay in a pause scope and preserves the slideshow’s own pause', () => {
+    vi.useFakeTimers()
+    const animator = build(`<div data-kui="pause-scope pause:#scope-pause">
+      <button id="scope-pause">Pause both</button>
+      <div id="warp" data-kui="carousel-warp autoplay:2s">${LIST}</div>
+    </div>`)
+    animator.start()
+    const warp = document.getElementById('warp')!
+    const scopePause = document.querySelector<HTMLButtonElement>('#scope-pause')!
+    const slidePause = warp.querySelector<HTMLButtonElement>('[aria-label="Pause slideshow"]')!
+    vi.advanceTimersByTime(1000)
+    scopePause.click()
+    vi.advanceTimersByTime(3000)
+    expect(warp.getAttribute('data-kui-step')).toBe('0')
+    expect(warp.querySelector('ul')!.getAttribute('aria-live')).toBe('polite')
+    slidePause.click()
+    scopePause.click()
+    vi.advanceTimersByTime(3000)
+    expect(warp.getAttribute('data-kui-step')).toBe('0')
+    slidePause.click()
+    vi.advanceTimersByTime(2000)
+    expect(warp.getAttribute('data-kui-step')).toBe('1')
+    animator.destroy()
+    expect(vi.getTimerCount()).toBe(0)
+  })
+
   it('defaults the hero slideshow to seven-second autoplay with dots and a pause button', () => {
     vi.useFakeTimers()
     const { animator, host } = mount('video-hero-slideshow')

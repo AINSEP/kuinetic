@@ -159,7 +159,7 @@ describe('forms descriptors and the registry', () => {
     })
     expect(facts).toEqual([
       ['native-state', 'javascript', 'load', 'disable'],
-      ['focus-ring', 'css-keyframes', 'focus', 'shorten'],
+      ['focus-ring', 'css-keyframes', 'focus/blur', 'shorten'],
       ['validate-shake', 'css-keyframes', 'click', 'shorten'],
       ['validate-check', 'css-keyframes', 'click', 'shorten'],
       ['strength-meter', 'javascript', 'load', 'disable'],

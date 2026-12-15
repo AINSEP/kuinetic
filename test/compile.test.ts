@@ -166,6 +166,17 @@ describe('compile — composition', () => {
     expect(plan.declarations['animation-fill-mode']).toBe('both, both')
   })
 
+  it('keeps a named delay on the second effect without changing its duration', () => {
+    const plan = run('slide-up 900ms, blur-in 600ms delay:1800ms')
+    expect(plan.warnings).toEqual([])
+    expect(plan.vars).toEqual({ '--kui-blur-delay': '1800ms' })
+    expect(plan.declarations['animation-duration']).toBe('900ms, 600ms')
+    expect(plan.declarations['animation-delay']).toBe(
+      'calc(var(--kui-reveal-delay, 0ms) + var(--kui-i, 0) * var(--kui-stagger, 0ms)), ' +
+        'calc(var(--kui-blur-delay, 0ms) + var(--kui-i, 0) * var(--kui-stagger, 0ms))',
+    )
+  })
+
   it('gives a looping effect its own iteration-count var, not a shared scalar', () => {
     // Regression: a bare `animation-iteration-count: infinite` on gradient-mesh's own CSS rule
     // would apply to every track sharing this element's `animation-name` list (CSS repeats a
@@ -200,9 +211,40 @@ describe('compile — composition', () => {
   })
 
   it('names the purpose-built combo when a real collision has one', () => {
-    // fade-blur-up claims all three channels, so composing it with anything overlapping is a
-    // genuine conflict — and the warning should point at the tested single-keyframe effect.
+    // fade-up and fade-blur-in both animate opacity during the entrance, so they conflict.
     expect(run('fade-up, fade-blur-in').warnings.join()).toContain('cannot compose')
+
+    for (const declaration of ['fade-up, zoom-in-up', 'zoom-in-up, fade-up']) {
+      expect(run(declaration).warnings.join()).toContain('Use the "fade-zoom-rise" effect instead.')
+    }
+  })
+
+  it('compiles the fade and zoom combo to one entrance with three configurable channels', () => {
+    const plan = run('fade-zoom-rise distance:48px opacity:0.2 scale:0.8 800ms')
+    expect(plan.warnings).toEqual([])
+    expect(plan.declarations['animation-name']).toBe('kui-fade-zoom-rise')
+    expect(plan.declarations['animation-duration']).toBe('800ms')
+    expect(plan.vars).toMatchObject({
+      '--kui-distance': '48px',
+      '--kui-from-opacity': '0.2',
+      '--kui-from-scale': '0.8',
+    })
+  })
+
+  it.each(['fade-up, slide-right', 'slide-right, fade-up', 'fade-up, fade-right'])(
+    'suggests a diagonal fade when %s collides', (declaration) => {
+      const plan = run(declaration)
+      expect(plan.fxNames).toEqual([declaration.split(',')[0]])
+      expect(plan.warnings.join()).toContain('Use the "fade-up-right" effect instead.')
+    },
+  )
+
+  it('compiles the diagonal fade with one track and a shared distance', () => {
+    const plan = run('fade-up-right distance:40px opacity:20% duration:600ms ease:ease-out')
+    expect(plan.warnings).toEqual([])
+    expect(plan.fxNames).toEqual(['fade-up-right'])
+    expect(plan.declarations['animation-name']).toBe('kui-in-up-right')
+    expect(plan.vars).toMatchObject({ '--kui-distance': '40px', '--kui-from-opacity': '0.2' })
   })
 
   it('rejects a channel collision, keeps the first effect, and names both sides', () => {
@@ -436,6 +478,18 @@ describe('compile — viewport gates', () => {
     )
   })
 
+  it('keeps one parameter two gated variants author in its own band', () => {
+    // Both effects are live entries writing --kui-distance. Last-wins would hand the below-md
+    // band the above-md value; each band gets its own slot and the plain name chains them.
+    const plan = run('fade-up distance:20px below:md, fade-up distance:60px above:md')
+    expect(plan.fxNames).toEqual(['fade-up', 'fade-up'])
+    expect(plan.vars['--kui-distance-any-md-any-any']).toBe('var(--kui-below-md-value) 20px')
+    expect(plan.vars['--kui-distance-md-any-any-any']).toBe('var(--kui-above-md-value) 60px')
+    expect(plan.vars['--kui-distance']).toBe(
+      'var(--kui-distance-md-any-any-any, var(--kui-distance-any-md-any-any))',
+    )
+  })
+
   it('carries one gate across every track a variant compiles', () => {
     // A `tween` writing two property groups is still ONE effect the author gave one condition;
     // that it becomes two keyframe blocks is a fact about CSS, not something the gate may leak.
@@ -484,6 +538,35 @@ describe('compile — viewport gates', () => {
     // apply to a gated-off segment — a gate turns off the animation, not the effect's styling.
     expect(run('fade-up above:md').fxNames).toEqual(['fade-up'])
   })
+})
+
+it.each([
+  ['', '0.4', undefined],
+  ['alpha:banana', '0.4', undefined],
+  ['alpha:0.7', 'var(--custom-alpha-wide, 0.4)', 'var(--kui-above-md-value) 0.7'],
+])('compiles the gated alpha override %j', (override, base, wide) => {
+  const custom = new Registry().registerPrimitive({
+    id: 'custom-fade',
+    renderer: 'css-keyframes',
+    channels: ['opacity'],
+    parameters: { alpha: { type: 'number', default: '1', cssProperty: '--custom-alpha' } },
+    supportedTimelines: ['time'],
+    supportedActivations: ['load'],
+    perfClass: 'compositor',
+    reducedMotion: 'shorten',
+    variantFor: ({ gate }) => gate?.above ? {
+      schema: { alpha: { type: 'number', default: '1', cssProperty: '--custom-alpha-wide' } },
+      gatedVars: { '--custom-alpha-wide': '--custom-alpha' },
+    } : {},
+  }).registerPresets([
+    { name: 'base-fade', primitive: 'custom-fade', keyframes: 'base-fade' },
+    { name: 'wide-fade', primitive: 'custom-fade', keyframes: 'wide-fade' },
+  ])
+  const parsed = parse(`base-fade below:md alpha:0.4, wide-fade above:md ${override}`)
+  const { vars, fxNames } = compile(parsed, custom, 'time')
+  expect(fxNames).toEqual(['base-fade', 'wide-fade'])
+  expect(vars['--custom-alpha']).toBe(base)
+  expect(vars['--custom-alpha-wide']).toBe(wide)
 })
 
 describe('clock-driven composition on one channel', () => {

@@ -30,7 +30,7 @@ export const VIEWPORTS = {
 
 /** Pages under `demo/` that are not tested, each with the reason. */
 export const EXCLUDED = {
-  'index-old.html': 'legacy snapshot of the previous home page, kept for reference (scripts/generate-nav-header.mjs)',
+  'index-old.html': 'legacy snapshot of the previous home page, kept for reference',
 }
 
 /** localStorage key `demo/theme.js` and each page's inline boot script read. */

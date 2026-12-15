@@ -75,7 +75,9 @@ describe('count cascade timing', () => {
     root.append(document.importNode(page.querySelector('.hero-media-stats')!, true))
     animator.start()
 
-    for (const card of root.querySelectorAll<HTMLElement>('.hero-stat')) {
+    const members = [...root.querySelectorAll<HTMLElement>('.hero-media-stats > div')]
+    expect(members.map((member) => member.style.getPropertyValue('--kui-i'))).toEqual(['0', '1', '2', '3'])
+    for (const card of root.querySelectorAll<HTMLElement>('.hero-stat[tabindex]')) {
       expect(card.style.getPropertyValue('--kui-i')).toBe('')
     }
     const counters = [...root.querySelectorAll('.kui-count-decorative')]
@@ -125,6 +127,56 @@ describe('count cascade timing', () => {
     expect(counter.textContent).toBe('0')
     vi.advanceTimersByTime(1)
     expect(counter.textContent).toBe('1')
+  })
+})
+
+describe('count precision', () => {
+  let root: HTMLElement
+  let animator: Animator
+
+  beforeEach(() => {
+    vi.useFakeTimers()
+    root = document.createElement('div')
+    document.body.append(root)
+    animator = new Animator({ root, registry: catalogRegistry(), capabilities: CAPS, binder: fakeBinder() })
+  })
+
+  afterEach(() => {
+    animator.destroy()
+    root.remove()
+    vi.useRealTimers()
+  })
+
+  it.each([
+    ['count-up to:74.04 format:currency', '$74.04'],
+    ['count-currency to:74.04', '$74.04'],
+    ['count-up to:1.5', '1.5'],
+    ['count-up to:4820', '4,820'],
+    ['count-up format:percent to:0.825', '82.5%'],
+    ['count-percent to:0.825', '82.5%'],
+    ['count-percent to:0.29', '29%'],
+    ['count-percent to:0.00000001', '0.000001%'],
+    ['count-up to:0.00000149', '0.000001'],
+    ['count-up to:74.04 decimals:0', '74'],
+    ['count-up to:74.04 decimals:3', '74.040'],
+    ['count-compact to:128400.123456 decimals:3', '128.4K'],
+  ])('formats %s as %s', (effect, expected) => {
+    root.innerHTML = `<b data-kui="${effect} 64ms on:load">${expected}</b>`
+    animator.start()
+    vi.advanceTimersByTime(64)
+    expect(root.querySelector('.kui-count-decorative')?.textContent).toBe(expected)
+    expect(root.querySelector('.kui-sr-only')?.textContent).toBe(expected)
+  })
+
+  it('uses the more precise starting value to set the digits for every frame', () => {
+    root.innerHTML = '<b data-kui="count-up 64ms linear on:load from:1.125 to:4.5">4.500</b>'
+    animator.start()
+    const counter = root.querySelector('.kui-count-decorative')
+    expect(counter?.textContent).toBe('1.125')
+    for (const frame of ['1.969', '2.813', '3.656', '4.500']) {
+      vi.advanceTimersByTime(16)
+      expect(counter?.textContent).toBe(frame)
+    }
   })
 })
 

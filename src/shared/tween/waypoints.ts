@@ -1,3 +1,4 @@
+import { decimalNumber } from '../params.js'
 import { tweenProperty, tweenValue, withImpliedUnit } from './properties.js'
 import type { TweenGroup } from './properties.js'
 
@@ -6,7 +7,7 @@ import type { TweenGroup } from './properties.js'
  *
  * `tween`/`tween-from` animate between exactly two states: wherever the element is, and where the
  * author said. A list names several, property-major as Motion and WAAPI do (`x: [0, 100, 40]`),
- * spaced evenly across the duration; an author who wants an uneven rhythm repeats a value.
+ * spaced evenly by default or timed by an explicit offset list.
  *
  * This file is the host-free half: reading, budgeting, padding and validating the lists. The web
  * renders them as N-step `@keyframes` blocks (`effects/tween/waypoints.ts`).
@@ -70,6 +71,32 @@ export function readWaypoints(raw: string): string[] {
   return values
 }
 
+/** Validate one shared timing list against the declared counts, before padding or truncation. */
+export function readTweenOffsets(
+  raw: string | undefined,
+  counts: readonly number[],
+  warn: (message: string) => void,
+): number[] | undefined {
+  if (raw === undefined) return
+  const lists = counts.filter((count) => count > 1)
+  const entries = raw.split(',')
+  if (lists.length === 0 || entries.length > MAX_WAYPOINTS || lists.some((count) => count !== entries.length)) {
+    warn(`parameter "offsets": provide 2 to ${MAX_WAYPOINTS} percentages, one for each value in every waypoint list`)
+    return
+  }
+  const decimals = entries.map((entry) => {
+    const value = entry.trim()
+    return value.endsWith('%') ? decimalNumber(value.slice(0, -1)) : undefined
+  })
+  const positions = decimals.map(Number)
+  if (!['0', '-0'].includes(decimals[0] ?? '') || decimals.at(-1) !== '100' ||
+      positions.some((position, i) => i > 0 && (!Number.isFinite(position) || position <= positions[i - 1]!))) {
+    warn('parameter "offsets": expected strictly increasing percentages from 0% to 100%')
+    return
+  }
+  return positions
+}
+
 /** Escaped quotes cannot end a string and expose its commas as waypoint separators. */
 function quotedEnd(raw: string, start: number): number {
   for (let i = start + 1; i < raw.length; i++) {
@@ -124,7 +151,7 @@ function padToCount(
  * @complexity O(1) time and space.
  * @overallScore 100
  */
-function clampCount(key: string, values: string[], warn: (message: string) => void): string[] {
+export function clampWaypoints(key: string, values: string[], warn: (message: string) => void): string[] {
   if (values.length <= MAX_WAYPOINTS) return values
   // `!`, not `?? ''`: the early return above means this line is only reached with *more* than
   // `MAX_WAYPOINTS` values, so the last surviving one always exists. A fallback here would be a
@@ -154,7 +181,7 @@ export function collectWaypoints(
     if (raw.length < MIN_WAYPOINTS) continue
     const property = tweenProperty(key)
     if (!property) continue
-    const values = clampCount(key, raw, warn).map((value) =>
+    const values = clampWaypoints(key, raw, warn).map((value) =>
       withImpliedUnit(value.trim(), property.type),
     )
     const group = byGroup.get(property.group) ?? { count: 0, keys: new Map<string, string[]>() }

@@ -16,6 +16,7 @@ import {
 import type { PrimitiveDescriptor } from '../../shared/motion/descriptors.js'
 import { magneticTarget } from '../../shared/pointer/magnetic.js'
 import { releasePlan, resist } from '../../shared/gesture/math.js'
+import type { DragPoint } from '../../shared/gesture/drag.js'
 import { withTimingContract } from '../shared.js'
 import { announceSwipe } from '../swipe-event.js'
 import type { TimingToken } from '../shared.js'
@@ -91,8 +92,12 @@ function springDeps(ctx: PrepareContext): SpringDeps {
 }
 
 /** Write a translation without touching the `transform` shorthand, so channels stay honest. */
-function writeOffset(ctx: PrepareContext, x: number, y: number, publish = false): void {
-  ctx.style.set('translate', `${x.toFixed(2)}px ${y.toFixed(2)}px`)
+function writeOffset(
+  ctx: PrepareContext,
+  { x, y }: DragPoint,
+  { publish = false, exact = false }: { publish?: boolean; exact?: boolean } = {},
+): void {
+  ctx.style.set('translate', exact ? `${x}px ${y}px` : `${x.toFixed(2)}px ${y.toFixed(2)}px`)
   if (publish) {
     ctx.style.set('--kui-drag-x', x.toFixed(2))
     ctx.style.set('--kui-drag-y', y.toFixed(2))
@@ -104,23 +109,87 @@ interface DragRunners {
   y: SpringRunner
 }
 
-/** Track the live drag offset and publish it on drag moves and spring frames alike. */
-function createDragMotion(config: SpringConfig, ctx: PrepareContext, options: ReturnType<typeof dragOptions>) {
+function dragHandle(el: Element, selector: string): Element | null {
+  if (!selector) return el
+  try { return el.querySelector(selector) }
+  catch { return null }
+}
+
+function createDragMotion(ctx: PrepareContext, config: SpringConfig, options: ReturnType<typeof dragOptions>) {
   const offset = { x: 0, y: 0 }
+  const output = { publish: options.publish, exact: options.viewport }
   const deps = springDeps(ctx)
   const runners: DragRunners = {
     x: createSpringRunner(config, (value) => write({ ...offset, x: value }), deps),
     y: createSpringRunner(config, (value) => write({ ...offset, y: value }), deps),
   }
 
-  function write(next: { x: number; y: number }): void {
-    offset.x = next.x
-    offset.y = next.y
-    const displayed = options.enabled ? options.render(offset) : offset
-    writeOffset(ctx, displayed.x, displayed.y, options.publish)
+  function write(next: DragPoint): void {
+    const displayed = options.enabled ? options.render(next) : next
+    // With hard limits the visible position is also where the next pickup or release starts.
+    const current = options.viewport ? displayed : next
+    offset.x = current.x
+    offset.y = current.y
+    writeOffset(ctx, displayed, output)
   }
 
-  return { offset, runners, write }
+  function stop(): void {
+    runners.x.stop()
+    runners.y.stop()
+  }
+
+  return { offset, runners, stop, write }
+}
+
+interface DragState {
+  options: ReturnType<typeof dragOptions>
+  motion: Pick<ReturnType<typeof createDragMotion>, 'offset' | 'runners' | 'stop' | 'write'>
+  pickup: DragPoint
+  resistance: { bounds: number; resistance: number }
+  release: { returns: boolean; inertia: boolean; momentum: number; target: (axis: 'x' | 'y', value: number) => number }
+  holding(dragging: boolean): void
+  immediate: boolean | undefined
+}
+
+/** Wire the pointer gesture of one drag to its motion: pickup, resisted follow, and release. */
+function recogniseDrag(el: Element, handle: Element, params: EffectParams, state: DragState): Cleanup {
+  const { options, motion, pickup, resistance, release, holding, immediate } = state
+  const { offset, runners, stop, write } = motion
+  return recognise(
+    handle,
+    {
+      onStart() {
+        stop()
+        options.pickup()
+        holding(true)
+        // Read after `stop()`: a drag begun mid-throw picks up from where the spring had got to,
+        // which is the position under the cursor, not where the throw was heading.
+        pickup.x = offset.x
+        pickup.y = offset.y
+        el.setAttribute('data-kui-dragging', 'true')
+      },
+      onMove(vector) {
+        // Resistance applies to total displacement from rest, not to this gesture's own delta —
+        // a bounded element already pulled to its limit must not get a fresh budget on re-pickup.
+        const limit = options.bounded ? 0 : resistance.bounds
+        write({
+          x: resist(pickup.x + vector.dx, limit, resistance.resistance),
+          y: resist(pickup.y + vector.dy, limit, resistance.resistance),
+        })
+      },
+      onEnd(vector) {
+        holding(false)
+        el.setAttribute('data-kui-dragging', 'false')
+        if (immediate) {
+          const { returns, target } = release
+          write({ x: target('x', returns ? 0 : offset.x), y: target('y', returns ? 0 : offset.y) })
+        } else {
+          settle(runners, offset, vector, release)
+        }
+      },
+    },
+    { axis: params.text('axis', 'both') as 'x' | 'y' | 'both', lock: options.dominant ? 'dominant' : undefined, cancelVelocity: options.enabled },
+  )
 }
 
 /**
@@ -133,13 +202,19 @@ function createDragMotion(config: SpringConfig, ctx: PrepareContext, options: Re
  * @overallScore 100
  */
 function prepareDraggable(el: Element, params: EffectParams, ctx: PrepareContext): Cleanup {
+  const handle = dragHandle(el, params.text('handle', ''))
+  if (!handle) {
+    ctx.warn('draggable handle must name an existing descendant selector')
+    return () => {}
+  }
   const config = springFrom(params)
   const bounds = params.num('bounds', 0)
   const returns = params.is('return')
   const inertia = params.is('inertia') && !params.is('return', 'edge')
   const resistance = params.num('resistance', 0.55)
   const momentum = params.num('momentum', 0.2)
-  const options = dragOptions(el, params, ctx)
+  const options = dragOptions(el, params, ctx, handle)
+  const immediate = options.viewport && ctx.reducedMotion
 
   const destination = { x: 0, y: 0 }
   const target = (axis: 'x' | 'y', value: number) => (destination[axis] = options.target(axis, value))
@@ -156,47 +231,28 @@ function prepareDraggable(el: Element, params: EffectParams, ctx: PrepareContext
    * and the bug was invisible in exactly half the family.
    */
   const pickup = { x: 0, y: 0 }
-  const { offset, runners, write } = createDragMotion(config, ctx, options)
+  const { offset, runners, stop, write } = createDragMotion(ctx, config, options)
 
-  options.onResize(() => { if (!dragging) retarget(runners, destination, options.target) })
+  options.onResize(() => {
+    if (options.viewport) write(offset)
+    if (!dragging && !immediate) retarget(runners, destination, options.target)
+  })
 
-  const stopRecognising = recognise(
-    el,
-    {
-      onStart() {
-        runners.x.stop()
-        runners.y.stop()
-        options.pickup()
-        dragging = true
-        // Read after `stop()`: a drag begun mid-throw picks up from where the spring had got to,
-        // which is the position under the cursor, not where the throw was heading.
-        pickup.x = offset.x
-        pickup.y = offset.y
-        el.setAttribute('data-kui-dragging', 'true')
-      },
-      onMove(vector) {
-        // Resistance applies to total displacement from rest, not to this gesture's own delta —
-        // a bounded element already pulled to its limit must not get a fresh budget on re-pickup.
-        write({
-          x: resist(pickup.x + vector.dx, options.bounded ? 0 : bounds, resistance),
-          y: resist(pickup.y + vector.dy, options.bounded ? 0 : bounds, resistance),
-        })
-      },
-      onEnd(vector) {
-        dragging = false
-        el.setAttribute('data-kui-dragging', 'false')
-        settle(runners, offset, vector, { returns, inertia, momentum, target })
-      },
-    },
-    { axis: params.text('axis', 'both') as 'x' | 'y' | 'both', lock: options.dominant ? 'dominant' : undefined, cancelVelocity: options.enabled },
-  )
+  const stopRecognising = recogniseDrag(el, handle, params, {
+    options,
+    motion: { offset, runners, stop, write },
+    pickup,
+    resistance: { bounds, resistance },
+    release: { returns, inertia, momentum, target },
+    holding: (value) => { dragging = value },
+    immediate,
+  })
 
   ctx.invalidate()
 
   return () => {
     stopRecognising()
-    runners.x.stop()
-    runners.y.stop()
+    stop()
     options.destroy()
     el.removeAttribute('data-kui-dragging')
   }
@@ -334,11 +390,11 @@ function prepareMagnetic(el: Element, params: EffectParams, ctx: PrepareContext)
   const offset = { x: 0, y: 0 }
   const runnerX = createSpringRunner(config, (value) => {
     offset.x = value
-    writeOffset(ctx, offset.x, offset.y)
+    writeOffset(ctx, offset)
   }, deps)
   const runnerY = createSpringRunner(config, (value) => {
     offset.y = value
-    writeOffset(ctx, offset.x, offset.y)
+    writeOffset(ctx, offset)
   }, deps)
 
   const onPointerMove = (event: PointerEvent): void => {
@@ -361,7 +417,11 @@ export const GESTURE_PRIMITIVES: Primitive[] = [
   gesturePrimitive(
     DRAGGABLE_DESCRIPTOR,
     deferPrepare(prepareDraggable),
-    spec => spec.params.publish === 'true' ? { channels: ['--kui-drag-x', '--kui-drag-y'] } : {},
+    spec => ({
+      ...(spec.params.publish === 'true' ? { channels: ['--kui-drag-x', '--kui-drag-y'] } : {}),
+      // Keep bounded panels movable under reduced motion, with an immediate release.
+      ...(spec.params.limits === 'viewport' ? { reducedMotion: 'shorten' } : {}),
+    }),
   ),
 
   gesturePrimitive(SWIPEABLE_DESCRIPTOR, deferPrepare(prepareSwipeable)),

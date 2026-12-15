@@ -1,4 +1,6 @@
 import type { ParameterSchema, Timeline } from '../types.js'
+import { tweenStops } from '../tween/tracks.js'
+import { MAX_WAYPOINTS } from '../tween/waypoints.js'
 import type { PresetDescriptor, PrimitiveDescriptor, TrackSet } from '../motion/descriptors.js'
 
 /**
@@ -132,6 +134,7 @@ export const MOTION_PATH_PARAMS: ParameterSchema = {
    */
   from: { type: 'percentage', default: '0%', cssProperty: '--kui-motion-from' },
   to: { type: 'percentage', default: '100%', cssProperty: '--kui-motion-to' },
+  distance: { type: 'text', default: '', cssProperty: '' },
   guide: { type: 'keyword', default: 'false', keywords: ['true', 'false'], cssProperty: '--kui-motion-guide' },
 }
 
@@ -144,16 +147,13 @@ export const MOTION_PATH_DESCRIPTOR: PrimitiveDescriptor = {
 }
 
 /**
- * One keyframe block for every name.
- *
- * The draw family in `svg.css` deliberately writes one identical block per preset so each can
- * diverge later; this is the opposite case and takes the opposite decision, the same way
- * `fade-up` and `slide-up` share `kui-in-up`. The presets below differ *only* in their path data,
- * and path data is a custom property, not a keyframe — so a per-name block would be five copies of
- * the same two lines that can never legitimately diverge, and a sixth copy every time someone adds
- * a name.
+ * All path presets share the same endpoint track and distance waypoint tracks.
+ * Each track changes position along the curve; path geometry arrives separately.
  */
 export const MOTION_PATH_TRACK = 'kui-motion-travel'
+
+export const motionDistanceTrack = (count: number): string => `kui-motion-distance-${count}`
+export const motionDistanceSlot = (index: number): string => `--kui-motion-distance-${index + 1}`
 
 export const MOTION_PATH_TRACK_SETS: readonly TrackSet[] = [
   {
@@ -164,7 +164,19 @@ export const MOTION_PATH_TRACK_SETS: readonly TrackSet[] = [
         { at: 'from', declarations: [{ property: 'offset-distance', values: [{ param: 'from' }] }] },
         { at: 'to', declarations: [{ property: 'offset-distance', values: [{ param: 'to' }] }] },
       ],
-    }],
+    }, ...Array.from({ length: MAX_WAYPOINTS - 1 }, (_, i) => {
+      const count = i + 2
+      return {
+        id: motionDistanceTrack(count),
+        stops: tweenStops(count).map(({ at }, index) => ({
+          at,
+          declarations: [{
+            property: 'offset-distance',
+            values: [{ literal: `var(${motionDistanceSlot(index)})` }],
+          }],
+        })),
+      }
+    })],
   },
 ]
 

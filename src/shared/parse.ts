@@ -1,7 +1,8 @@
 import { validateActivation } from './activation.js'
 import { axisOf, BREAKPOINT_NAMES, breakpointRank, isBreakpoint } from './breakpoints.js'
 import type { EffectGate, GateDirection } from './breakpoints.js'
-import { springTokenProblems } from './easing.js'
+import { springTokenProblems, STAGGER_EASE_PARAM } from './easing.js'
+import { SCROLL_LATCH_PARAM } from './scroll/parameters.js'
 import { applyPlayback, isPlaybackKey } from './repeat.js'
 import { validateToggleActions } from './toggle-actions.js'
 import { SEGMENT_HOIST_KEYS } from './types.js'
@@ -436,8 +437,11 @@ const SEGMENT_SCOPABLE_HOISTS: ReadonlySet<string> = new Set([
   'timeline',
   'range',
   'threshold',
+  'root-margin',
+  'latch',
   'cascade',
   'spread',
+  'stagger-ease',
   'order',
   'cols',
   'along',
@@ -448,7 +452,7 @@ const SEGMENT_SCOPABLE_HOISTS: ReadonlySet<string> = new Set([
  *
  * A group-only wrapper does not animate. Its children are the ones that carry effects.
  *
- * Only the group keys qualify — `cascade`, `spread`, `order`, `cols`, `along`. The other hoists
+ * Only stagger group keys qualify. The other hoists
  * (`on:`, `timeline:`, `threshold:`, `rm:`) do nothing on an element with no effect to apply them
  * to, so accepting a bare `on:enter` here would turn a real typo — a dropped effect name — into
  * silence.
@@ -478,6 +482,7 @@ function applyGroupOnlySegment(first: string, rest: string[], result: ParsedValu
 const GROUP_ONLY_HOISTS: ReadonlySet<string> = new Set([
   'cascade',
   'spread',
+  'stagger-ease',
   'order',
   'cols',
   'along',
@@ -541,7 +546,8 @@ function applyToken(token: NonTimeToken, spec: EffectSpec, context: GateContext)
   if (token.key in spec.params) {
     result.warnings.push(`duplicate parameter "${token.key}" in "${segment}"`)
   }
-  spec.params[token.key] = token.value
+  spec.params[token.key] =
+    token.key === 'target' && token.value === '@children' ? ':scope > *' : token.value
 }
 
 /**
@@ -805,6 +811,21 @@ const HOISTS: Record<string, (result: ParsedValue, value: string) => void> = {
   threshold(result, value) {
     assignOnce(result, 'threshold', value, 'thresholds')
   },
+  latch(result, value) {
+    if (!SCROLL_LATCH_PARAM.keywords.some((keyword) => keyword === value)) {
+      result.warnings.push(`unrecognised "latch:${value}" — expected true or false`)
+      return
+    }
+    assignOnce(result, 'latch', value, 'scroll latches')
+  },
+  'root-margin'(result, value) {
+    const sizes = value.trim().toLowerCase().split(/\s+/)
+    if (sizes.length > 4 || sizes.some((size) => !/^[+-]?(?:\d*\.)?\d+(?:px|%)$/.test(size))) {
+      result.warnings.push(`root-margin "${value}" needs one to four px or % values`)
+      return
+    }
+    assignOnce(result, 'rootMargin', sizes.join(' '), 'root margins')
+  },
   /**
    * Deliberately unvalidated here so `var(--speed)` and `calc(90ms * 2)` work.
    * `stagger-config.ts` screens the step before it reaches `--kui-stagger`.
@@ -825,6 +846,14 @@ const HOISTS: Record<string, (result: ParsedValue, value: string) => void> = {
   spread(result, value) {
     warnStepMode(result, 'cascade', 'spread', value)
     assignOnce(result, 'spread', value, 'stagger budgets')
+  },
+  'stagger-ease'(result, value) {
+    const easing = STAGGER_EASE_PARAM.keywords.find((keyword) => keyword === value)
+    if (easing === undefined) {
+      result.warnings.push(`unrecognised "stagger-ease:${value}" — expected ${STAGGER_EASE_PARAM.keywords.join(', ')}`)
+      return
+    }
+    assignOnce(result, 'staggerEase', easing, 'stagger easings')
   },
   /**
    * Also unvalidated here, for a different reason: the legal set depends on the *group size*
@@ -977,9 +1006,12 @@ export function assignOnce<
     | 'timeline'
     | 'range'
     | 'threshold'
+    | 'rootMargin'
+    | 'latch'
     | 'actions'
     | 'cascade'
     | 'spread'
+    | 'staggerEase'
     | 'order'
     | 'cols'
     | 'along'

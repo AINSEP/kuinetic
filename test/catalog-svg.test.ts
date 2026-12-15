@@ -389,6 +389,149 @@ describe('shape-fill outlines', () => {
   })
 })
 
+describe('shape-fill click toggles', () => {
+  it('refuses a composed toggle before it can finish or reverse the entrance', async () => {
+    const reporter = collectingReporter()
+    const animator = build('<button aria-pressed="true" data-kui="fade-up, heart-fill toggle:click"></button>', reporter)
+    const button = document.querySelector('button')!
+    const entrance = {
+      animationName: 'kui-in-up',
+      playbackRate: 1,
+      playState: 'running',
+      finished: new Promise(() => {}),
+      play: vi.fn(),
+      finish: vi.fn(),
+      cancel: vi.fn(),
+    }
+    button.getAnimations = () => [entrance as unknown as Animation]
+    try {
+      animator.start()
+      await Promise.resolve()
+      expect(reporter.messages.join()).toContain('fill toggle:click requires a separate animation target')
+      expect(entrance.finish).not.toHaveBeenCalled()
+      button.click()
+      expect(button.getAttribute('aria-pressed')).toBe('true')
+      expect(entrance.playbackRate).toBe(1)
+    } finally {
+      animator.destroy()
+    }
+  })
+
+  it.each(['plain', 'svg-button'])('refuses a click toggle without a native button (%s)', (host) => {
+    const reporter = collectingReporter()
+    const animator = build(`<svg><path d="${SQUARE}" data-kui="heart-fill toggle:click"/></svg>`, reporter)
+    const path = document.querySelector('path')!
+    if (host === 'svg-button') {
+      const button = document.createElementNS(path.namespaceURI, 'button')
+      path.before(button)
+      button.append(path)
+    }
+    try {
+      animator.start()
+      path.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+      expect(reporter.messages.join()).toContain('fill toggle:click requires a native button')
+      expect(path.closest('button')?.getAttribute('aria-pressed') ?? null).toBeNull()
+      expect(path.hasAttribute('data-kui-fill-pressed')).toBe(false)
+    } finally {
+      animator.destroy()
+    }
+  })
+
+  it('mirrors the button state without playing the fill under reduced motion', () => {
+    document.body.innerHTML = `<button aria-pressed="true"><svg>
+      <path d="${SQUARE}" data-kui="heart-fill toggle:click"/>
+    </svg></button>`
+    const button = document.querySelector('button')!
+    const path = document.querySelector('path')!
+    const animator = new Animator({
+      root: document.body,
+      registry: registry(),
+      capabilities: { ...CAPS, reducedMotion: true },
+      binder: fakeBinder(),
+      scheduler: idleScheduler,
+      rootResolver: () => fakeRoot,
+    })
+    try {
+      animator.start()
+      expect(path.getAttribute('data-kui-fill-pressed')).toBe('true')
+      button.click()
+      expect(path.getAttribute('data-kui-fill-pressed')).toBe('false')
+      expect(button.getAttribute('aria-pressed')).toBe('false')
+      animator.reset(path)
+      expect(path.hasAttribute('data-kui-fill-pressed')).toBe(false)
+      expect(button.getAttribute('aria-pressed')).toBe('true')
+    } finally {
+      animator.destroy()
+    }
+  })
+
+  it('flips one shared aria-pressed for two fills inside one button', () => {
+    document.body.innerHTML = `<button><svg>
+      <path d="${SQUARE}" data-kui="heart-fill toggle:click"/>
+      <path d="${DIAMOND}" data-kui="heart-fill toggle:click"/>
+    </svg></button>`
+    const button = document.querySelector('button')!
+    const [first, second] = Array.from(document.querySelectorAll('path'))
+    const animator = new Animator({
+      root: document.body,
+      registry: registry(),
+      capabilities: { ...CAPS, reducedMotion: true },
+      binder: fakeBinder(),
+      scheduler: idleScheduler,
+      rootResolver: () => fakeRoot,
+    })
+    try {
+      animator.start()
+      // One listener per button, not one per fill: two listeners read each other's flip back and
+      // this attribute never changes at all.
+      expect(button.getAttribute('aria-pressed')).toBe('false')
+      button.click()
+      expect(button.getAttribute('aria-pressed')).toBe('true')
+      expect(first!.getAttribute('data-kui-fill-pressed')).toBe('true')
+      expect(second!.getAttribute('data-kui-fill-pressed')).toBe('true')
+      button.click()
+      expect(button.getAttribute('aria-pressed')).toBe('false')
+      expect(first!.getAttribute('data-kui-fill-pressed')).toBe('false')
+      expect(second!.getAttribute('data-kui-fill-pressed')).toBe('false')
+    } finally {
+      animator.destroy()
+    }
+  })
+
+  it('starts a pressed fill at its endpoint and restores the button on reset', async () => {
+    const animator = build(`<button aria-pressed="true" aria-label="Like"><svg>
+      <path d="${SQUARE}" data-kui="heart-fill outline:true toggle:click"/>
+    </svg></button>`)
+    const button = document.querySelector('button')!
+    const solid = document.querySelector('path')!
+    const track = {
+      animationName: 'kui-heart-fill',
+      playbackRate: 1,
+      playState: 'paused',
+      finished: new Promise(() => {}),
+      play: vi.fn(),
+      finish: vi.fn(),
+      cancel: vi.fn(),
+    }
+    solid.getAnimations = () => [track as unknown as Animation]
+    try {
+      animator.start()
+      await Promise.resolve()
+      expect(track.finish).toHaveBeenCalledOnce()
+      button.click()
+      expect(button.getAttribute('aria-pressed')).toBe('false')
+      expect(button.getAttribute('aria-label')).toBe('Like')
+      expect(track.playbackRate).toBe(-1)
+      animator.reset(solid)
+      button.click()
+      expect(button.getAttribute('aria-pressed')).toBe('true')
+      expect(solid.previousElementSibling).toBeNull()
+    } finally {
+      animator.destroy()
+    }
+  })
+})
+
 describe('path-morph prepare', () => {
   afterEach(() => {
     vi.unstubAllGlobals()
@@ -584,6 +727,48 @@ describe('path-morph prepare', () => {
     touch('click')
     expect(requestFrame).not.toHaveBeenCalled()
     expect(path.getAttribute('d')).toBe(SQUARE)
+  })
+
+  it('uses label: to name a path and restores the markup on destroy', () => {
+    const animator = build(`<svg><path data-kui="icon-morph on:hover to:'${DIAMOND}' label:'Diamond preview'" d="${SQUARE}"></path></svg>`)
+    const path = document.querySelector('path')!
+    animator.start()
+    expect(path.getAttribute('tabindex')).toBe('0')
+    expect(path.getAttribute('role')).toBe('img')
+    expect(path.getAttribute('aria-label')).toBe('Diamond preview')
+    animator.destroy()
+    expect(path.hasAttribute('role')).toBe(false)
+    expect(path.hasAttribute('aria-label')).toBe(false)
+    expect(path.hasAttribute('tabindex')).toBe(false)
+  })
+
+  it.each(['aria-label', 'aria-labelledby'])('keeps an authored %s and role', (attribute) => {
+    const el = svgPath(SQUARE)
+    el.setAttribute(attribute, 'authored')
+    el.setAttribute('role', 'graphics-symbol')
+    const instance = registry().resolve('icon-morph')!.primitive.prepare!(
+      el, createParams({ label: 'Ignored' }), fakeCtx(el, { reducedMotion: true }),
+    )
+    expect(el.getAttribute(attribute)).toBe('authored')
+    expect(el.getAttribute('role')).toBe('graphics-symbol')
+    instance.destroy()
+    expect(el.getAttribute(attribute)).toBe('authored')
+  })
+
+  it('retains a label for a reduced-motion loop and ignores the label on non-path elements', () => {
+    const primitive = registry().resolve('icon-morph')!.primitive
+    const params = createParams({ label: 'Loop preview', loop: 'true' })
+    const path = svgPath(SQUARE)
+    const release = primitive.prepare!(path, params, fakeCtx(path, { reducedMotion: true }))
+    expect(path.getAttribute('aria-label')).toBe('Loop preview')
+    expect(path.hasAttribute('tabindex')).toBe(false)
+    release.destroy()
+    expect(path.hasAttribute('aria-label')).toBe(false)
+
+    const div = document.createElement('div')
+    const invalid = primitive.prepare!(div, params, fakeCtx(div))
+    expect(div.hasAttribute('aria-label')).toBe(false)
+    invalid.destroy()
   })
 
   it('can open an explicit focus gate without an authored tabindex', () => {

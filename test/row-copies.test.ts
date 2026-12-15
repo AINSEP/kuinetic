@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { createRowCopies, watchCopySources } from '../src/effects/carousel/row-copies.js'
+import { createRowCopies, watchRowChanges } from '../src/effects/carousel/row-copies.js'
 import type { PrepareContext } from '../src/core/effect-context.js'
 
 const context = (): PrepareContext => ({ doc: document, win: window, warn: vi.fn() }) as unknown as PrepareContext
@@ -53,7 +53,7 @@ it('still refreshes original loads without MutationObserver and ignores generate
   copy.setAttribute('data-kui-row-copy', '')
   host.append(original, copy)
   const refresh = vi.fn()
-  const release = watchCopySources(host, context(), refresh)
+  const release = watchRowChanges(host, context(), refresh, true)
   copy.dispatchEvent(new Event('load'))
   vi.advanceTimersByTime(20)
   expect(refresh).not.toHaveBeenCalled()

@@ -46,6 +46,7 @@ interface ShellState {
   style?: StyleLedger
   timer?: ReturnType<typeof setTimeout>
   motion?: ModalMotion
+  pointerFocus?: Element
   refs: number
 }
 
@@ -80,9 +81,22 @@ function clearContent(state: ShellState): void {
 }
 
 function onClose(state: ShellState): void {
+  const focused = state.pointerFocus
+  state.pointerFocus = undefined
+  if (focused && focused === state.doc.activeElement) {
+    // Escape can make restored pointer focus match :focus-visible. Keep the focus indicator,
+    // but let interaction styles distinguish restoration from keyboard navigation to the card.
+    focused.setAttribute('data-kui-pointer-focus-return', '')
+    focused.addEventListener('blur', () => focused.removeAttribute('data-kui-pointer-focus-return'), { once: true })
+  }
   state.dialog?.classList.remove('is-open')
   unlock(state)
   clearContent(state)
+}
+
+function pointerFocus(doc: Document, opener?: Element): Element | undefined {
+  const focused = doc.activeElement
+  if (opener && focused && opener.contains(focused) && !focused.matches(':focus-visible')) return focused
 }
 
 function dismiss(state: ShellState): void {
@@ -154,7 +168,10 @@ function open(state: ShellState, content: ModalContent, owner: object): void {
   state.style!.set('--kui-from-scale', content.scale)
   state.style!.set('--kui-lightbox-ease', content.ease)
   lock(state)
-  if (!dialog.open) dialog.showModal()
+  if (!dialog.open) {
+    state.pointerFocus = pointerFocus(state.doc, content.opener)
+    dialog.showModal()
+  }
   if (content.motion) {
     state.style!.set('--kui-flight-dim', state.doc.defaultView!.getComputedStyle(dialog).backgroundColor)
     dialog.classList.add('kui-lightbox-flight')

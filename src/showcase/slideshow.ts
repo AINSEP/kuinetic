@@ -5,6 +5,7 @@ import { continuousSetup, deferPrepare } from '../core/instances.js'
 import type { SetupResult } from '../core/instances.js'
 import { createAttributeLedger } from '../core/owned-styles.js'
 import type { AttributeLedger } from '../core/owned-styles.js'
+import { isPausedByScope, watchPauseScope } from '../core/pause-scope.js'
 import { queryScoped, resolveTarget, scopeParam } from '../core/target.js'
 import type { Cleanup, EffectParams, Preset, Primitive } from '../core/types.js'
 import { passageMarks, slideshowTimingStyle } from '../shared/carousel/transition.js'
@@ -243,13 +244,14 @@ function bindAutoplay(options: AutoplayOptions): () => void {
   const pause = controls.pause!
   const pauseAttrs = createAttributeLedger(pause)
   let userPaused = ctx.reducedMotion
+  let scopePaused = isPausedByScope(el)
   let hovered = false
   let focused = false
   let timer: ReturnType<typeof setTimeout> | null = null
   // The pause button is the host's one pause control, so it also holds the host's other
   // clock-driven effects (a `starfield` composed beside the slideshow). See `createHostPlayhead`.
   const holdHost = createHostPlayhead(ctx)
-  const active = (): boolean => !userPaused && !hovered && !focused && !ctx.doc.hidden
+  const active = (): boolean => !userPaused && !scopePaused && !hovered && !focused && !ctx.doc.hidden
   const update = (): void => {
     if (timer !== null) clearTimeout(timer)
     timer = null
@@ -271,6 +273,10 @@ function bindAutoplay(options: AutoplayOptions): () => void {
   el.addEventListener('focusout', blur)
   ctx.doc.addEventListener('visibilitychange', update)
   pause.addEventListener('click', toggle)
+  const unwatchScope = watchPauseScope(el, ctx.doc, paused => {
+    scopePaused = paused
+    update()
+  })
   update()
   return () => {
     if (timer !== null) clearTimeout(timer)
@@ -280,6 +286,7 @@ function bindAutoplay(options: AutoplayOptions): () => void {
     el.removeEventListener('focusout', blur)
     ctx.doc.removeEventListener('visibilitychange', update)
     pause.removeEventListener('click', toggle)
+    unwatchScope()
     pauseAttrs.restore()
     listAttrs.restore()
   }
