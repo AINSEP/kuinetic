@@ -12,9 +12,9 @@ const cut = (reason: string, ...names: EffectName[]): NativeCatalogEntry[] =>
 /** Software support on the named native example surface, not device certification. */
 export const nativeCatalog: readonly NativeCatalogEntry[] = [
   ...shown('full', 'Basics',
-    'fade-in', 'fade-out', 'fade-up', 'fade-down', 'fade-left', 'fade-right', 'fade-out-up', 'fade-out-down', 'fade-out-left', 'fade-out-right',
+    'fade-in', 'fade-out', 'fade-up', 'fade-up-right', 'fade-down', 'fade-left', 'fade-right', 'fade-out-up', 'fade-out-down', 'fade-out-left', 'fade-out-right',
     'slide-up', 'slide-down', 'slide-left', 'slide-right', 'slide-out-up', 'slide-out-down', 'slide-out-left', 'slide-out-right',
-    'zoom-in', 'zoom-out', 'zoom-in-up', 'zoom-in-down', 'pop-in', 'pop-out', 'rotate-in', 'rotate-out', 'rotate-in-left', 'rotate-in-right',
+    'zoom-in', 'zoom-out', 'fade-zoom-rise', 'zoom-in-up', 'zoom-in-down', 'pop-in', 'pop-out', 'rotate-in', 'rotate-out', 'rotate-in-left', 'rotate-in-right',
     'roll-in', 'roll-out', 'swing-in', 'bounce-in', 'bounce-in-up', 'bounce-in-down', 'back-in-up', 'back-in-down', 'rotate-static'),
   ...shown('adapted', 'Basics', 'slide-inline-start', 'slide-inline-end', 'slide-block-start', 'slide-block-end'),
   ...shown('adapted', 'Visibility', 'reveal-once'),
@@ -64,6 +64,7 @@ export const nativeCatalog: readonly NativeCatalogEntry[] = [
   ...shown('adapted', 'Scenes', 'scene', 'scene-step', 'camera-scene', 'camera-layer'),
   ...shown('adapted', 'Simulation', 'particle-dissolve', 'fluid-trail', 'cursor-fluid', 'fluid-cursor'),
   ...shown('adapted', 'Audio', 'audio-source', 'audio-reactive', 'audio-mic'),
+  ...cut('the reveal direction comes from sampling web scroll direction, which native does not expose', 'reveal-direction-aware'),
   ...cut('inline YouTube embeds require a web player', 'youtube'),
   ...cut('GLTF/GLB models require a separate 3D renderer', 'model-3d'),
   ...cut('shader effects require a GPU shader and texture renderer', 'shaders', 'shader-displace', 'shader-fluid', 'fluid-pointer', 'shader-liquid',

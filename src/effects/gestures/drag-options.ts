@@ -124,11 +124,9 @@ export function dragOptions(el: Element, params: EffectParams, ctx: PrepareConte
     return displayed
   }
   const watch = bounded ? watchElementSize(ctx.win, () => { if (measure()) changed?.() }) : undefined
-  if (watch) {
-    if (box) watch.observe(box)
-    watch.observe(el)
-    measure()
-  }
+  if (box) watch?.observe(box)
+  watch?.observe(el)
+  if (watch) measure()
   return {
     publish, enabled, dominant, bounded, viewport, render, pickup: measure,
     onResize(callback: () => void) { changed = callback },

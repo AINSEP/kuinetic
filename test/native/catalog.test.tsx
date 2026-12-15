@@ -51,13 +51,13 @@ const options: Partial<Record<EffectName, string>> = {
 const bind = (fx: string, host: Attachment) => prepareDeclaration(normalizeFx(fx)).bind(host)
 
 it(`[native-catalog ${names(supported).join(',')}] classifies each web registration exactly once`, () => {
-  expect(registered).toHaveLength(346)
-  expect(names(nativeCatalog)).toHaveLength(346)
+  expect(registered).toHaveLength(349)
+  expect(names(nativeCatalog)).toHaveLength(349)
   requireExactly(names(nativeCatalog), registered)
   requireExactly(names([...styleCases, ...familyCases]), names(supported))
-  expect(nativeCatalog.filter(({ status }) => status === 'full')).toHaveLength(58)
+  expect(nativeCatalog.filter(({ status }) => status === 'full')).toHaveLength(60)
   expect(nativeCatalog.filter(({ status }) => status === 'adapted')).toHaveLength(270)
-  expect(unsupported).toHaveLength(18)
+  expect(unsupported).toHaveLength(19)
   for (const example of new Set(supported.map((entry) => 'example' in entry && entry.example))) {
     expect(existsSync(`examples/native/screens/${example}.tsx`)).toBe(true)
   }

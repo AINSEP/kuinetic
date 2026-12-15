@@ -78,8 +78,8 @@ Use `play()`, `pause()`, `restart()`, `cancel()`, `reverse()` and `rate(multipli
 
 ## Support by surface
 
-The [native catalog manifest](../src/native/catalog-status.ts) is the source of truth. Its 346
-records distinguish **58 full**, **270 adapted** and **18 unsupported** effects. Full describes the
+The [native catalog manifest](../src/native/catalog-status.ts) is the source of truth. Its 349
+records distinguish **60 full**, **270 adapted** and **19 unsupported** effects. Full describes the
 implemented software contract on the named surface, not device certification. Adapted effects
 use the listed native surface or app inputs in place of browser behavior. Unsupported effects
 report a reason in development and do not stop unrelated valid steps. The example's **Preset

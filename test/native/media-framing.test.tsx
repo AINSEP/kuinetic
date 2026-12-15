@@ -364,7 +364,7 @@ it('paints a Ken Burns pan, left wipe and blur on the same bound image and clock
   expect(scale).toBeCloseTo(1.12)
   expect(x).toBeCloseTo(0)
   const root = view.tree.root
-  expect(root.findByType(RNSVGPath).props.jestAnimatedProps.value.d).toBe('M0,0 H100 V100 H0 Z')
+  expect(root.findByType(RNSVGPath).props.jestAnimatedProps.value.d).toBe('M100,0 H200 V100 H100 Z')
   expect(root.findByType(RNSVGFeGaussianBlur).props.jestAnimatedProps.value).toMatchObject({ stdDeviationX: 6, stdDeviationY: 6 })
   const surface = root.findAllByType(RNSVGGroup).find(({ props }) => props.filter && props.clipPath)!
   expect(surface.findByType(SvgImage).props.href).toEqual(original)

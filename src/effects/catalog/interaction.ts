@@ -18,7 +18,6 @@ import type { SpringConfig, SpringDeps } from '../../core/spring.js'
 import {
   ALL_TIMING_TOKENS,
   mirrorTimingToCss,
-  stylesheetTimingPrepare,
   withTimingContract,
 } from '../shared.js'
 import type { TimingContract, TimingToken } from '../shared.js'

@@ -19,7 +19,7 @@ function poses(channel: string, expected: number | string, sample: number | [num
 
 export const styleCases = [
   ...poses('opacity', 0.5, 0.5, ['fade-in', 'fade-out', 'page-fade', 'skeleton-to-content', 'scroll-fade']),
-  ...poses('translateY', 12, 0.5, ['fade-up', 'fade-out-down', 'reveal-once', 'zoom-in-up', 'toast-slide-in', 'toast-slide-out']),
+  ...poses('translateY', 12, 0.5, ['fade-up', 'fade-up-right', 'fade-out-down', 'reveal-once', 'zoom-in-up', 'toast-slide-in', 'toast-slide-out']),
   ...poses('translateY', -12, 0.5, ['fade-down', 'fade-out-up', 'zoom-in-down']),
   ...poses('translateX', -12, 0.5, ['fade-left', 'fade-out-left', 'roll-in']),
   ...poses('translateX', 12, 0.5, ['fade-right', 'fade-out-right', 'roll-out']),
@@ -29,7 +29,7 @@ export const styleCases = [
   ...poses('translateX', 50, 0.5, ['slide-right', 'slide-out-right', 'slide-inline-end']),
   ...poses('translateY', 30, 0.5, ['bounce-in-up']), ...poses('translateY', -30, 0.5, ['bounce-in-down']),
   ...poses('translateY', 60, 0.5, ['back-in-up']), ...poses('translateY', -60, 0.5, ['back-in-down']),
-  ...poses('scale', 0.96, 0.5, ['zoom-in', 'zoom-out']), ...poses('scale', 0.8, 0.5, ['pop-in', 'pop-out']),
+  ...poses('scale', 0.96, 0.5, ['zoom-in', 'zoom-out', 'fade-zoom-rise']), ...poses('scale', 0.8, 0.5, ['pop-in', 'pop-out']),
   ...poses('scale', 0.65, 0.5, ['bounce-in']),
   ...poses('rotate', '-4deg', 0.5, ['rotate-in', 'rotate-out']), ...poses('rotate', '-22.5deg', 0.5, ['rotate-in-left']),
   ...poses('rotate', '22.5deg', 0.5, ['rotate-in-right']), ...poses('rotate', '-7.5deg', 0.5, ['swing-in']),

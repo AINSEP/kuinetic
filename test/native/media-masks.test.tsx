@@ -55,9 +55,9 @@ it('[preset wipe-left] exposes exactly 100 points of a 200-point left wipe while
   expect(StyleSheet.flatten(outer.props.style)).toMatchObject({ width: 200, height: 200 })
   view.seek(0.5)
   expect(offsets(view.root)).toEqual([
-    [{ translateX: '-50%' }, { translateY: '0%' }],
-    [{ translateX: '50%' }, { translateY: '0%' }],
     [{ translateX: '0%' }, { translateY: '0%' }],
+    [{ translateX: '50%' }, { translateY: '0%' }],
+    [{ translateX: '-50%' }, { translateY: '0%' }],
   ])
   expect(StyleSheet.flatten(outer.props.style)).toMatchObject({ width: 200, height: 200 })
   expect(view.root.findByType(Text).props.children).toBe('Readable fallback')
@@ -65,7 +65,7 @@ it('[preset wipe-left] exposes exactly 100 points of a 200-point left wipe while
 })
 
 it.each([
-  ['wipe-right', ['0%', '50%', '-50%'], ['0%', '0%', '0%']],
+  ['wipe-right', ['-50%', '50%', '0%'], ['0%', '0%', '0%']],
   ['wipe-up', ['0%', '0%', '0%'], ['0%', '50%', '-50%']],
   ['wipe-down', ['0%', '0%', '0%'], ['-50%', '50%', '0%']],
   ['curtain-reveal start-inset:40%', ['-20%', '40%', '-20%'], ['0%', '0%', '0%']],
@@ -83,7 +83,7 @@ it.each([
 it.each([
   ['wipe-circle', 'M35,120 a75,75 0 1 0 150,0 a75,75 0 1 0 -150,0 Z'],
   ['wipe-diagonal', 'M10,20 H210 L10,220 Z'],
-  ['wipe-left', 'M10,20 H110 V220 H10 Z'],
+  ['wipe-left', 'M110,20 H210 V220 H110 Z'],
 ])('[preset %s] clips explicit SVG artwork for in viewBox units', (effect, d) => {
   const view = mount(`${effect} 1000ms linear`, { parts, inputs: { media } })
   view.seek(0.5)

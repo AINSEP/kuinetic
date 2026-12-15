@@ -3,7 +3,6 @@ import { StyleSheet, View } from 'react-native'
 import Animated, { useAnimatedProps, useAnimatedStyle } from 'react-native-reanimated'
 import { ClipPath, RNSVGPath } from 'react-native-svg'
 import { BEFORE_AFTER_WIPE_TRACK, CURTAIN_REVEAL_TRACK, MASK_REVEAL_TRACK, WIPE_CIRCLE_TRACK, WIPE_DIAGONAL_TRACK } from '../../shared/motion/media.js'
-import { WIPE_TRACK_SETS } from '../../shared/motion/reveals.js'
 import { clamp01 } from '../../shared/scroll/progress.js'
 import type { ViewBox } from '../../shared/svg/draw.js'
 import type { ResolvedEffect } from '../compile/resolve.js'
@@ -14,18 +13,24 @@ const ClipShape = Animated.createAnimatedComponent(RNSVGPath)
 type Insets = [number, number, number, number]
 export type MaskTrack = { kind: 'rect'; insets: Insets } | { kind: 'circle' | 'diagonal'; extent: number }
 
-const INSETS = new Map([...WIPE_TRACK_SETS[0]!.tracks, BEFORE_AFTER_WIPE_TRACK].map((track) => {
-  const value = track.stops[0]!.declarations[0]!.values[0] as { literal: string }
-  const [top, right, bottom, left = right] = value.literal.slice(6, -1).split(' ').map(Number.parseFloat)
-  return [track.id, [top!, right!, bottom!, left!] as Insets]
-}))
-const CIRCLE = WIPE_CIRCLE_TRACK.stops[1]!.declarations[0]!.values[0] as { literal: string }
-const DIAGONAL = WIPE_DIAGONAL_TRACK.stops[1]!.declarations[0]!.values[0] as { literal: string }
+// The shared wipe tracks animate one progress value; each preset's direction lives in the web
+// stylesheet (`media.css`), so the hidden edge of every rectangular wipe is stated here.
+// `wipe-left` and `wipe-right` name the way the reveal travels.
+const INSETS = new Map<string, Insets>([
+  ['kui-wipe-up', [100, 0, 0, 0]],
+  ['kui-wipe-down', [0, 0, 100, 0]],
+  ['kui-wipe-left', [0, 0, 0, 100]],
+  ['kui-wipe-right', [0, 100, 0, 0]],
+  [BEFORE_AFTER_WIPE_TRACK.id, [0, 100, 0, 0]],
+])
+// The circle opens to 75% of the box's reference length and the diagonal to 200% of each side.
+const CIRCLE_EXTENT = 0.75
+const DIAGONAL_EXTENT = 2
 
 export function presetMask({ tracks, params }: ResolvedEffect): MaskTrack {
   const id = tracks[0]!.id
-  if (id === WIPE_CIRCLE_TRACK.id) return { kind: 'circle', extent: Number.parseFloat(CIRCLE.literal.slice(7)) / 100 }
-  if (id === WIPE_DIAGONAL_TRACK.id) return { kind: 'diagonal', extent: Number.parseFloat(DIAGONAL.literal.split(', ')[1]!) / 100 }
+  if (id === WIPE_CIRCLE_TRACK.id) return { kind: 'circle', extent: CIRCLE_EXTENT }
+  if (id === WIPE_DIAGONAL_TRACK.id) return { kind: 'diagonal', extent: DIAGONAL_EXTENT }
   if (id === MASK_REVEAL_TRACK.id) return { kind: 'rect', insets: params.direction === 'left' ? [0, 0, 0, 100] : [0, 100, 0, 0] }
   if (id === CURTAIN_REVEAL_TRACK.id) {
     const inset = Math.min(50, Math.max(0, Number.parseFloat(params['start-inset']!)))
