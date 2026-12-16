@@ -279,33 +279,7 @@ export class SceneController {
   }
 }
 
-export function prepareScene(
-  el: Element,
-  params: EffectParams,
-  ctx?: PrepareContext | null,
-): EffectInstance {
-  const resolvedEnv = resolveEnv(ctx)
-  /*
-   * Narrowed here rather than cast, which is what lets {@link SceneOptions.progress} be the closed
-   * pair it declares. `params.text` is typed `string` and this is the boundary the authored value
-   * crosses, so the mapping belongs at the boundary. Anything that is not `time` becoming `scroll`
-   * is not a new decision, it is the one the controller already made — every read of the field is
-   * `=== 'time'` — written down instead of implied. In practice nothing else can arrive: the
-   * `keyword` schema's list is closed, so `core/params.ts` has already rejected a typo and
-   * substituted `scroll` before this runs.
-   */
-  const authoredProgress = params.text ? params.text('progress', 'scroll') : 'scroll'
-  const progressMode = authoredProgress === 'time' ? 'time' : 'scroll'
-  const duration = clamp(params.num ? params.num('duration', 1000) : 1000, 100, 60000)
-
-  const htmlEl = el as HTMLElement
-  // One capture per element, shared with every other writer on it — core's `LedgerSet`
-  // included — because the registry lives on the element itself. Nothing is handed over.
-  const controller = new SceneController(
-    htmlEl,
-    { progress: progressMode, duration },
-    resolvedEnv,
-  )
+function addSceneSteps(controller: SceneController, htmlEl: HTMLElement, ctx: PrepareContext | null | undefined) {
   /*
    * The steps are scanned once, here, and never again — there is no `MutationObserver` on the
    * container.
@@ -350,6 +324,36 @@ export function prepareScene(
     }
     controller.addStep(child, config)
   }
+}
+
+export function prepareScene(
+  el: Element,
+  params: EffectParams,
+  ctx?: PrepareContext | null,
+): EffectInstance {
+  const resolvedEnv = resolveEnv(ctx)
+  /*
+   * Narrowed here rather than cast, which is what lets {@link SceneOptions.progress} be the closed
+   * pair it declares. `params.text` is typed `string` and this is the boundary the authored value
+   * crosses, so the mapping belongs at the boundary. Anything that is not `time` becoming `scroll`
+   * is not a new decision, it is the one the controller already made — every read of the field is
+   * `=== 'time'` — written down instead of implied. In practice nothing else can arrive: the
+   * `keyword` schema's list is closed, so `core/params.ts` has already rejected a typo and
+   * substituted `scroll` before this runs.
+   */
+  const authoredProgress = params.text ? params.text('progress', 'scroll') : 'scroll'
+  const progressMode = authoredProgress === 'time' ? 'time' : 'scroll'
+  const duration = clamp(params.num ? params.num('duration', 1000) : 1000, 100, 60000)
+
+  const htmlEl = el as HTMLElement
+  // One capture per element, shared with every other writer on it — core's `LedgerSet`
+  // included — because the registry lives on the element itself. Nothing is handed over.
+  const controller = new SceneController(
+    htmlEl,
+    { progress: progressMode, duration },
+    resolvedEnv,
+  )
+  addSceneSteps(controller, htmlEl, ctx)
 
   /*
    * Reduced motion: the last keyframe, held. What `finish()` below writes, and written here for

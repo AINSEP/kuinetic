@@ -56,7 +56,7 @@ describe('advanced modules restore what was there immediately before the first w
       const frames: FrameRequestCallback[] = []
 
       const controller = new AudioSourceController(host, { source: 'media' }, {
-        window: { AudioContext: vi.fn().mockImplementation(() => ctx), HTMLMediaElement: window.HTMLMediaElement } as unknown as Window,
+        window: { AudioContext: vi.fn(function () { return ctx }), HTMLMediaElement: window.HTMLMediaElement } as unknown as Window,
         document,
         raf: (fn: FrameRequestCallback) => { frames.push(fn); return frames.length },
         caf: () => null,
@@ -86,7 +86,7 @@ describe('advanced modules restore what was there immediately before the first w
       const frames: FrameRequestCallback[] = []
 
       const controller = new AudioSourceController(host, { source: 'media' }, {
-        window: { AudioContext: vi.fn().mockImplementation(() => ctx), HTMLMediaElement: window.HTMLMediaElement } as unknown as Window,
+        window: { AudioContext: vi.fn(function () { return ctx }), HTMLMediaElement: window.HTMLMediaElement } as unknown as Window,
         document,
         raf: (fn: FrameRequestCallback) => { frames.push(fn); return frames.length },
         caf: () => null,
@@ -111,7 +111,7 @@ describe('advanced modules restore what was there immediately before the first w
       } as unknown as EffectParams, createRealPrepareContext(host, {
         reducedMotion: false,
         win: {
-          AudioContext: vi.fn().mockImplementation(() => ctx),
+          AudioContext: vi.fn(function () { return ctx }),
           navigator: { mediaDevices: { getUserMedia: vi.fn().mockResolvedValue(stream) } },
         },
         raf: () => 1,
@@ -137,7 +137,7 @@ describe('advanced modules restore what was there immediately before the first w
 
       const controller = new AudioSourceController(host, { source: 'mic' }, {
         window: {
-          AudioContext: vi.fn().mockImplementation(() => ctx),
+          AudioContext: vi.fn(function () { return ctx }),
           navigator: { mediaDevices: { getUserMedia: vi.fn().mockReturnValue(pending) } },
         } as unknown as Window,
         document,
@@ -514,7 +514,7 @@ describe('two controllers writing to one element share a single capture', () => 
       analyser.getByteFrequencyData = vi.fn((arr: Uint8Array) => { arr.fill(level) })
       return {
         window: {
-          AudioContext: vi.fn().mockImplementation(() => ctx),
+          AudioContext: vi.fn(function () { return ctx }),
           HTMLMediaElement: window.HTMLMediaElement,
         } as unknown as Window,
         document,

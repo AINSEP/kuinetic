@@ -89,44 +89,45 @@ function withRepeat(instance: EffectInstance, repeat: string | undefined, ctx: P
 }
 
 /**
+ * Build the context handed to JS-rendered primitives.
+ *
+ * @complexity O(1) time, O(1) space.
+ * @overallScore 100
+ */
+function contextFor(options: JsEffectPreparerOptions, request: PrepareJsEffectsRequest): PrepareContext {
+  const { scheduler, rootResolver, capabilities, reporter, respectReducedMotion } = options
+  const { el, signal, ledger, timeline = 'time', activation, cancel, drivePlayback, replay, targetHost, scrollLatch } = request
+  const doc = el.ownerDocument
+  return {
+    doc,
+    timeline,
+    scrollLatch,
+    activation,
+    oneShotActivation: request.oneShotActivation,
+    targetHost,
+    win: doc.defaultView ?? (globalThis as unknown as Window),
+    scheduler,
+    rootFor: rootResolver,
+    capabilities,
+    invalidate: () => scheduler.invalidate(),
+    warn: (message: string) => reporter.warn(message, el),
+    reducedMotion: respectReducedMotion && capabilities.reducedMotion,
+    signal,
+    cancel,
+    drivePlayback,
+    replay,
+    style: ledger,
+  }
+}
+
+/**
  * Build a `JsEffectPreparer` closed over one animator's collaborators.
  *
  * @complexity O(1) time and space beyond the closure it returns.
  * @overallScore 100
  */
 export function createJsEffectPreparer(options: JsEffectPreparerOptions): JsEffectPreparer {
-  const { scheduler, rootResolver, capabilities, reporter, respectReducedMotion } = options
-
-  /**
-   * Build the context handed to JS-rendered primitives.
-   *
-   * @complexity O(1) time, O(1) space.
-   * @overallScore 100
-   */
-  function contextFor(request: PrepareJsEffectsRequest): PrepareContext {
-    const { el, signal, ledger, timeline = 'time', activation, cancel, drivePlayback, replay, targetHost, scrollLatch } = request
-    const doc = el.ownerDocument
-    return {
-      doc,
-      timeline,
-      scrollLatch,
-      activation,
-      oneShotActivation: request.oneShotActivation,
-      targetHost,
-      win: doc.defaultView ?? (globalThis as unknown as Window),
-      scheduler,
-      rootFor: rootResolver,
-      capabilities,
-      invalidate: () => scheduler.invalidate(),
-      warn: (message: string) => reporter.warn(message, el),
-      reducedMotion: respectReducedMotion && capabilities.reducedMotion,
-      signal,
-      cancel,
-      drivePlayback,
-      replay,
-      style: ledger,
-    }
-  }
+  const { reporter } = options
 
   return {
     prepare(request): EffectInstance[] {
@@ -134,7 +135,7 @@ export function createJsEffectPreparer(options: JsEffectPreparerOptions): JsEffe
       const instances: EffectInstance[] = []
       if (plan.jsEffects.length === 0) return instances
 
-      const ctx = contextFor(request)
+      const ctx = contextFor(options, request)
 
       for (const entry of plan.jsEffects) {
         const { spec, resolved } = entry

@@ -115,9 +115,7 @@ function defaultDeps(): SchedulerDeps {
  * @complexity O(s) time per frame in subscribers of dirtied roots; O(r + s) space.
  * @overallScore 100
  */
-// Factory closing over the root-entry map; length is four small named closures plus the returned
-// scheduler, not one long procedure.
-// eslint-disable-next-line max-lines-per-function
+// The scheduler closes over the root-entry map; listener setup is local to each entry.
 export function createScrollScheduler(deps: SchedulerDeps = defaultDeps()): ScrollScheduler {
   const entries = new Map<string, RootEntry>()
   let epoch = 0
@@ -143,23 +141,13 @@ export function createScrollScheduler(deps: SchedulerDeps = defaultDeps()): Scro
     }
   }
 
-  function attach(root: ScrollRoot): RootEntry {
-    const existing = entries.get(root.key)
-    if (existing) return existing
-    const entry: RootEntry = { root, subscribers: new Set(), detach: [], dirty: false }
-    entry.detach.push(root.onScroll(() => schedule(entry)))
-    entry.detach.push(
-      root.onResize(() => {
-        // A resize invalidates cached geometry everywhere, not only in the resized scroller.
-        epoch++
-        schedule()
-      }),
-    )
-    entries.set(root.key, entry)
-    return entry
+  function invalidate(): void {
+    epoch++
+    schedule()
   }
 
-  function release(entry: RootEntry): void {
+  function release(entry: RootEntry, onFrame: (frame: ScrollFrame) => void): void {
+    entry.subscribers.delete(onFrame)
     if (entry.subscribers.size > 0) return
     for (const detach of entry.detach) detach()
     entries.delete(entry.root.key)
@@ -167,19 +155,13 @@ export function createScrollScheduler(deps: SchedulerDeps = defaultDeps()): Scro
 
   return {
     subscribe(root, onFrame) {
-      const entry = attach(root)
+      const entry = attachRoot(root, entries, schedule, invalidate)
       entry.subscribers.add(onFrame)
       schedule(entry)
-      return () => {
-        entry.subscribers.delete(onFrame)
-        release(entry)
-      }
+      return () => release(entry, onFrame)
     },
 
-    invalidate() {
-      epoch++
-      schedule()
-    },
+    invalidate,
 
     rootCount: () => entries.size,
 
@@ -193,6 +175,22 @@ export function createScrollScheduler(deps: SchedulerDeps = defaultDeps()): Scro
       entries.clear()
     },
   }
+}
+
+function attachRoot(
+  root: ScrollRoot,
+  entries: Map<string, RootEntry>,
+  schedule: (entry: RootEntry) => void,
+  invalidate: () => void,
+): RootEntry {
+  const existing = entries.get(root.key)
+  if (existing) return existing
+  const entry: RootEntry = { root, subscribers: new Set(), detach: [], dirty: false }
+  entry.detach.push(root.onScroll(() => schedule(entry)))
+  // A resize invalidates cached geometry everywhere, not only in the resized scroller.
+  entry.detach.push(root.onResize(() => invalidate()))
+  entries.set(root.key, entry)
+  return entry
 }
 
 /**

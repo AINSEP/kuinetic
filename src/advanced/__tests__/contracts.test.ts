@@ -117,9 +117,8 @@ describe('Advanced Modules Contracts & Verification', () => {
       renderer.init()
       setSharedShaderRenderer(renderer)
 
-      // Simulate idle frame execution: with 0 draw calls, loop stops
-      expect(rafCb).not.toBeNull()
-      rafCb!(1000)
+      // An idle renderer does not schedule even an initial frame.
+      expect(fakeRaf).not.toHaveBeenCalled()
       expect(renderer.rafId).toBeNull()
 
       const img = document.createElement('img')

@@ -17,9 +17,10 @@
  *   "verify:pack": "npm run build:dist && node scripts/verify-pack.mjs"
  */
 import { execFileSync } from 'node:child_process'
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
+import { dirname, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
-import { JSDOM } from 'jsdom'
+import { JSDOM, VirtualConsole } from 'jsdom'
 
 const root = fileURLToPath(new URL('..', import.meta.url))
 const pkg = JSON.parse(readFileSync(`${root}package.json`, 'utf8'))
@@ -29,6 +30,10 @@ function fail(message) {
   console.error(`verify:pack — FAIL: ${message}`)
   failures++
 }
+function reason(error) {
+  return error instanceof Error ? error.message : String(error)
+}
+
 function ok(message) {
   console.log(`verify:pack — OK: ${message}`)
 }
@@ -105,6 +110,7 @@ for (const path of packedPaths) {
 }
 
 // --- 4. every ESM entry point actually imports and yields something usable ----------------
+let esmStep = 'load the ESM entry points'
 try {
   const [main, core, effects, advanced] = await Promise.all(
     [
@@ -112,7 +118,13 @@ try {
       'dist/esm/core/index.mjs',
       'dist/esm/effects/index.mjs',
       'dist/esm/advanced/index.mjs',
-    ].map((p) => import(pathToFileURL(`${root}${p}`).href)),
+    ].map(async (p) => {
+      try {
+        return await import(pathToFileURL(`${root}${p}`).href)
+      } catch (error) {
+        throw new Error(`could not import ${p}: ${reason(error)}`)
+      }
+    }),
   )
 
   if (typeof main.kuinetic !== 'function') fail('dist/esm/index.mjs does not export a `kuinetic` function')
@@ -120,6 +132,7 @@ try {
     // Constructed, never `.start()`-ed: per src/index.ts's doc comment, importing and constructing
     // must have no side effects and must not touch `document` — this Node process has no DOM, so
     // the constructor throwing here would mean that promise is broken.
+    esmStep = 'construct the main ESM animator'
     const animator = main.kuinetic()
     if (typeof animator.start !== 'function') fail('kuinetic() did not return a usable Animator')
     else ok('dist/esm/index.mjs: kuinetic() constructs without touching the DOM')
@@ -131,6 +144,7 @@ try {
   if (typeof effects.createRegistry !== 'function') {
     fail('dist/esm/effects/index.mjs does not export `createRegistry`')
   } else {
+    esmStep = 'build the ESM effect registry'
     const names = effects.createRegistry().names()
     if (names.length < 100) fail(`the built registry only has ${names.length} effect names — catalog looks truncated`)
     else ok(`dist/esm/effects/index.mjs: registry resolves to ${names.length} effect names`)
@@ -143,13 +157,42 @@ try {
   if (typeof advanced.registerAdvanced !== 'function') {
     fail('dist/esm/advanced/index.mjs does not export `registerAdvanced`')
   } else {
+    esmStep = 'register the advanced ESM effects'
     const registry = new core.Registry()
     advanced.registerAdvanced(registry)
     if (!registry.getPrimitive('shaders')) fail('registerAdvanced() did not register the `shaders` primitive')
     else ok('dist/esm/advanced/index.mjs registers into a Registry from dist/esm/core/index.mjs')
   }
 } catch (error) {
-  fail(`an ESM entry point failed to import: ${error.stack ?? error}`)
+  fail(`could not ${esmStep}: ${reason(error)}`)
+}
+
+// --- 4b. `kuinetic/native` is checked on disk, never evaluated ------------------------------
+// Its runtime imports React Native, Reanimated and friends, which cannot load in plain Node, so
+// section 4 deliberately leaves it out. What can go wrong without evaluating it is a dangling
+// path: the separate tsc emit keeps `.js` specifiers for Metro, so every relative import in the
+// emitted JS and declarations has to land on a file that is really in `dist/native`.
+function walk(dir) {
+  return readdirSync(dir, { withFileTypes: true }).flatMap((entry) =>
+    entry.isDirectory() ? walk(`${dir}/${entry.name}`) : [`${dir}/${entry.name}`],
+  )
+}
+const nativeDir = `${root}dist/native`
+const nativeFiles = existsSync(nativeDir) ? walk(nativeDir).filter((f) => /\.(js|d\.ts)$/.test(f)) : []
+if (nativeFiles.length === 0) fail('dist/native has no emitted .js/.d.ts files')
+let nativeDangling = 0
+for (const file of nativeFiles) {
+  const specifiers = readFileSync(file, 'utf8').matchAll(/\bfrom ['"](\.{1,2}\/[^'"]+)['"]/g)
+  for (const [, specifier] of specifiers) {
+    const target = resolve(dirname(file), specifier.replace(/\.js$/, ''))
+    if (!existsSync(`${target}.js`) || !existsSync(`${target}.d.ts`)) {
+      fail(`${file.slice(root.length)} imports "${specifier}", which is not emitted in dist/native`)
+      nativeDangling++
+    }
+  }
+}
+if (nativeFiles.length > 0 && nativeDangling === 0) {
+  ok(`dist/native: ${nativeFiles.length} emitted files, every relative import resolves (not evaluated: needs React Native)`)
 }
 
 // --- 5. the unpkg/jsdelivr IIFE actually evaluates in a real <script> tag -----------------
@@ -158,7 +201,9 @@ try {
 // rather than the global object, so an eval-based check would pass or fail on a wiring detail no
 // real browser (or CDN consumer using <script src>) ever hits.
 try {
-  const dom = new JSDOM('<!doctype html><html><body></body></html>', { runScripts: 'dangerously' })
+  const virtualConsole = new VirtualConsole()
+  virtualConsole.on('jsdomError', (error) => fail(`could not evaluate the dist/kuinetic.js script tag: ${reason(error)}`))
+  const dom = new JSDOM('<!doctype html><html><body></body></html>', { runScripts: 'dangerously', virtualConsole })
   const script = dom.window.document.createElement('script')
   script.textContent = readFileSync(`${root}dist/kuinetic.js`, 'utf8')
   dom.window.document.body.appendChild(script)
@@ -168,7 +213,7 @@ try {
     ok('dist/kuinetic.js evaluates as a real <script> tag and exposes window.kuinetic.kuinetic')
   }
 } catch (error) {
-  fail(`dist/kuinetic.js threw when evaluated as a <script> tag: ${error.stack ?? error}`)
+  fail(`could not check the dist/kuinetic.js script tag: ${reason(error)}`)
 }
 
 // --- 6. summary -----------------------------------------------------------------------------

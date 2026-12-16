@@ -5,6 +5,21 @@ version numbers are assigned at release.
 
 ## [Unreleased]
 
+## [0.6.0] — 2026-12-15
+
+### Added
+
+- **`kuinetic/native`.** The catalog's effects for React Native (Expo SDK 58, New Architecture)
+  on Reanimated 4, Worklets, Gesture Handler and SVG, built on the shared core. Each effect is
+  gated by a catalog support status, and the generated parameter types ship as declarations.
+  Guide: `docs/native.md`. Device checks are still pending on some rows (see
+  `docs/plans/native-progress.md`).
+
+### Changed
+
+- The release workflow publishes any prerelease version (one containing `-`) on the `next`
+  dist-tag instead of `latest`.
+
 ## [0.5.0] — 2026-12-04
 
 ### Added

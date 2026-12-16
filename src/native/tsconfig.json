@@ -1,0 +1,23 @@
+{
+  // The native boundary check and the native emit, in one project. React Native has no DOM, so the
+  // DOM lib and ambient test types are dropped: a browser global fails to compile here even when
+  // it would pass the main tsconfig (which excludes this folder for the same reason).
+  //
+  // This is a separate emit from the esbuild bundle on purpose: tsc keeps `'worklet'` directive
+  // strings intact, and the consuming app's Babel plugin (react-native-worklets) needs to see them.
+  // `rootDir` is `src`, so the output is `dist/native/native/*` plus the `dist/native/shared/*`
+  // files it reaches; imports keep their `.js` specifiers, which Metro resolves.
+  // `npm run typecheck` runs it with `--noEmit`; `build:dist` runs it as an emit.
+  "extends": "../../tsconfig.json",
+  "compilerOptions": {
+    "lib": ["ES2022"],
+    "types": [],
+    "noEmit": false,
+    "rootDir": "..",
+    "outDir": "../../dist/native",
+    "declaration": true,
+    "removeComments": false
+  },
+  "include": ["./**/*.ts", "./**/*.tsx"],
+  "exclude": ["./**/__tests__/**"]
+}

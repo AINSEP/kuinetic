@@ -108,6 +108,35 @@ function markRuntimeSlots(variant: EffectVariant, relative: ReturnType<typeof re
   variant.runtimeSlots = [...new Set(relative.flatMap(({ slots }) => slots.map(({ slot }) => slot)))]
 }
 
+function warnNoProperties(name: string, warn: (message: string) => void): void {
+  warn(
+    `"${name}" names no properties to animate — add at least one, e.g. ` +
+      `"${name} x:100" (known: ${Object.keys(TWEEN_PROPERTIES).join(', ')})`,
+  )
+}
+
+function tweenChannels(
+  touched: ReturnType<typeof readTween>['groups'],
+  properties: ReturnType<typeof readPropertyTracks>['tracks'],
+  params: ReturnType<typeof readTween>['params'],
+): string[] {
+  return [
+    ...touched.map((group) => TWEEN_GROUP_CHANNELS[group]),
+    ...properties.map(({ property }) => property),
+    ...(TWEEN_ORIGINS.some((origin) => origin === params.origin?.trim()) ? ['transform-origin'] : []),
+  ]
+}
+
+function toggleTransitions(
+  touched: ReturnType<typeof readTween>['groups'],
+  properties: ReturnType<typeof readPropertyTracks>['tracks'],
+): NonNullable<EffectVariant['transitions']> {
+  return [
+    ...touched.map((group) => ({ property: toggleProperty(group), easing: `var(--kui-tween-${group}-ease, var(--kui-tween-${group}-default-ease, ease-out))` })),
+    ...properties.map(({ property, perfClass }) => ({ property, perfClass })),
+  ]
+}
+
 function buildVariant(
   direction: TweenDirection,
   spec: EffectSpec,
@@ -121,10 +150,7 @@ function buildVariant(
   const offsets = readTweenOffsets(params.offsets, [...groupedCounts, ...counts], warn)
   delete params.offsets
   if (touched.length === 0 && properties.length === 0) {
-    warn(
-      `"${spec.name}" names no properties to animate — add at least one, e.g. ` +
-        `"${spec.name} x:100" (known: ${Object.keys(TWEEN_PROPERTIES).join(', ')})`,
-    )
+    warnNoProperties(spec.name, warn)
     return { channels: [], keyframes: [], params }
   }
   warnZeroScale(spec.name, read.starts, warn)
@@ -135,8 +161,7 @@ function buildVariant(
   writeGroupSchema(direction, plan, schema, params)
 
   const variant: EffectVariant = {
-    channels: [...touched.map((group) => TWEEN_GROUP_CHANNELS[group]), ...properties.map(({ property }) => property),
-      ...(TWEEN_ORIGINS.some((origin) => origin === params.origin?.trim()) ? ['transform-origin'] : [])],
+    channels: tweenChannels(touched, properties, params),
     keyframes,
     keyframePerfClasses: [
       ...plan.tracks.map(() => 'paint' as const),
@@ -153,10 +178,7 @@ function buildVariant(
   if (toggle) {
     variant.keyframes = []
     delete variant.keyframePerfClasses
-    variant.transitions = [
-      ...touched.map((group) => ({ property: toggleProperty(group), easing: `var(--kui-tween-${group}-ease, var(--kui-tween-${group}-default-ease, ease-out))` })),
-      ...properties.map(({ property, perfClass }) => ({ property, perfClass })),
-    ]
+    variant.transitions = toggleTransitions(touched, properties)
   }
   if (!toggle) gateRelativeTracks(variant, relative, spec.gate)
   const ready = variant.keyframeGates
@@ -255,14 +277,13 @@ function toggleDestination({ property, slots, values, relative }: PropertyTrack)
   return { property, to: slot ? `var(${slot})` : values[0]! }
 }
 
-function prepareKeyframes(
+/** Install each tween rule, collecting the cleanups, the property fallbacks and the even-spaced names. */
+function adoptTweenRules(
   el: Element,
   ctx: PrepareContext,
-  { gate, release, resolve, ready, relative, rules }: Omit<TweenSetup, 'perspective'> & {
-    release?: () => void
-    resolve: () => Map<string, string>
-  },
-): EffectInstance {
+  rules: TweenKeyframeRule[],
+  ready: TweenSetup['ready'],
+): { cleanups: Array<() => void>; fallback: PropertyTrack[]; evenNames: Map<string, string> } {
   const fallback: PropertyTrack[] = []
   const evenNames = new Map<string, string>()
   const cleanups = rules.flatMap((rule) => {
@@ -278,6 +299,18 @@ function prepareKeyframes(
     if (rule.fallback) fallback.push(rule.fallback)
     return []
   })
+  return { cleanups, fallback, evenNames }
+}
+
+function prepareKeyframes(
+  el: Element,
+  ctx: PrepareContext,
+  { gate, release, resolve, ready, relative, rules }: Omit<TweenSetup, 'perspective'> & {
+    release?: () => void
+    resolve: () => Map<string, string>
+  },
+): EffectInstance {
+  const { cleanups, fallback, evenNames } = adoptTweenRules(el, ctx, rules, ready)
   const destroy = (): void => {
     cleanups.forEach((cleanup) => cleanup())
     release?.()

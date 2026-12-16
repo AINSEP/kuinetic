@@ -89,49 +89,85 @@ const MAX_SAMPLES = 12
  * @complexity O(1) per pointer event; O(1) space (samples are capped).
  * @overallScore 100
  */
-// Factory closing over pointer-gesture state; length is five small named closures
-// (sampleOf/vectorNow/onDown/onMove/onUp) plus wiring, not one long procedure.
-// eslint-disable-next-line max-lines-per-function
+// Keep one recogniser for the gesture state while giving each event phase its own handler.
 export function recognise(
   el: Element,
   handlers: GestureHandlers,
   options: GestureOptions = {},
   deps: GestureDeps = defaultGestureDeps(),
 ): Cleanup {
-  const threshold = options.threshold ?? 4
-  const axis = options.axis ?? 'both'
-  let gestureAxis = axis
-  const swipeVelocity = options.swipeVelocity ?? 300
-  const capturePointer = options.capturePointer ?? true
-  const longPressMs = options.longPressMs ?? 0
+  return new PointerGesture(el, handlers, options, deps).listen()
+}
 
-  let samples: Sample[] = []
-  let origin: Sample | null = null
-  let active = false
-  let longPressTimer: number | null = null
-  let longPressFired = false
-  let captured = false
-  let pointerId: number | null = null
-  let lastHandled: Event | null = null
-  let documentListening: Document | null = null
+class PointerGesture {
+  private readonly threshold: number
+  private readonly axis: Axis
+  private gestureAxis: Axis
+  private readonly swipeVelocity: number
+  private readonly capturePointer: NonNullable<GestureOptions['capturePointer']>
+  private readonly longPressMs: number
 
-  function sampleOf(event: PointerEvent): Sample {
-    return { x: event.clientX, y: event.clientY, time: deps.now() }
+  private samples: Sample[] = []
+  private origin: Sample | null = null
+  private active = false
+  private longPressTimer: number | null = null
+  private longPressFired = false
+  private captured = false
+  private pointerId: number | null = null
+  private lastHandled: Event | null = null
+  private documentListening: Document | null = null
+
+  constructor(
+    private readonly el: Element,
+    private readonly handlers: GestureHandlers,
+    private readonly options: GestureOptions,
+    private readonly deps: GestureDeps,
+  ) {
+    this.threshold = options.threshold ?? 4
+    this.axis = options.axis ?? 'both'
+    this.gestureAxis = this.axis
+    this.swipeVelocity = options.swipeVelocity ?? 300
+    this.capturePointer = options.capturePointer ?? true
+    this.longPressMs = options.longPressMs ?? 0
   }
 
-  function vectorNow(sample: Sample): GestureVector {
+  listen(): Cleanup {
+    this.el.addEventListener('pointerdown', this.onDown as EventListener)
+    this.el.addEventListener('pointermove', this.onMove as EventListener, { passive: true })
+    this.el.addEventListener('pointerup', this.onUp as EventListener, { passive: true })
+    // Without this a gesture interrupted by the browser (scroll takeover, alt-tab) leaves the
+    // recogniser permanently mid-drag.
+    this.el.addEventListener('pointercancel', this.onUp as EventListener, { passive: true })
+    this.el.addEventListener('lostpointercapture', this.onLostCapture as EventListener, { passive: true })
+
+    return () => {
+      this.clearLongPress()
+      this.stopListeningOnDocument()
+      this.el.removeEventListener('pointerdown', this.onDown as EventListener)
+      this.el.removeEventListener('pointermove', this.onMove as EventListener)
+      this.el.removeEventListener('pointerup', this.onUp as EventListener)
+      this.el.removeEventListener('pointercancel', this.onUp as EventListener)
+      this.el.removeEventListener('lostpointercapture', this.onLostCapture as EventListener)
+    }
+  }
+
+  private sampleOf(event: PointerEvent): Sample {
+    return { x: event.clientX, y: event.clientY, time: this.deps.now() }
+  }
+
+  private vectorNow(sample: Sample): GestureVector {
     // Both callers (`onMove`, `onUp`) already guard `if (!origin) return` before calling this.
-    const start = origin!
-    const { vx, vy } = velocityFrom(samples)
-    return applyAxis({ dx: sample.x - start.x, dy: sample.y - start.y, vx, vy }, gestureAxis)
+    const start = this.origin!
+    const { vx, vy } = velocityFrom(this.samples)
+    return applyAxis({ dx: sample.x - start.x, dy: sample.y - start.y, vx, vy }, this.gestureAxis)
   }
 
-  function clearLongPress(): void {
-    if (longPressTimer !== null) deps.clearTimer(longPressTimer)
-    longPressTimer = null
+  private clearLongPress(): void {
+    if (this.longPressTimer !== null) this.deps.clearTimer(this.longPressTimer)
+    this.longPressTimer = null
   }
 
-  function onDown(event: PointerEvent): void {
+  private onDown = (event: PointerEvent): void => {
     /*
      * A second pointer pressed while one is already being followed — a second finger on a touch
      * screen — ends the first gesture; it does not replace it. Replacing it reset `active` with no
@@ -140,22 +176,22 @@ export function recognise(
      * page-wide `user-select: none`. The first gesture ends as a release where its pointer was last
      * seen, and the new pointer starts nothing: two fingers are not one drag.
      */
-    if (origin && pointerId !== null && event.pointerId !== pointerId) {
-      clearLongPress()
-      const last = samples[samples.length - 1]!
-      releaseCapture(pointerId)
-      finish({ x: last.x, y: last.y, time: deps.now() }, true)
+    if (this.origin && this.pointerId !== null && event.pointerId !== this.pointerId) {
+      this.clearLongPress()
+      const last = this.samples[this.samples.length - 1]!
+      this.releaseCapture(this.pointerId)
+      this.finish({ x: last.x, y: last.y, time: this.deps.now() }, true)
       return
     }
-    if (options.accept && !options.accept(event)) {
-      origin = null
+    if (this.options.accept && !this.options.accept(event)) {
+      this.origin = null
       return
     }
-    origin = sampleOf(event)
-    gestureAxis = axis
-    samples = [origin]
-    active = false
-    longPressFired = false
+    this.origin = this.sampleOf(event)
+    this.gestureAxis = this.axis
+    this.samples = [this.origin]
+    this.active = false
+    this.longPressFired = false
     // Without this, resistance (elastic-pull) or inertia/axis-locking (throwable, drag-x) can
     // move the element out from under the real cursor; native hit-testing would then deliver the
     // eventual pointerup to whatever is now underneath instead of this element.
@@ -164,15 +200,15 @@ export function recognise(
     // retargets the `click` that follows: with capture held, the browser fires it at this element
     // instead of the child actually pressed. A gesture that moves nothing gains nothing from it and
     // pays for it with every button inside. See `capturePointer`.
-    pointerId = event.pointerId
-    captured = capturePointer === true && takeCapture(event.pointerId)
-    if (!captured) listenOnDocument()
-    handlers.onPress?.(true)
-    if (longPressMs > 0) {
-      longPressTimer = deps.setTimer(() => {
-        longPressFired = true
-        handlers.onLongPress?.(origin!)
-      }, longPressMs)
+    this.pointerId = event.pointerId
+    this.captured = this.capturePointer === true && this.takeCapture(event.pointerId)
+    if (!this.captured) this.listenOnDocument()
+    this.handlers.onPress?.(true)
+    if (this.longPressMs > 0) {
+      this.longPressTimer = this.deps.setTimer(() => {
+        this.longPressFired = true
+        this.handlers.onLongPress?.(this.origin!)
+      }, this.longPressMs)
     }
   }
 
@@ -184,10 +220,10 @@ export function recognise(
    * nothing, and capture can throw (`NotFoundError`, e.g. a synthesised pointer id) — the swipe must
    * survive both.
    */
-  function takeCapture(id: number): boolean {
-    if (typeof el.setPointerCapture !== 'function') return false
+  private takeCapture(id: number): boolean {
+    if (typeof this.el.setPointerCapture !== 'function') return false
     try {
-      el.setPointerCapture(id)
+      this.el.setPointerCapture(id)
       return true
     } catch {
       return false
@@ -195,10 +231,10 @@ export function recognise(
   }
 
   /** `capturePointer: 'drag'` takes capture only once the drag threshold is first crossed. */
-  function captureOnDrag(event: PointerEvent): void {
-    if (capturePointer !== 'drag') return
-    captured = takeCapture(event.pointerId)
-    if (captured) stopListeningOnDocument()
+  private captureOnDrag(event: PointerEvent): void {
+    if (this.capturePointer !== 'drag') return
+    this.captured = this.takeCapture(event.pointerId)
+    if (this.captured) this.stopListeningOnDocument()
   }
 
   /**
@@ -211,22 +247,22 @@ export function recognise(
    * or the gesture ends closes that, and capture is still not taken on press — a tap must reach the
    * child that was pressed (see `capturePointer`).
    */
-  function listenOnDocument(): void {
-    const doc = el.ownerDocument
-    if (!doc || documentListening) return
-    documentListening = doc
-    doc.addEventListener('pointermove', onMove as EventListener, { passive: true })
-    doc.addEventListener('pointerup', onUp as EventListener, { passive: true })
-    doc.addEventListener('pointercancel', onUp as EventListener, { passive: true })
+  private listenOnDocument(): void {
+    const doc = this.el.ownerDocument
+    if (!doc || this.documentListening) return
+    this.documentListening = doc
+    doc.addEventListener('pointermove', this.onMove as EventListener, { passive: true })
+    doc.addEventListener('pointerup', this.onUp as EventListener, { passive: true })
+    doc.addEventListener('pointercancel', this.onUp as EventListener, { passive: true })
   }
 
-  function stopListeningOnDocument(): void {
-    const doc = documentListening
+  private stopListeningOnDocument(): void {
+    const doc = this.documentListening
     if (!doc) return
-    documentListening = null
-    doc.removeEventListener('pointermove', onMove as EventListener)
-    doc.removeEventListener('pointerup', onUp as EventListener)
-    doc.removeEventListener('pointercancel', onUp as EventListener)
+    this.documentListening = null
+    doc.removeEventListener('pointermove', this.onMove as EventListener)
+    doc.removeEventListener('pointerup', this.onUp as EventListener)
+    doc.removeEventListener('pointercancel', this.onUp as EventListener)
   }
 
   /**
@@ -235,63 +271,63 @@ export function recognise(
    * Only `onMove` needs it. `onUp` takes the document listeners off as the host hears the release,
    * and a listener removed mid-dispatch is not called, so the document never hears it a second time.
    */
-  function firstHearing(event: Event): boolean {
-    if (event === lastHandled) return false
-    lastHandled = event
+  private firstHearing(event: Event): boolean {
+    if (event === this.lastHandled) return false
+    this.lastHandled = event
     return true
   }
 
-  function lockVector(vector: GestureVector): GestureVector {
-    if (options.lock !== 'dominant' || axis !== 'both') return vector
-    gestureAxis = dominantAxis(vector)
-    return applyAxis(vector, gestureAxis)
+  private lockVector(vector: GestureVector): GestureVector {
+    if (this.options.lock !== 'dominant' || this.axis !== 'both') return vector
+    this.gestureAxis = dominantAxis(vector)
+    return applyAxis(vector, this.gestureAxis)
   }
 
-  function onMove(event: PointerEvent): void {
-    if (!origin || !firstHearing(event)) return
-    const sample = sampleOf(event)
-    samples.push(sample)
-    if (samples.length > MAX_SAMPLES) samples.shift()
+  private onMove = (event: PointerEvent): void => {
+    if (!this.origin || !this.firstHearing(event)) return
+    const sample = this.sampleOf(event)
+    this.samples.push(sample)
+    if (this.samples.length > MAX_SAMPLES) this.samples.shift()
 
-    let vector = vectorNow(sample)
-    if (!active && Math.hypot(vector.dx, vector.dy) < threshold) return
-    if (!active) {
-      vector = lockVector(vector)
-      active = true
-      clearLongPress()
-      handlers.onPress?.(false)
-      captureOnDrag(event)
-      handlers.onStart?.(origin)
+    let vector = this.vectorNow(sample)
+    if (!this.active && Math.hypot(vector.dx, vector.dy) < this.threshold) return
+    if (!this.active) {
+      vector = this.lockVector(vector)
+      this.active = true
+      this.clearLongPress()
+      this.handlers.onPress?.(false)
+      this.captureOnDrag(event)
+      this.handlers.onStart?.(this.origin)
     }
-    handlers.onMove?.(vector, sample)
+    this.handlers.onMove?.(vector, sample)
   }
 
-  function releaseCapture(id: number): void {
+  private releaseCapture(id: number): void {
     try {
-      if (captured) el.releasePointerCapture?.(id)
+      if (this.captured) this.el.releasePointerCapture?.(id)
     } catch {
       // The pointer may already be gone; cleanup must still finish the gesture.
     }
-    captured = false
-    pointerId = null
+    this.captured = false
+    this.pointerId = null
   }
 
-  function reportEnd(vector: GestureVector, sample: Sample): void {
-    if (active) {
-      handlers.onEnd?.(vector, sample)
-      const direction = swipeDirection(vector, swipeVelocity)
-      if (direction) handlers.onSwipe?.(direction, vector)
-    } else if (longPressFired) {
+  private reportEnd(vector: GestureVector, sample: Sample): void {
+    if (this.active) {
+      this.handlers.onEnd?.(vector, sample)
+      const direction = swipeDirection(vector, this.swipeVelocity)
+      if (direction) this.handlers.onSwipe?.(direction, vector)
+    } else if (this.longPressFired) {
       // A long-press that never crossed the drag threshold leaves `active` false, so the branch
       // above never runs — without this, a handler that sets an engaged state in `onLongPress`
       // (`pressable`'s `data-kui-pressed`) has no matching release call and stays stuck engaged.
-      handlers.onEnd?.(vector, sample)
+      this.handlers.onEnd?.(vector, sample)
     }
   }
 
-  function onUp(event: PointerEvent): void {
-    clearLongPress()
-    stopListeningOnDocument()
+  private onUp = (event: PointerEvent): void => {
+    this.clearLongPress()
+    this.stopListeningOnDocument()
     // Guarded by the same flag as the `setPointerCapture` above, and the asymmetry was a real
     // defect rather than an untidy pair. `releasePointerCapture` throws `NotFoundError` when the
     // id is not an active pointer, and `?.` only guards the method's *existence*, not the throw —
@@ -306,20 +342,20 @@ export function recognise(
     // drag threw here and reported the swipe as dead. Three separate attempts to verify
     // `swipe-x` concluded the recogniser was broken when it was this line. Cleanup must not be
     // able to abort the payload.
-    releaseCapture(event.pointerId)
-    if (!origin) return
-    finish(sampleOf(event), event.type !== 'pointerup')
+    this.releaseCapture(event.pointerId)
+    if (!this.origin) return
+    this.finish(this.sampleOf(event), event.type !== 'pointerup')
   }
 
   /** Report the gesture's end at `sample` and forget it. `origin` is set. */
-  function finish(sample: Sample, cancelled = false): void {
-    handlers.onPress?.(false)
-    samples.push(sample)
-    reportEnd(endVector(vectorNow(sample), cancelled, !!options.cancelVelocity), sample)
-    origin = null
-    active = false
-    longPressFired = false
-    samples = []
+  private finish(sample: Sample, cancelled = false): void {
+    this.handlers.onPress?.(false)
+    this.samples.push(sample)
+    this.reportEnd(endVector(this.vectorNow(sample), cancelled, !!this.options.cancelVelocity), sample)
+    this.origin = null
+    this.active = false
+    this.longPressFired = false
+    this.samples = []
   }
 
   /**
@@ -333,29 +369,11 @@ export function recognise(
    * from that child, whose loss then bubbled here and ended every touch drag that began on a card a
    * fraction of a pixel in. A mouse press is never implicitly captured, so only touch broke.
    */
-  function onLostCapture(event: PointerEvent): void {
-    if (event.target !== el) return
-    if (!captured || event.pointerId !== pointerId) return
-    captured = false
-    onUp(event)
-  }
-
-  el.addEventListener('pointerdown', onDown as EventListener)
-  el.addEventListener('pointermove', onMove as EventListener, { passive: true })
-  el.addEventListener('pointerup', onUp as EventListener, { passive: true })
-  // Without this a gesture interrupted by the browser (scroll takeover, alt-tab) leaves the
-  // recogniser permanently mid-drag.
-  el.addEventListener('pointercancel', onUp as EventListener, { passive: true })
-  el.addEventListener('lostpointercapture', onLostCapture as EventListener, { passive: true })
-
-  return () => {
-    clearLongPress()
-    stopListeningOnDocument()
-    el.removeEventListener('pointerdown', onDown as EventListener)
-    el.removeEventListener('pointermove', onMove as EventListener)
-    el.removeEventListener('pointerup', onUp as EventListener)
-    el.removeEventListener('pointercancel', onUp as EventListener)
-    el.removeEventListener('lostpointercapture', onLostCapture as EventListener)
+  private onLostCapture = (event: PointerEvent): void => {
+    if (event.target !== this.el) return
+    if (!this.captured || event.pointerId !== this.pointerId) return
+    this.captured = false
+    this.onUp(event)
   }
 }
 

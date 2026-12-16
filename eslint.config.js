@@ -32,7 +32,7 @@ export default tseslint.config(
       'sonarjs/cognitive-complexity': ['error', 10],
       'max-depth': ['error', 3],
       'max-params': ['error', 4],
-      'max-lines-per-function': ['error', { max: 60, skipBlankLines: true, skipComments: true }],
+      'max-lines-per-function': ['error', { max: 50, skipBlankLines: true, skipComments: true }],
       '@typescript-eslint/no-non-null-assertion': 'off',
       'sonarjs/no-nested-functions': 'off',
     },
@@ -95,15 +95,57 @@ export default tseslint.config(
     },
   },
   {
+    // `src/native` is the React Native host. It consumes `src/shared` and the RN libraries and
+    // nothing else: no web runtime (`core`, `effects`, `browser`, `react`, ...), and no DOM global,
+    // since a native app has none. `src/native/tsconfig.json` rejects DOM types too, and
+    // dependency-cruiser's `native-only-shared-and-rn` rule checks the resolved target.
+    files: ['src/native/**/*.{ts,tsx}'],
+    rules: {
+      'no-restricted-globals': [
+        'error',
+        ...Object.keys(globals.browser)
+          .filter((name) => name !== 'console') // React Native provides `console`.
+          .map((name) => ({
+          name,
+          message: 'src/native has no DOM: use React Native APIs, or take what you need as a parameter.',
+        })),
+      ],
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              group: [
+                '**/core', '**/core/**', '**/effects', '**/effects/**', '**/showcase', '**/showcase/**',
+                '**/advanced', '**/advanced/**', '**/3d', '**/3d/**', '**/browser', '**/browser/**',
+                '**/notes', '**/notes/**', '../react', '../react/**', 'react-dom', 'react-dom/**',
+                'node:*',
+                // src/shared has its own showcase/, 3d-named and similar folders; they are host-free.
+                '!**/shared/**',
+              ],
+              message: 'src/native may only import from src/shared and the React Native libraries.',
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
     files: ['test/**/*.{ts,tsx}', 'src/advanced/__tests__/**/*.ts'],
     rules: {
       'sonarjs/no-duplicate-string': 'off',
       // A thorough `it()`/`describe()` block reads better as one place with all its assertions
-      // together than split apart to satisfy a line count; the 60-line cap is a production-code
+      // together than split apart to satisfy a line count; the 50-line cap is a production-code
       // readability signal that doesn't transfer to test bodies the same way.
       'max-lines-per-function': 'off',
       '@typescript-eslint/no-explicit-any': 'off',
     },
+  },
+  {
+    // The jest-expo suite drives React through `react-test-renderer`, which React 19 marks
+    // deprecated but which RNGH 3's jest utilities and Reanimated's test helpers still target.
+    files: ['test/native/**/*.{ts,tsx}'],
+    rules: { 'sonarjs/deprecation': 'off' },
   },
   {
     // Plain Node scripts (build tooling, dev server, Playwright-driven verification) — not
@@ -118,7 +160,7 @@ export default tseslint.config(
     // inlined livereload snippet, and every `page.evaluate`/`page.$eval` callback in the
     // Playwright-driven scripts — those callbacks are serialised and run inside the browser page,
     // not Node, even though they live in the same file).
-    files: ['scripts/**/*.mjs'],
+    files: ['scripts/**/*.mjs', 'eslint.config.js', 'jest.config.cjs'],
     languageOptions: {
       globals: { ...globals.node, ...globals.browser },
       parserOptions: { projectService: false, project: false },
@@ -138,6 +180,6 @@ export default tseslint.config(
     // otherwise pull it in as TS-project-checked source; it's plain-Node Playwright suites on the
     // same footing as `scripts/`, just not in scope for this pass. Keep it ignored rather than
     // silently mis-parsed.
-    ignores: ['node_modules', 'dist', 'test/browser/**'],
+    ignores: ['node_modules', 'dist', 'test/browser/**', 'examples/**', 'src/native/path/vendor/**'],
   },
 )

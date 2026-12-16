@@ -78,6 +78,7 @@ export function parseTransitionValue(str?: string | null): TransitionValue | nul
 
 /** Linear interpolation. */
 export function lerp(start: number, end: number, progress: number): number {
+  'worklet'
   return start + (end - start) * progress
 }
 
@@ -86,6 +87,7 @@ export function lerp(start: number, end: number, progress: number): number {
  * inverted window reads 0; the host decides whether to write anything for one.
  */
 export function stepLocalProgress(range: readonly [number, number], globalProgress: number): number {
+  'worklet'
   return progressBetween(range[0], range[1], globalProgress)
 }
 

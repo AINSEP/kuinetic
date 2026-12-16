@@ -21,6 +21,7 @@ export interface HostOffsets {
  * @overallScore 100
  */
 export function hostLocalPoint(client: Point, rect: PointerRect, host: HostOffsets): Point {
+  'worklet'
   return {
     x: client.x - rect.left + host.scrollLeft - host.clientLeft,
     y: client.y - rect.top + host.scrollTop - host.clientTop,
@@ -34,6 +35,7 @@ export function hostLocalPoint(client: Point, rect: PointerRect, host: HostOffse
  * @overallScore 100
  */
 export function cursorDotTarget(pointer: Point, rect: PointerRect | undefined, snapToCenter: boolean): Point {
+  'worklet'
   if (!rect || !snapToCenter) return { x: pointer.x, y: pointer.y }
   return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 }
 }
@@ -41,34 +43,35 @@ export function cursorDotTarget(pointer: Point, rect: PointerRect | undefined, s
 /** The most points one move may emit, so a fast flick cannot flood the trail pool. */
 const MAX_PER_MOVE = 4
 
-/**
- * Emit points at an even `spacing` along the path the pointer travels. The first move emits where
- * it lands; later moves emit at each full spacing crossed, carrying the remainder forward.
- * Positions are inputs, so no clock is read.
- *
- * @complexity O(1) per move (at most four emits); O(1) space.
- * @overallScore 100
- */
+/** Advance one distance sample, carrying unused spacing between events. */
+export function sampleDistanceMove(previous: Point | undefined, point: Point, remainder: number,
+  sample: { spacing: number; emit: (point: Point) => void }): number {
+  'worklet'
+  if (!previous) {
+    sample.emit(point)
+    return 0
+  }
+  const { spacing, emit } = sample
+  const dx = point.x - previous.x
+  const dy = point.y - previous.y
+  const distance = Math.hypot(dx, dy)
+  const count = Math.min(MAX_PER_MOVE, Math.floor((distance + remainder) / spacing))
+  for (let i = 0; i < count; i++) {
+    const fraction = (spacing - remainder + i * spacing) / distance
+    emit({ x: previous.x + dx * fraction, y: previous.y + dy * fraction })
+  }
+  return (remainder + distance) % spacing
+}
+
+/** Distance-spaced trail sampler for hosts that keep their state in a closure. */
 export function distanceSampler(spacing: number, emit: (point: Point) => void) {
   let previous: Point | undefined
   let remainder = 0
+  const sample = { spacing, emit }
   return {
     reset() { previous = undefined; remainder = 0 },
     move(point: Point) {
-      if (!previous) {
-        previous = point
-        emit(point)
-        return
-      }
-      const dx = point.x - previous.x
-      const dy = point.y - previous.y
-      const distance = Math.hypot(dx, dy)
-      const count = Math.min(MAX_PER_MOVE, Math.floor((distance + remainder) / spacing))
-      for (let i = 0; i < count; i++) {
-        const fraction = (spacing - remainder + i * spacing) / distance
-        emit({ x: previous.x + dx * fraction, y: previous.y + dy * fraction })
-      }
-      remainder = (remainder + distance) % spacing
+      remainder = sampleDistanceMove(previous, point, remainder, sample)
       previous = point
     },
   }

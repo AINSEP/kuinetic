@@ -20,4 +20,4 @@ No per-commit, per-CI, per-heartbeat or "still running" updates. A red CI with a
 
 `<AI_DEV_SHOP_ROOT>` means `AI-Dev-Shop/` (relative to this file).
 
-On boot, read `AI-Dev-Shop/AGENTS.md` for full operating instructions — agent definitions, pipeline stages, routing rules, convergence policy, dispatch protocol, slash commands, and the Mandatory Startup sequence. If that file is missing or unreadable, state that explicitly and stop.
+On boot, read `AI-Dev-Shop/AGENTS.md` for full operating instructions — agent definitions, pipeline stages, routing rules, convergence policy, dispatch protocol, slash commands, and the Mandatory Startup sequence. If that file is missing or unreadable, state that explicitly and stop — except in a cloud sandbox (Codex Cloud, a Claude cloud session): `AI-Dev-Shop/` is private and gitignored, so it never exists there. In that case say it is absent and continue with this file and the task brief.

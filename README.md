@@ -70,6 +70,13 @@ import 'kuinetic/css'
 kuinetic({ observe: true }).start()
 ```
 
+### React Native
+
+The native build exposes a separate `kuinetic/native` entry for Expo SDK 58 and the New
+Architecture. The ordinary web entry does not need React Native peers. Native support is
+software-verified in the packed fixture, with iOS and Android device verification still pending.
+See the [native guide](docs/native.md) and [Expo example](examples/native/README.md).
+
 ### Experimental: the advanced tier
 
 A separate, opt-in set of WebGL, CSS-3D and Web-Audio primitives — shader surfaces, a depth camera,

@@ -42,25 +42,14 @@ export function createDomWatcher(options: DomWatcherOptions): DomWatcher {
   const { root, onElementAdded, onElementRemoved, onAttributeChanged } = options
   const schedule = options.schedule ?? scheduleFrame
   const createObserver = options.createObserver ?? defaultObserverFactory()
-  const added = new Set<Element>()
-  const removed = new Set<Element>()
-  const changed = new Set<Element>()
+  const queues: MutationQueues = { added: new Set(), removed: new Set(), changed: new Set() }
+  const { added, removed, changed } = queues
   let observer: MutationObserver | undefined
   let scheduled = false
   let destroyed = false
 
-  function collect(record: MutationRecord): void {
-    if (record.type === 'attributes') {
-      const target = asElement(record.target)
-      if (target) changed.add(target)
-      return
-    }
-    for (const node of record.addedNodes) queueRoot(added, asElement(node))
-    for (const node of record.removedNodes) queueRoot(removed, asElement(node))
-  }
-
   function queueWork(records: MutationRecord[]): void {
-    for (const record of records) collect(record)
+    for (const record of records) collectMutation(record, queues)
     if (scheduled) return
     scheduled = true
     schedule(flush)
@@ -102,6 +91,23 @@ export function createDomWatcher(options: DomWatcherOptions): DomWatcher {
       changed.clear()
     },
   }
+}
+
+interface MutationQueues {
+  added: Set<Element>
+  removed: Set<Element>
+  changed: Set<Element>
+}
+
+// Collecting mutations only deduplicates work; the watcher decides when to run it.
+function collectMutation(record: MutationRecord, { added, removed, changed }: MutationQueues): void {
+  if (record.type === 'attributes') {
+    const target = asElement(record.target)
+    if (target) changed.add(target)
+    return
+  }
+  for (const node of record.addedNodes) queueRoot(added, asElement(node))
+  for (const node of record.removedNodes) queueRoot(removed, asElement(node))
 }
 
 /**

@@ -193,6 +193,13 @@ describe('compare divider bounds and grab', () => {
     expect(nearestDivider([10, 30], 20.1)).toBe(1)
   })
 
+  it('pins the tie direction and legal motion at a completely closed three-way split', () => {
+    expect(nearestDivider([50, 50], 50)).toBe(1)
+    expect(boundsOf([50, 50], 1)).toEqual([50, 100])
+    expect(nearestDivider([50, 50], 49.999)).toBe(0)
+    expect(boundsOf([50, 50], 0)).toEqual([0, 50])
+  })
+
   it('lets a press on merged dividers pull either apart', () => {
     expect(nearestDivider([40, 40], 39)).toBe(0)
     expect(nearestDivider([40, 40], 40)).toBe(1)

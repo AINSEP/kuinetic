@@ -8,14 +8,7 @@ import { YOUTUBE_DEFAULT_TITLE, YOUTUBE_PRESET_DESCRIPTORS, youtubePlayerUrl, yo
 import { isYouTubeId } from './media-source.js'
 import { widgetPrimitive } from './shared.js'
 
-function prepareYouTube(el: Element, params: EffectParams, { doc, warn }: PrepareContext): SetupResult {
-  const id = params.text('id')
-  if (!isYouTubeId(id)) {
-    warn('youtube requires a valid YouTube id:')
-    return () => {}
-  }
-  const title = params.text('title', YOUTUBE_DEFAULT_TITLE)
-  const frame = el as Element & { __restore?: () => void }
+function createYouTubePoster(doc: Document, id: string, title: string) {
   const poster = doc.createElement('img')
   poster.className = 'kui-youtube-poster'
   poster.alt = title
@@ -28,6 +21,18 @@ function prepareYouTube(el: Element, params: EffectParams, { doc, warn }: Prepar
   play.setAttribute('aria-label', `Play: ${title}`)
   play.innerHTML = '<svg viewBox="0 0 68 48" aria-hidden="true">' +
     '<rect width="68" height="48" rx="14"/><path d="M27 15 L45 24 L27 33 Z"/></svg>'
+  return { poster, play }
+}
+
+function prepareYouTube(el: Element, params: EffectParams, { doc, warn }: PrepareContext): SetupResult {
+  const id = params.text('id')
+  if (!isYouTubeId(id)) {
+    warn('youtube requires a valid YouTube id:')
+    return () => {}
+  }
+  const title = params.text('title', YOUTUBE_DEFAULT_TITLE)
+  const frame = el as Element & { __restore?: () => void }
+  const { poster, play } = createYouTubePoster(doc, id, title)
 
   let player: HTMLIFrameElement | undefined
   const restore = (): void => {

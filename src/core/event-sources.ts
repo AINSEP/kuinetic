@@ -101,6 +101,20 @@ export interface EventSourceBindingRequest {
   capture?: boolean
 }
 
+/** Install the one native listener for a source/event pair, with no callbacks retained yet. */
+function createEventBinding(source: Element, type: string, request: EventSourceBindingRequest): EventBinding {
+  const runs = new Map<EventRun, Cleanup | undefined>()
+  const listener = (event?: Event): void => {
+    // Snapshotting preserves the browser's event-dispatch shape if a callback tears itself
+    // down while this shared listener is delivering the event.
+    for (const callback of [...runs.keys()]) callback(event)
+  }
+  const clear = (): void => { for (const callback of [...runs.values()]) callback?.() }
+  const release = (type === 'valid' ? bindValidity(source, listener, clear) : undefined)
+    ?? bindDomEvent(source, type, listener, request)
+  return { runs, release }
+}
+
 /** Owns shared foreign-event listeners and releases all of them on destruction. */
 export interface EventSourceBindings {
   bind(request: EventSourceBindingRequest): Cleanup
@@ -133,16 +147,7 @@ export function createEventSourceBindings(): EventSourceBindings {
     }
     let binding = types.get(key)
     if (!binding) {
-      const runs = new Map<EventRun, Cleanup | undefined>()
-      const listener = (event?: Event): void => {
-        // Snapshotting preserves the browser's event-dispatch shape if a callback tears itself
-        // down while this shared listener is delivering the event.
-        for (const callback of [...runs.keys()]) callback(event)
-      }
-      const clear = (): void => { for (const callback of [...runs.values()]) callback?.() }
-      const release = (type === 'valid' ? bindValidity(source, listener, clear) : undefined)
-        ?? bindDomEvent(source, type, listener, request)
-      binding = { runs, release }
+      binding = createEventBinding(source, type, request)
       types.set(key, binding)
     }
     binding.runs.set(run, invalidate)

@@ -54,4 +54,12 @@ jobs:
 
       - run: npm run typecheck
 
-      - run: npm publish
+      # A prerelease (any version with a `-`, such as 0.6.0-native.0) goes on `next` so `latest` stays on
+      # the last stable release.
+      - name: Publish
+        run: |
+          version="$(node -p "require('./package.json').version")"
+          case "$version" in
+            *-*) npm publish --tag next ;;
+            *) npm publish ;;
+          esac

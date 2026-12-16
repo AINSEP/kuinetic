@@ -38,6 +38,7 @@ export function isEmptyBox(box: Box): boolean {
  * Size only becomes a scale when asked for, and a zero-size destination keeps scale 1.
  */
 export function deltaFor(first: Box, last: Box, scale: boolean): FlipDelta | null {
+  'worklet'
   const dx = first.x - last.x
   const dy = first.y - last.y
   const sx = scale && last.width > 0 ? first.width / last.width : 1
@@ -64,6 +65,7 @@ export function inverseKeyframes({ dx, dy, sx, sy }: FlipDelta): [
 
 /** Project each box through its parent's current FLIP instead of applying the scale twice. */
 export function nestedFrame(first: Box, last: Box, progress: number): Box {
+  'worklet'
   return {
     x: last.x + (first.x - last.x) * (1 - progress),
     y: last.y + (first.y - last.y) * (1 - progress),

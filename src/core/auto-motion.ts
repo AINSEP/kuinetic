@@ -4,6 +4,7 @@ import type { PrepareContext } from './effect-context.js'
 import { isPausedByScope, watchPauseScope } from './pause-scope.js'
 import type { Cleanup } from './types.js'
 import { clampPeriod, motionActive, spinAdvance } from '../shared/timing/cadence.js'
+import type { MotionPauses } from '../shared/timing/cadence.js'
 
 /**
  * The library's one scheduler for motion that starts on its own: a deck's continuous `spin:` and
@@ -124,6 +125,11 @@ function isKeyboardFocus(target: EventTarget | null): boolean {
   }
 }
 
+/** The handle for a deck with neither spin nor autoplay: every method does nothing. */
+function inertMotion(): AutoMotion {
+  return { enabled: false, interrupt() {}, hold() {}, toggle() {}, release() {} }
+}
+
 /**
  * Start the deck's own motion and return the handle its manual inputs talk to.
  *
@@ -131,41 +137,68 @@ function isKeyboardFocus(target: EventTarget | null): boolean {
  * @complexity O(1) per event and per frame; O(1) space.
  * @overallScore 100
  */
-// A factory closing over one deck's motion state — several small named closures plus wiring, the
-// same shape as `carousel/drag.ts`'s `createRingDrag` and `core/gesture.ts`'s `recognise`.
-// eslint-disable-next-line max-lines-per-function
+// The deck's motion state stays local while its clock, pause inputs, and manual controls are wired.
 export function createAutoMotion(request: AutoMotionRequest): AutoMotion {
-  const { el, ctx, spinMs, autoplayMs, settleMs, advance, step, setSpinning, onPausedChange } =
-    request
+  const { el, ctx, spinMs, autoplayMs, settleMs, advance, step, setSpinning, onPausedChange } = request
   const pauseOnHover = request.pauseOnHover ?? true
   const enabled = spinMs !== 0 || autoplayMs !== 0
-  if (!enabled) {
-    return {
-      enabled,
-      interrupt() {},
-      hold() {},
-      toggle() {},
-      release() {},
-    }
-  }
+  if (!enabled) return inertMotion()
 
   const win = ctx.win
-  const Observer = (win as Window & { IntersectionObserver?: typeof IntersectionObserver }).IntersectionObserver
-  const autoplayPeriod = Math.abs(autoplayMs)
   const shortAutoplay = clampPeriod(autoplayMs) !== autoplayMs
   request.onAutoplayProgress?.(0)
-  /*
-   * Reduced motion starts paused rather than disabling the feature, which is `slideshow`'s rule:
-   * nothing moves on its own, and a visitor who presses the author's play control has asked for
-   * motion explicitly — a request the preference exists to respect, not to overrule.
-   */
-  let userPaused = ctx.reducedMotion || request.startPaused === true
-  let hovered = false
-  let focused = false
   // A short interval can expire before the observer's first offscreen report.
-  let onscreen = !Observer || !shortAutoplay
-  let gesture = false
-  let held = false
+  const awaitingVisibility = shortAutoplay && observerOf(win) !== undefined
+  const pauses = initialPauses(el, ctx.reducedMotion || request.startPaused === true, !awaitingVisibility)
+  const frames = createMotionFrames(win)
+  const active = (): boolean => motionActive({ ...pauses, hidden: ctx.doc.hidden })
+  const spin = createSpinLoop({ spinMs, advance, setSpinning }, frames, active)
+  const autoplay = createAutoplayTimer(request, { win, autoplayMs, step }, frames, update)
+  const settle = createSettleHold(win, settleMs, pauses, update)
+
+  function update(elapsed = 0): void {
+    const running = active()
+    if (spinMs !== 0) (running ? spin.start : spin.stop)()
+    if (autoplayMs !== 0) (running ? autoplay.arm : autoplay.clear)(elapsed)
+  }
+
+  const unwatch = watchMotionPauses({ el, ctx, win, pauseOnHover }, pauses, {
+    update,
+    restartAutoplay: shortAutoplay ? autoplay.clear : undefined,
+  })
+  onPausedChange(pauses.userPaused)
+  update()
+
+  return {
+    enabled,
+    interrupt: settle.interrupt,
+    hold(holding) {
+      pauses.gesture = holding
+      update()
+    },
+    toggle() {
+      pauses.userPaused = !pauses.userPaused
+      onPausedChange(pauses.userPaused)
+      update()
+    },
+    release() {
+      frames.stop()
+      autoplay.cancelTimer()
+      settle.cancel()
+      unwatch()
+      spin.publish(false)
+    },
+  }
+}
+
+type PauseReasons = Omit<MotionPauses, 'hidden'>
+
+/*
+ * Reduced motion starts paused rather than disabling the feature, which is `slideshow`'s rule:
+ * nothing moves on its own, and a visitor who presses the author's play control has asked for
+ * motion explicitly — a request the preference exists to respect, not to overrule.
+ */
+function initialPauses(el: Element, userPaused: boolean, onscreen: boolean): PauseReasons {
   /*
    * The element sits inside a paused scope (`pause-scope`, `core/pause-scope.ts`): one control the
    * author wrote pausing everything under a container. One more reason beside the others rather than
@@ -173,7 +206,7 @@ export function createAutoMotion(request: AutoMotionRequest): AutoMotion {
    * visitor paused individually stays paused. Read fresh at start (a scope already paused when the
    * element arrives) and re-read on every announced change.
    */
-  let scopePaused = isPausedByScope(el)
+  const scopePaused = isPausedByScope(el)
   /*
    * The shared viewer is showing one of this deck's cards (`kui:viewer`, `core/deck-viewer.ts`).
    * One more reason beside the others rather than a press of the author's pause, so closing the
@@ -184,22 +217,11 @@ export function createAutoMotion(request: AutoMotionRequest): AutoMotion {
    * skipped: autoplay re-arms a full period (the pending step was cleared on open, not suspended),
    * and spin's first frame after a resume only records the clock, so nothing leaps.
    */
-  let viewing = false
-  /** The shared viewer is open at all, from this deck or any other opener. See `onFocusIn`. */
-  let viewerOpen = false
-  let focusBeforeViewer = false
+  return { userPaused, hovered: false, focused: false, onscreen, gesture: false, held: false, scopePaused, viewing: false }
+}
 
-  let frame = 0
-  let lastFrameAt: number | null = null
-  // The realm's own timers (`win.setTimeout`), so a test can hand in a clock; typed as the DOM's
-  // number handle, which is what `Window#setTimeout` returns.
-  let timer: number | null = null
-  let holdTimer: number | null = null
-  let spinning = false
-
-  const active = (): boolean =>
-    motionActive({ userPaused, hovered, focused, onscreen, gesture, held, viewing, scopePaused, hidden: ctx.doc.hidden })
-
+// Spin and autoplay progress share the scheduler's frame slot.
+function createMotionFrames(win: Window) {
   const requestFrame = (callback: (now: number) => void): number =>
     typeof win.requestAnimationFrame === 'function'
       ? win.requestAnimationFrame(callback)
@@ -208,7 +230,27 @@ export function createAutoMotion(request: AutoMotionRequest): AutoMotion {
     if (typeof win.cancelAnimationFrame === 'function') win.cancelAnimationFrame(handle)
     else win.clearTimeout(handle)
   }
+  const frames = {
+    handle: 0,
+    requestFrame,
+    cancelFrame,
+    stop() {
+      if (frames.handle !== 0) cancelFrame(frames.handle)
+      frames.handle = 0
+    },
+  }
+  return frames
+}
 
+type MotionFrames = ReturnType<typeof createMotionFrames>
+
+function createSpinLoop(
+  { spinMs, advance, setSpinning }: Pick<AutoMotionRequest, 'spinMs' | 'advance' | 'setSpinning'>,
+  frames: MotionFrames,
+  active: () => boolean,
+) {
+  let spinning = false
+  let lastFrameAt: number | null = null
   const publishSpinning = (next: boolean): void => {
     if (next === spinning) return
     spinning = next
@@ -219,28 +261,41 @@ export function createAutoMotion(request: AutoMotionRequest): AutoMotion {
   }
 
   const tick = (now: number): void => {
-    frame = 0
+    frames.handle = 0
     if (!active()) return
     // The first frame after a start or a resume only records the clock. Integrating from the last
     // frame *before* the pause would move the deck by however long it was paused for — the very
     // snap this scheduler exists to avoid.
     if (lastFrameAt !== null) advance!(spinAdvance(lastFrameAt, now, spinMs))
     lastFrameAt = now
-    frame = requestFrame(tick)
+    frames.handle = frames.requestFrame(tick)
   }
 
   /** Start the frame loop, unless it is already running. */
   const startSpin = (): void => {
-    if (frame !== 0) return
+    if (frames.handle !== 0) return
     publishSpinning(true)
     lastFrameAt = null
-    frame = requestFrame(tick)
+    frames.handle = frames.requestFrame(tick)
   }
   const stopSpin = (): void => {
-    if (frame !== 0) cancelFrame(frame)
-    frame = 0
+    frames.stop()
     publishSpinning(false)
   }
+
+  return { start: startSpin, stop: stopSpin, publish: publishSpinning }
+}
+
+function createAutoplayTimer(
+  request: AutoMotionRequest,
+  { win, autoplayMs, step }: Pick<AutoMotionRequest, 'autoplayMs' | 'step'> & { win: Window },
+  frames: MotionFrames,
+  update: () => void,
+) {
+  const autoplayPeriod = Math.abs(autoplayMs)
+  // The realm's own timers (`win.setTimeout`), so a test can hand in a clock; typed as the DOM's
+  // number handle, which is what `Window#setTimeout` returns.
+  let timer: number | null = null
 
   /** Arm the next autoplay step, unless one is already pending. */
   const armAutoplay = (elapsed: number): void => {
@@ -254,30 +309,96 @@ export function createAutoMotion(request: AutoMotionRequest): AutoMotion {
       const startedAt = Date.now() - elapsed
       const tickTimer = (): void => {
         request.onAutoplayProgress!(Math.max(0, Math.min(1, (Date.now() - startedAt) / autoplayPeriod)))
-        frame = requestFrame(tickTimer)
+        frames.handle = frames.requestFrame(tickTimer)
       }
       tickTimer()
     }
   }
   const clearAutoplay = (): void => {
     if (timer === null) return
-    win.clearTimeout(timer)
-    timer = null
+    cancelTimer()
     if (request.onAutoplayProgress) {
-      cancelFrame(frame)
-      frame = 0
+      frames.cancelFrame(frames.handle)
+      frames.handle = 0
       request.onAutoplayProgress(0)
     }
   }
 
-  function update(elapsed = 0): void {
-    const running = active()
-    if (spinMs !== 0) (running ? startSpin : stopSpin)()
-    if (autoplayMs !== 0) (running ? armAutoplay : clearAutoplay)(elapsed)
+  function cancelTimer(): void {
+    if (timer !== null) win.clearTimeout(timer)
+    timer = null
   }
+  return { arm: armAutoplay, clear: clearAutoplay, cancelTimer }
+}
 
-  const onEnter = (): void => { hovered = true; update() }
-  const onLeave = (): void => { hovered = false; update() }
+// A manual interrupt replaces only the settle timer, leaving the other pause reasons intact.
+function createSettleHold(win: Window, settleMs: number, pauses: PauseReasons, update: () => void) {
+  let holdTimer: number | null = null
+  return {
+    interrupt() {
+      pauses.held = true
+      if (holdTimer !== null) win.clearTimeout(holdTimer)
+      holdTimer = win.setTimeout(() => {
+        holdTimer = null
+        pauses.held = false
+        update()
+      }, Math.max(0, settleMs))
+      update()
+    },
+    cancel() {
+      if (holdTimer !== null) win.clearTimeout(holdTimer)
+      holdTimer = null
+    },
+  }
+}
+
+// Tear down pause inputs in the same order even when hover was opted out.
+function watchMotionPauses(
+  { el, ctx, win, pauseOnHover }: Pick<AutoMotionRequest, 'el' | 'ctx'> & { win: Window; pauseOnHover: boolean },
+  pauses: PauseReasons,
+  { update, restartAutoplay }: { update: (elapsed?: number) => void; restartAutoplay?: () => void },
+): Cleanup {
+  const unwatchHover = watchMotionHover(el, pauseOnHover, pauses, update)
+  const unwatchFocus = watchMotionFocus(el, ctx, pauses, update)
+  const unwatchScope = watchPauseScope(el, ctx.doc, (paused) => {
+    pauses.scopePaused = paused
+    update()
+  })
+
+  const observer = observeMotionVisibility(el, win, pauses, { update, restartAutoplay })
+  return () => {
+    observer?.disconnect()
+    unwatchHover()
+    unwatchFocus()
+    unwatchScope()
+  }
+}
+
+function watchMotionHover(el: Element, pauseOnHover: boolean, pauses: PauseReasons, update: () => void): Cleanup {
+  const onEnter = (): void => { pauses.hovered = true; update() }
+  const onLeave = (): void => { pauses.hovered = false; update() }
+  // `hover:none` takes away this one reason and nothing else: keyboard focus, the pause control,
+  // reduced motion, a hidden tab and the rest still stop the deck.
+  if (pauseOnHover) {
+    el.addEventListener('pointerenter', onEnter)
+    el.addEventListener('pointerleave', onLeave)
+  }
+  return () => {
+    el.removeEventListener('pointerenter', onEnter)
+    el.removeEventListener('pointerleave', onLeave)
+  }
+}
+
+function watchMotionFocus(
+  el: Element,
+  ctx: AutoMotionRequest['ctx'],
+  pauses: PauseReasons,
+  update: () => void,
+): Cleanup {
+  /** The shared viewer is open at all, from this deck or any other opener. See `onFocusIn`. */
+  let viewerOpen = false
+  let focusBeforeViewer = false
+
   /*
    * Focus arriving while the shared viewer is open is the viewer handing focus back, not a person
    * tabbing in: a modal dialog makes the rest of the page inert, so nobody can reach the deck from
@@ -288,105 +409,71 @@ export function createAutoMotion(request: AutoMotionRequest): AutoMotion {
    * the deck had keyboard focus before opening: a keyboard reader must keep their pause reason.
    */
   const onFocusIn = (event: Event): void => {
-    focused = (!viewerOpen || focusBeforeViewer) && isKeyboardFocus(event.target)
+    pauses.focused = (!viewerOpen || focusBeforeViewer) && isKeyboardFocus(event.target)
     update()
   }
   const onFocusOut = (event: Event): void => {
     // Remember keyboard focus before the modal takes it, so restoration keeps that pause reason.
-    if (!viewerOpen) focusBeforeViewer = focused
+    if (!viewerOpen) focusBeforeViewer = pauses.focused
     const next = (event as FocusEvent).relatedTarget as Node | null
-    focused = next !== null && el.contains(next) && isKeyboardFocus(next)
+    pauses.focused = next !== null && el.contains(next) && isKeyboardFocus(next)
     update()
   }
-  const onVisibility = (): void => update()
   // On the document, like `kui:swipe`: a close whose card was removed is announced there. There is
   // one viewer per document, so any close ends this deck's reason, and an open is this deck's only
   // when it came from inside it (`contains` is inclusive of the deck's own element).
   const onViewer = (event: Event): void => {
     const open = (event as CustomEvent<Partial<ViewerDetail> | null>).detail?.open === true
     viewerOpen = open
-    viewing = open && el.contains(event.target as Node)
+    pauses.viewing = open && el.contains(event.target as Node)
     update()
   }
 
-  // `hover:none` takes away this one reason and nothing else: keyboard focus, the pause control,
-  // reduced motion, a hidden tab and the rest still stop the deck.
-  if (pauseOnHover) {
-    el.addEventListener('pointerenter', onEnter)
-    el.addEventListener('pointerleave', onLeave)
-  }
   el.addEventListener('focusin', onFocusIn)
   el.addEventListener('focusout', onFocusOut)
+  const onVisibility = (): void => update()
   ctx.doc.addEventListener('visibilitychange', onVisibility)
   ctx.doc.addEventListener(VIEWER_EVENT, onViewer)
-  const unwatchScope = watchPauseScope(el, ctx.doc, (paused) => {
-    scopePaused = paused
-    update()
-  })
+  return () => {
+    el.removeEventListener('focusin', onFocusIn)
+    el.removeEventListener('focusout', onFocusOut)
+    ctx.doc.removeEventListener('visibilitychange', onVisibility)
+    ctx.doc.removeEventListener(VIEWER_EVENT, onViewer)
+  }
+}
 
+function observerOf(win: Window): typeof IntersectionObserver | undefined {
+  return (win as Window & { IntersectionObserver?: typeof IntersectionObserver }).IntersectionObserver
+}
+
+function observeMotionVisibility(
+  el: Element,
+  win: Window,
+  pauses: PauseReasons,
+  { update, restartAutoplay }: { update: (elapsed?: number) => void; restartAutoplay?: () => void },
+) {
   /*
    * Offscreen is a pause, not an optimisation. A spinning ring scrolled out of view that kept
    * spinning would come back somewhere arbitrary; paused, it comes back where the visitor left it.
    * A realm with no observer is treated as always on screen — the motion still works, it just does
    * not stop.
    */
+  const Observer = observerOf(win)
   const observer = Observer
     ? new Observer((entries) => {
         let enteredAt: number | undefined
         for (const entry of entries) {
           if (!entry.isIntersecting) enteredAt = undefined
-          else if (!onscreen) enteredAt = entry.time
-          onscreen = entry.isIntersecting
+          else if (!pauses.onscreen) enteredAt = entry.time
+          pauses.onscreen = entry.isIntersecting
         }
         // The browser timestamps the crossing before it delivers the observer callback.
-        if (shortAutoplay && enteredAt !== undefined) {
-          clearAutoplay()
+        if (restartAutoplay && enteredAt !== undefined) {
+          restartAutoplay()
           update(Math.max(0, win.performance.now() - enteredAt))
         } else update()
       })
     : null
   observer?.observe(el)
-
-  onPausedChange(userPaused)
-  update()
-
-  return {
-    enabled,
-    interrupt() {
-      held = true
-      if (holdTimer !== null) win.clearTimeout(holdTimer)
-      holdTimer = win.setTimeout(() => {
-        holdTimer = null
-        held = false
-        update()
-      }, Math.max(0, settleMs))
-      update()
-    },
-    hold(holding) {
-      gesture = holding
-      update()
-    },
-    toggle() {
-      userPaused = !userPaused
-      onPausedChange(userPaused)
-      update()
-    },
-    release() {
-      if (frame !== 0) cancelFrame(frame)
-      frame = 0
-      if (timer !== null) win.clearTimeout(timer)
-      if (holdTimer !== null) win.clearTimeout(holdTimer)
-      timer = null
-      holdTimer = null
-      observer?.disconnect()
-      el.removeEventListener('pointerenter', onEnter)
-      el.removeEventListener('pointerleave', onLeave)
-      el.removeEventListener('focusin', onFocusIn)
-      el.removeEventListener('focusout', onFocusOut)
-      ctx.doc.removeEventListener('visibilitychange', onVisibility)
-      ctx.doc.removeEventListener(VIEWER_EVENT, onViewer)
-      unwatchScope()
-      publishSpinning(false)
-    },
-  }
+  return observer
 }

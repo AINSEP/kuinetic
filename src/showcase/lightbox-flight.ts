@@ -30,27 +30,16 @@ function endpoints(source: HTMLImageElement, view: HTMLImageElement, win: Window
   return { from, to, frames: coverFrames(from, target, position, Number.parseFloat(css.borderRadius) || 0) }
 }
 
-/** The shell owns this handle across decode, open, reverse, re-entry and release. */
-export function lightboxFlight(dialog: HTMLElement, options: LightboxFlightOptions): ModalMotion {
+// The current run guards visibility restoration when navigation or dismissal replaces a flight.
+function createFlightPlayback(
+  dialog: HTMLElement, options: Omit<LightboxFlightOptions, 'warn'>, win: Window, style: ReturnType<typeof createStyleLedger>,
+) {
   const { view, duration, easing } = options
-  const win = view.ownerDocument.defaultView!
-  const controller = new AbortController()
-  const style = createStyleLedger(view)
   let run: ImageFlight | undefined
-  let closing = false
-  let navigated = false
   const stopRun = (): void => {
     run?.cancel()
     run = undefined
     style.restore()
-  }
-  const changes = new MutationObserver(() => { navigated = true; stopRun() })
-  const cancel = (): void => {
-    controller.abort()
-    stopRun()
-    dialog.classList.remove('kui-lightbox-flight')
-    changes.disconnect()
-    win.visualViewport?.removeEventListener('resize', cancel)
   }
   const play = (reverse: boolean): ImageFlight | undefined => {
     const source = options.source()
@@ -64,6 +53,31 @@ export function lightboxFlight(dialog: HTMLElement, options: LightboxFlightOptio
     run = flight
     void flight.finished.then(() => { if (run === flight) style.restore() })
     return flight
+  }
+  const reverse = (): ImageFlight['finished'] | undefined => {
+    if (run && options.source()?.isConnected && run.reverse()) return run.finished
+  }
+  return { stopRun, play, reverse }
+}
+
+/** The shell owns this handle across decode, open, reverse, re-entry and release. */
+export function lightboxFlight(dialog: HTMLElement, options: LightboxFlightOptions): ModalMotion {
+  const { view, duration, easing } = options
+  const win = view.ownerDocument.defaultView!
+  const controller = new AbortController()
+  const style = createStyleLedger(view)
+  const { stopRun, play, reverse } = createFlightPlayback(dialog, {
+    view, duration, easing, source: () => options.source(),
+  }, win, style)
+  let closing = false
+  let navigated = false
+  const changes = new MutationObserver(() => { navigated = true; stopRun() })
+  const cancel = (): void => {
+    controller.abort()
+    stopRun()
+    dialog.classList.remove('kui-lightbox-flight')
+    changes.disconnect()
+    win.visualViewport?.removeEventListener('resize', cancel)
   }
   style.set('visibility', 'hidden')
   void flightImageReady(view, controller.signal).then((decoded) => {
@@ -81,12 +95,13 @@ export function lightboxFlight(dialog: HTMLElement, options: LightboxFlightOptio
     cancel,
     dismiss() {
       closing = true
-      if (run && options.source()?.isConnected && run.reverse()) return run.finished
+      const reversed = reverse()
+      if (reversed) return reversed
       stopRun()
       if (controller.signal.aborted || !view.complete || !view.naturalWidth) { cancel(); return }
-      const reverse = play(true)
-      if (!reverse) cancel()
-      return reverse?.finished
+      const flight = play(true)
+      if (!flight) cancel()
+      return flight?.finished
     },
   }
 }

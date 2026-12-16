@@ -276,6 +276,28 @@ describe('every: tick ordering', () => {
     }
   })
 
+  it('replays after finite work completes even while a setup-only instance is pending', async () => {
+    const finite = newProbe()
+    const setup = newProbe()
+    const registry = probeRegistry(finite)
+    const primitive = probeRegistry(setup, { setupOnly: true }).resolve('probe-effect')!.primitive
+    registry.registerPrimitive({ ...primitive, id: 'setup-probe', channels: ['setup'] })
+    registry.registerPreset({ name: 'setup-effect', primitive: 'setup-probe' })
+    const { animator } = mount('setup-effect on:manual every:3s, probe-effect', registry)
+    try {
+      await elapse(3000)
+      expect([setup.activates, finite.activates]).toEqual([1, 1])
+      await elapse(3000)
+      expect([setup.activates, finite.activates]).toEqual([1, 1])
+
+      finite.finish()
+      await elapse(3000)
+      expect([setup.activates, finite.activates]).toEqual([2, 2])
+    } finally {
+      animator.destroy()
+    }
+  })
+
   it('calls a cycle hook instead of replaying, once the element has started', async () => {
     const probe = newProbe()
     const { animator } = mount('probe-effect on:manual every:3s', probeRegistry(probe, { cycle: () => probe.cycles++ }))
@@ -470,6 +492,24 @@ describe('every: lifecycle', () => {
       animator.process(host)
       await elapse(3000)
       expect([probe.prepares, probe.activates]).toEqual([2, 1])
+    } finally {
+      animator.destroy()
+    }
+  })
+
+  it('skips a retained cadence tick between reset and reinstall', async () => {
+    const probe = newProbe()
+    const { animator, host } = mount('probe-effect on:manual every:3s', probeRegistry(probe))
+    try {
+      animator.reset(host)
+      await elapse(3000)
+      expect(animator.stateOf(host)).toBeUndefined()
+      expect([probe.prepares, probe.activates]).toEqual([1, 0])
+
+      animator.process(host)
+      await elapse(3000)
+      expect([probe.prepares, probe.activates]).toEqual([2, 1])
+      expect(watchers.all).toHaveLength(1)
     } finally {
       animator.destroy()
     }

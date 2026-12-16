@@ -53,6 +53,7 @@ export function parseOffsetRange(from: string, to: string): OffsetRange | undefi
 
 /** The `startOffset` attribute at `progress`; not clamped, so 0 and 1 are the ends and beyond extrapolates. */
 export function startOffsetAt(range: OffsetRange, progress: number): string {
+  'worklet'
   return `${range.from + (range.to - range.from) * progress}${range.unit}`
 }
 

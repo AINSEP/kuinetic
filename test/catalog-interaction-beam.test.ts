@@ -1,7 +1,11 @@
+// @vitest-environment jsdom
 import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import type { PrepareContext } from '../src/core/effect-context.js'
+import { createParams } from '../src/core/js-params.js'
+import { createStyleLedger } from '../src/core/owned-styles.js'
 import { Registry } from '../src/core/registry.js'
 import { resolveParams } from '../src/core/params.js'
 import { registerInteraction } from '../src/effects/catalog/interaction.js'
@@ -83,5 +87,63 @@ describe('beam-border outset param', () => {
     const warn = vi.fn()
     expect(resolveParams({ outset: 'gold' }, primitive.parameters, warn)).toEqual({})
     expect(warn).toHaveBeenCalled()
+  })
+})
+
+describe('beam-border-auto visibility', () => {
+  const property = '--kui-beam-border-play-state'
+
+  afterEach(() => {
+    vi.restoreAllMocks()
+    vi.unstubAllGlobals()
+  })
+
+  it('pauses the pseudo-element rotation offscreen and in a hidden tab, then resumes it', () => {
+    const el = document.createElement('div')
+    const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(false)
+    let deliver!: IntersectionObserverCallback
+    const observer = { observe: vi.fn(), disconnect: vi.fn() }
+    vi.stubGlobal('IntersectionObserver', class {
+      constructor(callback: IntersectionObserverCallback) {
+        deliver = callback
+        Object.assign(this, observer)
+      }
+    })
+    const ctx = { doc: document, win: window, warn: vi.fn(), style: createStyleLedger(el) } as unknown as PrepareContext
+    const inst = registry().resolve('beam-border-auto')!.primitive.prepare!(el, createParams({}), ctx)
+    const move = (isIntersecting: boolean) => {
+      deliver([{ target: el, isIntersecting } as unknown as IntersectionObserverEntry], observer as unknown as IntersectionObserver)
+    }
+    const state = () => el.style.getPropertyValue(property)
+
+    inst.activate()
+    expect(state()).toBe('paused')
+    expect(observer.observe).toHaveBeenCalledWith(el)
+    move(false)
+    expect(state()).toBe('paused')
+    move(true)
+    expect(state()).toBe('running')
+    move(false)
+    expect(state()).toBe('paused')
+    move(true)
+    expect(state()).toBe('running')
+
+    hidden.mockReturnValue(true)
+    document.dispatchEvent(new Event('visibilitychange'))
+    expect(state()).toBe('paused')
+    hidden.mockReturnValue(false)
+    document.dispatchEvent(new Event('visibilitychange'))
+    expect(state()).toBe('running')
+    inst.destroy()
+    move(true)
+    expect(state()).toBe('paused')
+    expect(observer.disconnect).toHaveBeenCalled()
+  })
+
+  it('binds CSS play state to visibility without replacing or restarting the animation', () => {
+    const rule = [...css.matchAll(/\[data-kui-fx~='beam-border-auto'\]::before\s*\{([^}]+)\}/g)]
+      .find(([, declarations]) => declarations?.includes('animation:'))?.[1]
+    expect(rule).toContain('animation: kui-beam-rotate')
+    expect(rule).toContain(`animation-play-state: var(${property}, paused)`)
   })
 })

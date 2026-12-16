@@ -11,7 +11,7 @@ afterEach(() => { vi.restoreAllMocks(); document.body.innerHTML = '' })
 const display = (): HTMLElement => el().querySelector('.kui-count-decorative')!
 const tokens = (): HTMLElement[] => [...display().querySelectorAll<HTMLElement>('.kui-number-token')].filter((node) => node.style.position !== 'absolute')
 
-function nativeAnimations(): { calls: { node: Element; frames: Keyframe[]; timing: KeyframeAnimationOptions; cancel: ReturnType<typeof vi.fn>; finish(): void; reject(): void }[] } {
+function nativeAnimations(): { calls: { node: Element; frames: Keyframe[]; timing: KeyframeAnimationOptions; cancel: ReturnType<typeof vi.fn<() => void>>; finish(): void; reject(): void }[] } {
   const calls: ReturnType<typeof nativeAnimations>['calls'] = []
   // jsdom has no layout or WAAPI. Model proportional characters and a stable left origin.
   vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {

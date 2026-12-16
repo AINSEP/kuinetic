@@ -234,6 +234,14 @@ interface AutoplayOptions {
   onPause(paused: boolean): void
 }
 
+/** Add every listener now; the returned function removes them all. */
+function listen(bindings: ReadonlyArray<readonly [EventTarget, string, EventListener]>): () => void {
+  for (const [target, type, handler] of bindings) target.addEventListener(type, handler)
+  return () => {
+    for (const [target, type, handler] of bindings) target.removeEventListener(type, handler)
+  }
+}
+
 function bindAutoplay(options: AutoplayOptions): () => void {
   const { el, ctx, index, controls, liveList, interval, pauseOnHover } = options
   const listAttrs = createAttributeLedger(liveList)
@@ -267,12 +275,10 @@ function bindAutoplay(options: AutoplayOptions): () => void {
   const focus = (): void => { focused = true; update() }
   const blur = (): void => { focused = el.contains(ctx.doc.activeElement); update() }
   const toggle = (): void => { userPaused = !userPaused; update() }
-  el.addEventListener('pointerenter', enter)
-  el.addEventListener('pointerleave', leave)
-  el.addEventListener('focusin', focus)
-  el.addEventListener('focusout', blur)
-  ctx.doc.addEventListener('visibilitychange', update)
-  pause.addEventListener('click', toggle)
+  const unlisten = listen([
+    [el, 'pointerenter', enter], [el, 'pointerleave', leave], [el, 'focusin', focus], [el, 'focusout', blur],
+    [ctx.doc, 'visibilitychange', update], [pause, 'click', toggle],
+  ])
   const unwatchScope = watchPauseScope(el, ctx.doc, paused => {
     scopePaused = paused
     update()
@@ -280,12 +286,7 @@ function bindAutoplay(options: AutoplayOptions): () => void {
   update()
   return () => {
     if (timer !== null) clearTimeout(timer)
-    el.removeEventListener('pointerenter', enter)
-    el.removeEventListener('pointerleave', leave)
-    el.removeEventListener('focusin', focus)
-    el.removeEventListener('focusout', blur)
-    ctx.doc.removeEventListener('visibilitychange', update)
-    pause.removeEventListener('click', toggle)
+    unlisten()
     unwatchScope()
     pauseAttrs.restore()
     listAttrs.restore()
@@ -341,6 +342,15 @@ function prepareSlideshow(el: Element, params: EffectParams, ctx: PrepareContext
     ctx.warn('slideshow slides must share one list inside the host')
     return continuousSetup(() => {})
   }
+  return bindSlideshow(el, params, ctx, { slides, resolveSteps })
+}
+
+// Retain the live resolver for navigation while rendering the original, validated set of slides.
+function bindSlideshow(el: Element, params: EffectParams, ctx: PrepareContext, options: {
+  slides: Element[]
+  resolveSteps: () => Element[]
+}): SetupResult {
+  const { slides, resolveSteps } = options
   const authoredControls = ['next', 'prev', 'jump'].some((name) => params.text(name) !== '')
   const mode = authoredControls ? 'none' : params.text('controls', 'auto')
   const interval = autoplayInterval(params, ctx, mode)

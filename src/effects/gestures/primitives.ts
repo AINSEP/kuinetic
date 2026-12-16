@@ -141,6 +141,57 @@ function createDragMotion(ctx: PrepareContext, config: SpringConfig, options: Re
   return { offset, runners, stop, write }
 }
 
+interface DragState {
+  options: ReturnType<typeof dragOptions>
+  motion: Pick<ReturnType<typeof createDragMotion>, 'offset' | 'runners' | 'stop' | 'write'>
+  pickup: DragPoint
+  resistance: { bounds: number; resistance: number }
+  release: { returns: boolean; inertia: boolean; momentum: number; target: (axis: 'x' | 'y', value: number) => number }
+  holding(dragging: boolean): void
+  immediate: boolean | undefined
+}
+
+/** Wire the pointer gesture of one drag to its motion: pickup, resisted follow, and release. */
+function recogniseDrag(el: Element, handle: Element, params: EffectParams, state: DragState): Cleanup {
+  const { options, motion, pickup, resistance, release, holding, immediate } = state
+  const { offset, runners, stop, write } = motion
+  return recognise(
+    handle,
+    {
+      onStart() {
+        stop()
+        options.pickup()
+        holding(true)
+        // Read after `stop()`: a drag begun mid-throw picks up from where the spring had got to,
+        // which is the position under the cursor, not where the throw was heading.
+        pickup.x = offset.x
+        pickup.y = offset.y
+        el.setAttribute('data-kui-dragging', 'true')
+      },
+      onMove(vector) {
+        // Resistance applies to total displacement from rest, not to this gesture's own delta —
+        // a bounded element already pulled to its limit must not get a fresh budget on re-pickup.
+        const limit = options.bounded ? 0 : resistance.bounds
+        write({
+          x: resist(pickup.x + vector.dx, limit, resistance.resistance),
+          y: resist(pickup.y + vector.dy, limit, resistance.resistance),
+        })
+      },
+      onEnd(vector) {
+        holding(false)
+        el.setAttribute('data-kui-dragging', 'false')
+        if (immediate) {
+          const { returns, target } = release
+          write({ x: target('x', returns ? 0 : offset.x), y: target('y', returns ? 0 : offset.y) })
+        } else {
+          settle(runners, offset, vector, release)
+        }
+      },
+    },
+    { axis: params.text('axis', 'both') as 'x' | 'y' | 'both', lock: options.dominant ? 'dominant' : undefined, cancelVelocity: options.enabled },
+  )
+}
+
 /**
  * Drag an element, optionally with bounds resistance, release inertia, and a spring return.
  *
@@ -187,39 +238,15 @@ function prepareDraggable(el: Element, params: EffectParams, ctx: PrepareContext
     if (!dragging && !immediate) retarget(runners, destination, options.target)
   })
 
-  const stopRecognising = recognise(
-    handle,
-    {
-      onStart() {
-        stop()
-        options.pickup()
-        dragging = true
-        // Read after `stop()`: a drag begun mid-throw picks up from where the spring had got to,
-        // which is the position under the cursor, not where the throw was heading.
-        pickup.x = offset.x
-        pickup.y = offset.y
-        el.setAttribute('data-kui-dragging', 'true')
-      },
-      onMove(vector) {
-        // Resistance applies to total displacement from rest, not to this gesture's own delta —
-        // a bounded element already pulled to its limit must not get a fresh budget on re-pickup.
-        write({
-          x: resist(pickup.x + vector.dx, options.bounded ? 0 : bounds, resistance),
-          y: resist(pickup.y + vector.dy, options.bounded ? 0 : bounds, resistance),
-        })
-      },
-      onEnd(vector) {
-        dragging = false
-        el.setAttribute('data-kui-dragging', 'false')
-        if (immediate) {
-          write({ x: target('x', returns ? 0 : offset.x), y: target('y', returns ? 0 : offset.y) })
-        } else {
-          settle(runners, offset, vector, { returns, inertia, momentum, target })
-        }
-      },
-    },
-    { axis: params.text('axis', 'both') as 'x' | 'y' | 'both', lock: options.dominant ? 'dominant' : undefined, cancelVelocity: options.enabled },
-  )
+  const stopRecognising = recogniseDrag(el, handle, params, {
+    options,
+    motion: { offset, runners, stop, write },
+    pickup,
+    resistance: { bounds, resistance },
+    release: { returns, inertia, momentum, target },
+    holding: (value) => { dragging = value },
+    immediate,
+  })
 
   ctx.invalidate()
 

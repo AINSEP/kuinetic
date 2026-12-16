@@ -70,9 +70,7 @@ function pixelGrid(panel: HTMLElement, rect: { width: number; height: number }, 
   }
 }
 
-// One panel per target; controls own registrations, never one another's requests.
-// eslint-disable-next-line max-lines-per-function -- The phase callbacks share this target's owned node and cancellation state.
-function coordinator(target: Element, ctx: PrepareContext) {
+function createCurtainPanel(target: Element, ctx: PrepareContext) {
   const panel = ctx.doc.createElement('div')
   panel.className = 'kui-curtain-panel'
   panel.setAttribute('inert', '')
@@ -82,41 +80,18 @@ function coordinator(target: Element, ctx: PrepareContext) {
     piece.style.setProperty('--kui-piece', String(i))
   }
   const styles = createStyleLedger(target)
-  const sceneBindings = new Map<string, NonNullable<ReturnType<typeof prepareScenes>>>()
-  let active: Request | undefined
-  let timer = 0
-  let users = 0
-  let stopSize: Cleanup | undefined
-  const observer = new MutationObserver(() => cancel())
-  const state = { version: 0, cancel }
-  swapOwners.set(target, state)
 
-  function cancel(): void {
-    ctx.win.clearTimeout(timer)
-    stopSize?.()
-    stopSize = undefined
-    panel.querySelector('.kui-curtain-pixels')?.remove()
-    observer.disconnect()
-    active = undefined
-    panel.remove()
+  function mountPanel(scope: boolean): void {
+    if (scope && ctx.win.getComputedStyle(target).position === 'static') styles.set('position', 'relative')
+    panel.dataset.scope = String(scope)
+    if (scope) panel.removeAttribute('popover')
+    else panel.setAttribute('popover', 'manual')
+    const container = scope ? target : ctx.doc.body
+    container.appendChild(panel)
+    if (!scope && typeof panel.showPopover === 'function') panel.showPopover()
   }
-  function commit(request: Request): void {
-    if (request.committed) return
-    request.committed = true
-    if (request.value === null) target.removeAttribute(request.attribute)
-    else target.setAttribute(request.attribute, request.value)
-    sceneBindings.get(request.attribute)?.update(request.value)
-    request.onCommit()
-    observer.takeRecords()
-  }
-  function finish(): void {
-    if (active) commit(active)
-    cancel()
-  }
-  function quiet(): void {
-    if (ctx.doc.hidden) finish()
-  }
-  function geometry(request: Request): void {
+
+  function geometry(request: Request, finish: Cleanup): Cleanup | undefined {
     const rect = request.scope ? target.getBoundingClientRect() : { left: 0, top: 0, width: ctx.win.innerWidth, height: ctx.win.innerHeight }
     const origin = curtainOrigin({ x: request.x, y: request.y }, rect)
     panel.style.setProperty('--kui-curtain-x', `${origin.x * 100}%`)
@@ -131,8 +106,47 @@ function coordinator(target: Element, ctx: PrepareContext) {
         if (nextWidth !== width || nextHeight !== height) finish()
       })
       if (request.scope) watch.observe(target)
-      stopSize = watch.disconnect
+      return watch.disconnect
     }
+  }
+  return { panel, styles, mountPanel, geometry }
+}
+
+type SceneBindings = Map<string, NonNullable<ReturnType<typeof prepareScenes>>>
+
+function applyCurtainRequest(target: Element, request: Request, sceneBindings: SceneBindings): void {
+  if (request.value === null) target.removeAttribute(request.attribute)
+  else target.setAttribute(request.attribute, request.value)
+  sceneBindings.get(request.attribute)?.update(request.value)
+  request.onCommit()
+}
+
+// The phase callbacks share this target's owned node and cancellation state.
+function curtainPhases(target: Element, ctx: PrepareContext, owned: ReturnType<typeof createCurtainPanel>, sceneBindings: SceneBindings) {
+  const { panel } = owned
+  let active: Request | undefined
+  let timer = 0
+  let stopSize: Cleanup | undefined
+  const observer = new MutationObserver(() => cancel())
+
+  function cancel(): void {
+    ctx.win.clearTimeout(timer)
+    stopSize?.()
+    stopSize = undefined
+    panel.querySelector('.kui-curtain-pixels')?.remove()
+    observer.disconnect()
+    active = undefined
+    panel.remove()
+  }
+  function commit(request: Request): void {
+    if (request.committed) return
+    request.committed = true
+    applyCurtainRequest(target, request, sceneBindings)
+    observer.takeRecords()
+  }
+  function finish(): void {
+    if (active) commit(active)
+    cancel()
   }
   function phase(request: Request, name: 'cover' | 'reveal'): void {
     panel.dataset.shape = request[name]
@@ -144,29 +158,34 @@ function coordinator(target: Element, ctx: PrepareContext) {
       phase(request, 'reveal')
     }, request.duration + 34)
   }
-  function mountPanel(scope: boolean): void {
-    if (scope && ctx.win.getComputedStyle(target).position === 'static') styles.set('position', 'relative')
-    panel.dataset.scope = String(scope)
-    if (scope) panel.removeAttribute('popover')
-    else panel.setAttribute('popover', 'manual')
-    const container = scope ? target : ctx.doc.body
-    container.appendChild(panel)
-    if (!scope && typeof panel.showPopover === 'function') panel.showPopover()
-  }
   function start(request: Request): void {
     active = request
     if (ctx.doc.hidden || ctx.reducedMotion || request.duration === 0) { finish(); return }
-    mountPanel(request.scope)
+    owned.mountPanel(request.scope)
     panel.style.setProperty('--kui-curtain-color', request.color)
     panel.style.setProperty('--kui-curtain-duration', `${request.duration}ms`)
-    geometry(request)
+    const stopWatching = owned.geometry(request, finish)
+    if (stopWatching) stopSize = stopWatching
     observer.observe(target, { attributes: true, attributeFilter: [request.attribute] })
     phase(request, 'cover')
   }
+  return { pending: () => active, start, finish, cancel }
+}
+
+// One panel per target; controls own registrations, never one another's requests.
+function coordinator(target: Element, ctx: PrepareContext) {
+  const owned = createCurtainPanel(target, ctx)
+  const sceneBindings: SceneBindings = new Map()
+  const phases = curtainPhases(target, ctx, owned, sceneBindings)
+  let users = 0
+  swapOwners.set(target, { version: 0, cancel: phases.cancel })
+  const quiet = (): void => {
+    if (ctx.doc.hidden) phases.finish()
+  }
   ctx.doc.addEventListener('visibilitychange', quiet)
   return {
-    pending: () => active,
-    start,
+    pending: phases.pending,
+    start: phases.start,
     registerScenes(attribute: string, selector: string, values: string[]) {
       if (!selector || sceneBindings.has(attribute)) return
       const binding = prepareScenes(target, selector, values, ctx)
@@ -178,10 +197,10 @@ function coordinator(target: Element, ctx: PrepareContext) {
       users++
       const owner = {}
       return { owner, release() {
-        if (active?.owner === owner) cancel()
+        if (phases.pending()?.owner === owner) phases.cancel()
         if (--users > 0) return
-        cancel()
-        styles.restore()
+        phases.cancel()
+        owned.styles.restore()
         sceneBindings.forEach(binding => binding.restore())
         ctx.doc.removeEventListener('visibilitychange', quiet)
         swapOwners.delete(target)

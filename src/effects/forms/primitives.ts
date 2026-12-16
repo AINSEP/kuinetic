@@ -188,12 +188,16 @@ export const RANGE_FILL_PRIMITIVE = jsPrimitiveFromDescriptor(RANGE_FILL_DESCRIP
 
 export { nextStep, prevStep, clampStep, countSteps } from '../step-index.js'
 
-function prepareStepProgress(el: Element, params: EffectParams, ctx: PrepareContext): Cleanup {
-  const label = 'step-progress'
+function createStepResolver(el: Element, params: EffectParams, ctx: PrepareContext, label: string): () => Element[] {
   const selector = resolveTarget(params.text('target'), ctx, label)
   const scope = scopeParam(params, 'page')
-  const resolveSteps = (): Element[] => [...(selector ? queryScoped(el, ctx, selector, scope) : el.children)]
+  return () => [...(selector ? queryScoped(el, ctx, selector, scope) : el.children)]
     .filter(node => !node.closest(`[${DECK_CONTROLS_ATTR}]`))
+}
+
+function prepareStepProgress(el: Element, params: EffectParams, ctx: PrepareContext): Cleanup {
+  const label = 'step-progress'
+  const resolveSteps = createStepResolver(el, params, ctx, label)
   const slides = resolveSteps()
   const restoreDrag = suppressSlideImageDrag(slides)
   const stepByInput = (direction: 1 | -1): void => {

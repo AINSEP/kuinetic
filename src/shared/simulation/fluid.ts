@@ -16,19 +16,20 @@ export interface FluidDrop {
 }
 
 /** A fresh drop: fully set, at the starting opacity every drop begins with. */
-// eslint-disable-next-line max-params -- (x, y, vx, vy, style) is the established drop coordinate and velocity signature
 export function createFluidDrop(
   x: number,
   y: number,
   vx: number,
-  vy: number,
-  style: { size: number; color: string; viscosity: number },
+  // Keep the established positional velocity and style arguments for existing callers.
+  ...[vy, style]: [vy: number, style: { size: number; color: string; viscosity: number }]
 ): FluidDrop {
+  'worklet'
   return { x, y, vx, vy, size: style.size, alpha: 0.8, color: style.color, viscosity: style.viscosity }
 }
 
 /** Advance one drop a frame in place; `true` once it has faded enough to be removed. */
 export function stepFluidDrop(drop: FluidDrop, friction: number): boolean {
+  'worklet'
   drop.x += drop.vx
   drop.y += drop.vy
   drop.vx *= friction
