@@ -5,6 +5,15 @@ version numbers are assigned at release.
 
 ## [Unreleased]
 
+### Fixed
+
+- **Split text reads stacked lines as separate words.** Where only a `<br>` or a block box sat
+  between two words, the screen-reader copy glued them together ("Makeit"). It now carries a
+  `<br>` there; its text content is unchanged.
+- **Word and line splits keep punctuation with its word across inline elements.** In
+  `<em>Hello</em>, world` the comma was counted as a word of its own.
+- **`kuinetic/native` word splits attach opening punctuation to the next word**, as the web does.
+
 ## [0.6.0] — 2026-12-15
 
 ### Added
