@@ -47,6 +47,55 @@ export function segmentWords(text: string, segmenter: SegmenterFactory): WordTok
   }))
 }
 
+/** A word with its punctuation (`animated`), or the whitespace between two of them. */
+export interface WordRun {
+  readonly text: string
+  readonly animated: boolean
+}
+
+const OPENING_PUNCTUATION = /^[\p{Ps}\p{Pi}¿¡]$/u
+
+/**
+ * Group word tokens into the units a word split animates. Opening punctuation joins the next word;
+ * other punctuation joins the preceding one. A punctuation run with no word gets its own run.
+ * Only whitespace stays unanimated, and the runs join back into the source string.
+ *
+ * @complexity O(n) time and space in text length.
+ */
+export function groupWordRuns(tokens: readonly WordToken[], segmenter: SegmenterFactory): WordRun[] {
+  const runs: { text: string; animated: boolean }[] = []
+  let preceding: { text: string } | null = null
+  let leading = ''
+  const push = (text: string, animated: boolean) => {
+    const run = { text, animated }
+    runs.push(run)
+    return run
+  }
+  const flushLeading = () => {
+    if (leading) push(leading, true)
+    leading = ''
+  }
+  const units = tokens.flatMap((token) => token.isWord
+    ? [token]
+    : segmentGraphemes(token.text, segmenter).map((text) => ({ text, isWord: false })))
+  for (const { text, isWord } of units) {
+    if (isWord) {
+      preceding = push(leading + text, true)
+      leading = ''
+    } else if (text.trim() === '') {
+      flushLeading()
+      preceding = null
+      push(text, false)
+    } else if (leading || OPENING_PUNCTUATION.test(text) || !preceding) {
+      leading += text
+    } else {
+      preceding.text += text
+    }
+  }
+  flushLeading()
+  return runs
+}
+
 /** Two measured tops within this many pixels are one line: sub-pixel rounding, not a wrap. */
 export const LINE_TOLERANCE_PX = 1
 

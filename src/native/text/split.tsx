@@ -2,7 +2,7 @@ import { StyleSheet, View } from 'react-native'
 import type { TextProps, TextStyle } from 'react-native'
 import Animated, { useAnimatedStyle } from 'react-native-reanimated'
 import { SPLIT_TRACK_SETS } from '../../shared/text/reveal.js'
-import { segmentGraphemes, segmentWords } from '../../shared/text/segments.js'
+import { groupWordRuns, segmentGraphemes, segmentWords } from '../../shared/text/segments.js'
 import { timeMs } from '../../shared/timing/sequence.js'
 import type { ResolvedEffect } from '../compile/resolve.js'
 import type { KuiController } from '../playhead/index.js'
@@ -61,16 +61,7 @@ export function splitProblem(split: SplitTrack, text: string | undefined) {
 }
 
 export function splitRuns(text: string, unit: Exclude<Unit, 'lines'>): Run[] {
-  if (unit === 'words') {
-    const runs: Run[] = []
-    for (const token of segmentWords(text, segmenter)) {
-      const animated = /\S/u.test(token.text)
-      const preceding = runs.at(-1)
-      if (!token.isWord && animated && preceding?.animated) preceding.text += token.text
-      else runs.push({ text: token.text, animated })
-    }
-    return runs
-  }
+  if (unit === 'words') return groupWordRuns(segmentWords(text, segmenter), segmenter)
   return segmentGraphemes(text, segmenter).map((text) => ({ text, animated: /\S/u.test(text) }))
 }
 

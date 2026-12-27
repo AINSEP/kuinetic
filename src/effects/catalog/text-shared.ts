@@ -6,6 +6,7 @@ import type { Reporter } from '../../core/reporter.js'
 import type { Cleanup, EffectParams } from '../../core/types.js'
 import {
   bucketByLine,
+  groupWordRuns,
   segmentGraphemes as segmentGraphemesWith,
   segmentWords as segmentWordsWith,
 } from '../../shared/text/segments.js'
@@ -104,6 +105,7 @@ export function installSplitLayers(el: Element, doc: Document, preserveMarkup = 
   // `Node.textContent` is only ever `null` for a `Document`/`DocumentType` node per the DOM spec;
   // `el: Element` can never be one, so this is always a string.
   const originalText = el.textContent!.trim()
+  const readingCopy = preserveMarkup ? readingNodes(el, originalText, doc) : [originalText]
   const restoreChildren = captureChildren(el)
   const decorative = doc.createElement('span')
   decorative.setAttribute('aria-hidden', 'true')
@@ -112,7 +114,7 @@ export function installSplitLayers(el: Element, doc: Document, preserveMarkup = 
 
   const srOnly = doc.createElement('span')
   srOnly.className = SR_ONLY_CLASS
-  srOnly.textContent = originalText
+  srOnly.append(...readingCopy)
 
   el.textContent = ''
   el.append(decorative, srOnly)
@@ -123,6 +125,50 @@ export function installSplitLayers(el: Element, doc: Document, preserveMarkup = 
     originalText,
     restore: restoreChildren,
   }
+}
+
+/** Whether `el` ends the current visual line by itself: an explicit break or a block-level box. */
+function breaksLine(el: Element, doc: Document): boolean {
+  if (el.localName === 'br') return true
+  return /^(block|flow-root|flex|grid|list-item|table)/.test(doc.defaultView!.getComputedStyle(el).display)
+}
+
+/** The text under `parent` in document order, with `null` wherever a line breaks. */
+function* textAndBreaks(parent: Node, doc: Document): Generator<string | null> {
+  for (const node of parent.childNodes) {
+    if (node.nodeType === 3) yield (node as Text).data
+    if (node.nodeType !== 1) continue
+    const breaks = breaksLine(node as Element, doc)
+    if (breaks) yield null
+    yield* textAndBreaks(node, doc)
+    if (breaks) yield null
+  }
+}
+
+/**
+ * The nodes of the reading copy: the trimmed text, with a `<br>` wherever only a break or a block
+ * box separated two words. Its `textContent` stays the authored one. Must run while `el` is still
+ * attached, so computed display is the authored one.
+ *
+ * @complexity O(n) time and space in subtree size.
+ * @overallScore 100
+ */
+function readingNodes(el: Element, originalText: string, doc: Document): (Node | string)[] {
+  const lines = ['']
+  let broken = false
+  for (const part of textAndBreaks(el, doc)) {
+    if (part === null) {
+      broken = true
+      continue
+    }
+    if (broken && /\S$/.test(lines.at(-1)!) && /^\S/.test(part)) lines.push('')
+    broken &&= part === ''
+    lines[lines.length - 1] += part
+  }
+  if (lines.length === 1) return [originalText]
+  lines[0] = lines[0]!.trimStart()
+  lines.push(lines.pop()!.trimEnd())
+  return lines.flatMap((line, index) => (index === 0 ? [line] : [doc.createElement('br'), line]))
 }
 
 /** Clone before detaching: originals (including text nodes and listeners) remain untouched. */
@@ -394,60 +440,27 @@ export function appendCharSpans(container: Element, doc: Document, text: string)
   return spans
 }
 
-interface WordSpanState {
-  container: Element
-  doc: Document
-  spans: HTMLElement[]
-  preceding: HTMLElement | null
-  leading: string
-}
-
-/** Add one indexed animated item, including a punctuation-only run when needed. */
-function appendWordItem(state: WordSpanState, value: string): HTMLElement {
-  const span = state.doc.createElement('span')
-  markItem(span, state.spans.length)
-  span.textContent = value
-  state.container.append(span)
-  state.spans.push(span)
-  return span
-}
-
-/** Route non-word graphemes to a neighboring word, an item, or bare whitespace. */
-function appendNonWordToken(state: WordSpanState, value: string): void {
-  for (const segment of segmentGraphemes(value)) {
-    if (segment.trim() === '') {
-      if (state.leading) appendWordItem(state, state.leading)
-      state.leading = ''
-      state.preceding = null
-      state.container.append(state.doc.createTextNode(segment))
-    } else if (state.leading || /^[\p{Ps}\p{Pi}¿¡]$/u.test(segment) || !state.preceding) {
-      state.leading += segment
-    } else {
-      state.preceding.textContent += segment
-    }
-  }
-}
-
 /**
- * Split text into animated words. Opening punctuation joins the next word; other punctuation
- * joins the preceding word. A punctuation run without a word gets its own item. Only whitespace
+ * Split text into animated words, punctuation attached as `groupWordRuns` decides. Only whitespace
  * stays outside the items, preserving natural wrapping and spacing.
  *
  * @complexity O(n) time and space in segment count.
  * @overallScore 100
  */
 export function appendWordSpans(container: Element, doc: Document, text: string): HTMLElement[] {
-  const state: WordSpanState = { container, doc, spans: [], preceding: null, leading: '' }
-  for (const token of segmentWords(text)) {
-    if (!token.isWord) {
-      appendNonWordToken(state, token.text)
+  const spans: HTMLElement[] = []
+  for (const run of groupWordRuns(segmentWords(text), intlSegmenter)) {
+    if (!run.animated) {
+      container.append(doc.createTextNode(run.text))
       continue
     }
-    state.preceding = appendWordItem(state, state.leading + token.text)
-    state.leading = ''
+    const span = doc.createElement('span')
+    markItem(span, spans.length)
+    span.textContent = run.text
+    container.append(span)
+    spans.push(span)
   }
-  if (state.leading) appendWordItem(state, state.leading)
-  return state.spans
+  return spans
 }
 
 /**
@@ -579,17 +592,126 @@ function splitAuthoredTree(unit: SplitUnit, container: Element, doc: Document): 
     items.push(...split(fragment, doc, node.data))
     node.replaceWith(...fragment.childNodes)
   }
-  if (unit === 'lines') return wrapStructuredLines(container, doc, items)
-  items.forEach((item, index) => markItem(item, index))
-  return items
+  const joined = unit === 'chars' ? items : joinSplitPunctuation(container, doc, items)
+  if (unit === 'lines') return wrapStructuredLines(container, doc, joined)
+  joined.forEach((item, index) => markItem(item, index))
+  return joined
+}
+
+const HAS_WORD = /[\p{L}\p{N}]/u
+const OPENS_WORD = /^[\p{Ps}\p{Pi}¿¡]+$/u
+
+/**
+ * The items under `parent` in document order, with `null` wherever punctuation may not reach
+ * across: whitespace, a break or block edge, or a textless element such as an image.
+ */
+function* itemsAndGaps(parent: Node, doc: Document, items: ReadonlySet<Node>): Generator<HTMLElement | null> {
+  for (const node of parent.childNodes) {
+    if (node.nodeType === 1) yield* elementItemsAndGaps(node as HTMLElement, doc, items)
+    else if (node.nodeType === 3 && /^\s+$/.test((node as Text).data)) yield null
+  }
+}
+
+function* elementItemsAndGaps(el: HTMLElement, doc: Document, items: ReadonlySet<Node>): Generator<HTMLElement | null> {
+  if (items.has(el)) {
+    yield el
+    return
+  }
+  const separates = breaksLine(el, doc) || el.textContent === ''
+  if (separates) yield null
+  yield* itemsAndGaps(el, doc, items)
+  if (separates) yield null
+}
+
+/**
+ * Items grouped into stretches with no gap between them — the only places punctuation may join a
+ * word.
+ *
+ * @complexity O(n) time and space in subtree size.
+ * @overallScore 100
+ */
+function touchingItems(container: Element, doc: Document, items: ReadonlySet<Node>): HTMLElement[][] {
+  const groups: HTMLElement[][] = [[]]
+  for (const item of itemsAndGaps(container, doc, items)) {
+    if (item) groups.at(-1)!.push(item)
+    else groups.push([])
+  }
+  return groups
+}
+
+/** The outermost wrapper below `container` that holds nothing but `item`'s text. */
+function soleWrapper(item: Element, container: Element): Element {
+  let node = item
+  for (let parent = node.parentElement as Element; parent !== container; parent = node.parentElement as Element) {
+    if (parent.textContent !== item.textContent) break
+    node = parent
+  }
+  return node
+}
+
+/**
+ * Make `word` and the adjacent `mark` one item. When their wrappers are siblings, a new item goes
+ * around both, so neither picks up the other's styling. Otherwise the word sits inside a longer
+ * element, and the punctuation (with its own wrapper) moves in beside it.
+ *
+ * @complexity O(d + s) time in wrapper depth and sibling count; O(s) space.
+ * @overallScore 100
+ */
+function joinItems(word: HTMLElement, mark: HTMLElement, before: boolean, container: Element): HTMLElement {
+  const wordBox = soleWrapper(word, container)
+  const markBox = soleWrapper(mark, container)
+  mark.removeAttribute('class')
+  if (wordBox.parentNode !== markBox.parentNode) {
+    if (before) word.prepend(markBox)
+    else word.append(markBox)
+    return word
+  }
+  const [first, last] = before ? [markBox, wordBox] : [wordBox, markBox]
+  const item = word.ownerDocument.createElement('span')
+  item.className = word.className
+  word.removeAttribute('class')
+  first.before(item)
+  while (item.nextSibling !== last) item.append(item.nextSibling!)
+  item.append(last)
+  return item
+}
+
+/** Attach each punctuation item in one touching group to its word, opening marks forward. */
+function joinGroup(group: HTMLElement[], container: Element): HTMLElement[] {
+  const joined: HTMLElement[] = []
+  let leading: HTMLElement[] = []
+  for (const item of group) {
+    const text = item.textContent!
+    if (HAS_WORD.test(text)) {
+      joined.push(leading.reduceRight((word, mark) => joinItems(word, mark, true, container), item))
+      leading = []
+    } else if (leading.length > 0 || OPENS_WORD.test(text) || joined.length === 0) {
+      leading.push(item)
+    } else {
+      joined.push(joinItems(joined.pop()!, item, false, container))
+    }
+  }
+  return [...joined, ...leading]
+}
+
+/**
+ * Each text node is segmented alone, so punctuation just past an inline element's edge
+ * (`<em>Hello</em>, world`) comes out as an item of its own. Join it to its word, by the same
+ * rule `groupWordRuns` applies inside one string.
+ *
+ * @complexity O(n) time and space in subtree size.
+ * @overallScore 100
+ */
+function joinSplitPunctuation(container: Element, doc: Document, items: HTMLElement[]): HTMLElement[] {
+  if (items.every((item) => HAS_WORD.test(item.textContent!))) return items
+  return touchingItems(container, doc, new Set(items)).flatMap((group) => joinGroup(group, container))
 }
 
 /** Block boxes and explicit breaks divide line scopes, independent of their measured top. */
 function lineBoundaries(container: Element, doc: Document): Set<Element> {
   const boundaries = new Set<Element>()
   for (const el of container.querySelectorAll('*')) {
-    const display = doc.defaultView!.getComputedStyle(el).display
-    if (el.localName !== 'br' && !/^(block|flow-root|flex|grid|list-item|table)/.test(display)) continue
+    if (!breaksLine(el, doc)) continue
     for (let parent: Element | null = el; parent && parent !== container; parent = parent.parentElement) {
       boundaries.add(parent)
     }

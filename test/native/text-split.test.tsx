@@ -7,7 +7,7 @@ import type { ReactTestRenderer } from 'react-test-renderer'
 import * as worklets from 'react-native-worklets'
 import { Kui, useKui } from '../../src/native/index'
 import type { KuiController, KuiTextProps } from '../../src/native/index'
-import { runProgress } from '../../src/native/text/split'
+import { runProgress, splitRuns } from '../../src/native/text/split'
 import { answerOs } from './os'
 
 const mockFrames = new Set<{ tick(info: { timeSincePreviousFrame: number }): void; active: boolean }>()
@@ -90,6 +90,17 @@ it('[preset split-chars] paints three grapheme runs with the authored stagger an
   view.seek(1)
   glyphs(view.tree).forEach((node) => expect(node).toHaveAnimatedStyle({ opacity: 1 }))
   expect(title(view.tree).props.accessibilityLabel).toBe('A👩🏽‍💻é')
+})
+
+it.each([
+  ['“Hello,” she said.', ['“Hello,”', 'she', 'said.']],
+  ['(Hello) [world]', ['(Hello)', '[world]']],
+  ['¿Qué? ¡Sí!', ['¿Qué?', '¡Sí!']],
+  ['one — two', ['one', '—', 'two']],
+])('attaches opening punctuation to the next word, as the web does: %s', (source, expected) => {
+  const runs = splitRuns(source, 'words')
+  expect(runs.filter((run) => run.animated).map((run) => run.text)).toEqual(expected)
+  expect(runs.map((run) => run.text).join('')).toBe(source)
 })
 
 it('[preset split-words] uses logical RTL order, animates punctuation with its word, and preserves author accessibility props', () => {
