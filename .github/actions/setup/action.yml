@@ -1,0 +1,46 @@
+name: Set up the workspace
+description: Node, dependencies and, on request, the build job's output and Chromium. Run after actions/checkout.
+
+inputs:
+  build-output:
+    description: Download what the `build` job produced, so no job builds it a second time.
+    default: 'false'
+  chromium:
+    description: Install the Chromium the real-browser scripts drive.
+    default: 'false'
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@v7
+      with:
+        node-version: 22
+        cache: npm
+
+    - run: npm ci
+      shell: bash
+
+    - uses: actions/download-artifact@v4
+      if: inputs.build-output == 'true'
+      with:
+        name: build-output
+
+    # `scripts/browser-harness.mjs` resolves Chromium through `playwright-core` (see its own comment:
+    # preference order is an installed `playwright-core`, then `playwright`, then
+    # `PLAYWRIGHT_MODULE`). `playwright-core` deliberately ships without a postinstall browser
+    # download — that's the difference from the full `playwright` package — so `npm ci` alone leaves
+    # no browser binary on the runner and every browser check would fail on "no visible change" for
+    # reasons that have nothing to do with the effects under test. `--with-deps` also pulls the
+    # system libraries (fonts, GTK, ...) a fresh Ubuntu runner needs to launch Chromium headless at
+    # all.
+    - name: Cache Playwright's Chromium download
+      if: inputs.chromium == 'true'
+      uses: actions/cache@v6
+      with:
+        path: ~/.cache/ms-playwright
+        key: playwright-chromium-${{ hashFiles('package-lock.json') }}
+
+    - name: Install the Chromium the browser scripts drive
+      if: inputs.chromium == 'true'
+      shell: bash
+      run: npx playwright-core install --with-deps chromium

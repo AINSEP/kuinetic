@@ -1,17 +1,33 @@
 name: CI
 
-# There was no CI configuration in this repo before this file — `npm run ci` (package.json) is
-# the first place the full gate is composed, and this workflow is what actually runs it on push
-# and PR. See the tier ordering there: cheap static checks first, `vitest` next, the real-browser
-# suite last, because it is by far the slowest tier and the one most worth failing fast ahead of.
+# Every check is its own step, and steps keep going after a failure (`if: !cancelled()`), so one run
+# reports everything that is wrong; a job still ends red if any of its steps did. `build` builds the
+# library and the demo once and the other jobs download that output, running the `*:built` form of
+# each npm script (the plain form builds first, for a developer). `npm run ci` is the local mirror.
+#
+# `publish.yml` calls this whole file (`workflow_call`), so a release passes these same checks at the
+# commit being published.
 
 on:
   push:
     branches: [main]
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+  workflow_call:
+
+# A newer run on the same branch replaces the older one. Runs on main are never replaced: each gets a
+# group of its own, because a shared group would still cancel a *queued* main run. `head.label` is
+# `owner:branch`, so a fork's branch named `main` cannot collide with the real one.
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.head.label || github.ref_name }}-${{ github.ref == 'refs/heads/main' && github.run_id || '' }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+permissions:
+  contents: read
 
 jobs:
   security:
+    if: ${{ github.event_name != 'pull_request' || !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -26,9 +42,11 @@ jobs:
           node-version: 22
 
       - name: Audit production dependencies
+        if: ${{ !cancelled() }}
         run: npm audit --omit=dev --audit-level=high
 
       - name: Scan Git history for secrets
+        if: ${{ !cancelled() }}
         working-directory: ${{ runner.temp }}
         run: |
           archive=gitleaks_8.30.1_linux_x64.tar.gz
@@ -39,85 +57,154 @@ jobs:
           ./gitleaks git --redact --no-banner \
             --gitleaks-ignore-path "$GITHUB_WORKSPACE/.gitleaksignore" "$GITHUB_WORKSPACE"
 
-  ci:
+  build:
+    if: ${{ github.event_name != 'pull_request' || !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
 
-      - uses: actions/setup-node@v7
+      - uses: ./.github/actions/setup
+
+      - run: npm run build:dist
+
+      - run: npm run build
+
+      - uses: actions/upload-artifact@v4
         with:
-          node-version: 22
-          cache: npm
+          name: build-output
+          path: |
+            dist/
+            demo/kuinetic*
+            demo/tailwind.css
+          if-no-files-found: error
 
-      - run: npm ci
-
-      # `test:browser` drives `scripts/browser-harness.mjs`, which resolves Chromium through
-      # `playwright-core` (see its own comment: preference order is an installed `playwright-core`,
-      # then `playwright`, then `PLAYWRIGHT_MODULE`). `playwright-core` deliberately ships without a
-      # postinstall browser download — that's the difference from the full `playwright` package —
-      # so `npm ci` alone leaves no browser binary on the runner and every `test:browser` check
-      # would fail on "no visible change" for reasons that have nothing to do with the effects
-      # under test. `--with-deps` also pulls the system libraries (fonts, GTK, ...) a fresh Ubuntu
-      # runner needs to launch Chromium headless at all.
-      - name: Cache Playwright's Chromium download
-        uses: actions/cache@v6
-        with:
-          path: ~/.cache/ms-playwright
-          key: playwright-chromium-${{ hashFiles('package-lock.json') }}
-
-      - name: Install the Chromium the browser-test tier drives
-        run: npx playwright-core install --with-deps chromium
-
-      - run: npm run ci
-
-  # Required: the React Native contract. Jest (jest-expo) runs the mocked RNGH 3 / Reanimated 4
-  # suite with a 100% gate on `src/native/**`; verify:native installs the real `npm pack` tarball
-  # into an isolated Expo SDK 58 fixture and exports it with Metro for iOS and Android. Mocks and
-  # Metro verify contracts and packaging only; device behaviour is verified separately. It runs
-  # beside `ci` (the web gate, unchanged) at every SHA.
-  native:
+  static:
+    needs: build
+    if: ${{ !cancelled() && (github.event_name != 'pull_request' || !github.event.pull_request.draft) }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
 
-      - uses: actions/setup-node@v7
+      - uses: ./.github/actions/setup
         with:
-          node-version: 22
-          cache: npm
+          build-output: 'true'
 
-      - run: npm ci
+      - run: npm run check:generated
+        if: ${{ !cancelled() }}
 
-      - run: npm run test:native
+      - run: npm run typecheck
+        if: ${{ !cancelled() }}
 
-      - run: npm run verify:native
+      - run: npm run lint
+        if: ${{ !cancelled() }}
 
-  # Advisory: whole-page screenshots of every demo page. Baselines are gitignored and only mean
-  # something on the machine that wrote them, so CI captures without comparing and uploads the
-  # pictures for a human to look at. `continue-on-error` keeps it from ever failing the run — it
-  # stays out of the gate until its false-positive rate is known (see scripts/visual-regression-pages.mjs).
+      - run: npm run lint:deps
+        if: ${{ !cancelled() }}
+
+      - run: npm run lint:dead
+        if: ${{ !cancelled() }}
+
+      - run: npm run check:css-coverage:built
+        if: ${{ !cancelled() }}
+
+      - run: npm run verify:tiers:built
+        if: ${{ !cancelled() }}
+
+      - run: npm run verify:pack:built
+        if: ${{ !cancelled() }}
+
+      - run: npm run verify:standalone:built
+        if: ${{ !cancelled() }}
+
+      - run: npm run size:built
+        if: ${{ !cancelled() }}
+
+  unit:
+    needs: build
+    if: ${{ !cancelled() && (github.event_name != 'pull_request' || !github.event.pull_request.draft) }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: ./.github/actions/setup
+        with:
+          build-output: 'true'
+
+      - run: npm run test:coverage
+        if: ${{ !cancelled() }}
+
+  browser:
+    needs: build
+    if: ${{ !cancelled() && (github.event_name != 'pull_request' || !github.event.pull_request.draft) }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: ./.github/actions/setup
+        with:
+          build-output: 'true'
+          chromium: 'true'
+
+      - run: npm run check:showcase:built
+        if: ${{ !cancelled() }}
+
+      - run: npm run test:browser:built
+        if: ${{ !cancelled() }}
+
+  # Pixel canaries. No baselines are committed (they only mean something on the machine that wrote
+  # them), so this job first writes them as the base commit renders on this very runner, then compares
+  # this commit against those. The base is the previous tip for a push to a branch, and otherwise the
+  # first parent (the target branch for a pull request's merge commit, the previous commit for a tag).
+  # A red run here means this change altered what a canary paints; read the uploaded report.
+  visual:
+    needs: build
+    if: ${{ !cancelled() && (github.event_name != 'pull_request' || !github.event.pull_request.draft) }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - uses: ./.github/actions/setup
+        with:
+          build-output: 'true'
+          chromium: 'true'
+
+      - name: Write baselines from the base commit
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          if ! git cat-file -e "${BEFORE:-none}^{commit}" 2>/dev/null; then BEFORE="$(git rev-parse HEAD^1)"; fi
+          npm run test:visual:baseline -- "$BEFORE"
+
+      - run: npm run test:visual:built
+        if: ${{ !cancelled() }}
+
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: visual-canaries
+          path: .artifacts/visual-diff-report.html
+          if-no-files-found: ignore
+
+  # Advisory: whole-page screenshots of every demo page, about 19 minutes. It captures without
+  # comparing and uploads the pictures for a human to look at. `continue-on-error` keeps it from ever
+  # failing the run — it stays out of the gate until its false-positive rate is known (see
+  # scripts/visual-regression-pages.mjs).
   visual-pages:
+    needs: build
+    if: ${{ !cancelled() && (github.event_name != 'pull_request' || !github.event.pull_request.draft) }}
     runs-on: ubuntu-latest
     continue-on-error: true
     steps:
       - uses: actions/checkout@v7
 
-      - uses: actions/setup-node@v7
+      - uses: ./.github/actions/setup
         with:
-          node-version: 22
-          cache: npm
+          build-output: 'true'
+          chromium: 'true'
 
-      - run: npm ci
-
-      - name: Cache Playwright's Chromium download
-        uses: actions/cache@v6
-        with:
-          path: ~/.cache/ms-playwright
-          key: playwright-chromium-${{ hashFiles('package-lock.json') }}
-
-      - name: Install the Chromium the page captures drive
-        run: npx playwright-core install --with-deps chromium
-
-      - run: npm run build && node scripts/visual-regression-pages.mjs --capture-only
+      - run: node scripts/visual-regression-pages.mjs --capture-only
 
       - uses: actions/upload-artifact@v4
         if: always()
@@ -125,3 +212,24 @@ jobs:
           name: visual-pages
           path: .artifacts/visual-pages/
           if-no-files-found: ignore
+
+  # Required: the React Native contract. Jest (jest-expo) runs the mocked RNGH 3 / Reanimated 4
+  # suite with a 100% gate on `src/native/**`; verify:native installs the real `npm pack` tarball
+  # into an isolated Expo SDK 58 fixture and exports it with Metro for iOS and Android. Mocks and
+  # Metro verify contracts and packaging only; device behaviour is verified separately.
+  native:
+    needs: build
+    if: ${{ !cancelled() && (github.event_name != 'pull_request' || !github.event.pull_request.draft) }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: ./.github/actions/setup
+        with:
+          build-output: 'true'
+
+      - run: npm run test:native
+        if: ${{ !cancelled() }}
+
+      - run: npm run verify:native:built
+        if: ${{ !cancelled() }}
