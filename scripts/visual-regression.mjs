@@ -4,12 +4,11 @@
  * clip-path, blend modes, backdrop-filter, and SVG stroke. `filter: blur(4px)` as a *string* proves
  * nothing about whether the compositor actually painted a blurred result; only a pixel can.
  *
- * Deliberately advisory (`npm run test:visual`), **not** part of `npm run ci`: every screenshot
+ * Not part of `npm run ci`, because it needs baselines (CI writes them from the base commit with
+ * `visual-baseline-from-ref.mjs` and runs this as its own job): every screenshot
  * here is one frame of a real animation, frozen by pausing/seeking a `getAnimations()` timeline —
  * which is the same freezing trick `effect-sweep.test.mjs`/`three-d-depth.test.mjs` use for their
- * assertions, not a new one invented for this file. It stays outside `ci` until its false-positive
- * rate across real runs is known; promoting it is a decision for whoever is watching that rate, not
- * something this script should decide for itself by wiring in silently.
+ * assertions, not a new one invented for this file.
  *
  * Scope is deliberately smaller than "every effect in the catalog": ~13 canaries across the four
  * pathways with real presence in the library (filter, background/gradient, clip-path, SVG stroke),

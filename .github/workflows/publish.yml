@@ -6,10 +6,10 @@ name: Publish to npm
 # Actions, repo AINSEP/kuinetic, workflow `publish.yml`). jsDelivr and unpkg then pick up the new
 # version on their own.
 #
-# This deliberately does not run `npm run ci`: that gate includes the 100% coverage thresholds and
-# the browser tier, which are verified before tagging, not re-litigated at publish time. It does
-# re-check the cheap things a broken publish would come from: the tag matches package.json, the
-# types compile, and the dist build succeeds.
+# Nothing is published unless every check in `ci.yml` passes for the exact commit being published:
+# the `checks` job runs that workflow on this run's commit and `publish` needs all of it. The publish
+# job still re-checks what a broken publish would come from: the tag matches package.json, the types
+# compile, and the dist build succeeds.
 #
 # `workflow_dispatch` is for re-running a publish by hand (e.g. a tag pushed before this file
 # existed); it publishes whatever version package.json holds on the chosen ref.
@@ -21,11 +21,21 @@ on:
 
 permissions:
   contents: read
-  id-token: write
+
+concurrency:
+  group: publish-${{ github.workflow }}-${{ github.ref_name }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
+  checks:
+    uses: ./.github/workflows/ci.yml
+
   publish:
+    needs: checks
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
     steps:
       - uses: actions/checkout@v7
 
