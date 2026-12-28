@@ -137,7 +137,7 @@ export function createScrollScheduler(deps: SchedulerDeps = defaultDeps()): Scro
       if (!entry.dirty || entry.subscribers.size === 0) continue
       entry.dirty = false
       const frame: ScrollFrame = { metrics: entry.root.metrics(), epoch }
-      for (const subscriber of [...entry.subscribers]) subscriber(frame)
+      for (const subscriber of Array.from(entry.subscribers)) subscriber(frame)
     }
   }
 

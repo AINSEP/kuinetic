@@ -78,7 +78,7 @@ export function settleRun({ host, frame, elapsed, state, direction, runId }: Cor
   })
   frame.setActive(false)
   publishIntent(host)
-  if (notify) for (const listener of [...host.listeners]) listener()
+  if (notify) for (const listener of Array.from(host.listeners)) listener()
 }
 
 /** Cancel and reverse. */

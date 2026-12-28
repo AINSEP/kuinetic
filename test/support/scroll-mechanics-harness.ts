@@ -41,7 +41,7 @@ export function fakeScheduler(): FakeScheduler {
     rootCount: () => (subscribers.size > 0 ? 1 : 0),
     destroy: () => subscribers.clear(),
     emit(scrollTop, epoch = 0) {
-      for (const subscriber of [...subscribers]) {
+      for (const subscriber of Array.from(subscribers)) {
         subscriber({
           metrics: { scrollTop, scrollLeft: 0, viewportWidth: 1000, viewportHeight: 800, viewportTop: 0, viewportLeft: 0 },
           epoch,

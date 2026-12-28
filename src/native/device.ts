@@ -27,7 +27,7 @@ function update(patch: Partial<DeviceState>) {
   const next = { ...snapshot, ...patch }
   if (next.reducedMotion === snapshot.reducedMotion && next.reducedKnown === snapshot.reducedKnown && next.active === snapshot.active) return
   snapshot = next
-  for (const listener of [...listeners]) listener()
+  for (const listener of Array.from(listeners)) listener()
 }
 
 function attach(): () => void {

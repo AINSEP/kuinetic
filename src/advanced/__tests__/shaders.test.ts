@@ -2198,7 +2198,7 @@ describe('Advanced Shaders Labs Module', () => {
       // index differently than expected lands on a colour rather than on black.
       const { palette } = buildPalette(['#ff0000', '#0000ff'])
       expect(palette.length).toBe(PALETTE_SIZE * 4)
-      expect([...palette.slice(16, 20)]).toEqual([...palette.slice(4, 8)])
+      expect(Array.from(palette.slice(16, 20))).toEqual(Array.from(palette.slice(4, 8)))
     })
 
     it('reads every CSS angle unit, and answers zero rather than NaN for junk', () => {
@@ -3143,7 +3143,7 @@ describe('the colour parser takes its canvas from the environment', () => {
     expect(opt.backdropRgba).toEqual([0, 1, 0, 1])
     expect(opt.tintRgba).toEqual([0, 1, 0, 1])
     // `buildPalette` too — the two authored stops are the same unlisted colour.
-    expect([...opt.palette!.slice(0, 4)]).toEqual([0, 1, 0, 1])
+    expect(Array.from(opt.palette!.slice(0, 4))).toEqual([0, 1, 0, 1])
   })
 
   it('prepareShaders hands its own resolved environment to the colour parser', () => {

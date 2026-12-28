@@ -323,7 +323,7 @@ function usePlaybackFrame(
     host.done = true
     host.live = false
     host.frame!.setActive(false)
-    for (const listener of [...host.listeners]) listener()
+    for (const listener of Array.from(host.listeners)) listener()
   }, [host])
 
   return useFrameCallback(useCallback((info: FrameInfo) => {

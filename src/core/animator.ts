@@ -1861,8 +1861,8 @@ export class Animator {
     // The group ledger snapshotted whatever the effect ledger had already written, so unwinding
     // it second would put a library value back on top of the author's own.
     releaseStagger(this.root)
-    for (const el of [...this.cadences.keys()]) this.dropCadence(el)
-    for (const el of [...this.liveElements]) this.release(el)
+    for (const el of Array.from(this.cadences.keys())) this.dropCadence(el)
+    for (const el of Array.from(this.liveElements)) this.release(el)
     this.gateWatcher?.destroy()
     this.binder.destroy()
     this.scheduler.destroy()

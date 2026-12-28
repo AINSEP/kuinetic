@@ -1,25 +1,28 @@
-import js from '@eslint/js'
 import sonarjs from 'eslint-plugin-sonarjs'
 import tseslint from 'typescript-eslint'
 import globals from 'globals'
 
 /**
- * Complexity gate.
+ * The second lint pass: only what Oxlint does not have. Oxlint (`.oxlintrc.json`) is the main lint
+ * step and holds every other rule, including `complexity`, the size limits and the import and global
+ * boundaries. Do not add a rule here that Oxlint can run.
  *
- * Both metrics are capped at 10 and are errors, not warnings — the ceiling is enforced by CI
- * rather than asserted in review. A function that genuinely needs more must carry an inline
- * `eslint-disable-next-line` with a comment stating why; that makes every exception visible in
- * the diff and greppable in the repo.
- *
- * - `complexity` counts independent paths through a function (cyclomatic).
- * - `sonarjs/cognitive-complexity` penalises *nesting*, which is what actually makes code hard
- *   to read; a flat 12-case switch scores low, three nested loops score high.
+ * - `sonarjs`, including `sonarjs/cognitive-complexity`, capped at 10 and an error. It penalises
+ *   *nesting*, which is what actually makes code hard to read; a flat 12-case switch scores low,
+ *   three nested loops score high. Many sonarjs rules read types, hence `projectService`. A function
+ *   that genuinely needs more must carry an inline `eslint-disable-next-line` with a comment
+ *   stating why.
+ * - `no-octal` and `no-dupe-args`.
+ * - `no-irregular-whitespace` and `@typescript-eslint/no-unused-vars`, where Oxlint's versions are
+ *   weaker.
  */
 export default tseslint.config(
-  js.configs.recommended,
-  ...tseslint.configs.recommended,
+  // The TypeScript parser and the `@typescript-eslint` plugin, with no rules turned on.
+  tseslint.configs.base,
   sonarjs.configs.recommended,
   {
+    // Also what makes ESLint lint TypeScript at all: it only visits files some `files` matches.
+    files: ['**/*.{js,mjs,cjs,jsx,ts,tsx,mts,cts}'],
     languageOptions: {
       globals: { ...globals.browser },
       parserOptions: {
@@ -28,118 +31,23 @@ export default tseslint.config(
       },
     },
     rules: {
-      complexity: ['error', 10],
       'sonarjs/cognitive-complexity': ['error', 10],
-      'max-depth': ['error', 3],
-      'max-params': ['error', 4],
-      'max-lines-per-function': ['error', { max: 50, skipBlankLines: true, skipComments: true }],
-      '@typescript-eslint/no-non-null-assertion': 'off',
+      'no-octal': 'error',
+      // Oxlint runs both of these too, but misses cases these catch: irregular whitespace inside
+      // template literals and regular expressions, and an unused ambient `declare module`.
+      'no-irregular-whitespace': 'error',
+      '@typescript-eslint/no-unused-vars': 'error',
       'sonarjs/no-nested-functions': 'off',
     },
   },
   {
-    // `src/shared` is the host-free leaf (docs/plans/shared-core-0.5.0.md): no browser global, and
-    // no import from the rest of `src`. `tsconfig.shared.json` rejects DOM types and
-    // dependency-cruiser rejects the edge too; this block makes the failure show up in the editor.
-    files: ['src/shared/**/*.ts'],
-    rules: {
-      'no-restricted-globals': [
-        'error',
-        ...Object.keys(globals.browser).map((name) => ({
-          name,
-          message: 'src/shared is host-free: take what you need as a parameter instead.',
-        })),
-      ],
-      'no-restricted-imports': [
-        'error',
-        {
-          patterns: [
-            {
-              group: [
-                '**/core', '**/core/**', '**/effects', '**/effects/**', '**/showcase', '**/showcase/**',
-                '**/advanced', '**/advanced/**', '**/3d', '**/3d/**', '**/browser', '**/browser/**',
-                '**/notes', '**/notes/**', '**/react', '**/react/**', '**/native', '**/native/**',
-                'node:*',
-              ],
-              message: 'src/shared is a leaf: it may only import from src/shared.',
-            },
-          ],
-        },
-      ],
-    },
-  },
-  {
-    // The catalog is the one shared module that gathers every family's descriptors, and the shared
-    // showcase family lives in `src/shared/showcase/`. The `**/showcase/**` glob above exists to keep
-    // the *web* `src/showcase` out; it cannot tell the two apart by path, so the catalog alone may
-    // name it. Every other restricted path still applies, and `shared-is-a-leaf` in
-    // `.dependency-cruiser.shared.cjs` checks the resolved target, not the spelling.
-    files: ['src/shared/catalog/**/*.ts'],
-    rules: {
-      'no-restricted-imports': [
-        'error',
-        {
-          patterns: [
-            {
-              group: [
-                '**/core', '**/core/**', '**/effects', '**/effects/**',
-                '**/advanced', '**/advanced/**', '**/3d', '**/3d/**', '**/browser', '**/browser/**',
-                '**/notes', '**/notes/**', '**/react', '**/react/**', '**/native', '**/native/**',
-                'node:*',
-              ],
-              message: 'src/shared is a leaf: it may only import from src/shared.',
-            },
-          ],
-        },
-      ],
-    },
-  },
-  {
-    // `src/native` is the React Native host. It consumes `src/shared` and the RN libraries and
-    // nothing else: no web runtime (`core`, `effects`, `browser`, `react`, ...), and no DOM global,
-    // since a native app has none. `src/native/tsconfig.json` rejects DOM types too, and
-    // dependency-cruiser's `native-only-shared-and-rn` rule checks the resolved target.
-    files: ['src/native/**/*.{ts,tsx}'],
-    rules: {
-      'no-restricted-globals': [
-        'error',
-        ...Object.keys(globals.browser)
-          .filter((name) => name !== 'console') // React Native provides `console`.
-          .map((name) => ({
-          name,
-          message: 'src/native has no DOM: use React Native APIs, or take what you need as a parameter.',
-        })),
-      ],
-      'no-restricted-imports': [
-        'error',
-        {
-          patterns: [
-            {
-              group: [
-                '**/core', '**/core/**', '**/effects', '**/effects/**', '**/showcase', '**/showcase/**',
-                '**/advanced', '**/advanced/**', '**/3d', '**/3d/**', '**/browser', '**/browser/**',
-                '**/notes', '**/notes/**', '../react', '../react/**', 'react-dom', 'react-dom/**',
-                'node:*',
-                // src/shared has its own showcase/, 3d-named and similar folders; they are host-free.
-                '!**/shared/**',
-              ],
-              message: 'src/native may only import from src/shared and the React Native libraries.',
-            },
-          ],
-        },
-      ],
-    },
+    // TypeScript files are excluded: the compiler rejects duplicate parameters there.
+    files: ['**/*.{js,mjs,cjs,jsx}'],
+    rules: { 'no-dupe-args': 'error' },
   },
   {
     files: ['test/**/*.{ts,tsx}', 'src/advanced/__tests__/**/*.ts'],
-    rules: {
-      'sonarjs/no-duplicate-string': 'off',
-      // A thorough `it()`/`describe()` block reads better as one place with all its assertions
-      // together than split apart to satisfy a line count; the 50-line cap is a production-code
-      // readability signal that doesn't transfer to test bodies the same way.
-      'max-lines-per-function': 'off',
-      '@typescript-eslint/no-explicit-any': 'off',
-    },
+    rules: { 'sonarjs/no-duplicate-string': 'off' },
   },
   {
     // The jest-expo suite drives React through `react-test-renderer`, which React 19 marks
@@ -151,10 +59,8 @@ export default tseslint.config(
     // Plain Node scripts (build tooling, dev server, Playwright-driven verification) — not
     // library source, not bundled, not type-checked as part of the project. `projectService`
     // requires TS-project membership, which these `.mjs` files intentionally have none of (they
-    // run under plain Node, not the bundler), so the base `typescript-eslint/base` config's parser
-    // is repointed at plain (non-type-aware) parsing here instead of failing with "not found by
-    // the project service". `tseslint.configs.recommended`'s rules are all syntactic — none need
-    // type info — so they still apply in full; only the parser wiring changes.
+    // run under plain Node, not the bundler), so the parser is repointed at plain
+    // (non-type-aware) parsing here instead of failing with "not found by the project service".
     //
     // Globals are both Node's (the scripts themselves) and the browser's (`dev-server.mjs`'s
     // inlined livereload snippet, and every `page.evaluate`/`page.$eval` callback in the
@@ -179,7 +85,7 @@ export default tseslint.config(
     // `test/browser/**/*.mjs` sits under `test/`, so `npm run lint`'s `test` argument would
     // otherwise pull it in as TS-project-checked source; it's plain-Node Playwright suites on the
     // same footing as `scripts/`, just not in scope for this pass. Keep it ignored rather than
-    // silently mis-parsed.
+    // silently mis-parsed. `.oxlintrc.json` ignores the same paths.
     ignores: ['node_modules', 'dist', 'test/browser/**', 'examples/**', 'src/native/path/vendor/**'],
   },
 )
