@@ -1,0 +1,305 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "extends": [
+    "./.oxlintrc.globals.json"
+  ],
+  "categories": {
+    "correctness": "error"
+  },
+  "env": {
+    "builtin": true,
+    "browser": true
+  },
+  "ignorePatterns": [
+    "node_modules",
+    "dist",
+    "test/browser/**",
+    "examples/**",
+    "src/native/path/vendor/**"
+  ],
+  "rules": {
+    "complexity": [
+      "error",
+      10
+    ],
+    "max-depth": [
+      "error",
+      3
+    ],
+    "max-params": [
+      "error",
+      4
+    ],
+    "max-lines-per-function": [
+      "error",
+      {
+        "max": 50,
+        "skipBlankLines": true,
+        "skipComments": true
+      }
+    ],
+    "no-array-constructor": "error",
+    "no-case-declarations": "error",
+    "no-cond-assign": [
+      "error",
+      "except-parens"
+    ],
+    "no-constant-condition": [
+      "error",
+      {
+        "checkLoops": "allExceptWhileTrue"
+      }
+    ],
+    "no-empty": [
+      "error",
+      {
+        "allowEmptyCatch": false
+      }
+    ],
+    "no-empty-pattern": [
+      "error",
+      {
+        "allowObjectPatternsAsParameters": false
+      }
+    ],
+    "no-fallthrough": [
+      "error",
+      {
+        "allowEmptyCase": false,
+        "reportUnusedFallthroughComment": false
+      }
+    ],
+    "no-prototype-builtins": "error",
+    "no-regex-spaces": "error",
+    "no-self-assign": [
+      "error",
+      {
+        "props": true
+      }
+    ],
+    "no-unexpected-multiline": "error",
+    "no-unused-expressions": [
+      "error",
+      {
+        "allowShortCircuit": false,
+        "allowTaggedTemplates": false,
+        "allowTernary": false
+      }
+    ],
+    "no-unused-vars": [
+      "error",
+      {
+        "varsIgnorePattern": "[^\\s\\S]",
+        "argsIgnorePattern": "[^\\s\\S]",
+        "caughtErrorsIgnorePattern": "[^\\s\\S]",
+        "destructuredArrayIgnorePattern": "[^\\s\\S]",
+        "args": "after-used",
+        "caughtErrors": "all",
+        "ignoreRestSiblings": false
+      }
+    ],
+    "use-isnan": [
+      "error",
+      {
+        "enforceForIndexOf": false,
+        "enforceForSwitchCase": true
+      }
+    ],
+    "valid-typeof": [
+      "error",
+      {
+        "requireStringLiterals": false
+      }
+    ],
+    "typescript/ban-ts-comment": "error",
+    "typescript/no-empty-object-type": "error",
+    "typescript/no-explicit-any": "error",
+    "typescript/no-namespace": "error",
+    "typescript/no-require-imports": "error",
+    "typescript/no-unnecessary-type-constraint": "error",
+    "typescript/no-unsafe-function-type": "error",
+    "typescript/no-duplicate-enum-values": "error",
+    "typescript/no-extra-non-null-assertion": "error",
+    "typescript/no-misused-new": "error",
+    "typescript/no-non-null-asserted-optional-chain": "error",
+    "typescript/no-this-alias": "error",
+    "typescript/no-unsafe-declaration-merging": "error",
+    "typescript/no-wrapper-object-types": "error",
+    "typescript/prefer-as-const": "error",
+    "typescript/prefer-namespace-keyword": "error",
+    "typescript/triple-slash-reference": "error"
+  },
+  "overrides": [
+    {
+      "files": [
+        "**/*.{ts,tsx,mts,cts}"
+      ],
+      "rules": {
+        "no-var": "error",
+        "prefer-const": [
+          "error",
+          {
+            "destructuring": "any",
+            "ignoreReadBeforeAssign": false
+          }
+        ],
+        "prefer-rest-params": "error",
+        "prefer-spread": "error"
+      }
+    },
+    {
+      "files": [
+        "**/*.{js,mjs,cjs,jsx}"
+      ],
+      "rules": {
+        "no-undef": [
+          "error",
+          {
+            "typeof": false
+          }
+        ],
+        "no-redeclare": [
+          "error",
+          {
+            "builtinGlobals": true
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "scripts/**/*.mjs",
+        "eslint.config.js",
+        "jest.config.cjs"
+      ],
+      "env": {
+        "node": true,
+        "browser": true
+      },
+      "rules": {}
+    },
+    {
+      "files": [
+        "src/shared/**/*.ts"
+      ],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": [
+                  "**/core",
+                  "**/core/**",
+                  "**/effects",
+                  "**/effects/**",
+                  "**/showcase",
+                  "**/showcase/**",
+                  "**/advanced",
+                  "**/advanced/**",
+                  "**/3d",
+                  "**/3d/**",
+                  "**/browser",
+                  "**/browser/**",
+                  "**/notes",
+                  "**/notes/**",
+                  "**/react",
+                  "**/react/**",
+                  "**/native",
+                  "**/native/**",
+                  "node:*"
+                ],
+                "message": "src/shared is a leaf: it may only import from src/shared."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "src/shared/catalog/**/*.ts"
+      ],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": [
+                  "**/core",
+                  "**/core/**",
+                  "**/effects",
+                  "**/effects/**",
+                  "**/advanced",
+                  "**/advanced/**",
+                  "**/3d",
+                  "**/3d/**",
+                  "**/browser",
+                  "**/browser/**",
+                  "**/notes",
+                  "**/notes/**",
+                  "**/react",
+                  "**/react/**",
+                  "**/native",
+                  "**/native/**",
+                  "node:*"
+                ],
+                "message": "src/shared is a leaf: it may only import from src/shared."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "src/native/**/*.{ts,tsx}"
+      ],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": [
+                  "**/core",
+                  "**/core/**",
+                  "**/effects",
+                  "**/effects/**",
+                  "**/showcase",
+                  "**/showcase/**",
+                  "**/advanced",
+                  "**/advanced/**",
+                  "**/3d",
+                  "**/3d/**",
+                  "**/browser",
+                  "**/browser/**",
+                  "**/notes",
+                  "**/notes/**",
+                  "../react",
+                  "../react/**",
+                  "react-dom",
+                  "react-dom/**",
+                  "node:*",
+                  "!**/shared/**"
+                ],
+                "message": "src/native may only import from src/shared and the React Native libraries."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "test/**/*.{ts,tsx}",
+        "src/advanced/__tests__/**/*.ts"
+      ],
+      "rules": {
+        "max-lines-per-function": "off",
+        "typescript/no-explicit-any": "off"
+      }
+    }
+  ]
+}

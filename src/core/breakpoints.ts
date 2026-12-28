@@ -97,7 +97,7 @@ export function createGateWatcher(
     if (typeof query.addEventListener !== 'function') return
     const handler = (): void => {
       // Snapshot first: `onChange` re-enters `watch`/`unwatch` for the very element it is handed.
-      for (const [el, names] of [...watched]) {
+      for (const [el, names] of Array.from(watched)) {
         if (names.includes(breakpoint)) onChange(el)
       }
     }

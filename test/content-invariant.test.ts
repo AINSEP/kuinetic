@@ -52,7 +52,7 @@ function fakeCtx(el: Element): PrepareContext {
  * sees the same defaulted, validated values it would from a real `data-kui` attribute.
  */
 function buildParams(preset: Preset, primitive: Primitive): { params: EffectParams; values: Record<string, string> } {
-  const authored = { ...(preset.params ?? {}), ...(PARAM_OVERRIDES[preset.name] ?? {}) }
+  const authored = { ...preset.params, ...PARAM_OVERRIDES[preset.name] }
   const values = readParams(authored, primitive.parameters, () => {})
   return { params: createParams(values), values }
 }

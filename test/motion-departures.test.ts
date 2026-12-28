@@ -32,9 +32,9 @@ describe('app-signalled direct-child departures', () => {
     const app = build('<div data-kui="flip-reorder leave:fade"><i>a</i><i>b</i><i>c</i></div>')
     const host = el()
     box(host, () => 0)
-    const rows = [...host.children] as HTMLElement[]
+    const rows = Array.from(host.children) as HTMLElement[]
     for (const row of rows) {
-      box(row, () => [...host.children].filter((node) => (node as HTMLElement).style.position !== 'absolute').indexOf(row) * 40)
+      box(row, () => Array.from(host.children).filter((node) => (node as HTMLElement).style.position !== 'absolute').indexOf(row) * 40)
       animation(row)
     }
     app.start()
@@ -48,7 +48,7 @@ describe('app-signalled direct-child departures', () => {
   it('holds a departing row’s live slide before cancelling survivor FLIP', async () => {
     const app = build('<div data-kui="flip-reorder leave:fade"><i>a</i><i>b</i></div>')
     const host = el()
-    const [a, b] = [...host.children] as HTMLElement[]
+    const [a, b] = Array.from(host.children) as HTMLElement[]
     box(host, () => 0)
     box(a!, () => 0)
     box(b!, () => (a!.style.position === 'absolute' ? 0 : 40) + (Number.parseFloat(b!.style.translate.split(' ').at(-1)!) || 0))
@@ -135,7 +135,7 @@ describe('app-signalled direct-child departures', () => {
     const reporter = collectingReporter()
     const app = build('<div data-kui="flip-reorder leave:fade 300ms"><i>a</i><i>b</i></div>', reporter)
     const host = el()
-    const [a, b] = [...host.children] as HTMLElement[]
+    const [a, b] = Array.from(host.children) as HTMLElement[]
     const top = () => a!.style.position === 'absolute' ? 140 : 100
     box(host, top)
     box(a!, () => a!.style.position === 'absolute' ? top() + Number.parseFloat(a!.style.top || '0') : 107)
@@ -169,9 +169,9 @@ describe('app-signalled direct-child departures', () => {
   it('keeps concurrent exits independent and restarts survivors from their current offset', async () => {
     const app = build('<div data-kui="flip-reorder leave:fade 300ms"><i>a</i><i>b</i><i>c</i></div>')
     const host = el()
-    const [a, b, c] = [...host.children] as HTMLElement[]
+    const [a, b, c] = Array.from(host.children) as HTMLElement[]
     box(host, () => 0)
-    for (const child of [a!, b!, c!]) box(child, () => [...host.children].filter((el) => (el as HTMLElement).style.position !== 'absolute').indexOf(child) * 40)
+    for (const child of [a!, b!, c!]) box(child, () => Array.from(host.children).filter((el) => (el as HTMLElement).style.position !== 'absolute').indexOf(child) * 40)
     const one = animation(a!)
     const two = animation(b!)
     const three = animation(c!)
@@ -197,7 +197,7 @@ describe('app-signalled direct-child departures', () => {
     document.body.innerHTML = `<div data-kui="flip-reorder leave:fade 300ms on:${activation}"><i>a</i><i>b</i></div>`
     const host = el()
     box(host, () => 0)
-    for (const row of [...host.children]) box(row, () => [...host.children].indexOf(row) * 40)
+    for (const row of Array.from(host.children)) box(row, () => Array.from(host.children).indexOf(row) * 40)
     const animate = vi.fn(() => { throw new Error('no motion allowed') })
     for (const node of [host, ...host.children] as HTMLElement[]) node.animate = animate
     const app = new Animator({ root: document.body, registry: catalogRegistry(), capabilities: { ...CAPS, reducedMotion: true },

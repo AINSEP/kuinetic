@@ -343,7 +343,7 @@ function registerTier(entry: TierRegistration, animator: AnimatorLike): void {
  */
 function enlistOnManual(runtime: Runtime, entry: TierRegistration): void {
   runtime.pending.push(entry)
-  for (const { animator, started } of [...(runtime.handBuilt ?? [])]) {
+  for (const { animator, started } of Array.from(runtime.handBuilt ?? [])) {
     registerTier(entry, animator)
     if (started) recompile(animator)
   }

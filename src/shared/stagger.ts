@@ -282,7 +282,7 @@ function randomRanks(count: number): number[] {
   // called it reachable but unprovable; it was dead, and the pragma went with it.
   order.sort((a, b) => scatterKey(a, count) - scatterKey(b, count))
 
-  const ranks = new Array<number>(count)
+  const ranks = Array.from<number>({ length: count })
   // `order` reads "which child takes rank r"; `--kui-i` needs the inverse, "which rank child i
   // takes". Writing `order` straight out staggers the wrong children.
   for (const [rank, index] of order.entries()) ranks[index] = rank

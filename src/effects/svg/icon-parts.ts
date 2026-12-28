@@ -70,7 +70,7 @@ export function bindClickToggle(
       click: () => {
         created.on = button.getAttribute(state) !== 'true'
         attrs.set(state, String(created.on))
-        for (const subscriber of [...created.subscribers]) subscriber.onChange(created.on, false)
+        for (const subscriber of Array.from(created.subscribers)) subscriber.onChange(created.on, false)
       },
     }
     // The initial state is written once, exactly as a single instance always did, so subscribers

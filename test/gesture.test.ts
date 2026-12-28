@@ -32,7 +32,7 @@ const deps: GestureDeps = {
 
 /** Fire every pending timer, as if their durations elapsed. */
 function runTimers(): void {
-  for (const callback of [...timers.values()]) callback()
+  for (const callback of Array.from(timers.values())) callback()
   timers.clear()
 }
 

@@ -107,9 +107,9 @@ function createEventBinding(source: Element, type: string, request: EventSourceB
   const listener = (event?: Event): void => {
     // Snapshotting preserves the browser's event-dispatch shape if a callback tears itself
     // down while this shared listener is delivering the event.
-    for (const callback of [...runs.keys()]) callback(event)
+    for (const callback of Array.from(runs.keys())) callback(event)
   }
-  const clear = (): void => { for (const callback of [...runs.values()]) callback?.() }
+  const clear = (): void => { for (const callback of Array.from(runs.values())) callback?.() }
   const release = (type === 'valid' ? bindValidity(source, listener, clear) : undefined)
     ?? bindDomEvent(source, type, listener, request)
   return { runs, release }

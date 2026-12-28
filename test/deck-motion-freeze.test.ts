@@ -84,7 +84,7 @@ describe('hover:', () => {
   it('hover:none still pauses for keyboard focus', () => {
     const { host, instance } = mount({ hover: 'none' })
     // jsdom has no keyboard modality, so `:focus-visible` is answered for it: this is a Tab.
-    host.matches = (selector: string) => selector === ':focus-visible'
+    Object.defineProperty(host, 'matches', { value: (selector: string) => selector === ':focus-visible' })
     host.dispatchEvent(new FocusEvent('focusin', { bubbles: true }))
     vi.advanceTimersByTime(10_000)
     expect(step(host)).toBe('0')

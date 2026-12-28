@@ -482,7 +482,7 @@ function deliverObservedEntries(
     const bindings = callbacks.get(entry.target)
     if (!bindings) continue
     const from = travel.arrivedFrom(entry.time)
-    for (const binding of [...bindings]) {
+    for (const binding of Array.from(bindings)) {
       if (bindings.has(binding)) deliverEntry(binding, entry, ratio, from)
     }
   }

@@ -64,7 +64,7 @@ export function prepareNumberTokens(el: Element, params: EffectParams, ctx: Prep
   const host = layers.decorative
   host.classList.add('kui-number-tokens')
   const player = tokenPlayer(el, params, ctx)
-  const engine = createFlipEngine({ ...(ctx.reducedMotion ? { animate: () => null } : {}) })
+  const engine = createFlipEngine(ctx.reducedMotion ? { animate: () => null } : {})
   let flip = (): void => {}
   let tokens: HTMLElement[] = []
   let value: string | undefined

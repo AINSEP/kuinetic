@@ -92,7 +92,7 @@ function fakeViewport(initial: number, withListeners = true): FakeViewport {
         const matches = evaluate(list.media)
         if (matches === list.matches) continue
         list.matches = matches
-        for (const handler of [...handlers]) handler()
+        for (const handler of Array.from(handlers)) handler()
       }
     },
     listenerCount() {

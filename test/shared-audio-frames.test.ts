@@ -16,7 +16,7 @@ it('places a bin-centered tone at its Fourier bin with symmetric Hann side bins'
 })
 
 it('analyzes only the latest samples and normalizes the DC window of clipped PCM', () => {
-  const samples = [...new Array<number>(64).fill(0), ...new Array<number>(32).fill(5)]
+  const samples = [...Array.from({ length: 64 }, () => 0), ...Array.from({ length: 32 }, () => 5)]
   const expected = new Uint8Array(16)
   expected.set([255, 255])
   expect(pcmSpectrum(samples, 32)).toEqual(expected)

@@ -61,8 +61,10 @@ jobs:
 
       # dist first: the public-api tests import the package by name, which resolves to dist.
       - run: npm run build:dist
+        if: ${{ !cancelled() }}
 
       - run: npm run typecheck
+        if: ${{ !cancelled() }}
 
       # A prerelease (any version with a `-`, such as 0.6.0-native.0) goes on `next` so `latest` stays on
       # the last stable release.

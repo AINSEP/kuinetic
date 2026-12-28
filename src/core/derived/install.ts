@@ -351,7 +351,7 @@ function releaseHost(port: AnimatorPort, host: Element): void {
   // Snapshotted before iterating: releasing a match re-enters `releaseDerived` on it, which mutates
   // this very Set (`releaseMatch` above) — iterating the live Set while it shrinks under us would
   // skip whichever match happened to be next.
-  for (const match of [...(book.derived.get(host) ?? [])]) port.release(match)
+  for (const match of Array.from(book.derived.get(host) ?? [])) port.release(match)
   for (const cleanup of book.cleanups.get(host) ?? []) cleanup()
   book.derived.delete(host)
   book.groups.delete(host)

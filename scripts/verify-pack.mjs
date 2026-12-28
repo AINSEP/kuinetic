@@ -170,7 +170,7 @@ try {
 // --- 4b. `kuinetic/native` is checked on disk, never evaluated ------------------------------
 // Its runtime imports React Native, Reanimated and friends, which cannot load in plain Node, so
 // section 4 deliberately leaves it out. What can go wrong without evaluating it is a dangling
-// path: the separate tsc emit keeps `.js` specifiers for Metro, so every relative import in the
+// path: the separate tsrs emit keeps `.js` specifiers for Metro, so every relative import in the
 // emitted JS and declarations has to land on a file that is really in `dist/native`.
 function walk(dir) {
   return readdirSync(dir, { withFileTypes: true }).flatMap((entry) =>

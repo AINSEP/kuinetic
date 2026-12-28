@@ -688,7 +688,7 @@ describe('place: stamps the side the stylesheet keys on', () => {
 
     /** Run every pending timer, as if its delay had elapsed. */
     function elapse(): void {
-      for (const [id, { callback }] of [...timers]) {
+      for (const [id, { callback }] of Array.from(timers)) {
         timers.delete(id)
         callback()
       }

@@ -178,7 +178,8 @@ it('skeleton swaps and restores its siblings', async () => {
     const trigger = document.querySelector<HTMLButtonElement>('#load')!
     const placeholder = document.querySelector<HTMLElement>('#placeholder')!
     const authoredHidden = document.querySelector<HTMLElement>('#authored-hidden')!
-    const hiddenAtFadeStart: boolean[] = []
+    // `hidden` is `boolean | 'until-found'` in the DOM types.
+    const hiddenAtFadeStart: HTMLElement['hidden'][] = []
     Object.defineProperty(content, 'getAnimations', {
       value: () => {
         hiddenAtFadeStart.push(content.hidden)

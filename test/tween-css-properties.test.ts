@@ -230,7 +230,7 @@ describe('tween CSS properties', () => {
     useConstructedSheets()
     const registerProperty = vi.fn()
     vi.stubGlobal('CSS', { registerProperty, supports: (property: string, value: string) =>
-      (property === 'rotate' && /deg$/.test(value)) || (property === 'animation-delay' && /s$/.test(value)) })
+      (property === 'rotate' && value.endsWith('deg')) || (property === 'animation-delay' && value.endsWith('s')) })
     document.body.innerHTML = `<div style="--spin:15deg; --wait:1s"
       data-kui="tween --angle:90deg --delay:2s --spin:+=45deg --wait:-=250ms --mixed:'45deg,1s' --axis:'x 45deg'"></div>`
     const animator = animatorOverBody().start()
