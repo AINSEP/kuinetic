@@ -111,7 +111,7 @@ try {
   run('npm', ['install', '--no-audit', '--no-fund'], app)
   // Import the installed adapter, not the checkout's copy.
   await import(pathToFileURL(join(app, 'node_modules/kuinetic', pathEmit, 'geometry.js')).href)
-  run('npx', ['tsc', '--noEmit'], app)
+  run('npx', ['tsrs', '--noEmit'], app)
 
   for (const platform of ['ios', 'android']) verifyBundle(app, platform)
 } finally {
