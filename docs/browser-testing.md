@@ -31,8 +31,8 @@ There are two browser-driven layers, and they answer different questions:
 | `scripts/verify-browser.mjs` | `npm run verify:browser` | Do the 24 baseline claims about CSS effects, activation, composition, and parameters still hold? |
 | `test/browser/*.test.mjs` | `npm run test:browser` | Do the specific behaviors the external review flagged as unproven (nested scroll coordinates, FLIP geometry, multi-subpath SVG, real pointer gestures, reduced-motion gating, post-destroy cleanliness) actually hold? |
 
-**`verify:browser` is a canonical gate** — it must be green alongside `npm test`, `eslint`, and
-`tsc` before any handoff claims "done". **`test:browser` is diagnostic, not a gate.** Some of its
+**`verify:browser` is a canonical gate** — it must be green alongside `npm test`, `npm run lint`, and
+`npm run typecheck` before any handoff claims "done". **`test:browser` is diagnostic, not a gate.** Some of its
 checks are defect-finding by design and are *expected* to fail until a Programmer with `src/` in
 scope fixes the underlying source — see `docs/browser-findings.md` for which ones and why. Do not
 treat a `test:browser` failure as a broken test without first checking whether it's a known,
