@@ -155,6 +155,7 @@
     "jest-expo": "~58.0.16",
     "jsdom": "^25.0.1",
     "knip": "^6.32.2",
+    "oxlint": "1.97.0",
     "pixelmatch": "^7.2.0",
     "playwright-core": "^1.61.1",
     "pngjs": "^7.0.0",
@@ -168,6 +169,7 @@
     "react-test-renderer": "^19.3.0",
     "size-limit": "^13.0.3",
     "tailwindcss": "^4.3.3",
+    "tsrs": "7.1.0-rc.4",
     "typescript": "^5.9.3",
     "typescript-eslint": "^8.66.0",
     "vitest": "^3.2.7"
