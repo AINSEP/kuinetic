@@ -18,15 +18,50 @@ const ROOT = fileURLToPath(new URL('..', import.meta.url))
 const DEMO_ROOT = join(ROOT, 'demo')
 const DOCS_ROOT = join(ROOT, 'docs')
 
-// Start build watchers in dev mode
+// Start build watchers in dev mode.
+//
+// Stopping this server must stop every watcher it started, however it is stopped:
+// - Each watcher gets its own process group (`detached`), so one signal reaches npx and the
+//   watcher it runs. On INT/TERM/HUP and on a normal exit the server signals each whole group.
+// - Each watcher's stdin is a pipe from this process. When this process dies, even by SIGKILL,
+//   the pipe closes, and esbuild `--watch` and tailwind `--watch` exit when stdin closes. That is
+//   why this uses plain `--watch`, not `--watch=forever`, which ignores a closed stdin.
 if (process.env.NODE_ENV !== 'production') {
   console.log('Starting build watchers...')
-  const spawnOpts = { stdio: 'inherit', cwd: ROOT, shell: true }
+  let stopping = false
+  const spawnOpts = { stdio: ['pipe', 'inherit', 'inherit'], cwd: ROOT, detached: true }
   // Intentionally unminified here, unlike package.json's `build` step: watch-mode dev is for
   // debugging demo/kuinetic.js directly (no source map in this loop), so keep it readable.
-  spawn('npx', ['esbuild', 'src/index.ts', '--bundle', '--format=iife', '--global-name=kuinetic', '--outfile=demo/kuinetic.js', '--watch=forever'], spawnOpts)
-  spawn('npx', ['esbuild', 'src/css/index.css', '--bundle', '--outfile=demo/kuinetic.css', '--watch=forever'], spawnOpts)
-  spawn('npx', ['@tailwindcss/cli', '-i', 'demo/tailwind-entry.css', '-o', 'demo/tailwind.css', '--watch'], spawnOpts)
+  const watchers = [
+    ['esbuild', 'src/index.ts', '--bundle', '--format=iife', '--global-name=kuinetic', '--outfile=demo/kuinetic.js', '--watch'],
+    ['esbuild', 'src/css/index.css', '--bundle', '--outfile=demo/kuinetic.css', '--watch'],
+    ['@tailwindcss/cli', '-i', 'demo/tailwind-entry.css', '-o', 'demo/tailwind.css', '--watch'],
+  ].map((args) => {
+    const child = spawn('npx', args, spawnOpts)
+    child.on('error', (error) => console.error(`Watcher ${args[0]} failed to start: ${error.message}`))
+    child.on('exit', (code, signal) => {
+      if (!stopping) console.error(`Watcher ${args[0]} ${args[1]} stopped (code ${code}, signal ${signal}).`)
+    })
+    return child
+  })
+  const stopWatchers = () => {
+    stopping = true
+    for (const child of watchers) {
+      if (child.pid === undefined || child.exitCode !== null || child.signalCode !== null) continue
+      try {
+        process.kill(-child.pid, 'SIGTERM')
+      } catch (error) {
+        if (error.code !== 'ESRCH') console.error(`Could not stop watcher group ${child.pid}: ${error.message}`)
+      }
+    }
+  }
+  process.on('exit', stopWatchers)
+  for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) {
+    process.on(signal, () => {
+      stopWatchers()
+      process.exit(128 + ({ SIGHUP: 1, SIGINT: 2, SIGTERM: 15 })[signal])
+    })
+  }
 }
 
 const MIME_TYPES = {
